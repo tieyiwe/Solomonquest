@@ -275,6 +275,48 @@
       "body": "{{school}} has received your donation of {{amount}}. On behalf of our students and staff: thank you.",
       "encourage": "Gifts like yours help students learn, grow and finish what they started.",
       "record": "For your records: reference {{reference}}, received on {{date}}."
+    },
+    "admission_payment": {
+      "registration": "Registration fee",
+      "tuition": "Share of the tuition ({{percent}}%)",
+      "apply_line": "{{amount}} is due to complete this application. Your application page shows what it covers and how to pay it.",
+      "not_refundable": "The registration fee is not refundable, even if the school declines the application. You will be asked to confirm this before you pay.",
+      "pay_button": "View and pay",
+      "question": "Questions about this payment? Contact {{school}}.",
+      "approved_applicant": {
+        "subject": "{{school}} has approved your application: one step left",
+        "heading": "You are approved: one step left",
+        "body": "Good news: {{school}} has approved your application to {{programme}}. Pay {{amount}} to complete your enrollment. As soon as the payment arrives, you will be enrolled and receive your admission letter."
+      },
+      "approved_sponsor": {
+        "subject": "{{student}} is approved at {{school}}: secure their place",
+        "heading": "Approved: secure their place",
+        "body": "{{school}} has approved the application you made for {{student}} to {{programme}}. Pay {{amount}} to secure their place. We will write to {{student}} with the good news as soon as the payment arrives."
+      },
+      "apply_applicant": {
+        "subject": "Complete your application to {{school}}",
+        "heading": "Your application is waiting for payment",
+        "body": "{{school}} can make its decision on your application to {{programme}} once it has received {{amount}}."
+      },
+      "apply_sponsor": {
+        "subject": "Complete the application for {{student}} at {{school}}",
+        "heading": "The application is waiting for payment",
+        "body": "{{school}} can make its decision on the application you made for {{student}} to {{programme}} once it has received {{amount}}."
+      },
+      "received": {
+        "subject": "{{school}} received your payment",
+        "heading": "Payment received",
+        "body": "Thank you. {{school}} received your payment of {{amount}}.",
+        "held": "It will count toward the registration fee and tuition when the student is enrolled.",
+        "enrolled": "{{student}} is now enrolled. Thank you for making it possible."
+      },
+      "returned": {
+        "subject": "About your payment to {{school}}",
+        "heading": "About your payment",
+        "card": "The application was declined, so we are returning {{amount}} to the card you paid with. It usually arrives within 5 to 10 business days.",
+        "other": "The application was declined, so {{school}} will return {{amount}} to you. The school will send it directly.",
+        "kept": "The registration fee of {{kept}} is not returned: it was not refundable, as you confirmed before paying."
+      }
     }
   },
   "tuition": {
@@ -787,7 +829,9 @@
       "granted_deletion": "The owner of {{school}} now allows you to ask for the school to be deleted.",
       "revoked_payouts": "The owner of {{school}} no longer allows you to change the school's payment details.",
       "revoked_web_address": "The owner of {{school}} no longer allows you to change the school's web address or domain.",
-      "revoked_deletion": "The owner of {{school}} no longer allows you to ask for the school to be deleted."
+      "revoked_deletion": "The owner of {{school}} no longer allows you to ask for the school to be deleted.",
+      "granted_admission_payments": "The owner of {{school}} now allows you to change what applicants and sponsors pay to complete an admission, and the sponsorship settings.",
+      "revoked_admission_payments": "The owner of {{school}} no longer allows you to change admission payments or sponsorship settings."
     },
     "owner_power_used": {
       "title_web_address": "Web address changed at {{school}}",
@@ -795,7 +839,9 @@
       "body_web_address": "{{name}} changed the web address of {{school}} to: {{detail}}. Links with the old address stop working. If you did not expect this, open School Branding and check it right away.",
       "body_custom_domain": "{{name}} asked to connect the domain {{detail}} to {{school}}. If you did not expect this, open School Branding and check it right away.",
       "body_custom_domain_removed": "{{name}} disconnected the school's own domain from {{school}}. If you did not expect this, open School Branding and check it.",
-      "body_deletion": "{{name}} asked the platform to delete {{school}}. If you did not expect this, contact the platform team right away."
+      "body_deletion": "{{name}} asked the platform to delete {{school}}. If you did not expect this, contact the platform team right away.",
+      "title_admission_payments": "Admission payments or sponsorship settings changed at {{school}}",
+      "body_admission_payments": "{{name}} changed what applicants or sponsors pay to complete an admission at {{school}}, or its sponsorship settings."
     },
     "assist_completed": {
       "title": "Assistance completed",
@@ -813,6 +859,37 @@
     "donation_received": {
       "title": "{{name}} donated {{amount}}",
       "body": "The card payment went through (reference {{reference}}). We have thanked them by email."
+    },
+    "admission_payment_received": {
+      "title": "Payment received with an application",
+      "body": "{{payer}} paid {{amount}} for {{name}}. The application is ready to review."
+    },
+    "admission_payment_stuck": {
+      "title": "Paid, but not enrolled yet",
+      "body": "{{amount}} arrived for {{name}}, who is approved, but the enrollment could not be completed: {{reason}} Open the application and approve it again."
+    },
+    "admission_payment_twice": {
+      "title": "Paid twice",
+      "body": "A second card payment of {{amount}} arrived for {{name}}. Refund it from your Stripe dashboard (reference {{reference}})."
+    },
+    "admission_payment_not_credited": {
+      "title": "Payment not on the tuition account",
+      "body": "{{name}} is enrolled, but the {{amount}} already paid could not be added to their tuition account. Record it in Accounting."
+    },
+    "admission_refund_check": {
+      "title": "Check a refund",
+      "body": "An application was declined, but its refund could not be started. Open the application and check whether money must go back."
+    },
+    "admission_refund_owed": {
+      "title": "Refund owed",
+      "body": "{{payer}} paid {{amount}} for {{name}}, whose application was declined. Send it back, then mark it as sent in Admissions.",
+      "body_card": "The card refund of {{amount}} to {{payer}} for {{name}} did not go through. Try again, or send it back another way, in Admissions."
+    },
+    "admission_payment_due": {
+      "title": "{{school}} approved you: one step left",
+      "body": "Pay {{amount}} to complete your enrollment.",
+      "title_apply": "Your application to {{school}} is waiting for payment",
+      "body_apply": "Pay {{amount}} so the school can make its decision."
     }
   },
   "zelle": {

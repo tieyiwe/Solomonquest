@@ -2075,7 +2075,7 @@
   "ownerPowers": {
     "locked": "Solo el propietario de la escuela, o un administrador autorizado por él, puede cambiar esto.",
     "title": "Lo que pueden hacer los demás administradores",
-    "desc": "Tres cosas que solo usted, el propietario de la escuela, puede hacer. Active una para que otro administrador también pueda hacerla. Puede desactivarla en cualquier momento.",
+    "desc": "Cuatro cosas que solo usted, el propietario de la escuela, puede hacer. Active una para que otro administrador también pueda hacerla. Puede desactivarla en cualquier momento.",
     "noAdmins": "Esta escuela aún no tiene otro administrador. Cuando añada uno, aquí podrá decidir qué se le permite.",
     "allowed": "Permitido. Se le ha avisado.",
     "withdrawn": "Retirado. Se le ha avisado.",
@@ -2091,6 +2091,10 @@
     "deletion": {
       "label": "Eliminación de la escuela",
       "desc": "Pedir a la plataforma que elimine la escuela."
+    },
+    "admission_payments": {
+      "label": "Pagos de admisión y patrocinio",
+      "desc": "Cambiar lo que pagan los solicitantes y patrocinadores para completar una admisión, cuándo lo pagan, si es reembolsable, y los ajustes de patrocinio."
     }
   },
   "assistDone": {

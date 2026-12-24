@@ -63,7 +63,10 @@
     "has_payment_records": "Ana malipo yaliyorekodiwa katika Uhasibu. Mfute mwanafunzi huyu peke yake ili kuthibitisha.",
     "blocked_by_database": "Hifadhidata imekataa kumfuta mtu huyu, kwa hiyo hakuna kilichobadilishwa. Msimamizi wa jukwaa anaweza kuona sababu kamili kwenye kumbukumbu za seva.",
     "sponsor_unconfirmed": "Wasiliana na mfadhili kwanza, kisha ukubali kutoka kwenye maombi.",
-    "sponsored_account_exists": "Mwanafunzi anayefadhiliwa tayari ana akaunti. Kubali kutoka kwenye maombi."
+    "sponsored_account_exists": "Mwanafunzi anayefadhiliwa tayari ana akaunti. Kubali kutoka kwenye maombi.",
+    "payment_unpaid": "Malipo ya ombi hili bado hayajapokelewa.",
+    "payment_returned": "Kilicholipwa na ombi hili kilirudishwa.",
+    "payment_refund_open": "Marejesho ya ombi hili bado yanaendelea. Yakamilishe kabla ya kukubali."
   },
   "users": {
     "barLabel": "Vitendo vya pamoja kwa watu",

@@ -310,7 +310,35 @@
         { "q": "Un solicitante dice que no recibió el código de 6 dígitos.", "a": "Pídele que revise el correo no deseado. Un código sirve durante 15 minutos. Puede pedir otro después de 60 segundos, hasta 5 veces por hora, y necesita uno nuevo tras 5 intentos fallidos." },
         { "q": "Un solicitante sin cuenta perdió el enlace a su solicitud.", "a": "Está en el correo de \"solicitud recibida\" y en cada correo de estado que le envíes. Cambiar el estado (por ejemplo, a En revisión) envía un correo nuevo con el enlace." },
         { "q": "Alguien necesita un lugar pero no se postuló en línea, o las solicitudes están cerradas.", "a": "Envíale una invitación de estudiante: Admisiones la enlaza en \"¿Vas a admitir a alguien que no se postuló en línea?\"." },
-        { "q": "La solicitud tiene la etiqueta Patrocinio.", "a": "Alguien presentó la solicitud de este estudiante y prometió pagar parte de las cuotas. Llama al patrocinador antes de aprobar: consulta Atender a un patrocinador y aprobar al estudiante." }
+        { "q": "La solicitud tiene la etiqueta Patrocinio.", "a": "Alguien presentó la solicitud de este estudiante y prometió pagar parte de las cuotas. Llama al patrocinador antes de aprobar: consulta Atender a un patrocinador y aprobar al estudiante." },
+        { "q": "Al aprobar, dice que el pago no se ha recibido, o lo pide primero.", "a": "Su escuela pide un pago para completar la admisión. Consulte Pedir un pago para completar una admisión." }
+      ]
+    },
+    "admin-admission-payments": {
+      "title": "Pedir un pago para completar una admisión",
+      "summary": "Decida si los solicitantes y patrocinadores pagan con la solicitud, después de aprobar o más tarde con las cuotas, y siga cada pago hasta la inscripción o el reembolso.",
+      "before": [
+        "Usted es el propietario de la escuela, o el propietario le permitió Pagos de admisión y patrocinio.",
+        "La cuota de inscripción está definida y hay cómo pagarle: Stripe, Zelle o instrucciones de pago."
+      ],
+      "steps": [
+        { "action": "Abra Colegiaturas y vaya a Pagos para completar una admisión. Elija cuándo paga el solicitante la cuota de inscripción: más tarde con las cuotas, con la solicitud o después de aprobar.", "where": "Colegiaturas > Pagos para completar una admisión", "tip": "Después de aprobar es lo recomendado: nadie paga por una plaza que no obtiene, así que no hay nada que reembolsar." },
+        { "action": "Elija cuándo paga un patrocinador, y qué: la cuota de inscripción, la parte mínima de las cuotas o ambas. La parte mínima se define en Apoyo > Configuración." },
+        { "action": "Si se paga con la solicitud, decida si la cuota de inscripción es reembolsable. Si un programa necesita otras reglas, añádalo en Diferente para un programa. Toque Guardar.", "warning": "Si no es reembolsable, la página de pago lo dice claramente y hay que marcar una casilla para aceptarlo antes de pagar. Usted solo conserva la cuota de quien aceptó." },
+        { "action": "Abra una solicitud. La ficha de pago muestra lo que se debe y si está pagado. Los pagos con tarjeta se marcan solos. Cuando llegue dinero por Zelle u otra vía, toque Marcar como recibido.", "where": "Admisiones" },
+        { "action": "Apruebe. Con Después de aprobar, toque Aprobar y pedir el pago: el solicitante o patrocinador recibe un correo, y el estudiante queda inscrito en cuanto llega el dinero. Solo entonces recibe la buena noticia el estudiante patrocinado.", "tip": "Lo pagado se descuenta de la cuenta de cuotas del estudiante: nada se cobra dos veces." },
+        { "action": "Si rechaza a alguien que ya pagó, un pago con tarjeta se reembolsa solo. Los demás aparecen en Reembolsos por enviar, al inicio de Admisiones: devuelva el dinero y toque Ya lo devolví.", "where": "Admisiones" }
+      ],
+      "done": [
+        "Las solicitudes nuevas muestran qué se debe y cuándo.",
+        "Reembolsos por enviar está vacío."
+      ],
+      "problems": [
+        { "q": "¿Puedo admitir a alguien que no puede pagar ahora?", "a": "Sí. En la ficha de pago toque Seguir sin él e indique un motivo. Queda registrado con su nombre. Los cargos siguen en la cuenta de cuotas; para perdonarlos, use una exención en Contabilidad." },
+        { "q": "Un reembolso con tarjeta no se completó.", "a": "Puede que su saldo de Stripe sea bajo. En Reembolsos por enviar, toque Reintentar la tarjeta más tarde, o envíe el dinero de otra forma y toque Ya lo devolví." },
+        { "q": "Cambié la cuota. ¿Qué pasa con las solicitudes ya hechas?", "a": "Conservan el importe y las condiciones de reembolso con que se hicieron. Solo las nuevas cambian." },
+        { "q": "Alguien pagó pero aún no está inscrito.", "a": "Recibe una notificación con el motivo. Resuélvalo, abra la solicitud y apruébela de nuevo. El pago está seguro y cuenta una sola vez." },
+        { "q": "Los ajustes están desactivados.", "a": "Pertenecen al propietario de la escuela. Puede permitirle Pagos de admisión y patrocinio en Usuarios." }
       ]
     },
     "admin-standalone-enrollment": {
@@ -359,6 +387,7 @@
       ],
       "problems": [
         { "q": "¿La cuota de inscripción puede ser parte de la colegiatura?", "a": "Sí. En el precio del programa (Programas, o Colegiatura > Precios), active Parte de la colegiatura debajo de su cuota de inscripción. Con un precio de 1,000 y una cuota de 100, a un estudiante nuevo se le cobran 100 de inscripción + 900 de colegiatura. Desactivado, los 100 se suman aparte. A un estudiante que ya pagó la inscripción en su escuela se le cobra el precio completo como colegiatura. Quienes ya tienen cargos no cambian." },
+        { "q": "¿Se puede pagar la cuota de inscripción antes de inscribir al estudiante?", "a": "Sí. Más abajo en la página Colegiaturas, el propietario elige si se paga con la solicitud o después de aprobar, y si es reembolsable. Consulte Pedir un pago para completar una admisión." },
         { "q": "Un curso dentro de un programa tiene su propio precio.", "a": "Los estudiantes de un programa pagan solo la matrícula del programa, nunca los precios de sus cursos. Un curso dentro de un programa ya no puede tener precio propio (su página lo indica); un precio antiguo queda guardado pero nunca se cobra, y la página de Matrícula lo muestra." },
         { "q": "Cambié un precio entre fijo y flexible. ¿Qué pasa con los estudiantes ya cobrados?", "a": "Nada: conservan el cargo y el calendario con que se les cobró y nunca se les cobra dos veces. Solo los estudiantes admitidos o inscritos después tienen las nuevas condiciones. Ajusta el cargo de un estudiante existente desde Contabilidad si hace falta." },
         { "q": "La sección de la cuota de inscripción dice que no está activada.", "a": "Pide al administrador de la plataforma que ejecute fees-and-tuition.sql. Los precios de colegiatura ya funcionan." }
@@ -1044,17 +1073,17 @@
     },
     "owner-allow-admins": {
       "title": "Permita a otro administrador uno de los poderes del propietario",
-      "summary": "Tres cosas son solo suyas como propietario de la escuela. Deje que un administrador de confianza haga una de ellas y retírela cuando quiera.",
+      "summary": "Cuatro cosas son solo suyas como propietario de la escuela. Deje que un administrador de confianza haga una de ellas y retírela cuando quiera.",
       "before": [
         "Usted es el propietario de la escuela (la cuenta que creó la escuela, o a la que se transfirió la propiedad).",
         "La persona ya es administradora de esta escuela."
       ],
       "steps": [
         { "action": "Abra Usuarios. La tarjeta Lo que pueden hacer los demás administradores está arriba; solo usted la ve.", "where": "Usuarios" },
-        { "action": "Busque al administrador. Cada uno tiene tres interruptores: Datos de pago, Dirección web y Eliminación de la escuela.", "tip": "Datos de pago incluye el destinatario de Zelle, la cuenta de Stripe y las instrucciones de pago. Dirección web incluye la dirección web de la escuela y su dominio propio." },
+        { "action": "Busque al administrador. Cada uno tiene cuatro interruptores: Datos de pago, Dirección web, Eliminación de la escuela, y Pagos de admisión y patrocinio.", "tip": "Datos de pago incluye el destinatario de Zelle, la cuenta de Stripe y las instrucciones de pago. Dirección web incluye la dirección web de la escuela y su dominio propio. Pagos de admisión y patrocinio incluye lo que pagan solicitantes y patrocinadores para completar una admisión, cuándo, si es reembolsable, y los ajustes de patrocinio." },
         { "action": "Active solo lo que esta persona necesita. Funciona al instante, y recibe una notificación.", "warning": "Datos de pago permite cambiar adónde va el dinero de la escuela. Permítalo solo a alguien a quien confiaría la cuenta bancaria de la escuela." },
         { "action": "Para retirarlo, desactive el interruptor. Deja de funcionar al instante, y se le avisa." },
-        { "action": "Esté atento a sus notificaciones: se le avisa cada vez que un administrador autorizado cambia los datos de pago, la dirección web o el dominio, o solicita la eliminación de la escuela." }
+        { "action": "Esté atento a sus notificaciones: se le avisa cada vez que un administrador autorizado cambia los datos de pago, la dirección web o el dominio, los pagos de admisión o el patrocinio, o solicita la eliminación de la escuela." }
       ],
       "done": [
         "El interruptor queda activado para ese administrador, que ya puede cambiar ese ajuste.",
@@ -1063,7 +1092,7 @@
       "problems": [
         { "q": "Un interruptor se desactivó solo.", "a": "Lo que usted permitió termina cuando la persona deja de ser administradora de la escuela, cuando se suspende su cuenta y, para todos, cuando la escuela tiene un nuevo propietario. No vuelve solo: actívelo de nuevo si aún lo necesita." },
         { "q": "No encuentro al administrador en la tarjeta.", "a": "Solo aparecen los administradores actuales de esta escuela. Primero haga administradora a la persona y luego vuelva aquí." },
-        { "q": "¿Puede un administrador al que autoricé pasárselo a otra persona?", "a": "No. Solo el propietario de la escuela puede permitir o retirar estas tres cosas." }
+        { "q": "¿Puede un administrador al que autoricé pasárselo a otra persona?", "a": "No. Solo el propietario de la escuela puede permitir o retirar estas cuatro cosas." }
       ]
     },
     "admin-sponsorships": {
@@ -1073,7 +1102,7 @@
         "Las solicitudes están abiertas y tus programas tienen precio."
       ],
       "steps": [
-        { "action": "Activa Permitir patrocinios y elige la parte más pequeña de las cuotas que debe cubrir un patrocinador, para toda la escuela o por programa. Toca Guardar.", "where": "Apoyo > Configuración", "tip": "La parte nunca incluye la cuota de inscripción. Cambiarla después no modifica los compromisos ya hechos." },
+        { "action": "Activa Permitir patrocinios y elige la parte más pequeña de las cuotas que debe cubrir un patrocinador, para toda la escuela o por programa. Toca Guardar.", "where": "Apoyo > Configuración", "tip": "La parte nunca incluye la cuota de inscripción. Cambiarla después no modifica los compromisos ya hechos. Solo el propietario, o un administrador al que autorice, puede cambiar los ajustes de patrocinio." },
         { "action": "Cuando llegue una solicitud patrocinada, ábrela. La etiqueta Patrocinio muestra la parte; la tarjeta muestra el teléfono, el correo y la relación del patrocinador.", "where": "Admisiones" },
         { "action": "Llama al patrocinador. Dale las gracias, confirma la parte y que conoce al estudiante, y toca Hablé con el patrocinador.", "warning": "No contactes aún al estudiante: puede ser una sorpresa y todavía puedes rechazar." },
         { "action": "Lee las respuestas y aprueba o rechaza como en cualquier solicitud.", "tip": "Al aprobar, el estudiante recibe una carta de felicitación con el nombre del patrocinador y el enlace de su cuenta, y el patrocinador recibe el enlace de una cuenta como la de un padre. Al rechazar, solo se escribe al patrocinador." },
@@ -1084,6 +1113,7 @@
         "La solicitud está aprobada y el patrocinio aparece como Activo."
       ],
       "problems": [
+        { "q": "¿Puede pagar el patrocinador antes de que empiece el estudiante?", "a": "Sí. El propietario puede pedir al patrocinador la cuota de inscripción, la parte mínima o ambas, con la solicitud o después de aprobar. Consulte Pedir un pago para completar una admisión. Tras aprobar, la carta del estudiante sale cuando el patrocinador ha pagado." },
         { "q": "El estudiante ya tiene una cuenta.", "a": "Comprueba con el estudiante que esa persona realmente lo patrocina. Puedes aprobar sin acceso y tocar Dar acceso de padre en Apoyo cuando el estudiante acepte." },
         { "q": "El patrocinador puede pagar menos, o más, de lo prometido.", "a": "En Apoyo, toca Cambiar la parte en ese patrocinio. El patrocinador recibe un correo con la nueva parte." },
         { "q": "El patrocinador deja de ayudar.", "a": "Toca Terminar patrocinio. Pierde el acceso que tenía, los pagos hechos se mantienen y nadie recibe correo: avisa al estudiante y acuerda cómo se paga el resto." }

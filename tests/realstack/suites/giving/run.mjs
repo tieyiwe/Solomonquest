@@ -39,10 +39,12 @@ const seedObject = () => {
 };
 
 const ctx = await makeCtx({ name: "giving", seedObject });
-const { call, check, expect, ok, show, sql, A, emails, settle, base } = ctx;
+const { call, expect, ok, show, sql, A, emails, settle, base } = ctx;
 const u = (a) => A.toU.get(a) ?? a;
 const one = (q) => sql(q).trim();
 const n = (q) => Number(one(q));
+// The sponsorship settings are the owner's (owner power "admission_payments"): the admins here own their schools.
+const check = (name, fn) => ctx.check(name, async () => { sql(`update schools set owner_id='${u("adminA")}' where id='${u("sA")}'; update schools set owner_id='${u("adminB")}' where id='${u("sB")}'`); await fn(); });
 
 // The public form takes 20 submissions an hour from one address: more cases than that need another.
 let ipN = 0;

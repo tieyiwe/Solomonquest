@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { paymentCodeMessage } from "@/lib/paymentErrors";
 import { Link, useParams, useSearch } from "wouter";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -10,7 +10,8 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "sonner";
 import { AlertCircle, CheckCircle2, Clock, CreditCard, Layers, Loader2, XCircle } from "lucide-react";
-import { api, type ApplicationSummary } from "@/lib/admissions";
+import { AdmissionPaymentPanel } from "@/components/admissions/AdmissionPaymentPanel";
+import { api, ApiError, type ApplicationSummary } from "@/lib/admissions";
 import { installmentText, priceText } from "@/components/admissions/pricingText";
 import { t } from "@/i18n";
 import { useAuth } from "@/contexts/AuthContext";
@@ -57,6 +58,19 @@ export default function ApplicationStatus() {
     enabled: !!id,
     retry: false,
   });
+  const payCall = useCallback(async (what: "terms" | "checkout" | "confirm") => {
+    const paths = { terms: `/applications/${id}/admission-payment/terms`, checkout: `/applications/${id}/admission-payment/checkout`, confirm: `/applications/${id}/admission-payment/confirm` };
+    try {
+      return { ok: true, body: await api<Record<string, never>>(paths[what], { method: "POST" }) };
+    } catch (err) {
+      if (err instanceof ApiError) return { ok: false, body: err.body };
+      throw err;
+    }
+  }, [id]);
+  const refresh = useCallback(async () => {
+    await queryClient.cancelQueries({ queryKey: ["application-summary", id] });
+    await queryClient.invalidateQueries({ queryKey: ["application-summary", id] });
+  }, [queryClient, id]);
   // The school's public record, for its logo and colours on this page.
   const schoolSlug = app?.schoolSlug ?? "";
   const { data: schoolData } = useGetSchoolBySlug(schoolSlug, {
@@ -197,6 +211,10 @@ export default function ApplicationStatus() {
                 ? t("schoolSite.enroll.statusDeclined", { school: app.schoolName ?? "" })
                 : t("schoolSite.enroll.statusPending", { course: app.enrollment?.course?.title ?? "" })}
           </p>
+        )}
+
+        {app.admissionPayment && (
+          <AdmissionPaymentPanel payment={app.admissionPayment} applicationStatus={app.status} school={app.schoolName ?? t("schoolSite.status.theSchool")} student={[user?.firstName, user?.lastName].filter(Boolean).join(" ")} call={payCall} refresh={refresh} />
         )}
 
         {/* Rejected / declined: nothing is asked for any more (the API refuses a checkout). */}

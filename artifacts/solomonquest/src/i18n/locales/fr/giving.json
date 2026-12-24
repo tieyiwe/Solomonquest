@@ -244,6 +244,7 @@
     "amountsInvalid": "Saisissez jusqu'à 6 montants d'au moins 1, séparés par des virgules, par exemple 25, 50, 100.",
     "donationMessage": "Votre message aux donateurs (facultatif)",
     "copyLink": "Copier le lien",
-    "view": "Voir"
+    "view": "Voir",
+    "whenPaid": "Quand le parrain paie, et quoi :"
   }
 }

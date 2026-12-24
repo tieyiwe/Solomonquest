@@ -150,7 +150,7 @@ export function describeChange(method: string, path: string): { area: string; ve
   const area = AREAS.find(([rx]) => rx.test(path))?.[1] ?? "other";
   const last = path.split("/").pop() ?? "";
   const bulkAssign = /^\/bulk\/users\/(course|program)$/.test(path);
-  const verb = bulkAssign ? "enrolled" : method === "DELETE" ? "deleted" : ENDINGS[last] ?? (method === "POST" && !/^\/(bulk|agent)\/|\/(verify|connect|draws|bank-questions|update|account-link|fee-received|waive-fee)$/.test(path) ? "added" : "changed");
+  const verb = bulkAssign ? "enrolled" : method === "DELETE" ? "deleted" : ENDINGS[last] ?? (method === "POST" && !/^\/(bulk|agent)\/|\/(verify|connect|draws|bank-questions|update|account-link|fee-received|waive-fee|received|waive|remind|sent|retry)$/.test(path) ? "added" : "changed");
   return { area, verb };
 }
 

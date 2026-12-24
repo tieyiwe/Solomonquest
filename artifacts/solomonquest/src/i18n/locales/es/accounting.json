@@ -275,7 +275,8 @@
     "tuitionRevenue": "Ingresos por colegiaturas",
     "inCurrency": "En {{currency}}",
     "currency": "Moneda",
-    "catDonations": "Donaciones"
+    "catDonations": "Donaciones",
+    "catAdmissionPayments": "Pagos de admisión"
   },
   "payOptions": {
     "card": {

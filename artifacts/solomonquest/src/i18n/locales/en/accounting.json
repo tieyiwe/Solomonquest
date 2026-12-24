@@ -275,7 +275,8 @@
     "tuitionRevenue": "Tuition revenue",
     "inCurrency": "In {{currency}}",
     "currency": "Currency",
-    "catDonations": "Donations"
+    "catDonations": "Donations",
+    "catAdmissionPayments": "Admission payments"
   },
   "payOptions": {
     "card": {

@@ -1,0 +1,208 @@
+{
+  "registration": "Cuota de inscripción",
+  "tuitionShare": "{{percent}} % de las cuotas",
+  "total": "Total",
+  "refundable": "Si la escuela rechaza la solicitud, se le devuelve todo.",
+  "cancelled": "Pago cancelado. Puede pagar desde esta página cuando quiera.",
+  "paidToast": "Pago recibido. ¡Gracias!",
+  "payCard": "Pagar {{amount}} con tarjeta",
+  "confirmedBySchool": "Cuando llegue su pago, {{school}} lo confirma y usted recibe un correo.",
+  "notRefundable": {
+    "title": "La cuota de inscripción no es reembolsable",
+    "body": "No se le devolverán {{amount}}, aunque la escuela rechace la solicitud.",
+    "tuitionBack": "La parte de las cuotas se devuelve si la solicitud es rechazada.",
+    "agree": "Entiendo que la cuota de inscripción no es reembolsable, aunque la solicitud sea rechazada.",
+    "continue": "Aceptar y ver cómo pagar",
+    "agreed": "Usted lo aceptó."
+  },
+  "notice": {
+    "application": {
+      "title": "A pagar con la solicitud",
+      "applicant": "Después de enviar, verá cómo pagar. La escuela decide cuando esto esté pagado. Se descuenta de su cuenta al inscribirse.",
+      "sponsor": "Después de enviar, verá cómo pagar. La escuela decide cuando esto esté pagado. Cuenta para su patrocinio y para la cuenta del estudiante."
+    },
+    "approval": {
+      "title": "A pagar si la escuela aprueba",
+      "applicant": "Nada que pagar ahora. Si le aprueban, este pago completa su inscripción.",
+      "sponsor": "Nada que pagar ahora. Si el estudiante es aprobado, este pago asegura su plaza."
+    }
+  },
+  "later": {
+    "applicant": "Si {{school}} aprueba su solicitud, usted paga esto para completar la inscripción. Nada que pagar todavía.",
+    "sponsor": "Si {{school}} aprueba a {{student}}, usted paga esto para asegurar su plaza. Nada que pagar todavía."
+  },
+  "due": {
+    "approvedTitle": "Solicitud aprobada: pague para completar la inscripción",
+    "sponsorTitle": "{{student}}: solicitud aprobada. Asegure su plaza",
+    "applyTitle": "Pague para completar esta solicitud",
+    "approvedApplicant": "{{school}} ha aprobado su solicitud. En cuanto llegue su pago, quedará inscrito.",
+    "approvedSponsor": "{{school}} ha aprobado la solicitud. En cuanto llegue su pago, {{student}} quedará inscrito y recibirá la buena noticia.",
+    "applyApplicant": "{{school}} decide cuando esto esté pagado.",
+    "applySponsor": "{{school}} decide sobre {{student}} cuando esto esté pagado."
+  },
+  "state": {
+    "paidHeld": {
+      "title": "{{amount}} recibidos",
+      "body": "Su pago está completo. Ahora {{school}} tomará su decisión."
+    },
+    "paidWaiting": {
+      "title": "{{amount}} recibidos",
+      "body": "Su pago está seguro. {{school}} está completando la inscripción."
+    },
+    "paidEnrolled": {
+      "title": "{{amount}} recibidos",
+      "body": "Se ha añadido a la cuenta de cuotas."
+    },
+    "waived": {
+      "title": "No hace falta pagar ahora",
+      "body": "{{school}} no necesita este pago por adelantado. Los cargos estarán en la cuenta de cuotas."
+    },
+    "refunding": {
+      "title": "Le estamos devolviendo {{amount}}",
+      "body": "Un reembolso con tarjeta suele tardar de 5 a 10 días hábiles. En otro caso, la escuela se lo envía directamente."
+    },
+    "refunded": {
+      "title": "Se devolvieron {{amount}}",
+      "body": "Un reembolso con tarjeta puede tardar de 5 a 10 días hábiles en aparecer en su extracto."
+    },
+    "kept": {
+      "title": "La cuota de inscripción no se devuelve",
+      "body": "No era reembolsable, como usted aceptó antes de pagar."
+    },
+    "keptShare": "Se devolvieron {{amount}} pagados para las cuotas."
+  },
+  "badge": {
+    "accepted": "Aprobada, pendiente de pago",
+    "due": "Pago pendiente",
+    "later": "Paga tras la aprobación",
+    "paid": "Pagado",
+    "waived": "Dispensado",
+    "refunding": "En reembolso",
+    "refund_owed": "Reembolso pendiente",
+    "refunded": "Reembolsado",
+    "kept": "Cuota retenida"
+  },
+  "method": {
+    "stripe": "Tarjeta",
+    "zelle": "Zelle",
+    "other": "Otra forma"
+  },
+  "admin": {
+    "title": "Pago para completar la admisión",
+    "hint": {
+      "accepted": "Usted la aprobó. {{name}} ha recibido la solicitud de pago; el estudiante queda inscrito en cuanto llegue.",
+      "due": "Podrá aprobar cuando esto esté pagado. Los pagos con tarjeta se marcan solos; marque los de Zelle y otros cuando lleguen.",
+      "later": "Cuando apruebe, se pedirá a {{name}} que pague esto. El estudiante queda inscrito cuando llegue."
+    },
+    "credited": "Pagado {{when}} ({{method}}) y en la cuenta de cuotas del estudiante.",
+    "held": "Pagado {{when}} ({{method}}). Pasa a la cuenta de cuotas cuando el estudiante se inscriba, o vuelve a quien pagó si usted rechaza.",
+    "waived": "No hace falta por adelantado. Los cargos siguen en la cuenta de cuotas del estudiante.",
+    "reasonIs": "Motivo: {{reason}}",
+    "refund_owed": "Todavía hay que devolver {{amount}} a quien pagó. Vea «Reembolsos por enviar» en la página de admisiones.",
+    "refunding": "Hay un reembolso con tarjeta de {{amount}} en curso.",
+    "refunded": "Se devolvieron {{amount}}.",
+    "kept": "Usted conserva la cuota de inscripción de {{amount}}: quien pagó aceptó que no es reembolsable.",
+    "termsAgreed": "Aceptó que la cuota de inscripción no es reembolsable, {{when}}.",
+    "termsNotAgreed": "Aún no ha aceptado que la cuota de inscripción no es reembolsable. Sin eso, se devuelve todo si usted rechaza.",
+    "received": "Marcar como recibido",
+    "receivedConfirm": "Recibí {{amount}}",
+    "remind": "Enviar recordatorio",
+    "waive": "Seguir sin él",
+    "waiveHint": "No tendrán que pagar esto primero. Los cargos siguen en la cuenta de cuotas del estudiante.",
+    "reason": "Motivo (opcional)",
+    "how": "Cómo se pagó",
+    "reference": "Referencia (opcional)",
+    "done": {
+      "received": "Pago registrado.",
+      "waive": "Listo. Este pago ya no hace falta por adelantado.",
+      "remind": "Recordatorio enviado."
+    },
+    "enrolledNow": "Listo. El estudiante está inscrito.",
+    "approveAsk": "Aprobar y pedir el pago",
+    "approvedWaiting": "Aprobada. Se pidió el pago de {{amount}}, y el estudiante quedará inscrito cuando llegue.",
+    "takeBack": "Retirar la aprobación",
+    "ask": {
+      "payment_unpaid": {
+        "title": "Esto aún no está pagado",
+        "body": "El pago debido con esta solicitud no ha llegado. Puede esperarlo, o aprobar ahora sin él: los cargos siguen en la cuenta de cuotas del estudiante."
+      },
+      "payment_returned": {
+        "title": "El pago fue devuelto",
+        "body": "Lo pagado con esta solicitud se devolvió. Puede aprobar sin ello: los cargos estarán en la cuenta de cuotas del estudiante."
+      },
+      "confirm": "Aprobar sin él"
+    }
+  },
+  "refunds": {
+    "title": "Reembolsos por enviar",
+    "desc": "Estas personas pagaron por una solicitud rechazada. Devuelva el dinero y márquelo como enviado.",
+    "for": "para {{name}}",
+    "underWay": "El reembolso con tarjeta está en curso. No hay nada que hacer.",
+    "failed": "El reembolso con tarjeta no se completó. Revise su saldo de Stripe e inténtelo de nuevo, o envíelo de otra forma.",
+    "retry": "Reintentar la tarjeta",
+    "sent": "Ya lo devolví",
+    "sentConfirm": "Marcar como enviado",
+    "done": {
+      "sent": "Marcado como enviado.",
+      "retry": "Se inició el reembolso con tarjeta."
+    }
+  },
+  "settings": {
+    "title": "Pagos para completar una admisión",
+    "desc": "Decida si los solicitantes y patrocinadores pagan con la solicitud, después de aprobar, o más tarde con las cuotas.",
+    "wholeSchool": "Toda la escuela",
+    "feeIs": "Cuota de inscripción: {{amount}}.",
+    "noFee": "Aquí no hay cuota de inscripción.",
+    "changeFee": "Cambiar la cuota",
+    "noFeeAsked": "Sin cuota de inscripción, no se pide nada. Defínala arriba, en precios y cuotas.",
+    "applicantWhen": "¿Cuándo paga un solicitante la cuota de inscripción?",
+    "sponsorWhen": "¿Cuándo paga un patrocinador?",
+    "sponsorshipOff": "El patrocinio está desactivado. Actívelo en",
+    "sponsorPays": "Lo que paga entonces el patrocinador",
+    "smallestShare": "La parte mínima de las cuotas",
+    "shareWhere": "Defina la parte mínima en",
+    "when": {
+      "billed": {
+        "label": "Más tarde, con las cuotas",
+        "desc": "Nada retrasa la admisión. Los cargos están en la cuenta del estudiante."
+      },
+      "application": {
+        "label": "Con la solicitud",
+        "desc": "Usted aprueba cuando esté pagado."
+      },
+      "approval": {
+        "label": "Después de aprobar",
+        "desc": "Usted aprueba, pagan, y el estudiante queda inscrito."
+      }
+    },
+    "recommended": "(recomendado)",
+    "refundable": "La cuota de inscripción es reembolsable",
+    "refundableOn": "Si rechaza una solicitud, la cuota se devuelve automáticamente (tarjeta) o aparece en sus reembolsos por enviar.",
+    "refundableOff": "Usted se queda la cuota si rechaza. La página de pago lo dice claramente, y hay que marcar una casilla para aceptarlo antes de pagar. La parte de las cuotas de un patrocinador sí se devuelve.",
+    "ownFor": "Diferente para un programa",
+    "chooseProgram": "Elija un programa",
+    "add": "Añadir",
+    "useSchool": "Igual que la escuela",
+    "laterOnly": "Los cambios valen para solicitudes nuevas. Las ya hechas conservan su importe y condiciones.",
+    "saved": "Guardado.",
+    "loadFailed": "No se pudieron cargar estos ajustes.",
+    "chooseWhat": "Elija lo que paga un patrocinador: la cuota de inscripción, la parte mínima de las cuotas, o ambas.",
+    "setUpWays": "Configurar cómo cobra"
+  },
+  "errors": {
+    "unknown": "No funcionó. Inténtelo de nuevo.",
+    "terms_required": "Marque la casilla para confirmar que la cuota de inscripción no es reembolsable y luego pague.",
+    "not_yet": "Todavía no hay nada que pagar. La escuela le avisará cuando decida.",
+    "nothing_due": "No queda nada que pagar.",
+    "declined": "Esta solicitud fue rechazada, por lo que no se puede pagar.",
+    "card_unavailable": "Esta escuela no puede cobrar con tarjeta ahora. Contacte con la escuela.",
+    "not_due": "Ahora no hay ningún pago pendiente aquí.",
+    "reminded_recently": "La solicitud de pago se envió hace unos minutos. Inténtelo más tarde.",
+    "email_failed": "No se pudo enviar el correo. Inténtelo en un momento.",
+    "no_way_to_pay": "Primero hace falta una forma de pagarle: Stripe, Zelle o instrucciones de pago.",
+    "payment_unpaid": "El pago debido con esta solicitud aún no se ha recibido.",
+    "payment_returned": "Lo pagado con esta solicitud se devolvió.",
+    "payment_refund_open": "Un reembolso de esta solicitud sigue en curso. Termínelo antes de aprobar.",
+    "admission_payments_unavailable": "Estos pagos aún no están configurados en la plataforma."
+  }
+}

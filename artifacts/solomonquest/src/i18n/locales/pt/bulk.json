@@ -63,7 +63,10 @@
     "has_payment_records": "Tem pagamentos registrados na Contabilidade. Exclua este aluno individualmente para confirmar.",
     "blocked_by_database": "O banco de dados recusou a exclusão desta pessoa, então nada foi alterado. O administrador da plataforma pode ver o motivo exato nos registros do servidor.",
     "sponsor_unconfirmed": "Fale com o patrocinador primeiro e aprove a partir da inscrição.",
-    "sponsored_account_exists": "O estudante patrocinado já tem uma conta. Aprove a partir da inscrição."
+    "sponsored_account_exists": "O estudante patrocinado já tem uma conta. Aprove a partir da inscrição.",
+    "payment_unpaid": "O pagamento devido com esta inscrição ainda não foi recebido.",
+    "payment_returned": "O que foi pago com esta inscrição foi devolvido.",
+    "payment_refund_open": "Um reembolso desta inscrição ainda está em andamento. Conclua-o antes de aprovar."
   },
   "users": {
     "barLabel": "Ações em massa para pessoas",

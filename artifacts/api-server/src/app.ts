@@ -313,7 +313,7 @@ app.use("/api", limitWrites(accountChangeLimiter, ACCOUNT_CHANGE_PATHS));
 // The same per-IP limit for a school request's email code (routes/school-requests.ts).
 app.use("/api", limitWrites(guestCodeLimiter, [/^\/guest-applications\/send-code\/?$/, /^\/school-requests\/send-code\/?$/, /^\/me\/email-verification\/send-code\/?$/]));
 app.use("/api", limitWrites(guestVerifyLimiter, [/^\/guest-applications\/verify-code\/?$/]));
-app.use("/api", limitWrites(guestStatusLimiter, [/^\/guest-applications\/(status|fee-checkout(\/confirm)?)\/?$/, /^\/schools\/[^/]+\/donations\/confirm\/?$/]));
+app.use("/api", limitWrites(guestStatusLimiter, [/^\/guest-applications\/(status|fee-checkout(\/confirm)?|admission-payment\/(checkout|confirm|terms))\/?$/, /^\/schools\/[^/]+\/donations\/confirm\/?$/]));
 
 // In production, never hand a raw database / PostgREST error to the client:
 // ~260 routes answer `{ error: error.message }`, which exposes table,

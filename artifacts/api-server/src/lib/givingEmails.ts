@@ -27,7 +27,7 @@ interface SponsorBase {
 }
 
 /** Right after they apply: thank you, what happens next, and their private status page. */
-export async function sendSponsorThankYou(p: SponsorBase & { programName: string | null; percent: number; statusUrl: string; feeAmount: string | null }): Promise<void> {
+export async function sendSponsorThankYou(p: SponsorBase & { programName: string | null; percent: number; statusUrl: string; feeAmount: string | null; depositAmount?: string | null }): Promise<void> {
   const l = p.locale;
   const v = { sponsor: strong(escapeHtml(p.sponsorName)), student: strong(escapeHtml(p.studentName)), school: strong(escapeHtml(p.schoolName)), programme: strong(escapeHtml(p.programName ?? "")), percent: p.percent };
   const body = `
@@ -38,6 +38,7 @@ export async function sendSponsorThankYou(p: SponsorBase & { programName: string
     ${paragraph(t(l, "email.sponsor_thanks.pledge", v))}
     ${paragraph(t(l, "email.sponsor_thanks.next", v))}
     ${p.feeAmount ? paragraph(t(l, "email.application_received.fee", { amount: strong(escapeHtml(p.feeAmount)) })) : ""}
+    ${p.depositAmount ? paragraph(t(l, "email.admission_payment.apply_line", { amount: strong(escapeHtml(p.depositAmount)) })) : ""}
     ${center(button(escapeHtml(p.statusUrl), t(l, "email.sponsor_thanks.button")))}
     ${note(t(l, "email.sponsor_thanks.surprise", v))}
     ${paragraph(`<span style="font-size:13px;color:#666666;">${t(l, "email.sponsor_thanks.private")}</span>`)}

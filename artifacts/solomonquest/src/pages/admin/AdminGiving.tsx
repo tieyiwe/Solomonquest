@@ -23,6 +23,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { api, ApiError, CURRENCIES } from "@/lib/admissions";
 import { givingErrorText, moneyText, percentOptions, type Donation, type GivingSettings, type Sponsor, type Sponsorship } from "@/lib/giving";
+import { OwnerOnlyNote, useOwnerPowers } from "@/components/ownerPowers/ownerPowers";
 import { t } from "@/i18n";
 
 const TABS = ["sponsorships", "donations", "settings"] as const;
@@ -295,6 +296,8 @@ function ShareLink({ path }: { path: string }) {
 }
 
 function SettingsTab({ saved }: { saved: GivingSettings }) {
+  // The sponsorship part belongs to the owner (or an admin they allow); donations to any admin.
+  const locked = useOwnerPowers().locked("admission_payments");
   const queryClient = useQueryClient();
   const [d, setD] = useState(saved);
   const [amounts, setAmounts] = useState(() => saved.amounts.map((a) => String(a / 100)).join(", "));
@@ -341,11 +344,13 @@ function SettingsTab({ saved }: { saved: GivingSettings }) {
         <CardHeader>
           <div className="flex items-start justify-between gap-4">
             <div className="min-w-0"><CardTitle className="flex items-center gap-2 text-lg"><HeartHandshake className="h-5 w-5 text-primary" aria-hidden="true" />{t("giving.admin.tabSponsorships")}</CardTitle><CardDescription className="mt-1">{t("giving.admin.sponsorshipExplain")}</CardDescription></div>
-            <Switch aria-label={t("giving.admin.sponsorshipSwitch")} checked={d.sponsorshipEnabled} onCheckedChange={(v) => set({ sponsorshipEnabled: v })} />
+            <Switch aria-label={t("giving.admin.sponsorshipSwitch")} checked={d.sponsorshipEnabled} disabled={locked} onCheckedChange={(v) => set({ sponsorshipEnabled: v })} />
           </div>
         </CardHeader>
+        {locked && <CardContent className={d.sponsorshipEnabled ? "pb-4" : ""}><OwnerOnlyNote /></CardContent>}
         {d.sponsorshipEnabled && (
-          <CardContent className="space-y-5">
+          <CardContent>
+          <fieldset disabled={locked} className="m-0 min-w-0 space-y-5 border-0 p-0">
             {!d.applicationsOpen && <p className="rounded-lg border border-warning/30 bg-warning/10 p-3 text-sm">{t("giving.admin.applicationsClosed")}</p>}
             <div className="grid gap-4 sm:grid-cols-2">
               <PercentSelect id="min-school" label={t("giving.admin.minSchool")} value={String(d.minPercent)} onChange={(v) => set({ minPercent: Number(v) })} />
@@ -365,7 +370,9 @@ function SettingsTab({ saved }: { saved: GivingSettings }) {
               <Label htmlFor="sponsor-message">{t("giving.admin.sponsorMessage")}</Label>
               <Textarea id="sponsor-message" rows={3} maxLength={1000} placeholder={t("giving.public.sponsorBody", { school: "…" })} value={d.sponsorshipMessage ?? ""} onChange={(e) => set({ sponsorshipMessage: e.target.value || null })} />
             </div>
-            {saved.sponsorshipEnabled && saved.slug && <ShareLink path={`/${saved.slug}/apply?sponsor=1`} />}
+            <p className="text-sm text-muted-foreground">{t("giving.admin.whenPaid")} <Link href="/dashboard/admin/tuition#admission-payments" className="font-medium text-foreground underline underline-offset-4">{t("admissionPayments.settings.title")}</Link></p>
+          </fieldset>
+          {saved.sponsorshipEnabled && saved.slug && <div className="mt-5"><ShareLink path={`/${saved.slug}/apply?sponsor=1`} /></div>}
           </CardContent>
         )}
       </Card>

@@ -63,7 +63,10 @@
     "has_payment_records": "Has payments recorded in Accounting. Delete this student on their own to confirm.",
     "blocked_by_database": "The database refused to delete this person, so nothing was changed. Your platform administrator can see the exact reason in the server logs.",
     "sponsor_unconfirmed": "Contact the sponsor first, then approve from the application.",
-    "sponsored_account_exists": "The sponsored student already has an account. Approve from the application."
+    "sponsored_account_exists": "The sponsored student already has an account. Approve from the application.",
+    "payment_unpaid": "The payment due with this application hasn't been received yet.",
+    "payment_returned": "What was paid with this application was given back.",
+    "payment_refund_open": "A refund for this application is still under way. Finish it before approving."
   },
   "users": {
     "barLabel": "Bulk actions for people",

@@ -31,6 +31,8 @@ import {
 import { HeartHandshake } from "lucide-react";
 import { SponsorContact } from "@/components/giving/SponsorContact";
 import type { Sponsor } from "@/lib/giving";
+import { AdmissionPaymentAdmin, AdmissionPaymentBadge, RefundsOwed } from "@/components/admissions/AdmissionPaymentAdmin";
+import type { AdminPayment } from "@/lib/admissionPayments";
 import { t } from "@/i18n";
 import { formatDistance } from "@/i18n/format";
 
@@ -46,6 +48,8 @@ type Application = BaseApplication & {
   congratsEmailSentAt?: string | null;
   congratsEmailError?: string | null;
   applicantEmail?: string | null;
+  /** What must be paid to complete the admission (admission-payments.sql). */
+  admissionPayment?: AdminPayment | null;
   /** Someone applied on their behalf and will pay a share of the tuition. */
   sponsor?: Sponsor | null;
   /** Applied without an account (apply-first-join.sql): the account is made on approval. */
@@ -97,6 +101,8 @@ function answerText(a: { type: string | null; value: string }): string {
 }
 
 interface StatusChangeOptions {
+  /** Approve without the payment that completes the admission. */
+  waivePayment?: boolean;
   waiveFee?: boolean;
   waiverReason?: string;
   /** The admin confirmed moving a student of another school to this one. */
@@ -114,6 +120,8 @@ type StatusChangeResult = Application & {
   profile?: AdmissionResult["profile"];
   tuition?: { outcome: string } | null;
   alreadyApproved?: boolean;
+  /** Approved, but enrolled only once the payment arrives. */
+  awaitingPayment?: boolean;
 };
 
 function FeeBadge({ app, testId = "fee-badge" }: { app: Application; testId?: string }) {
@@ -300,6 +308,9 @@ function ApplicationDetailPanel({
   if (!app) return null;
   const feeUnpaid = app.feeStatus === "awaiting_payment";
   const enrolling = app.kind === "enrollment";
+  // Approved already: the student is enrolled when the payment arrives.
+  const awaiting = app.admissionPayment?.status === "due" && app.admissionPayment.accepted;
+  const asksAfter = app.admissionPayment?.status === "due" && app.admissionPayment.when === "approval";
 
   const waiveOnly = async () => {
     setBusy(true);
@@ -377,10 +388,11 @@ function ApplicationDetailPanel({
                 ) : (
                   <StatusBadge status={app.status} />
                 )}
-                <FeeBadge app={app} />
+                {(!app.admissionPayment || (app.feeStatus ?? "not_required") !== "not_required") && <FeeBadge app={app} />}
                 <GuestBadge app={app} />
                 <EnrollmentBadge app={app} />
                 <SponsoredBadge app={app} />
+                <AdmissionPaymentBadge payment={app.admissionPayment} applicationStatus={app.status} />
               </div>
             </div>
           </div>
@@ -449,6 +461,15 @@ function ApplicationDetailPanel({
                 )}
               </dl>
             </div>
+          )}
+
+          {app.admissionPayment && !(isRejected && app.admissionPayment.status === "due") && (
+            <AdmissionPaymentAdmin
+              applicationId={app.id}
+              applicationStatus={app.status}
+              payment={app.admissionPayment}
+              onChanged={(r) => onChanged({ admissionPayment: r.payment, ...(r.applicationStatus ? { status: r.applicationStatus } : {}) })}
+            />
           )}
 
           {/* Application fee */}
@@ -634,7 +655,12 @@ function ApplicationDetailPanel({
           {/* Action Buttons */}
           {!enrolling && !isApproved && !isRejected && (
             <div className="space-y-2">
-              {nextStatus && (
+              {awaiting && (
+                <Button variant="outline" className="w-full" onClick={() => onStatusChange(app.id, "under_review", notes)} disabled={updating} data-testid="take-back-approval">
+                  {t("admissionPayments.admin.takeBack")}
+                </Button>
+              )}
+              {nextStatus && !awaiting && (
                 <Button
                   className="w-full"
                   onClick={() => onStatusChange(app.id, nextStatus, notes)}
@@ -645,15 +671,15 @@ function ApplicationDetailPanel({
                   <ChevronRight className="ml-2 h-4 w-4" />
                 </Button>
               )}
-              <Button
+              {!awaiting && <Button
                 variant="outline"
                 className="w-full border-success/30 text-success hover:bg-success/20"
                 onClick={() => (feeUnpaid ? setWaiveOpen("approve") : onStatusChange(app.id, "approved", notes))}
                 disabled={updating}
               >
                 <CheckCircle2 className="mr-2 h-4 w-4" />
-                {feeUnpaid ? t("admin.admissions.approveFeeUnpaid") : t("admin.admissions.approveApplication")}
-              </Button>
+                {feeUnpaid ? t("admin.admissions.approveFeeUnpaid") : asksAfter ? t("admissionPayments.admin.approveAsk") : t("admin.admissions.approveApplication")}
+              </Button>}
               <Button
                 variant="outline"
                 className="w-full border-destructive/30 text-destructive hover:bg-destructive/20"
@@ -792,6 +818,7 @@ export default function AdminAdmissions() {
   const [viewStudentId, setViewStudentId] = useState<string | null>(null);
   // A student of another school: confirm moving them before approving.
   const [sponsorAsk, setSponsorAsk] = useState<null | { code: "sponsor_unconfirmed" | "sponsored_account_exists"; id: string; notes?: string; opts?: StatusChangeOptions; app?: Application }>(null);
+  const [paymentAsk, setPaymentAsk] = useState<null | { code: "payment_unpaid" | "payment_returned"; id: string; notes?: string; opts?: StatusChangeOptions }>(null);
   const [transferAsk, setTransferAsk] = useState<null | { id: string; notes?: string; opts?: StatusChangeOptions; name: string }>(null);
 
   const syncEmailToPanel = (applicationId: string, r: AdmissionResult) => {
@@ -832,6 +859,7 @@ export default function AdminAdmissions() {
             status,
             ...(notes ? { notes } : {}),
             ...(opts?.waiveFee ? { waiveFee: true, waiverReason: opts.waiverReason } : {}),
+            ...(opts?.waivePayment ? { waivePayment: true } : {}),
             ...(opts?.transferStudent ? { transferStudent: true } : {}),
             ...(opts?.sponsorConfirmed ? { sponsorConfirmed: true } : {}),
             ...(opts?.existingAccountConfirmed ? { existingAccountConfirmed: true } : {}),
@@ -852,6 +880,8 @@ export default function AdminAdmissions() {
       const wasEnrollment = (applications as Application[] | undefined)?.find((a) => a.id === id)?.kind === "enrollment";
       if (wasEnrollment) {
         toast.success(status === "approved" ? t("admin.admissions.enrollment.enrolledToast") : t("admin.admissions.enrollment.declinedToast"));
+      } else if (result.awaitingPayment) {
+        toast.success(t("admissionPayments.admin.approvedWaiting", { amount: formatMoney(result.admissionPayment?.amountCents ?? 0, result.admissionPayment?.currency) }));
       } else if (status === "approved" && result.congratsEmail?.status === "failed") {
         toast.warning(t("admin.admissions.approvedEmailFailed"), {
           description: t("admin.admissions.openToResend"),
@@ -862,12 +892,14 @@ export default function AdminAdmissions() {
         toast.success(t("admin.admissions.statusUpdated", { status: STATUS_CONFIG[status] ? t(STATUS_CONFIG[status].label) : status }));
       }
       queryClient.invalidateQueries({ queryKey: getListApplicationsQueryKey() });
+      queryClient.invalidateQueries({ queryKey: ["admission-refunds"] });
       if (selectedApp?.id === id) {
         setSelectedApp((prev) =>
           prev
             ? {
                 ...prev,
-                status,
+                status: result.awaitingPayment ? result.status : status,
+                admissionPayment: result.admissionPayment !== undefined ? result.admissionPayment : prev.admissionPayment,
                 feeStatus: (result.feeStatus as FeeStatus | undefined) ?? prev.feeStatus,
                 congratsEmailStatus: result.congratsEmail?.status ?? result.congratsEmailStatus ?? prev.congratsEmailStatus,
                 congratsEmailError: result.congratsEmail?.error ?? result.congratsEmailError ?? null,
@@ -883,6 +915,10 @@ export default function AdminAdmissions() {
         toast.error(t("admin.admissions.feeUnpaid"), { description: t("admin.admissions.feeUnpaidDesc") });
         const app = (applications as Application[] | undefined)?.find((a) => a.id === id);
         if (app) setSelectedApp(app);
+      } else if (err instanceof ApiError && (err.code === "payment_unpaid" || err.code === "payment_returned")) {
+        setPaymentAsk({ code: err.code, id, notes, opts });
+      } else if (err instanceof ApiError && err.code === "payment_refund_open") {
+        toast.error(t("admissionPayments.errors.payment_refund_open"));
       } else if (err instanceof ApiError && err.code === "applicant_in_other_school") {
         const app = (applications as Application[] | undefined)?.find((a) => a.id === id);
         setTransferAsk({ id, notes, opts, name: app?.applicantName || t("admin.admissions.confirm.theStudent") });
@@ -970,6 +1006,8 @@ export default function AdminAdmissions() {
             </span>
           </div>
         </div>
+
+        <RefundsOwed />
 
         {/* Summary cards */}
         <div className="grid grid-cols-3 lg:grid-cols-6 gap-2 sm:gap-3" role="group" aria-label={t("admin.admissions.filterByStatus")}>
@@ -1063,10 +1101,11 @@ export default function AdminAdmissions() {
                           ) : (
                             <StatusBadge status={app.status} />
                           )}
-                          <FeeBadge app={app} testId="fee-badge-card" />
+                          {(!app.admissionPayment || (app.feeStatus ?? "not_required") !== "not_required") && <FeeBadge app={app} testId="fee-badge-card" />}
                           <GuestBadge app={app} />
                           <EnrollmentBadge app={app} />
-                <SponsoredBadge app={app} />
+                          <SponsoredBadge app={app} />
+                          <AdmissionPaymentBadge payment={app.admissionPayment} applicationStatus={app.status} />
                         </span>
                       </span>
                       <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
@@ -1130,11 +1169,14 @@ export default function AdminAdmissions() {
                           )}
                         </TableCell>
                         <TableCell>
-                          <FeeBadge app={app} />
+                          <div className="flex flex-col items-start gap-1">
+                            {(!app.admissionPayment || (app.feeStatus ?? "not_required") !== "not_required") && <FeeBadge app={app} />}
+                            <AdmissionPaymentBadge payment={app.admissionPayment} applicationStatus={app.status} />
+                          </div>
                         </TableCell>
                         <TableCell onClick={(e) => e.stopPropagation()}>
                           <div className="flex items-center gap-1">
-                            {nextStatus && app.kind !== "enrollment" && app.status !== "approved" && app.status !== "rejected" && (
+                            {nextStatus && app.kind !== "enrollment" && !(app.admissionPayment?.status === "due" && app.admissionPayment.accepted) && app.status !== "approved" && app.status !== "rejected" && (
                               <Button
                                 size="sm"
                                 variant="outline"
@@ -1204,7 +1246,7 @@ export default function AdminAdmissions() {
           queryClient.invalidateQueries({ queryKey: getListApplicationsQueryKey() });
         }}
         onShowAdmission={showAdmission}
-        keepOpen={() => admittedOpen || !!viewStudentId || !!transferAsk || !!sponsorAsk || Date.now() < holdPanelUntil.current}
+        keepOpen={() => admittedOpen || !!viewStudentId || !!transferAsk || !!sponsorAsk || !!paymentAsk || Date.now() < holdPanelUntil.current}
       />
 
       <AdmissionConfirmedDialog
@@ -1265,6 +1307,36 @@ export default function AdminAdmissions() {
               }}
             >
               {sponsorAsk && t(`giving.ask.${sponsorAsk.code}.confirm`)}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog
+        open={!!paymentAsk}
+        onOpenChange={(v) => {
+          if (!v) {
+            holdPanelUntil.current = Date.now() + 500;
+            setPaymentAsk(null);
+          }
+        }}
+      >
+        <AlertDialogContent data-testid="payment-ask">
+          <AlertDialogHeader>
+            <AlertDialogTitle className="font-serif text-xl font-medium">{paymentAsk && t(`admissionPayments.admin.ask.${paymentAsk.code}.title`)}</AlertDialogTitle>
+            <AlertDialogDescription>{paymentAsk && t(`admissionPayments.admin.ask.${paymentAsk.code}.body`)}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{t("common.cancel")}</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                const ask = paymentAsk;
+                holdPanelUntil.current = Date.now() + 500;
+                setPaymentAsk(null);
+                if (ask) handleStatusChange(ask.id, "approved", ask.notes, { ...ask.opts, waivePayment: true });
+              }}
+            >
+              {t("admissionPayments.admin.ask.confirm")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

@@ -94,6 +94,7 @@ const SUBPAGES: SubDef[] = [
   { id: "accounting-settings", parent: "/dashboard/admin/accounting", titleKey: "accounting.page.tabSettings", href: "/dashboard/admin/accounting?tab=settings", icon: Settings },
   // Admin › Tuition
   { id: "tuition-fees", parent: "/dashboard/admin/tuition", titleKey: "accounting.tuition.setupTitle", href: "/dashboard/admin/tuition#fees-heading" },
+  { id: "tuition-admission-payments", parent: "/dashboard/admin/tuition", titleKey: "admissionPayments.settings.title", href: "/dashboard/admin/tuition#admission-payments" },
   { id: "tuition-charges", parent: "/dashboard/admin/tuition", titleKey: "accounting.tuition.chargesTitle", href: "/dashboard/admin/tuition#charges-heading" },
   // Admin › Giving
   { id: "giving-sponsorships", parent: "/dashboard/admin/giving", titleKey: "giving.admin.tabSponsorships", href: "/dashboard/admin/giving?tab=sponsorships" },

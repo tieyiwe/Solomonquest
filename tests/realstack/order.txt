@@ -88,3 +88,4 @@ registration-in-tuition.sql
 school-assist.sql
 school-live-view.sql
 sponsorship-donations.sql
+admission-payments.sql

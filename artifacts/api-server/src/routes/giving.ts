@@ -29,6 +29,7 @@ import {
 import { connectSponsor, emailSponsorApproved, endSponsorship, mapSponsor, sponsorLocale, sponsorName, tuitionWithoutRegistration, type SponsorRow } from "../lib/sponsorship";
 import { sendSponsorShareChanged } from "../lib/givingEmails";
 import { confirmDonationSession, mapDonation, newReference, tellSchoolOfDonation, thankDonor, type DonationRow } from "../lib/donations";
+import { requireOwnerPower, tellOwnerPowerUsed } from "../lib/ownerPowers";
 import { isLocale } from "../i18n";
 
 /**
@@ -299,10 +300,21 @@ router.put("/giving/settings", requireAuth, async (req: AuthenticatedRequest, re
     return;
   }
   try {
-    if ((await loadGivingSettings(schoolId)).tableMissing) {
+    const before = await loadGivingSettings(schoolId);
+    if (before.tableMissing) {
       res.status(503).json(GIVING_SETUP_ERROR);
       return;
     }
+    // The sponsorship part is the owner's, and the admins they allow. Any
+    // admin may still save the donation part.
+    const wanted = new Map(parsed.programMinimums.map((p) => [p.programId, p.minPercent]));
+    const sponsorshipChanged =
+      parsed.row.sponsorship_enabled !== before.sponsorshipEnabled ||
+      parsed.row.sponsor_min_percent !== before.minPercent ||
+      parsed.row.sponsorship_message !== before.sponsorshipMessage ||
+      wanted.size !== before.programMinimums.size ||
+      Array.from(wanted).some(([id, min]) => before.programMinimums.get(id) !== min);
+    if (sponsorshipChanged && !(await requireOwnerPower(req, res, schoolId, "admission_payments"))) return;
     // Only this school's own programs.
     const { data: programs } = await supabaseAdmin.from("programs").select("id").eq("school_id", schoolId);
     const mine = new Set((programs ?? []).map((p) => p.id as string));
@@ -336,6 +348,7 @@ router.put("/giving/settings", requireAuth, async (req: AuthenticatedRequest, re
       const { error: e } = await supabaseAdmin.from("program_sponsor_minimums").delete().eq("school_id", schoolId).in("program_id", gone);
       if (e) throw e;
     }
+    if (sponsorshipChanged) tellOwnerPowerUsed({ schoolId, actorId: req.userId, kind: "admission_payments" });
     res.json(await settingsView(schoolId));
   } catch (err) {
     fail(res, err, "settings not saved");

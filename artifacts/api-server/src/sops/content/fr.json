@@ -310,7 +310,35 @@
         { "q": "Un candidat dit ne pas avoir reçu le code à 6 chiffres.", "a": "Demandez-lui de vérifier ses spams. Un code est valable 15 minutes. Il peut en demander un nouveau au bout de 60 secondes, jusqu'à 5 fois par heure, et il en faut un nouveau après 5 essais erronés." },
         { "q": "Un candidat sans compte a perdu le lien vers sa candidature.", "a": "Il se trouve dans l'e-mail « candidature reçue » et dans chaque e-mail de statut que vous lui envoyez. Changer le statut (par exemple en En cours d'examen) envoie un nouvel e-mail avec le lien." },
         { "q": "Quelqu'un a besoin d'une place mais n'a pas postulé en ligne, ou les candidatures sont fermées.", "a": "Envoyez-lui plutôt une invitation d'élève : Admissions y renvoie sous « Vous admettez quelqu'un qui n'a pas postulé en ligne ? »." },
-        { "q": "La candidature porte le badge Parrainage.", "a": "Quelqu'un a déposé cette candidature et s'est engagé à payer une part des frais. Appelez ce parrain avant d'accepter : voir Accueillir un parrain et accepter l'étudiant." }
+        { "q": "La candidature porte le badge Parrainage.", "a": "Quelqu'un a déposé cette candidature et s'est engagé à payer une part des frais. Appelez ce parrain avant d'accepter : voir Accueillir un parrain et accepter l'étudiant." },
+        { "q": "L'acceptation indique que le paiement n'est pas arrivé, ou le demande d'abord.", "a": "Votre école demande un paiement pour finaliser une admission. Voir Demander un paiement pour finaliser une admission." }
+      ]
+    },
+    "admin-admission-payments": {
+      "title": "Demander un paiement pour finaliser une admission",
+      "summary": "Décidez si les candidats et les parrains paient avec la candidature, après votre accord ou plus tard avec la scolarité, puis suivez chaque paiement jusqu'à l'inscription ou au remboursement.",
+      "before": [
+        "Vous êtes le propriétaire de l'école, ou il vous a accordé Paiements d'admission et parrainage.",
+        "Les frais d'inscription sont définis et l'on peut vous payer : Stripe, Zelle ou instructions de paiement."
+      ],
+      "steps": [
+        { "action": "Ouvrez Frais de scolarité et allez à Paiements pour finaliser une admission. Choisissez quand un candidat paie les frais d'inscription : plus tard avec la scolarité, avec la candidature, ou après votre accord.", "where": "Frais de scolarité > Paiements pour finaliser une admission", "tip": "Après votre accord est recommandé : personne ne paie pour une place qu'il n'obtient pas, il n'y a donc rien à rembourser." },
+        { "action": "Choisissez quand un parrain paie, et quoi : les frais d'inscription, la part minimale de la scolarité, ou les deux. La part minimale se règle dans Soutien > Paramètres." },
+        { "action": "Si l'on paie avec la candidature, décidez si les frais d'inscription sont remboursables. Si un programme a besoin de ses propres règles, ajoutez-le sous Différent pour un programme. Touchez Enregistrer.", "warning": "Si elle n'est pas remboursable, la page de paiement le dit clairement et il faut cocher une case pour l'accepter avant de payer. Vous ne gardez les frais que de ceux qui ont accepté." },
+        { "action": "Ouvrez une candidature. La fiche de paiement montre ce qui est dû et si c'est payé. Les paiements par carte sont enregistrés automatiquement. Quand de l'argent arrive par Zelle ou autrement, touchez Marquer comme reçu.", "where": "Admissions" },
+        { "action": "Acceptez. Avec Après votre accord, touchez Accepter et demander le paiement : le candidat ou le parrain reçoit un e-mail, et l'étudiant est inscrit dès l'arrivée de l'argent. L'étudiant parrainé n'apprend la bonne nouvelle qu'à ce moment.", "tip": "Ce qui a été payé est déduit de la facture de scolarité : rien n'est facturé deux fois." },
+        { "action": "Si vous refusez quelqu'un qui a payé, un paiement par carte est remboursé automatiquement. Les autres apparaissent sous Remboursements à envoyer, en haut des Admissions : rendez l'argent, puis touchez J'ai rendu l'argent.", "where": "Admissions" }
+      ],
+      "done": [
+        "Les nouvelles candidatures montrent ce qui est dû et quand.",
+        "Remboursements à envoyer est vide."
+      ],
+      "problems": [
+        { "q": "Puis-je admettre quelqu'un qui ne peut pas payer maintenant ?", "a": "Oui. Sur la fiche de paiement, touchez Continuer sans et donnez un motif. C'est enregistré avec votre nom. Les frais restent sur la facture de scolarité ; pour en dispenser l'étudiant, utilisez une exonération en Comptabilité." },
+        { "q": "Un remboursement par carte n'a pas abouti.", "a": "Votre solde Stripe est peut-être trop bas. Sous Remboursements à envoyer, touchez Réessayer la carte plus tard, ou envoyez l'argent autrement et touchez J'ai rendu l'argent." },
+        { "q": "J'ai modifié les frais. Que deviennent les candidatures déjà faites ?", "a": "Elles gardent le montant et les conditions de remboursement du moment où elles ont été faites. Seules les nouvelles changent." },
+        { "q": "Quelqu'un a payé mais n'est pas encore inscrit.", "a": "Vous recevez une notification avec la raison. Corrigez-la, puis ouvrez la candidature et acceptez-la de nouveau. Le paiement est en sécurité et ne compte qu'une fois." },
+        { "q": "Les réglages sont grisés.", "a": "Ils appartiennent au propriétaire de l'école. Il peut vous accorder Paiements d'admission et parrainage dans Utilisateurs." }
       ]
     },
     "admin-standalone-enrollment": {
@@ -359,6 +387,7 @@
       ],
       "problems": [
         { "q": "Les frais d'inscription peuvent-ils être compris dans la scolarité ?", "a": "Oui. Dans le prix du programme (Programmes, ou Scolarité > Prix), activez Compris dans les frais de scolarité sous ses frais d'inscription. Avec un prix de 1 000 et des frais de 100, un nouvel élève est facturé 100 d'inscription + 900 de scolarité. Désactivé, les 100 s'ajoutent en plus. Un élève ayant déjà payé l'inscription dans votre école est facturé du prix entier en scolarité. Rien ne change pour les élèves déjà facturés." },
+        { "q": "Les frais d'inscription peuvent-ils être payés avant l'inscription de l'étudiant ?", "a": "Oui. Plus bas sur la page Frais de scolarité, le propriétaire choisit si on les paie avec la candidature ou après l'accord, et s'ils sont remboursables. Voir Demander un paiement pour finaliser une admission." },
         { "q": "Un cours d'un programme a son propre tarif.", "a": "Les élèves d'un programme paient uniquement les frais du programme, jamais les prix de ses cours. Un cours d'un programme ne peut plus recevoir de prix propre (sa page le précise) ; un ancien prix reste enregistré mais n'est jamais facturé, et la page Frais de scolarité le liste." },
         { "q": "J'ai passé un prix de fixe à flexible (ou l'inverse). Que se passe-t-il pour les élèves déjà facturés ?", "a": "Rien : ils gardent la facturation et l'échéancier avec lesquels ils ont été facturés et ne sont jamais facturés deux fois. Seuls les élèves admis ou inscrits ensuite ont les nouvelles conditions. Ajustez la facturation d'un élève existant depuis Comptabilité si besoin." },
         { "q": "La section des frais d'inscription indique qu'ils ne sont pas activés.", "a": "Demandez à l'administrateur de la plateforme d'exécuter fees-and-tuition.sql. Les tarifs de scolarité fonctionnent déjà." }
@@ -1044,17 +1073,17 @@
     },
     "owner-allow-admins": {
       "title": "Autoriser un autre administrateur à utiliser un des pouvoirs du propriétaire",
-      "summary": "Trois choses n'appartiennent qu'à vous, propriétaire de l'école. Laissez un administrateur de confiance en faire une, et reprenez-la quand vous voulez.",
+      "summary": "Quatre choses n'appartiennent qu'à vous, propriétaire de l'école. Laissez un administrateur de confiance en faire une, et reprenez-la quand vous voulez.",
       "before": [
         "Vous êtes le propriétaire de l'école (le compte qui a créé l'école, ou auquel la propriété a été transférée).",
         "La personne est déjà administratrice de cette école."
       ],
       "steps": [
         { "action": "Ouvrez Utilisateurs. La carte Ce que les autres administrateurs peuvent faire est en haut ; vous seul la voyez.", "where": "Utilisateurs" },
-        { "action": "Trouvez l'administrateur. Chacun a trois interrupteurs : Coordonnées de paiement, Adresse web et Suppression de l'école.", "tip": "Coordonnées de paiement couvre le destinataire Zelle, le compte Stripe et les instructions de paiement. Adresse web couvre l'adresse web de l'école et son propre domaine." },
+        { "action": "Trouvez l'administrateur. Chacun a quatre interrupteurs : Coordonnées de paiement, Adresse web, Suppression de l'école, et Paiements d'admission et parrainage.", "tip": "Coordonnées de paiement couvre le destinataire Zelle, le compte Stripe et les instructions de paiement. Adresse web couvre l'adresse web de l'école et son propre domaine. Paiements d'admission et parrainage couvre ce que candidats et parrains paient pour finaliser une admission, quand, si c'est remboursable, et les réglages de parrainage." },
         { "action": "Activez seulement ce dont cette personne a besoin. C'est effectif tout de suite, et elle reçoit une notification.", "warning": "Coordonnées de paiement permet de changer où va l'argent de l'école. Ne l'accordez qu'à quelqu'un à qui vous confieriez le compte bancaire de l'école." },
         { "action": "Pour la reprendre, désactivez l'interrupteur. Cela s'arrête tout de suite, et la personne est prévenue." },
-        { "action": "Surveillez vos notifications : vous êtes prévenu chaque fois qu'un administrateur autorisé modifie les coordonnées de paiement, l'adresse web ou le domaine, ou demande la suppression de l'école." }
+        { "action": "Surveillez vos notifications : vous êtes prévenu chaque fois qu'un administrateur autorisé modifie les coordonnées de paiement, l'adresse web ou le domaine, les paiements d'admission ou le parrainage, ou demande la suppression de l'école." }
       ],
       "done": [
         "L'interrupteur reste activé pour cet administrateur, qui peut maintenant modifier ce réglage.",
@@ -1063,7 +1092,7 @@
       "problems": [
         { "q": "Un interrupteur s'est désactivé tout seul.", "a": "Ce que vous avez accordé prend fin quand la personne n'est plus administratrice de l'école, quand son compte est suspendu et, pour tout le monde, quand l'école change de propriétaire. Cela ne revient pas : réactivez-le si elle en a encore besoin." },
         { "q": "Je ne trouve pas l'administrateur dans la carte.", "a": "Seuls les administrateurs actuels de cette école sont listés. Nommez d'abord la personne administratrice, puis revenez ici." },
-        { "q": "Un administrateur que j'ai autorisé peut-il le transmettre à quelqu'un d'autre ?", "a": "Non. Seul le propriétaire de l'école peut accorder ou reprendre ces trois choses." }
+        { "q": "Un administrateur que j'ai autorisé peut-il le transmettre à quelqu'un d'autre ?", "a": "Non. Seul le propriétaire de l'école peut accorder ou reprendre ces quatre choses." }
       ]
     },
     "admin-sponsorships": {
@@ -1073,7 +1102,7 @@
         "Les candidatures sont ouvertes et vos programmes ont leurs prix."
       ],
       "steps": [
-        { "action": "Activez Autoriser les parrainages et choisissez la plus petite part des frais qu'un parrain doit couvrir, pour toute l'école ou par programme. Touchez Enregistrer.", "where": "Soutien > Paramètres", "tip": "La part ne comprend jamais les frais d'inscription. La modifier plus tard ne change pas les engagements déjà pris." },
+        { "action": "Activez Autoriser les parrainages et choisissez la plus petite part des frais qu'un parrain doit couvrir, pour toute l'école ou par programme. Touchez Enregistrer.", "where": "Soutien > Paramètres", "tip": "La part ne comprend jamais les frais d'inscription. La modifier plus tard ne change pas les engagements déjà pris. Seul le propriétaire, ou un administrateur qu'il autorise, peut modifier les réglages de parrainage." },
         { "action": "Quand une candidature parrainée arrive, ouvrez-la. Le badge Parrainage indique la part ; la fiche montre le téléphone, l'e-mail et le lien du parrain.", "where": "Admissions" },
         { "action": "Appelez le parrain. Remerciez-le, confirmez la part et son lien avec l'étudiant, puis touchez J'ai parlé au parrain.", "warning": "Ne contactez pas encore l'étudiant : le parrainage est peut-être une surprise et vous pouvez encore refuser." },
         { "action": "Lisez les réponses, puis acceptez ou refusez comme pour toute candidature.", "tip": "L'acceptation envoie à l'étudiant une lettre de félicitations qui nomme le parrain, avec le lien de son compte, et au parrain le lien d'un compte comme celui d'un parent. Le refus n'écrit qu'au parrain." },
@@ -1084,6 +1113,7 @@
         "La candidature est acceptée et le parrainage est Actif."
       ],
       "problems": [
+        { "q": "Le parrain peut-il payer avant que l'étudiant commence ?", "a": "Oui. Le propriétaire peut demander au parrain les frais d'inscription, la part minimale ou les deux, avec la candidature ou après l'accord. Voir Demander un paiement pour finaliser une admission. Après l'accord, la lettre de l'étudiant part une fois que le parrain a payé." },
         { "q": "L'étudiant a déjà un compte.", "a": "Vérifiez avec l'étudiant que cette personne le parraine vraiment. Vous pouvez accepter sans accès, puis toucher Donner l'accès parent dans Soutien quand l'étudiant est d'accord." },
         { "q": "Le parrain peut payer moins, ou plus, que prévu.", "a": "Dans Soutien, touchez Modifier la part sur ce parrainage. Le parrain reçoit un e-mail avec la nouvelle part." },
         { "q": "Le parrain cesse d'aider.", "a": "Touchez Mettre fin au parrainage. Le parrain perd l'accès donné, les paiements faits restent et personne ne reçoit d'e-mail : prévenez l'étudiant et convenez du paiement du reste." }

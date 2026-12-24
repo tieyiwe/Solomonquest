@@ -109,6 +109,7 @@ export const visitorGuides: Guide[] = [
       { title: "Submit", text: "Tap Submit Application. We email you a private link to follow your application. If you're accepted, the school's email has a link to set up your password.", screen: "review", target: "submit", set: { done: { open: true } } },
     ],
     troubleshoot: [
+      { problem: "I'm asked to pay to complete the application", fix: "Some schools ask for the registration fee, or a share of the tuition from a sponsor, with the application or after approval. Your application's page shows the amount, how to pay it and whether it is refundable. It is taken off the tuition bill." },
       { problem: "The code didn't arrive", fix: "Check your spam folder. You can ask for a new code after a minute, up to five times an hour." },
       { problem: "Where do I see what happened to my application?", fix: "Open the private link in your \"Application received\" email. It shows the status and, if there's a fee, how to pay it." },
       { problem: "I can't see any courses", fix: "The school hasn't published courses for applicants yet. Contact the school directly." },
@@ -133,6 +134,7 @@ export const visitorGuides: Guide[] = [
       { title: "After approval", text: "The student receives a letter that names you, with a link to create their account. You get an account like a parent's, where you see their progress and pay your share." },
     ],
     troubleshoot: [
+      { problem: "I'm asked to pay to complete the application", fix: "Some schools ask for the registration fee, or a share of the tuition from a sponsor, with the application or after approval. Your application's page shows the amount, how to pay it and whether it is refundable. It is taken off the tuition bill." },
       { problem: "I'm approved but I don't see the student", fix: "The student may already have had an account. The school asks them first, then opens access for you. Contact the school." },
     ],
     related: ["apply-to-a-school"],

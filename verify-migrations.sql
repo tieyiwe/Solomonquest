@@ -764,7 +764,15 @@ select * from (values
     and to_regclass('public.donations') is not null
     and to_regclass('public.donations_payment_intent_key') is not null
     and exists (select 1 from information_schema.columns
-      where table_schema='public' and table_name='student_applications' and column_name='sponsored'))
+      where table_schema='public' and table_name='student_applications' and column_name='sponsored')),
+
+  ('admission-payments.sql: admission_payment_settings, admission_payments and the admission_payments owner power',
+    to_regclass('public.admission_payment_settings') is not null
+    and to_regclass('public.admission_payments') is not null
+    and to_regclass('public.admission_payments_intent_key') is not null
+    and exists (select 1 from pg_constraint
+      where conrelid = to_regclass('public.school_owner_power_grants') and contype = 'c'
+        and pg_get_constraintdef(oid) like '%admission_payments%'))
 
 ) as checks(migration, ok)
 order by ok asc, migration;

@@ -275,6 +275,48 @@
       "body": "{{school}} a reçu votre don de {{amount}}. Au nom de nos étudiants et de notre équipe : merci.",
       "encourage": "Des dons comme le vôtre aident les étudiants à apprendre, à grandir et à terminer ce qu'ils ont commencé.",
       "record": "Pour vos dossiers : référence {{reference}}, reçu le {{date}}."
+    },
+    "admission_payment": {
+      "registration": "Frais d'inscription",
+      "tuition": "Part des frais de scolarité ({{percent}} %)",
+      "apply_line": "{{amount}} sont à payer pour compléter cette candidature. Votre page de candidature indique ce que cela couvre et comment payer.",
+      "not_refundable": "Les frais d'inscription ne sont pas remboursables, même si l'école refuse la candidature. Vous devrez le confirmer avant de payer.",
+      "pay_button": "Voir et payer",
+      "question": "Une question sur ce paiement ? Contactez {{school}}.",
+      "approved_applicant": {
+        "subject": "{{school}} a accepté votre candidature : encore une étape",
+        "heading": "Vous êtes accepté(e) : encore une étape",
+        "body": "Bonne nouvelle : {{school}} a accepté votre candidature à {{programme}}. Payez {{amount}} pour finaliser votre inscription. Dès réception du paiement, vous serez inscrit(e) et recevrez votre lettre d'admission."
+      },
+      "approved_sponsor": {
+        "subject": "{{student}} est accepté(e) à {{school}} : garantissez sa place",
+        "heading": "Candidature acceptée : garantissez sa place",
+        "body": "{{school}} a accepté la candidature que vous avez faite pour {{student}} à {{programme}}. Payez {{amount}} pour garantir sa place. Nous annoncerons la bonne nouvelle à {{student}} dès réception du paiement."
+      },
+      "apply_applicant": {
+        "subject": "Complétez votre candidature à {{school}}",
+        "heading": "Votre candidature attend un paiement",
+        "body": "{{school}} pourra se prononcer sur votre candidature à {{programme}} après avoir reçu {{amount}}."
+      },
+      "apply_sponsor": {
+        "subject": "Complétez la candidature de {{student}} à {{school}}",
+        "heading": "La candidature attend un paiement",
+        "body": "{{school}} pourra se prononcer sur la candidature que vous avez faite pour {{student}} à {{programme}} après avoir reçu {{amount}}."
+      },
+      "received": {
+        "subject": "{{school}} a reçu votre paiement",
+        "heading": "Paiement reçu",
+        "body": "Merci. {{school}} a reçu votre paiement de {{amount}}.",
+        "held": "Il sera déduit des frais d'inscription et de scolarité lorsque l'étudiant sera inscrit.",
+        "enrolled": "{{student}} est maintenant inscrit(e). Merci d'avoir rendu cela possible."
+      },
+      "returned": {
+        "subject": "À propos de votre paiement à {{school}}",
+        "heading": "À propos de votre paiement",
+        "card": "La candidature a été refusée : nous remboursons {{amount}} sur la carte utilisée. Le montant arrive généralement sous 5 à 10 jours ouvrés.",
+        "other": "La candidature a été refusée : {{school}} vous rendra {{amount}}. L'école vous l'enverra directement.",
+        "kept": "Les frais d'inscription de {{kept}} ne sont pas rendus : ils n'étaient pas remboursables, comme vous l'avez confirmé avant de payer."
+      }
     }
   },
   "tuition": {
@@ -789,7 +831,9 @@
       "granted_deletion": "Le propriétaire de {{school}} vous autorise désormais à demander la suppression de l'école.",
       "revoked_payouts": "Le propriétaire de {{school}} ne vous autorise plus à modifier les coordonnées de paiement de l'école.",
       "revoked_web_address": "Le propriétaire de {{school}} ne vous autorise plus à modifier l'adresse web ou le domaine de l'école.",
-      "revoked_deletion": "Le propriétaire de {{school}} ne vous autorise plus à demander la suppression de l'école."
+      "revoked_deletion": "Le propriétaire de {{school}} ne vous autorise plus à demander la suppression de l'école.",
+      "granted_admission_payments": "Le propriétaire de {{school}} vous autorise désormais à modifier ce que les candidats et les parrains paient pour finaliser une admission, ainsi que les réglages de parrainage.",
+      "revoked_admission_payments": "Le propriétaire de {{school}} ne vous autorise plus à modifier les paiements d'admission ni les réglages de parrainage."
     },
     "owner_power_used": {
       "title_web_address": "Adresse web modifiée à {{school}}",
@@ -797,7 +841,9 @@
       "body_web_address": "{{name}} a changé l'adresse web de {{school}} en : {{detail}}. Les liens avec l'ancienne adresse ne fonctionnent plus. Si vous ne vous y attendiez pas, ouvrez Image de marque et vérifiez tout de suite.",
       "body_custom_domain": "{{name}} a demandé à connecter le domaine {{detail}} à {{school}}. Si vous ne vous y attendiez pas, ouvrez Image de marque et vérifiez tout de suite.",
       "body_custom_domain_removed": "{{name}} a déconnecté le domaine propre de {{school}}. Si vous ne vous y attendiez pas, ouvrez Image de marque et vérifiez.",
-      "body_deletion": "{{name}} a demandé à la plateforme de supprimer {{school}}. Si vous ne vous y attendiez pas, contactez tout de suite l'équipe de la plateforme."
+      "body_deletion": "{{name}} a demandé à la plateforme de supprimer {{school}}. Si vous ne vous y attendiez pas, contactez tout de suite l'équipe de la plateforme.",
+      "title_admission_payments": "Paiements d'admission ou réglages de parrainage modifiés à {{school}}",
+      "body_admission_payments": "{{name}} a modifié ce que les candidats ou les parrains paient pour finaliser une admission à {{school}}, ou ses réglages de parrainage."
     },
     "assist_completed": {
       "title": "Assistance terminée",
@@ -815,6 +861,37 @@
     "donation_received": {
       "title": "{{name}} a donné {{amount}}",
       "body": "Le paiement par carte est passé (référence {{reference}}). Nous avons envoyé un e-mail de remerciement."
+    },
+    "admission_payment_received": {
+      "title": "Paiement reçu avec une candidature",
+      "body": "{{payer}} a payé {{amount}} pour {{name}}. La candidature est prête à être examinée."
+    },
+    "admission_payment_stuck": {
+      "title": "Payé, mais pas encore inscrit",
+      "body": "{{amount}} sont arrivés pour {{name}}, dont la candidature est acceptée, mais l'inscription n'a pas pu être finalisée : {{reason}} Ouvrez la candidature et acceptez-la de nouveau."
+    },
+    "admission_payment_twice": {
+      "title": "Payé deux fois",
+      "body": "Un second paiement par carte de {{amount}} est arrivé pour {{name}}. Remboursez-le depuis votre tableau de bord Stripe (référence {{reference}})."
+    },
+    "admission_payment_not_credited": {
+      "title": "Paiement absent du compte de scolarité",
+      "body": "{{name}} est inscrit(e), mais les {{amount}} déjà payés n'ont pas pu être ajoutés à son compte de scolarité. Enregistrez-les dans Comptabilité."
+    },
+    "admission_refund_check": {
+      "title": "Vérifiez un remboursement",
+      "body": "Une candidature a été refusée, mais son remboursement n'a pas pu être lancé. Ouvrez la candidature et vérifiez si de l'argent doit être rendu."
+    },
+    "admission_refund_owed": {
+      "title": "Remboursement à faire",
+      "body": "{{payer}} a payé {{amount}} pour {{name}}, dont la candidature a été refusée. Rendez cette somme, puis indiquez-la comme envoyée dans Admissions.",
+      "body_card": "Le remboursement par carte de {{amount}} à {{payer}} pour {{name}} n'a pas abouti. Réessayez, ou rendez la somme autrement, dans Admissions."
+    },
+    "admission_payment_due": {
+      "title": "{{school}} vous a accepté(e) : encore une étape",
+      "body": "Payez {{amount}} pour finaliser votre inscription.",
+      "title_apply": "Votre candidature à {{school}} attend un paiement",
+      "body_apply": "Payez {{amount}} pour que l'école puisse se prononcer."
     }
   },
   "zelle": {

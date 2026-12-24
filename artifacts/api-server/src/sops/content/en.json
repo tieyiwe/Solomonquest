@@ -381,9 +381,43 @@
         { "q": "An applicant says they didn't get the 6-digit code.", "a": "Ask them to check spam. A code works for 15 minutes. They can ask for a new one after 60 seconds, up to 5 times an hour, and need a new one after 5 wrong tries." },
         { "q": "An applicant without an account lost the link to their application.", "a": "It is in their \"application received\" email, and in every status email you send them. Changing the status (for example to Under Review) sends a new email with the link." },
         { "q": "Someone needs a place but didn't apply online, or applications are closed.", "a": "Send them a student invitation instead: Admissions links to it under \"Admitting someone who didn't apply online?\"." },
-        { "q": "The application has a Sponsored badge.", "a": "Someone applied for this student and promised to pay a share of the tuition. Call that sponsor before you approve: see Welcome a sponsor and approve the student." }
+        { "q": "The application has a Sponsored badge.", "a": "Someone applied for this student and promised to pay a share of the tuition. Call that sponsor before you approve: see Welcome a sponsor and approve the student." },
+        { "q": "Approving says the payment hasn't been received, or asks for payment first.", "a": "Your school asks for a payment to complete an admission. See Ask for payment to complete an admission." }
       ],
-      "related": ["admin-admissions-setup", "admin-record-payment", "admin-zelle-confirm", "admin-invite-users", "admin-sponsorships"]
+      "related": ["admin-admissions-setup", "admin-record-payment", "admin-zelle-confirm", "admin-invite-users", "admin-sponsorships", "admin-admission-payments"]
+    },
+    {
+      "id": "admin-admission-payments",
+      "category": "admissions",
+      "audience": "admin",
+      "minutes": 10,
+      "updated": "2026-12-24",
+      "title": "Ask for payment to complete an admission",
+      "summary": "Decide whether applicants and sponsors pay with the application, after you approve, or later with the tuition, then follow each payment to enrollment or refund.",
+      "before": [
+        "You are the school's owner, or the owner allowed you Admission payments and sponsorship.",
+        "The registration fee is set, and people can pay you: Stripe, Zelle or payment instructions."
+      ],
+      "steps": [
+        { "action": "Open Tuition and go to Payments to complete an admission. Choose when an applicant pays the registration fee: later with the tuition, with the application, or after you approve.", "where": "Tuition > Payments to complete an admission", "link": "/dashboard/admin/tuition", "tip": "After you approve is recommended: nobody pays for a place they don't get, so there is nothing to refund." },
+        { "action": "Choose when a sponsor pays, and what: the registration fee, the smallest share of the tuition, or both. The smallest share is set in Giving > Settings." },
+        { "action": "If people pay with the application, decide whether the registration fee is refundable. If one program needs different rules, add it under Different for one program. Tap Save.", "warning": "If it is not refundable, the payment page says so clearly and people must tick a box to agree before they can pay. You keep the fee only from someone who agreed." },
+        { "action": "Open an application. The payment card shows what is due and whether it is paid. Card payments are marked by themselves. When Zelle or other money arrives, tap Mark as received.", "where": "Admissions", "link": "/dashboard/admin/admissions" },
+        { "action": "Approve. With After you approve, tap Approve and ask for payment: the applicant or sponsor is emailed, and the student is enrolled as soon as the money arrives. The sponsored student hears the good news only then.", "tip": "What was paid is taken off the student's tuition bill: nothing is charged twice." },
+        { "action": "If you decline someone who has paid, a card payment is refunded by itself. Other payments appear under Refunds to send at the top of Admissions: send the money back, then tap I sent it back.", "where": "Admissions", "link": "/dashboard/admin/admissions" }
+      ],
+      "done": [
+        "New applications show what is due and when.",
+        "Refunds to send is empty."
+      ],
+      "problems": [
+        { "q": "Can I admit someone who can't pay now?", "a": "Yes. On the payment card tap Go ahead without it and give a reason. It is recorded with your name. The fees stay on the student's tuition bill; to forgive them, use a waiver in Accounting." },
+        { "q": "A card refund didn't go through.", "a": "Your Stripe balance may be too low. Under Refunds to send, tap Try the card again later, or send the money another way and tap I sent it back." },
+        { "q": "I changed the fee. What happens to applications already made?", "a": "They keep the amount and the refund terms they were made with. Only new applications get the new ones." },
+        { "q": "Someone paid but isn't enrolled yet.", "a": "You get a notification with the reason. Fix it, then open the application and approve it again. The payment is safe and counts once." },
+        { "q": "The settings are greyed out.", "a": "They belong to the school's owner. The owner can allow you Admission payments and sponsorship in Users." }
+      ],
+      "related": ["admin-review-applications", "admin-tuition-fees", "admin-sponsorships", "admin-admissions-setup"]
     },
     {
       "id": "admin-sponsorships",
@@ -397,7 +431,7 @@
         "Applications are live and your programs have their prices."
       ],
       "steps": [
-        { "action": "Switch on Allow sponsorships and choose the smallest share of the tuition a sponsor must cover, for the whole school or by program. Tap Save.", "where": "Giving > Settings", "link": "/dashboard/admin/giving?tab=settings", "tip": "The share never includes the registration fee. Changing the smallest share later doesn't change promises already made." },
+        { "action": "Switch on Allow sponsorships and choose the smallest share of the tuition a sponsor must cover, for the whole school or by program. Tap Save.", "where": "Giving > Settings", "link": "/dashboard/admin/giving?tab=settings", "tip": "The share never includes the registration fee. Changing the smallest share later doesn't change promises already made. Only the owner, or an admin they allow, can change the sponsorship settings." },
         { "action": "When a sponsored application arrives, open it. The Sponsored badge shows the share; the card shows the sponsor's phone, email and relationship.", "where": "Admissions", "link": "/dashboard/admin/admissions" },
         { "action": "Call the sponsor. Thank them, confirm the share and that they know the student, then tap I spoke with the sponsor.", "warning": "Don't contact the student yet: the sponsorship may be a surprise, and you may still decline." },
         { "action": "Read the answers and approve or reject as for any application.", "tip": "Approving sends the student a congratulations letter that names the sponsor, with their account link, and sends the sponsor a link to an account like a parent's. Rejecting writes to the sponsor only." },
@@ -408,11 +442,12 @@
         "The application is approved and the sponsorship shows Active."
       ],
       "problems": [
+        { "q": "Can the sponsor pay before the student starts?", "a": "Yes. The owner can ask the sponsor for the registration fee, the smallest share, or both, with the application or after approval. See Ask for payment to complete an admission. After approval, the student's letter goes out once the sponsor has paid." },
         { "q": "The student already has an account.", "a": "Check with the student that this person really sponsors them. You can approve without access, then tap Give parent access in Giving once the student agrees." },
         { "q": "The sponsor can pay less, or more, than promised.", "a": "In Giving, tap Change share on that sponsorship. The sponsor gets an email with the new share." },
         { "q": "The sponsor stops helping.", "a": "Tap End sponsorship. They lose the access it gave, payments already made stay, and nobody is emailed: tell the student yourself and agree how the rest is paid." }
       ],
-      "related": ["admin-review-applications", "admin-tuition-fees", "admin-donations"]
+      "related": ["admin-review-applications", "admin-tuition-fees", "admin-donations", "admin-admission-payments"]
     },
     {
       "id": "admin-standalone-enrollment",
@@ -450,7 +485,7 @@
       "category": "finance",
       "audience": "admin",
       "minutes": 10,
-      "updated": "2026-12-20",
+      "updated": "2026-12-24",
       "title": "Set tuition and the registration fee",
       "summary": "Decide what each program and stand-alone course costs and whether new students pay a one-time registration fee. Charges are then created automatically.",
       "before": [
@@ -471,11 +506,12 @@
       ],
       "problems": [
         { "q": "Can the registration fee be part of the tuition?", "a": "Yes. In a program's price (Programs, or Tuition > Prices), switch on Part of the tuition under its registration fee. With a price of 1,000 and a fee of 100, a new student is billed 100 registration + 900 tuition. Off, the 100 is added on top. A student who already paid registration at your school is billed the full price as tuition. Students already billed don't change." },
+        { "q": "Can the registration fee be paid before the student is enrolled?", "a": "Yes. Further down the Tuition page, the owner chooses whether it is paid with the application or after approval, and whether it is refundable. See Ask for payment to complete an admission." },
         { "q": "A course inside a program has its own price.", "a": "Students in a program pay the program's tuition only, never its courses' prices. A course inside a program can't get a price of its own any more (its course page says so); an old one stays saved but is never charged, and the Tuition page lists it." },
         { "q": "I switched a price between fixed and flexible. What happens to students already billed?", "a": "Nothing: they keep the charge and schedule they were billed with and are never billed twice. Only students admitted or enrolled afterwards get the new terms. Adjust an existing student's charge from Accounting if needed." },
         { "q": "The registration fee section says it isn't switched on.", "a": "Ask your platform administrator to run fees-and-tuition.sql. Tuition prices already work." }
       ],
-      "related": ["admin-programs-pricing", "admin-record-payment", "admin-admissions-setup"]
+      "related": ["admin-programs-pricing", "admin-record-payment", "admin-admissions-setup", "admin-admission-payments"]
     },
     {
       "id": "admin-record-payment",
@@ -880,19 +916,19 @@
       "category": "security",
       "audience": "owner",
       "minutes": 5,
-      "updated": "2026-12-23",
+      "updated": "2026-12-24",
       "title": "Allow another admin one of the owner's powers",
-      "summary": "Three things are yours alone as the school's owner. Let a trusted admin do one of them, and take it back when you want.",
+      "summary": "Four things are yours alone as the school's owner. Let a trusted admin do one of them, and take it back when you want.",
       "before": [
         "You are the school's owner (the account that created the school, or that ownership was transferred to).",
         "The person is already an admin of this school."
       ],
       "steps": [
         { "action": "Open Users. The card What other admins are allowed is at the top; only you see it.", "where": "Users", "link": "/dashboard/admin/users" },
-        { "action": "Find the admin. Each one has three switches: Payment details, Web address and School deletion.", "tip": "Payment details covers the Zelle recipient, the Stripe account and the payment instructions. Web address covers the school's web address and its own domain." },
+        { "action": "Find the admin. Each one has four switches: Payment details, Web address, School deletion, and Admission payments and sponsorship.", "tip": "Payment details covers the Zelle recipient, the Stripe account and the payment instructions. Web address covers the school's web address and its own domain. Admission payments and sponsorship covers what applicants and sponsors pay to complete an admission, when, whether it is refundable, and the sponsorship settings." },
         { "action": "Switch on only what this person needs. It works at once, and they get a notification.", "warning": "Payment details lets them change where the school's money goes. Allow it only to someone you would trust with the school's bank account." },
         { "action": "To take it back, switch it off. It stops at once, and they are told." },
-        { "action": "Watch your notifications: you are told every time an allowed admin changes the payment details, the web address or the domain, or asks for the school to be deleted." }
+        { "action": "Watch your notifications: you are told every time an allowed admin changes the payment details, the web address or the domain, the admission payments or sponsorship settings, or asks for the school to be deleted." }
       ],
       "done": [
         "The switch stays on for that admin, and they can now change that setting.",
@@ -901,7 +937,7 @@
       "problems": [
         { "q": "A switch went off by itself.", "a": "What you allowed ends when the person stops being an admin of the school, when their account is suspended, and for everyone when the school gets a new owner. It does not come back: switch it on again if they still need it." },
         { "q": "I can't find the admin in the card.", "a": "Only current admins of this school are listed. Make the person an admin first, then come back here." },
-        { "q": "Can an admin I allowed pass it on to someone else?", "a": "No. Only the school's owner can allow or take back these three things." }
+        { "q": "Can an admin I allowed pass it on to someone else?", "a": "No. Only the school's owner can allow or take back these four things." }
       ],
       "related": ["admin-school-deletion", "admin-payment-instructions", "admin-branding"]
     },

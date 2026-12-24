@@ -1,0 +1,208 @@
+{
+  "registration": "Registration fee",
+  "tuitionShare": "{{percent}}% of the tuition",
+  "total": "Total",
+  "refundable": "If the school declines the application, you get this back in full.",
+  "cancelled": "Payment cancelled. You can pay from this page whenever you're ready.",
+  "paidToast": "Payment received. Thank you!",
+  "payCard": "Pay {{amount}} by card",
+  "confirmedBySchool": "Once your payment arrives, {{school}} confirms it and you receive an email.",
+  "notRefundable": {
+    "title": "The registration fee is not refundable",
+    "body": "You won't get {{amount}} back, even if the school declines the application.",
+    "tuitionBack": "The tuition part is returned if the application is declined.",
+    "agree": "I understand that the registration fee is not refundable, even if the application is declined.",
+    "continue": "Agree and see how to pay",
+    "agreed": "You agreed to this."
+  },
+  "notice": {
+    "application": {
+      "title": "To pay with your application",
+      "applicant": "After you submit, you'll see how to pay. The school makes its decision once this is paid. It is taken off your bill when you enroll.",
+      "sponsor": "After you submit, you'll see how to pay. The school makes its decision once this is paid. It counts toward what you sponsor and the student's bill."
+    },
+    "approval": {
+      "title": "To pay if the school approves",
+      "applicant": "Nothing to pay now. If you're approved, paying this completes your enrollment.",
+      "sponsor": "Nothing to pay now. If the student is approved, paying this secures their place."
+    }
+  },
+  "later": {
+    "applicant": "If {{school}} approves your application, you pay this to complete your enrollment. Nothing to pay yet.",
+    "sponsor": "If {{school}} approves {{student}}, you pay this to secure their place. Nothing to pay yet."
+  },
+  "due": {
+    "approvedTitle": "You're approved: pay to complete your enrollment",
+    "sponsorTitle": "{{student}} is approved: secure their place",
+    "applyTitle": "Pay to complete this application",
+    "approvedApplicant": "{{school}} has approved your application. As soon as your payment arrives, you're enrolled.",
+    "approvedSponsor": "{{school}} has approved the application. As soon as your payment arrives, {{student}} is enrolled and hears the good news.",
+    "applyApplicant": "{{school}} makes its decision once this is paid.",
+    "applySponsor": "{{school}} makes its decision about {{student}} once this is paid."
+  },
+  "state": {
+    "paidHeld": {
+      "title": "{{amount}} received",
+      "body": "Your payment is complete. {{school}} will now make its decision."
+    },
+    "paidWaiting": {
+      "title": "{{amount}} received",
+      "body": "Your payment is safe. {{school}} is completing the enrollment."
+    },
+    "paidEnrolled": {
+      "title": "{{amount}} received",
+      "body": "It has been added to the tuition account."
+    },
+    "waived": {
+      "title": "No payment needed now",
+      "body": "{{school}} doesn't need this payment up front. The fees will be on the tuition bill."
+    },
+    "refunding": {
+      "title": "{{amount}} is on its way back to you",
+      "body": "A card refund usually takes 5 to 10 business days. Otherwise the school sends it to you directly."
+    },
+    "refunded": {
+      "title": "{{amount}} was returned",
+      "body": "A card refund can take 5 to 10 business days to show on your statement."
+    },
+    "kept": {
+      "title": "The registration fee is not returned",
+      "body": "It was not refundable, as you agreed before paying."
+    },
+    "keptShare": "{{amount}} paid toward the tuition was returned."
+  },
+  "badge": {
+    "accepted": "Approved, awaiting payment",
+    "due": "Payment due",
+    "later": "Pays after approval",
+    "paid": "Paid",
+    "waived": "Not needed up front",
+    "refunding": "Being refunded",
+    "refund_owed": "Refund owed",
+    "refunded": "Refunded",
+    "kept": "Fee kept"
+  },
+  "method": {
+    "stripe": "Card",
+    "zelle": "Zelle",
+    "other": "Another way"
+  },
+  "admin": {
+    "title": "Payment to complete the admission",
+    "hint": {
+      "accepted": "You approved this. {{name}} has been asked to pay; the student is enrolled as soon as it arrives.",
+      "due": "You can approve once this is paid. Card payments are marked by themselves; mark Zelle and other payments when they arrive.",
+      "later": "When you approve, {{name}} is asked to pay this. The student is enrolled once it arrives."
+    },
+    "credited": "Paid {{when}} ({{method}}) and on the student's tuition account.",
+    "held": "Paid {{when}} ({{method}}). It goes on the tuition account when the student is enrolled, or back to the payer if you decline.",
+    "waived": "Not needed up front. The fees stay on the student's tuition bill.",
+    "reasonIs": "Reason: {{reason}}",
+    "refund_owed": "{{amount}} still has to go back to the payer. See \"Refunds to send\" on the admissions page.",
+    "refunding": "A card refund of {{amount}} is under way.",
+    "refunded": "{{amount}} was returned.",
+    "kept": "You keep the registration fee of {{amount}}: the payer agreed that it is not refundable.",
+    "termsAgreed": "Agreed that the registration fee is not refundable, {{when}}.",
+    "termsNotAgreed": "Has not agreed yet that the registration fee is not refundable. Without that, all of it goes back if you decline.",
+    "received": "Mark as received",
+    "receivedConfirm": "I received {{amount}}",
+    "remind": "Send a reminder",
+    "waive": "Go ahead without it",
+    "waiveHint": "They won't have to pay this first. The fees stay on the student's tuition bill.",
+    "reason": "Reason (optional)",
+    "how": "How it was paid",
+    "reference": "Reference (optional)",
+    "done": {
+      "received": "Payment recorded.",
+      "waive": "Done. This payment isn't needed up front.",
+      "remind": "Reminder sent."
+    },
+    "enrolledNow": "Done. The student is enrolled.",
+    "approveAsk": "Approve and ask for payment",
+    "approvedWaiting": "Approved. They have been asked to pay {{amount}}, and the student is enrolled when it arrives.",
+    "takeBack": "Take back the approval",
+    "ask": {
+      "payment_unpaid": {
+        "title": "This hasn't been paid yet",
+        "body": "The payment due with this application hasn't arrived. You can wait for it, or approve now without it: the fees stay on the student's tuition bill."
+      },
+      "payment_returned": {
+        "title": "The payment was given back",
+        "body": "What was paid with this application was returned. You can approve without it: the fees will be on the student's tuition bill."
+      },
+      "confirm": "Approve without it"
+    }
+  },
+  "refunds": {
+    "title": "Refunds to send",
+    "desc": "These people paid for an application that was declined. Send the money back, then mark it as sent.",
+    "for": "for {{name}}",
+    "underWay": "The card refund is under way. Nothing to do.",
+    "failed": "The card refund didn't go through. Check your Stripe balance and try again, or send it another way.",
+    "retry": "Try the card again",
+    "sent": "I sent it back",
+    "sentConfirm": "Mark as sent",
+    "done": {
+      "sent": "Marked as sent.",
+      "retry": "The card refund was started."
+    }
+  },
+  "settings": {
+    "title": "Payments to complete an admission",
+    "desc": "Decide whether applicants and sponsors pay with the application, after you approve, or later with the tuition.",
+    "wholeSchool": "Whole school",
+    "feeIs": "Registration fee: {{amount}}.",
+    "noFee": "No registration fee is set here.",
+    "changeFee": "Change the fee",
+    "noFeeAsked": "Without a registration fee, nobody is asked for one. Set it above under \"Prices and fees\".",
+    "applicantWhen": "When does an applicant pay the registration fee?",
+    "sponsorWhen": "When does a sponsor pay?",
+    "sponsorshipOff": "Sponsorship is off. Turn it on in",
+    "sponsorPays": "What the sponsor pays then",
+    "smallestShare": "The smallest share of the tuition",
+    "shareWhere": "Set the smallest share in",
+    "when": {
+      "billed": {
+        "label": "Later, with the tuition",
+        "desc": "Nothing holds up the admission. The fees are on the student's bill."
+      },
+      "application": {
+        "label": "With the application",
+        "desc": "You approve once it's paid."
+      },
+      "approval": {
+        "label": "After you approve",
+        "desc": "You approve, they pay, then the student is enrolled."
+      }
+    },
+    "recommended": "(recommended)",
+    "refundable": "The registration fee is refundable",
+    "refundableOn": "If you decline an application, the fee goes back automatically (card), or shows in your refunds to send.",
+    "refundableOff": "You keep the fee if you decline. The payment page says so clearly, and people must tick a box to agree before they can pay. A sponsor's tuition share still goes back.",
+    "ownFor": "Different for one program",
+    "chooseProgram": "Choose a program",
+    "add": "Add",
+    "useSchool": "Same as the school",
+    "laterOnly": "Changes count for new applications. Those already made keep the amount and terms they were made with.",
+    "saved": "Saved.",
+    "loadFailed": "These settings couldn't be loaded.",
+    "chooseWhat": "Choose what a sponsor pays: the registration fee, the smallest share of the tuition, or both.",
+    "setUpWays": "Set up how you're paid"
+  },
+  "errors": {
+    "unknown": "That didn't work. Please try again.",
+    "terms_required": "Tick the box to confirm that the registration fee is not refundable, then pay.",
+    "not_yet": "There is nothing to pay yet. The school tells you when it has decided.",
+    "nothing_due": "There is nothing left to pay.",
+    "declined": "This application was declined, so it can't be paid.",
+    "card_unavailable": "This school can't take card payments right now. Please contact the school.",
+    "not_due": "There is no payment due here right now.",
+    "reminded_recently": "The payment request was sent a few minutes ago. Try again a little later.",
+    "email_failed": "The email couldn't be sent. Try again in a moment.",
+    "no_way_to_pay": "People need a way to pay you first: Stripe, Zelle or payment instructions.",
+    "payment_unpaid": "The payment due with this application hasn't been received yet.",
+    "payment_returned": "What was paid with this application was given back.",
+    "payment_refund_open": "A refund for this application is still under way. Finish it before approving.",
+    "admission_payments_unavailable": "These payments aren't set up on the platform yet."
+  }
+}

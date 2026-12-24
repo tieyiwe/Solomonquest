@@ -275,6 +275,48 @@
       "body": "A {{school}} recebeu a sua doação de {{amount}}. Em nome dos nossos estudantes e da equipe: obrigado.",
       "encourage": "Doações como a sua ajudam os estudantes a aprender, crescer e terminar o que começaram.",
       "record": "Para o seu registro: referência {{reference}}, recebida em {{date}}."
+    },
+    "admission_payment": {
+      "registration": "Taxa de matrícula",
+      "tuition": "Parte das mensalidades ({{percent}}%)",
+      "apply_line": "É preciso pagar {{amount}} para completar esta inscrição. Sua página de inscrição mostra o que o valor cobre e como pagar.",
+      "not_refundable": "A taxa de matrícula não é reembolsável, mesmo que a escola recuse a inscrição. Você precisará confirmar isso antes de pagar.",
+      "pay_button": "Ver e pagar",
+      "question": "Dúvidas sobre este pagamento? Fale com {{school}}.",
+      "approved_applicant": {
+        "subject": "{{school}} aprovou sua inscrição: falta um passo",
+        "heading": "Inscrição aprovada: falta um passo",
+        "body": "Boa notícia: {{school}} aprovou sua inscrição em {{programme}}. Pague {{amount}} para concluir sua matrícula. Assim que o pagamento chegar, você será matriculado e receberá sua carta de admissão."
+      },
+      "approved_sponsor": {
+        "subject": "A inscrição de {{student}} em {{school}} foi aprovada: garanta a vaga",
+        "heading": "Aprovada: garanta a vaga",
+        "body": "{{school}} aprovou a inscrição que você fez para {{student}} em {{programme}}. Pague {{amount}} para garantir a vaga. Daremos a boa notícia a {{student}} assim que o pagamento chegar."
+      },
+      "apply_applicant": {
+        "subject": "Complete sua inscrição em {{school}}",
+        "heading": "Sua inscrição aguarda pagamento",
+        "body": "{{school}} poderá decidir sobre sua inscrição em {{programme}} quando tiver recebido {{amount}}."
+      },
+      "apply_sponsor": {
+        "subject": "Complete a inscrição de {{student}} em {{school}}",
+        "heading": "A inscrição aguarda pagamento",
+        "body": "{{school}} poderá decidir sobre a inscrição que você fez para {{student}} em {{programme}} quando tiver recebido {{amount}}."
+      },
+      "received": {
+        "subject": "{{school}} recebeu seu pagamento",
+        "heading": "Pagamento recebido",
+        "body": "Obrigado. {{school}} recebeu seu pagamento de {{amount}}.",
+        "held": "O valor será descontado da taxa de matrícula e das mensalidades quando o aluno for matriculado.",
+        "enrolled": "A matrícula de {{student}} está concluída. Obrigado por tornar isso possível."
+      },
+      "returned": {
+        "subject": "Sobre seu pagamento a {{school}}",
+        "heading": "Sobre seu pagamento",
+        "card": "A inscrição foi recusada, por isso estamos devolvendo {{amount}} ao cartão usado no pagamento. Costuma chegar em 5 a 10 dias úteis.",
+        "other": "A inscrição foi recusada, por isso {{school}} vai devolver {{amount}} a você. A escola enviará o valor diretamente.",
+        "kept": "A taxa de matrícula de {{kept}} não é devolvida: ela não era reembolsável, como você confirmou antes de pagar."
+      }
     }
   },
   "tuition": {
@@ -789,7 +831,9 @@
       "granted_deletion": "O proprietário de {{school}} agora permite que você solicite a exclusão da escola.",
       "revoked_payouts": "O proprietário de {{school}} não permite mais que você altere os dados de pagamento da escola.",
       "revoked_web_address": "O proprietário de {{school}} não permite mais que você altere o endereço web ou o domínio da escola.",
-      "revoked_deletion": "O proprietário de {{school}} não permite mais que você solicite a exclusão da escola."
+      "revoked_deletion": "O proprietário de {{school}} não permite mais que você solicite a exclusão da escola.",
+      "granted_admission_payments": "O proprietário de {{school}} agora permite que você altere o que candidatos e patrocinadores pagam para concluir uma admissão, e as configurações de patrocínio.",
+      "revoked_admission_payments": "O proprietário de {{school}} não permite mais que você altere os pagamentos de admissão nem as configurações de patrocínio."
     },
     "owner_power_used": {
       "title_web_address": "Endereço web alterado em {{school}}",
@@ -797,7 +841,9 @@
       "body_web_address": "{{name}} alterou o endereço web de {{school}} para: {{detail}}. Os links com o endereço antigo deixam de funcionar. Se você não esperava isso, abra Identidade visual e verifique imediatamente.",
       "body_custom_domain": "{{name}} pediu para conectar o domínio {{detail}} a {{school}}. Se você não esperava isso, abra Identidade visual e verifique imediatamente.",
       "body_custom_domain_removed": "{{name}} desconectou o domínio próprio de {{school}}. Se você não esperava isso, abra Identidade visual e verifique.",
-      "body_deletion": "{{name}} pediu à plataforma que exclua {{school}}. Se você não esperava isso, entre em contato com a equipe da plataforma imediatamente."
+      "body_deletion": "{{name}} pediu à plataforma que exclua {{school}}. Se você não esperava isso, entre em contato com a equipe da plataforma imediatamente.",
+      "title_admission_payments": "Pagamentos de admissão ou patrocínio alterados em {{school}}",
+      "body_admission_payments": "{{name}} alterou o que candidatos ou patrocinadores pagam para concluir uma admissão em {{school}}, ou suas configurações de patrocínio."
     },
     "assist_completed": {
       "title": "Assistência concluída",
@@ -815,6 +861,37 @@
     "donation_received": {
       "title": "{{name}} doou {{amount}}",
       "body": "O pagamento com cartão foi concluído (referência {{reference}}). Já agradecemos por e-mail."
+    },
+    "admission_payment_received": {
+      "title": "Pagamento recebido com uma inscrição",
+      "body": "{{payer}} pagou {{amount}} por {{name}}. A inscrição está pronta para análise."
+    },
+    "admission_payment_stuck": {
+      "title": "Pago, mas ainda sem matrícula",
+      "body": "Chegaram {{amount}} por {{name}}, com a inscrição aprovada, mas a matrícula não pôde ser concluída: {{reason}} Abra a inscrição e aprove-a novamente."
+    },
+    "admission_payment_twice": {
+      "title": "Pago duas vezes",
+      "body": "Chegou um segundo pagamento com cartão de {{amount}} por {{name}}. Reembolse-o no seu painel do Stripe (referência {{reference}})."
+    },
+    "admission_payment_not_credited": {
+      "title": "Pagamento fora da conta de mensalidades",
+      "body": "{{name}} já está com a matrícula feita, mas os {{amount}} já pagos não puderam ser lançados na conta de mensalidades. Registre-os em Contabilidade."
+    },
+    "admission_refund_check": {
+      "title": "Verifique um reembolso",
+      "body": "Uma inscrição foi recusada, mas o reembolso não pôde ser iniciado. Abra a inscrição e verifique se há dinheiro a devolver."
+    },
+    "admission_refund_owed": {
+      "title": "Reembolso pendente",
+      "body": "{{payer}} pagou {{amount}} por {{name}}, cuja inscrição foi recusada. Devolva o valor e marque-o como enviado em Admissões.",
+      "body_card": "O reembolso no cartão de {{amount}} a {{payer}} por {{name}} não foi concluído. Tente de novo, ou devolva de outra forma, em Admissões."
+    },
+    "admission_payment_due": {
+      "title": "{{school}} aprovou sua inscrição: falta um passo",
+      "body": "Pague {{amount}} para concluir sua matrícula.",
+      "title_apply": "Sua inscrição em {{school}} aguarda pagamento",
+      "body_apply": "Pague {{amount}} para que a escola possa decidir."
     }
   },
   "zelle": {

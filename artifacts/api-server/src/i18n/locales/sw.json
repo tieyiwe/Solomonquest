@@ -275,6 +275,48 @@
       "body": "{{school}} imepokea mchango wako wa {{amount}}. Kwa niaba ya wanafunzi na wafanyakazi wetu: asante.",
       "encourage": "Michango kama wako huwasaidia wanafunzi kujifunza, kukua na kumaliza walichoanza.",
       "record": "Kwa kumbukumbu zako: nambari ya kumbukumbu {{reference}}, umepokelewa tarehe {{date}}."
+    },
+    "admission_payment": {
+      "registration": "Ada ya usajili",
+      "tuition": "Sehemu ya ada ya masomo ({{percent}}%)",
+      "apply_line": "{{amount}} zinahitajika kukamilisha ombi hili. Ukurasa wa ombi lako unaonyesha zinagharamia nini na jinsi ya kulipa.",
+      "not_refundable": "Ada ya usajili hairudishwi, hata kama shule itakataa ombi. Utaombwa kuthibitisha hili kabla ya kulipa.",
+      "pay_button": "Tazama na ulipe",
+      "question": "Una swali kuhusu malipo haya? Wasiliana na {{school}}.",
+      "approved_applicant": {
+        "subject": "{{school}} imekubali ombi lako: imebaki hatua moja",
+        "heading": "Umekubaliwa: imebaki hatua moja",
+        "body": "Habari njema: {{school}} imekubali ombi lako la {{programme}}. Lipa {{amount}} ili kukamilisha kujiunga kwako. Malipo yakifika tu, utaandikishwa na kupokea barua yako ya kukubaliwa."
+      },
+      "approved_sponsor": {
+        "subject": "{{student}} amekubaliwa {{school}}: hakikisha nafasi yake",
+        "heading": "Amekubaliwa: hakikisha nafasi yake",
+        "body": "{{school}} imekubali ombi ulilomfanyia {{student}} la {{programme}}. Lipa {{amount}} ili kuhakikisha nafasi yake. Tutamwandikia {{student}} habari njema mara tu malipo yatakapofika."
+      },
+      "apply_applicant": {
+        "subject": "Kamilisha ombi lako kwa {{school}}",
+        "heading": "Ombi lako linasubiri malipo",
+        "body": "{{school}} itaweza kuamua kuhusu ombi lako la {{programme}} baada ya kupokea {{amount}}."
+      },
+      "apply_sponsor": {
+        "subject": "Kamilisha ombi la {{student}} kwa {{school}}",
+        "heading": "Ombi linasubiri malipo",
+        "body": "{{school}} itaweza kuamua kuhusu ombi ulilomfanyia {{student}} la {{programme}} baada ya kupokea {{amount}}."
+      },
+      "received": {
+        "subject": "{{school}} imepokea malipo yako",
+        "heading": "Malipo yamepokelewa",
+        "body": "Asante. {{school}} imepokea malipo yako ya {{amount}}.",
+        "held": "Yatahesabiwa kwenye ada ya usajili na ada ya masomo mwanafunzi atakapoandikishwa.",
+        "enrolled": "{{student}} sasa ameandikishwa. Asante kwa kuwezesha hili."
+      },
+      "returned": {
+        "subject": "Kuhusu malipo yako kwa {{school}}",
+        "heading": "Kuhusu malipo yako",
+        "card": "Ombi limekataliwa, kwa hiyo tunarudisha {{amount}} kwenye kadi uliyolipia. Kwa kawaida hufika ndani ya siku 5 hadi 10 za kazi.",
+        "other": "Ombi limekataliwa, kwa hiyo {{school}} itakurudishia {{amount}}. Shule itakutumia moja kwa moja.",
+        "kept": "Ada ya usajili ya {{kept}} hairudishwi: haikuwa ya kurudishwa, kama ulivyothibitisha kabla ya kulipa."
+      }
     }
   },
   "tuition": {
@@ -787,7 +829,9 @@
       "granted_deletion": "Mmiliki wa {{school}} sasa anakuruhusu kuomba shule ifutwe.",
       "revoked_payouts": "Mmiliki wa {{school}} hakuruhusu tena kubadilisha maelezo ya malipo ya shule.",
       "revoked_web_address": "Mmiliki wa {{school}} hakuruhusu tena kubadilisha anwani ya wavuti au kikoa cha shule.",
-      "revoked_deletion": "Mmiliki wa {{school}} hakuruhusu tena kuomba shule ifutwe."
+      "revoked_deletion": "Mmiliki wa {{school}} hakuruhusu tena kuomba shule ifutwe.",
+      "granted_admission_payments": "Mmiliki wa {{school}} sasa anakuruhusu kubadilisha kile waombaji na wafadhili wanacholipa kukamilisha udahili, na mipangilio ya ufadhili.",
+      "revoked_admission_payments": "Mmiliki wa {{school}} hakuruhusu tena kubadilisha malipo ya udahili au mipangilio ya ufadhili."
     },
     "owner_power_used": {
       "title_web_address": "Anwani ya wavuti imebadilishwa katika {{school}}",
@@ -795,7 +839,9 @@
       "body_web_address": "{{name}} amebadilisha anwani ya wavuti ya {{school}} kuwa: {{detail}}. Viungo vyenye anwani ya zamani vinaacha kufanya kazi. Kama hukutarajia hili, fungua Utambulisho na ukague mara moja.",
       "body_custom_domain": "{{name}} ameomba kuunganisha kikoa {{detail}} na {{school}}. Kama hukutarajia hili, fungua Utambulisho na ukague mara moja.",
       "body_custom_domain_removed": "{{name}} ametenganisha kikoa cha {{school}}. Kama hukutarajia hili, fungua Utambulisho na ukague.",
-      "body_deletion": "{{name}} ameomba jukwaa lifute {{school}}. Kama hukutarajia hili, wasiliana na timu ya jukwaa mara moja."
+      "body_deletion": "{{name}} ameomba jukwaa lifute {{school}}. Kama hukutarajia hili, wasiliana na timu ya jukwaa mara moja.",
+      "title_admission_payments": "Malipo ya udahili au mipangilio ya ufadhili imebadilishwa katika {{school}}",
+      "body_admission_payments": "{{name}} amebadilisha kile waombaji au wafadhili wanacholipa kukamilisha udahili katika {{school}}, au mipangilio yake ya ufadhili."
     },
     "assist_completed": {
       "title": "Usaidizi umekamilika",
@@ -813,6 +859,37 @@
     "donation_received": {
       "title": "{{name}} amechangia {{amount}}",
       "body": "Malipo ya kadi yamekamilika (kumbukumbu {{reference}}). Tumemshukuru kwa barua pepe."
+    },
+    "admission_payment_received": {
+      "title": "Malipo yamepokelewa pamoja na ombi",
+      "body": "{{payer}} amelipa {{amount}} kwa ajili ya {{name}}. Ombi liko tayari kukaguliwa."
+    },
+    "admission_payment_stuck": {
+      "title": "Amelipa, lakini bado hajaandikishwa",
+      "body": "{{amount}} zimefika kwa ajili ya {{name}}, ambaye amekubaliwa, lakini uandikishaji haukukamilika: {{reason}} Fungua ombi na ulikubali tena."
+    },
+    "admission_payment_twice": {
+      "title": "Imelipwa mara mbili",
+      "body": "Malipo ya pili ya kadi ya {{amount}} yamefika kwa ajili ya {{name}}. Yarudishe kupitia dashibodi yako ya Stripe (kumbukumbu {{reference}})."
+    },
+    "admission_payment_not_credited": {
+      "title": "Malipo hayapo kwenye akaunti ya ada",
+      "body": "{{name}} ameandikishwa, lakini {{amount}} zilizokwisha lipwa hazikuweza kuongezwa kwenye akaunti yake ya ada. Zirekodi kwenye Uhasibu."
+    },
+    "admission_refund_check": {
+      "title": "Kagua marejesho",
+      "body": "Ombi lilikataliwa, lakini marejesho yake hayakuweza kuanzishwa. Fungua ombi na uangalie kama kuna fedha za kurudisha."
+    },
+    "admission_refund_owed": {
+      "title": "Marejesho yanadaiwa",
+      "body": "{{payer}} alilipa {{amount}} kwa ajili ya {{name}}, ambaye ombi lake limekataliwa. Zirudishe, kisha uweke alama kuwa zimetumwa kwenye Udahili.",
+      "body_card": "Marejesho ya kadi ya {{amount}} kwa {{payer}} kwa ajili ya {{name}} hayakufanikiwa. Jaribu tena, au uzirudishe kwa njia nyingine, kwenye Udahili."
+    },
+    "admission_payment_due": {
+      "title": "{{school}} imekukubali: imebaki hatua moja",
+      "body": "Lipa {{amount}} ili kukamilisha kujiunga kwako.",
+      "title_apply": "Ombi lako kwa {{school}} linasubiri malipo",
+      "body_apply": "Lipa {{amount}} ili shule iweze kuamua."
     }
   },
   "zelle": {

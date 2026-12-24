@@ -71,7 +71,7 @@ router.put("/schools/:id/owner-powers/:userId", requireAuth, async (req: Authent
   const userId = one(req.params.userId);
   const { power, allowed } = (req.body ?? {}) as { power?: unknown; allowed?: unknown };
   if (!isOwnerPower(power) || typeof allowed !== "boolean") {
-    res.status(400).json({ error: "power must be payouts, web_address or deletion, and allowed true or false" });
+    res.status(400).json({ error: "power must be one of payouts, web_address, deletion or admission_payments, and allowed true or false" });
     return;
   }
   try {
@@ -140,7 +140,7 @@ router.put("/schools/:id/owner-powers/:userId", requireAuth, async (req: Authent
       transactional: true,
       title: msg(allowed ? "notifications.owner_power.granted_title" : "notifications.owner_power.revoked_title", { school: (school.name as string) ?? "" }),
       body: msg(`notifications.owner_power.${allowed ? "granted" : "revoked"}_${power}`, { school: (school.name as string) ?? "" }),
-      link: power === "payouts" ? "/dashboard/admin/accounting?tab=settings" : power === "web_address" ? "/dashboard/admin/branding" : "/dashboard/admin/danger-zone",
+      link: power === "payouts" ? "/dashboard/admin/accounting?tab=settings" : power === "web_address" ? "/dashboard/admin/branding" : power === "admission_payments" ? "/dashboard/admin/tuition" : "/dashboard/admin/danger-zone",
       schoolId: id,
       metadata: { power, by: req.userId ?? null },
     }).catch(() => undefined);

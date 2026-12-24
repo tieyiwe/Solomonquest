@@ -33,6 +33,7 @@ import {
 import { useAuth } from "@/contexts/AuthContext";
 import { useQuery } from "@tanstack/react-query";
 import { cn } from "@/lib/utils";
+import { AdmissionPaymentNotice } from "@/components/admissions/AdmissionPaymentPanel";
 import { api, fetchPublicAdmissions, type FeeInfo, type PublicProgram } from "@/lib/admissions";
 import { installmentText, priceText } from "@/components/admissions/pricingText";
 import { rich } from "@/components/public/RichText";
@@ -525,6 +526,10 @@ export default function SchoolApply() {
   const fee: FeeInfo | null = impliedProgram ? impliedProgram.applicationFee : (admissions?.applicationFee ?? null);
   const standaloneSelected = selectedCourseIds.filter((id) => !schoolCourses.find((c) => c.id === id)?.programId);
   const feeDue = !!fee?.required;
+  // What completes the admission (someone already studying here isn't registered twice).
+  const quotes = (impliedProgram ? impliedProgram.admissionPayments : admissions?.admissionPayments) ?? null;
+  const studiesHere = !!user && user.role === "student" && user.schoolId === school?.id;
+  const paymentQuote = sponsoring ? quotes?.sponsor : studiesHere ? null : quotes?.applicant;
   // The fee can only be paid by Zelle (no card checkout yet): word it that way.
   const zelleOnly = !!admissions?.paymentOptions && !admissions.paymentOptions.card && admissions.paymentOptions.zelle;
 
@@ -954,6 +959,8 @@ export default function SchoolApply() {
               </div>
             )}
 
+            <AdmissionPaymentNotice quote={paymentQuote} sponsoring={sponsoring} />
+
             {(!hasPrograms || shownCourses.length > 0) && !isProgramsLoading && !programsFailed && (
             <div>
               <h2 className="font-serif text-2xl sm:text-[1.75rem] font-semibold text-foreground mb-1">
@@ -1218,6 +1225,8 @@ export default function SchoolApply() {
                 </CardContent>
               </Card>
             )}
+
+            <AdmissionPaymentNotice quote={paymentQuote} sponsoring={sponsoring} testId="review-admission-payment" />
 
             {/* Stand-alone courses only: a course inside a program is billed the
                 program's tuition, never a price of its own (the server refuses it too). */}

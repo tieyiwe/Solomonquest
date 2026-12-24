@@ -42,6 +42,8 @@ import { loadZelleSettings, publicZelle } from "../lib/zellePayments";
 import { getSchoolPaymentInfo } from "../lib/tuitionLedger";
 import { GUEST_SETUP_ERROR, applicationReference, guestSetupMissing, isTokenShaped, sha256Hex } from "../lib/guestApplications";
 import { afterEnrollmentFeePaid, completeEnrollment, describeEnrollment, enrollmentLineName, onEnrollmentFeeSession } from "../lib/standaloneEnrollment";
+import { adminPayment, isPayable, loadAdmissionPayment, loadQuoteBasis, paymentWays, publicPayment } from "../lib/admissionPayments";
+import type { PlanRow } from "../lib/programTuition";
 import { loadSponsor } from "../lib/sponsorship";
 import { withSingleCheckout } from "../lib/checkoutGuard";
 
@@ -167,8 +169,15 @@ router.get("/schools/:id/admissions/public", optionalAuth, async (req: Authentic
   const overrideByProgram = new Map((overrides ?? []).map((o) => [o.program_id as string, o.application_fee_cents as number | null]));
   const feeConfig = feeConfigFromRow(settings);
   const schoolFee = resolveApplicationFee(feeConfig, null);
+  // What an applicant or a sponsor must pay to complete an admission, and when.
+  const basis = await loadQuoteBasis(schoolId).catch(() => null);
+  const admissionPaymentsOf = (programId: string | null) => ({
+    applicant: basis?.quote("applicant", programId, programId ? ((planByProgram.get(programId) as unknown as PlanRow) ?? null) : null) ?? null,
+    sponsor: basis?.giving.sponsorshipEnabled ? (basis.quote("sponsor", programId, programId ? ((planByProgram.get(programId) as unknown as PlanRow) ?? null) : null) ?? null) : null,
+  });
 
   res.json({
+    admissionPayments: admissionPaymentsOf(null),
     applicationFee: { required: schoolFee.required, amountCents: schoolFee.amountCents, currency: schoolFee.currency },
     // How an application fee can be paid: card (Stripe) and/or Zelle (USD only).
     paymentOptions: { card: stripe.view.ready, zelle: zelle && schoolFee.currency === "usd" },
@@ -186,6 +195,7 @@ router.get("/schools/:id/admissions/public", optionalAuth, async (req: Authentic
           endDate: p.end_date ?? null,
           price: mapPrice(planByProgram.get(p.id as string)),
           applicationFee: { required: fee.required, amountCents: fee.amountCents, currency: fee.currency },
+          admissionPayments: admissionPaymentsOf(p.id as string),
         };
       }),
   });
@@ -448,7 +458,7 @@ router.post("/admissions/settings/test-email", requireAuth, async (req: Authenti
 });
 
 // ─── Applicant / admin: application status page ─────────────────────────────
-async function loadApplicationFor(req: AuthenticatedRequest, res: Response, mode: "applicant" | "admin" | "either") {
+export async function loadApplicationFor(req: AuthenticatedRequest, res: Response, mode: "applicant" | "admin" | "either") {
   const id = paramId(req.params.id);
   const { data: app } = await supabaseAdmin.from("student_applications").select("*").eq("id", id).maybeSingle();
   if (!app) {
@@ -476,7 +486,7 @@ async function summarize(app: Record<string, unknown>, includeAdminFields: boole
       : Promise.resolve({ data: null }),
     supabaseAdmin.from("application_course_selections").select("course_id, courses ( id, title )").eq("application_id", app.id as string),
   ]);
-  const [stripe, zelle] = await Promise.all([loadStripeReadiness(schoolId), zelleOn(schoolId)]);
+  const [stripe, zelle, payment] = await Promise.all([loadStripeReadiness(schoolId), zelleOn(schoolId), loadAdmissionPayment(app.id as string).catch(() => null)]);
   return {
     id: app.id,
     status: app.status,
@@ -500,6 +510,10 @@ async function summarize(app: Record<string, unknown>, includeAdminFields: boole
       paidAt: app.fee_paid_at ?? null,
       waivedAt: app.fee_waived_at ?? null,
     },
+    // What completes the admission (admission-payments.sql), and how it can be paid.
+    admissionPayment: payment
+      ? { ...(includeAdminFields ? adminPayment(payment, app.status) : publicPayment(payment, app.status)), ways: isPayable(payment, app.status) ? await paymentWays(payment) : null }
+      : null,
     // A stand-alone course enrollment (standalone-enrollment.sql): its course and how it's paid.
     kind: (app.kind as string | undefined) ?? "application",
     enrollment: await describeEnrollment(app),
@@ -684,7 +698,7 @@ router.post("/applications/:id/fee-checkout/confirm", requireAuth, async (req: A
 // submit response); only its SHA-256 is stored. A wrong or malformed token
 // answers the same 404 as a missing application. Rate-limited per IP in app.ts.
 
-async function loadGuestApplication(req: AuthenticatedRequest, res: Response): Promise<Record<string, unknown> | null> {
+export async function loadGuestApplication(req: AuthenticatedRequest, res: Response): Promise<Record<string, unknown> | null> {
   const token = (req.body as { token?: unknown } | undefined)?.token;
   if (!isTokenShaped(token)) {
     res.status(404).json({ code: "not_found", error: "This link isn't valid. Use the link from your application email." });

@@ -275,6 +275,48 @@
       "body": "{{school}} ha recibido tu donación de {{amount}}. En nombre de nuestros estudiantes y de nuestro equipo: gracias.",
       "encourage": "Donaciones como la tuya ayudan a los estudiantes a aprender, crecer y terminar lo que empezaron.",
       "record": "Para tus registros: referencia {{reference}}, recibida el {{date}}."
+    },
+    "admission_payment": {
+      "registration": "Cuota de inscripción",
+      "tuition": "Parte de las cuotas ({{percent}} %)",
+      "apply_line": "Hay que pagar {{amount}} para completar esta solicitud. Su página de solicitud muestra qué cubre y cómo pagarlo.",
+      "not_refundable": "La cuota de inscripción no es reembolsable, aunque la escuela rechace la solicitud. Se le pedirá que lo confirme antes de pagar.",
+      "pay_button": "Ver y pagar",
+      "question": "¿Preguntas sobre este pago? Contacte con {{school}}.",
+      "approved_applicant": {
+        "subject": "{{school}} ha aprobado su solicitud: falta un paso",
+        "heading": "Solicitud aprobada: falta un paso",
+        "body": "Buenas noticias: {{school}} ha aprobado su solicitud a {{programme}}. Pague {{amount}} para completar su inscripción. En cuanto llegue el pago, quedará inscrito y recibirá su carta de admisión."
+      },
+      "approved_sponsor": {
+        "subject": "La solicitud de {{student}} en {{school}} está aprobada: asegure su plaza",
+        "heading": "Aprobada: asegure su plaza",
+        "body": "{{school}} ha aprobado la solicitud que usted hizo para {{student}} a {{programme}}. Pague {{amount}} para asegurar su plaza. Daremos la buena noticia a {{student}} en cuanto llegue el pago."
+      },
+      "apply_applicant": {
+        "subject": "Complete su solicitud a {{school}}",
+        "heading": "Su solicitud está pendiente de pago",
+        "body": "{{school}} podrá decidir sobre su solicitud a {{programme}} cuando haya recibido {{amount}}."
+      },
+      "apply_sponsor": {
+        "subject": "Complete la solicitud de {{student}} en {{school}}",
+        "heading": "La solicitud está pendiente de pago",
+        "body": "{{school}} podrá decidir sobre la solicitud que usted hizo para {{student}} a {{programme}} cuando haya recibido {{amount}}."
+      },
+      "received": {
+        "subject": "{{school}} ha recibido su pago",
+        "heading": "Pago recibido",
+        "body": "Gracias. {{school}} ha recibido su pago de {{amount}}.",
+        "held": "Se descontará de la cuota de inscripción y de las cuotas cuando el estudiante quede inscrito.",
+        "enrolled": "{{student}} ya tiene su inscripción completa. Gracias por hacerlo posible."
+      },
+      "returned": {
+        "subject": "Sobre su pago a {{school}}",
+        "heading": "Sobre su pago",
+        "card": "La solicitud fue rechazada, así que devolvemos {{amount}} a la tarjeta con la que pagó. Suele llegar en 5 a 10 días hábiles.",
+        "other": "La solicitud fue rechazada, así que {{school}} le devolverá {{amount}}. La escuela se lo enviará directamente.",
+        "kept": "La cuota de inscripción de {{kept}} no se devuelve: no era reembolsable, como usted confirmó antes de pagar."
+      }
     }
   },
   "tuition": {
@@ -789,7 +831,9 @@
       "granted_deletion": "El propietario de {{school}} le permite ahora solicitar la eliminación de la escuela.",
       "revoked_payouts": "El propietario de {{school}} ya no le permite cambiar los datos de pago de la escuela.",
       "revoked_web_address": "El propietario de {{school}} ya no le permite cambiar la dirección web ni el dominio de la escuela.",
-      "revoked_deletion": "El propietario de {{school}} ya no le permite solicitar la eliminación de la escuela."
+      "revoked_deletion": "El propietario de {{school}} ya no le permite solicitar la eliminación de la escuela.",
+      "granted_admission_payments": "El propietario de {{school}} le permite ahora cambiar lo que pagan los solicitantes y los patrocinadores para completar una admisión, y los ajustes de patrocinio.",
+      "revoked_admission_payments": "El propietario de {{school}} ya no le permite cambiar los pagos de admisión ni los ajustes de patrocinio."
     },
     "owner_power_used": {
       "title_web_address": "Dirección web cambiada en {{school}}",
@@ -797,7 +841,9 @@
       "body_web_address": "{{name}} cambió la dirección web de {{school}} a: {{detail}}. Los enlaces con la dirección anterior dejan de funcionar. Si no lo esperaba, abra Identidad visual y revíselo de inmediato.",
       "body_custom_domain": "{{name}} pidió conectar el dominio {{detail}} a {{school}}. Si no lo esperaba, abra Identidad visual y revíselo de inmediato.",
       "body_custom_domain_removed": "{{name}} desconectó el dominio propio de {{school}}. Si no lo esperaba, abra Identidad visual y revíselo.",
-      "body_deletion": "{{name}} pidió a la plataforma que elimine {{school}}. Si no lo esperaba, contacte de inmediato al equipo de la plataforma."
+      "body_deletion": "{{name}} pidió a la plataforma que elimine {{school}}. Si no lo esperaba, contacte de inmediato al equipo de la plataforma.",
+      "title_admission_payments": "Pagos de admisión o ajustes de patrocinio cambiados en {{school}}",
+      "body_admission_payments": "{{name}} cambió lo que pagan los solicitantes o los patrocinadores para completar una admisión en {{school}}, o sus ajustes de patrocinio."
     },
     "assist_completed": {
       "title": "Asistencia completada",
@@ -815,6 +861,37 @@
     "donation_received": {
       "title": "{{name}} donó {{amount}}",
       "body": "El pago con tarjeta se completó (referencia {{reference}}). Ya le dimos las gracias por correo."
+    },
+    "admission_payment_received": {
+      "title": "Pago recibido con una solicitud",
+      "body": "{{payer}} pagó {{amount}} por {{name}}. La solicitud está lista para revisar."
+    },
+    "admission_payment_stuck": {
+      "title": "Pagado, pero sin inscribir",
+      "body": "Llegaron {{amount}} por {{name}}, con la solicitud aprobada, pero no se pudo completar la inscripción: {{reason}} Abra la solicitud y apruébela de nuevo."
+    },
+    "admission_payment_twice": {
+      "title": "Pagado dos veces",
+      "body": "Llegó un segundo pago con tarjeta de {{amount}} por {{name}}. Reembólselo desde su panel de Stripe (referencia {{reference}})."
+    },
+    "admission_payment_not_credited": {
+      "title": "Pago fuera de la cuenta de cuotas",
+      "body": "{{name}} ya tiene su inscripción, pero los {{amount}} ya pagados no se pudieron añadir a su cuenta de cuotas. Regístrelos en Contabilidad."
+    },
+    "admission_refund_check": {
+      "title": "Revise un reembolso",
+      "body": "Se rechazó una solicitud, pero no se pudo iniciar su reembolso. Abra la solicitud y compruebe si hay dinero que devolver."
+    },
+    "admission_refund_owed": {
+      "title": "Reembolso pendiente",
+      "body": "{{payer}} pagó {{amount}} por {{name}}, cuya solicitud fue rechazada. Devuelva el dinero y márquelo como enviado en Admisiones.",
+      "body_card": "El reembolso con tarjeta de {{amount}} a {{payer}} por {{name}} no se completó. Inténtelo de nuevo, o devuélvalo de otra forma, en Admisiones."
+    },
+    "admission_payment_due": {
+      "title": "{{school}} aprobó su solicitud: falta un paso",
+      "body": "Pague {{amount}} para completar su inscripción.",
+      "title_apply": "Su solicitud a {{school}} está pendiente de pago",
+      "body_apply": "Pague {{amount}} para que la escuela pueda decidir."
     }
   },
   "zelle": {

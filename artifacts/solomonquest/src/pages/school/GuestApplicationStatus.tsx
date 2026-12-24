@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { paymentCodeMessage } from "@/lib/paymentErrors";
 import { Link, useSearch } from "wouter";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -15,6 +15,7 @@ import { installmentText, priceText } from "@/components/admissions/pricingText"
 import { recalledStatusToken, rememberStatusToken } from "@/components/admissions/GuestDetailsStep";
 import { RecipientBlock } from "@/components/payments/zelle/ZellePayPanel";
 import type { ZelleRecipient } from "@/components/payments/zelle/zelleApi";
+import { AdmissionPaymentPanel } from "@/components/admissions/AdmissionPaymentPanel";
 import { t } from "@/i18n";
 import { formatMoneyCents } from "@/i18n/format";
 
@@ -77,6 +78,16 @@ export default function GuestApplicationStatus() {
     enabled: !!token,
     retry: false,
   });
+
+  const payCall = useCallback(async (what: "terms" | "checkout" | "confirm") => {
+    if (what === "terms") return postToken<Record<string, never>>("/guest-applications/admission-payment/terms", token!);
+    if (what === "checkout") return postToken<Record<string, never>>("/guest-applications/admission-payment/checkout", token!);
+    return postToken<Record<string, never>>("/guest-applications/admission-payment/confirm", token!);
+  }, [token]);
+  const refresh = useCallback(async () => {
+    await queryClient.cancelQueries({ queryKey: ["guest-application-status", token] });
+    await queryClient.invalidateQueries({ queryKey: ["guest-application-status", token] });
+  }, [queryClient, token]);
 
   const schoolSlug = app?.schoolSlug ?? "";
   const { data: schoolData } = useGetSchoolBySlug(schoolSlug, {
@@ -226,6 +237,10 @@ export default function GuestApplicationStatus() {
           </Card>
         ) : (
           <p className="text-sm text-muted-foreground px-1" data-testid="guest-pending">{sponsor ? t("giving.status.pending", { student: name, school }) : enrolling ? t("schoolSite.enroll.statusPending", { course: courseTitle }) : t("schoolSite.guestStatus.pendingBody", { school })}</p>
+        )}
+
+        {app.admissionPayment && token && (
+          <AdmissionPaymentPanel payment={app.admissionPayment} applicationStatus={app.status} school={school} student={name} call={payCall} refresh={refresh} />
         )}
 
         <Card>

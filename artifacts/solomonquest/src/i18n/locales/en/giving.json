@@ -244,6 +244,7 @@
     "amountsInvalid": "Enter up to 6 suggested amounts of at least 1, separated by commas, such as 25, 50, 100.",
     "donationMessage": "Your message to donors (optional)",
     "copyLink": "Copy link",
-    "view": "View"
+    "view": "View",
+    "whenPaid": "When the sponsor pays, and what:"
   }
 }

@@ -244,6 +244,7 @@
     "amountsInvalid": "Escribe hasta 6 montos de al menos 1, separados por comas, como 25, 50, 100.",
     "donationMessage": "Tu mensaje a los donantes (opcional)",
     "copyLink": "Copiar enlace",
-    "view": "Ver"
+    "view": "Ver",
+    "whenPaid": "Cuándo paga el patrocinador, y qué:"
   }
 }

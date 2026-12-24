@@ -275,7 +275,8 @@
     "tuitionRevenue": "Mapato ya ada",
     "inCurrency": "Kwa {{currency}}",
     "currency": "Sarafu",
-    "catDonations": "Michango"
+    "catDonations": "Michango",
+    "catAdmissionPayments": "Malipo ya udahili"
   },
   "payOptions": {
     "card": {

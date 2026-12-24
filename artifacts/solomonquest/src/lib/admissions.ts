@@ -1,3 +1,4 @@
+import type { PaymentQuotes, PayerPayment } from "@/lib/admissionPayments";
 import { supabase } from "@/lib/supabase";
 import { publicFetch } from "@/lib/publicFetch";
 
@@ -37,9 +38,12 @@ export interface PublicProgram {
   endDate?: string | null;
   price: ProgramPrice | null;
   applicationFee: FeeInfo;
+  /** What completes an admission to this program (older servers omit it). */
+  admissionPayments?: PaymentQuotes;
 }
 
 export interface PublicAdmissions {
+  admissionPayments?: PaymentQuotes;
   applicationFee: FeeInfo;
   /** How an application fee can be paid; older servers omit it. */
   paymentOptions?: { card: boolean; zelle: boolean };
@@ -72,6 +76,8 @@ export interface AdmissionDetails {
 }
 
 export interface ApplicationSummary {
+  /** What must be paid to complete it, and how (admission-payments.sql). */
+  admissionPayment?: PayerPayment | null;
   id: string;
   status: string;
   createdAt: string;

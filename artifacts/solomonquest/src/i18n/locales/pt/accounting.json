@@ -275,7 +275,8 @@
     "tuitionRevenue": "Receita de mensalidades",
     "inCurrency": "Em {{currency}}",
     "currency": "Moeda",
-    "catDonations": "Doações"
+    "catDonations": "Doações",
+    "catAdmissionPayments": "Pagamentos de admissão"
   },
   "payOptions": {
     "card": {

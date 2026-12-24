@@ -244,6 +244,7 @@
     "amountsInvalid": "Andika hadi viwango 6 vya angalau 1, vikitenganishwa kwa koma, kama 25, 50, 100.",
     "donationMessage": "Ujumbe wako kwa wachangiaji (si lazima)",
     "copyLink": "Nakili kiungo",
-    "view": "Tazama"
+    "view": "Tazama",
+    "whenPaid": "Mfadhili hulipa lini, na nini:"
   }
 }

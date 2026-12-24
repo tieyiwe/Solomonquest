@@ -2263,4 +2263,232 @@ export async function journeys(env) {
       stripeOff();
     }
   });
+
+  // ── Payments that complete an admission (admission-payments.sql) ──
+  let gN = 0;
+  const admissionWorld = () => {
+    sql(`update schools set applications_open = true, stripe_connect_account_id = 'acct_alpha', stripe_connect_charges_enabled = true, payment_instructions = 'QX_A_bring a cheque to the office' where id = '${u("sA")}';
+         delete from tuition_plans where program_id = '${u("progA")}'; insert into tuition_plans (school_id, program_id, amount_cents, currency, allow_full_payment) values ('${u("sA")}', '${u("progA")}', 120000, 'usd', true);
+         delete from registration_fees where school_id = '${u("sA")}'; insert into registration_fees (school_id, amount_cents, currency) values ('${u("sA")}', 20000, 'usd');
+         delete from admission_payment_settings where school_id = '${u("sA")}'; delete from admission_payments where school_id = '${u("sA")}';
+         insert into school_giving_settings (school_id, sponsorship_enabled, sponsor_min_percent) values ('${u("sA")}', true, 50) on conflict (school_id) do update set sponsorship_enabled = true, sponsor_min_percent = 50;
+         delete from program_sponsor_minimums where school_id = '${u("sA")}'`);
+  };
+  const rulesNow = () => sql(`select coalesce((select applicant_when || '/' || sponsor_when || '/' || sponsor_registration || '/' || sponsor_tuition || '/' || registration_refundable from admission_payment_settings where school_id = '${u("sA")}' and program_id is null), '')`).trim();
+  const setRules = async (school) => {
+    const r = await ctx.call("PUT", "/admissions/payment-settings", "own", { school: { applicantWhen: "billed", sponsorWhen: "billed", sponsorRegistration: true, sponsorTuition: false, registrationRefundable: true, ...school }, programs: [] });
+    expect(r.status === 200, `rules: ${r.status} ${JSON.stringify(r.json)}`);
+  };
+  /** An application made through the API (the form itself is walked once, below). */
+  const guestApplies = async (sponsoring = false) => {
+    const email = `ada${++gN}@x.test`;
+    const ip = { "X-Forwarded-For": `10.99.0.${gN}` };
+    await ctx.call("POST", "/guest-applications/send-code", null, { email, schoolId: u("sA") }, ip);
+    const code = mails(email).at(-1).subject.match(/\b\d{6}\b/)[0];
+    const v = await ctx.call("POST", "/guest-applications/verify-code", null, { email, code }, ip);
+    const r = await ctx.call("POST", "/guest-applications", null, { verificationToken: v.json.verificationToken, firstName: "Ada", lastName: `Applicant${gN}`, schoolId: u("sA"), programId: u("progA"), locale: "en",
+      ...(sponsoring ? { sponsorship: { student: { firstName: "Stella", lastName: `Star${gN}`, email: `st${gN}@x.test` }, phone: "+1 555 010 2030", relationship: "friend", percent: 80, responsible: true } } : {}) }, ip);
+    expect(r.status === 201, `applied: ${r.status} ${JSON.stringify(r.json)}`);
+    return { ...r.json, email, name: `Applicant${gN}` };
+  };
+  const statusPage = async (a, dev, lang = "en") => {
+    const c = await newContext(dev, { lang });
+    const page = await newPage(c);
+    await page.goto(`${BASE}/applications/status#${a.statusToken}`, { waitUntil: "load" });
+    await page.getByTestId("application-status").waitFor({ timeout: 15000 });
+    await settle(page, 700);
+    return { c, page };
+  };
+  const payStatus = (id) => `select status from admission_payments where application_id = '${id}'`;
+  const outOfBox = (page) => page.evaluate(() => [...document.querySelectorAll("main button, main a, [role=dialog] button")].filter((b) => { const box = b.parentElement?.closest(".border"); return box && b.getBoundingClientRect().width && b.getBoundingClientRect().right > box.getBoundingClientRect().right + 1; }).map((b) => b.textContent.trim()));
+
+  await jcheck("admission payments: the owner asks for the registration fee with the application and makes it non-refundable; the applicant sees it on the form, can't pay before ticking the box, pays by card; a decline keeps the fee; another admin can't change any of it", async () => {
+    await stripeOn();
+    try {
+      await activate("own", "sA");
+      admissionWorld();
+      const adm = await open("own", "/dashboard/admin/tuition#admission-payments", { dev: "iPhone SE" });
+      const card = adm.page.getByTestId("admission-payment-settings");
+      await card.waitFor({ timeout: 15000 });
+      await tap(adm.page.getByTestId("applicant-school-application"), "With the application");
+      await tap(adm.page.getByTestId("refundable-switch-school"), "refundable off");
+      expect(/tick a box/i.test(await adm.page.getByTestId("refundable-school").innerText()), "the owner isn't told what applicants will see");
+      await tap(adm.page.getByTestId("sponsor-school-approval"), "Sponsor: after approval");
+      await tap(adm.page.locator("#sp-tuition-school"), "the smallest share too");
+      await auditPage(adm.page, adm.c, "admission payment settings", { phone: true });
+      await card.screenshot({ path: path.join(SHOTS, "admission-settings-320.png") });
+      await tap(adm.page.getByTestId("admission-payment-save"), "Save");
+      for (let i = 0; i < 40 && rulesNow() !== "application/approval/true/true/false"; i++) await adm.page.waitForTimeout(150);
+      expect(rulesNow() === "application/approval/true/true/false", `saved: ${rulesNow()}; toasts ${await toasts(adm.page)}`);
+      // The form, on a small phone.
+      const c = await newContext("iPhone SE", { lang: "en" });
+      const page = await newPage(c);
+      await page.goto(BASE + "/alpha/apply", { waitUntil: "load" });
+      await tap(page.getByRole("button", { name: /QX_A_program/ }).first(), "the program");
+      const notice = await page.getByTestId("admission-payment-notice").innerText();
+      expect(/\$200/.test(notice) && /not refundable/i.test(notice), `the form says: ${notice}`);
+      await auditPage(page, c, "apply, with a payment", { phone: true });
+      await tap(page.getByTestId("apply-continue"), "Continue");
+      await page.locator("#guest-first-name").fill("Ada");
+      await page.locator("#guest-last-name").fill("Payer");
+      await page.locator("#guest-email").fill("ada.pays@x.test");
+      await tap(page.getByRole("button", { name: /email me a code/i }), "Email me a code");
+      await page.locator("#guest-code").waitFor({ timeout: 10000 });
+      await page.locator("#guest-code").fill(mails("ada.pays@x.test").at(-1).subject.match(/\b\d{6}\b/)[0]);
+      await tap(page.getByRole("button", { name: /confirm email/i }), "Confirm email");
+      await page.getByText("Email confirmed").first().waitFor({ timeout: 10000 });
+      await tap(page.getByTestId("guest-continue"), "Continue");
+      await tap(page.getByRole("button", { name: /review application/i }), "Review Application");
+      expect(/not refundable/i.test(await page.getByTestId("review-admission-payment").innerText()), "the review doesn't say it");
+      await tap(page.getByRole("button", { name: /submit application/i }), "Submit Application");
+      await page.waitForFunction(() => location.pathname === "/applications/status", null, { timeout: 15000 });
+      await page.getByTestId("not-refundable").waitFor({ timeout: 15000 });
+      const id = sql(`select id from student_applications where applicant_email = 'ada.pays@x.test'`).trim();
+      expect((await page.getByTestId("admission-pay-card").count()) === 0 && !/bring a cheque/.test(await bodyText(page)), "a way to pay shows before the box is ticked");
+      expect(await page.getByTestId("admission-terms-continue").isDisabled(), "it can go on without the tick");
+      await settle(page, 500);
+      await auditPage(page, c, "not refundable, before agreeing", { phone: true });
+      await page.getByTestId("admission-payment").screenshot({ path: path.join(SHOTS, "admission-terms-320.png") });
+      await tap(page.getByTestId("admission-terms"), "the box");
+      await tap(page.getByTestId("admission-terms-continue"), "Agree and see how to pay");
+      await page.getByTestId("admission-pay-card").waitFor({ timeout: 10000 });
+      expect(/bring a cheque/.test(await bodyText(page)) && (await page.getByTestId("not-refundable").count()) === 1, "after agreeing");
+      await auditPage(page, c, "ways to pay", { phone: true });
+      const known = new Set(stripe.sessions.keys());
+      await page.route("https://checkout.stripe.test/**", (r) => r.fulfill({ status: 200, contentType: "text/html", body: "stripe" }));
+      await tap(page.getByTestId("admission-pay-card"), "Pay by card");
+      await page.waitForURL(/checkout\.stripe\.test/, { timeout: 15000 });
+      const session = [...stripe.sessions.values()].find((x) => !known.has(x.id));
+      expect(session?.amount_total === 20000 && session.account === "acct_alpha", JSON.stringify(session));
+      await page.goto(session.cancel_url.replace("https://app.test", BASE), { waitUntil: "load" });
+      await page.getByTestId("admission-pay-card").waitFor({ timeout: 15000 });
+      expect((await paid(ctx.base, session)) === 200, "the webhook");
+      await page.goto(session.success_url.replace("https://app.test", BASE), { waitUntil: "load" });
+      await page.locator('[data-testid="admission-payment"][data-status="paid"]').waitFor({ timeout: 20000 });
+      await auditPage(page, c, "paid with the application", { phone: true });
+      // Declined: the fee stays, and everyone is told why.
+      await adm.page.goto(`${BASE}/dashboard/admin/admissions?review=${id}`, { waitUntil: "load" });
+      await adm.page.getByTestId("admission-payment-admin").waitFor({ timeout: 15000 });
+      await settle(adm.page, 600);
+      await auditPage(adm.page, adm.c, "an application with its payment", { phone: true });
+      await tap(adm.page.getByRole("dialog").getByRole("button", { name: /reject application/i }), "Reject");
+      await until(adm.page, payStatus(id), "kept", "the fee is kept");
+      await page.reload({ waitUntil: "load" });
+      await page.locator('[data-testid="admission-payment"][data-status="kept"]').waitFor({ timeout: 15000 });
+      expect(/as you agreed/i.test(await bodyText(page)) && stripe.refunds.every((r) => r.payment_intent !== session.payment_intent), "the applicant's page after the decline");
+      await c.close(); await adm.c.close();
+    } finally { stripeOff(); }
+  });
+
+  await jcheck("admission payments: approved first, then paid: the owner approves and the student isn't enrolled until the money is there; marked as received it completes; the sponsor's page asks for the fee and the smallest share", async () => {
+    await stripeOn();
+    try {
+      await activate("own", "sA");
+      admissionWorld();
+      await setRules({ applicantWhen: "approval", sponsorWhen: "approval", sponsorTuition: true });
+      const a = await guestApplies();
+      const me = await statusPage(a, "iPhone SE");
+      expect((await me.page.getByTestId("admission-payment").getAttribute("data-status")) === "later", "asked too early");
+      await auditPage(me.page, me.c, "before the decision", { phone: true });
+      const adm = await open("own", `/dashboard/admin/admissions?review=${a.id}`, { dev: "iPhone 13" });
+      await tap(adm.page.getByRole("dialog").getByRole("button", { name: /approve and ask for payment/i }), "Approve and ask for payment");
+      await until(adm.page, `select (accepted_at is not null)::text || '/' || status from admission_payments where application_id = '${a.id}'`, "true/due", "approved, waiting");
+      await adm.page.getByTestId("take-back-approval").waitFor({ timeout: 10000 });
+      expect(sql(`select count(*) from profiles where email = '${a.email}'`).trim() === "0", "an account before the payment");
+      await settle(adm.page, 600);
+      await auditPage(adm.page, adm.c, "approved, waiting for payment", { phone: true });
+      await adm.page.screenshot({ path: path.join(SHOTS, "admission-waiting.png") });
+      await me.page.reload({ waitUntil: "load" });
+      await me.page.getByTestId("admission-ways").waitFor({ timeout: 15000 });
+      await auditPage(me.page, me.c, "approved: pay", { phone: true });
+      await me.page.getByTestId("admission-payment").screenshot({ path: path.join(SHOTS, "admission-due-320.png") });
+      await tap(adm.page.getByTestId("admission-received"), "Mark as received");
+      await adm.page.locator("#admission-reference").fill("QX_A_Z-77");
+      await settle(adm.page, 300);
+      await auditPage(adm.page, adm.c, "received form", { phone: true });
+      await tap(adm.page.getByTestId("admission-received-confirm"), "I received it");
+      await until(adm.page, `select a.status || '/' || (p.applied_at is not null) from student_applications a join admission_payments p on p.application_id = a.id where a.id = '${a.id}'`, "approved/true", "enrolled and credited");
+      expect(sql(`select string_agg(l.kind || l.amount_cents, ',') from tuition_ledger_entries l join student_applications a on a.applicant_id = l.student_id where a.id = '${a.id}'`).trim() === "payment20000", "on the tuition account once");
+      await me.page.reload({ waitUntil: "load" });
+      await me.page.getByTestId("guest-approved").waitFor({ timeout: 15000 });
+      // A sponsor.
+      const g = await guestApplies(true);
+      const r = await ctx.call("PATCH", `/applications/${g.id}/status`, "own", { status: "approved", sponsorConfirmed: true });
+      expect(r.status === 200 && r.json.awaitingPayment, JSON.stringify(r.json));
+      const sp = await statusPage(g, "iPhone SE", "fr");
+      const txt = await sp.page.getByTestId("admission-payment").innerText();
+      expect(/50\s*%/.test(txt) && /800/.test(txt), `the sponsor is asked: ${txt}`);
+      await auditPage(sp.page, sp.c, "sponsor's payment (fr)", { phone: true });
+      for (const x of [me, sp, adm]) await x.c.close();
+    } finally { stripeOff(); }
+  });
+
+  await jcheck("admission payments: refunds to send, the pages in every language, and who may not", async () => {
+    await stripeOn();
+    try {
+      await activate("own", "sA");
+      admissionWorld();
+      await setRules({ applicantWhen: "application" });
+      const z = await guestApplies(), k = await guestApplies(), open3 = await guestApplies();
+      const got = await ctx.call("POST", `/applications/${z.id}/admission-payment/received`, "own", { method: "zelle", reference: "QX_A_Z1" });
+      expect(got.status === 200, JSON.stringify(got.json));
+      const co = await ctx.call("POST", "/guest-applications/admission-payment/checkout", null, { token: k.statusToken });
+      expect((await paid(ctx.base, [...stripe.sessions.values()].find((s) => s.url === co.json.url))) === 200, "paid by card");
+      stripe.refuseRefunds = true;
+      for (const x of [z, k]) await ctx.call("PATCH", `/applications/${x.id}/status`, "own", { status: "rejected" });
+      stripe.refuseRefunds = false;
+      for (const [dev, lang] of [["iPhone SE", "fr"], ["iPhone SE", "sw"], ["iPhone SE", "pt"], ["iPhone SE", "es"], ["Desktop", "en"]]) {
+        const { c, page, failed } = await open("own", "/dashboard/admin/admissions", { dev, lang });
+        await page.getByTestId("refunds-owed").waitFor({ timeout: 15000 });
+        expect((await page.getByTestId("refund-owed").count()) === 2, "both are listed");
+        await auditPage(page, c, `refunds to send (${dev}, ${lang})`, { phone: isPhone(dev) });
+        let out = await outOfBox(page);
+        expect(!out.length, `refunds (${lang}): out of its box: ${out.join(" | ")}`);
+        await page.screenshot({ path: path.join(SHOTS, `admission-refunds-${lang}.png`), fullPage: true });
+        await page.goto(`${BASE}/dashboard/admin/admissions?review=${open3.id}`, { waitUntil: "load" });
+        await page.getByTestId("admission-payment-admin").waitFor({ timeout: 15000 });
+        await settle(page, 600);
+        await auditPage(page, c, `application payment (${dev}, ${lang})`, { phone: isPhone(dev) });
+        out = await outOfBox(page);
+        expect(!out.length, `application (${lang}): out of its box: ${out.join(" | ")}`);
+        await page.goto(`${BASE}/dashboard/admin/tuition#admission-payments`, { waitUntil: "load" });
+        await page.getByTestId("admission-payment-settings").waitFor({ timeout: 15000 });
+        await settle(page, 700);
+        await auditPage(page, c, `payment settings (${dev}, ${lang})`, { phone: isPhone(dev) });
+        out = await outOfBox(page);
+        expect(!out.length, `settings (${lang}): out of its box: ${out.join(" | ")}`);
+        await page.getByTestId("admission-payment-settings").screenshot({ path: path.join(SHOTS, `admission-settings-${lang}.png`) });
+        expect(failed.length === 0, `${dev} ${lang}: ${failed.join(", ")}`);
+        await c.close();
+        const st = await statusPage(open3, dev, lang);
+        await auditPage(st.page, st.c, `status page with a payment (${dev}, ${lang})`, { phone: isPhone(dev) });
+        await st.c.close();
+      }
+      // Approving an unpaid one asks first; the refunds are settled one by one.
+      const adm = await open("own", `/dashboard/admin/admissions?review=${open3.id}`, { dev: "iPhone 13" });
+      await tap(adm.page.getByRole("dialog").getByRole("button", { name: /approve application/i }), "Approve");
+      await adm.page.getByTestId("payment-ask").waitFor({ timeout: 10000 });
+      await settle(adm.page, 300);
+      await tap(adm.page.getByTestId("payment-ask").getByRole("button").last(), "Approve without it");
+      await until(adm.page, `select a.status || '/' || p.status from student_applications a join admission_payments p on p.application_id = a.id where a.id = '${open3.id}'`, "approved/waived", "approved without it");
+      await adm.page.goto(BASE + "/dashboard/admin/admissions", { waitUntil: "load" });
+      await tap(adm.page.getByTestId("refund-retry"), "Try the card again");
+      await until(adm.page, payStatus(k.id), "refunded", "the card refund");
+      await adm.page.waitForFunction(() => document.querySelectorAll("[data-testid=refund-owed]").length === 1, null, { timeout: 10000 });
+      await tap(adm.page.getByTestId("refund-sent"), "I sent it back");
+      await tap(adm.page.getByTestId("refund-sent-confirm"), "Mark as sent");
+      await until(adm.page, payStatus(z.id), "refunded", "sent back");
+      await adm.page.getByTestId("refunds-owed").waitFor({ state: "detached", timeout: 10000 });
+      await adm.c.close();
+      // An admin the owner hasn't allowed reads it, locked, on Tuition and on Giving.
+      const plain = await open("adminA", "/dashboard/admin/tuition#admission-payments", { dev: "iPhone 13" });
+      await plain.page.getByTestId("admission-payment-settings").waitFor({ timeout: 15000 });
+      expect((await plain.page.getByTestId("admission-payment-settings").getByTestId("owner-only-note").count()) === 1 && (await plain.page.getByTestId("applicant-school-approval").isDisabled()), "another admin can edit it");
+      await plain.page.goto(BASE + "/dashboard/admin/giving?tab=settings", { waitUntil: "load" });
+      await plain.page.getByTestId("owner-only-note").waitFor({ timeout: 15000 });
+      expect(await plain.page.locator("#min-school").isDisabled(), "another admin can change the smallest share");
+      await auditPage(plain.page, plain.c, "giving settings, locked", { phone: true });
+      await plain.c.close();
+    } finally { stripe.refuseRefunds = false; stripeOff(); }
+  });
 }

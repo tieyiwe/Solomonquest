@@ -27,6 +27,7 @@ import { isStripeConfigured } from "./stripe";
 import { closeOpenCheckout } from "./checkoutGuard";
 import { deliver } from "./notifications";
 import { schoolRoleOf } from "./tenant";
+import { creditAdmissionPayment } from "./admissionPayments";
 import { loadSponsor, onSponsoredApproval, sponsorName } from "./sponsorship";
 
 /**
@@ -633,6 +634,9 @@ export async function runApprovalSideEffects(app: Record<string, unknown>, plan:
   // 2. Tuition for a priced program + the registration fee (idempotent).
   // Before enrolment, so the enrolment step finds these charges in place.
   const tuition = await ensureTuitionForApplication(app);
+  // What was already paid to complete the admission comes off that bill.
+  const { data: billed } = await supabaseAdmin.from("student_applications").select("*").eq("id", applicationId).maybeSingle();
+  await creditAdmissionPayment((billed as Record<string, unknown> | null) ?? app);
 
   // 3. Enrol in the selected courses (each cascades to its program's other
   // courses; a stand-alone course's own price is charged there).

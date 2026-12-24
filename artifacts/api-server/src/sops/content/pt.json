@@ -310,7 +310,35 @@
         { "q": "Um candidato diz que não recebeu o código de 6 dígitos.", "a": "Peça que verifique o spam. Um código vale por 15 minutos. Dá para pedir outro depois de 60 segundos, até 5 vezes por hora, e é preciso um novo após 5 tentativas erradas." },
         { "q": "Um candidato sem conta perdeu o link da sua candidatura.", "a": "Ele está no e-mail de \"inscrição recebida\" e em todo e-mail de status que você enviar. Mudar o status (por exemplo, para Em análise) envia um novo e-mail com o link." },
         { "q": "Alguém precisa de uma vaga mas não se inscreveu on-line, ou as inscrições estão fechadas.", "a": "Envie um convite de aluno em vez disso: Admissões tem o link em \"Vai admitir alguém que não se inscreveu on-line?\"." },
-        { "q": "A inscrição tem o selo Patrocínio.", "a": "Alguém fez a inscrição por este estudante e prometeu pagar parte das mensalidades. Ligue para o patrocinador antes de aprovar: veja Acolher um patrocinador e aprovar o estudante." }
+        { "q": "A inscrição tem o selo Patrocínio.", "a": "Alguém fez a inscrição por este estudante e prometeu pagar parte das mensalidades. Ligue para o patrocinador antes de aprovar: veja Acolher um patrocinador e aprovar o estudante." },
+        { "q": "Ao aprovar, aparece que o pagamento não foi recebido, ou é pedido o pagamento antes.", "a": "Sua escola pede um pagamento para concluir a admissão. Veja Pedir um pagamento para concluir uma admissão." }
+      ]
+    },
+    "admin-admission-payments": {
+      "title": "Pedir um pagamento para concluir uma admissão",
+      "summary": "Decida se candidatos e patrocinadores pagam com a inscrição, depois da aprovação ou mais tarde com as mensalidades, e acompanhe cada pagamento até a matrícula ou o reembolso.",
+      "before": [
+        "Você é o proprietário da escola, ou o proprietário permitiu a você Pagamentos de admissão e patrocínio.",
+        "A taxa de matrícula está definida e as pessoas podem pagar: Stripe, Zelle ou instruções de pagamento."
+      ],
+      "steps": [
+        { "action": "Abra Mensalidades e vá até Pagamentos para concluir uma admissão. Escolha quando o candidato paga a taxa de matrícula: mais tarde com as mensalidades, com a inscrição ou depois da aprovação.", "where": "Mensalidades > Pagamentos para concluir uma admissão", "tip": "Depois da aprovação é o recomendado: ninguém paga por uma vaga que não recebe, então não há nada a reembolsar." },
+        { "action": "Escolha quando o patrocinador paga, e o quê: a taxa de matrícula, a parte mínima das mensalidades ou ambas. A parte mínima é definida em Apoio > Configurações." },
+        { "action": "Se as pessoas pagam com a inscrição, decida se a taxa de matrícula é reembolsável. Se um programa precisa de regras próprias, adicione-o em Diferente para um programa. Toque em Salvar.", "warning": "Se não for reembolsável, a página de pagamento avisa claramente e é preciso marcar uma caixa para concordar antes de pagar. Você só fica com a taxa de quem concordou." },
+        { "action": "Abra uma inscrição. O cartão de pagamento mostra o que é devido e se foi pago. Pagamentos com cartão são marcados sozinhos. Quando chegar dinheiro por Zelle ou de outra forma, toque em Marcar como recebido.", "where": "Admissões" },
+        { "action": "Aprove. Com Depois da aprovação, toque em Aprovar e pedir o pagamento: o candidato ou patrocinador recebe um e-mail, e o aluno é matriculado assim que o dinheiro chega. Só então o aluno patrocinado recebe a boa notícia.", "tip": "O que foi pago é descontado da conta de mensalidades do aluno: nada é cobrado duas vezes." },
+        { "action": "Se você recusar alguém que já pagou, o pagamento com cartão é reembolsado sozinho. Os outros aparecem em Reembolsos a enviar, no topo de Admissões: devolva o dinheiro e toque em Já devolvi.", "where": "Admissões" }
+      ],
+      "done": [
+        "As novas inscrições mostram o que é devido e quando.",
+        "Reembolsos a enviar está vazio."
+      ],
+      "problems": [
+        { "q": "Posso admitir alguém que não pode pagar agora?", "a": "Sim. No cartão de pagamento, toque em Seguir sem ele e dê um motivo. Fica registrado com seu nome. As taxas continuam na conta de mensalidades; para perdoá-las, use uma isenção em Contabilidade." },
+        { "q": "Um reembolso no cartão não foi concluído.", "a": "Seu saldo no Stripe pode estar baixo. Em Reembolsos a enviar, toque em Tentar o cartão de novo mais tarde, ou envie o dinheiro de outra forma e toque em Já devolvi." },
+        { "q": "Alterei a taxa. O que acontece com as inscrições já feitas?", "a": "Elas mantêm o valor e as condições de reembolso de quando foram feitas. Só as novas inscrições recebem os novos." },
+        { "q": "Alguém pagou, mas ainda não está matriculado.", "a": "Você recebe uma notificação com o motivo. Resolva, abra a inscrição e aprove de novo. O pagamento está seguro e conta uma só vez." },
+        { "q": "As configurações estão desativadas.", "a": "Elas pertencem ao proprietário da escola. Ele pode permitir a você Pagamentos de admissão e patrocínio em Usuários." }
       ]
     },
     "admin-standalone-enrollment": {
@@ -359,6 +387,7 @@
       ],
       "problems": [
         { "q": "A taxa de matrícula pode fazer parte da mensalidade?", "a": "Sim. No preço do programa (Programas, ou Mensalidades > Preços), ligue Parte da mensalidade abaixo da taxa de matrícula. Com preço de 1.000 e taxa de 100, um novo aluno recebe a cobrança de 100 de matrícula + 900 de mensalidade. Desligado, os 100 são somados. Um aluno que já pagou a matrícula na sua escola é cobrado pelo preço inteiro como mensalidade. Quem já foi cobrado não muda." },
+        { "q": "A taxa de matrícula pode ser paga antes da matrícula do aluno?", "a": "Sim. Mais abaixo na página Mensalidades, o proprietário escolhe se ela é paga com a inscrição ou depois da aprovação, e se é reembolsável. Veja Pedir um pagamento para concluir uma admissão." },
         { "q": "Um curso dentro de um programa tem preço próprio.", "a": "Os alunos de um programa pagam apenas a mensalidade do programa, nunca os preços dos cursos. Um curso dentro de um programa não pode mais receber preço próprio (a página do curso explica isso); um preço antigo continua salvo mas nunca é cobrado, e a página Mensalidades o lista." },
         { "q": "Troquei um preço entre fixo e flexível. O que acontece com os alunos já cobrados?", "a": "Nada: eles mantêm a cobrança e o calendário com que foram cobrados e nunca são cobrados duas vezes. Só os alunos admitidos ou matriculados depois recebem as novas condições. Ajuste a cobrança de um aluno existente em Contabilidade, se necessário." },
         { "q": "A seção da taxa de matrícula diz que ainda não está ativada.", "a": "Peça ao administrador da plataforma para executar fees-and-tuition.sql. Os preços de mensalidade já funcionam." }
@@ -1044,17 +1073,17 @@
     },
     "owner-allow-admins": {
       "title": "Permita a outro administrador um dos poderes do proprietário",
-      "summary": "Três coisas são só suas como proprietário da escola. Deixe um administrador de confiança fazer uma delas e retire quando quiser.",
+      "summary": "Quatro coisas são só suas como proprietário da escola. Deixe um administrador de confiança fazer uma delas e retire quando quiser.",
       "before": [
         "Você é o proprietário da escola (a conta que criou a escola, ou para a qual a propriedade foi transferida).",
         "A pessoa já é administradora desta escola."
       ],
       "steps": [
         { "action": "Abra Usuários. O cartão O que os outros administradores podem fazer fica no topo; só você o vê.", "where": "Usuários" },
-        { "action": "Encontre o administrador. Cada um tem três chaves: Dados de pagamento, Endereço web e Exclusão da escola.", "tip": "Dados de pagamento inclui o destinatário do Zelle, a conta Stripe e as instruções de pagamento. Endereço web inclui o endereço web da escola e o domínio próprio dela." },
+        { "action": "Encontre o administrador. Cada um tem quatro chaves: Dados de pagamento, Endereço web, Exclusão da escola, e Pagamentos de admissão e patrocínio.", "tip": "Dados de pagamento inclui o destinatário do Zelle, a conta Stripe e as instruções de pagamento. Endereço web inclui o endereço web da escola e o domínio próprio dela. Pagamentos de admissão e patrocínio inclui o que candidatos e patrocinadores pagam para concluir uma admissão, quando, se é reembolsável, e as configurações de patrocínio." },
         { "action": "Ative só o que essa pessoa precisa. Vale na hora, e ela recebe uma notificação.", "warning": "Dados de pagamento permite alterar para onde vai o dinheiro da escola. Permita apenas a quem você confiaria a conta bancária da escola." },
         { "action": "Para retirar, desative a chave. Deixa de valer na hora, e a pessoa é avisada." },
-        { "action": "Fique de olho nas notificações: você é avisado sempre que um administrador autorizado altera os dados de pagamento, o endereço web ou o domínio, ou pede a exclusão da escola." }
+        { "action": "Fique de olho nas notificações: você é avisado sempre que um administrador autorizado altera os dados de pagamento, o endereço web ou o domínio, os pagamentos de admissão ou o patrocínio, ou pede a exclusão da escola." }
       ],
       "done": [
         "A chave continua ativada para esse administrador, e ele já pode alterar essa configuração.",
@@ -1063,7 +1092,7 @@
       "problems": [
         { "q": "Uma chave se desativou sozinha.", "a": "O que você permitiu termina quando a pessoa deixa de ser administradora da escola, quando a conta dela é suspensa e, para todos, quando a escola ganha um novo proprietário. Não volta sozinho: ative de novo se ela ainda precisar." },
         { "q": "Não encontro o administrador no cartão.", "a": "Só aparecem os administradores atuais desta escola. Torne a pessoa administradora primeiro e depois volte aqui." },
-        { "q": "Um administrador que eu autorizei pode passar isso para outra pessoa?", "a": "Não. Só o proprietário da escola pode permitir ou retirar essas três coisas." }
+        { "q": "Um administrador que eu autorizei pode passar isso para outra pessoa?", "a": "Não. Só o proprietário da escola pode permitir ou retirar essas quatro coisas." }
       ]
     },
     "admin-sponsorships": {
@@ -1073,7 +1102,7 @@
         "As inscrições estão abertas e os programas têm preços."
       ],
       "steps": [
-        { "action": "Ative Permitir patrocínios e escolha a menor parte das mensalidades que um patrocinador deve cobrir, para toda a escola ou por programa. Toque em Salvar.", "where": "Apoio > Configurações", "tip": "A parte nunca inclui a taxa de matrícula. Alterar a parte mínima depois não muda os compromissos já feitos." },
+        { "action": "Ative Permitir patrocínios e escolha a menor parte das mensalidades que um patrocinador deve cobrir, para toda a escola ou por programa. Toque em Salvar.", "where": "Apoio > Configurações", "tip": "A parte nunca inclui a taxa de matrícula. Alterar a parte mínima depois não muda os compromissos já feitos. Só o proprietário, ou um administrador autorizado por ele, pode alterar as configurações de patrocínio." },
         { "action": "Quando chegar uma inscrição patrocinada, abra-a. O selo Patrocínio mostra a parte; o cartão mostra o telefone, o e-mail e a relação do patrocinador.", "where": "Admissões" },
         { "action": "Ligue para o patrocinador. Agradeça, confirme a parte e que ele conhece o estudante e toque em Falei com o patrocinador.", "warning": "Ainda não fale com o estudante: o patrocínio pode ser surpresa e você ainda pode recusar." },
         { "action": "Leia as respostas e aprove ou rejeite como em qualquer inscrição.", "tip": "Ao aprovar, o estudante recebe uma carta de parabéns com o nome do patrocinador e o link da conta, e o patrocinador recebe o link de uma conta como a de um responsável. Ao rejeitar, só o patrocinador é avisado." },
@@ -1084,6 +1113,7 @@
         "A inscrição está aprovada e o patrocínio aparece como Ativo."
       ],
       "problems": [
+        { "q": "O patrocinador pode pagar antes de o aluno começar?", "a": "Sim. O proprietário pode pedir ao patrocinador a taxa de matrícula, a parte mínima ou ambas, com a inscrição ou depois da aprovação. Veja Pedir um pagamento para concluir uma admissão. Depois da aprovação, a carta do aluno só é enviada quando o patrocinador pagar." },
         { "q": "O estudante já tem uma conta.", "a": "Confirme com o estudante que essa pessoa é mesmo o patrocinador. Você pode aprovar sem acesso e tocar em Dar acesso de responsável em Apoio quando o estudante concordar." },
         { "q": "O patrocinador pode pagar menos, ou mais, do que prometeu.", "a": "Em Apoio, toque em Alterar a parte nesse patrocínio. O patrocinador recebe um e-mail com a nova parte." },
         { "q": "O patrocinador deixa de ajudar.", "a": "Toque em Encerrar patrocínio. Ele perde o acesso que tinha, os pagamentos feitos permanecem e ninguém recebe e-mail: avise o estudante e combine como pagar o restante." }

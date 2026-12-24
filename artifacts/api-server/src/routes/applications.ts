@@ -33,6 +33,26 @@ import {
   statusTokenFor,
   statusUrlFor,
 } from "../lib/guestApplications";
+import { invokeRoute, routeHandlers } from "../lib/bulkInvoke";
+import {
+  acceptPendingPayment,
+  adminPayment,
+  creditAdmissionPayment,
+  admissionPaymentsBySchool,
+  isSettled,
+  loadAdmissionPayment,
+  onApplicationDeclined,
+  onApplicationReopened,
+  paymentRowFor,
+  publicPayment,
+  quoteForApplication,
+  totalOf,
+  undoWaiver,
+  waivePayment,
+  withdrawAcceptance,
+  type AdmissionPaymentRow,
+  type PaymentQuote,
+} from "../lib/admissionPayments";
 import { canApproveApplication, planAdmissionProfile, resolveApplicationFee, type AdmissionProfilePlan } from "../lib/admissions";
 import {
   describeAdmission,
@@ -292,7 +312,23 @@ async function storeApplication(
   p: PreparedSubmission,
   applicant: { applicantId: string } | { guest: Record<string, unknown> },
   sponsorship?: CleanSponsorship
-): Promise<{ ok: true; application: Record<string, unknown> } | ({ ok: false } & Refusal)> {
+): Promise<{ ok: true; application: Record<string, unknown>; payment: AdmissionPaymentRow | null } | ({ ok: false } & Refusal)> {
+  // 0. What this person must pay to complete their admission
+  // (lib/admissionPayments.ts), worked out before anything is written. Its
+  // amount and terms are fixed here, at submission.
+  let quote: PaymentQuote | null;
+  try {
+    const known = sponsorship
+      ? null
+      : "applicantId" in applicant
+        ? applicant.applicantId
+        : ((await findAccountByEmail(String(applicant.guest.applicant_email ?? "")))?.id ?? null);
+    quote = await quoteForApplication({ schoolId: p.schoolId, programId: p.chosenProgramId, payer: sponsorship ? "sponsor" : "applicant", studentId: known });
+  } catch (err) {
+    console.error("[applications] admission payment not worked out:", (err as Error)?.message);
+    return { ok: false, status: 503, body: { error: "Your application could not be saved right now. Try again in a moment." } };
+  }
+
   // 1. Create the application record. Fee columns are only written when a
   // fee applies, so a database without admissions-pricing.sql keeps
   // working exactly as before for free applications.
@@ -331,9 +367,29 @@ async function storeApplication(
   // A guest may submit again with the same confirmation if this fails, so a
   // half-stored guest application is removed rather than left behind.
   const failed = async (status: number, body: Record<string, unknown>) => {
-    if ("guest" in applicant) await supabaseAdmin.from("student_applications").delete().eq("id", applicationId);
+    if ("guest" in applicant || quote) await supabaseAdmin.from("student_applications").delete().eq("id", applicationId);
     return { ok: false as const, status, body };
   };
+
+  // What they owe. Before anything is announced: without this row the school
+  // could approve an application that hasn't been paid.
+  let payment: AdmissionPaymentRow | null = null;
+  if (quote) {
+    let payer = { name: guestName(application), email: (application.applicant_email as string | null | undefined) ?? null };
+    const studentIs = payer.name;
+    if (sponsorship) payer = { name: sponsorship.sponsorFullName, email: sponsorship.sponsorEmail };
+    else if ("applicantId" in applicant) {
+      const { data: me } = await supabaseAdmin.from("profiles").select("first_name, last_name, email").eq("id", applicant.applicantId).maybeSingle();
+      payer = { name: [me?.first_name, me?.last_name].filter(Boolean).join(" "), email: (me?.email as string | null | undefined) ?? null };
+    }
+    const { data: saved, error: payError } = await supabaseAdmin
+      .from("admission_payments")
+      .insert(paymentRowFor(quote, { schoolId: p.schoolId, applicationId, payer: sponsorship ? "sponsor" : "applicant", payerName: payer.name, payerEmail: payer.email, studentName: studentIs || payer.name }))
+      .select()
+      .single();
+    if (payError || !saved) return failed(500, { error: "Your application could not be saved. Try again in a moment." });
+    payment = saved as AdmissionPaymentRow;
+  }
 
   // Who sponsors them. Before anything is announced: without this row the
   // school would not know who applied.
@@ -391,7 +447,7 @@ async function storeApplication(
   }
 
   await notifySchoolOfApplication(p.schoolId, studentName, application as Record<string, unknown>, p, sponsorship);
-  return { ok: true, application: application as Record<string, unknown> };
+  return { ok: true, application: application as Record<string, unknown>, payment };
 }
 
 /**
@@ -421,9 +477,23 @@ async function notifySchoolOfApplication(schoolId: string, studentName: string, 
   });
 }
 
+/** What the apply page needs to know about money right after submitting. */
+function submittedPayment(payment: AdmissionPaymentRow | null, feeRequired: boolean) {
+  return {
+    // The application fee. A payment that completes the admission is paid on the status page.
+    requiresPayment: feeRequired,
+    admissionPayment: payment ? publicPayment(payment, "submitted") : null,
+  };
+}
+
 /** A guest application's applicant name ("" when none). */
 function guestName(a: Record<string, unknown>): string {
   return [a.applicant_first_name, a.applicant_last_name].filter(Boolean).join(" ");
+}
+
+/** What completes their admission when it is due with the application, formatted for an email ("$100.00"). */
+function depositText(payment: AdmissionPaymentRow | null, locale: Locale): string | null {
+  return payment?.due_when === "application" ? formatMoneyL(totalOf(payment), payment.currency, locale) : null;
 }
 
 /** What the applicant has to pay at submission, formatted for an email ("$25.00"). */
@@ -475,7 +545,7 @@ router.post(
       res.status(stored.status).json(stored.body);
       return;
     }
-    res.status(201).json({ ...formatApplication(stored.application), requiresPayment: checked.prepared.fee.required });
+    res.status(201).json({ ...formatApplication(stored.application), ...submittedPayment(stored.payment, checked.prepared.fee.required) });
   }
 );
 
@@ -535,12 +605,13 @@ async function submitSponsored(
       percent: sponsorship.percent,
       statusUrl: statusUrlFor(applicationId),
       feeAmount: feeText(stored.application, sponsor.locale),
+      depositAmount: depositText(stored.payment, sponsor.locale),
       locale: sponsor.locale,
     });
   })().catch((err) => console.error("[applications] Failed to send the sponsor's thank-you email:", (err as Error)?.message));
   res.status(201).json({
     ...formatApplication(stored.application),
-    requiresPayment: prepared.fee.required,
+    ...submittedPayment(stored.payment, prepared.fee.required),
     statusToken: statusTokenFor(applicationId),
     reference: applicationReference(applicationId),
   });
@@ -836,12 +907,13 @@ router.post("/guest-applications", async (req, res): Promise<void> => {
     schoolName: opened.school.name,
     statusUrl: statusUrlFor(applicationId),
     feeAmount: feeText(app, locale),
+    depositAmount: depositText(stored.payment, locale),
     locale,
   }).catch((err) => console.error("[guest-applications] Failed to send the application received email:", err));
 
   res.status(201).json({
     ...formatApplication(app),
-    requiresPayment: checked.prepared.fee.required,
+    ...submittedPayment(stored.payment, checked.prepared.fee.required),
     statusToken: statusTokenFor(applicationId),
     reference: applicationReference(applicationId),
   });
@@ -884,7 +956,7 @@ router.get(
       const rows = (data ?? []) as Record<string, unknown>[];
       const applicantIds = Array.from(new Set(rows.map((r) => r.applicant_id as string).filter(Boolean)));
       const programIds = Array.from(new Set(rows.map((r) => r.program_id as string).filter(Boolean)));
-      const [{ data: applicants }, { data: programs }, sponsors] = await Promise.all([
+      const [{ data: applicants }, { data: programs }, sponsors, payments] = await Promise.all([
         applicantIds.length
           ? supabaseAdmin.from("profiles").select("id, first_name, last_name, email").in("id", applicantIds)
           : Promise.resolve({ data: [] as Record<string, unknown>[] }),
@@ -892,6 +964,7 @@ router.get(
           ? supabaseAdmin.from("programs").select("id, name").in("id", programIds).eq("school_id", schoolId)
           : Promise.resolve({ data: [] as Record<string, unknown>[] }),
         sponsorsBySchool(schoolId),
+        admissionPaymentsBySchool(schoolId),
       ]);
       const applicantById = new Map((applicants ?? []).map((p) => [p.id as string, p as Record<string, unknown>]));
       const programNameById = new Map((programs ?? []).map((p) => [p.id as string, p.name as string]));
@@ -912,6 +985,8 @@ router.get(
             guestApplicant: !!r.applicant_email,
             // Made by a sponsor on their behalf (sponsorship-donations.sql).
             sponsor: sponsors.has(r.id as string) ? mapSponsor(sponsors.get(r.id as string)!) : null,
+            // What must be paid to complete the admission (admission-payments.sql).
+            admissionPayment: payments.has(r.id as string) ? adminPayment(payments.get(r.id as string)!, r.status) : null,
             emailVerifiedAt: (r.email_verified_at as string | null | undefined) ?? null,
             // What the applicant wrote: the form's questions and answers and
             // their message. The Admissions page showed none of it.
@@ -979,12 +1054,14 @@ router.patch(
       return;
     }
 
-    const { status, notes, rejectionReason, waiveFee, waiverReason, transferStudent, sponsorConfirmed, existingAccountConfirmed } = req.body as {
+    const { status, notes, rejectionReason, waiveFee, waiverReason, transferStudent, sponsorConfirmed, existingAccountConfirmed, waivePayment: skipPayment } = req.body as {
       status?: string;
       notes?: string;
       rejectionReason?: string;
       waiveFee?: boolean;
       waiverReason?: string;
+      /** Approve without the payment that completes the admission (it stays on the tuition bill). */
+      waivePayment?: boolean;
       /** The admin confirmed moving a student of another school to this one. */
       transferStudent?: boolean;
       /** The school has spoken with the sponsor (a sponsored application). */
@@ -1166,6 +1243,46 @@ router.patch(
       }
     }
 
+    // The payment that completes the admission (lib/admissionPayments.ts).
+    // Due with the application: approval waits for it. Due after approval:
+    // the decision is noted now, the person is asked to pay, and the student
+    // is enrolled by this same route when the money arrives.
+    let waivedPayment: AdmissionPaymentRow | null = null;
+    let payment: AdmissionPaymentRow | null = null;
+    if (!alreadyApproved) {
+      try {
+        payment = await loadAdmissionPayment(id);
+      } catch {
+        res.status(503).json({ error: "Couldn't check the payment right now. Try again in a moment." });
+        return;
+      }
+    }
+    if (approving && payment && !isSettled(payment)) {
+      if (skipPayment === true && (payment.status === "due" || payment.status === "refunded")) {
+        waivedPayment = payment;
+      } else if (payment.status === "due" && payment.due_when === "approval") {
+        await acceptApplication(res, existing, payment, {
+          updatePayload,
+          notes,
+          actorId: req.userId ?? null,
+          confirmSponsorId,
+          options: { transferStudent: transferStudent === true, existingAccountConfirmed: existingAccountConfirmed === true },
+        });
+        return;
+      } else if (payment.status === "due") {
+        res.status(409).json({ code: "payment_unpaid", error: "The payment due with this application hasn't been received yet. Wait for it, mark it as received, or approve without it." });
+        return;
+      } else {
+        res.status(409).json({
+          code: payment.status === "refunded" ? "payment_returned" : "payment_refund_open",
+          error: payment.status === "refunded"
+            ? "What was paid with this application was given back. Approve without it: the fees will be on the student's tuition account."
+            : "A refund for this application is still under way. Finish it before approving.",
+        });
+        return;
+      }
+    }
+
     // Build update payload
     if (notes !== undefined) updatePayload.notes = notes;
     if (rejectionReason !== undefined)
@@ -1181,11 +1298,19 @@ router.patch(
     // the row to "approved" runs enrolment/tuition/email, so a double click
     // (or two admins) can't enrol, bill or email twice.
     let updateQuery = supabaseAdmin.from("student_applications").update(updatePayload).eq("id", id);
-    if (approving && !alreadyApproved) updateQuery = updateQuery.neq("status", "approved");
+    // A payment may be completing this application at the same moment: a
+    // decision made on a page opened earlier never undoes an approval.
+    if (!alreadyApproved) updateQuery = updateQuery.neq("status", "approved");
+    if (approving && !alreadyApproved) updateQuery = updateQuery.neq("status", "rejected");
+    if (waivedPayment && !(await waivePayment(waivedPayment, req.userId ?? null, waiverReason?.trim().slice(0, 500) || null))) {
+      res.status(409).json({ error: "The payment changed while you were working on it. Refresh and try again." });
+      return;
+    }
     if (approving && !alreadyApproved && guest) updateQuery = updateQuery.is("applicant_id", null);
     if (updatePayload.fee_status === "waived") updateQuery = updateQuery.eq("fee_status", "awaiting_payment");
     let { data: updated, error: updateError } = await updateQuery.select().maybeSingle();
 
+    if (waivedPayment && (updateError || !updated)) await undoWaiver(waivedPayment).catch(() => undefined);
     if (updateError) {
       res.status(500).json({ error: updateError.message });
       return;
@@ -1193,7 +1318,7 @@ router.patch(
     if (!updated) {
       // Someone else approved it (or paid/waived the fee) in the meantime.
       const { data: current } = await supabaseAdmin.from("student_applications").select("*").eq("id", id).single();
-      if (current?.status === "approved") {
+      if (approving && current?.status === "approved") {
         // A double click / second admin: nothing runs twice; describe what the first did.
         res.json({ ...formatApplication(current), congratsEmail: null, alreadyApproved: true, admission: await describeAdmission(current) });
         return;
@@ -1208,6 +1333,8 @@ router.patch(
         // (idempotent). The email isn't resent -- use "Resend
         // congratulations email" for that.
         const tuition = updated.applicant_id ? await ensureTuitionForApplication(updated) : { outcome: "free" as const };
+        // A deposit that couldn't be moved to the tuition account the first time.
+        await creditAdmissionPayment(updated);
         const { data: current } = await supabaseAdmin.from("student_applications").select("*").eq("id", id).single();
         res.json({
           ...formatApplication(current ?? updated),
@@ -1225,6 +1352,7 @@ router.patch(
         // the approval. If that fails, the approval is undone.
         const attached = await attachGuestAccount(existing, updated, updatePayload);
         if (!attached.ok) {
+          if (waivedPayment) await undoWaiver(waivedPayment).catch(() => undefined);
           res.status(attached.status).json(attached.body);
           return;
         }
@@ -1247,7 +1375,20 @@ router.patch(
     }
 
     // Rejected: an open card checkout for its fee can't be paid any more.
-    if (status === "rejected") await closeApplicationCheckout(updated as Record<string, unknown>);
+    // What was paid to complete the admission goes back to the person who paid.
+    if (status === "rejected") {
+      await closeApplicationCheckout(updated as Record<string, unknown>);
+      if (payment) payment = await onApplicationDeclined(id);
+    } else if (payment) {
+      // Back to a review step: an approval waiting for money no longer stands,
+      // and a refund that was never sent isn't owed any more.
+      try {
+        await withdrawAcceptance(payment);
+        if (existing.status === "rejected") await onApplicationReopened(id);
+      } catch (err) {
+        console.error("[applications] admission payment not updated:", (err as Error)?.message);
+      }
+    }
 
     // A guest applicant (no account yet): the status email goes to the
     // verified address, with their private status link. No in-app notice.
@@ -1421,6 +1562,67 @@ async function changeEnrollmentStatus(
     enrollment: await describeEnrollment((fresh as Record<string, unknown> | null) ?? existing),
     congratsEmail: done.outcome === "enrolled" ? { status: done.email.status, accountKind: done.email.accountKind, ...(done.email.error ? { error: done.email.error } : {}) } : null,
   });
+}
+
+/**
+ * The school approved, and a payment completes the admission: the decision
+ * and what the admin confirmed are kept, the application stays open ("under
+ * review" to the rest of the platform) and the payer is asked to pay.
+ */
+async function acceptApplication(
+  res: Response,
+  existing: Record<string, unknown>,
+  payment: AdmissionPaymentRow,
+  opts: { updatePayload: Record<string, unknown>; notes?: string; actorId: string | null; confirmSponsorId: string | null; options: Record<string, unknown> }
+): Promise<void> {
+  const id = existing.id as string;
+  const answer = async (extra: Record<string, unknown> = {}) => {
+    const [{ data: app }, now] = await Promise.all([supabaseAdmin.from("student_applications").select("*").eq("id", id).single(), loadAdmissionPayment(id)]);
+    res.json({ ...formatApplication(app ?? existing), awaitingPayment: true, admissionPayment: now ? adminPayment(now, app?.status) : null, ...extra });
+  };
+  if (payment.accepted_at) {
+    await answer({ alreadyAccepted: true });
+    return;
+  }
+  const { status: _status, ...fee } = opts.updatePayload;
+  const { data: open, error } = await supabaseAdmin
+    .from("student_applications")
+    .update({ ...fee, ...(opts.notes !== undefined ? { notes: opts.notes } : {}), status: "under_review", updated_at: new Date().toISOString() })
+    .eq("id", id)
+    .not("status", "in", "(approved,rejected)")
+    .select("id")
+    .maybeSingle();
+  if (error || !open) {
+    res.status(error ? 500 : 409).json({ error: error ? error.message : "This application changed while you were working on it. Refresh and try again." });
+    return;
+  }
+  if (opts.confirmSponsorId) {
+    await supabaseAdmin.from("application_sponsors").update({ contacted_at: new Date().toISOString(), contacted_by: opts.actorId }).eq("id", opts.confirmSponsorId).is("contacted_at", null);
+  }
+  const accepted = await acceptPendingPayment(payment, opts.actorId, opts.options);
+  if (!accepted) {
+    const now = await loadAdmissionPayment(id);
+    if (!now?.accepted_at) {
+      res.status(409).json({ error: "The payment changed while you were working on it. Refresh and try again." });
+      return;
+    }
+  }
+  await answer();
+}
+
+/**
+ * The payment an approval was waiting for has arrived: runs the approval
+ * itself, through the same route an admin's click uses (every check, the
+ * account, the tuition, the enrolment and the emails, once).
+ */
+export async function finishAcceptedApplication(app: Record<string, unknown>, payment: AdmissionPaymentRow): Promise<{ ok: true } | { ok: false; code: string | null; error: string }> {
+  const actor = { userId: payment.accepted_by ?? undefined, userRole: "admin", schoolId: app.school_id as string } as unknown as AuthenticatedRequest;
+  const options = payment.accepted_options ?? {};
+  const { status, body } = await invokeRoute(routeHandlers(router, "patch", "/applications/:id/status"), actor, {
+    params: { id: app.id as string },
+    body: { status: "approved", sponsorConfirmed: true, transferStudent: options.transferStudent === true, existingAccountConfirmed: options.existingAccountConfirmed === true },
+  });
+  return status < 400 ? { ok: true } : { ok: false, code: (body?.code as string | undefined) ?? null, error: String(body?.error ?? "Unknown error") };
 }
 
 /**

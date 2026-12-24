@@ -2075,7 +2075,7 @@
   "ownerPowers": {
     "locked": "Only the school owner, or an admin they allow, can change this.",
     "title": "What other admins are allowed",
-    "desc": "Three things only you, the school's owner, can do. Switch one on to let another admin do it too. You can switch it off again at any time.",
+    "desc": "Four things only you, the school's owner, can do. Switch one on to let another admin do it too. You can switch it off again at any time.",
     "noAdmins": "This school has no other admin yet. When you add one, you can decide here what they are allowed.",
     "allowed": "Allowed. They have been told.",
     "withdrawn": "Withdrawn. They have been told.",
@@ -2091,6 +2091,10 @@
     "deletion": {
       "label": "School deletion",
       "desc": "Ask the platform to delete the school."
+    },
+    "admission_payments": {
+      "label": "Admission payments and sponsorship",
+      "desc": "Change what applicants and sponsors pay to complete an admission, when they pay it, whether it is refundable, and the sponsorship settings."
     }
   },
   "assistDone": {

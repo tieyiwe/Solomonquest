@@ -10,11 +10,11 @@ import { t } from "@/i18n";
 
 /**
  * The owner's powers (api-server lib/ownerPowers.ts): changing where the
- * school's money goes, its web address and domain, and asking for the school
- * to be deleted belong to the school's owner, who can allow each one to
+ * school's money goes, its web address and domain, what is paid to complete an
+ * admission, and asking for the school to be deleted belong to the school's owner, who can allow each one to
  * another admin. The API decides; this only draws what it answers.
  */
-export const OWNER_POWERS = ["payouts", "web_address", "deletion"] as const;
+export const OWNER_POWERS = ["payouts", "web_address", "deletion", "admission_payments"] as const;
 export type OwnerPower = (typeof OWNER_POWERS)[number];
 
 interface OwnerPowersAnswer {
@@ -60,7 +60,7 @@ export function OwnerPowerGate({ power, schoolId, children }: { power: OwnerPowe
   );
 }
 
-/** The owner's page: each other admin of the school, with three switches. */
+/** The owner's page: each other admin of the school, with a switch for each power. */
 export function OwnerPowersCard({ schoolId: schoolIdArg }: { schoolId?: string | null }) {
   const { schoolId, data, canGrant } = useOwnerPowers(schoolIdArg);
   const qc = useQueryClient();

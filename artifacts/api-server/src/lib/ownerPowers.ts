@@ -9,11 +9,13 @@ import type { AuthenticatedRequest } from "../middlewares/auth";
 /**
  * THE OWNER'S POWERS (owner-powers.sql)
  * =====================================
- * Three things are the school OWNER's, not every admin's:
+ * Four things are the school OWNER's, not every admin's:
  *   payouts      where the school's money goes (Zelle recipient, Stripe
  *                account, payment instructions)
  *   web_address  the school's web address (slug) and its own domain
  *   deletion     asking for the school to be deleted
+ *   admission_payments  what applicants and sponsors pay to complete an
+ *                admission, and the sponsorship settings
  * The owner can allow each one, separately, to another admin of the school
  * (school_owner_power_grants). Nobody has one by default.
  *
@@ -30,7 +32,7 @@ import type { AuthenticatedRequest } from "../middlewares/auth";
  * revoke, a demotion or a new owner counts on the very next request.
  */
 
-export const OWNER_POWERS = ["payouts", "web_address", "deletion"] as const;
+export const OWNER_POWERS = ["payouts", "web_address", "deletion", "admission_payments"] as const;
 export type OwnerPower = (typeof OWNER_POWERS)[number];
 
 export function isOwnerPower(v: unknown): v is OwnerPower {
@@ -56,13 +58,14 @@ export async function grantedPowers(userId: string, schoolId: string): Promise<O
 }
 
 /**
- * Which of the three the caller may use in `schoolId` right now.
+ * Which of them the caller may use in `schoolId` right now.
  * `owner` is true for the school's owner (and the super admin): they may
  * also grant and revoke. Throws when a lookup fails.
  */
 export async function callerOwnerPowers(req: AuthenticatedRequest, schoolId: string | null | undefined): Promise<{ owner: boolean; powers: Record<OwnerPower, boolean> }> {
-  const none = { payouts: false, web_address: false, deletion: false };
-  const all = { payouts: true, web_address: true, deletion: true };
+  const powersWhere = (has: (p: OwnerPower) => boolean) => Object.fromEntries(OWNER_POWERS.map((p) => [p, has(p)])) as Record<OwnerPower, boolean>;
+  const none = powersWhere(() => false);
+  const all = powersWhere(() => true);
   if (!schoolId || !req.userId || req.viewSession) return { owner: false, powers: none };
   if (req.userRole === "super_admin" || (req.assistSession && req.schoolId === schoolId)) return { owner: true, powers: all };
   if (!callerHasSchoolRole(req, schoolId, ["admin"], { superAdmin: false })) return { owner: false, powers: none };
@@ -72,7 +75,7 @@ export async function callerOwnerPowers(req: AuthenticatedRequest, schoolId: str
   if (!school?.owner_id) return { owner: false, powers: none };
   if (school.owner_id === req.userId) return { owner: true, powers: all };
   const granted = await grantedPowers(req.userId, schoolId);
-  return { owner: false, powers: { payouts: granted.includes("payouts"), web_address: granted.includes("web_address"), deletion: granted.includes("deletion") } };
+  return { owner: false, powers: powersWhere((p) => granted.includes(p)) };
 }
 
 /**
@@ -99,7 +102,7 @@ export async function requireOwnerPower(req: AuthenticatedRequest, res: Response
  * Payouts have their own, more detailed notice (lib/payoutNotice.ts).
  * Never throws: the change itself has already been saved.
  */
-export function tellOwnerPowerUsed(opts: { schoolId: string; actorId: string | null | undefined; kind: "web_address" | "custom_domain" | "custom_domain_removed" | "deletion"; detail?: string | null }): void {
+export function tellOwnerPowerUsed(opts: { schoolId: string; actorId: string | null | undefined; kind: "web_address" | "custom_domain" | "custom_domain_removed" | "deletion" | "admission_payments"; detail?: string | null }): void {
   void (async () => {
     const { data: school } = await supabaseAdmin.from("schools").select("name, owner_id").eq("id", opts.schoolId).maybeSingle();
     const ownerId = (school?.owner_id as string | null | undefined) ?? null;
@@ -111,12 +114,12 @@ export function tellOwnerPowerUsed(opts: { schoolId: string; actorId: string | n
     const schoolName = (school?.name as string | null | undefined) ?? "";
     await notifyUsers({
       userIds: [ownerId],
-      type: opts.kind === "deletion" ? "school_deletion_requested_by_admin" : "school_web_address_changed",
+      type: opts.kind === "deletion" ? "school_deletion_requested_by_admin" : opts.kind === "admission_payments" ? "admission_payment_rules_changed" : "school_web_address_changed",
       category: "platform",
       transactional: true,
-      title: msg(opts.kind === "deletion" ? "notifications.owner_power_used.title_deletion" : "notifications.owner_power_used.title_web_address", { school: schoolName }),
+      title: msg(opts.kind === "deletion" ? "notifications.owner_power_used.title_deletion" : opts.kind === "admission_payments" ? "notifications.owner_power_used.title_admission_payments" : "notifications.owner_power_used.title_web_address", { school: schoolName }),
       body: msg(`notifications.owner_power_used.body_${opts.kind}`, { name, school: schoolName, detail: opts.detail ?? "" }),
-      link: opts.kind === "deletion" ? "/dashboard/admin/danger-zone" : "/dashboard/admin/branding",
+      link: opts.kind === "deletion" ? "/dashboard/admin/danger-zone" : opts.kind === "admission_payments" ? "/dashboard/admin/tuition" : "/dashboard/admin/branding",
       schoolId: opts.schoolId,
       metadata: { kind: opts.kind, changedBy: opts.actorId ?? null },
     });

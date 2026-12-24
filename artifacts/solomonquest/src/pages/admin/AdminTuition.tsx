@@ -12,6 +12,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { ArrowRight, DollarSign, FileText, Receipt, Search, Wallet } from "lucide-react";
 import { EmptyState } from "@/components/common/States";
 import PageHeader from "@/components/layout/PageHeader";
+import { AdmissionPaymentSettings } from "@/components/admissions/AdmissionPaymentSettings";
 import { HelpLink } from "@/help/components/HelpLink";
 import { RecordPaymentDialog } from "@/components/accounting/RecordPaymentDialog";
 import { FeesSetup, pricingKey } from "@/components/accounting/FeesSetup";
@@ -149,6 +150,14 @@ export default function AdminTuition() {
             <p className="text-sm text-muted-foreground">{t("accounting.tuition.setupHint")}</p>
           </div>
           {schoolId && <FeesSetup schoolId={schoolId} />}
+        </section>
+
+        <section className="space-y-3 scroll-mt-24" aria-labelledby="admission-payments">
+          <div>
+            <h2 id="admission-payments" className="flex items-center gap-1 text-base font-semibold scroll-mt-24">{t("admissionPayments.settings.title")}<HelpLink slug="admin-admission-payments" /></h2>
+            <p className="text-sm text-muted-foreground">{t("admissionPayments.settings.desc")}</p>
+          </div>
+          <AdmissionPaymentSettings />
         </section>
 
         <section className="space-y-3" aria-labelledby="charges-heading">

@@ -275,7 +275,8 @@
     "tuitionRevenue": "Recettes des frais",
     "inCurrency": "En {{currency}}",
     "currency": "Devise",
-    "catDonations": "Dons"
+    "catDonations": "Dons",
+    "catAdmissionPayments": "Paiements d'admission"
   },
   "payOptions": {
     "card": {

@@ -244,6 +244,7 @@
     "amountsInvalid": "Informe até 6 valores de pelo menos 1, separados por vírgulas, como 25, 50, 100.",
     "donationMessage": "A sua mensagem aos doadores (opcional)",
     "copyLink": "Copiar link",
-    "view": "Ver"
+    "view": "Ver",
+    "whenPaid": "Quando o patrocinador paga, e o quê:"
   }
 }

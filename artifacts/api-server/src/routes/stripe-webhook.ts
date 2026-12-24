@@ -10,6 +10,7 @@ import { applicationKind, onEnrollmentFeeSession } from "../lib/standaloneEnroll
 import { loadStudentLedger } from "../lib/tuitionLedger";
 import { moneyFor } from "../lib/zellePayments";
 import { alertAdmissions } from "../lib/admissionsAlerts";
+import { onAdmissionPaymentSession } from "../lib/admissionPayments";
 import { handleDonationSession } from "../lib/donations";
 import { inTurn } from "../lib/checkoutGuard";
 import { applyStripeRefund, refundsOfCharge, type RefundLike } from "../lib/stripeRefunds";
@@ -81,6 +82,16 @@ router.post(
         } else {
           await handleApplicationFeeSession(event.account, feeSession);
         }
+        res.json({ received: true });
+        return;
+      }
+
+      // Payments that complete an admission (lib/admissionPayments.ts).
+      if (
+        (event.type === "checkout.session.completed" || event.type === "checkout.session.async_payment_succeeded") &&
+        (event.data.object as Stripe.Checkout.Session).metadata?.type === "admission_payment"
+      ) {
+        await onAdmissionPaymentSession(event.account, event.data.object as Stripe.Checkout.Session);
         res.json({ received: true });
         return;
       }

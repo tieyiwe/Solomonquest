@@ -63,7 +63,10 @@
     "has_payment_records": "Tiene pagos registrados en Contabilidad. Elimina a este estudiante por separado para confirmar.",
     "blocked_by_database": "La base de datos rechazó eliminar a esta persona, así que no se cambió nada. El administrador de la plataforma puede ver el motivo exacto en los registros del servidor.",
     "sponsor_unconfirmed": "Contacta primero con el patrocinador y aprueba desde la solicitud.",
-    "sponsored_account_exists": "El estudiante patrocinado ya tiene una cuenta. Aprueba desde la solicitud."
+    "sponsored_account_exists": "El estudiante patrocinado ya tiene una cuenta. Aprueba desde la solicitud.",
+    "payment_unpaid": "El pago debido con esta solicitud aún no se ha recibido.",
+    "payment_returned": "Lo pagado con esta solicitud se devolvió.",
+    "payment_refund_open": "Un reembolso de esta solicitud sigue en curso. Termínelo antes de aprobar."
   },
   "users": {
     "barLabel": "Acciones masivas para personas",

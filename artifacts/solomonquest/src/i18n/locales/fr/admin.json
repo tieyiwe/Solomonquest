@@ -2075,7 +2075,7 @@
   "ownerPowers": {
     "locked": "Seul le propriétaire de l'école, ou un administrateur qu'il autorise, peut modifier ceci.",
     "title": "Ce que les autres administrateurs peuvent faire",
-    "desc": "Trois choses que vous seul, propriétaire de l'école, pouvez faire. Activez-en une pour qu'un autre administrateur puisse la faire aussi. Vous pouvez la désactiver à tout moment.",
+    "desc": "Quatre choses que vous seul, propriétaire de l'école, pouvez faire. Activez-en une pour qu'un autre administrateur puisse la faire aussi. Vous pouvez la désactiver à tout moment.",
     "noAdmins": "Cette école n'a pas encore d'autre administrateur. Quand vous en ajouterez un, vous déciderez ici de ce qu'il peut faire.",
     "allowed": "Autorisé. La personne a été prévenue.",
     "withdrawn": "Retiré. La personne a été prévenue.",
@@ -2091,6 +2091,10 @@
     "deletion": {
       "label": "Suppression de l'école",
       "desc": "Demander à la plateforme de supprimer l'école."
+    },
+    "admission_payments": {
+      "label": "Paiements d'admission et parrainage",
+      "desc": "Modifier ce que les candidats et les parrains paient pour finaliser une admission, à quel moment, si c'est remboursable, et les réglages de parrainage."
     }
   },
   "assistDone": {

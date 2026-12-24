@@ -310,7 +310,35 @@
         { "q": "Mwombaji anasema hakupata msimbo wa tarakimu 6.", "a": "Mwombe aangalie barua taka. Msimbo hufanya kazi kwa dakika 15. Anaweza kuomba mwingine baada ya sekunde 60, hadi mara 5 kwa saa, na anahitaji mpya baada ya majaribio 5 yasiyo sahihi." },
         { "q": "Mwombaji asiye na akaunti amepoteza kiungo cha ombi lake.", "a": "Kiko kwenye barua pepe ya \"ombi limepokelewa\" na katika kila barua pepe ya hali unayomtumia. Kubadilisha hali (kwa mfano kuwa Inakaguliwa) hutuma barua pepe mpya yenye kiungo." },
         { "q": "Mtu anahitaji nafasi lakini hakuomba mtandaoni, au maombi yamefungwa.", "a": "Mtumie mwaliko wa mwanafunzi badala yake: Udahili kuna kiungo chake chini ya \"Unamkubali mtu ambaye hakuomba mtandaoni?\"." },
-        { "q": "Maombi yana alama ya Ufadhili.", "a": "Mtu fulani alituma maombi ya mwanafunzi huyu na kuahidi kulipa sehemu ya ada. Mpigie mfadhili kabla ya kukubali: angalia Mpokee mfadhili na umkubali mwanafunzi." }
+        { "q": "Maombi yana alama ya Ufadhili.", "a": "Mtu fulani alituma maombi ya mwanafunzi huyu na kuahidi kulipa sehemu ya ada. Mpigie mfadhili kabla ya kukubali: angalia Mpokee mfadhili na umkubali mwanafunzi." },
+        { "q": "Ukikubali, inasema malipo hayajapokelewa, au inaomba malipo kwanza.", "a": "Shule yako huomba malipo ili kukamilisha udahili. Angalia Kuomba malipo ili kukamilisha udahili." }
+      ]
+    },
+    "admin-admission-payments": {
+      "title": "Kuomba malipo ili kukamilisha udahili",
+      "summary": "Amua kama waombaji na wafadhili watalipa pamoja na ombi, baada ya kukubali, au baadaye pamoja na ada, kisha fuatilia kila malipo hadi uandikishaji au marejesho.",
+      "before": [
+        "Wewe ni mmiliki wa shule, au mmiliki amekuruhusu Malipo ya udahili na ufadhili.",
+        "Ada ya usajili imewekwa, na watu wanaweza kukulipa: Stripe, Zelle au maelekezo ya malipo."
+      ],
+      "steps": [
+        { "action": "Fungua Ada na uende kwenye Malipo ya kukamilisha udahili. Chagua mwombaji atalipa ada ya usajili lini: baadaye pamoja na ada, pamoja na ombi, au baada ya kukubali.", "where": "Ada > Malipo ya kukamilisha udahili", "tip": "Baada ya kukubali ndiyo inayopendekezwa: hakuna anayelipia nafasi asiyoipata, kwa hiyo hakuna cha kurudisha." },
+        { "action": "Chagua mfadhili atalipa lini, na nini: ada ya usajili, sehemu ndogo zaidi ya ada ya masomo, au zote. Sehemu ndogo zaidi huwekwa kwenye Ufadhili > Mipangilio." },
+        { "action": "Kama watu wanalipa pamoja na ombi, amua kama ada ya usajili inarudishwa. Kama programu moja inahitaji kanuni tofauti, iongeze chini ya Tofauti kwa programu moja. Gusa Hifadhi.", "warning": "Kama hairudishwi, ukurasa wa malipo unasema hivyo wazi na watu lazima waweke alama kukubali kabla ya kulipa. Unabaki na ada ya aliyekubali tu." },
+        { "action": "Fungua ombi. Kadi ya malipo inaonyesha kinachodaiwa na kama kimelipwa. Malipo ya kadi hujiweka yenyewe. Fedha za Zelle au nyingine zikifika, gusa Weka alama imepokelewa.", "where": "Udahili" },
+        { "action": "Kubali. Ukiwa na Baada ya kukubali, gusa Kubali na uombe malipo: mwombaji au mfadhili hupokea barua pepe, na mwanafunzi huandikishwa fedha zikifika tu. Mwanafunzi anayefadhiliwa hupata habari njema wakati huo tu.", "tip": "Kilicholipwa hupunguzwa kwenye bili ya ada ya mwanafunzi: hakuna kinachotozwa mara mbili." },
+        { "action": "Ukimkataa mtu aliyelipa, malipo ya kadi hurudishwa yenyewe. Mengine huonekana chini ya Marejesho ya kutuma juu ya Udahili: rudisha fedha, kisha gusa Nimeirudisha.", "where": "Udahili" }
+      ],
+      "done": [
+        "Maombi mapya yanaonyesha kinachodaiwa na lini.",
+        "Marejesho ya kutuma ni tupu."
+      ],
+      "problems": [
+        { "q": "Naweza kumkubali mtu asiyeweza kulipa sasa?", "a": "Ndiyo. Kwenye kadi ya malipo gusa Endelea bila malipo na utoe sababu. Hurekodiwa kwa jina lako. Ada zinabaki kwenye bili ya mwanafunzi; kuzisamehe, tumia msamaha kwenye Uhasibu." },
+        { "q": "Marejesho ya kadi hayakufanikiwa.", "a": "Huenda salio lako la Stripe ni dogo. Chini ya Marejesho ya kutuma, gusa Jaribu kadi tena baadaye, au utume fedha kwa njia nyingine kisha uguse Nimeirudisha." },
+        { "q": "Nimebadilisha ada. Maombi yaliyokwisha tumwa yatakuwaje?", "a": "Yanabaki na kiasi na masharti ya marejesho ya wakati yalipotumwa. Maombi mapya tu ndiyo hupata mapya." },
+        { "q": "Mtu amelipa lakini bado hajaandikishwa.", "a": "Utapokea arifa yenye sababu. Irekebishe, kisha fungua ombi na ulikubali tena. Malipo yako salama na yanahesabiwa mara moja." },
+        { "q": "Mipangilio imefifia.", "a": "Ni ya mmiliki wa shule. Anaweza kukuruhusu Malipo ya udahili na ufadhili kwenye Watumiaji." }
       ]
     },
     "admin-standalone-enrollment": {
@@ -359,6 +387,7 @@
       ],
       "problems": [
         { "q": "Je, ada ya usajili inaweza kuwa sehemu ya ada ya masomo?", "a": "Ndiyo. Kwenye bei ya programu (Programu, au Ada > Bei), washa Sehemu ya ada ya masomo chini ya ada yake ya usajili. Bei ikiwa 1,000 na ada 100, mwanafunzi mpya anatozwa 100 ya usajili + 900 ya masomo. Ikizimwa, 100 inaongezwa juu. Mwanafunzi aliyekwisha kulipa usajili shuleni kwako anatozwa bei kamili kama ada ya masomo. Waliokwisha kutozwa hawabadiliki." },
+        { "q": "Je, ada ya usajili inaweza kulipwa kabla mwanafunzi hajaandikishwa?", "a": "Ndiyo. Chini zaidi kwenye ukurasa wa Ada, mmiliki huchagua kama italipwa pamoja na ombi au baada ya kukubali, na kama inarudishwa. Angalia Kuomba malipo ili kukamilisha udahili." },
         { "q": "Kozi iliyo ndani ya programu ina bei yake.", "a": "Wanafunzi wa programu hulipa ada ya programu tu, kamwe si bei za kozi zake. Kozi iliyo ndani ya programu haiwezi tena kupewa bei yake (ukurasa wa kozi unaeleza hivyo); bei ya zamani inabaki imehifadhiwa lakini haitozwi kamwe, na ukurasa wa Ada unaionyesha." },
         { "q": "Nilibadilisha bei kati ya maalum na huru. Nini kinatokea kwa wanafunzi waliokwisha kutozwa?", "a": "Hakuna: wanabaki na malipo na ratiba waliyotozwa nayo na hawatozwi mara mbili kamwe. Wanafunzi wanaokubaliwa au kusajiliwa baadaye ndio hupata masharti mapya. Rekebisha malipo ya mwanafunzi aliyepo kutoka Uhasibu ikiwa inahitajika." },
         { "q": "Sehemu ya ada ya usajili inasema haijawashwa.", "a": "Mwombe msimamizi wa jukwaa aendeshe fees-and-tuition.sql. Bei za ada ya masomo tayari zinafanya kazi." }
@@ -1044,17 +1073,17 @@
     },
     "owner-allow-admins": {
       "title": "Mruhusu msimamizi mwingine mojawapo ya mamlaka ya mmiliki",
-      "summary": "Mambo matatu ni yako peke yako kama mmiliki wa shule. Mruhusu msimamizi unayemwamini afanye mojawapo, na uliondoe unapotaka.",
+      "summary": "Mambo manne ni yako peke yako kama mmiliki wa shule. Mruhusu msimamizi unayemwamini afanye mojawapo, na uliondoe unapotaka.",
       "before": [
         "Wewe ni mmiliki wa shule (akaunti iliyounda shule, au iliyohamishiwa umiliki).",
         "Mtu huyo tayari ni msimamizi wa shule hii."
       ],
       "steps": [
         { "action": "Fungua Watumiaji. Kadi ya Wasimamizi wengine wanaruhusiwa nini iko juu; ni wewe tu unayeiona.", "where": "Watumiaji" },
-        { "action": "Mtafute msimamizi. Kila mmoja ana swichi tatu: Maelezo ya malipo, Anwani ya wavuti na Kufuta shule.", "tip": "Maelezo ya malipo yanahusu mpokeaji wa Zelle, akaunti ya Stripe na maelekezo ya malipo. Anwani ya wavuti inahusu anwani ya wavuti ya shule na kikoa chake." },
+        { "action": "Mtafute msimamizi. Kila mmoja ana swichi nne: Maelezo ya malipo, Anwani ya wavuti, Kufuta shule, na Malipo ya udahili na ufadhili.", "tip": "Maelezo ya malipo yanahusu mpokeaji wa Zelle, akaunti ya Stripe na maelekezo ya malipo. Anwani ya wavuti inahusu anwani ya wavuti ya shule na kikoa chake. Malipo ya udahili na ufadhili yanahusu kile waombaji na wafadhili wanacholipa kukamilisha udahili, lini, kama kinarudishwa, na mipangilio ya ufadhili." },
         { "action": "Washa kile tu ambacho mtu huyu anahitaji. Inaanza kufanya kazi papo hapo, na anapata arifa.", "warning": "Maelezo ya malipo yanamruhusu kubadilisha pesa za shule zinakoenda. Mruhusu tu mtu ambaye ungemwamini na akaunti ya benki ya shule." },
         { "action": "Ili kuliondoa, zima swichi. Linaacha kufanya kazi papo hapo, na anajulishwa." },
-        { "action": "Fuatilia arifa zako: unajulishwa kila mara msimamizi aliyeruhusiwa anapobadilisha maelezo ya malipo, anwani ya wavuti au kikoa, au anapoomba shule ifutwe." }
+        { "action": "Fuatilia arifa zako: unajulishwa kila mara msimamizi aliyeruhusiwa anapobadilisha maelezo ya malipo, anwani ya wavuti au kikoa, malipo ya udahili au ufadhili, au anapoomba shule ifutwe." }
       ],
       "done": [
         "Swichi inabaki imewashwa kwa msimamizi huyo, na sasa anaweza kubadilisha mpangilio huo.",
@@ -1063,7 +1092,7 @@
       "problems": [
         { "q": "Swichi imejizima yenyewe.", "a": "Ulichoruhusu kinaisha mtu anapoacha kuwa msimamizi wa shule, akaunti yake inaposimamishwa, na kwa wote shule inapopata mmiliki mpya. Hakirudi chenyewe: washa tena kama bado anakihitaji." },
         { "q": "Simwoni msimamizi kwenye kadi.", "a": "Ni wasimamizi wa sasa wa shule hii tu wanaoorodheshwa. Mfanye mtu huyo msimamizi kwanza, kisha urudi hapa." },
-        { "q": "Je, msimamizi niliyemruhusu anaweza kumpa mtu mwingine?", "a": "Hapana. Ni mmiliki wa shule tu anayeweza kuruhusu au kuondoa mambo haya matatu." }
+        { "q": "Je, msimamizi niliyemruhusu anaweza kumpa mtu mwingine?", "a": "Hapana. Ni mmiliki wa shule tu anayeweza kuruhusu au kuondoa mambo haya manne." }
       ]
     },
     "admin-sponsorships": {
@@ -1073,7 +1102,7 @@
         "Maombi yamefunguliwa na programu zako zina bei."
       ],
       "steps": [
-        { "action": "Washa Ruhusu ufadhili na uchague sehemu ndogo zaidi ya ada ambayo mfadhili lazima alipe, kwa shule nzima au kwa programu. Gusa Hifadhi.", "where": "Ufadhili > Mipangilio", "tip": "Sehemu hii haijumuishi kamwe ada ya usajili. Kuibadilisha baadaye hakubadilishi ahadi zilizotolewa." },
+        { "action": "Washa Ruhusu ufadhili na uchague sehemu ndogo zaidi ya ada ambayo mfadhili lazima alipe, kwa shule nzima au kwa programu. Gusa Hifadhi.", "where": "Ufadhili > Mipangilio", "tip": "Sehemu hii haijumuishi kamwe ada ya usajili. Kuibadilisha baadaye hakubadilishi ahadi zilizotolewa. Ni mmiliki tu, au msimamizi aliyemruhusu, anayeweza kubadilisha mipangilio ya ufadhili." },
         { "action": "Maombi yenye mfadhili yakifika, yafungue. Alama ya Ufadhili inaonyesha sehemu; kadi inaonyesha simu, barua pepe na uhusiano wa mfadhili.", "where": "Udahili" },
         { "action": "Mpigie mfadhili. Mshukuru, thibitisha sehemu yake na kwamba anamfahamu mwanafunzi, kisha gusa Nimezungumza na mfadhili.", "warning": "Usiwasiliane na mwanafunzi bado: huenda ni siri njema, na bado unaweza kukataa." },
         { "action": "Soma majibu na ukubali au ukatae kama maombi mengine yoyote.", "tip": "Ukikubali, mwanafunzi hupokea barua ya pongezi inayomtaja mfadhili pamoja na kiungo cha akaunti, na mfadhili hupokea kiungo cha akaunti kama ya mzazi. Ukikataa, mfadhili pekee ndiye anayeandikiwa." },
@@ -1084,6 +1113,7 @@
         "Maombi yamekubaliwa na ufadhili unaonyesha Unaendelea."
       ],
       "problems": [
+        { "q": "Je, mfadhili anaweza kulipa kabla mwanafunzi hajaanza?", "a": "Ndiyo. Mmiliki anaweza kumwomba mfadhili ada ya usajili, sehemu ndogo zaidi, au zote, pamoja na ombi au baada ya kukubali. Angalia Kuomba malipo ili kukamilisha udahili. Baada ya kukubali, barua ya mwanafunzi hutumwa mfadhili akishalipa." },
         { "q": "Mwanafunzi tayari ana akaunti.", "a": "Thibitisha na mwanafunzi kuwa mtu huyu anamfadhili kweli. Unaweza kukubali bila ruhusa, kisha uguse Mpe ruhusa ya mzazi kwenye Ufadhili mwanafunzi akikubali." },
         { "q": "Mfadhili anaweza kulipa pungufu, au zaidi, ya alivyoahidi.", "a": "Kwenye Ufadhili, gusa Badilisha sehemu kwenye ufadhili huo. Mfadhili hupokea barua pepe yenye sehemu mpya." },
         { "q": "Mfadhili ameacha kusaidia.", "a": "Gusa Maliza ufadhili. Atapoteza ruhusa aliyopewa, malipo yaliyofanywa yatabaki, na hakuna anayetumiwa barua pepe: mjulishe mwanafunzi mwenyewe na mkubaliane jinsi ya kulipa kilichobaki." }

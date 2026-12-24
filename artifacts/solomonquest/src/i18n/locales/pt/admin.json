@@ -2075,7 +2075,7 @@
   "ownerPowers": {
     "locked": "Só o proprietário da escola, ou um administrador autorizado por ele, pode alterar isto.",
     "title": "O que os outros administradores podem fazer",
-    "desc": "Três coisas que só você, proprietário da escola, pode fazer. Ative uma para permitir que outro administrador também a faça. Você pode desativá-la quando quiser.",
+    "desc": "Quatro coisas que só você, proprietário da escola, pode fazer. Ative uma para permitir que outro administrador também a faça. Você pode desativá-la quando quiser.",
     "noAdmins": "Esta escola ainda não tem outro administrador. Quando você adicionar um, poderá decidir aqui o que ele pode fazer.",
     "allowed": "Permitido. A pessoa foi avisada.",
     "withdrawn": "Retirado. A pessoa foi avisada.",
@@ -2091,6 +2091,10 @@
     "deletion": {
       "label": "Exclusão da escola",
       "desc": "Pedir à plataforma que exclua a escola."
+    },
+    "admission_payments": {
+      "label": "Pagamentos de admissão e patrocínio",
+      "desc": "Alterar o que candidatos e patrocinadores pagam para concluir uma admissão, quando pagam, se é reembolsável, e as configurações de patrocínio."
     }
   },
   "assistDone": {

@@ -5,6 +5,7 @@ import { inTurn } from "./checkoutGuard";
 import { recordLedgerEntry, voidLedgerEntry, type LedgerRow } from "./tuitionLedger";
 import { alertAdmissions } from "./admissionsAlerts";
 import { applyDonationRefund } from "./donations";
+import { applyAdmissionPaymentRefund } from "./admissionPayments";
 import { moneyFor } from "./zellePayments";
 
 /**
@@ -52,7 +53,11 @@ export async function applyStripeRefund(account: string | null | undefined, refu
     .eq("kind", "payment")
     .maybeSingle();
   const paid = original as LedgerRow | null;
-  if (!paid) return (await applyDonationRefund(account, refund)) ? "donation refund" : "ignored: not a tuition payment";
+  if (!paid) {
+    // A deposit paid to complete an admission, not on a tuition account yet.
+    if (await applyAdmissionPaymentRefund(account, refund)) return "admission payment refund";
+    return (await applyDonationRefund(account, refund)) ? "donation refund" : "ignored: not a tuition payment";
+  }
   // Only from the school's own Stripe account.
   const { data: school } = await supabaseAdmin.from("schools").select("stripe_connect_account_id").eq("id", paid.school_id).maybeSingle();
   if (!school?.stripe_connect_account_id || school.stripe_connect_account_id !== account) return "ignored: account mismatch";

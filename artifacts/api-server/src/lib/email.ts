@@ -424,10 +424,12 @@ export interface ApplicationReceivedParams {
   statusUrl: string;
   /** Set when the school charges an application fee that is still due, e.g. "$25.00". */
   feeAmount?: string | null;
+  /** What completes their admission, when it is due with the application. */
+  depositAmount?: string | null;
 }
 
 /** "We received your application" with the private status link (guest applicants). */
-export async function sendApplicationReceivedEmail({ to, studentName, schoolName, statusUrl, feeAmount, locale: l = DEFAULT_LOCALE }: ApplicationReceivedParams): Promise<void> {
+export async function sendApplicationReceivedEmail({ to, studentName, schoolName, statusUrl, feeAmount, depositAmount, locale: l = DEFAULT_LOCALE }: ApplicationReceivedParams): Promise<void> {
   const subject = t(l, 'email.application_received.subject', { school: schoolName });
   const school = escapeHtml(schoolName);
   const body = `
@@ -435,6 +437,7 @@ export async function sendApplicationReceivedEmail({ to, studentName, schoolName
     ${paragraph(greeting(l, studentName ? escapeHtml(studentName) : null))}
     ${paragraph(t(l, 'email.application_received.body', { school: strong(school) }))}
     ${feeAmount ? paragraph(t(l, 'email.application_received.fee', { amount: strong(escapeHtml(feeAmount)) })) : ''}
+    ${depositAmount ? paragraph(t(l, 'email.admission_payment.apply_line', { amount: strong(escapeHtml(depositAmount)) })) : ''}
     ${paragraph(t(l, 'email.application_received.status_intro'))}
     <div style="text-align:center;margin-bottom:20px;">${button(escapeHtml(statusUrl), t(l, 'email.application_received.button'))}</div>
     ${paragraph(t(l, 'email.application_received.no_account'))}

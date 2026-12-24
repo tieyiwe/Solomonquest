@@ -17,7 +17,7 @@ export PGHOST=${PGHOST:-127.0.0.1} PGPORT=${PGPORT:-5432} PGUSER=${PGUSER:-postg
 export RS_DB=${RS_DB:-sq_realstack} RS_PGRST_PORT=${RS_PGRST_PORT:-54721}
 export API_ROOT="$REPO/artifacts/api-server"
 POSTGREST_BIN=${POSTGREST_BIN:-postgrest}
-ALL="rc join giving delete-users delete-errors schools courses course-delete rls attacks tenant tuition-flex student-isolation viewonly assist multi-owner notifications standalone money settings-grading public member-ids role-permissions chat-start privilege role-sweep owner-powers lifecycle isolation isolation-writes isolation-db ownership-transfer"
+ALL="rc join giving admission-payments delete-users delete-errors schools courses course-delete rls attacks tenant tuition-flex student-isolation viewonly assist multi-owner notifications standalone money settings-grading public member-ids role-permissions chat-start privilege role-sweep owner-powers lifecycle isolation isolation-writes isolation-db ownership-transfer"
 SUITES=${*:-$ALL}
 mkdir -p logs out
 
@@ -59,6 +59,7 @@ for s in $SUITES; do
   case $s in
     rc)            cmd=(timeout 1800 node suites/rc/run.mjs) ;;
     join)          cmd=(timeout 900 node suites/join/run.mjs) ;;
+    admission-payments) cmd=(env POST_SETTLE_MS=30 timeout 1200 node suites/admission-payments/run.mjs) ;;
     giving)        cmd=(env POST_SETTLE_MS=30 timeout 1200 node suites/giving/run.mjs) ;;
     delete-users)  cmd=(env NODE_ENV=production timeout 600 node suites/delete/users.mjs) ;;
     delete-errors) cmd=(env NODE_ENV=production timeout 600 node suites/delete/errors.mjs) ;;

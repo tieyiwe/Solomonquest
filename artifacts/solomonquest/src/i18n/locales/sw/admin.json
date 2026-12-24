@@ -2075,7 +2075,7 @@
   "ownerPowers": {
     "locked": "Ni mmiliki wa shule tu, au msimamizi aliyemruhusu, anayeweza kubadilisha hili.",
     "title": "Wasimamizi wengine wanaruhusiwa nini",
-    "desc": "Mambo matatu ambayo ni wewe tu, mmiliki wa shule, unayeweza kuyafanya. Washa moja ili msimamizi mwingine naye aweze kulifanya. Unaweza kulizima tena wakati wowote.",
+    "desc": "Mambo manne ambayo ni wewe tu, mmiliki wa shule, unayeweza kuyafanya. Washa moja ili msimamizi mwingine naye aweze kulifanya. Unaweza kulizima tena wakati wowote.",
     "noAdmins": "Shule hii bado haina msimamizi mwingine. Ukiongeza mmoja, utaamua hapa anaruhusiwa nini.",
     "allowed": "Ameruhusiwa. Amejulishwa.",
     "withdrawn": "Imeondolewa. Amejulishwa.",
@@ -2091,6 +2091,10 @@
     "deletion": {
       "label": "Kufuta shule",
       "desc": "Kuomba jukwaa lifute shule."
+    },
+    "admission_payments": {
+      "label": "Malipo ya udahili na ufadhili",
+      "desc": "Kubadilisha kile waombaji na wafadhili wanacholipa kukamilisha udahili, wanalipa lini, kama kinarudishwa, na mipangilio ya ufadhili."
     }
   },
   "assistDone": {

@@ -1,3 +1,4 @@
+import { admissionDepositsInRange } from "../lib/admissionPayments";
 import { donationsInRange } from "../lib/donations";
 import { Router, type IRouter } from "express";
 import { supabaseAdmin } from "../lib/supabase";
@@ -231,6 +232,8 @@ interface CurrencyPL {
   applicationFeesCents: number;
   /** Gifts received (sponsorship-donations.sql), less what was refunded. */
   donationsCents: number;
+  /** Paid to complete an admission (admission-payments.sql) and not on a tuition account: held, or kept after a decline. */
+  admissionDepositsCents: number;
   revenueByCategory: { category: string; amountCents: number }[];
   tuitionCollectedCents: number;
   refundsCents: number;
@@ -275,7 +278,7 @@ router.get("/accounting/summary", requireAuth, async (req: AuthenticatedRequest,
     }
     return [];
   };
-  const [paidFees, donations] = await Promise.all([feeRows(), donationsInRange(schoolId, `${from}T00:00:00.000Z`, toExcl)]);
+  const [paidFees, deposits, donations] = await Promise.all([feeRows(), admissionDepositsInRange(schoolId, `${from}T00:00:00.000Z`, toExcl), donationsInRange(schoolId, `${from}T00:00:00.000Z`, toExcl)]);
 
   const ledgerRevenue = await tuitionRevenueForRange(schoolId, from, to).catch(() => null);
   const ledgerEntries = ledgerRevenue ? await ledgerEntriesInRange(schoolId, from, to).catch(() => null) : null;
@@ -286,7 +289,7 @@ router.get("/accounting/summary", requireAuth, async (req: AuthenticatedRequest,
     const c = norm(cur);
     let v = by.get(c);
     if (!v) {
-      v = { currency: c, revenueCents: 0, expensesCents: 0, netCents: 0, tuitionRevenueCents: 0, applicationFeesCents: 0, donationsCents: 0, revenueByCategory: [], tuitionCollectedCents: 0, refundsCents: 0, discountsCents: 0, revenueByMethod: [], expensesByCategory: [], monthly: [] };
+      v = { currency: c, revenueCents: 0, expensesCents: 0, netCents: 0, tuitionRevenueCents: 0, applicationFeesCents: 0, donationsCents: 0, admissionDepositsCents: 0, revenueByCategory: [], tuitionCollectedCents: 0, refundsCents: 0, discountsCents: 0, revenueByMethod: [], expensesByCategory: [], monthly: [] };
       by.set(c, v);
     }
     return v;
@@ -342,6 +345,13 @@ router.get("/accounting/summary", requireAuth, async (req: AuthenticatedRequest,
     bump(methods, p.currency, f.fee_payment_method === "zelle" ? "zelle" : "online", cents);
     month(p.currency, f.fee_paid_at as string, cents, 0);
   }
+  // Deposits of people not enrolled yet, by the day they paid.
+  for (const d of deposits) {
+    const p = pl(d.currency);
+    p.admissionDepositsCents += d.amountCents;
+    bump(methods, p.currency, d.method, d.amountCents);
+    month(p.currency, d.date, d.amountCents, 0);
+  }
   // Donations, by the day the money was confirmed.
   for (const d of donations) {
     const p = pl(d.currency);
@@ -359,11 +369,12 @@ router.get("/accounting/summary", requireAuth, async (req: AuthenticatedRequest,
   }
 
   const currencies = Array.from(by.values()).map((p) => {
-    p.revenueCents = p.tuitionRevenueCents + p.applicationFeesCents + p.donationsCents;
+    p.revenueCents = p.tuitionRevenueCents + p.applicationFeesCents + p.admissionDepositsCents + p.donationsCents;
     p.netCents = p.revenueCents - p.expensesCents;
     p.revenueByCategory = [
       { category: "Tuition", amountCents: p.tuitionRevenueCents },
       { category: "Application fees", amountCents: p.applicationFeesCents },
+      ...(p.admissionDepositsCents ? [{ category: "Admission payments", amountCents: p.admissionDepositsCents }] : []),
       ...(p.donationsCents ? [{ category: "Donations", amountCents: p.donationsCents }] : []),
     ];
     p.revenueByMethod = Array.from(methods.get(p.currency) ?? new Map<string, number>())

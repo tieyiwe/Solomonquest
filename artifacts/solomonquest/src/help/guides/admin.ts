@@ -334,6 +334,28 @@ export const adminGuides: Guide[] = [
     related: ["admin-admissions", "admin-accounting", "sponsor-a-student"],
   },
   {
+    slug: "admin-admission-payments",
+    title: "Payments to complete an admission",
+    summary: "Decide when applicants and sponsors pay, whether the registration fee is refundable, and follow each payment.",
+    roles: AS,
+    category: "finance",
+    format: "steps",
+    path: "/dashboard/admin/tuition",
+    where: "Sidebar → Tuition → Payments to complete an admission",
+    keywords: ["registration fee", "deposit", "refundable", "refund", "sponsor", "pay with application", "approve and pay", "admission payment"],
+    steps: [
+      { title: "Choose when an applicant pays", text: "The registration fee can be paid later with the tuition, with the application, or after you approve (recommended)." },
+      { title: "Choose what a sponsor pays", text: "The registration fee, the smallest share of the tuition you set in Giving, or both." },
+      { title: "Refundable or not", text: "For payments with the application, choose whether you return the registration fee when you decline. If you don't, people see it clearly and must tick a box to agree before they pay." },
+      { title: "Follow the payment", text: "Open an application in Admissions to see what is due. Card payments are marked by themselves; tap Mark as received for the others. After approval, the student is enrolled when the money arrives." },
+      { title: "Send refunds back", text: "When you decline, card payments are refunded by themselves. The others wait under Refunds to send, at the top of Admissions." },
+    ],
+    troubleshoot: [
+      { problem: "The settings are greyed out", fix: "They belong to the school's owner, who can allow you in Users." },
+    ],
+    related: ["admin-admissions", "admin-giving", "admin-tuition-plans"],
+  },
+  {
     slug: "admin-application-form",
     title: "Customise your application form",
     summary: "Choose the questions applicants answer.",
