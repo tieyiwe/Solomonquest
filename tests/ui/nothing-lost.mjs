@@ -269,13 +269,14 @@ export async function viewAsJourneys(env) {
     await c.addInitScript((id) => localStorage.setItem("sq_lang_chosen_" + id, "1"), u("s1"));
     const page = await newPage(c);
     await page.goto(`${BASE}/dashboard/admin/users`, { waitUntil: "load" });
+    await page.getByRole("tab", { name: /students/i }).click();
     const row = page.locator("tr", { hasText: "Sam One" }).first();
-    await row.waitFor({ timeout: 20000 });
+    await row.waitFor({ timeout: 20000 }).catch(async (e) => { await page.screenshot({ path: `${SHOTS}/viewas-users.png`, fullPage: true }).catch(() => {}); throw new Error(`the Users page has no row for Sam One (${page.url()}): ${(await page.locator("body").innerText().catch(() => "")).slice(-900).replace(/\s+/g, " ")} :: ${e.message.split("\n")[0]}`); });
     await row.getByRole("button").last().click();
     await page.getByRole("menuitem", { name: /^view as$/i }).click();
     await page.getByRole("alertdialog").getByRole("button", { name: /view as sam one/i }).click();
     await page.waitForURL(/\/dashboard\/student/, { timeout: 20000 });
-    await page.getByTestId("view-as-banner").waitFor({ timeout: 15000 });
+    await page.getByRole("button", { name: /return to my account/i }).waitFor({ timeout: 15000 });
     await settle(page, 600);
     expect((await who(page)) === u("s1"), "the view didn't start");
     return { c, page };
@@ -289,7 +290,7 @@ export async function viewAsJourneys(env) {
       await page.getByRole("button", { name: /return to my account/i }).click();
       await page.waitForTimeout(2500);
       const state = await page.evaluate(() => ({ saved: !!sessionStorage.getItem("sq_impersonation_admin_session"), path: location.pathname }));
-      expect(await page.getByTestId("view-as-banner").isVisible().catch(() => false), `after a failed return the "Viewing as" banner is gone: the admin is signed in as the student (${await who(page) === u("s1")}) with no way back`);
+      expect(await page.getByText(/viewing as/i).first().isVisible().catch(() => false), `after a failed return the "Viewing as" banner is gone: the admin is signed in as the student (${await who(page) === u("s1")}) with no way back`);
       expect(state.saved, "the admin's saved session was thrown away though it was never restored");
       expect((await who(page)) === u("s1"), "half returned");
       const said = await page.evaluate(() => [...document.querySelectorAll("[data-sonner-toast]")].map((e) => e.textContent).join(" | "));

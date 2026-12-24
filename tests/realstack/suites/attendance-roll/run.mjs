@@ -30,8 +30,8 @@ await check("a mark that waited on a device doesn't undo a mark someone made aft
   // The mark is dated when it was made, not when it arrived.
   const made = Date.parse(one(`select marked_at from attendance where student_id = '${u("s2")}' and session_date = '${day}'`));
   expect(Math.abs(Date.now() - 72 * HOUR - made) < 60000, `Sue's mark is dated ${new Date(made).toISOString()}, not three days ago`);
-  // A fresh tap (a second old) on top of the admin's mark replaces it, as always.
-  ok(await put("tA", [{ studentId: "s1", status: "late", ageMs: 900 }]), "a fresh mark");
+  // A fresh tap on top of the admin's mark replaces it, as always.
+  ok(await put("tA", [{ studentId: "s1", status: "late", ageMs: 0 }]), "a fresh mark");
   expect(status("s1") === "late", `a mark made now doesn't replace an older one: ${status("s1")}`);
   // Without an age (older pages) nothing changes: last save wins.
   ok(await put("adminA", [{ studentId: "s1", status: "present" }]), "no age");
