@@ -14,6 +14,8 @@
 import path from "node:path";
 import fs from "node:fs";
 import crypto from "node:crypto";
+import { gzipSync } from "node:zlib";
+import { tokenFor } from "../realstack/harness.mjs";
 import { stripe, stripeOn, stripeOff, paid } from "./stripe-standin.mjs";
 
 const PASSWORD = "Str0ng!Passw0rd#1";
@@ -2510,6 +2512,14 @@ export async function journeys(env) {
       // A picture or a password sent straight to storage would go out in the helper's own name: refused in this tab.
       const own = await b.page.evaluate(async ([h]) => { const r = await fetch(h + "/auth/v1/user", { method: "PUT", body: "{}" }); return [r.status, (await r.json()).code]; }, [fs.readFileSync(path.join(WEB, ".env.local"), "utf8").match(/VITE_SUPABASE_URL=(.*)/)[1].trim()]).catch((e) => String(e));
       expect(String(own).startsWith("403,help_never"), `password change from a helper's tab: ${own}`);
+      // An upload with a progress bar (XMLHttpRequest) goes out as the person being helped too, never as the helper.
+      const viaXhr = await b.page.evaluate((auth) => new Promise((done) => { const x = new XMLHttpRequest(); x.open("GET", "/api/auth/me"); x.setRequestHeader("Authorization", auth); x.onload = () => done(JSON.parse(x.responseText).id); x.onerror = () => done("error"); x.send(); }), `Bearer ${tokenFor(helper)}`);
+      expect(viaXhr === u(helped), `an XMLHttpRequest from the helper's tab was answered as ${viaXhr}`);
+      // A hostile helper's parcels: a page nine million pixels high, then a small parcel that unpacks to 64 MB. The screen with the Stop button stays usable.
+      const boxOf = () => a.page.getByTestId("live-screen").evaluate((e) => ({ w: e.clientWidth, h: e.clientHeight }));
+      const parcel = async (width, height, pad) => { sql(`insert into help_frames (session_id, body) select id, '${gzipSync(`[{"type":4,"timestamp":${Date.now()},"data":{"href":"x","width":${width},"height":${height}}}${" ".repeat(pad)}]`).toString("base64")}' from help_sessions where status='active'`); await a.page.waitForTimeout(3000); };
+      await parcel(100, 9_000_000, 0); const tall = await boxOf(); expect(tall.h <= tall.w * 4 + 4 && tall.h > tall.w * 3, `the picture is ${tall.w}x${tall.h}`);
+      await parcel(100, 50, 64_000_000); const still = await boxOf(); expect(still.h === tall.h, `a parcel of 64 MB was drawn: ${still.w}x${still.h}`);
 
       // Payments need a yes.
       const money = helped === "adminA" ? "/dashboard/admin/tuition" : "/dashboard/student/tuition";

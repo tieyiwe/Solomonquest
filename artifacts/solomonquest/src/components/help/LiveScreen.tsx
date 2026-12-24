@@ -4,10 +4,27 @@ import "@rrweb/replay/dist/style.css";
 import { MonitorPlay } from "lucide-react";
 import { t } from "@/i18n";
 
+// What arrives is whatever the helper's browser chose to send: a small parcel
+// can unpack to gigabytes, and a page can claim any height. Neither may
+// freeze this screen, where the Stop button is.
+const MAX_UNPACKED = 32_000_000;
+const MAX_RATIO = 4;
+
 async function unpack(body: string): Promise<unknown[]> {
   const bytes = Uint8Array.from(atob(body), (c) => c.charCodeAt(0));
-  const text = await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"))).text();
-  const v = JSON.parse(text) as unknown;
+  const reader = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip")).getReader();
+  const parts: Uint8Array<ArrayBuffer>[] = [];
+  for (let size = 0; ; ) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.length;
+    if (size > MAX_UNPACKED) {
+      void reader.cancel();
+      return [];
+    }
+    parts.push(value as Uint8Array<ArrayBuffer>);
+  }
+  const v = JSON.parse(await new Blob(parts).text()) as unknown;
   return Array.isArray(v) ? v : [];
 }
 
@@ -37,7 +54,7 @@ export function LiveScreen({ frames }: { frames: { id: number; body: string }[] 
       mouse.style.transformOrigin = "0 0";
       mouse.style.transform = `scale(${Math.min(3.5, Math.max(1, 1 / scale))})`;
     }
-    el.style.height = `${Math.round(size.current.height * scale)}px`;
+    el.style.height = `${Math.round(Math.min(size.current.height * scale, el.clientWidth * MAX_RATIO))}px`;
   };
 
   useEffect(() => {
