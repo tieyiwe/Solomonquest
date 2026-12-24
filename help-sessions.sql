@@ -20,7 +20,7 @@
 --   * help_actions    what the helper changed (which part of the app, never
 --     the values). Kept 13 months, with the session.
 --   * help_frames     the live picture of the helper's screen. Deleted when
---     the session ends, and after two minutes in any case.
+--     the session ends, or two minutes after the helper's tab was last heard of.
 --
 -- Only the API's service role reads or writes them.
 

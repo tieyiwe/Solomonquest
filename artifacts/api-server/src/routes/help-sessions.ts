@@ -33,11 +33,14 @@ const MAX_FRAME = 1_500_000;
 type Handler = (req: AuthenticatedRequest, res: Response, me: { id: string; role: SchoolRole; schoolId: string }) => Promise<void>;
 const say = (res: Response, status: number, code: string, error: string) => void res.status(status).json({ error, code });
 
+/** A platform supervisor in "View school": the help log and rules are the school's and the super admin's. */
+const supervisorHere = (req: AuthenticatedRequest) => !!req.viewSession && req.viewSession.realRole !== "super_admin";
+
 /** Members of a school only, with their own account. */
 /** `visitors`: also a super admin inside the school (viewing or assisting), who works as its admin. */
 function member(handler: Handler, visitors = false) {
   return async (req: AuthenticatedRequest, res: Response): Promise<void> => {
-    if ((!visitors && (req.viewSession || req.assistSession)) || req.helpSession || !req.userId || !req.schoolId || !["admin", "teacher", "staff", "student", "parent"].includes(req.userRole ?? "")) {
+    if ((!visitors && (req.viewSession || req.assistSession)) || supervisorHere(req) || req.helpSession || !req.userId || !req.schoolId || !["admin", "teacher", "staff", "student", "parent"].includes(req.userRole ?? "")) {
       say(res, 403, "help_not_here", "Help sessions are for the people of a school.");
       return;
     }
@@ -112,6 +115,15 @@ async function settle(row: HelpRow, fresh = true): Promise<HelpRow> {
   if (state.reason === null) return row;
   await endHelp(row, state.reason, null);
   return { ...row, status: "ended", ended_reason: state.reason, ended_at: new Date().toISOString() };
+}
+
+/** Closes what is over among the open sessions of the two people of `row`, in any school. True when something was closed. */
+async function clearOver(row: HelpRow): Promise<boolean> {
+  const both = `(${row.helped_id},${row.helper_id})`;
+  const { data, error } = await supabaseAdmin.from("help_sessions").select(HELP_COLS).in("status", ["accepted", "active"]).or(`helped_id.in.${both},helper_id.in.${both}`);
+  throwIf(error);
+  const now = await Promise.all(((data ?? []) as unknown as HelpRow[]).map((r) => settle(r)));
+  return now.some((r) => r.status === "ended");
 }
 
 function view(row: HelpRow, meId: string, people: Map<string, Person>, shots = 0) {
@@ -290,13 +302,19 @@ router.post("/help/sessions/:id/accept", requireAuth, member(async (req, res, me
   if (asked !== me.id) return say(res, 403, "help_not_yours", "Only the person who was asked can accept.");
   row = await settle(row);
   if (row.status !== "pending") return say(res, 409, "help_over", "This request is no longer open.");
-  const { data, error } = await supabaseAdmin
-    .from("help_sessions")
-    .update({ status: "accepted", accepted_at: new Date().toISOString(), expires_at: new Date(Date.now() + REQUEST_TTL_MS).toISOString() })
-    .eq("id", row.id)
-    .eq("status", "pending")
-    .select(HELP_COLS)
-    .maybeSingle();
+  const id = row.id;
+  const accept = () =>
+    supabaseAdmin
+      .from("help_sessions")
+      .update({ status: "accepted", accepted_at: new Date().toISOString(), expires_at: new Date(Date.now() + REQUEST_TTL_MS).toISOString() })
+      .eq("id", id)
+      .eq("status", "pending")
+      .select(HELP_COLS)
+      .maybeSingle();
+  let { data, error } = await accept();
+  // The session in the way may be over without anyone having looked: its time
+  // is up, or its person works in another school now (where they can't reach it).
+  if (error?.code === "23505" && (await clearOver(row))) ({ data, error } = await accept());
   // One open session each (help_sessions_helped_open / _helper_open).
   if (error?.code === "23505") return say(res, 409, "help_busy", "One of you is already in a help session. End it first.");
   throwIf(error);
@@ -384,7 +402,7 @@ const LOG_PAGE = 20;
  * it ended. Not what was written or attached: that is between the two.
  */
 router.get("/help/log", requireAuth, async (req: AuthenticatedRequest, res): Promise<void> => {
-  if (req.helpSession || !req.schoolId || req.userRole !== "admin") return say(res, 403, "forbidden", "Only the school's admins can open the help log.");
+  if (req.helpSession || supervisorHere(req) || !req.schoolId || req.userRole !== "admin") return say(res, 403, "forbidden", "Only the school's admins can open the help log.");
   try {
     const before = typeof req.query.before === "string" && !Number.isNaN(Date.parse(req.query.before)) ? new Date(req.query.before).toISOString() : null;
     let q = supabaseAdmin
@@ -397,8 +415,16 @@ router.get("/help/log", requireAuth, async (req: AuthenticatedRequest, res): Pro
     const { data, error } = await q;
     throwIf(error);
     const rows = (data ?? []).slice(0, LOG_PAGE);
-    const { data: acts, error: e2 } = rows.length ? await supabaseAdmin.from("help_actions").select("id, session_id, created_at, method, path").in("session_id", rows.map((r) => r.id)).order("id").limit(1000) : { data: [], error: null };
-    throwIf(e2);
+    // All of them: PostgREST answers 1000 rows at a time, and a helper who made
+    // a thousand small changes first would have hidden everything after them.
+    const acts: { id: number; session_id: string; created_at: string; method: string; path: string }[] = [];
+    for (let after = 0; rows.length; ) {
+      const { data: part, error: e2 } = await supabaseAdmin.from("help_actions").select("id, session_id, created_at, method, path").in("session_id", rows.map((r) => r.id)).gt("id", after).order("id").limit(1000);
+      throwIf(e2);
+      acts.push(...((part ?? []) as typeof acts));
+      if ((part ?? []).length < 1000) break;
+      after = acts[acts.length - 1].id;
+    }
     res.json({
       more: (data ?? []).length > LOG_PAGE,
       sessions: rows.map((r) => {
@@ -417,7 +443,7 @@ router.get("/help/log", requireAuth, async (req: AuthenticatedRequest, res): Pro
           endedAt: r.ended_at,
           endedReason: late ? "expired" : r.ended_reason,
           outcome: r.outcome,
-          actions: (acts ?? []).filter((a) => a.session_id === r.id).map((a) => ({ id: a.id, at: a.created_at, ...describeChange(a.method as string, a.path as string) })),
+          actions: acts.filter((a) => a.session_id === r.id).map((a) => ({ id: a.id, at: a.created_at, ...describeChange(a.method as string, a.path as string) })),
         };
       }),
     });
@@ -553,6 +579,10 @@ router.post("/help/sessions/:id/screen", requireAuth, member(async (req, res, me
     let old = supabaseAdmin.from("help_frames").delete().eq("session_id", row.id).lt("created_at", new Date(Date.now() - (full === true ? 10_000 : 120_000)).toISOString());
     if (full === true) old = old.lt("id", data!.id);
     throwIf((await old).error);
+    // Ended while this was on its way: endHelp() has already cleared the pictures.
+    const { data: still, error: e2 } = await supabaseAdmin.from("help_sessions").select("status").eq("id", row.id).maybeSingle();
+    throwIf(e2);
+    if (still?.status !== "active") throwIf((await supabaseAdmin.from("help_frames").delete().eq("session_id", row.id)).error);
   }
   throwIf((await supabaseAdmin.from("help_sessions").update({ helper_seen_at: new Date().toISOString() }).eq("id", row.id).eq("status", "active")).error);
   res.json({

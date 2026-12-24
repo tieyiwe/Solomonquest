@@ -5,9 +5,10 @@
 //
 //   node suites/help/run.mjs [filter]
 import fs from "node:fs";
+import http from "node:http";
 import path from "node:path";
 import { makeCtx } from "../../realctx.mjs";
-import { alias } from "../../harness.mjs";
+import { alias, tokenFor } from "../../harness.mjs";
 import { seedObject as coreSeed } from "../seed-core.mjs";
 
 const HERE = path.dirname(new URL(import.meta.url).pathname);
@@ -320,6 +321,89 @@ await check("the help log: a school's admins see who started each session, who h
   const st2 = one(`select id from help_sessions where id='${st.id}'`); ok(await call("DELETE", `/super-admin/users/${u("par")}`, "super"), "the account is deleted");
   expect(one(`select status || ' ' || coalesce(topic, '-') || ' ' || (helped_id is null) || ' ' || (select count(*) from help_shots where session_id='${st2}') from help_sessions where id='${st2}'`) === "ended - true 0", "after the account is deleted: " + one(`select row_to_json(h) from help_sessions h where id='${st2}'`));
   const after = ok(await call("GET", "/help/log", "own"), "log after").sessions.find((x) => x.id === st.id); expect(after?.helped.length > 3 && after.startedBy === after.helped, "the name is gone: " + JSON.stringify(after));
+});
+
+/** A request as a program would send it: `p` exactly as written (fetch tidies an address), `drop` hangs up after so many ms. */
+const raw = (method, p, who, body, h = {}, { drop = 0, absolute = false } = {}) => new Promise((resolve) => {
+  const at = new URL(ctx.base), data = body ? JSON.stringify(body) : "";
+  const q = http.request({ host: at.hostname, port: at.port, method, path: `${absolute ? `http://${at.host}` : ""}/api${p}`, agent: false, headers: { Authorization: `Bearer ${tokenFor(who)}`, "Content-Type": "application/json", "Content-Length": Buffer.byteLength(data), ...h } }, (r) => { let text = ""; r.on("data", (d) => (text += d)); r.on("end", () => resolve({ status: r.statusCode, text })); });
+  q.on("error", () => resolve({ status: 0, text: "" }));
+  q.end(data);
+  if (drop) setTimeout(() => q.destroy(), drop);
+});
+
+await check("an address written oddly (#, a full address, a stray byte) doesn't get a helper, or anyone, past the rules", async () => {
+  const s = await start("own", "adminA"); await permit(s, "adminA", "own", "people"); await permit(s, "adminA", "own", "settings");
+  const role = () => one(`select role from profiles where id='${u("tA")}'`);
+  for (const [what, tail, o] of [["#", "#", {}], ["# and more", "#/x", {}], ["a full address", "", { absolute: true }], ["a no-break space", "\u00a0", {}]]) {
+    const r = await raw("PATCH", `/users/${u("tA")}/role${tail}`, "adminA", { role: "admin" }, H(s.token), o); expect(r.status >= 400 && role() === "teacher", `${what}: ${r.status}, the teacher is now ${role()}`);
+    const m = await raw("GET", `/accounting/summary${tail}`, "adminA", null, H(s.token), o); expect(m.status >= 400, `${what}: money read with no permission: ${m.status}`);
+  }
+  // A feature the school switched off for students.
+  sql(`insert into role_permissions (school_id, role, feature, is_enabled) values ('${u("sA")}', 'student', 'announcements', false) on conflict do nothing`);
+  expect((await raw("GET", "/announcements#", "s1")).status >= 400, "a switched-off feature opened with #");
+});
+
+await check("a helper who hangs up before the answer is still in the log, and so is what they changed", async () => {
+  const s = await start("adminA", "ad2");
+  await raw("POST", "/courses", "ad2", { title: "Ghost", name: "Ghost" }, H(s.token), { drop: 5 });
+  for (let i = 0; i < 40 && one("select count(*) from courses where title='Ghost'") === "0"; i++) await new Promise((r) => setTimeout(r, 100));
+  await new Promise((r) => setTimeout(r, 600));
+  expect(one("select count(*) from courses where title='Ghost'") === "1", "nothing was made: this check proves nothing");
+  expect(one("select count(*) from help_actions") === "1" && one("select count(*) from platform_audit_log where action='help_change'") === "1" && one("select count(*) from school_change_log where path='/courses'") === "1", "changed without a trace");
+});
+
+await check("a thousand small changes don't push the one that matters out of the help log", async () => {
+  const s = await start("adminA", "ad2");
+  sql(`insert into help_actions (session_id, method, path, area, status) select '${u(s.id)}', 'PATCH', '/courses/x', 'learning', 200 from generate_series(1, 1200); insert into help_actions (session_id, method, path, area, status) values ('${u(s.id)}', 'DELETE', '/programs/x', 'delete', 200)`);
+  const a = ok(await call("GET", "/help/log", "own"), "log").sessions[0].actions; expect(a.length === 1201 && a[1200].area === "programs" && a[1200].verb === "deleted", `${a.length} shown, the last: ${JSON.stringify(a.at(-1))}`);
+});
+
+await check("a platform supervisor viewing the school reads neither its help log nor its help rules; a super admin does", async () => {
+  await start("adminA", "ad2");
+  sql(`insert into platform_supervisor_permissions (user_id, permissions) values ('${u("sup")}', array['schools.view_inside']) on conflict (user_id) do update set permissions = excluded.permissions`);
+  const inside = async (who) => ({ "X-View-Session": ok(await call("POST", `/super-admin/schools/${u("sA")}/view`, who, {}), "view", 201).token });
+  const sup = await inside("sup"), boss = await inside("super");
+  for (const p of ["/help/log", "/help/settings"]) { expect((await call("GET", p, "sup", undefined, sup)).status === 403, "supervisor " + p); ok(await call("GET", p, "super", undefined, boss), "super admin " + p); }
+  const acts = async (who, h) => ok(await call("GET", "/activity-log", who, undefined, h), "activity").entries.filter((e) => e.action.startsWith("help_")).length;
+  expect((await acts("sup", sup)) === 0 && (await acts("super", boss)) > 0 && (await acts("own")) > 0, "the activity log tells a supervisor who helped whom");
+});
+
+await check("a session left open in another school, or past its time, doesn't keep anyone from being helped", async () => {
+  sql(`insert into school_memberships (user_id, school_id, role) values ('${u("own")}', '${u("sB")}', 'admin') on conflict do nothing`);
+  for (const [what, leave] of [["moved to another school", `update profiles set school_id='${u("sB")}' where id='${u("own")}'`], ["time is up", `update help_sessions set expires_at = now() - interval '1 minute' where status='active'; update profiles set school_id='${u("sB")}' where id='${u("own")}'`]]) {
+    sql(`delete from help_sessions; update profiles set school_id='${u("sA")}' where id='${u("own")}'`); fresh();
+    await start("own", "adminA"); sql(leave); fresh();
+    const r = ok(await ask("own", "adminB"), what + ": ask", 201); ok(await call("POST", `/help/sessions/${r.id}/accept`, "adminB", {}), what + ": accept");
+  }
+});
+
+await check("no picture of the screen outlives the session: sent as it ends, or left behind when both closed their browsers", async () => {
+  const body = Buffer.from("x".repeat(400_000)).toString("base64"); let left = 0;
+  for (let i = 0; i < 5; i++) {
+    sql("delete from help_sessions"); fresh(); const s = await start("s1", "tA"); const send = () => call("POST", `/help/sessions/${s.id}/screen`, "tA", { body, full: true });
+    await Promise.all([send(), send(), call("POST", `/help/sessions/${s.id}/stop`, "s1", {}), send(), send()]); left += Number(one("select count(*) from help_frames"));
+  }
+  expect(left === 0, left + " pictures left after the end");
+  // Nobody comes back: the hourly run closes it and clears up; one still showing stays.
+  const run = async () => ok(await call("POST", "/internal/run-scheduled", null, {}, { Authorization: "Bearer cron-secret-test", "X-Cron-Secret": "cron-secret-test" }), "run");
+  sql("delete from help_sessions"); fresh(); const s = await start("s1", "tA");
+  const old = `insert into help_frames (session_id, body, full_view, created_at) values ('${u(s.id)}', 'x', true, now() - interval '5 minutes')`;
+  sql(old); await run(); expect(one("select count(*) from help_frames") === "1", "the picture of a helper who is there was taken away");
+  sql("update help_sessions set helper_seen_at = now() - interval '5 minutes'"); await run(); expect(one("select count(*) from help_frames") === "0", "a picture stayed after the helper was gone");
+  sql("update help_sessions set expires_at = now() - interval '10 minutes'"); await run(); expect(one("select status || ' ' || ended_reason || ' ' || (ended_at = expires_at) from help_sessions") === "ended expired true", "never closed");
+});
+
+await check("the owner's powers stay the owner's: a helper in their account can't use them, whatever was allowed", async () => {
+  const s = await start("own", "adminA"); await permit(s, "adminA", "own", "settings"); await permit(s, "adminA", "own", "money");
+  const a = await as(s.token, "PUT", `/schools/${u("sA")}/branding`, "adminA", { slug: "taken-over" }); expect(a.status === 403 && one(`select slug from schools where id='${u("sA")}'`) !== "taken-over", "web address: " + show(a));
+  const b = await as(s.token, "PUT", "/admissions/payment-settings", "adminA", { enabled: true }); expect(b.status === 403, "admission payments: " + show(b));
+});
+
+await check("putting a student in a program and reading its list need the same yes as for a course", async () => {
+  const s = await start("own", "adminA"); const x = "00000000-0000-4000-8000-0000000000aa";
+  for (const [m, p, area] of [["GET", `/programs/${x}/students`, "people"], ["POST", `/programs/${x}/enroll-student`, "people"], ["POST", `/bulk/assignments/${x}/extensions`, "records"]]) { const r = await as(s.token, m, p, "adminA", m === "GET" ? undefined : {}); expect(refused(r, "help_permission") && r.json.area === area, `${m} ${p}: ${show(r)}`); }
+  ok(await as(s.token, "GET", "/programs", "adminA"), "the programs themselves are open");
 });
 
 process.exit(ctx.finish() ? 1 : 0);

@@ -2,6 +2,7 @@ import { createHash, randomBytes, randomInt } from "node:crypto";
 import type { Request, Response } from "express";
 import { supabaseAdmin } from "./supabase";
 import { logger } from "./logger";
+import { onAnswered } from "./onAnswered";
 import { schoolRoleOf, type SchoolRole } from "./tenant";
 import { isSuspendedIn } from "./memberSuspensions";
 import { logPlatformAction } from "./auditLog";
@@ -157,17 +158,24 @@ export async function teachersOf(userId: string, role: SchoolRole, schoolId: str
 
 // ─── Ending ──────────────────────────────────────────────────────────────────
 
+/** Sessions whose time ran out while nobody looked: closed, and nothing of them kept that shouldn't be. */
+export async function endExpired(): Promise<void> {
+  const { data, error } = await supabaseAdmin.from("help_sessions").select("id, expires_at").neq("status", "ended").lt("expires_at", new Date().toISOString()).limit(200);
+  throwIf(error);
+  for (const r of data ?? []) await endHelp({ id: r.id as string }, "expired", null, r.expires_at as string);
+}
+
 type EndReason = "stopped" | "left" | "expired" | "declined" | "cancelled" | "access" | "disabled";
 const cache = new Map<string, { at: number; row: HelpRow }>();
 /** Test hook. */
 (globalThis as { __clearHelpCache?: () => void }).__clearHelpCache = () => { cache.clear(); standing.clear(); };
 
 /** Ends it once; the live picture goes at once. True for the call that ended it. */
-export async function endHelp(row: Pick<HelpRow, "id">, reason: EndReason, by: string | null): Promise<boolean> {
+export async function endHelp(row: Pick<HelpRow, "id">, reason: EndReason, by: string | null, at = new Date().toISOString()): Promise<boolean> {
   for (const [k, v] of cache) if (v.row.id === row.id) cache.delete(k);
   const { data, error } = await supabaseAdmin
     .from("help_sessions")
-    .update({ status: "ended", ended_at: new Date().toISOString(), ended_reason: reason, ended_by: by, code_hash: null, token_hash: null })
+    .update({ status: "ended", ended_at: at, ended_reason: reason, ended_by: by, code_hash: null, token_hash: null })
     .eq("id", row.id)
     .neq("status", "ended")
     .select("id, started_at");
@@ -299,7 +307,7 @@ export function recordHelpAction(ctx: HelpContext, req: Request, res: Response, 
   const method = req.method.toUpperCase();
   if (method === "GET" || method === "HEAD" || method === "OPTIONS") return;
   const what = classify(method, path, ctx.helpedId);
-  res.on("finish", () => {
+  onAnswered(res, () => {
     if (res.statusCode >= 400) return;
     const clean = cleanPath(path) ?? "/";
     // The school's log says who really did it: the helper, in whose account.
