@@ -146,6 +146,7 @@
     "notesPlaceholder": "Observações internas sobre esta candidatura...",
     "openToResend": "Abra a candidatura para reenviar o e-mail de parabéns.",
     "paidWhen": "Paga {{when}}. Reembolsos: use o painel do Stripe.",
+    "feeRefunded": "Reembolsado no Stripe: {{amount}}. Suas contas contam o que resta.",
     "program": "Programa",
     "programCourse": "Programa / curso",
     "publishNow": "Publicar agora",

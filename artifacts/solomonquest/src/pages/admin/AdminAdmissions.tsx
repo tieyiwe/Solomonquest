@@ -42,6 +42,7 @@ type Application = BaseApplication & {
   feeAmountCents?: number | null;
   feeCurrency?: string | null;
   feePaidAt?: string | null;
+  feeRefundedCents?: number | null;
   feeWaivedAt?: string | null;
   feeWaiverReason?: string | null;
   congratsEmailStatus?: "sent" | "failed" | null;
@@ -560,6 +561,9 @@ function ApplicationDetailPanel({
               )}
               {app.feeStatus === "paid" && app.feePaidAt && (
                 <p className="text-xs text-muted-foreground">{t("admin.admissions.paidWhen", { when: formatDistance(app.feePaidAt, { addSuffix: true }) })}</p>
+              )}
+              {app.feeStatus === "paid" && !!app.feeRefundedCents && (
+                <p className="text-xs text-muted-foreground" data-testid="fee-refunded">{t("admin.admissions.feeRefunded", { amount: formatMoney(app.feeRefundedCents, app.feeCurrency) })}</p>
               )}
             </div>
           )}

@@ -146,6 +146,7 @@
     "notesPlaceholder": "Notas internas sobre esta solicitud...",
     "openToResend": "Abra la solicitud para reenviar el correo de felicitación.",
     "paidWhen": "Pagada {{when}}. Reembolsos: use su panel de Stripe.",
+    "feeRefunded": "Reembolsado en Stripe: {{amount}}. Sus cuentas cuentan lo que queda.",
     "program": "Programa",
     "programCourse": "Programa / curso",
     "publishNow": "Publicar ahora",

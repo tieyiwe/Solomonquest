@@ -144,6 +144,8 @@ export function formatFee(a: Record<string, unknown>) {
     feeAmountCents: (a.fee_amount_cents as number | null | undefined) ?? null,
     feeCurrency: (a.fee_currency as string | null | undefined) ?? null,
     feePaidAt: a.fee_paid_at ?? null,
+    // What was given back in Stripe (application-fee-refunds.sql).
+    feeRefundedCents: Number(a.fee_refunded_cents) || 0,
     feeWaivedAt: a.fee_waived_at ?? null,
     feeWaivedBy: a.fee_waived_by ?? null,
     feeWaiverReason: a.fee_waiver_reason ?? null,

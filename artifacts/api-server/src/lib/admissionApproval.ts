@@ -23,7 +23,7 @@ import { ensureProgramTuitionPayment, isFlexiblePlan, type EnsureTuitionResult, 
 import { ensureRegistrationCharge } from "./enrollmentCharges";
 import { syncStudentStatuses } from "./tuitionLedger";
 import { alertAdmissions } from "./admissionsAlerts";
-import { isStripeConfigured } from "./stripe";
+import { getStripe, isStripeConfigured } from "./stripe";
 import { closeOpenCheckout } from "./checkoutGuard";
 import { deliver } from "./notifications";
 import { schoolRoleOf } from "./tenant";
@@ -871,4 +871,44 @@ export async function closeApplicationCheckout(app: Record<string, unknown>): Pr
   if (!app.fee_stripe_session_id || !isStripeConfigured()) return;
   const { data: school } = await supabaseAdmin.from("schools").select("stripe_connect_account_id").eq("id", app.school_id as string).maybeSingle();
   await closeOpenCheckout(app.fee_stripe_session_id as string, (school?.stripe_connect_account_id as string | null) ?? null);
+}
+
+/**
+ * An application fee paid by card and refunded in the school's own Stripe
+ * dashboard (application-fee-refunds.sql). The fee stays "paid" (the person
+ * did pay, and approval is not held back), and what Stripe gave back is kept
+ * beside it, so the P&L counts what the school still has. The total comes
+ * from Stripe itself: partial refunds, replays and a refund that fails later
+ * all end up right. True when the refund was an application fee's.
+ */
+export async function applyApplicationFeeRefund(
+  account: string | null | undefined,
+  refund: { payment_intent?: string | { id: string } | null }
+): Promise<boolean> {
+  const pi = (typeof refund.payment_intent === "string" ? refund.payment_intent : refund.payment_intent?.id) ?? null;
+  if (!pi || !account) return false;
+  const { data, error } = await supabaseAdmin
+    .from("student_applications")
+    .select("id, school_id, kind, fee_amount_cents, fee_refunded_cents")
+    .eq("fee_stripe_payment_intent_id", pi)
+    .limit(1)
+    .maybeSingle();
+  if (error) {
+    // application-fee-refunds.sql hasn't run: as before.
+    if (["42703", "PGRST204"].includes(error.code ?? "") || /fee_refunded_cents/.test(error.message ?? "")) return false;
+    throw new Error(error.message);
+  }
+  // A stand-alone enrollment's payment is tuition: its refunds are in the ledger.
+  if (!data || data.kind === "enrollment") return false;
+  const { data: school } = await supabaseAdmin.from("schools").select("stripe_connect_account_id").eq("id", data.school_id as string).maybeSingle();
+  if (!school?.stripe_connect_account_id || school.stripe_connect_account_id !== account) return true;
+  const list = await getStripe().refunds.list({ payment_intent: pi, limit: 100 }, { stripeAccount: account });
+  const fee = Math.max(0, Number(data.fee_amount_cents) || 0);
+  const total = Math.min(fee, (list.data ?? []).filter((r) => r.status === "succeeded").reduce((n, r) => n + r.amount, 0));
+  if (total !== Number(data.fee_refunded_cents ?? 0)) {
+    const { error: saveError } = await supabaseAdmin.from("student_applications").update({ fee_refunded_cents: total }).eq("id", data.id as string);
+    if (saveError) throw new Error(saveError.message);
+    logger.info({ applicationId: data.id, refundedCents: total }, "[stripe] application fee refund");
+  }
+  return true;
 }

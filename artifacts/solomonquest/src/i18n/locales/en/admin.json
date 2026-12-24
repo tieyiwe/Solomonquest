@@ -146,6 +146,7 @@
     "notesPlaceholder": "Internal notes about this application...",
     "openToResend": "Open the application to resend the congratulations email.",
     "paidWhen": "Paid {{when}}. Refunds: use your Stripe dashboard.",
+    "feeRefunded": "Refunded in Stripe: {{amount}}. Your accounts count what is left.",
     "program": "Program",
     "programCourse": "Program / Course",
     "publishNow": "Publish Now",

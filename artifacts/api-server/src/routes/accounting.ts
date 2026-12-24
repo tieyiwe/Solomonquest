@@ -272,7 +272,7 @@ router.get("/accounting/summary", requireAuth, async (req: AuthenticatedRequest,
   const feeRows = async (): Promise<Record<string, unknown>[]> => {
     const q = (c: string) =>
       supabaseAdmin.from("student_applications").select(c).eq("school_id", schoolId).eq("fee_status", "paid").gte("fee_paid_at", `${from}T00:00:00.000Z`).lt("fee_paid_at", toExcl);
-    for (const cols of ["fee_amount_cents, fee_currency, fee_paid_at, fee_payment_method, kind", "fee_amount_cents, fee_currency, fee_paid_at, kind", "fee_amount_cents, fee_currency, fee_paid_at"]) {
+    for (const cols of ["fee_amount_cents, fee_refunded_cents, fee_currency, fee_paid_at, fee_payment_method, kind", "fee_amount_cents, fee_currency, fee_paid_at, fee_payment_method, kind", "fee_amount_cents, fee_currency, fee_paid_at, kind", "fee_amount_cents, fee_currency, fee_paid_at"]) {
       const r = await q(cols);
       if (!r.error) return ((r.data ?? []) as unknown as Record<string, unknown>[]).filter((x) => x.kind !== "enrollment");
     }
@@ -340,7 +340,9 @@ router.get("/accounting/summary", requireAuth, async (req: AuthenticatedRequest,
   // Application fees (a fee paid before zelle-payments.sql, or by card, counts as "online").
   for (const f of paidFees) {
     const p = pl(f.fee_currency);
-    const cents = (f.fee_amount_cents as number | null) ?? 0;
+    // Less what was refunded in Stripe (application-fee-refunds.sql).
+    const cents = Math.max(0, ((f.fee_amount_cents as number | null) ?? 0) - (Number(f.fee_refunded_cents) || 0));
+    if (!cents) continue;
     p.applicationFeesCents += cents;
     bump(methods, p.currency, f.fee_payment_method === "zelle" ? "zelle" : "online", cents);
     month(p.currency, f.fee_paid_at as string, cents, 0);

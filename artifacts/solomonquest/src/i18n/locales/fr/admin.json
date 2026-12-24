@@ -146,6 +146,7 @@
     "notesPlaceholder": "Notes internes sur cette candidature...",
     "openToResend": "Ouvrez la candidature pour renvoyer l'e-mail de félicitations.",
     "paidWhen": "Payés {{when}}. Remboursements : utilisez votre tableau de bord Stripe.",
+    "feeRefunded": "Remboursé dans Stripe : {{amount}}. Vos comptes comptent ce qui reste.",
     "program": "Programme",
     "programCourse": "Programme / cours",
     "publishNow": "Publier maintenant",

@@ -772,7 +772,14 @@ select * from (values
     and to_regclass('public.admission_payments_intent_key') is not null
     and exists (select 1 from pg_constraint
       where conrelid = to_regclass('public.school_owner_power_grants') and contype = 'c'
-        and pg_get_constraintdef(oid) like '%admission_payments%'))
+        and pg_get_constraintdef(oid) like '%admission_payments%')),
+
+  ('application-fee-refunds.sql: student_applications.fee_refunded_cents (application fees refunded in Stripe)',
+    exists (select 1 from information_schema.columns
+      where table_schema='public' and table_name='student_applications' and column_name='fee_refunded_cents')
+    and exists (select 1 from pg_constraint
+      where conrelid = to_regclass('public.student_applications') and conname = 'student_applications_fee_refunded_check')
+    and to_regclass('public.student_applications_fee_intent_idx') is not null)
 
 ) as checks(migration, ok)
 order by ok asc, migration;

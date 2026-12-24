@@ -56,7 +56,10 @@ export async function applyStripeRefund(account: string | null | undefined, refu
   if (!paid) {
     // A deposit paid to complete an admission, not on a tuition account yet.
     if (await applyAdmissionPaymentRefund(account, refund)) return "admission payment refund";
-    return (await applyDonationRefund(account, refund)) ? "donation refund" : "ignored: not a tuition payment";
+    if (await applyDonationRefund(account, refund)) return "donation refund";
+    // An application fee (application-fee-refunds.sql).
+    const { applyApplicationFeeRefund } = await import("./admissionApproval");
+    return (await applyApplicationFeeRefund(account, refund)) ? "application fee refund" : "ignored: not a tuition payment";
   }
   // Only from the school's own Stripe account.
   const { data: school } = await supabaseAdmin.from("schools").select("stripe_connect_account_id").eq("id", paid.school_id).maybeSingle();

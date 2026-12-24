@@ -146,6 +146,7 @@
     "notesPlaceholder": "Madokezo ya ndani kuhusu ombi hili...",
     "openToResend": "Fungua ombi ili kutuma tena barua pepe ya pongezi.",
     "paidWhen": "Imelipwa {{when}}. Marejesho: tumia dashibodi yako ya Stripe.",
+    "feeRefunded": "Imerejeshwa kupitia Stripe: {{amount}}. Hesabu zako zinahesabu kilichobaki.",
     "program": "Programu",
     "programCourse": "Programu / kozi",
     "publishNow": "Chapisha sasa",
