@@ -1311,6 +1311,8 @@
         "La sesión está marcada y nadie sigue en la cuenta de otra persona."
       ],
       "problems": [
+        { "q": "Quien ayuda está en pausa aunque la otra persona está presente.", "a": "La imagen de su pantalla no está llegando. Sin ella no se puede abrir ni cambiar nada. Sigue solo cuando mejora la conexión; si la página es demasiado grande para mostrarla, abre otra." },
+        { "q": "Abrí la cuenta de un estudiante con Ver como y no puedo usar ahí las sesiones de ayuda.", "a": "Es a propósito: solo el estudiante puede pedir ayuda, mostrar el código o permitir algo. Usa tu propia cuenta." },
         { "q": "Quien ayuda ve que algo necesita permiso.", "a": "Toca Pedir permiso. La otra persona lo permite o lo rechaza en su propia pantalla." },
         { "q": "Quien ayuda no puede cambiar una contraseña, un rol, los ajustes del propietario ni pagar.", "a": "Eso nunca es posible en una sesión de ayuda. Lo hace la propia persona, con indicaciones." },
         { "q": "Quiero desactivarlo.", "a": "En Reglas de esta escuela, desactiva Permitir sesiones de ayuda. Las sesiones en curso terminan al instante." }
@@ -1335,6 +1337,8 @@
         "El estudiante podrá hacerlo solo la próxima vez."
       ],
       "problems": [
+        { "q": "Dice que la otra persona no puede ver mi pantalla.", "a": "Tu pantalla no le está llegando, así que nada se abre ni cambia hasta que llegue. Espera un momento o busca una conexión mejor. Si la página es demasiado grande para mostrarla, abre otra." },
+        { "q": "La sesión terminó sola.", "a": "Termina cuando se acaba el tiempo, cuando uno de los dos cambia de rol y cuando el estudiante deja tu curso." },
         { "q": "Dice que está en pausa.", "a": "El estudiante salió de la página o perdió la conexión. Sigue cuando vuelva." },
         { "q": "No puedo entregar la tarea ni hacer el cuestionario por él.", "a": "Es a propósito. Muestra la página y deja que lo haga el estudiante." }
       ]

@@ -27,14 +27,14 @@ import { HelpLog } from "@/components/help/HelpLog";
 import { HelpRules } from "@/components/help/HelpRules";
 import { LiveScreen } from "@/components/help/LiveScreen";
 import { stopHelp } from "@/components/help/HelpBar";
-import { useWatch, type HelpAction } from "@/components/help/useHelped";
+import { useLasting, useWatch, type HelpAction } from "@/components/help/useHelped";
 
 interface Person { id: string; name: string; role: string; isOwner: boolean; avatarUrl: string | null; online: boolean }
 interface HelpSession {
   id: string; kind: "request" | "offer"; status: "pending" | "accepted" | "active" | "ended"; iAmHelped: boolean; startedByMe: boolean;
   category: string | null; topic: string | null; shots: number; outcome: "solved" | "pending" | null; mayMark: boolean; other: Person | null; createdAt: string; startedAt: string | null; expiresAt: string; endedAt: string | null; endedReason: string | null;
 }
-interface List { enabled: boolean; canOffer: boolean; areas: Record<string, string>; sessions: HelpSession[] }
+interface List { enabled: boolean; /** Seen through View as or Test Mode, by whom: the page can only be looked at. */ viewAs?: "admin" | "super_admin"; canOffer: boolean; areas: Record<string, string>; sessions: HelpSession[] }
 const KEY = ["help-sessions"];
 /** Same list as the API (HELP_CATEGORIES). */
 const CATEGORIES = ["courses", "assignments", "grades", "schedule", "payments", "messages", "account", "people", "school_setup", "technical", "other"];
@@ -85,7 +85,7 @@ function Actions({ actions }: { actions: HelpAction[] }) {
         <ul className="mt-2 max-h-72 divide-y divide-border overflow-y-auto" data-testid="help-actions">
           {actions.map((a) => (
             <li key={a.id} className="flex justify-between gap-3 py-2 text-sm">
-              <span className="min-w-0">{t(`superAdmin.assist.areas.${a.area}`)}: {t(`superAdmin.assist.verbs.${a.verb}`)}</span>
+              <span className="min-w-0">{t(`superAdmin.assist.areas.${a.area}`)}: {t(`superAdmin.assist.verbs.${a.verb}`)}{a.failed ? <span className="block text-xs text-destructive">{t("helpSessions.live.failed")}</span> : null}</span>
               <span className="shrink-0 text-xs text-muted-foreground">{formatTime(a.at)}</span>
             </li>
           ))}
@@ -152,6 +152,7 @@ function BeingHelped({ s, reload }: { s: HelpSession; reload: () => void }) {
   const [busy, setBusy] = useState(false);
   const { watch, offline, refresh } = useWatch(s.id, s.status === "active");
   const status = watch?.status ?? s.status;
+  const noPicture = useLasting(watch?.status === "active" && watch.picture === false);
   useEffect(() => {
     // Accepted → active → over: the list (and this page) follow.
     if (watch && watch.status !== s.status) reload();
@@ -209,7 +210,7 @@ function BeingHelped({ s, reload }: { s: HelpSession; reload: () => void }) {
       </CardHeader>
       <CardContent className="space-y-5">
         <AskedFor id={s.id} name={name} grants={watch?.grants ?? []} onAnswered={refresh} />
-        {offline ? <p role="status" className="rounded-lg bg-warning/10 p-3 text-sm">{t("helpSessions.live.offline")}</p> : watch && !watch.helperHere ? <p role="status" className="rounded-lg bg-muted p-3 text-sm">{t("helpSessions.live.away", { name })}</p> : null}
+        {offline ? <p role="status" className="rounded-lg bg-warning/10 p-3 text-sm">{t("helpSessions.live.offline")}</p> : watch && !watch.helperHere ? <p role="status" className="rounded-lg bg-muted p-3 text-sm">{t("helpSessions.live.away", { name })}</p> : noPicture ? <p role="status" data-testid="help-no-picture" className="rounded-lg bg-warning/10 p-3 text-sm">{t("helpSessions.live.noPicture", { name })}</p> : null}
         <LiveScreen frames={watch?.frames ?? []} />
         {allowed.length ? (
           <div>
@@ -488,8 +489,9 @@ export default function HelpSessionsPage() {
           </Card>
         ) : null}
         {data && !data.enabled ? <Card><CardContent className="flex items-start gap-3 pt-6 text-sm"><LifeBuoy size={18} className="mt-0.5 shrink-0 text-muted-foreground" aria-hidden="true" /><p>{t("helpSessions.error.off")}</p></CardContent></Card> : null}
-        {data?.enabled && !open.some((s) => s.status !== "pending") ? <div id="help-start" className="scroll-mt-20"><Start key={draft?.n ?? 0} canOffer={data.canOffer} staff={user?.role === "admin" || user?.role === "staff"} draft={draft?.v ?? null} reload={reload} /></div> : null}
-        {visiting || (user?.role === "admin" && data) ? <><HelpLog /><HelpRules /></> : null}
+        {data?.viewAs ? <Card data-testid="help-view-as"><CardContent className="flex items-start gap-3 pt-6 text-sm"><LifeBuoy size={18} className="mt-0.5 shrink-0 text-muted-foreground" aria-hidden="true" /><p>{t("helpSessions.error.viewAs")}</p></CardContent></Card> : null}
+        {data?.enabled && !data.viewAs && !open.some((s) => s.status !== "pending") ? <div id="help-start" className="scroll-mt-20"><Start key={draft?.n ?? 0} canOffer={data.canOffer} staff={user?.role === "admin" || user?.role === "staff"} draft={draft?.v ?? null} reload={reload} /></div> : null}
+        {visiting || (user?.role === "admin" && data && data.viewAs !== "admin") ? <><HelpLog /><HelpRules /></> : null}
         {past.length ? <Card><CardHeader><CardTitle className="text-lg">{t("helpSessions.past.title")}</CardTitle></CardHeader><CardContent><ul className="divide-y divide-border">{past.map((s) => <Past key={s.id} s={s} reload={reload} again={() => again(s)} />)}</ul></CardContent></Card> : null}
       </div>
     </RoleLayout>

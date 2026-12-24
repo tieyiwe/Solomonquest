@@ -1311,6 +1311,8 @@
         "Kikao kimewekewa alama, na hakuna aliye bado kwenye akaunti ya mwingine."
       ],
       "problems": [
+        { "q": "Msaidizi amesitishwa ingawa mtu mwingine yupo.", "a": "Picha ya skrini ya msaidizi haifiki. Bila picha hiyo hakuna kinachoweza kufunguliwa wala kubadilishwa. Itaendelea yenyewe mtandao ukiwa bora; ukurasa ukiwa mkubwa mno kuonyeshwa, fungua mwingine." },
+        { "q": "Nimefungua akaunti ya mwanafunzi kwa Tazama kama na siwezi kutumia vikao vya msaada humo.", "a": "Ni kwa makusudi: mwanafunzi pekee ndiye anayeweza kuomba msaada, kuonyesha msimbo au kuruhusu jambo. Tumia akaunti yako mwenyewe." },
         { "q": "Msaidizi anaona kwamba ruhusa inahitajika.", "a": "Anagusa Omba ruhusa. Mtu mwingine anaruhusu au kukataa kwenye skrini yake mwenyewe." },
         { "q": "Msaidizi hawezi kubadilisha nenosiri, jukumu, mipangilio ya mmiliki wala kulipa.", "a": "Hilo haliwezekani kamwe kwenye kikao cha msaada. Mwenyewe hulifanya, akielekezwa." },
         { "q": "Nataka kuzima hili.", "a": "Kwenye Kanuni za shule hii, zima Ruhusu vikao vya msaada. Vikao vinavyoendelea huisha mara moja." }
@@ -1335,6 +1337,8 @@
         "Mwanafunzi ataweza kufanya mwenyewe wakati ujao."
       ],
       "problems": [
+        { "q": "Inasema mtu mwingine haoni skrini yangu.", "a": "Skrini yako haimfikii, kwa hiyo hakuna kinachofunguka wala kubadilika hadi imfikie. Subiri kidogo au tafuta mtandao bora. Ukurasa ukiwa mkubwa mno kuonyeshwa, fungua mwingine." },
+        { "q": "Kikao kimeisha chenyewe.", "a": "Huisha muda unapokwisha, mmoja wenu anapopata jukumu lingine, na mwanafunzi anapoacha kozi yako." },
         { "q": "Inasema imesitishwa.", "a": "Mwanafunzi ameondoka kwenye ukurasa au amepoteza muunganisho. Huendelea akirudi." },
         { "q": "Siwezi kuwasilisha kazi wala kufanya jaribio kwa niaba yake.", "a": "Ni kwa makusudi. Mwonyeshe ukurasa na umwache afanye mwenyewe." }
       ]

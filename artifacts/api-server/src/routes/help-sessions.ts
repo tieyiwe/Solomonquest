@@ -9,9 +9,10 @@ import { schoolRoleOf, type SchoolRole } from "../lib/tenant";
 import { suspendedInSchool } from "../lib/memberSuspensions";
 import { ONLINE_WINDOW_MS } from "../lib/userActivity";
 import { describeChange } from "../lib/schoolChangeLog";
+import { viewedBy } from "../lib/viewAs";
 import { ALWAYS_ASK, HELP_AREAS, type HelpArea, type HelpRule } from "../lib/helpAreas";
 import {
-  CODE_TTL_MS, endHelp, HELP_CATEGORIES, MAX_SHOT, MAX_SHOTS, SHOT_TTL_MS, hashCode, HELP_COLS, HELPED_PRESENT_MS, helpSettings, HelpNotSetUp, newCode, newToken, REQUEST_TTL_MS, roleMayHelp, teachersOf, throwIf, whyOver,
+  CODE_TTL_MS, endHelp, HELP_CATEGORIES, MAX_SHOT, MAX_SHOTS, SHOT_TTL_MS, hashCode, HELP_COLS, HELPED_PRESENT_MS, helpSettings, HelpNotSetUp, newCode, newToken, REQUEST_TTL_MS, mayHelp, readParcel, screenShown, teachersOf, throwIf, whyOver,
   type HelpRow, type HelpSettings,
 } from "../lib/helpSessions";
 
@@ -36,18 +37,23 @@ const say = (res: Response, status: number, code: string, error: string) => void
 /** A platform supervisor in "View school": the help log and rules are the school's and the super admin's. */
 const supervisorHere = (req: AuthenticatedRequest) => !!req.viewSession && req.viewSession.realRole !== "super_admin";
 
+/** Someone who opened this account with View as or Test Mode: only its owner may ask, accept, enter, answer or stop. */
+const VIEW_AS = "You are viewing this account as someone else. Only its owner can use help sessions.";
+
 /** Members of a school only, with their own account. */
-/** `visitors`: also a super admin inside the school (viewing or assisting), who works as its admin. */
-function member(handler: Handler, visitors = false) {
+/** `visitors`: also a super admin inside the school (viewing or assisting), who works as its admin. `viewers`: a View as session may read it. */
+function member(handler: Handler, visitors = false, viewers = false) {
   return async (req: AuthenticatedRequest, res: Response): Promise<void> => {
     if ((!visitors && (req.viewSession || req.assistSession)) || supervisorHere(req) || req.helpSession || !req.userId || !req.schoolId || !["admin", "teacher", "staff", "student", "parent"].includes(req.userRole ?? "")) {
       say(res, 403, "help_not_here", "Help sessions are for the people of a school.");
       return;
     }
     try {
+      const viewer = viewers ? null : await viewedBy(req).catch((err) => throwIf(err as { code?: string }));
+      if (viewer && !(visitors && viewer === "super_admin")) return say(res, 403, "help_view_as", VIEW_AS);
       await handler(req, res, { id: req.userId, role: req.userRole as SchoolRole, schoolId: req.schoolId });
     } catch (err) {
-      if (err instanceof HelpNotSetUp) return say(res, 503, "setup_missing", "Help sessions need help-sessions.sql to be run in the Supabase SQL editor.");
+      if (err instanceof HelpNotSetUp) return say(res, 503, "setup_missing", "Help sessions need help-sessions.sql and help-sessions-safety.sql to be run in the Supabase SQL editor.");
       logger.error({ err: (err as Error)?.message ?? String(err) }, "[help] failed");
       res.status(500).json({ error: "Something went wrong. Nothing was changed." });
     }
@@ -191,7 +197,13 @@ function readShots(raw: unknown): { mime: string; body: string }[] | null {
 
 // ─── The page ────────────────────────────────────────────────────────────────
 
-router.get("/help/sessions", requireAuth, member(async (_req, res, me) => {
+router.get("/help/sessions", requireAuth, member(async (req, res, me) => {
+  // Seen through View as: the page says why it is empty, and nothing of the person's requests is shown.
+  const viewAs = await viewedBy(req).catch((err) => throwIf(err as { code?: string }));
+  if (viewAs) {
+    res.json({ enabled: true, viewAs, canOffer: false, areas: {}, sessions: [] });
+    return;
+  }
   const { data, error } = await supabaseAdmin
     .from("help_sessions")
     .select(HELP_COLS)
@@ -209,7 +221,7 @@ router.get("/help/sessions", requireAuth, member(async (_req, res, me) => {
   const shotsOf = (id: string) => (shots ?? []).filter((x) => x.session_id === id).length;
   const s = await helpSettings(me.schoolId);
   res.json({ enabled: s.enabled, canOffer: me.role === "admin" && s.adminsOffer, areas: s.areas, sessions: rows.map((r) => view(r, me.id, people, shotsOf(r.id))) });
-}));
+}, false, true));
 
 router.get("/help/people", requireAuth, member(async (req, res, me) => {
   const kind = req.query.kind === "offer" ? "offer" : "request";
@@ -230,6 +242,9 @@ router.post("/help/sessions", requireAuth, member(async (req, res, me) => {
   const s = await helpSettings(me.schoolId);
   if (!s.enabled) return say(res, 403, "help_off", "Help sessions are switched off in this school.");
   if (!(await candidates(me, kind, s)).includes(personId)) return say(res, 403, "help_not_allowed", "You can't have a help session with this person.");
+  const [helpedId, helperId] = kind === "request" ? [me.id, personId] : [personId, me.id];
+  const may = await mayHelp(helperId, helpedId, me.schoolId, s);
+  if (!may) return say(res, 403, "help_not_allowed", "You can't have a help session with this person.");
   const { data: recent, error } = await supabaseAdmin
     .from("help_sessions")
     .select("id, helped_id, helper_id, status, expires_at")
@@ -244,7 +259,7 @@ router.post("/help/sessions", requireAuth, member(async (req, res, me) => {
   const named = await peopleById([me.id, personId], me.schoolId);
   const { data: row, error: e2 } = await supabaseAdmin
     .from("help_sessions")
-    .insert({ school_id: me.schoolId, helped_name: named.get(kind === "request" ? me.id : personId)?.name ?? "", helper_name: named.get(kind === "request" ? personId : me.id)?.name ?? "", helped_id: kind === "request" ? me.id : personId, helper_id: kind === "request" ? personId : me.id, kind, category, topic: topic || null, expires_at: new Date(Date.now() + REQUEST_TTL_MS).toISOString() })
+    .insert({ school_id: me.schoolId, helped_name: named.get(helpedId)?.name ?? "", helper_name: named.get(helperId)?.name ?? "", helped_id: helpedId, helper_id: helperId, helped_role: may.helpedRole, helper_role: may.helperRole, kind, category, topic: topic || null, expires_at: new Date(Date.now() + REQUEST_TTL_MS).toISOString() })
     .select(HELP_COLS)
     .single();
   throwIf(e2);
@@ -404,6 +419,8 @@ const LOG_PAGE = 20;
 router.get("/help/log", requireAuth, async (req: AuthenticatedRequest, res): Promise<void> => {
   if (req.helpSession || supervisorHere(req) || !req.schoolId || req.userRole !== "admin") return say(res, 403, "forbidden", "Only the school's admins can open the help log.");
   try {
+    // The owner of the account and a super admin may read it, not a tester looking through an admin's account.
+    if ((await viewedBy(req).catch((err) => throwIf(err as { code?: string }))) === "admin") return say(res, 403, "help_view_as", VIEW_AS);
     const before = typeof req.query.before === "string" && !Number.isNaN(Date.parse(req.query.before)) ? new Date(req.query.before).toISOString() : null;
     let q = supabaseAdmin
       .from("help_sessions")
@@ -417,9 +434,9 @@ router.get("/help/log", requireAuth, async (req: AuthenticatedRequest, res): Pro
     const rows = (data ?? []).slice(0, LOG_PAGE);
     // All of them: PostgREST answers 1000 rows at a time, and a helper who made
     // a thousand small changes first would have hidden everything after them.
-    const acts: { id: number; session_id: string; created_at: string; method: string; path: string }[] = [];
+    const acts: { id: number; session_id: string; created_at: string; method: string; path: string; status: number }[] = [];
     for (let after = 0; rows.length; ) {
-      const { data: part, error: e2 } = await supabaseAdmin.from("help_actions").select("id, session_id, created_at, method, path").in("session_id", rows.map((r) => r.id)).gt("id", after).order("id").limit(1000);
+      const { data: part, error: e2 } = await supabaseAdmin.from("help_actions").select("id, session_id, created_at, method, path, status").in("session_id", rows.map((r) => r.id)).gt("id", after).order("id").limit(1000);
       throwIf(e2);
       acts.push(...((part ?? []) as typeof acts));
       if ((part ?? []).length < 1000) break;
@@ -443,12 +460,12 @@ router.get("/help/log", requireAuth, async (req: AuthenticatedRequest, res): Pro
           endedAt: r.ended_at,
           endedReason: late ? "expired" : r.ended_reason,
           outcome: r.outcome,
-          actions: acts.filter((a) => a.session_id === r.id).map((a) => ({ id: a.id, at: a.created_at, ...describeChange(a.method as string, a.path as string) })),
+          actions: acts.filter((a) => a.session_id === r.id).map((a) => ({ id: a.id, at: a.created_at, failed: (a.status as number) >= 500, ...describeChange(a.method as string, a.path as string) })),
         };
       }),
     });
   } catch (err) {
-    if (err instanceof HelpNotSetUp) return say(res, 503, "setup_missing", "Help sessions need help-sessions.sql to be run in the Supabase SQL editor.");
+    if (err instanceof HelpNotSetUp) return say(res, 503, "setup_missing", "Help sessions need help-sessions.sql and help-sessions-safety.sql to be run in the Supabase SQL editor.");
     logger.error({ err: (err as Error)?.message ?? String(err) }, "[help] log failed");
     res.status(500).json({ error: "Could not load the help log." });
   }
@@ -471,9 +488,9 @@ async function grantsOf(id: string): Promise<{ area: HelpArea; status: string }[
 
 /** What the helper changed, newest first, from the server's own record (not from the helper's screen). */
 async function actionsOf(id: string) {
-  const { data, error } = await supabaseAdmin.from("help_actions").select("id, created_at, method, path").eq("session_id", id).order("id", { ascending: false }).limit(100);
+  const { data, error } = await supabaseAdmin.from("help_actions").select("id, created_at, method, path, status").eq("session_id", id).order("id", { ascending: false }).limit(100);
   throwIf(error);
-  return (data ?? []).map((a) => ({ id: a.id, at: a.created_at, ...describeChange(a.method as string, a.path as string) }));
+  return (data ?? []).map((a) => ({ id: a.id, at: a.created_at, failed: (a.status as number) >= 500, ...describeChange(a.method as string, a.path as string) }));
 }
 
 /** The person being helped: the live picture since `after`, what was changed, what the helper asks for. Being here is what keeps the session going. */
@@ -507,6 +524,8 @@ router.get("/help/sessions/:id/watch", requireAuth, member(async (req, res, me) 
     status: "active",
     expiresAt: row.expires_at,
     helperHere: !!row.helper_seen_at && Date.now() - Date.parse(row.helper_seen_at) < HELPED_PRESENT_MS,
+    // False: the helper can open and change nothing until it is back.
+    picture: screenShown(row),
     frames,
     grants,
     actions,
@@ -570,25 +589,36 @@ router.post("/help/sessions/:id/screen", requireAuth, member(async (req, res, me
     res.json({ status: row.status, endedReason: row.ended_reason, grants: [] });
     return;
   }
-  const { body, full } = (req.body ?? {}) as { body?: unknown; full?: unknown };
+  const { body, tooLarge } = (req.body ?? {}) as { body?: unknown; tooLarge?: unknown };
+  let shownAt = row.helper_screen_at;
   if (body !== undefined) {
     if (typeof body !== "string" || body.length > MAX_FRAME || !/^[A-Za-z0-9+/]+={0,2}$/.test(body)) return say(res, 400, "bad_request", "Not a screen.");
-    const { data, error } = await supabaseAdmin.from("help_frames").insert({ session_id: row.id, body, full_view: full === true }).select("id").single();
+    const what = await readParcel(body);
+    if (!what) {
+      // Nothing the watcher could be shown: no picture.
+      throwIf((await supabaseAdmin.from("help_sessions").update({ helper_screen_at: null }).eq("id", row.id)).error);
+      return say(res, 400, "bad_request", "Not a screen.");
+    }
+    const full = what === "page";
+    const { data, error } = await supabaseAdmin.from("help_frames").insert({ session_id: row.id, body, full_view: full }).select("id").single();
     throwIf(error);
     // Kept no longer than it takes to be watched.
-    let old = supabaseAdmin.from("help_frames").delete().eq("session_id", row.id).lt("created_at", new Date(Date.now() - (full === true ? 10_000 : 120_000)).toISOString());
-    if (full === true) old = old.lt("id", data!.id);
+    let old = supabaseAdmin.from("help_frames").delete().eq("session_id", row.id).lt("created_at", new Date(Date.now() - (full ? 10_000 : 120_000)).toISOString());
+    if (full) old = old.lt("id", data!.id);
     throwIf((await old).error);
     // Ended while this was on its way: endHelp() has already cleared the pictures.
     const { data: still, error: e2 } = await supabaseAdmin.from("help_sessions").select("status").eq("id", row.id).maybeSingle();
     throwIf(e2);
     if (still?.status !== "active") throwIf((await supabaseAdmin.from("help_frames").delete().eq("session_id", row.id)).error);
-  }
-  throwIf((await supabaseAdmin.from("help_sessions").update({ helper_seen_at: new Date().toISOString() }).eq("id", row.id).eq("status", "active")).error);
+    // Changes to a page that was never shown aren't a picture yet.
+    if (full || shownAt) shownAt = new Date().toISOString();
+  } else if (tooLarge === true) shownAt = null; // a page too large to show: as good as no picture
+  throwIf((await supabaseAdmin.from("help_sessions").update({ helper_seen_at: new Date().toISOString(), helper_screen_at: shownAt }).eq("id", row.id).eq("status", "active")).error);
   res.json({
     status: "active",
     expiresAt: row.expires_at,
     watching: Date.now() - Date.parse(row.helped_seen_at ?? row.started_at ?? "") < HELPED_PRESENT_MS,
+    picture: screenShown({ helper_screen_at: shownAt }),
     grants: await grantsOf(row.id),
   });
 }));

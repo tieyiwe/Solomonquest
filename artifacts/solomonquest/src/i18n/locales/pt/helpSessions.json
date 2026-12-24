@@ -62,7 +62,9 @@
     "describe": "Escolha o assunto e descreva em poucas palavras.",
     "shots": "Anexe até 3 imagens (JPEG, PNG ou WebP).",
     "answered": "A pessoa que você ajudou já respondeu.",
-    "notDone": "Você pode marcar quando a sessão terminar."
+    "notDone": "Você pode marcar quando a sessão terminar.",
+    "noScreen": "Em pausa: a pessoa que você ajuda não consegue ver sua tela agora. Nada foi alterado. Tente de novo em instantes.",
+    "viewAs": "Você está vendo esta conta no lugar de outra pessoa. Só quem é dono dela pode usar as sessões de ajuda."
   },
   "helper": {
     "bar": "Você está na conta de {{name}}, que vê tudo o que você faz.",
@@ -74,11 +76,14 @@
     "ask": "Pedir permissão",
     "allowed": "Agora você pode abrir {{area}}.",
     "allowedOnce": "Você pode excluir uma coisa.",
-    "refused": "{{area}}: a resposta foi não."
+    "refused": "{{area}}: a resposta foi não.",
+    "noPicture": "Em pausa: {{name}} não consegue ver sua tela agora. Continua sozinho quando a imagem voltar.",
+    "tooLarge": "Em pausa: esta página é grande demais para mostrar a {{name}}. Abra outra página para continuar."
   },
   "helped": {
     "bar": "{{name}} está ajudando você na sua conta",
-    "watch": "Acompanhar"
+    "watch": "Acompanhar",
+    "noPicture": "{{name}} está em pausa: a tela não está chegando até você"
   },
   "asked": {
     "title": "{{name}} pede permissão",
@@ -111,7 +116,10 @@
     "changesAbout": "Registrado pelo SolomonQuest, não por quem ajuda.",
     "noChanges": "Nada foi alterado.",
     "allowed": "O que você permitiu",
-    "takeBack": "Retirar"
+    "takeBack": "Retirar",
+    "noPicture": "A tela de {{name}} não está chegando até você, então essa pessoa não pode abrir nem alterar nada. Continua quando a imagem voltar.",
+    "unreadable": "Esta imagem está desatualizada: a mais recente não pode ser mostrada. Toque em Parar se continuar assim.",
+    "failed": "Falhou. Parte pode ter sido salva."
   },
   "pending": {
     "youAsked": "Você pediu ajuda a {{name}}.",

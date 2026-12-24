@@ -258,6 +258,9 @@ export const everyoneGuides: Guide[] = [
       { title: "Work in their account", text: "They see everything you do. For something sensitive, tap Ask permission in the yellow bar and wait for their answer.", tip: "Passwords, roles, payments and handing in work are never possible for a helper." },
       { title: "Leave", text: "Tap Leave in the yellow bar. Everything you changed stays in the school's help log under your name." },
     ],
+    troubleshoot: [
+      { problem: "It says they can't see my screen.", fix: "Nothing opens or changes until your screen reaches them. Wait a moment or find a better connection. If the page is too large to show, open another one." },
+    ],
   },
   {
     slug: "messages",

@@ -1311,6 +1311,8 @@
         "La session est marquée et plus personne n'est dans le compte d'un autre."
       ],
       "problems": [
+        { "q": "La personne qui aide est en pause alors que l'autre est bien là.", "a": "L'image de son écran n'arrive pas. Sans elle, rien ne peut être ouvert ni modifié. Tout reprend quand la connexion s'améliore ; si la page est trop grande pour être montrée, ouvrez-en une autre." },
+        { "q": "J'ai ouvert le compte d'un élève avec Voir comme et je ne peux pas y utiliser les sessions d'aide.", "a": "C'est voulu : seul l'élève peut demander de l'aide, afficher le code ou autoriser quelque chose. Utilisez votre propre compte." },
         { "q": "L'aidant voit qu'une permission est nécessaire.", "a": "Il touche Demander la permission. L'autre personne accepte ou refuse sur son propre écran." },
         { "q": "L'aidant ne peut pas changer un mot de passe, un rôle, les réglages du propriétaire ni payer.", "a": "Ce n'est jamais possible dans une session d'aide. La personne le fait elle-même, guidée par l'aidant." },
         { "q": "Je veux désactiver cette fonction.", "a": "Dans Règles de cette école, désactivez Autoriser les sessions d'aide. Les sessions en cours s'arrêtent aussitôt." }
@@ -1335,6 +1337,8 @@
         "L'étudiant saura le faire seul la prochaine fois."
       ],
       "problems": [
+        { "q": "Un message dit que l'autre personne ne voit pas mon écran.", "a": "Votre écran ne lui parvient pas : rien ne s'ouvre ni ne change d'ici là. Attendez un instant ou cherchez une meilleure connexion. Si la page est trop grande pour être montrée, ouvrez-en une autre." },
+        { "q": "La session s'est terminée toute seule.", "a": "Elle se termine quand le temps est écoulé, quand l'un de vous change de rôle et quand l'élève quitte votre cours." },
         { "q": "La session est en pause.", "a": "L'étudiant a quitté la page ou perdu sa connexion. Elle reprend à son retour." },
         { "q": "Je ne peux pas rendre le devoir ni passer le quiz à sa place.", "a": "C'est voulu. Montrez la page et laissez l'étudiant le faire." }
       ]

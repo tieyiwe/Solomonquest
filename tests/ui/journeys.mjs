@@ -2555,6 +2555,79 @@ export async function journeys(env) {
     }
   });
 
+  await jcheck("help sessions: no picture, no help (it stops and goes on by itself, and both are told); nothing outside is fetched while watching; a change that failed is marked", async () => {
+    // Counted where the browser's network would send it (a request the page's or the frame's rules stop never gets there).
+    const hits = []; const evil = "https://outside.example";
+    try {
+      for (const [dev, dev2, lang] of [["iPhone SE", "Desktop", "fr"], ["Desktop", "iPhone SE", "en"]]) {
+        const tag = `${dev}, ${lang}`; sql("delete from help_sessions; delete from help_settings"); for (const w of ["sA1", "tA"]) await activate(w, "sA");
+        const api = async (who, p, body) => { const r = await ctx.call("POST", p, who, body ?? {}); expect(r.status < 300, `${p}: ${r.status} ${JSON.stringify(r.json)}`); return r.json; };
+        const r = await api("sA1", "/help/sessions", { kind: "request", personId: u("tA"), topic: "Look with me", category: "assignments" }); await api("tA", `/help/sessions/${r.id}/accept`); const { code } = await api("sA1", `/help/sessions/${r.id}/code`);
+        const a = await open("sA1", "/help-sessions", { dev, lang }); const b = await open("tA", "/help-sessions", { dev: dev2 }); await a.page.route(`${evil}/**`, (x) => { hits.push(new URL(x.request().url()).pathname); return x.fulfill({ status: 200, contentType: "image/svg+xml", headers: { "Access-Control-Allow-Origin": "*" }, body: "<svg xmlns='http://www.w3.org/2000/svg'/>" }); });
+        await b.page.getByTestId("help-code-input").fill(code); await tap(b.page.getByTestId("help-enter"), "Start"); await b.page.getByTestId("helper-bar").waitFor({ timeout: 20000 });
+        await a.page.locator('[data-testid="live-screen"][data-started]').waitFor({ timeout: 20000 }); await settle(b.page, 1200);
+        expect(!(await b.page.locator('[data-testid="helper-bar"]').innerText()).includes("Paused"), `${tag}: paused with a picture`);
+        const paused = async (words, what) => { await b.page.waitForFunction((w) => document.querySelector('[data-testid="helper-bar"]')?.innerText.includes(w), words, { timeout: 45000 }).catch(async () => { await shot(b.page, "help-nopic-helper"); throw new Error(`${tag}: ${what}: the helper isn't told: ${await b.page.getByTestId("helper-bar").innerText()}`); }); await a.page.getByTestId("help-no-picture").waitFor({ timeout: 45000 }).catch(async () => { await shot(a.page, "help-nopic-helped"); throw new Error(`${tag}: ${what}: the person isn't told`); }); };
+        const goesOn = async (what) => { await b.page.waitForFunction(() => !/Paused/.test(document.querySelector('[data-testid="helper-bar"]')?.innerText ?? "Paused"), null, { timeout: 30000 }).catch(() => { throw new Error(`${tag}: ${what}: it doesn't go on`); }); await a.page.getByTestId("help-no-picture").waitFor({ state: "detached", timeout: 30000 }); };
+
+        // The picture stops (their connection, or somebody who blocks it). The page they open next waits, and loads by itself afterwards.
+        await b.page.route("**/api/help/sessions/*/screen", (x) => (x.request().postData()?.includes('"body"') ? x.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ status: "active", watching: true, picture: false, grants: [] }) }) : x.fallback()));
+        sql("update help_sessions set helper_screen_at = now() - interval '40 seconds'"); await paused("can't see your screen", "no picture");
+        await auditPage(a.page, a.c, `no picture (${tag})`, { phone: isPhone(dev) }); await auditPage(b.page, b.c, `helper without a picture (${dev2})`, { phone: isPhone(dev2) });
+        const out = await outOfBox(a.page); expect(!out.length, `${tag}: out of its box: ${out.join(" | ")}`); await a.page.screenshot({ path: path.join(SHOTS, `help-no-picture-${lang}.png`), fullPage: true }); await b.page.screenshot({ path: path.join(SHOTS, `help-no-picture-helper-${dev2}.png`) });
+        const refused = b.page.waitForResponse((x) => /\/api\/dashboard\/student/.test(x.url()) && x.status() === 403, { timeout: 20000 }); refused.catch(() => {}); await b.page.goto(BASE + "/dashboard/student", { waitUntil: "load" }); await refused.catch(async () => { await shot(b.page, "help-waits"); throw new Error(`${tag}: the page didn't wait for the picture: ${b.failed.slice(-8)} at ${b.page.url()}`); });
+        const seen = a.page.goto(BASE + "/calendar", { waitUntil: "load" }); await seen; await a.page.getByTestId("helped-bar").waitFor({ timeout: 15000 }); await a.page.waitForFunction((l) => document.querySelector('[data-testid="helped-bar"]').innerText.includes(l), lang === "fr" ? "est en pause" : "is paused", { timeout: 15000 }); await a.page.goto(BASE + "/help-sessions", { waitUntil: "load" });
+        const loaded = b.page.waitForResponse((x) => /\/api\/dashboard\/student/.test(x.url()) && x.status() === 200, { timeout: 45000 }); await b.page.unroute("**/api/help/sessions/*/screen"); await loaded; await goesOn("the picture is back");
+
+        // A page too large to show.
+        await b.page.evaluate(() => { const p = document.createElement("p"); p.id = "qx-large"; p.hidden = true; const n = new Uint32Array(16000); let x = ""; for (let i = 0; i < 40; i++) { crypto.getRandomValues(n); x += Array.from(n, (v) => v.toString(36)).join(""); } p.textContent = x; document.body.append(p); });
+        await paused("too large", "a page too large"); await b.page.screenshot({ path: path.join(SHOTS, `help-too-large-${dev2}.png`) }); await b.page.evaluate(() => document.getElementById("qx-large").remove()); await goesOn("a page that fits");
+
+        // A hostile helper's picture: every way to make the watcher's browser fetch something. (Blocked in their own tab: they don't draw it.)
+        const node = (id, tagName, attributes = {}, childNodes = []) => ({ type: 2, id, tagName, attributes, childNodes }); const t0 = Date.now() + 2000;
+        const page = { type: 0, id: 1, childNodes: [node(2, "html", {}, [
+          node(3, "head", {}, [node(4, "base", { href: `${evil}/base/` }), node(5, "link", { rel: "stylesheet", href: `${evil}/link.css` }), node(6, "link", { rel: "preconnect", href: evil }), node(7, "link", { rel: "icon", href: `${evil}/icon` }), node(8, "meta", { "http-equiv": "refresh", content: `0;url=${evil}/refresh` }),
+            node(9, "style", {}, [{ type: 3, id: 10, textContent: `@import "${evil}/import.css"; @font-face{font-family:q;src:url(${evil}/font)} body{background:url('${evil}/bg');font-family:q} li{list-style-image:url(${evil}/li)}`, isStyle: true }]), node(11, "link", { _cssText: `div{background-image:url("${evil}/csstext")}` })]),
+          node(12, "body", { style: `border-image:url(${evil}/style)` }, [node(13, "img", { src: `${evil}/img` }), node(14, "img", { srcset: `${evil}/srcset 1x, ${evil}/srcset2 2x` }), node(15, "picture", {}, [node(16, "source", { srcset: `${evil}/source` }), node(17, "img", { src: `${evil.slice(6)}/noscheme` })]), node(18, "video", { src: `${evil}/video`, poster: `${evil}/poster`, preload: "auto", autoplay: "" }), node(19, "iframe", { src: `${evil}/frame`, rr_src: `${evil}/rrframe` }), node(20, "input", { type: "image", src: `${evil}/input` }),
+            node(21, "svg", { isSVG: true }, [{ ...node(22, "image", { href: `${evil}/svg`, "xlink:href": `${evil}/xlink` }), isSVG: true }]), node(23, "table", { background: `${evil}/table` }), node(24, "object", { data: `${evil}/object` }), node(25, "embed", { src: `${evil}/embed` }), node(26, "div", {}, [{ type: 3, id: 27, textContent: "QX_HOSTILE" }]), node(28, "ul", {}, [node(29, "li", {}, [])]), node(30, "img", { rr_dataURL: `${evil}/dataurl` }), node(31, "audio", { src: `${evil}/audio`, preload: "auto" })])])] };
+        const send = async (events) => { sql(`insert into help_frames (session_id, body, full_view) select id, '${gzipSync(JSON.stringify(events)).toString("base64")}', true from help_sessions where status='active'`); await a.page.waitForTimeout(2500); };
+        await b.page.route("**/api/help/sessions/*/screen", (x) => (x.request().postData()?.includes('"body"') ? x.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ status: "active", watching: true, picture: true, grants: [] }) }) : x.fallback()));
+        await send([{ type: 4, timestamp: t0, data: { href: evil, width: 800, height: 600 } }, { type: 2, timestamp: t0 + 1, data: { node: page, initialOffset: { left: 0, top: 0 } } }]);
+        await a.page.waitForFunction(() => /QX_HOSTILE/.test(document.querySelector('[data-testid="live-screen"] iframe')?.contentDocument?.body?.textContent ?? ""), null, { timeout: 15000 });
+        await send([{ type: 3, timestamp: t0 + 2, data: { source: 0, texts: [], removes: [], attributes: [{ id: 13, attributes: { src: `${evil}/later`, style: { "background-image": [`url(${evil}/laterstyle)`, ""] } } }], adds: [{ parentId: 26, nextId: null, node: node(40, "img", { src: `${evil}/added` }) }] } }, { type: 3, timestamp: t0 + 3, data: { source: 8, id: 9, adds: [{ rule: `p{background:url(${evil}/rule)}`, index: 0 }, { rule: `ul{background:url(${evil}/rule2)}`, index: 0 }] } }, { type: 3, timestamp: t0 + 4, data: { source: 13, id: 26, set: { property: "background-image", value: `url(${evil}/decl)` }, index: [0] } }, { type: 3, timestamp: t0 + 5, data: { source: 10, family: "z", fontSource: `url(${evil}/fontevent)`, buffer: false } }]);
+        expect(!hits.length, `${tag}: the watcher's browser fetched ${[...new Set(hits)].join(" ")}`);
+        // The second lock on its own: even an address put straight into the picture isn't fetched.
+        await a.page.evaluate((e) => { const d = document.querySelector('[data-testid="live-screen"] iframe').contentDocument; const i = d.createElement("img"); i.src = `${e}/direct`; d.body.append(i); d.body.style.backgroundImage = `url(${e}/directcss)`; }, evil); await a.page.waitForTimeout(800);
+        expect(!hits.length, `${tag}: the frame itself lets ${hits.join(" ")} through`);
+        // The count works: the same picture on the page around the frame is seen.
+        await a.page.evaluate((e) => { new Image().src = `${e}/control`; }, evil); await a.page.waitForTimeout(800); expect(hits.includes("/control"), "the test doesn't see outside requests"); hits.length = 0;
+
+        sql("insert into help_actions (session_id, method, path, area, status) select id, 'DELETE', '/assignments/x', 'learning', 500 from help_sessions where status='active'"); await a.page.waitForFunction((l) => document.body.innerText.includes(l), lang === "fr" ? "Échec." : "Failed.", { timeout: 15000 }).catch(() => { throw new Error(`${tag}: the failed change isn't marked`); });
+        const raw = [...(await a.page.locator("body").innerText()).matchAll(/helpSessions\.[a-z.]+/gi)]; expect(!raw.length, `raw keys: ${raw}`);
+        await a.c.close(); await b.c.close();
+      }
+    } finally { sql("delete from help_sessions"); }
+  });
+
+  await jcheck("help sessions: with View as the page can only be looked at; the school's activity log and the dashboards name the helper and the account", async () => {
+    sql("delete from help_sessions; delete from help_settings"); for (const w of ["sA1", "adminA", "own"]) await activate(w, "sA");
+    // As an admin does it: Users, the student's menu, View as.
+    const a = await open("adminA", null, { dev: "Desktop" }); await a.c.addInitScript((id) => localStorage.setItem("sq_lang_chosen_" + id, "1"), u("sA1")); await a.page.goto(BASE + "/dashboard/admin/users", { waitUntil: "load" }); await a.page.getByRole("tab", { name: /students/i }).click();
+    const row = a.page.locator("tr", { hasText: "sa1@x.test" }).first(); await row.waitFor({ timeout: 20000 }).catch(async () => { await shot(a.page, "help-viewas-users"); throw new Error("no row for the student: " + (await a.page.locator("main").last().innerText()).slice(-500)); }); await row.getByRole("button").last().click(); await a.page.getByRole("menuitem", { name: /^view as$/i }).click();
+    const answer = a.page.waitForResponse((r) => /\/admin\/impersonate\//.test(r.url())); await a.page.getByRole("alertdialog").getByRole("button", { name: /view as/i }).click(); const got = await (await answer).json(); expect(got.session?.access_token && !got.emailOtp, `the answer: ${Object.keys(got)}`);
+    await a.page.waitForURL(/\/dashboard\/student/, { timeout: 20000 }); await settle(a.page, 800);
+    await a.page.goto(BASE + "/help-sessions", { waitUntil: "load" }); await a.page.getByTestId("help-view-as").waitFor({ timeout: 15000 }); expect(!(await a.page.getByTestId("help-start").count()) && !(await a.page.getByTestId("help-send").count()), "a request can be written in the student's name");
+    for (const width of [1280, 320]) { await a.page.setViewportSize({ width, height: 700 }); await settle(a.page, 400); await auditPage(a.page, a.c, `help sessions through View as (${width})`, { phone: width < 700 }); await a.page.screenshot({ path: path.join(SHOTS, `help-view-as-${width}.png`), fullPage: true }); }
+    await a.c.close();
+    const id = sql(`insert into help_sessions (school_id, helper_id, helped_id, helper_name, helped_name, helper_role, helped_role, topic, status, kind, expires_at) values ('${u("sA")}', '${u("adminA")}', '${u("own")}', 'QX_Helper Hale', 'QX_Owner Ann', 'admin', 'admin', 'x', 'ended', 'request', now()) returning id`).trim().split("\n")[0];
+    sql(`insert into platform_audit_log (action, performed_by, school_id, metadata) values ('course_deleted', '${u("own")}', '${u("sA")}', jsonb_build_object('help_session', '${id}'))`);
+    for (const [where, dev, lang] of [["/dashboard/admin/audit-log", "iPhone SE", "fr"], ["/dashboard/admin/audit-log", "Desktop", "en"], ["/dashboard/admin", "iPhone SE", "en"], ["/dashboard/admin/analytics", "Desktop", "pt"]]) {
+      const o = await open("adminA", where, { dev, lang }); await o.page.waitForFunction(() => /QX_Helper Hale/.test(document.body.innerText) && /QX_Owner Ann/.test(document.body.innerText), null, { timeout: 15000 }).catch(async () => { await shot(o.page, "help-audit-names"); throw new Error(`${where} (${dev}, ${lang}) doesn't name both`); });
+      await auditPage(o.page, o.c, `${where} with a help session (${dev}, ${lang})`, { phone: isPhone(dev) }); await o.page.screenshot({ path: path.join(SHOTS, `help-audit-${lang}-${dev}.png`) }); await o.c.close();
+    }
+    sql("delete from help_sessions");
+  });
+
   await jcheck("help sessions: the school's rules, an offer from one admin to another, and declining (phone, every language)", async () => {
     sql("delete from help_sessions; delete from help_settings"); await activate("adminA", "sA"); await activate("own", "sA");
     for (const [dev, lang] of [["iPhone SE", "en"], ["iPhone SE", "fr"], ["iPhone SE", "sw"], ["iPhone SE", "pt"], ["iPhone SE", "es"]]) {

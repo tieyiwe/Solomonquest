@@ -2,12 +2,14 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { apiJson } from "@/lib/apiClient";
 import { HELPED_EVENT, helpedSession, isHelping, setHelpedSession } from "@/lib/helpSession";
 
-export interface HelpAction { id: number; at: string; area: string; verb: string }
+export interface HelpAction { id: number; at: string; area: string; verb: string; /** Broke off with a server error: part of it may be saved. */ failed?: boolean }
 export interface Watch {
   status: "pending" | "accepted" | "active" | "ended";
   endedReason?: string | null;
   expiresAt?: string;
   helperHere?: boolean;
+  /** False: their screen isn't arriving, so they can open and change nothing. */
+  picture?: boolean;
   frames: { id: number; body: string }[];
   grants: { area: string; status: "asked" | "allowed" | "refused" }[];
   actions: HelpAction[];
@@ -27,6 +29,20 @@ export function useHelpedId(): string | null {
     };
   }, []);
   return id;
+}
+
+/** True once `now` has been true for `ms`: a gap of a second or two isn't worth a word. */
+export function useLasting(now: boolean, ms = 4000): boolean {
+  const [lasting, setLasting] = useState(false);
+  useEffect(() => {
+    if (!now) {
+      setLasting(false);
+      return;
+    }
+    const timer = setTimeout(() => setLasting(true), ms);
+    return () => clearTimeout(timer);
+  }, [now, ms]);
+  return lasting;
 }
 
 /**

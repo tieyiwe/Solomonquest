@@ -62,7 +62,9 @@
     "describe": "Chagua linahusu nini na ulieleze kwa maneno machache.",
     "shots": "Ambatisha hadi picha 3 (JPEG, PNG au WebP).",
     "answered": "Mtu uliyemsaidia tayari amejibu.",
-    "notDone": "Unaweza kuweka alama kikao kikiisha."
+    "notDone": "Unaweza kuweka alama kikao kikiisha.",
+    "noScreen": "Imesitishwa: mtu unayemsaidia haoni skrini yako kwa sasa. Hakuna kilichobadilishwa. Jaribu tena baada ya muda mfupi.",
+    "viewAs": "Unatazama akaunti hii kwa niaba ya mtu mwingine. Mwenye akaunti pekee ndiye anayeweza kutumia vikao vya msaada."
   },
   "helper": {
     "bar": "Uko kwenye akaunti ya {{name}}. Anaona kila unachofanya.",
@@ -74,11 +76,14 @@
     "ask": "Omba ruhusa",
     "allowed": "Sasa unaweza kufungua {{area}}.",
     "allowedOnce": "Unaweza kufuta kitu kimoja.",
-    "refused": "{{area}}: amekataa."
+    "refused": "{{area}}: amekataa.",
+    "noPicture": "Imesitishwa: {{name}} haoni skrini yako kwa sasa. Itaendelea yenyewe picha ikirudi.",
+    "tooLarge": "Imesitishwa: ukurasa huu ni mkubwa mno kumwonyesha {{name}}. Fungua ukurasa mwingine ili kuendelea."
   },
   "helped": {
     "bar": "{{name}} anakusaidia kwenye akaunti yako",
-    "watch": "Tazama"
+    "watch": "Tazama",
+    "noPicture": "{{name}} amesitishwa: skrini yake haikufikii"
   },
   "asked": {
     "title": "{{name}} anaomba ruhusa",
@@ -111,7 +116,10 @@
     "changesAbout": "Huhifadhiwa na SolomonQuest, si msaidizi.",
     "noChanges": "Hakuna kilichobadilishwa.",
     "allowed": "Ulichoruhusu",
-    "takeBack": "Ondoa ruhusa"
+    "takeBack": "Ondoa ruhusa",
+    "noPicture": "Skrini ya {{name}} haikufikii, kwa hiyo hawezi kufungua wala kubadilisha chochote. Itaendelea picha ikirudi.",
+    "unreadable": "Picha hii si ya sasa: ya karibuni haiwezi kuonyeshwa. Gusa Simamisha ikiendelea hivi.",
+    "failed": "Imeshindikana. Huenda sehemu yake imehifadhiwa."
   },
   "pending": {
     "youAsked": "Umemwomba {{name}} msaada.",

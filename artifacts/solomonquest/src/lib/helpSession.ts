@@ -108,6 +108,8 @@ const KNOWN: Record<string, string> = {
   help_never: "helpSessions.error.never",
   help_closed: "helpSessions.error.closed",
   help_paused: "helpSessions.error.paused",
+  help_no_screen: "helpSessions.error.noScreen",
+  help_view_as: "helpSessions.error.viewAs",
   help_permission: "helpSessions.error.permission",
   help_over: "helpSessions.error.over",
   help_busy: "helpSessions.error.busy",
@@ -142,6 +144,24 @@ const SUPABASE = (() => {
 /** Asked by every page in the background: not worth a word when it's refused. */
 const BACKGROUND = /^\/api\/(notifications|chat\/channels|messages\/unread-count|users\/me\/|notes|activity-log|agent|schools\/[^/]+\/stripe|admin\/assist-notice)/;
 
+/** How long a page waits for the picture of this tab to arrive before it says it couldn't be opened. */
+const PICTURE_WAIT_MS = 60_000;
+let waiting: (() => void)[] = [];
+/** The bar's word that the person being helped can see this tab: pages that were waiting for it load now. */
+export function pictureArrived(): void {
+  const go = waiting;
+  waiting = [];
+  for (const f of go) f();
+}
+const pictureOrTimeout = () =>
+  new Promise<boolean>((done) => {
+    const timer = setTimeout(() => done(false), PICTURE_WAIT_MS);
+    waiting.push(() => {
+      clearTimeout(timer);
+      done(true);
+    });
+  });
+
 /** fetch() in a helper's tab. */
 export async function helpFetch(v: HelpState, input: RequestInfo | URL, init: RequestInit | undefined, native: typeof fetch): Promise<Response> {
   let url: URL;
@@ -162,9 +182,16 @@ export async function helpFetch(v: HelpState, input: RequestInfo | URL, init: Re
   if (url.origin !== window.location.origin || !/^\/api\//.test(url.pathname)) return native(input, init);
   const headers = new Headers(init?.headers ?? (input instanceof Request ? input.headers : undefined));
   headers.set(HELP_HEADER, v.token);
-  const res = await native(input, { ...init, headers });
+  let res = await native(input, { ...init, headers });
   if (res.status !== 403) return res;
-  const body = (await res.clone().json().catch(() => null)) as { code?: string; area?: string } | null;
+  const codeOf = async () => (await res.clone().json().catch(() => null)) as { code?: string; area?: string } | null;
+  let body = await codeOf();
+  // The picture of this tab isn't there (yet): a page waits for it, a change is refused and said so.
+  if (read && body?.code === "help_no_screen" && (await pictureOrTimeout())) {
+    res = await native(input, { ...init, headers });
+    if (res.status !== 403) return res;
+    body = await codeOf();
+  }
   if (!body?.code?.startsWith("help_")) return res;
   if (body.code === "help_over") {
     backToMyself();
