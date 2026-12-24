@@ -890,6 +890,24 @@
       "body": "Lipa {{amount}} ili kukamilisha kujiunga kwako.",
       "title_apply": "Ombi lako kwa {{school}} linasubiri malipo",
       "body_apply": "Lipa {{amount}} ili shule iweze kuamua."
+    },
+    "payment_dispute_opened": {
+      "title": "Malipo yamepingwa: {{amount}}",
+      "body": "{{name}} amepinga kwenye benki yake malipo ya kadi ya {{amount}}. Sababu: {{reason}}. Stripe imechukua pesa hizo, kwa hiyo haziko kwenye hesabu zenu kwa sasa. Mnaweza kujibu kwenye Stripe. Katika Uhasibu, chini ya Mapingamizi, mnaweza pia kumsimamisha mwanafunzi hadi suala litatuliwe.",
+      "body_by": "{{name}} amepinga kwenye benki yake malipo ya kadi ya {{amount}}. Sababu: {{reason}}. Stripe imechukua pesa hizo, kwa hiyo haziko kwenye hesabu zenu kwa sasa. Jibuni kwenye Stripe kabla ya {{date}}, la sivyo shule itazipoteza. Katika Uhasibu, chini ya Mapingamizi, mnaweza pia kumsimamisha mwanafunzi hadi suala litatuliwe."
+    },
+    "payment_dispute_question": {
+      "title": "Benki inauliza kuhusu malipo: {{amount}}",
+      "body": "Benki ya {{name}} inauliza kuhusu malipo ya kadi ya {{amount}}. Sababu: {{reason}}. Hakuna pesa zilizochukuliwa, lakini inaweza kuwa pingamizi.",
+      "body_by": "Benki ya {{name}} inauliza kuhusu malipo ya kadi ya {{amount}}. Sababu: {{reason}}. Hakuna pesa zilizochukuliwa, lakini inaweza kuwa pingamizi. Jibuni kwenye Stripe kabla ya {{date}}."
+    },
+    "payment_dispute_won": {
+      "title": "Mmeshinda pingamizi: {{amount}}",
+      "body": "Shule imeshinda pingamizi kuhusu malipo ya {{amount}} ya {{name}}. Pesa zimerudi kwenye hesabu zenu. Kama mlimsimamisha kwa sababu hiyo, ondoeni usimamisho katika Uhasibu, chini ya Mapingamizi."
+    },
+    "payment_dispute_lost": {
+      "title": "Mmeshindwa pingamizi: {{amount}}",
+      "body": "Benki imeamua pingamizi kuhusu malipo ya {{amount}} ya {{name}} kwa upande wa mwenye kadi. Pesa hazirudi kwenye hesabu zenu. Kama zilikuwa ada, mwanafunzi anazidaiwa tena."
     }
   },
   "zelle": {
@@ -915,5 +933,25 @@
   },
   "errors": {
     "email_unverified": "Thibitisha barua pepe yako kwanza. Fungua tangazo la \"Thibitisha barua pepe yako\" (au ukurasa wa Thibitisha barua pepe) na uandike msimbo wa tarakimu 6 tunaokutumia. Maelezo ya malipo na uhamisho wa shule yanasubiri hilo."
+  },
+  "disputes": {
+    "someone": "Mlipaji",
+    "reason": {
+      "bank_cannot_process": "Benki haikuweza kuchakata malipo",
+      "check_returned": "Hundi ilirudishwa",
+      "credit_not_processed": "Mtu huyu anasema aliahidiwa kurejeshewa pesa ambazo hakupata",
+      "customer_initiated": "Mwenye kadi aliomba benki yake imrudishie pesa",
+      "debit_not_authorized": "Mwenye kadi anasema hakuidhinisha malipo",
+      "duplicate": "Mtu huyu anasema alitozwa mara mbili",
+      "fraudulent": "Mwenye kadi anasema malipo yalikuwa ya ulaghai (hakuyafanya yeye)",
+      "general": "Hakuna sababu mahususi iliyotolewa",
+      "incorrect_account_details": "Maelezo ya akaunti hayakuwa sahihi",
+      "insufficient_funds": "Hakukuwa na pesa za kutosha kwenye akaunti",
+      "noncompliant": "Benki inasema malipo yalikiuka kanuni za mtandao wa kadi",
+      "product_not_received": "Mtu huyu anasema hakupokea alicholipia",
+      "product_unacceptable": "Mtu huyu anasema alicholipia hakikuwa kama kilivyoelezwa",
+      "subscription_canceled": "Mtu huyu anasema alikuwa ameshaghairi",
+      "unrecognized": "Mwenye kadi hatambui malipo haya"
+    }
   }
 }

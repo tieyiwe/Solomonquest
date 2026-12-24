@@ -47,6 +47,13 @@ begin
   if v_prof is null or coalesce((v_prof->>'is_suspended')::boolean, false) then
     return null;
   end if;
+  -- Suspended by the school they are in (payment-disputes.sql).
+  if to_regclass('public.school_member_suspensions') is not null then
+    if exists (select 1 from public.school_member_suspensions x
+                where x.user_id = auth.uid() and x.school_id::text = v_prof->>'school_id') then
+      return null;
+    end if;
+  end if;
   return v_prof->>'role';
 end;
 $$;
@@ -66,6 +73,13 @@ begin
   select to_jsonb(p) into v_prof from public.profiles p where p.id = auth.uid();
   if v_prof is null or coalesce((v_prof->>'is_suspended')::boolean, false) then
     return null;
+  end if;
+  -- Suspended by the school they are in (payment-disputes.sql).
+  if to_regclass('public.school_member_suspensions') is not null then
+    if exists (select 1 from public.school_member_suspensions x
+                where x.user_id = auth.uid() and x.school_id::text = v_prof->>'school_id') then
+      return null;
+    end if;
   end if;
   return nullif(v_prof->>'school_id', '')::uuid;
 end;

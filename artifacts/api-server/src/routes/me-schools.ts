@@ -1,3 +1,4 @@
+import { isSuspendedIn, schoolsSuspending } from "../lib/memberSuspensions";
 import { Router, type IRouter, type Response } from "express";
 import { requireAuth, requireAuthAnySchool, type AuthenticatedRequest } from "../middlewares/auth";
 import { supabaseAdmin } from "../lib/supabase";
@@ -91,7 +92,7 @@ router.get("/me/schools", requireAuthAnySchool, async (req: AuthenticatedRequest
       res.json({ activeSchoolId: null, schools: [], adminSchoolCount: 0, canViewOverview: false });
       return;
     }
-    const [rows, numbers] = await Promise.all([myLiveMemberships(req.userId!), myMemberNumbers(req.userId)]);
+    const [rows, numbers, closedOut] = await Promise.all([myLiveMemberships(req.userId!), myMemberNumbers(req.userId), schoolsSuspending(req.userId!)]);
     const adminSchoolCount = rows.filter((r) => r.m.role === "admin").length;
     res.json({
       activeSchoolId: req.schoolId ?? null,
@@ -103,7 +104,8 @@ router.get("/me/schools", requireAuthAnySchool, async (req: AuthenticatedRequest
         primaryColor: s.primary_color ?? null,
         role: m.role,
         active: s.id === req.schoolId,
-        suspended: s.is_active === false,
+        // Closed to this person: the school is suspended, or has suspended them.
+        suspended: s.is_active === false || closedOut.has(s.id),
         isOwner: s.owner_id === req.userId,
         // Their own number in that school (member-numbers.sql): the profile's
         // "Your schools" list shows each school's number side by side.
@@ -139,6 +141,10 @@ router.post("/me/active-school", requireAuthAnySchool, async (req: Authenticated
     }
     if (hit.s.is_active === false) {
       res.status(403).json({ error: "This school has been suspended. Contact the platform administrator." });
+      return;
+    }
+    if (await isSuspendedIn(req.userId!, schoolId)) {
+      res.status(403).json({ error: "Your access to this school has been suspended. Contact the school.", code: "member_suspended" });
       return;
     }
     const previousSchoolId = req.schoolId ?? null;

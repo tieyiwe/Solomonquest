@@ -90,3 +90,4 @@ school-live-view.sql
 sponsorship-donations.sql
 admission-payments.sql
 application-fee-refunds.sql
+payment-disputes.sql

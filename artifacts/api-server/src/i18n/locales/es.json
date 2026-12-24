@@ -892,6 +892,24 @@
       "body": "Pague {{amount}} para completar su inscripción.",
       "title_apply": "Su solicitud a {{school}} está pendiente de pago",
       "body_apply": "Pague {{amount}} para que la escuela pueda decidir."
+    },
+    "payment_dispute_opened": {
+      "title": "Pago disputado: {{amount}}",
+      "body": "{{name}} disputó ante su banco un pago con tarjeta de {{amount}}. Motivo: {{reason}}. Stripe retiró el dinero, así que por ahora está fuera de sus cuentas. Puede responder en Stripe. En Contabilidad, en Disputas, también puede suspender al estudiante hasta que se resuelva.",
+      "body_by": "{{name}} disputó ante su banco un pago con tarjeta de {{amount}}. Motivo: {{reason}}. Stripe retiró el dinero, así que por ahora está fuera de sus cuentas. Responda en Stripe antes del {{date}}, o la escuela lo pierde. En Contabilidad, en Disputas, también puede suspender al estudiante hasta que se resuelva."
+    },
+    "payment_dispute_question": {
+      "title": "El banco pregunta por un pago: {{amount}}",
+      "body": "El banco de {{name}} pregunta por un pago con tarjeta de {{amount}}. Motivo: {{reason}}. No se ha retirado dinero, pero puede convertirse en una disputa.",
+      "body_by": "El banco de {{name}} pregunta por un pago con tarjeta de {{amount}}. Motivo: {{reason}}. No se ha retirado dinero, pero puede convertirse en una disputa. Responda en Stripe antes del {{date}}."
+    },
+    "payment_dispute_won": {
+      "title": "Disputa ganada: {{amount}}",
+      "body": "La escuela ganó la disputa sobre el pago de {{amount}} de {{name}}. El dinero volvió a sus cuentas. Si suspendió a la persona por eso, levante la suspensión en Contabilidad, en Disputas."
+    },
+    "payment_dispute_lost": {
+      "title": "Disputa perdida: {{amount}}",
+      "body": "El banco resolvió la disputa sobre el pago de {{amount}} de {{name}} a favor del titular de la tarjeta. El dinero sigue fuera de sus cuentas. Si era colegiatura, el estudiante vuelve a deberla."
     }
   },
   "zelle": {
@@ -917,5 +935,25 @@
   },
   "errors": {
     "email_unverified": "Primero confirme su correo. Abra el aviso \"Confirme su correo\" (o la página Confirmar correo) y escriba el código de 6 dígitos que le enviamos. Los datos de cobro y las transferencias de escuela esperan esta confirmación."
+  },
+  "disputes": {
+    "someone": "Un pagador",
+    "reason": {
+      "bank_cannot_process": "El banco no pudo procesar el pago",
+      "check_returned": "El cheque fue devuelto",
+      "credit_not_processed": "La persona dice que le prometieron un reembolso que no recibió",
+      "customer_initiated": "El titular de la tarjeta pidió a su banco que le devolviera el dinero",
+      "debit_not_authorized": "El titular de la tarjeta dice que no autorizó el pago",
+      "duplicate": "La persona dice que se le cobró dos veces",
+      "fraudulent": "El titular de la tarjeta dice que el pago fue un fraude (no lo hizo)",
+      "general": "No se indicó un motivo específico",
+      "incorrect_account_details": "Los datos de la cuenta eran incorrectos",
+      "insufficient_funds": "No había suficiente dinero en la cuenta",
+      "noncompliant": "El banco dice que el pago no cumplió las reglas de la red de la tarjeta",
+      "product_not_received": "La persona dice que no recibió lo que pagó",
+      "product_unacceptable": "La persona dice que lo que pagó no era como se describía",
+      "subscription_canceled": "La persona dice que ya había cancelado",
+      "unrecognized": "El titular de la tarjeta no reconoce el pago"
+    }
   }
 }

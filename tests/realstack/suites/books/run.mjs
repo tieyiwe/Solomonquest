@@ -51,7 +51,7 @@ const n = (q) => Number(one(q));
 const check = (name, fn) => ctx.check(name, async () => {
   sql(`update schools set owner_id='${u("adminA")}' where id='${u("sA")}'; update schools set owner_id='${u("adminB")}' where id='${u("sB")}';
        update profiles p set email_verified_at = now(), email_verified_address = lower(x.email) from auth.users x where x.id = p.id and p.role = 'admin'`);
-  sessions.clear(); refunds.clear(); idem.clear();
+  sessions.clear(); refunds.clear(); idem.clear(); disputes.clear();
   await fn();
 });
 let ipN = 0;
@@ -59,7 +59,7 @@ const nextIp = () => ({ "X-Forwarded-For": `10.77.${Math.floor(ipN / 200) % 200}
 const mailTo = (to) => emails.filter((m) => m.to.toLowerCase() === to.toLowerCase());
 
 // ── Stripe, in-process ──────────────────────────────────────────────────────
-const sessions = new Map(); const refunds = new Map(); const idem = new Map(); let seq = 0; let refundMode = "succeeded";
+const sessions = new Map(); const refunds = new Map(); const disputes = new Map(); const idem = new Map(); let seq = 0; let refundMode = "succeeded";
 const fakeStripe = http.createServer((req, res) => {
   let body = "";
   req.on("data", (c) => (body += c));
@@ -87,6 +87,7 @@ const fakeStripe = http.createServer((req, res) => {
       list.push(r); if (key) idem.set(key, r); return send(200, r);
     }
     if (url.pathname === "/v1/refunds") return send(200, { object: "list", data: refunds.get(url.searchParams.get("payment_intent")) ?? [], has_more: false, url: "/v1/refunds" });
+    if (url.pathname.startsWith("/v1/disputes/")) return disputes.has(parts[3]) ? send(200, disputes.get(parts[3])) : no("no such dispute");
     if (url.pathname.startsWith("/v1/payment_intents/")) return send(200, { id: parts[3], object: "payment_intent", status: "succeeded" });
     send(200, { id: `obj_${seq}` });
   });
@@ -129,8 +130,17 @@ async function dashboardRefund(pi, amount) {
 const stripeHolds = () => {
   let t = 0;
   for (const s of sessions.values()) if (s.account === "acct_alpha" && s.payment_status === "paid") t += s.amount_total - (refunds.get(s.payment_intent) ?? []).filter((r) => r.status === "succeeded").reduce((a, r) => a + r.amount, 0);
+  for (const d of disputes.values()) if (["needs_response", "under_review", "lost"].includes(d.status)) t -= d.amount;
   return t;
 };
+/** The payer's bank disputes a payment: Stripe has it, and says so. */
+async function bankDisputes(pi, amount, extra = {}) {
+  const d = { id: `dp_${++seq}`, object: "dispute", amount, currency: "usd", reason: "fraudulent", status: "needs_response", payment_intent: pi, created: Math.floor(Date.now() / 1000), evidence_details: { due_by: Math.floor(Date.now() / 1000) + 7 * 86400 }, ...extra };
+  disputes.set(d.id, d);
+  await event("charge.dispute.created", d);
+  return d;
+}
+const disputeIs = async (d, status, type = "charge.dispute.closed") => { d.status = status; await event(type, d); };
 
 // ── helpers ────────────────────────────────────────────────────────────────
 const RULES = { applicantWhen: "billed", sponsorWhen: "billed", sponsorRegistration: true, sponsorTuition: false, registrationRefundable: true };
@@ -327,6 +337,105 @@ await check("a card payment (or a refund Stripe made) can't be voided in the led
 const mod2 = await import(pathToFileURL(process.env.APP_OUT || path.join(path.dirname(fileURLToPath(import.meta.url)), "../../out/app.mjs")).href + "?instance=2");
 const server2 = mod2.app.listen(0);
 const base2 = `http://127.0.0.1:${server2.address().port}/api`;
+
+const tuitionByCard = async (student = "s1", cents = 40000) => {
+  const [pay1, inst] = sql(`with p as (insert into tuition_payments (school_id, student_id, amount_cents, currency, payment_method, status) values ('${u("sA")}', '${u(student)}', ${cents}, 'usd', 'full', 'pending') returning id), i as (insert into tuition_installments (payment_id, installment_number, amount_cents, due_date, status) select id, 1, ${cents}, current_date, 'pending' from p returning id, payment_id) select payment_id, id from i`).trim().split("|");
+  const s = { id: `cs_test_tu${++seq}`, object: "checkout.session", status: "complete", payment_status: "paid", amount_total: cents, currency: "usd", account: "acct_alpha", payment_intent: `pi_tu${seq}`, metadata: { tuition_payment_id: pay1, tuition_installment_id: inst } };
+  sessions.set(s.id, s); await event("checkout.session.completed", s);
+  return { pi: s.payment_intent, inst };
+};
+const agrees = async (what) => { const pl = await summary(); expect((byMethod(pl).online ?? 0) === stripeHolds(), `${what}: the P&L says ${byMethod(pl).online ?? 0} by card, Stripe holds ${stripeHolds()}`); };
+const owes = async (student) => ok(await call("GET", `/accounting/students/${student}/statement`, "adminA"), "statement").statement.totals.find((x) => x.currency === "usd").outstandingCents;
+const listed = async (d, by = "adminA") => ok(await call("GET", "/accounting/disputes", by), "disputes").disputes.find((x) => x.reference === d.id);
+
+await check("a tuition payment disputed with the bank: off the books at once, owed again, the admins told why and until when; back when the school wins", () => withStripe(async () => {
+  const { pi, inst } = await tuitionByCard(); await agrees("paid"); expect(await owes("s1") === 0, "paid in full");
+  const mails = emails.length;
+  const d = await bankDisputes(pi, 40000);
+  await agrees("disputed"); expect(await owes("s1") === 40000 && one(`select status from tuition_installments where id='${inst}'`) !== "paid", "owed again: " + (await owes("s1")));
+  const it = await listed(d);
+  expect(it && it.reason === "fraudulent" && it.moneyTaken && it.amountCents === 40000 && it.respondBy && it.canSuspend && !it.suspended && it.studentId === "s1", "listed: " + JSON.stringify(it));
+  const note = JSON.parse(one(`select coalesce(json_agg(json_build_object('u', user_id, 'b', body)), '[]') from notifications where type='payment_dispute_opened'`));
+  expect(note.length === 2 && note.every((x) => /fraud/.test(x.b) && /\$400/.test(x.b) && /Answer in Stripe by/.test(x.b) && !/\{\{|disputes\./.test(x.b)), "both admins, with the reason and the date: " + JSON.stringify(note));
+  expect(emails.length > mails, "and by e-mail");
+  // Told twice, late, by another account, through two servers: one entry, one notice.
+  await Promise.all([event("charge.dispute.funds_withdrawn", d), event("charge.dispute.updated", d), event("charge.dispute.created", d, "acct_beta")]);
+  expect(n(`select count(*) from tuition_ledger_entries where reference='${d.id}'`) === 1 && n(`select count(*) from notifications where type='payment_dispute_opened'`) === 2 && n(`select count(*) from payment_disputes`) === 1, "recorded once");
+  await agrees("replayed");
+  // Nobody can take the entry out by hand.
+  const hand = await call("POST", `/accounting/ledger/${one(`select id from tuition_ledger_entries where reference='${d.id}'`)}/void`, "adminA", { reason: "by hand" });
+  expect(hand.status === 409 && hand.json.code === "card_entry", "a dispute's entry was voided by hand: " + show(hand));
+  await disputeIs(d, "won"); await agrees("won"); expect(await owes("s1") === 0 && (await listed(d)).closedAt, "paid again");
+  // An event from before the win arrives after it: Stripe's word now is what counts.
+  await event("charge.dispute.created", { ...d, status: "needs_response" }); await agrees("late event"); expect(await owes("s1") === 0, "a late event undid the win");
+  await disputeIs(d, "lost"); await agrees("lost after all"); expect(await owes("s1") === 40000, "owed");
+}));
+
+await check("a question from the bank takes nothing; a dispute of part of a payment takes that part; an unknown payment is left alone", () => withStripe(async () => {
+  const { pi } = await tuitionByCard();
+  const q = await bankDisputes(pi, 40000, { status: "warning_needs_response", reason: "general" });
+  await agrees("question"); expect(await owes("s1") === 0 && !(await listed(q)).moneyTaken && n(`select count(*) from notifications where type='payment_dispute_question'`) === 2, "a question took money or told nobody");
+  await disputeIs(q, "warning_closed"); await agrees("closed");
+  await bankDisputes(pi, 15000, { reason: "duplicate" }); await agrees("part"); expect(await owes("s1") === 15000, "part");
+  const x = await bankDisputes("pi_somebody_elses", 999); disputes.delete(x.id);
+  expect(n(`select count(*) from payment_disputes where stripe_payment_intent_id='pi_somebody_elses'`) === 0, "a payment not made here was recorded");
+}));
+
+await check("disputes of the other card payments: an application fee, a gift, a deposit before and after enrolment, and one waived and then won", () => withStripe(async () => {
+  const appId = one(`insert into student_applications (school_id, applicant_id, status, kind, fee_status, fee_amount_cents, fee_currency) values ('${u("sA")}', '${u("appl")}', 'received', 'application', 'awaiting_payment', 2500, 'usd') returning id`);
+  ok(await call("POST", `/applications/${appId}/fee-checkout`, "appl", {}), "checkout");
+  const fee = pays(lastSession()); await event("checkout.session.completed", fee); await agrees("fee");
+  const d1 = await bankDisputes(fee.payment_intent, 2500); await agrees("fee disputed"); expect((await listed(d1)).kind === "application_fee" && !(await listed(d1)).canSuspend, "an applicant isn't a member to suspend");
+  await disputeIs(d1, "won"); await agrees("fee won");
+  sql(`insert into donations (reference, school_id, donor_name, donor_email, amount_cents, currency, method, status, received_at, stripe_payment_intent_id) values ('GIFT-1', '${u("sA")}', 'Dora Donor', 'dora@x.test', 5000, 'usd', 'card', 'received', now(), 'pi_gift')`);
+  sessions.set("gift", { account: "acct_alpha", payment_status: "paid", payment_intent: "pi_gift", amount_total: 5000 }); await agrees("gift");
+  const d2 = await bankDisputes("pi_gift", 5000); await agrees("gift disputed"); expect((await listed(d2)).personName === "Dora Donor", "named");
+  await disputeIs(d2, "won"); await agrees("gift won");
+  // A deposit: disputed before the decision, then won, then enrolled, then disputed again.
+  ok(await setRules({ applicantWhen: "application" }), "rules");
+  const dep = async () => { const a = await applies(); ok(await pay(a, "checkout"), "checkout"); const s = pays(lastSession()); await event("checkout.session.completed", s); return { a, pi: s.payment_intent }; };
+  const one1 = await dep(); await agrees("deposit");
+  const d3 = await bankDisputes(one1.pi, 20000); await agrees("deposit disputed");
+  expect((await status(one1.a.id, "approved")).status === 409, "approved on money the bank took back");
+  await disputeIs(d3, "won"); await agrees("deposit won"); ok(await status(one1.a.id, "approved"), "approve"); await settle(300); await agrees("enrolled");
+  const d4 = await bankDisputes(one1.pi, 20000); await agrees("disputed after enrolment"); expect((await listed(d4)).kind === "tuition" && (await listed(d4)).canSuspend, "now a student's: " + JSON.stringify(await listed(d4)));
+  // Part disputed, enrolled meanwhile: the dispute follows the deposit to the tuition account.
+  const two = await dep(); const d5 = await bankDisputes(two.pi, 5000); await agrees("part"); ok(await status(two.a.id, "approved"), "approve"); await settle(300); await agrees("part, enrolled"); await disputeIs(d5, "won"); await agrees("part won");
+  // Let in without it, and then the school wins.
+  const three = await dep(); const d6 = await bankDisputes(three.pi, 20000); ok(await call("POST", `/applications/${three.a.id}/admission-payment/waive`, "adminA", { reason: "sorting it out" }), "waive"); ok(await status(three.a.id, "approved"), "approve"); await settle(300); await agrees("waived");
+  await disputeIs(d6, "won"); await settle(300); await agrees("won after a waiver");
+  // Declined while the bank has the money: nothing is refunded a second time.
+  const four = await dep(); await bankDisputes(four.pi, 20000); ok(await status(four.a.id, "rejected"), "decline"); await settle(300); expect(!(refunds.get(four.pi) ?? []).length, "refunded money the bank had already taken"); await agrees("declined");
+}));
+
+await check("suspending the student: closed out of this school only, by this school's admins only, until lifted", () => withStripe(async () => {
+  sql(`insert into school_memberships (user_id, school_id, role) values ('${u("s1")}', '${u("sB")}', 'student') on conflict do nothing`);
+  const { pi } = await tuitionByCard(); const d = await bankDisputes(pi, 40000); const id = (await listed(d)).id;
+  expect((await call("GET", "/dashboard/student", "s1")).status !== 403, "open before");
+  for (const by of ["s1", "p1", "tA", "adminB"]) { const r = await call("POST", `/accounting/disputes/${id}/suspend`, by, {}); expect(r.status === 403 || r.status === 404, `${by} could suspend: ${show(r)}`); }
+  expect((await call("GET", "/accounting/disputes", "tA")).status === 403 && !(await listed(d, "adminB")), "others see the dispute");
+  ok(await call("POST", `/accounting/disputes/${id}/suspend`, "adminA", { note: "until the bank answers" }), "suspend"); ok(await call("POST", `/accounting/disputes/${id}/suspend`, "adminA2", {}), "twice is fine");
+  const shut = await call("GET", "/courses", "s1");
+  expect(shut.status === 403 && shut.json.code === "member_suspended" && !/bank/.test(JSON.stringify(shut.json)), "still in: " + show(shut));
+  expect((await call("POST", "/messages", "s1", { to_user_id: u("tA"), subject: "a", body: "b" })).status === 403, "could still write");
+  // Straight from the browser to the database: closed as well.
+  const asS1 = (q) => sql(`begin; set local role authenticated; select set_config('request.jwt.claims', '{"sub":"${u("s1")}","role":"authenticated"}', true); ${q}; commit`).trim().split("\n").filter((l) => !/^(BEGIN|SET|COMMIT|\{.*)$/.test(l)).join("");
+  expect(asS1("select coalesce(public.current_user_role(), 'none')") === "none" && asS1("select coalesce(public.current_user_school_id()::text, 'none')") === "none", "the database still lets them read");
+  // The other school stays open, and they can go there and not come back.
+  const mine = ok(await call("GET", "/me/schools", "s1"), "schools").schools;
+  expect(mine.find((x) => x.schoolId === "sA").suspended && !mine.find((x) => x.schoolId === "sB").suspended, "their schools " + JSON.stringify(mine));
+  ok(await call("POST", "/me/active-school", "s1", { schoolId: "sB" }), "to the other school"); expect((await call("GET", "/courses", "s1")).status === 200, "the other school is closed too");
+  const back = await call("POST", "/me/active-school", "s1", { schoolId: "sA" }); expect(back.status === 403 && back.json.code === "member_suspended", "came back in: " + show(back));
+  expect((await call("GET", "/users?role=student", "adminA")).json.find((x) => x.id === "s1").suspendedHere === true, "not shown in Users");
+  // Lifting: this school's admins only.
+  for (const by of ["s1", "tA"]) expect((await call("POST", "/users/s1/lift-suspension", by, {})).status === 403, by + " lifted it");
+  await call("POST", "/users/s1/lift-suspension", "adminB", {}); expect(n(`select count(*) from school_member_suspensions`) === 1, "another school's admin lifted it");
+  ok(await call("POST", "/users/s1/lift-suspension", "adminA", {}), "lift"); ok(await call("POST", "/me/active-school", "s1", { schoolId: "sA" }), "back"); expect((await call("GET", "/courses", "s1")).status === 200, "open again");
+  expect(n(`select count(*) from platform_audit_log where action in ('user.suspended_in_school', 'user.suspension_lifted')`) >= 2, "in the activity log");
+  // Leaving the school ends it; the dispute stays, with their name.
+  ok(await call("POST", `/accounting/disputes/${id}/suspend`, "adminA", {}), "again"); ok(await call("DELETE", "/users/s1", "adminA", { confirmPayments: true }), "remove from the school");
+  expect(n(`select count(*) from school_member_suspensions`) === 0 && (await listed(d)).personName && !(await listed(d)).canSuspend, "after leaving");
+}));
 
 await check("two instances: Stripe's word through one, the payer's return and the admin's decision through the other, all at once: one payment, one enrolment, one refund", () => withStripe(async () => {
   for (let round = 0; round < 6; round++) {

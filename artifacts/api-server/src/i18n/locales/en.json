@@ -890,6 +890,24 @@
       "body": "Pay {{amount}} to complete your enrollment.",
       "title_apply": "Your application to {{school}} is waiting for payment",
       "body_apply": "Pay {{amount}} so the school can make its decision."
+    },
+    "payment_dispute_opened": {
+      "title": "Payment disputed: {{amount}}",
+      "body": "{{name}} disputed a card payment of {{amount}} with their bank. Reason: {{reason}}. Stripe has taken the money back, so it is off your books for now. You can answer in Stripe. In Accounting, under Disputes, you can also suspend the student until it's settled.",
+      "body_by": "{{name}} disputed a card payment of {{amount}} with their bank. Reason: {{reason}}. Stripe has taken the money back, so it is off your books for now. Answer in Stripe by {{date}}, or the school loses it. In Accounting, under Disputes, you can also suspend the student until it's settled."
+    },
+    "payment_dispute_question": {
+      "title": "The bank is asking about a payment: {{amount}}",
+      "body": "{{name}}'s bank is asking about a card payment of {{amount}}. Reason: {{reason}}. No money has been taken, but it can become a dispute.",
+      "body_by": "{{name}}'s bank is asking about a card payment of {{amount}}. Reason: {{reason}}. No money has been taken, but it can become a dispute. Answer in Stripe by {{date}}."
+    },
+    "payment_dispute_won": {
+      "title": "Dispute won: {{amount}}",
+      "body": "The school won the dispute about {{name}}'s payment of {{amount}}. The money is back on your books. If you suspended them because of it, lift the suspension in Accounting, under Disputes."
+    },
+    "payment_dispute_lost": {
+      "title": "Dispute lost: {{amount}}",
+      "body": "The bank decided the dispute about {{name}}'s payment of {{amount}} in favor of the cardholder. The money stays off your books. If it was tuition, the student owes it again."
     }
   },
   "zelle": {
@@ -915,5 +933,25 @@
   },
   "errors": {
     "email_unverified": "Confirm your email first. Open the \"Confirm your email\" banner (or the Confirm your email page) and type the 6-digit code we send you. Payout details and school transfers wait for it."
+  },
+  "disputes": {
+    "someone": "A payer",
+    "reason": {
+      "bank_cannot_process": "The bank couldn't process the payment",
+      "check_returned": "The check was returned",
+      "credit_not_processed": "They say they were promised a refund they didn't get",
+      "customer_initiated": "The cardholder asked their bank for the money back",
+      "debit_not_authorized": "The cardholder says they didn't authorize the payment",
+      "duplicate": "They say they were charged twice",
+      "fraudulent": "The cardholder says the payment was fraud (they didn't make it)",
+      "general": "No specific reason was given",
+      "incorrect_account_details": "The account details were wrong",
+      "insufficient_funds": "There wasn't enough money in the account",
+      "noncompliant": "The bank says the payment broke the card network's rules",
+      "product_not_received": "They say they didn't receive what they paid for",
+      "product_unacceptable": "They say what they paid for wasn't as described",
+      "subscription_canceled": "They say they had already cancelled",
+      "unrecognized": "The cardholder doesn't recognize the payment"
+    }
   }
 }

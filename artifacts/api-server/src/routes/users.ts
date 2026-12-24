@@ -1,3 +1,4 @@
+import { suspendedInSchool } from "../lib/memberSuspensions";
 import { paymentRecordsOf } from "../lib/paymentRecords";
 import { RECORDED_ROLES, recordPresence } from "../lib/schoolChangeLog";
 import { describePurgeError } from "../lib/purgeErrors";
@@ -128,6 +129,10 @@ router.get("/users", requireAuth, async (req: AuthenticatedRequest, res): Promis
       profiles.push({ ...mapProfile(p, p.email as string | null), isSuspended: p.is_suspended === true, schoolId: req.schoolId, role: roleOf.get(p.id as string) ?? null, activeElsewhere: true } as (typeof profiles)[number]);
     }
   }
+
+  // Suspended by this school (lib/memberSuspensions.ts): shown on their row, with the way to lift it.
+  const closedOut = await suspendedInSchool(req.schoolId).catch(() => new Set<string>());
+  for (const p of profiles) (p as { suspendedHere?: boolean }).suspendedHere = closedOut.has(p.id as string);
 
   // Each person's number in THIS school (member-numbers.sql), never the one
   // their account carries from whichever school they switched to last.

@@ -13,6 +13,7 @@ import { alertAdmissions } from "../lib/admissionsAlerts";
 import { onAdmissionPaymentSession } from "../lib/admissionPayments";
 import { handleDonationSession } from "../lib/donations";
 import { inTurn } from "../lib/checkoutGuard";
+import { applyStripeDispute } from "../lib/stripeDisputes";
 import { applyStripeRefund, refundsOfCharge, type RefundLike } from "../lib/stripeRefunds";
 
 const router: IRouter = Router();
@@ -62,6 +63,13 @@ router.post(
       }
       if (event.type === "refund.created" || event.type === "refund.updated" || event.type === "refund.failed" || (event.type as string) === "charge.refund.updated") {
         await applyStripeRefund(event.account, event.data.object as unknown as RefundLike);
+        res.json({ received: true });
+        return;
+      }
+
+      // Payments disputed with the bank (lib/stripeDisputes.ts): created, updated, closed, funds taken or given back.
+      if (event.type.startsWith("charge.dispute.")) {
+        await applyStripeDispute(event.account, event.data.object as Stripe.Dispute);
         res.json({ received: true });
         return;
       }

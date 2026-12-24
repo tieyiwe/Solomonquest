@@ -18,6 +18,8 @@ export interface CachedProfile {
   // profiles.is_suspended (super-admin "Suspend user"). requireAuth rejects
   // a suspended account outright.
   suspended: boolean;
+  // Suspended by the school they are in (lib/memberSuspensions.ts), and only there.
+  suspendedHere: boolean;
   expiresAt: number;
 }
 
@@ -55,8 +57,9 @@ export function setCachedProfile(
   schoolActive: boolean | null,
   suspended: boolean,
   mark: number,
+  suspendedHere = false,
 ): CachedProfile {
-  const entry = { role, schoolId, schoolActive, suspended, expiresAt: Date.now() + TTL_MS };
+  const entry = { role, schoolId, schoolActive, suspended, suspendedHere, expiresAt: Date.now() + TTL_MS };
   if (mark === invalidations) cache.set(userId, entry);
   return entry;
 }

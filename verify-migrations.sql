@@ -779,7 +779,14 @@ select * from (values
       where table_schema='public' and table_name='student_applications' and column_name='fee_refunded_cents')
     and exists (select 1 from pg_constraint
       where conrelid = to_regclass('public.student_applications') and conname = 'student_applications_fee_refunded_check')
-    and to_regclass('public.student_applications_fee_intent_idx') is not null)
+    and to_regclass('public.student_applications_fee_intent_idx') is not null),
+
+  ('payment-disputes.sql: payment_disputes and school_member_suspensions (RLS on, closed to the browser); a person their school suspended reads nothing directly either',
+    (select count(*) from pg_class c join pg_namespace n on n.oid = c.relnamespace
+      where n.nspname='public' and c.relname in ('payment_disputes', 'school_member_suspensions') and c.relrowsecurity) = 2
+    and coalesce(not has_table_privilege('authenticated', to_regclass('public.payment_disputes'), 'select, insert, update, delete'), false)
+    and coalesce(not has_table_privilege('authenticated', to_regclass('public.school_member_suspensions'), 'select, insert, update, delete'), false)
+    and (select count(*) from pg_proc where pronamespace='public'::regnamespace and proname in ('current_user_role', 'current_user_school_id') and prosrc like '%school_member_suspensions%') = 2)
 
 ) as checks(migration, ok)
 order by ok asc, migration;

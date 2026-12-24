@@ -45,6 +45,7 @@ import platformSettingsRouter from "./platform-settings";
 import platformTeamRouter from "./platform-team";
 import stripeConnectRouter from "./stripe-connect";
 import ownerPowersRouter from "./owner-powers";
+import paymentDisputesRouter from "./payment-disputes";
 import impersonationRouter from "./impersonation";
 import calendarRouter from "./calendar";
 import parentsRouter from "./parents";
@@ -143,6 +144,7 @@ router.use(bulkActionsRouter);
 router.use(platformViewRouter);
 router.use(assistLiveRouter);
 router.use(ownerPowersRouter);
+router.use(paymentDisputesRouter);
 router.use(platformAnalyticsRouter);
 
 export default router;

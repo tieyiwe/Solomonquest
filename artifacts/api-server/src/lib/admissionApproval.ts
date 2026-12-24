@@ -904,7 +904,9 @@ export async function applyApplicationFeeRefund(
   if (!school?.stripe_connect_account_id || school.stripe_connect_account_id !== account) return true;
   const list = await getStripe().refunds.list({ payment_intent: pi, limit: 100 }, { stripeAccount: account });
   const fee = Math.max(0, Number(data.fee_amount_cents) || 0);
-  const total = Math.min(fee, (list.data ?? []).filter((r) => r.status === "succeeded").reduce((n, r) => n + r.amount, 0));
+  // Refunded by the school, or taken back by the payer's bank in a dispute.
+  const { disputedCents } = await import("./stripeDisputes");
+  const total = Math.min(fee, (list.data ?? []).filter((r) => r.status === "succeeded").reduce((n, r) => n + r.amount, 0) + (await disputedCents(pi)));
   if (total !== Number(data.fee_refunded_cents ?? 0)) {
     const { error: saveError } = await supabaseAdmin.from("student_applications").update({ fee_refunded_cents: total }).eq("id", data.id as string);
     if (saveError) throw new Error(saveError.message);

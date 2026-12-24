@@ -187,7 +187,8 @@ export async function applyDonationRefund(account: string | null | undefined, re
   if (!school?.stripe_connect_account_id || school.stripe_connect_account_id !== account) return true;
   // The total from Stripe itself: partial refunds, retries and a refund that later fails all end up right.
   const list = await getStripe().refunds.list({ payment_intent: pi, limit: 100 }, { stripeAccount: account });
-  const total = Math.min(d.amount_cents, (list.data ?? []).filter((r) => r.status === "succeeded").reduce((n, r) => n + r.amount, 0));
+  const { disputedCents } = await import("./stripeDisputes");
+  const total = Math.min(d.amount_cents, (list.data ?? []).filter((r) => r.status === "succeeded").reduce((n, r) => n + r.amount, 0) + (await disputedCents(pi)));
   await supabaseAdmin
     .from("donations")
     .update({ refunded_cents: total, status: total >= d.amount_cents ? "refunded" : "received", updated_at: new Date().toISOString() })

@@ -615,6 +615,8 @@ export async function creditAdmissionPayment(app: Record<string, unknown>): Prom
       const account = await schoolAccount(p.school_id);
       const list = await getStripe().refunds.list({ payment_intent: p.stripe_payment_intent_id as string, limit: 100 }, { stripeAccount: account as string });
       for (const r of list.data ?? []) await applyStripeRefund(account, r as unknown as RefundLike);
+      const { carryDisputesToLedger } = await import("./stripeDisputes");
+      await carryDisputesToLedger(entry);
     }
   } catch (err) {
     logger.error({ err: String((err as Error)?.message ?? err), applicationId: app.id }, "[admission-payments] the deposit could not be moved to the tuition account");
@@ -705,7 +707,9 @@ async function sendCardRefund(p: AdmissionPaymentRow): Promise<AdmissionPaymentR
     const list = await getStripe().refunds.list({ payment_intent: p.stripe_payment_intent_id as string, limit: 100 }, { stripeAccount: account });
     // Already given back or on its way (made in Stripe, or by a try that lost its answer).
     const sent = (list.data ?? []).filter((r) => r.status !== "failed" && r.status !== "canceled").reduce((n, r) => n + r.amount, 0);
-    const amount = p.refund_cents - sent;
+    // What the bank already took back in a dispute has left the school too.
+    const { disputedCents } = await import("./stripeDisputes");
+    const amount = p.refund_cents - sent - (await disputedCents(p.stripe_payment_intent_id as string));
     if (amount > 0) {
       await getStripe().refunds.create(
         { payment_intent: p.stripe_payment_intent_id as string, amount, reason: "requested_by_customer", metadata: { type: "admission_payment", admissionPaymentId: p.id } },
@@ -728,7 +732,9 @@ async function syncCardRefund(p: AdmissionPaymentRow, account: string): Promise<
   const list = await getStripe().refunds.list({ payment_intent: p.stripe_payment_intent_id as string, limit: 100 }, { stripeAccount: account });
   const all = list.data ?? [];
   const total = totalOf(p);
-  const done = Math.min(total, all.filter((r) => r.status === "succeeded").reduce((n, r) => n + r.amount, 0));
+  // Given back by the school, or taken back by the payer's bank in a dispute.
+  const { disputedCents } = await import("./stripeDisputes");
+  const done = Math.min(total, all.filter((r) => r.status === "succeeded").reduce((n, r) => n + r.amount, 0) + (await disputedCents(p.stripe_payment_intent_id as string)));
   const pending = all.some((r) => r.status === "pending" || r.status === "requires_action");
   let status: AdmissionPaymentRow["status"] = p.status;
   if (done >= total) status = "refunded";
@@ -762,6 +768,21 @@ export async function applyAdmissionPaymentRefund(account: string | null | undef
   if (p.applied_at || (await schoolAccount(p.school_id)) !== account) return true;
   await syncCardRefund(p, account);
   return true;
+}
+
+/** A deposit's dispute was opened, lost or won (lib/stripeDisputes.ts): the row follows. */
+export async function onDepositDispute(account: string, paymentIntentId: string, taken: boolean): Promise<void> {
+  const { data, error } = await supabaseAdmin.from("admission_payments").select("*").eq("stripe_payment_intent_id", paymentIntentId).maybeSingle();
+  if (error) throw new Error(error.message);
+  let p = data as AdmissionPaymentRow | null;
+  if (!p || p.applied_at) return;
+  // The school let them go ahead without it during the dispute, and then won:
+  // the money is there after all, so it counts as the payment it is.
+  if (p.status === "waived" && !taken) p = (await move(p.id, ["waived"], { status: "paid", waived_at: null, waived_by: null, waiver_reason: null }, { unapplied: true })) ?? p;
+  const after = await syncCardRefund(p, account);
+  if (after.status !== "paid" || !after.application_id) return;
+  const { data: app } = await supabaseAdmin.from("student_applications").select("*").eq("id", after.application_id).maybeSingle();
+  if (app?.status === "approved") await creditAdmissionPayment(app as Record<string, unknown>);
 }
 
 /** A deposit whose application is gone (the account was deleted): all of it is owed back. */

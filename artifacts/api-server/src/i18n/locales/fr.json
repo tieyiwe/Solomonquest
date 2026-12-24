@@ -892,6 +892,24 @@
       "body": "Payez {{amount}} pour finaliser votre inscription.",
       "title_apply": "Votre candidature à {{school}} attend un paiement",
       "body_apply": "Payez {{amount}} pour que l'école puisse se prononcer."
+    },
+    "payment_dispute_opened": {
+      "title": "Paiement contesté : {{amount}}",
+      "body": "{{name}} a contesté auprès de sa banque un paiement par carte de {{amount}}. Motif : {{reason}}. Stripe a repris l'argent, il est donc retiré de vos comptes pour l'instant. Vous pouvez répondre dans Stripe. Dans Comptabilité, sous Litiges, vous pouvez aussi suspendre l'élève jusqu'à ce que ce soit réglé.",
+      "body_by": "{{name}} a contesté auprès de sa banque un paiement par carte de {{amount}}. Motif : {{reason}}. Stripe a repris l'argent, il est donc retiré de vos comptes pour l'instant. Répondez dans Stripe avant le {{date}}, sinon l'école le perd. Dans Comptabilité, sous Litiges, vous pouvez aussi suspendre l'élève jusqu'à ce que ce soit réglé."
+    },
+    "payment_dispute_question": {
+      "title": "La banque pose une question sur un paiement : {{amount}}",
+      "body": "La banque de {{name}} pose une question sur un paiement par carte de {{amount}}. Motif : {{reason}}. Aucun argent n'a été repris, mais cela peut devenir un litige.",
+      "body_by": "La banque de {{name}} pose une question sur un paiement par carte de {{amount}}. Motif : {{reason}}. Aucun argent n'a été repris, mais cela peut devenir un litige. Répondez dans Stripe avant le {{date}}."
+    },
+    "payment_dispute_won": {
+      "title": "Litige gagné : {{amount}}",
+      "body": "L'école a gagné le litige sur le paiement de {{amount}} de {{name}}. L'argent est de retour dans vos comptes. Si vous avez suspendu cette personne pour cela, levez la suspension dans Comptabilité, sous Litiges."
+    },
+    "payment_dispute_lost": {
+      "title": "Litige perdu : {{amount}}",
+      "body": "La banque a tranché le litige sur le paiement de {{amount}} de {{name}} en faveur du titulaire de la carte. L'argent reste hors de vos comptes. S'il s'agissait de frais de scolarité, l'élève les doit de nouveau."
     }
   },
   "zelle": {
@@ -917,5 +935,25 @@
   },
   "errors": {
     "email_unverified": "Confirmez d'abord votre e-mail. Ouvrez le bandeau « Confirmez votre e-mail » (ou la page Confirmer l'e-mail) et saisissez le code à 6 chiffres que nous vous envoyons. Les coordonnées de versement et les transferts d'école l'attendent."
+  },
+  "disputes": {
+    "someone": "Un payeur",
+    "reason": {
+      "bank_cannot_process": "La banque n'a pas pu traiter le paiement",
+      "check_returned": "Le chèque a été retourné",
+      "credit_not_processed": "La personne dit qu'un remboursement promis n'est jamais arrivé",
+      "customer_initiated": "Le titulaire de la carte a demandé à sa banque de récupérer l'argent",
+      "debit_not_authorized": "Le titulaire de la carte dit ne pas avoir autorisé le paiement",
+      "duplicate": "La personne dit avoir été débitée deux fois",
+      "fraudulent": "Le titulaire de la carte dit que le paiement est une fraude (il ne l'a pas fait)",
+      "general": "Aucun motif précis n'a été donné",
+      "incorrect_account_details": "Les coordonnées du compte étaient fausses",
+      "insufficient_funds": "Il n'y avait pas assez d'argent sur le compte",
+      "noncompliant": "La banque dit que le paiement n'a pas respecté les règles du réseau de la carte",
+      "product_not_received": "La personne dit ne pas avoir reçu ce qu'elle a payé",
+      "product_unacceptable": "La personne dit que ce qu'elle a payé ne correspondait pas à la description",
+      "subscription_canceled": "La personne dit avoir déjà annulé",
+      "unrecognized": "Le titulaire de la carte ne reconnaît pas le paiement"
+    }
   }
 }

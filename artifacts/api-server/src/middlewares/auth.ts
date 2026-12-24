@@ -9,6 +9,7 @@ import { ASSIST_REFUSED, assistOnOwnAccount, recordAssistChange, resolveViewSess
 import { RECORDED_ROLES, watchSchoolChange } from "../lib/schoolChangeLog";
 import { runInAssist } from "../lib/assistContext";
 import { effectivePermissions, getGrantedPermissions, isMissingSupervisorTable, normalizePermissions } from "../lib/platformPermissions";
+import { isSuspendedIn } from "../lib/memberSuspensions";
 import { staleSchoolRefusal } from "../lib/activeSchoolGuard";
 
 export interface AuthenticatedRequest extends Request {
@@ -125,8 +126,13 @@ async function loadAuthProfile(userId: string, fresh = false, again = true): Pro
   // ambiguous and PostgREST rejects it (which locked everyone out).
   let school: { is_active: boolean; deleted_at?: string | null } | null = null;
   let schoolId = row?.school_id ?? null;
+  let suspendedHere = false;
   if (schoolId) {
-    const { data: s } = await supabaseAdmin.from("schools").select("is_active, deleted_at").eq("id", schoolId).maybeSingle();
+    const [{ data: s }, closedOut] = await Promise.all([
+      supabaseAdmin.from("schools").select("is_active, deleted_at").eq("id", schoolId).maybeSingle(),
+      isPlatformStaff(row?.role) ? false : isSuspendedIn(userId, schoolId),
+    ]);
+    suspendedHere = closedOut;
     school = (s as { is_active: boolean; deleted_at?: string | null } | null) ?? null;
     // Platform staff pass the suspended-school lock (to lift suspensions), so
     // a deleted (archived) or missing school must not stay "their" school:
@@ -140,7 +146,7 @@ async function loadAuthProfile(userId: string, fresh = false, again = true): Pro
   const schoolActive = schoolId
     ? ((Array.isArray(school) ? school[0]?.is_active : school?.is_active) ?? true)
     : null;
-  const read = setCachedProfile(userId, row?.role ?? null, schoolId, schoolActive, row?.is_suspended === true, mark);
+  const read = setCachedProfile(userId, row?.role ?? null, schoolId, schoolActive, row?.is_suspended === true, mark, suspendedHere);
   // Someone (maybe this person) switched, or was suspended or removed, while
   // this was being read: go on with what is true now.
   return again && mark !== profileReadMark() ? loadAuthProfile(userId, true, false) : read;
@@ -256,6 +262,13 @@ async function authenticate(
       return;
     }
 
+    // Suspended by this school (lib/memberSuspensions.ts): closed out of it,
+    // free to move to another school they belong to.
+    if (!allowSuspendedSchool && cached?.suspendedHere) {
+      res.status(403).json({ error: "Your access to this school has been suspended. Contact the school.", code: "member_suspended" });
+      return;
+    }
+
     // A tab still showing a school the account has since left (switched in
     // another tab or device): refused, never run in the new school.
     const stale = allowSuspendedSchool ? null : staleSchoolRefusal(req, cached?.schoolId ?? null);
@@ -313,7 +326,7 @@ export async function optionalAuth(
         req.userId = verified.id;
         const cached = await loadAuthProfile(verified.id, tab?.mode === "assist");
         // A suspended account or school is treated as anonymous here.
-        const locked = cached?.suspended || (!isPlatformStaff(cached?.role) && cached?.schoolActive === false);
+        const locked = cached?.suspended || cached?.suspendedHere || (!isPlatformStaff(cached?.role) && cached?.schoolActive === false);
         if (tab) {
           // A viewing (or School assist) tab: that school, or nobody at all.
           if (cached?.suspended || !(await applyViewSession(req, null, verified.id, cached, tab))) {
