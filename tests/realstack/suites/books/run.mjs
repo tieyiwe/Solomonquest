@@ -150,7 +150,9 @@ async function applies(extra = {}) {
 }
 const sponsors = (extra = {}, more = {}) => applies({ firstName: "Grace", lastName: "Giver", ...more, sponsorship: { student: { firstName: "Stella", lastName: "Star", email: `stella${who + 1}@x.test` }, phone: "+1 555 010 2030", relationship: "friend", percent: 80, responsible: true, ...extra } });
 const status = (id, s, extra = {}, by = "adminA") => call("PATCH", `/applications/${id}/status`, by, { status: s, ...extra });
-const pay = (a, what, body = {}) => call("POST", `/guest-applications/admission-payment/${what}`, null, { token: a.statusToken, ...body }, nextIp());
+/** The payer's own actions: a guest by the link they were sent, a person with an account signed in. */
+const pay = (a, what, body = {}) => a.by ? call("POST", `/applications/${a.id}/admission-payment/${what}`, a.by, body) : call("POST", `/guest-applications/admission-payment/${what}`, null, { token: a.statusToken, ...body }, nextIp());
+const feeCheckout = (a, confirm = false) => a.by ? call("POST", `/applications/${a.id}/fee-checkout${confirm ? "/confirm" : ""}`, a.by, {}) : call("POST", `/guest-applications/fee-checkout${confirm ? "/confirm" : ""}`, null, { token: a.statusToken }, nextIp());
 const row = (id) => JSON.parse(one(`select row_to_json(p) from admission_payments p where application_id='${id}'`) || "null");
 const appRow = (id) => JSON.parse(one(`select row_to_json(p) from student_applications p where id='${id}'`) || "null");
 const today = new Date().toISOString().slice(0, 10);
@@ -186,7 +188,18 @@ await check("two applications before either is approved: once registered, the ot
   const reg = JSON.parse(one(`select json_agg(json_build_object('a', amount_cents, 's', status)) from tuition_payments where student_id='${u("appl")}' and charge_kind='registration'`));
   expect(reg.length === 1 && reg[0].a === 20000, "one registration fee: " + JSON.stringify(reg));
   expect(n(`select coalesce(sum(amount_cents),0) from tuition_ledger_entries where student_id='${u("appl")}' and kind='payment'`) === 20000, "paid once");
+  // Both approved and waiting for the fee ("due after approval"): paying one enrols them in both.
+  ok(await setRules({ applicantWhen: "approval" }), "rules");
+  const c = ok(await call("POST", "/applications", "appl2", { schoolId: "sA", programId: "prog1" }), "apply", 201);
+  const d = ok(await call("POST", "/applications", "appl2", { schoolId: "sA", programId: "prog2" }), "apply", 201);
+  ok(await status(c.id, "approved"), "accept"); ok(await status(d.id, "approved"), "accept");
+  expect(row(c.id).status === "due" && row(d.id).status === "due" && appRow(d.id).status !== "approved", "both wait for the fee");
+  const got = await Promise.race([call("POST", `/applications/${c.id}/admission-payment/received`, "adminA", { method: "other" }), new Promise((r) => setTimeout(() => r({ status: "no answer in 15 s" }), 15000))]);
+  expect(got.status === 200, "received: " + show(got)); await settle(400);
+  expect(appRow(c.id).status === "approved" && appRow(d.id).status === "approved" && row(d.id).status === "waived", `after paying one: ${appRow(c.id).status} / ${appRow(d.id).status} (${row(d.id).status})`);
+  expect(n(`select count(*) from tuition_payments where student_id='${u("appl2")}' and charge_kind='registration'`) === 1 && n(`select count(*) from tuition_payments where student_id='${u("appl2")}' and charge_kind is distinct from 'registration'`) === 2, "one registration fee, two tuitions");
   // A guest's two applications with the same proven address: the same.
+  ok(await setRules({ applicantWhen: "application" }), "rules");
   const email = "twice@x.test";
   const mk = async (programId) => { const r = await call("POST", "/guest-applications", null, { verificationToken: await ticket(email), firstName: "Tess", lastName: "Twice", schoolId: "sA", programId, locale: "en" }, nextIp()); expect(r.status === 201, show(r)); return r.json; };
   const g1 = await mk("prog1"); const g2 = await mk("prog2");
@@ -330,12 +343,19 @@ for (const seed of SEEDS) await check(`random sequence ${seed}: Stripe, cash, de
       const feeToo = chance(0.7); const when = () => pick(["application", "application", "approval", "approval", "billed"]);
       sql(`update school_admission_settings set application_fee_enabled = ${chance(0.4)} where school_id='${u("sA")}'`);
       ok(await setRules({ applicantWhen: when(), sponsorWhen: when(), sponsorRegistration: feeToo, sponsorTuition: !feeToo || chance(0.6), registrationRefundable: chance(0.5) }), "rules");
+      // Now and then someone with an account (new to the school, or a student of it already) applies, perhaps a second time.
+      if (!sponsor && chance(0.35)) {
+        const by = pick(["appl", "appl2", "s1", "s2"]);
+        const r = await call("POST", "/applications", by, { schoolId: "sA", programId: pick(["prog1", "prog2"]) });
+        if (r.status !== 201) return `${by} applies: ${r.status} ${r.json?.code ?? r.json?.error}`;
+        apps.push({ ...r.json, by }); return `${by} ${r.json.id.slice(0, 4)} owes ${r.json.admissionPayment?.amountCents ?? 0} (${r.json.admissionPayment?.when ?? "-"}), fee ${r.json.requiresPayment}`;
+      }
       const a = sponsor ? await sponsors({ percent: pick([35, 50, 80, 100]) }, { programId: pick(["prog1", "prog2"]) }) : await applies({ programId: pick(["prog1", "prog2"]) });
       apps.push(a); return `${sponsor ? "sponsor" : "applicant"} ${a.id.slice(0, 4)} owes ${a.admissionPayment?.amountCents ?? 0} (${a.admissionPayment?.when ?? "-"}), fee ${a.requiresPayment}`;
     },
     async fee(a) {
-      const r = await call("POST", "/guest-applications/fee-checkout", null, { token: a.statusToken }, nextIp()); if (r.status !== 200) return `fee checkout ${r.status}`;
-      const sess = pays(lastSession()); if (chance(0.7)) await event("checkout.session.completed", sess); if (chance(0.5)) await call("POST", "/guest-applications/fee-checkout/confirm", null, { token: a.statusToken }, nextIp());
+      const r = await feeCheckout(a); if (r.status !== 200) return `fee checkout ${r.status}`;
+      const sess = pays(lastSession()); if (chance(0.7)) await event("checkout.session.completed", sess); if (chance(0.5)) await feeCheckout(a, true);
       if (appRow(a.id).fee_status !== "paid") await event("checkout.session.completed", sess);
       return "fee paid by card";
     },

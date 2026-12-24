@@ -361,6 +361,7 @@ router.delete("/users/:id", requireAuth, async (req: AuthenticatedRequest, res):
       .from("student_applications")
       .select("id", { count: "exact", head: true })
       .eq("applicant_id", id)
+      .eq("school_id", school)
       .eq("fee_status", "paid")
       .gt("fee_amount_cents", 0);
     const payments = (ledgerError ? 0 : ledgerCount ?? 0) + (feeError ? 0 : feeCount ?? 0);
