@@ -5,7 +5,7 @@ description: Deep sweep of the SolomonQuest platform for bugs, security holes, v
 
 # deepsweep
 
-**Run it:** "run deepsweep", or "run deepsweep <area>" to focus on one area. Any spelling counts ("do a deepsweep", "deep sweep", "di a deepsweep"), and so does `/deepsweep`. With no area, the sweep covers the whole platform. With an area, sweep that area deeply, plus everything that touches it.
+**Run it:** "run deepsweep", or "run deepsweep <area>" to focus on one area. Any spelling counts ("do a deepsweep", "deep sweep", "di a deepsweep"), and so does `/deepsweep`. With no area, it is a focused round or a full sweep of the whole platform, whichever is due (rule 5). With an area, sweep that area deeply, plus everything that touches it.
 
 **Goal:** find every bug, security hole, data leak and broken feature you can, fix each one with proof, and leave the platform safer and better tested than before. Trust nothing: not earlier reports, the tests, code comments, or summaries from helpers or from yourself. Each sweep goes deeper than the one before.
 
@@ -13,7 +13,18 @@ description: Deep sweep of the SolomonQuest platform for bugs, security holes, v
 
 **This checklist grows itself (rule 2).** Whenever a bug turns up that this file doesn't already cover, add a line for that kind of bug under "Lessons learned", in the same commit as the fix. That applies to bugs found during a sweep and to bugs found any other time: while chasing something unrelated, implementing a feature, or deploying. Write it as a general check, not just the one instance. Then run `node scripts/sweep-map.mjs sync`.
 
-**Every sweep improves the next one (rule 4).** A sweep has two products: a safer platform and a better deepsweep. It always spends part of its effort outside this checklist (section 2c), and it always ends by improving this file (section 8). A sweep that skips either is not finished.
+**Every sweep improves the next one (rule 4).** A sweep has two products: a safer platform and a better deepsweep. It always spends part of its effort outside this checklist (section 2c), and it always ends by improving this file (section 8). A full sweep that skips either is not finished.
+
+**Focused rounds, then a full sweep (rule 5, the owner's rhythm).** A full sweep is long, so it alternates with short rounds on what is new:
+
+1. **Find out what is due:** `node scripts/sweep-map.mjs next`. Tell the owner in one line which kind this is before starting.
+2. **Focused rounds (3 to 5 after each full sweep).** Each one tests and fixes only the concerned elements: what the last sweep or round found, its fixes, the lessons added since, every file changed since its last sweep, and their relatives (the same kind of bug elsewhere, and every feature that touches them).
+   - Within that scope nothing is lighter: every person in section 1, sections 2 to 6, and a failing-then-passing test for each fix. Run the suites those elements touch; the full set runs on GitHub before a release.
+   - Section 2c and the planted bugs of section 8 may wait for the full sweep. Lessons, `mark` and the report never do.
+3. **Then a full sweep** of the whole platform, with every section of this file and **every lesson, old and new**. It is due after 3 rounds once the latest round found no new kind of bug, and after 5 rounds in any case.
+4. **Record each one** with `run` (section 8), with `"kind":"focused"` or `"kind":"full"`. That is what `next` counts.
+
+A full sweep doesn't wait its turn when the owner asks for one ("full deepsweep"), before a school launches, or when a round finds a hole that let someone see or change another person's or school's data: propose it then. A sweep of a named area counts as a focused round. Each round and each full sweep still needs the owner's yes.
 
 ---
 
@@ -281,7 +292,7 @@ Do this before the report, in the same pull request as the fixes. Only the lead 
    - `node scripts/sweep-map.mjs mark <read|tested|attacked> "<evidence>" <paths>` for what was really swept. "Attacked" means tried as the wrong people, with a test to show for it. Never mark what wasn't done;
    - `angle <id> "<result>"` for each angle used, also when it found nothing;
    - `sync` and `automate` for the lessons;
-   - `run '{"date":"","report":"","findings":0,"newKinds":0,"outsideChecklist":0,"escaped":0,"planted":0,"plantedCaught":0}'` for the scores.
+   - `run '{"kind":"full","date":"","report":"","findings":0,"newKinds":0,"outsideChecklist":0,"escaped":0,"planted":0,"plantedCaught":0}'` for the scores.
 5. **Read the trend.** Fewer escaped bugs and more planted bugs caught mean the sweep is getting better. "No findings" alone doesn't: it can also mean the sweep looked in the same places again. If new kinds stay at zero for two sweeps, change the angles and the helpers' briefs.
 
 **What a sweep may not change about itself.** It may add and sharpen. It may not:

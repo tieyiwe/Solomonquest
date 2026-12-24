@@ -8,7 +8,8 @@
 //   node scripts/sweep-map.mjs mark <read|tested|attacked> "<evidence>" <path or folder/>...
 //   node scripts/sweep-map.mjs angle <id> "<result>"            an angle was used
 //   node scripts/sweep-map.mjs angle-new <id> "<what it is>"    a new way of looking
-//   node scripts/sweep-map.mjs run '<json>'                     the scores of a sweep
+//   node scripts/sweep-map.mjs run '<json>'                     the scores of a sweep ("kind": "focused" or "full")
+//   node scripts/sweep-map.mjs next                             which kind is due: a focused round or a full sweep
 //   node scripts/sweep-map.mjs sync                             record new lessons from SKILL.md
 //   node scripts/sweep-map.mjs automate "<lesson>" <check file>   the lesson is enforced by a check
 //   node scripts/sweep-map.mjs --check      CI: the ledger is sound and no lesson was lost
@@ -21,7 +22,9 @@ const ROOT = process.env.SWEEP_ROOT ?? path.resolve(path.dirname(fileURLToPath(i
 const LEDGER = path.join(ROOT, "docs/sweeps/ledger.json");
 const SKILL = path.join(ROOT, ".claude/skills/deepsweep/SKILL.md");
 const DEPTHS = ["read", "tested", "attacked"];
-const RUN_FIELDS = ["date", "report", "findings", "newKinds", "outsideChecklist", "escaped", "planted", "plantedCaught"];
+const KINDS = ["focused", "full"];
+const MIN_FOCUSED = 3, MAX_FOCUSED = 5;
+const RUN_FIELDS = ["kind", "date", "report", "findings", "newKinds", "outsideChecklist", "escaped", "planted", "plantedCaught"];
 const SKIP = new Set(["node_modules", "dist", ".git", ".claude", "out", "logs"]);
 const CODE = /\.(tsx?|mjs|cjs|js|sh|sql|ya?ml|css|html)$/;
 const FOLDERS = ["artifacts", "lib", "scripts", "tests", ".github"];
@@ -55,6 +58,15 @@ function lessonsInSkill() {
   const i = s.search(/^## Lessons learned/m);
   if (i < 0) die("SKILL.md has no \"Lessons learned\" section");
   return [...s.slice(i).matchAll(/^- \*\*(.+?)\*\*/gm)].map((m) => m[1].replace(/:$/, "").trim());
+}
+
+/** Focused rounds since the last full sweep decide what comes next (SKILL.md, rule 5). */
+function due() {
+  const rounds = ledger.runs.slice(ledger.runs.findLastIndex((r) => r.kind === "full") + 1);
+  const n = rounds.length, fresh = n ? rounds[n - 1].newKinds : 0;
+  if (n >= MAX_FOCUSED) return `full sweep (${n} focused rounds done, ${MAX_FOCUSED} is the most)`;
+  if (n >= MIN_FOCUSED && !fresh) return `full sweep (${n} focused rounds done, the latest found no new kind of bug)`;
+  return `focused round ${n + 1} (${n} done since the last full sweep; a full sweep follows after ${MIN_FOCUSED} to ${MAX_FOCUSED})`;
 }
 
 let ledger;
@@ -100,10 +112,13 @@ if (cmd === "mark") {
   try { r = JSON.parse(args[0]); } catch { die("run: needs JSON"); }
   const missing = RUN_FIELDS.filter((k) => r?.[k] === undefined);
   if (missing.length) die(`run: missing ${missing.join(", ")}`);
+  if (!KINDS.includes(r.kind)) die('run: "kind" must be focused or full');
   if (r.plantedCaught > r.planted) die("run: more planted bugs caught than planted");
   ledger.runs.push(r);
   save();
   console.log("run saved");
+} else if (cmd === "next") {
+  console.log(`Next: ${due()}`);
 } else if (cmd === "sync") {
   let n = 0;
   for (const l of lessonsInSkill()) if (!(l in ledger.lessons)) { ledger.lessons[l] = null; n++; }
@@ -127,6 +142,7 @@ if (cmd === "mark") {
   for (const [f, a] of Object.entries(ledger.areas)) if (!DEPTHS.includes(a.how) || !a.hash || !/^\d{4}-\d\d-\d\d$/.test(a.date ?? "") || !a.evidence) bad.push(`area ${f}: needs date, how, hash and evidence`);
   for (const [id, a] of Object.entries(ledger.angles)) if (!a.what) bad.push(`angle ${id}: says nothing`);
   for (const r of ledger.runs) for (const k of RUN_FIELDS) if (r[k] === undefined) bad.push(`run ${r.date}: missing ${k}`);
+  for (const r of ledger.runs) if (!KINDS.includes(r.kind)) bad.push(`run ${r.date}: kind must be focused or full`);
   if (bad.length) { bad.forEach((b) => console.error(`  ${b}`)); die(`${bad.length} problem(s)`); }
   console.log(`sweep-map: ok (${known.length} lessons, ${Object.values(ledger.lessons).filter(Boolean).length} enforced by a check)`);
 } else if (cmd === "" || cmd === "--all") {
@@ -154,8 +170,9 @@ if (cmd === "mark") {
   for (const [id, a] of angles) console.log(`  ${(a.last ?? "never").padEnd(11)} ${id}: ${a.what}`);
   const manual = Object.values(ledger.lessons).filter((x) => !x).length;
   console.log(`\nLessons: ${Object.keys(ledger.lessons).length}, of which ${manual} rely on someone remembering (no automatic check).`);
+  console.log(`\nNext: ${due()}`);
   if (ledger.runs.length) {
-    console.log("\nSweeps so far: date, findings, new kinds, found outside the checklist, escaped since the sweep before, planted bugs caught");
-    for (const r of ledger.runs) console.log(`  ${r.date}  ${r.findings}  ${r.newKinds}  ${r.outsideChecklist}  ${r.escaped}  ${r.plantedCaught}/${r.planted}`);
+    console.log("\nSweeps so far: kind, date, findings, new kinds, found outside the checklist, escaped since the sweep before, planted bugs caught");
+    for (const r of ledger.runs) console.log(`  ${r.kind.padEnd(7)}  ${r.date}  ${r.findings}  ${r.newKinds}  ${r.outsideChecklist}  ${r.escaped}  ${r.plantedCaught}/${r.planted}`);
   }
 } else die(`unknown command ${cmd}`);
