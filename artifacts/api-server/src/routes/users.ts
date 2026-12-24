@@ -309,6 +309,11 @@ router.delete("/users/:id", requireAuth, async (req: AuthenticatedRequest, res):
       await removeMembership(id, req.schoolId!);
     } catch (err) {
       req.log?.warn?.({ err: (err as Error).message }, "remove membership failed");
+      // They became this school's owner a moment ago (a transfer accepted meanwhile).
+      if (/owns_school/.test((err as Error).message ?? "")) {
+        res.status(409).json({ code: "owns_school", error: "This person owns a school. Transfer ownership first." });
+        return;
+      }
       res.status(500).json({ error: "Could not remove this user from your school. Nothing was changed." });
       return;
     }
@@ -344,7 +349,7 @@ router.delete("/users/:id", requireAuth, async (req: AuthenticatedRequest, res):
   // a student's ledger entries with them (and the dialog said shared records
   // stay): payments silently vanished from revenue and exports. Ask first;
   // the admin confirms with confirmPayments: true. Voided entries don't count.
-  if (String(target.role) === "student" && (req.body as { confirmPayments?: unknown } | undefined)?.confirmPayments !== true) {
+  if (String(roleHere) === "student" && (req.body as { confirmPayments?: unknown } | undefined)?.confirmPayments !== true) {
     const { count: payments, error: ledgerError } = await supabaseAdmin
       .from("tuition_ledger_entries")
       .select("id", { count: "exact", head: true })
@@ -352,6 +357,15 @@ router.delete("/users/:id", requireAuth, async (req: AuthenticatedRequest, res):
       .eq("school_id", target.school_id ?? "")
       .in("kind", ["payment", "refund"])
       .is("voided_at", null);
+    // A count that failed is never "no payments": that would delete the
+    // student's books without asking. Only a database without the ledger
+    // (tuition-ledger.sql not run) has nothing to ask about.
+    const noLedger = !!ledgerError && (ledgerError.code === "42P01" || ledgerError.code === "PGRST205");
+    if ((ledgerError && !noLedger) || (!ledgerError && typeof payments !== "number")) {
+      req.log?.warn?.({ err: ledgerError?.message }, "delete user: couldn't count payment records");
+      res.status(500).json({ error: "Could not check this student's payment records. Nothing was changed." });
+      return;
+    }
     if (!ledgerError && (payments ?? 0) > 0) {
       res.status(409).json({
         code: "has_payment_records",

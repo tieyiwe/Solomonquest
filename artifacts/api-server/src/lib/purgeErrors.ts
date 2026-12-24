@@ -36,7 +36,7 @@ export function describePurgeError(err: DbError, fn: "purge_user" | "purge_schoo
   if (isMissingPurgeFunction(err, fn)) {
     return { status: 503, code: "setup_missing", error: "Run purge-tools.sql in the Supabase SQL editor first." };
   }
-  if (/owns a school/i.test(msg)) {
+  if (/owns a school|owns_school/i.test(msg)) {
     return { status: 409, code: "owns_school", error: "This person owns a school. Transfer ownership first." };
   }
   if (/platform admins cannot be deleted/i.test(msg)) {

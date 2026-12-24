@@ -148,4 +148,21 @@ await check("a school can't delete for good an account another school holds reco
   expect(d.status === 200 && !d.json.removedFromSchoolOnly && gone("stuReq"), "plain delete: " + show(d));
 });
 
+await check("when a student's payment records can't be counted, they are not taken for none: nothing is deleted", async () => {
+  sql(`revoke select on public.tuition_ledger_entries from service_role`);
+  let r;
+  try { r = await call("DELETE", `/users/${u("stuSp")}`, "adminA", {}); } finally { sql(`grant select on public.tuition_ledger_entries to service_role`); }
+  expect(r.status >= 400 && !gone("stuSp") && n(`select count(*) from tuition_ledger_entries where id='${u("regLedger")}'`) === 1, "deleted without asking: " + show(r));
+  ctx.allow500?.();
+  const ask = await call("DELETE", `/users/${u("stuSp")}`, "adminA", {});
+  expect(ask.status === 409 && ask.json.code === "has_payment_records" && ask.json.count === 1, "asks first: " + show(ask));
+});
+
+await check("someone who became the school's owner a moment ago: a clean refusal, not a server error", async () => {
+  // The state a transfer accepted between the route's checks and the purge leaves behind.
+  sql(`alter table schools disable trigger user; update schools set owner_id='${u("stuReq")}' where id='${u("sA")}'; alter table schools enable trigger user`);
+  const r = await call("DELETE", `/users/${u("stuReq")}`, "adminA", {});
+  expect(r.status === 409 && r.json.code === "owns_school" && !gone("stuReq"), show(r));
+});
+
 process.exit(ctx.finish() ? 1 : 0);
