@@ -295,7 +295,8 @@
   "A fixed bar with a guessed height": null,
   "Guides that describe an older app": null,
   "Saved in one place, read from another": null,
-  "A log that only has what somebody chose to log": null
+  "A log that only has what somebody chose to log": null,
+  "A cache filled by a read that started before the change": null
  },
  "runs": []
 }

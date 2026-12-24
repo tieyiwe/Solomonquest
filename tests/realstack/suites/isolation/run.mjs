@@ -17,6 +17,7 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { tokenFor, translatePath, toDb } from "../../harness.mjs";
 import { HERE } from "./lib.mjs";
+import { gw } from "../../gateway.mjs";
 
 // ── 1. GET sweep ─────────────────────────────────────────────────────────────
 // By design, reviewed one by one below instead of in the sweep:
@@ -314,6 +315,57 @@ async function on2(method, p, who, body, headers = {}) {
   await new Promise((res) => setTimeout(res, 60));
   return { status: r.status, text, json };
 }
+
+/** `change()` goes through while the answer to `read()`'s query `match` is on its way back from the database. */
+async function during(match, read, change) {
+  let release;
+  const caught = new Promise((res, rej) => {
+    gw.holdRest = { match, until: new Promise((r) => { release = r; }), caught: res };
+    setTimeout(() => { gw.holdRest = null; rej(new Error("no such query: " + match)); }, 8000).unref();
+  });
+  const reading = read();
+  try { await caught; } finally { gw.holdRest = null; }
+  try { return await change(); } finally { release(); await reading; }
+}
+await check("the active school the server remembers: a request that was reading the profile while the person switched can't put the previous school back, on this instance or another", async () => {
+  await switchTo("own", "sA");
+  // The page's presence ping has read "Alpha" and its answer is still on the way when the switch to Beta goes through.
+  const switched = await during(/\/profiles\?select=role(,|%2C)school_id/,
+    () => call("PUT", "/users/me/online", "own", { page: "/dashboard/admin" }),
+    () => call("POST", "/me/active-school", "own", { schoolId: u("sB") }));
+  expect(switched.status === 200, "the switch: " + switched.status);
+  const mine = await call("GET", "/me/schools", "own");
+  const active = mine.json.schools.filter((x) => x.active).map((x) => x.name).join();
+  expect(active === "Beta", `switched to Beta, but "Your schools" says ${active} is the active one (tapping it does nothing)`);
+  // Another instance that served Beta a moment ago, asked after a switch made here.
+  expect((await on2("GET", "/courses", "own")).status === 200, "instance 2 serves Beta");
+  await switchTo("own", "sC");
+  const there = await on2("GET", "/me/schools", "own");
+  expect(there.json.schools.filter((x) => x.active).map((x) => x.name).join() === "Gamma", "instance 2's list still says " + JSON.stringify(there.json.schools.map((x) => [x.name, x.active])));
+});
+
+await check("switched off means off: a request reading the switches, the school's features or an assist session while one is turned off or ended can't bring the old answer back", async () => {
+  await switchTo("tB", "sB");
+  const flip = (enabled) => call("PUT", "/permissions", "adminB", { school_id: "sB", role: "teacher", feature: "forum", enabled });
+  ok(await flip(true), "on");
+  ok(await call("GET", "/forum/topics", "tB"), "the forum works");
+  ok(await flip(true), "forgotten");
+  ok(await during(/\/role_permissions\?select=role/, () => call("GET", "/forum/topics", "tB"), () => flip(false)), "off");
+  const f = await call("GET", "/forum/topics", "tB");
+  expect(f.status === 403 && f.json.code === "feature_off", `the school's switch is off, a teacher still gets ${f.status}`);
+  ok(await flip(true), "on again");
+  const flag = (on) => call("PATCH", "/super-admin/schools/sB/features", "root", { enabled_features: { forum: on } });
+  ok(await flag(true), "platform: on");
+  ok(await during(/\/schools\?select=enabled_features&/, () => call("GET", "/forum/topics", "tB"), () => flag(false)), "platform: off");
+  const p = await call("GET", "/forum/topics", "tB");
+  expect(p.status === 403, `the platform turned it off, a teacher still gets ${p.status}`);
+  ok(await flag(true), "platform: on again");
+  const a = ok(await call("POST", "/super-admin/schools/sB/assist", "root", {}), "assist");
+  const AS = { "X-Assist-Session": a.token };
+  ok(await during(/\/platform_view_sessions\?select=/, () => call("GET", "/courses", "root", undefined, AS), () => call("POST", "/super-admin/view/end", "root", {}, AS)), "exit");
+  const x = await call("GET", "/courses", "root", undefined, AS);
+  expect(x.status >= 400, `the session ended, its token still gets ${x.status}`);
+});
 
 await check("two instances: after a switch made through one, a write through the other lands in the new school, and the tab's own school is believed over a stale cache", async () => {
   // Instance 2 has just served the owner at Alpha (and cached it); the switch to Beta goes through instance 1.

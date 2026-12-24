@@ -236,6 +236,9 @@ async function proxyRest(req, res, path, url) {
   try {
     const r = await fetch(PGRST + path + url.search, { method: req.method, headers, body });
     const buf = Buffer.from(await r.arrayBuffer());
+    // Test hook: an answer already read from the database, kept back until the test lets it go.
+    const hold = gw.holdRest;
+    if (hold?.match.test(path + url.search)) { hold.caught(); await hold.until; }
     const out = {};
     r.headers.forEach((v, k) => { if (!["content-encoding", "transfer-encoding", "connection", "content-length"].includes(k)) out[k] = v; });
     res.writeHead(r.status, out); res.end(buf);

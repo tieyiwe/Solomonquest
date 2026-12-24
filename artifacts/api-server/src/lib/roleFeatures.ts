@@ -133,7 +133,11 @@ export function featuresOfRequest(method: string, path: string): RoleFeature[] {
 const TTL_MS = 15_000;
 const cache = new Map<string, { at: number; off: Set<string> }>();
 
+// A read under way during a change holds the old switches: never stored (lib/profileCache.ts).
+let invalidations = 0;
+
 export function invalidateRoleFeatures(schoolId: string): void {
+  invalidations++;
   cache.delete(schoolId);
 }
 
@@ -141,6 +145,7 @@ export function invalidateRoleFeatures(schoolId: string): void {
 async function switchedOff(schoolId: string): Promise<Set<string>> {
   const hit = cache.get(schoolId);
   if (hit && Date.now() - hit.at < TTL_MS) return hit.off;
+  const mark = invalidations;
   const { data, error } = await supabaseAdmin
     .from("role_permissions")
     .select("role, feature, is_enabled")
@@ -148,7 +153,7 @@ async function switchedOff(schoolId: string): Promise<Set<string>> {
     .eq("is_enabled", false);
   if (error) throw new Error(error.message);
   const off = new Set((data ?? []).filter((r) => r.feature).map((r) => `${r.role}:${r.feature}`));
-  cache.set(schoolId, { at: Date.now(), off });
+  if (mark === invalidations) cache.set(schoolId, { at: Date.now(), off });
   return off;
 }
 

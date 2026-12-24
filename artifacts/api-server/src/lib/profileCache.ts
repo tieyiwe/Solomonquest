@@ -7,7 +7,7 @@
  * still bounding staleness to a few seconds if it does change (and callers
  * that change it explicitly invalidate below, so that path is immediate).
  */
-interface CachedProfile {
+export interface CachedProfile {
   role: string | null;
   schoolId: string | null;
   // Whether this user's school is currently active (super-admin suspension
@@ -24,6 +24,20 @@ interface CachedProfile {
 const TTL_MS = 30_000;
 const cache = new Map<string, CachedProfile>();
 
+/**
+ * A profile read that was under way while the person switched schools (or was
+ * suspended, removed, given another role) holds the OLD answer: stored after
+ * the invalidation, it stood for another 30 seconds, and "Your schools"
+ * named the school just left as the active one. So a reader notes how many
+ * invalidations there have been before it asks the database, and stores
+ * nothing when there was another one meanwhile (anyone's: they are rare, and
+ * not storing only costs the next request a lookup). The other short caches
+ * (roleFeatures, featureFlags, viewSession) do the same.
+ */
+let invalidations = 0;
+/** Take one before reading the profile from the database. */
+export const profileReadMark = (): number => invalidations;
+
 export function getCachedProfile(userId: string): CachedProfile | null {
   const entry = cache.get(userId);
   if (!entry || entry.expiresAt < Date.now()) {
@@ -33,17 +47,22 @@ export function getCachedProfile(userId: string): CachedProfile | null {
   return entry;
 }
 
+/** Remembers what was read, unless something changed since `mark`. Returns the answer either way. */
 export function setCachedProfile(
   userId: string,
   role: string | null,
   schoolId: string | null,
-  schoolActive: boolean | null = null,
-  suspended = false
-): void {
-  cache.set(userId, { role, schoolId, schoolActive, suspended, expiresAt: Date.now() + TTL_MS });
+  schoolActive: boolean | null,
+  suspended: boolean,
+  mark: number,
+): CachedProfile {
+  const entry = { role, schoolId, schoolActive, suspended, expiresAt: Date.now() + TTL_MS };
+  if (mark === invalidations) cache.set(userId, entry);
+  return entry;
 }
 
 export function invalidateCachedProfile(userId: string): void {
+  invalidations++;
   cache.delete(userId);
 }
 
@@ -51,6 +70,7 @@ export function invalidateCachedProfile(userId: string): void {
  *  request — used when a school is suspended/reactivated so the lockout
  *  (or its lift) takes effect immediately instead of waiting out the TTL. */
 export function invalidateCachedProfilesForSchool(schoolId: string): void {
+  invalidations++;
   for (const [userId, entry] of cache.entries()) {
     if (entry.schoolId === schoolId) cache.delete(userId);
   }

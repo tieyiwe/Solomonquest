@@ -250,6 +250,8 @@ export function recordAssistChange(session: ViewSession, req: Request, status: n
 // CACHE_MS); expiry is checked against the cached expires_at every time.
 const CACHE_MS = 15_000;
 const cache = new Map<string, { at: number; row: SessionRow }>();
+// A read under way while a session ends still says "open": never stored (lib/profileCache.ts).
+let invalidations = 0;
 
 interface SessionRow {
   id: string;
@@ -282,12 +284,14 @@ function cacheSet(hash: string, row: SessionRow): void {
 
 /** Test hook and invalidation: forget every cached session. */
 export function clearViewSessionCache(): void {
+  invalidations++;
   cache.clear();
 }
 
 async function loadRow(hash: string, fresh = false): Promise<SessionRow | null> {
   const cached = fresh ? null : cacheGet(hash);
   if (cached) return cached;
+  const mark = invalidations;
   const { data, error } = await supabaseAdmin
     .from("platform_view_sessions")
     .select("*")
@@ -298,8 +302,8 @@ async function loadRow(hash: string, fresh = false): Promise<SessionRow | null> 
   const d = data as SessionRow;
   // Named fields only: the token's hash stays out of memory.
   const row: SessionRow = { id: d.id, user_id: d.user_id, school_id: d.school_id, created_at: d.created_at, expires_at: d.expires_at, ended_at: d.ended_at, mode: d.mode };
-  if (!row.ended_at) cacheSet(hash, row);
-  else cache.delete(hash);
+  if (row.ended_at) cache.delete(hash);
+  else if (mark === invalidations) cacheSet(hash, row);
   return row;
 }
 
@@ -313,6 +317,7 @@ async function endRow(row: SessionRow, reason: "exit" | "expired" | "revoked", a
       .eq("id", row.id)
       .is("ended_at", null)
       .select("id");
+    invalidations++;
     for (const [k, v] of cache) if (v.row.id === row.id) cache.delete(k);
     if (error || !data || data.length === 0) return false;
     const { data: school } = await supabaseAdmin.from("schools").select("name").eq("id", row.school_id).maybeSingle();

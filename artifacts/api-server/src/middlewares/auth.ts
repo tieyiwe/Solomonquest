@@ -2,7 +2,7 @@ import { logger } from "../lib/logger";
 import { roleFeatureRefusal } from "../lib/roleFeatures";
 import { type Request, type Response, type NextFunction } from "express";
 import { supabaseAdmin } from "../lib/supabase";
-import { getCachedProfile, invalidateCachedProfile, setCachedProfile } from "../lib/profileCache";
+import { getCachedProfile, invalidateCachedProfile, profileReadMark, setCachedProfile } from "../lib/profileCache";
 import { verifyAccessToken } from "../lib/verifyToken";
 import { recordUserActivity } from "../lib/userActivity";
 import { ASSIST_REFUSED, assistOnOwnAccount, recordAssistChange, resolveViewSession, tabSessionOf, VIEW_PERMISSION, type SessionMode, type ViewSession } from "../lib/viewSession";
@@ -96,9 +96,10 @@ async function applyViewSession(
  * trusted, letting a user of a suspended school back in for 30 seconds at a
  * time by first hitting a public route.
  */
-async function loadAuthProfile(userId: string, fresh = false): Promise<CachedProfile | null> {
+async function loadAuthProfile(userId: string, fresh = false, again = true): Promise<CachedProfile | null> {
   const cached = fresh ? null : getCachedProfile(userId);
   if (cached) return cached;
+  const mark = profileReadMark();
 
   let { data: profile, error } = await supabaseAdmin
     .from("profiles")
@@ -139,8 +140,10 @@ async function loadAuthProfile(userId: string, fresh = false): Promise<CachedPro
   const schoolActive = schoolId
     ? ((Array.isArray(school) ? school[0]?.is_active : school?.is_active) ?? true)
     : null;
-  setCachedProfile(userId, row?.role ?? null, schoolId, schoolActive, row?.is_suspended === true);
-  return getCachedProfile(userId);
+  const read = setCachedProfile(userId, row?.role ?? null, schoolId, schoolActive, row?.is_suspended === true, mark);
+  // Someone (maybe this person) switched, or was suspended or removed, while
+  // this was being read: go on with what is true now.
+  return again && mark !== profileReadMark() ? loadAuthProfile(userId, true, false) : read;
 }
 
 export function requireAuth(req: AuthenticatedRequest, res: Response, next: NextFunction): Promise<void> {
@@ -188,10 +191,14 @@ async function authenticate(
     // reads keep the cache.
     const tab = tabSessionOf(req);
     const isWrite = req.method !== "GET" && req.method !== "HEAD" && req.method !== "OPTIONS";
-    let fromCache = !isWrite && getCachedProfile(verified.id) !== null;
+    // So does "which schools am I in, and which one is active?"
+    // (requireAuthAnySchool): it carries no school of its own to check the
+    // memory against, and another instance may have made the switch.
+    const ask = isWrite || allowSuspendedSchool;
+    let fromCache = !ask && getCachedProfile(verified.id) !== null;
     let cached: CachedProfile | null;
     try {
-      cached = await loadAuthProfile(verified.id, isWrite);
+      cached = await loadAuthProfile(verified.id, ask);
       // The tab says it shows another school than the one cached here: it may
       // be right (the switch went through another instance). Ask the database
       // before refusing, or before answering with the previous school's data.

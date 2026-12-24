@@ -18,17 +18,22 @@ export type FeatureKey = "chat" | "video_calls" | "forum" | "ai_agent" | "custom
 const TTL_MS = 15_000;
 const cache = new Map<string, { features: Record<string, boolean>; expiresAt: number }>();
 
+// A read under way during a change holds the old flags: never stored (lib/profileCache.ts).
+let invalidations = 0;
+
 async function getEnabledFeatures(schoolId: string): Promise<Record<string, boolean>> {
   const cached = cache.get(schoolId);
   if (cached && cached.expiresAt > Date.now()) return cached.features;
+  const mark = invalidations;
 
   const { data } = await supabaseAdmin.from("schools").select("enabled_features").eq("id", schoolId).single();
   const features = (data?.enabled_features as Record<string, boolean>) ?? {};
-  cache.set(schoolId, { features, expiresAt: Date.now() + TTL_MS });
+  if (mark === invalidations) cache.set(schoolId, { features, expiresAt: Date.now() + TTL_MS });
   return features;
 }
 
 export function invalidateFeatureCache(schoolId: string): void {
+  invalidations++;
   cache.delete(schoolId);
 }
 

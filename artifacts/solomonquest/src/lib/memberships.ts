@@ -83,6 +83,9 @@ export function useMySchools() {
   return useQuery<MySchoolsResponse>({
     queryKey: [...MY_SCHOOLS_KEY, user?.id ?? "", user?.schoolId ?? ""],
     queryFn: () => apiJson<MySchoolsResponse>("/api/me/schools"),
+    // The active school is the one the profile names (the one on screen). A list
+    // a moment out of date marked the school just left, and tapping it did nothing.
+    select: (d) => (user?.schoolId ? { ...d, activeSchoolId: user.schoolId, schools: d.schools.map((s) => ({ ...s, active: s.schoolId === user.schoolId })) } : d),
     enabled: !!user && user.role !== "super_admin" && user.role !== "platform_supervisor",
     staleTime: 60_000,
     retry: false,
