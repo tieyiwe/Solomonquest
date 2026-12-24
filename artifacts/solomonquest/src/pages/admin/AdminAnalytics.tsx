@@ -106,10 +106,11 @@ interface TeacherActivity {
   rank: number;
 }
 interface DashboardStats {
-  totalStudents?: number;
-  totalTeachers?: number;
+  /** null: not shown to a helper before it was allowed. */
+  totalStudents?: number | null;
+  totalTeachers?: number | null;
   totalCourses?: number;
-  pendingApplications?: number;
+  pendingApplications?: number | null;
 }
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -128,7 +129,7 @@ function StatCard({
   loading,
 }: {
   title: string;
-  value: number | undefined;
+  value: number | null | undefined;
   icon: React.ElementType;
   color: string;
   loading: boolean;
@@ -142,7 +143,7 @@ function StatCard({
             {loading ? (
               <Skeleton className="h-9 w-20 mt-1" />
             ) : (
-              <p className="text-3xl font-bold tracking-tight mt-1 text-foreground">{value ?? 0}</p>
+              <p className="text-3xl font-bold tracking-tight mt-1 text-foreground">{value === null ? "—" : value ?? 0}</p>
             )}
           </div>
           <div className={`p-3 rounded-xl ${color} shrink-0`}>
@@ -780,7 +781,8 @@ function ActivityLog() {
                 header,
                 ...entries.map((e) => [
                   e.createdAt,
-                  e.performerName,
+                  // Made in a help session: the helper and the account, both.
+                  e.help ? t("helpSessions.log.who", { helper: e.help.helper, helped: e.help.account }) : e.performerName,
                   e.performerRole,
                   ACTION_LABELS[e.action] ?? e.action,
                   e.targetName ?? e.targetId ?? "",
@@ -823,6 +825,7 @@ function ActivityLog() {
                     {e.performerName}
                     <span className="ml-1.5 text-xs font-normal text-muted-foreground capitalize">{roleText(e.performerRole, "")}</span>
                   </p>
+                  {e.help && <p className="text-xs text-muted-foreground">{t("helpSessions.log.who", { helper: e.help.helper, helped: e.help.account })}</p>}
                   <p className="text-xs text-muted-foreground">
                     {ACTION_LABELS[e.action] ?? e.action}
                     {e.targetName && <span className="font-medium text-foreground/80"> · {e.targetName}</span>}

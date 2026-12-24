@@ -56,8 +56,9 @@ import { formatDate, formatNumber, formatRelative } from "@/i18n/format";
 // ─── Types (shapes from the API routes named on each query) ─────────────────
 
 interface DashboardStats {
-  totalStudents?: number;
-  totalTeachers?: number;
+  /** null: not shown to a helper before it was allowed. */
+  totalStudents?: number | null;
+  totalTeachers?: number | null;
   totalCourses?: number;
   pendingApplications?: number;
   activePrograms?: number;
@@ -107,6 +108,7 @@ interface AuditEntry {
   action: string;
   targetName: string | null;
   performerName: string;
+  help?: { helper: string; account: string } | null;
   createdAt: string;
 }
 
@@ -355,7 +357,7 @@ export default function AdminOverview() {
   const feed = useMemo(() => {
     const items: { id: string; at: string; text: string; who?: string }[] = [];
     for (const e of activity.data?.entries ?? []) {
-      items.push({ id: `a-${e.id}`, at: e.createdAt, who: e.performerName, text: activityText(e) });
+      items.push({ id: `a-${e.id}`, at: e.createdAt, who: e.help ? `${e.help.helper} → ${e.help.account}` : e.performerName, text: activityText(e) });
     }
     for (const a of ((apps.data ?? []) as unknown as AppRow[]).slice(0, 5)) {
       const at = a.createdAt || a.created_at;
@@ -696,7 +698,7 @@ export default function AdminOverview() {
               >
                 <dt className="text-xs font-medium text-muted-foreground">{n.label}</dt>
                 <dd className="sq-numeral mt-2 text-[2.4rem] text-foreground">
-                  {stats.isLoading ? <Skeleton className="h-9 w-16" /> : formatNumber(n.value ?? 0)}
+                  {stats.isLoading ? <Skeleton className="h-9 w-16" /> : n.value === null ? "—" : formatNumber(n.value ?? 0)}
                 </dd>
               </Link>
             ))}
