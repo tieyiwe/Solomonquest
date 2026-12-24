@@ -758,7 +758,7 @@ export default function AdminOverview() {
             </p>
             <h2 id="transcripts-heading" className="mt-2 text-[0.95rem] font-medium text-foreground">{t("admin.overview.transcriptsDesc")}</h2>
             <div className="mt-auto pt-5">
-              <Button variant="outline" onClick={() => setReleaseOpen(true)} className="gap-2 rounded-full">
+              <Button variant="outline" onClick={() => setReleaseOpen(true)} className="h-auto min-h-9 max-w-full gap-2 whitespace-normal rounded-full py-1.5 text-left">
                 <Send className="h-4 w-4" aria-hidden="true" />
                 {t("admin.overview.releaseTranscripts")}
               </Button>

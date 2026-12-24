@@ -8,13 +8,14 @@ import { exitViewOnlyQuietly } from "@/lib/viewOnly";
 import { backToMyself, getHelpState, ownCall, setHelpedSession } from "@/lib/helpSession";
 import { clearLinkedSchools } from "@/lib/schoolSwitch";
 import { removeAllDrafts } from "@/lib/deviceDrafts";
+import { clearChatDrafts } from "@/lib/chatDrafts";
 import { announceSchoolChanged, getExpectedSchool, setExpectedSchool } from "@/lib/activeSchool";
 import type { Profile } from "@workspace/api-client-react/src/generated/api.schemas";
 import { useLocation } from "wouter";
 import { queryClient } from "@/App";
 import { toast } from "sonner";
 import { apiJson } from "@/lib/apiClient";
-import { t } from "@/i18n";
+import { forgetLocaleChoice, t } from "@/i18n";
 
 interface AuthContextType {
   user: Profile | null;
@@ -132,7 +133,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         // so do the saved logins of their other accounts.
         if (event === "SIGNED_OUT" || !sessionKeptForRetry()) {
           removeAllDrafts();
+          clearChatDrafts();
           clearLinkedSchools();
+          // Only a real sign-out: a visitor who never signed in keeps the language they chose.
+          if (event === "SIGNED_OUT") forgetLocaleChoice();
         }
       }
     });

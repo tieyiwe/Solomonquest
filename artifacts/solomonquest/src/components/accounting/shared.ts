@@ -67,11 +67,23 @@ export function todayLocal(): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
-/** "12.50" → 1250; null when not a valid non-negative amount. */
+/**
+ * "12.50" → 1250; null when not a valid non-negative amount. A decimal comma
+ * is a decimal: the app itself shows "12,50 $US" in French, Portuguese and
+ * Spanish, and "12,50" used to be read as 1,250.00. Thousands separators are
+ * accepted only where they can't be mistaken ("1,250.50", "1.250,50",
+ * "1 250,50"); "1,250" stays one thousand two hundred and fifty, and anything
+ * else unclear ("1.250", "1,2,3") is refused rather than guessed.
+ */
 export function toCents(input: string): number | null {
-  const s = input.trim().replace(/,/g, "");
-  if (!/^\d+(\.\d{0,2})?$/.test(s)) return null;
-  return Math.round(parseFloat(s) * 100);
+  const s = input.trim().replace(/[\s\u00a0\u202f]/g, "");
+  let plain: string;
+  if (/^\d+(\.\d{0,2})?$/.test(s)) plain = s;
+  else if (/^\d{1,3}(,\d{3})+(\.\d{0,2})?$/.test(s)) plain = s.replace(/,/g, "");
+  else if (/^\d+,\d{1,2}$/.test(s)) plain = s.replace(",", ".");
+  else if (/^\d{1,3}(\.\d{3})+,\d{1,2}$/.test(s)) plain = s.replace(/\./g, "").replace(",", ".");
+  else return null;
+  return Math.round(parseFloat(plain) * 100);
 }
 
 const METHOD_VALUES = ["cash", "bank_transfer", "cheque", "mobile_money", "card_in_person", "other"] as const;

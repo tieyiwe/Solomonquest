@@ -161,7 +161,8 @@
     "communityTitle": "Nas palavras deles",
     "readyTitle": "Pronto para fazer parte da {{school}}?",
     "readyBody": "Candidate-se on-line em poucos passos. Você pode acompanhar o status da sua candidatura a qualquer momento.",
-    "opensNewTab": "{{name}} (abre em uma nova aba)"
+    "opensNewTab": "{{name}} (abre em uma nova aba)",
+    "nextClassDay": "Próxima aula: {{date}}"
   },
   "guest": {
     "title": "Seus dados",
@@ -223,7 +224,9 @@
     "howToPay": "Como pagar {{school}}",
     "quoteReference": "Informe esta referência junto com o pagamento: {{reference}}",
     "contactToPay": "Fale com {{school}} para pagar a taxa de inscrição.",
-    "privateLink": "O link desta página é pessoal: quem o tiver pode ver a situação da sua inscrição. Não o compartilhe."
+    "privateLink": "O link desta página é pessoal: quem o tiver pode ver a situação da sua inscrição. Não o compartilhe.",
+    "unreachableTitle": "Não foi possível carregar a sua candidatura",
+    "unreachableBody": "A página não pôde ser carregada agora. Verifique a sua ligação e tente novamente daqui a pouco. O seu link não mudou."
   },
   "standalone": {
     "eyebrow": "Faça um curso",

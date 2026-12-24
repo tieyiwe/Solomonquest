@@ -261,14 +261,14 @@ export default function AdminTuition() {
                       const cur = c.currency || "usd";
                       return (
                         <li key={c.id} className="p-4 space-y-2" data-testid="charge-card">
-                          <div className="flex items-start justify-between gap-2">
-                            <div className="min-w-0">
+                          <div className="flex flex-wrap items-start justify-between gap-2">
+                            <div className="min-w-[min(100%,8rem)] flex-1">
                               <p className="font-medium break-words">{c.studentName}</p>
                               <p className="text-xs text-muted-foreground break-words">{chargeName(c)}</p>
                             </div>
                             <Badge variant="secondary" className={`${STATUS_STYLE[s]} shrink-0`}>{t(`accounting.tuition.st.${s}`)}</Badge>
                           </div>
-                          <dl className="grid grid-cols-3 gap-2 text-xs">
+                          <dl className="grid grid-cols-[repeat(auto-fit,minmax(5.5rem,1fr))] gap-2 text-xs">
                             <div><dt className="text-muted-foreground">{t("accounting.tuition.billed")}</dt><dd className="tabular-nums">{money(c.billedCents ?? c.amountCents, cur)}</dd></div>
                             <div><dt className="text-muted-foreground">{t("accounting.tuition.paid")}</dt><dd className="tabular-nums">{money(c.paidCents ?? 0, cur)}</dd></div>
                             <div><dt className="text-muted-foreground">{t("accounting.tuition.remaining")}</dt><dd className="tabular-nums font-medium">{money(c.remainingCents ?? 0, cur)}</dd></div>

@@ -150,7 +150,7 @@ export function SponsorStep({
           <h3 className="flex items-center gap-2 font-semibold text-foreground"><HeartHandshake className="h-5 w-5 text-primary" aria-hidden="true" />{t("giving.sponsor.pledgeTitle")}</h3>
           <div className="space-y-1.5">
             <Label htmlFor="sp-percent">{t("giving.sponsor.percent")} *</Label>
-            <Select value={String(percent)} onValueChange={(v) => set({ percent: Number(v) })}>
+            <Select value={String(percent)} onValueChange={(v) => set(Number(v) === percent ? { percent: Number(v) } : { percent: Number(v), responsible: false })}>
               <SelectTrigger id="sp-percent" className="bg-background sm:max-w-sm"><SelectValue /></SelectTrigger>
               <SelectContent>
                 {percentOptions(minPercent).map((p) => (

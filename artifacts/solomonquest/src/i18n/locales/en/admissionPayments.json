@@ -145,7 +145,8 @@
     "done": {
       "sent": "Marked as sent.",
       "retry": "The card refund was started."
-    }
+    },
+    "loadFailed": "We couldn't check whether any payments have to be sent back. Try again before you go on."
   },
   "settings": {
     "title": "Payments to complete an admission",

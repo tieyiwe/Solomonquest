@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { dropReturnParam } from "@/lib/returnParam";
 import { paymentCodeMessage } from "@/lib/paymentErrors";
 import { Link, useParams, useSearch } from "wouter";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -52,6 +53,8 @@ export default function ApplicationStatus() {
     isLoading,
     isError,
     error,
+    isFetching,
+    refetch,
   } = useQuery<ApplicationSummary>({
     queryKey: ["application-summary", id],
     queryFn: () => api<ApplicationSummary>(`/applications/${id}/summary`),
@@ -97,6 +100,7 @@ export default function ApplicationStatus() {
     handledReturn.current = true;
     if (checkout === "cancelled") {
       toast.info(t("schoolSite.status.cancelledToast"));
+      dropReturnParam("checkout");
       return;
     }
     if (checkout !== "success") return;
@@ -112,7 +116,7 @@ export default function ApplicationStatus() {
         await queryClient.invalidateQueries({ queryKey: ["application-summary", id] });
         if (r.feeStatus === "paid" || tries >= 5) {
           setConfirming(false);
-          if (r.feeStatus === "paid") toast.success(t("schoolSite.status.paidToast"));
+          if (r.feeStatus === "paid") { toast.success(t("schoolSite.status.paidToast")); dropReturnParam("checkout"); }
           return;
         }
       } catch {
@@ -148,6 +152,21 @@ export default function ApplicationStatus() {
         <div className="container mx-auto px-4 py-12 max-w-2xl space-y-4">
           <Skeleton className="h-10 w-2/3" />
           <Skeleton className="h-40 w-full rounded-xl" />
+        </div>
+      </PublicLayout>
+    );
+  }
+
+  // No answer, or a busy or failing server: the application is still there.
+  const errStatus = error instanceof ApiError ? error.status : null;
+  if (isError && !app && (errStatus === null || errStatus === 429 || errStatus >= 500)) {
+    return (
+      <PublicLayout>
+        <div className="container mx-auto px-4 py-24 text-center max-w-md" data-testid="status-unreachable">
+          <AlertCircle className="h-10 w-10 text-muted-foreground mx-auto mb-3" />
+          <h1 className="text-xl font-bold mb-2">{t("schoolSite.guestStatus.unreachableTitle")}</h1>
+          <p className="text-muted-foreground mb-6" role="alert">{t("schoolSite.guestStatus.unreachableBody")}</p>
+          <Button variant="outline" disabled={isFetching} onClick={() => void refetch()}>{t("common.retry")}</Button>
         </div>
       </PublicLayout>
     );
@@ -298,9 +317,9 @@ export default function ApplicationStatus() {
             </CardHeader>
             <CardContent className="pt-0 space-y-2">
               {app.programName && (
-                <div className="flex items-start justify-between gap-3">
-                  <p className="font-medium">{app.programName}</p>
-                  <div className="text-right">
+                <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
+                  <p className="min-w-0 font-medium [overflow-wrap:anywhere]">{app.programName}</p>
+                  <div className="ml-auto min-w-0 text-right">
                     <p className="font-semibold">{t("schoolSite.apply.tuitionLine", { price: priceText(app.price) })}</p>
                     {installmentText(app.price) && (
                       <p className="text-xs text-muted-foreground">{installmentText(app.price)}</p>

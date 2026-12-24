@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { dropReturnParam } from "@/lib/returnParam";
 import { paymentCodeMessage } from "@/lib/paymentErrors";
 import { Link, useSearch } from "wouter";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -68,10 +69,19 @@ export default function GuestApplicationStatus() {
   const [confirming, setConfirming] = useState(false);
   const handledReturn = useRef(false);
 
-  const { data: app, isLoading, isError } = useQuery<GuestStatus>({
+  // Only the server saying "no such link" makes it invalid; no answer, a busy or a failing server doesn't.
+  const [unreachable, setUnreachable] = useState(false);
+  const { data: app, isLoading, isError, isFetching, refetch } = useQuery<GuestStatus>({
     queryKey: ["guest-application-status", token],
     queryFn: async () => {
-      const r = await postToken<GuestStatus>("/guest-applications/status", token!);
+      let r;
+      try {
+        r = await postToken<GuestStatus>("/guest-applications/status", token!);
+      } catch (err) {
+        setUnreachable(true);
+        throw err;
+      }
+      setUnreachable(!r.ok && (r.status === 429 || r.status >= 500));
       if (!r.ok) throw new Error(r.body.error || String(r.status));
       return r.body;
     },
@@ -105,6 +115,7 @@ export default function GuestApplicationStatus() {
     handledReturn.current = true;
     if (checkout === "cancelled") {
       toast.info(t("schoolSite.status.cancelledToast"));
+      dropReturnParam("checkout");
       return;
     }
     if (checkout !== "success") return;
@@ -118,7 +129,7 @@ export default function GuestApplicationStatus() {
         await queryClient.invalidateQueries({ queryKey: ["guest-application-status", token] });
         if (r.body.feeStatus === "paid" || tries >= 5) {
           setConfirming(false);
-          if (r.body.feeStatus === "paid") toast.success(t("schoolSite.status.paidToast"));
+          if (r.body.feeStatus === "paid") { toast.success(t("schoolSite.status.paidToast")); dropReturnParam("checkout"); }
           return;
         }
       } catch {
@@ -155,6 +166,22 @@ export default function GuestApplicationStatus() {
         <div className="container mx-auto px-4 py-12 max-w-2xl space-y-4" role="status" aria-label={t("schoolSite.loading")}>
           <Skeleton className="h-10 w-2/3" />
           <Skeleton className="h-40 w-full rounded-xl" />
+        </div>
+      </PublicLayout>
+    );
+  }
+
+  if (token && unreachable && !app) {
+    return (
+      <PublicLayout>
+        <div className="container mx-auto px-4 py-24 text-center max-w-md" data-testid="guest-status-unreachable">
+          <AlertCircle className="h-10 w-10 text-muted-foreground mx-auto mb-3" aria-hidden="true" />
+          <h1 className="text-xl font-bold mb-2">{t("schoolSite.guestStatus.unreachableTitle")}</h1>
+          <p className="text-muted-foreground mb-6" role="alert">{t("schoolSite.guestStatus.unreachableBody")}</p>
+          <Button variant="outline" disabled={isFetching} onClick={() => void refetch()}>
+            {isFetching && <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />}
+            {t("common.retry")}
+          </Button>
         </div>
       </PublicLayout>
     );
@@ -350,9 +377,9 @@ export default function GuestApplicationStatus() {
             </CardHeader>
             <CardContent className="pt-0 space-y-2">
               {app.programName && (
-                <div className="flex items-start justify-between gap-3">
-                  <p className="font-medium break-words">{app.programName}</p>
-                  <div className="text-right">
+                <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
+                  <p className="min-w-0 font-medium [overflow-wrap:anywhere]">{app.programName}</p>
+                  <div className="ml-auto min-w-0 text-right">
                     <p className="font-semibold">{t("schoolSite.apply.tuitionLine", { price: priceText(app.price) })}</p>
                     {installmentText(app.price) && <p className="text-xs text-muted-foreground">{installmentText(app.price)}</p>}
                   </div>

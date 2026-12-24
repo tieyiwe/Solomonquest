@@ -161,7 +161,8 @@
     "communityTitle": "Kwa maneno yao",
     "readyTitle": "Uko tayari kujiunga na {{school}}?",
     "readyBody": "Tuma ombi mtandaoni kwa hatua chache. Unaweza kuangalia hali ya ombi lako wakati wowote.",
-    "opensNewTab": "{{name}} (inafunguka kwenye kichupo kipya)"
+    "opensNewTab": "{{name}} (inafunguka kwenye kichupo kipya)",
+    "nextClassDay": "Darasa lijalo: {{date}}"
   },
   "guest": {
     "title": "Taarifa zako",
@@ -223,7 +224,9 @@
     "howToPay": "Jinsi ya kulipa {{school}}",
     "quoteReference": "Taja kumbukumbu hii unapolipa: {{reference}}",
     "contactToPay": "Wasiliana na {{school}} ili ulipe ada ya maombi.",
-    "privateLink": "Kiungo cha ukurasa huu ni cha faragha: yeyote aliye nacho anaweza kuona hali ya ombi lako. Usikishiriki."
+    "privateLink": "Kiungo cha ukurasa huu ni cha faragha: yeyote aliye nacho anaweza kuona hali ya ombi lako. Usikishiriki.",
+    "unreachableTitle": "Hatukuweza kupakia ombi lako",
+    "unreachableBody": "Ukurasa haukuweza kufunguliwa sasa hivi. Angalia mtandao wako kisha ujaribu tena baada ya muda mfupi. Kiungo chako hakijabadilika."
   },
   "standalone": {
     "eyebrow": "Jiunge na kozi",

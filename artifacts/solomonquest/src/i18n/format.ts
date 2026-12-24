@@ -10,7 +10,11 @@ type DateIn = Date | string | number | null | undefined;
 
 function toDate(d: DateIn): Date | null {
   if (d === null || d === undefined || d === "") return null;
-  const date = d instanceof Date ? d : new Date(d);
+  // A plain calendar day ("2027-01-15": a term's start, an installment's due
+  // date) is that day wherever the reader is. `new Date("2027-01-15")` is UTC
+  // midnight, which is still the 14th in the Americas.
+  const plain = typeof d === "string" ? /^(\d{4})-(\d{2})-(\d{2})$/.exec(d) : null;
+  const date = plain ? new Date(Number(plain[1]), Number(plain[2]) - 1, Number(plain[3])) : d instanceof Date ? d : new Date(d);
   return Number.isNaN(date.getTime()) ? null : date;
 }
 

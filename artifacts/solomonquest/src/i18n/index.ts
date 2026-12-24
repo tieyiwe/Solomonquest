@@ -113,6 +113,15 @@ export async function setLocale(locale: Locale, opts: { remember?: boolean } = {
   window.dispatchEvent(new CustomEvent("localechange", { detail: locale }));
 }
 
+/**
+ * At sign-out: the language stays on screen, but the choice no longer belongs
+ * to this browser. On a shared computer it used to beat the next person's own
+ * account language for good (LocaleFromProfile skips an explicit choice).
+ */
+export function forgetLocaleChoice(): void {
+  try { localStorage.removeItem(STORAGE_KEY); } catch { /* private mode */ }
+}
+
 /** True when the person picked a language explicitly in this browser. */
 export function hasExplicitLocale(): boolean {
   return isLocale(safeGet(STORAGE_KEY));

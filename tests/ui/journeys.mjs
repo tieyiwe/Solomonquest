@@ -39,8 +39,8 @@ export async function journeys(env) {
     expect(r.status === 200, `${who} works in ${school}: ${r.status}`);
   };
   /** A signed-in page; `failed` collects the API calls that answered 4xx/5xx. */
-  const open = async (who, p, { dev = "iPhone 13", lang = "en", dismissInstall = true } = {}) => {
-    const c = await newContext(dev, { lang, dismissInstall });
+  const open = async (who, p, { dev = "iPhone 13", lang = "en", dismissInstall = true, tz = undefined } = {}) => {
+    const c = await newContext(dev, { lang, dismissInstall, tz });
     if (who) await signInScript(c, who);
     const page = await newPage(c);
     const failed = [];
@@ -2686,5 +2686,363 @@ export async function journeys(env) {
       await auditPage(plain.page, plain.c, "giving settings, locked", { phone: true });
       await plain.c.close();
     } finally { stripe.refuseRefunds = false; stripeOff(); }
+  });
+
+  // ── Deep sweep of 2026-12-24: what people see ───────────────────────────────
+  await jcheck("sweep: a calendar day is the same day in Los Angeles: a term's dates, an installment's due date on the student's page, the next class on the school page", async () => {
+    await activate("own", "sA");
+    sql(`update terms set start_date = '2027-01-15', end_date = '2027-06-15' where school_id = '${u("sA")}';
+         update courses set is_live = true, class_date = '2027-03-15' where school_id = '${u("sA")}';
+         insert into tuition_installments (payment_id, installment_number, amount_cents, due_date, status) values ('${u("tp_sA")}', 1, 5000, '2027-04-15', 'pending');`);
+    const seen = async (who, p) => {
+      const { c, page } = await open(who, p, { dev: "Desktop", tz: "America/Los_Angeles" });
+      await settle(page, 1500);
+      const text = await bodyText(page);
+      await c.close();
+      return text;
+    };
+    const terms = await seen("own", "/dashboard/admin/terms");
+    expect(/Jan 15, 2027/.test(terms) && /Jun 15, 2027/.test(terms) && !/Jan 14|Jun 14/.test(terms), `the term saved as 15 Jan to 15 Jun reads: ${terms.match(/[^\n]*QX_A_term[^\n]*/)?.[0]}`);
+    const mine = await seen("sA1", "/dashboard/student/tuition");
+    expect(/Apr 15, 2027/.test(mine) && !/Apr 14/.test(mine), `the installment due on 15 April reads: ${mine.match(/[^\n]*Apr 1\d[^\n]*/g)?.join(" | ")}`);
+    const site = await seen(null, "/alpha");
+    const next = site.match(/Next class[^\n]*/)?.[0] ?? "";
+    expect(/Mar 15/.test(next) && !/\d:\d\d/.test(next), `the class on 15 March (a day, no time) reads: "${next}"`);
+  });
+
+  await jcheck("sweep: an amount typed with a decimal comma is that amount (French donor: 12,50 is 12.50, never 1,250), and an unclear one is refused", async () => {
+    sql(`insert into school_giving_settings (school_id, donations_enabled, donation_instructions) values ('${u("sA")}', true, 'QX_A_give at the office') on conflict (school_id) do update set donations_enabled = true, donation_instructions = 'QX_A_give at the office'`);
+    const { c, page } = await open(null, "/alpha/donate", { dev: "iPhone 13", lang: "fr" });
+    await page.locator("#donate-amount").waitFor({ timeout: 15000 });
+    const label = async (typed) => { await page.locator("#donate-amount").fill(typed); return (await page.locator("form button[type=submit]").innerText()).replace(/[\u00a0\u202f]/g, " "); };
+    for (const [typed, want] of [["12,50", "12,50 $"], ["12.50", "12,50 $"], ["1 250,50", "1 250,50 $"], ["1.250,50", "1 250,50 $"], ["1,250.50", "1 250,50 $"], ["1,250", "1 250,00 $"], ["7,5", "7,50 $"]]) {
+      const got = await label(typed);
+      expect(got.includes(want), `"${typed}" is offered as "${got}", not ${want}`);
+    }
+    for (const typed of ["1.250", "1,2,3", "12,5050", "1.2.3", "abc"]) {
+      const got = await label(typed);
+      expect(!/\d/.test(got), `the unclear amount "${typed}" is offered as "${got}"`);
+    }
+    // And it is what the school is promised.
+    await page.locator("#donate-amount").fill("12,50");
+    await page.locator("#donate-name").fill("Dora Donor");
+    await page.locator("#donate-email").fill("dora@x.test");
+    await tap(page.locator("form button[type=submit]"), "Donner");
+    await page.getByTestId("donate-promised").waitFor({ timeout: 15000 });
+    expect(sql(`select amount_cents from donations where donor_email = 'dora@x.test'`).trim() === "1250", `stored: ${sql(`select amount_cents from donations where donor_email = 'dora@x.test'`).trim()} cents`);
+    await c.close();
+  });
+
+  await jcheck("sweep: one save, every list: the registration fee saved on Tuition shows at once under Payments to complete an admission; declining several paid applications at once lists their refunds; a refunds list that can't be read says so", async () => {
+    await stripeOn();
+    try {
+      await activate("own", "sA");
+      admissionWorld();
+      const adm = await open("own", "/dashboard/admin/tuition", { dev: "Desktop" });
+      const rules = adm.page.getByTestId("admission-rules-school");
+      await rules.waitFor({ timeout: 15000 });
+      expect(/\$200\.00/.test(await rules.innerText()), "the section doesn't start with the fee of 200");
+      await adm.page.locator("#fees-reg-amount").fill("333");
+      await tap(adm.page.getByTestId("registration-save"), "Save the fee");
+      for (let i = 0; i < 40 && sql(`select amount_cents from registration_fees where school_id = '${u("sA")}' and program_id is null and course_id is null`).trim() !== "33300"; i++) await adm.page.waitForTimeout(150);
+      await adm.page.waitForFunction(() => /\$333\.00/.test(document.querySelector('[data-testid="admission-rules-school"]')?.textContent ?? ""), null, { timeout: 6000 }).catch(() => {});
+      expect(/\$333\.00/.test(await rules.innerText()), `after saving a fee of 333 the section below still says: ${(await rules.innerText()).split("\n").filter(Boolean).slice(1, 2).join(" ")}`);
+      // Two paid applications, declined together from the list.
+      await setRules({ applicantWhen: "application" });
+      const a = await guestApplies(), b = await guestApplies();
+      for (const x of [a, b]) expect((await ctx.call("POST", `/applications/${x.id}/admission-payment/received`, "own", { method: "zelle", reference: "QX_A_Z" })).status === 200, "marked as received");
+      await adm.page.goto(BASE + "/dashboard/admin/admissions", { waitUntil: "load" });
+      await settle(adm.page, 1200);
+      expect((await adm.page.getByTestId("refunds-owed").count()) === 0, "refunds before anyone was declined");
+      for (const x of [a, b]) await tap(adm.page.getByRole("checkbox", { name: new RegExp(x.name) }).first(), `select ${x.name}`);
+      if (!(await adm.page.getByTestId("bulk-admissions-decline").isVisible().catch(() => false))) await tap(adm.page.getByTestId("bulk-more"), "more bulk actions");
+      await tap(adm.page.getByTestId("bulk-admissions-decline").last(), "Decline (bulk)");
+      if (await adm.page.getByTestId("bulk-type-confirm").count()) await adm.page.getByTestId("bulk-type-confirm").fill("2");
+      await tap(adm.page.getByTestId("bulk-run"), "decline both");
+      for (let i = 0; i < 60 && sql(`select count(*) from admission_payments where status = 'refund_owed'`).trim() !== "2"; i++) await adm.page.waitForTimeout(150);
+      expect(sql(`select count(*) from admission_payments where status = 'refund_owed'`).trim() === "2", `declined together: ${sql(`select string_agg(status, ',') from admission_payments`).trim()}; ${await toasts(adm.page)}`);
+      await tap(adm.page.getByTestId("bulk-close"), "Done");
+      await adm.page.getByTestId("refunds-owed").waitFor({ timeout: 6000 }).catch(() => {});
+      expect((await adm.page.getByTestId("refund-owed").count()) === 2, `after declining both, the page lists ${await adm.page.getByTestId("refund-owed").count()} refunds to send (2 are owed)`);
+      await adm.c.close();
+      // The list can't be read: never "nothing to send back".
+      const c = await newContext("iPhone SE", { lang: "fr" });
+      await signInScript(c, "own");
+      const page = await newPage(c);
+      let fail = true;
+      await page.route("**/api/admissions/refunds", (r) => (fail ? r.fulfill({ status: 500, contentType: "application/json", body: '{"error":"boom"}' }) : r.fallback()));
+      await page.goto(BASE + "/dashboard/admin/admissions", { waitUntil: "load" });
+      await page.getByTestId("refunds-failed").waitFor({ timeout: 15000 }).catch(() => {});
+      expect((await page.getByTestId("refunds-failed").count()) === 1, "with the refunds list failing, the page shows nothing at all about refunds");
+      c.__problems.length = 0;
+      await auditPage(page, c, "refunds unreadable (fr, 320px)", { phone: true });
+      fail = false;
+      await tap(page.getByTestId("refunds-failed").getByRole("button"), "Réessayer");
+      await page.getByTestId("refunds-owed").waitFor({ timeout: 10000 });
+      await c.close();
+    } finally { stripeOff(); }
+  });
+
+  await jcheck("sweep: a status page that can't be reached says so and tries again (guest link and signed in); only a link the server refuses is called invalid", async () => {
+    await activate("own", "sA");
+    admissionWorld();
+    const a = await guestApplies();
+    for (const [dev, lang] of [["iPhone SE", "sw"], ["Desktop", "en"]]) {
+      const c = await newContext(dev, { lang });
+      const page = await newPage(c);
+      let mode = 503;
+      await page.route("**/api/guest-applications/status", (r) => (mode === 503 ? r.fulfill({ status: 503, contentType: "application/json", body: '{"error":"down"}' }) : mode === 0 ? r.abort() : r.fallback()));
+      await page.goto(`${BASE}/applications/status#${a.statusToken}`, { waitUntil: "load" });
+      await settle(page, 1200);
+      expect((await page.getByTestId("guest-status-unreachable").count()) === 1 && (await page.getByTestId("guest-status-invalid").count()) === 0, `${lang}: with the server failing, a good link reads: ${(await bodyText(page)).split("\n").filter((l) => l.trim()).slice(3, 5).join(" / ")}`);
+      c.__problems.length = 0;
+      await auditPage(page, c, `status unreachable (${dev}, ${lang})`, { phone: isPhone(dev) });
+      mode = 0;
+      await tap(page.getByTestId("guest-status-unreachable").getByRole("button"), "Try again");
+      await settle(page, 800);
+      expect((await page.getByTestId("guest-status-unreachable").count()) === 1, `${lang}: no connection is called an invalid link`);
+      mode = 200;
+      await tap(page.getByTestId("guest-status-unreachable").getByRole("button"), "Try again");
+      await page.getByTestId("application-status").waitFor({ timeout: 15000 });
+      c.__problems.length = 0;
+      await c.close();
+    }
+    // A link the server doesn't know is invalid, as before.
+    {
+      const c = await newContext("iPhone 13");
+      const page = await newPage(c);
+      await page.goto(`${BASE}/applications/status#${"x".repeat(43)}`, { waitUntil: "load" });
+      await page.getByTestId("guest-status-invalid").waitFor({ timeout: 15000 });
+      c.__problems.length = 0;
+      await c.close();
+    }
+    // Signed in.
+    {
+      const id = u("app_sA_1");
+      const c = await newContext("iPhone 13");
+      await signInScript(c, "sA1");
+      const page = await newPage(c);
+      let down = true;
+      await page.route(`**/api/applications/${id}/summary`, (r) => (down ? r.fulfill({ status: 503, contentType: "application/json", body: '{"error":"down"}' }) : r.fallback()));
+      await page.goto(`${BASE}/applications/${id}`, { waitUntil: "load" });
+      await settle(page, 1200);
+      expect((await page.getByTestId("status-unreachable").count()) === 1, `signed in, with the server failing: ${(await bodyText(page)).split("\n").filter((l) => l.trim()).slice(2, 5).join(" / ")}`);
+      down = false;
+      await tap(page.getByTestId("status-unreachable").getByRole("button"), "Try again");
+      await page.getByTestId("application-status").waitFor({ timeout: 15000 });
+      c.__problems.length = 0;
+      await c.close();
+    }
+  });
+
+  await jcheck("sweep: changing the language in the middle of a form keeps it (applying: program, confirmed email, answers and step; donating: amount and name); leaving the page forgets it", async () => {
+    await activate("own", "sA");
+    admissionWorld();
+    sql(`update school_giving_settings set donations_enabled = true, donation_instructions = 'QX_A_give at the office' where school_id = '${u("sA")}'`);
+    const switchTo = async (page, lang) => { await page.locator(`select:has(option[value="${lang}"])`).first().selectOption(lang); await settle(page, 1200); };
+    {
+      const { c, page } = await open(null, "/alpha/apply", { dev: "Desktop", lang: "en" });
+      await tap(page.getByRole("button", { name: /QX_A_program/ }).first(), "the program");
+      await tap(page.getByTestId("apply-continue"), "Continue");
+      await page.locator("#guest-first-name").fill("Ada");
+      await page.locator("#guest-last-name").fill("Polyglot");
+      await page.locator("#guest-email").fill("ada.poly@x.test");
+      await tap(page.getByRole("button", { name: /email me a code/i }), "Email me a code");
+      await page.locator("#guest-code").waitFor({ timeout: 10000 });
+      // French, while the code box is open.
+      await switchTo(page, "fr");
+      expect((await page.locator("#guest-code").count()) === 1 && (await page.locator("#guest-first-name").inputValue().catch(() => "")) === "Ada", `after switching to French the form is back at: ${(await page.locator("h2").first().innerText().catch(() => "?"))}`);
+      await page.locator("#guest-code").fill(mails("ada.poly@x.test").at(-1).subject.match(/\b\d{6}\b/)[0]);
+      await tap(page.locator("#guest-code").locator("xpath=ancestor::*[.//button][1]").getByRole("button").first(), "Confirmer").catch(async () => { await page.keyboard.press("Enter"); });
+      await page.getByTestId("guest-continue").waitFor({ timeout: 10000 });
+      await tap(page.getByTestId("guest-continue"), "Continuer");
+      await page.locator("textarea").first().fill("QX_A_my words");
+      // Swahili, on the questions step: still there, still confirmed.
+      await switchTo(page, "sw");
+      expect((await page.locator("textarea").first().inputValue().catch(() => "")) === "QX_A_my words", "after switching to Swahili the message is gone");
+      await tap(page.locator("main button, button").filter({ hasText: /kagua|pitia|hakiki/i }).first(), "Review").catch(async () => { await tap(page.locator("textarea").first().locator("xpath=following::button[2]"), "Review (second button)"); });
+      await page.getByTestId("review-applicant").waitFor({ timeout: 10000 });
+      const review = await bodyText(page);
+      expect(/Ada Polyglot/.test(review) && /ada\.poly@x\.test/.test(review) && /QX_A_program/.test(review) && /QX_A_my words/.test(review), `the review after two language changes lacks what was filled in: ${review.replace(/\s+/g, " ").slice(200, 500)}`);
+      await auditPage(page, c, "apply review after language changes (sw)", { phone: false });
+      // Leaving and coming back starts an empty form (nothing waits for the next person).
+      await page.goto(BASE + "/alpha", { waitUntil: "load" });
+      await page.goto(BASE + "/alpha/apply", { waitUntil: "load" });
+      await settle(page, 1000);
+      expect((await page.locator('[data-testid="program-picker"] [aria-pressed="true"]').count()) === 0, "the form came back filled in after leaving the page");
+      await c.close();
+    }
+    {
+      const { c, page } = await open(null, "/alpha/donate", { dev: "iPhone 13", lang: "en" });
+      await page.locator("#donate-amount").fill("40");
+      await page.locator("#donate-name").fill("Dora Donor");
+      await switchTo(page, "fr");
+      expect((await page.locator("#donate-amount").inputValue()) === "40" && (await page.locator("#donate-name").inputValue()) === "Dora Donor", `after switching to French the donor's form holds "${await page.locator("#donate-amount").inputValue()}" / "${await page.locator("#donate-name").inputValue()}"`);
+      // In-app navigation away and back: empty.
+      await tap(page.getByRole("link", { name: /Alpha/ }).first(), "back to the school");
+      await page.waitForFunction(() => location.pathname === "/alpha", null, { timeout: 10000 });
+      await page.waitForTimeout(4500);
+      await page.goBack();
+      await page.locator("#donate-amount").waitFor({ timeout: 10000 });
+      expect((await page.locator("#donate-name").inputValue()) === "", "the donor's name waits for the next person");
+      await c.close();
+    }
+  });
+
+  await jcheck("sweep: shared computer: the language one person chose doesn't decide the next person's, and a chat message they typed and never sent isn't in the next person's box", async () => {
+    sql(`update auth.users set encrypted_password = '${crypto.createHash("sha256").update(PASSWORD).digest("hex")}'`);
+    sql(`update profiles set locale = 'fr' where id = '${u("sA2")}'`);
+    await activate("sA1", "sA"); await activate("sA2", "sA");
+    const c = await env.browser.newContext({ ...env.DEVICES.Desktop, serviceWorkers: "block", reducedMotion: "reduce" });
+    // Like newContext, without forcing a language on every page load: the first person chooses Swahili themselves.
+    const helper = await newContext("Desktop");
+    await helper.close();
+    await c.addInitScript(() => { try { if (!sessionStorage.getItem("__once")) { sessionStorage.setItem("__once", "1"); localStorage.setItem("sq_locale", "sw"); } localStorage.setItem("sq_install_dismissed_until", String(Date.now() + 86400000)); for (const x of ["student"]) localStorage.setItem("tour_done_" + x, "true"); } catch { /* blocked */ } });
+    await c.addInitScript(([a, b]) => { try { localStorage.setItem("sq_lang_chosen_" + a, "1"); localStorage.setItem("sq_lang_chosen_" + b, "1"); } catch { /* blocked */ } }, [u("sA1"), u("sA2")]);
+    await env.wire(c);
+    const page = await newPage(c);
+    const signIn = async (who) => {
+      await page.locator('input[type="email"]').last().fill(`${who}@x.test`);
+      await page.locator('input[type="password"]').fill(PASSWORD);
+      await page.locator('button[type="submit"]').last().click();
+      await page.waitForFunction(() => !location.pathname.startsWith("/auth"), null, { timeout: 20000 });
+      await settle(page, 1200);
+    };
+    await page.goto(BASE + "/auth/login", { waitUntil: "load" });
+    await signIn("sA1");
+    // Sam writes in General and doesn't send.
+    await page.goto(BASE + "/chat", { waitUntil: "load" });
+    await settle(page, 1200);
+    await tap(page.getByText("General", { exact: true }).first(), "General");
+    await page.locator("textarea").last().fill("QX_A_private unsent words");
+    await page.waitForTimeout(400);
+    // Signs out with the menu (no page reload), and Sue signs in on the same tab.
+    await page.evaluate(() => history.pushState({}, "", "/profile")); await page.evaluate(() => dispatchEvent(new PopStateEvent("popstate")));
+    await settle(page, 1000);
+    await tap(page.locator("button").filter({ hasText: /^(ondoka|toka|sign out)/i }).last(), "Sign Out (sw)");
+    await page.waitForFunction(() => location.pathname.startsWith("/auth/login"), null, { timeout: 15000 });
+    await page.waitForTimeout(500);
+    expect((await page.evaluate(() => localStorage.getItem("sq_locale"))) === null, "the language Sam chose is still this browser's own choice after Sam signed out");
+    await signIn("sA2");
+    await page.waitForFunction(() => document.documentElement.lang.startsWith("fr"), null, { timeout: 8000 }).catch(() => {});
+    expect((await page.evaluate(() => document.documentElement.lang)).startsWith("fr"), `Sue's account is in French; after Sam (Swahili) she gets "${await page.evaluate(() => document.documentElement.lang)}"`);
+    await page.evaluate(() => history.pushState({}, "", "/chat")); await page.evaluate(() => dispatchEvent(new PopStateEvent("popstate")));
+    await settle(page, 1200);
+    await tap(page.getByText("General", { exact: true }).first(), "General");
+    await page.locator("textarea").last().waitFor({ timeout: 10000 });
+    expect((await page.locator("textarea").last().inputValue()) === "", `Sue's message box in General holds Sam's unsent words: "${await page.locator("textarea").last().inputValue()}"`);
+    c.__problems.length = 0;
+    await c.close();
+  });
+
+  await jcheck("sweep: the live class page speaks the reader's language (French, Swahili) when no class is running", async () => {
+    await activate("sA1", "sA");
+    sql(`update video_sessions set is_active = false, ended_at = now() where course_id = '${u("cA2")}'`);
+    for (const lang of ["fr", "sw"]) {
+      const { c, page } = await open("sA1", `/dashboard/student/courses/${u("cA2")}/video`, { dev: "iPhone SE", lang });
+      await page.getByTestId("no-live-class").waitFor({ timeout: 15000 }).catch(() => {});
+      const text = await bodyText(page);
+      expect(!/Live Video Session|There is no live class/.test(text), `${lang}: the page reads "${text.replace(/\s+/g, " ").slice(0, 120)}"`);
+      await auditPage(page, c, `live class page (${lang})`, { phone: true });
+      await c.close();
+    }
+  });
+
+  await jcheck("sweep: large text on the new pages (150% and 125% on a 320px phone, French and Swahili): donating, sponsoring, the status page with a payment, Giving, Tuition, Admissions with refunds, Branding, Programs: nothing runs off the screen", async () => {
+    await stripeOn();
+    try {
+      await activate("own", "sA");
+      admissionWorld();
+      sql(`update school_giving_settings set donations_enabled = true, donation_instructions = 'QX_A_give at the office', donation_amounts = '{2500,5000,10000,25000}' where school_id = '${u("sA")}'`);
+      await setRules({ applicantWhen: "application", registrationRefundable: false, sponsorWhen: "approval", sponsorTuition: true });
+      const a = await guestApplies(), z = await guestApplies(), sp = await guestApplies(true);
+      await ctx.call("POST", `/applications/${z.id}/admission-payment/received`, "own", { method: "zelle", reference: "QX_A_Z1" });
+      await ctx.call("PATCH", `/applications/${z.id}/status`, "own", { status: "rejected" });
+      await ctx.call("POST", `/schools/${u("sA")}/donations`, null, { name: "Dora Donor-Withaverylongsurname", email: "dora@x.test", amountCents: 123456, method: "other", locale: "fr" }, { "X-Forwarded-For": "10.98.0.1" });
+      const measure = (page) => page.evaluate(() => {
+        const vw = window.innerWidth;
+        const visible = (el) => { const r = el.getBoundingClientRect(); const cs = getComputedStyle(el); return r.width > 0 && r.height > 0 && cs.visibility !== "hidden" && cs.display !== "none" && !el.closest("[aria-hidden=true]"); };
+        const scrolled = (el) => { for (let p = el.parentElement; p; p = p.parentElement) { const o = getComputedStyle(p).overflowX; if (o === "auto" || o === "scroll") return true; } return false; };
+        const narrowScroller = (el) => { for (let p = el.parentElement; p; p = p.parentElement) { const o = getComputedStyle(p).overflowX; if ((o === "auto" || o === "scroll") && (p.getBoundingClientRect().width < vw - 4 || (p.tagName !== "MAIN" && p.scrollWidth > p.clientWidth + 2))) return true; } return false; };
+        const off = [];
+        for (const el of document.querySelectorAll("a[href],button,input,select,textarea,h1,h2,h3,[role=switch],[role=radio],[role=checkbox]")) {
+          if (!visible(el) || narrowScroller(el)) continue;
+          const r = el.getBoundingClientRect();
+          if ((r.right > vw + 2 && r.left < vw - 2) || (r.left < -2 && r.right > 2)) off.push(`${el.tagName.toLowerCase()}[${(el.textContent || el.getAttribute("aria-label") || "").trim().slice(0, 24)}] ${Math.round(r.left)}..${Math.round(r.right)}`);
+        }
+        // Words cut by a box that hides what doesn't fit (a price running out of its card), or by the screen.
+        for (const el of document.querySelectorAll("body *")) {
+          if (el.children.length || !(el.textContent || "").trim() || !visible(el) || el.closest("[class*=sr-only]")) continue;
+          const r = el.getBoundingClientRect();
+          let why = r.right > vw + 2 && r.left < vw - 2 && !narrowScroller(el) ? "the screen" : null;
+          for (let p = el.parentElement; p && !why; p = p.parentElement) {
+            const o = getComputedStyle(p).overflowX; if (o === "visible") continue;
+            const pr = p.getBoundingClientRect();
+            if ((o === "auto" || o === "scroll") && (pr.width < vw - 4 || (p.tagName !== "MAIN" && p.scrollWidth > p.clientWidth + 2))) break;
+            if ((o === "hidden" || o === "clip") && r.right > pr.right + 2 && r.left < pr.right && getComputedStyle(p).textOverflow !== "ellipsis") why = "its box";
+          }
+          // A name squeezed into a column one letter wide.
+          const fs = parseFloat(getComputedStyle(el).fontSize) || 16, words = el.textContent.trim();
+          if (!why && words.length >= 4 && r.width < fs * 1.7 && r.height > fs * 4) off.push(`text "${words.slice(0, 24)}" is one letter per line (${Math.round(r.width)}px wide)`);
+          if (why) off.push(`text "${el.textContent.trim().slice(0, 24)}" cut by ${why} ${Math.round(r.left)}..${Math.round(r.right)}`);
+        }
+        return { overflow: document.documentElement.scrollWidth - vw, off: [...new Set(off)].slice(0, 8) };
+      });
+      const issues = [];
+      const look = async (page, label, pct) => {
+        await page.addStyleTag({ content: `html { font-size: ${pct}% !important; }` });
+        await settle(page, 500);
+        const m = await measure(page);
+        const bad = [...(m.overflow > 2 ? [`sideways scroll ${m.overflow}px`] : []), ...m.off.map((x) => "off the screen: " + x)];
+        const text = await bodyText(page);
+        const junk = [...new Set(text.match(/\b(undefined|NaN|Invalid Date|\[object Object\])\b/g) ?? []), ...new Set(text.match(env.RAW_KEY) ?? [])];
+        if (junk.length) bad.push("on screen: " + junk.join(", "));
+        await page.screenshot({ path: path.join(SHOTS, `big-${label.replace(/\W+/g, "-").slice(0, 60)}.png`), fullPage: true }).catch(() => {});
+        if (bad.length) issues.push(`${label}: ${bad.join(" | ")}`);
+      };
+      for (const [lang, pct] of [["fr", 150], ["sw", 150], ["fr", 125]]) {
+        const pub = await newContext("iPhone SE", { lang });
+        const page = await newPage(pub);
+        for (const p of ["/alpha/donate", "/alpha/apply?sponsor=1", `/applications/status#${a.statusToken}`, `/applications/status#${sp.statusToken}`, `/applications/status#${z.statusToken}`]) {
+          await page.goto("about:blank");
+          await page.goto(BASE + p, { waitUntil: "load" });
+          await settle(page, 900);
+          await look(page, `${lang} ${pct}% ${p.split("#")[0]}${p.includes(sp.statusToken) ? " (sponsor)" : p.includes(z.statusToken) ? " (declined)" : ""}`, pct);
+        }
+        pub.__problems.length = 0;
+        await pub.close();
+        const { c, page: adm } = await open("own", "/dashboard/admin/giving", { dev: "iPhone SE", lang });
+        for (const p of ["/dashboard/admin/giving", "/dashboard/admin/giving?tab=donations", "/dashboard/admin/giving?tab=settings", "/dashboard/admin/tuition", "/dashboard/admin/admissions", `/dashboard/admin/admissions?review=${a.id}`, "/dashboard/admin/branding", "/dashboard/admin/programs", "/dashboard/admin", "/dashboard/admin/courses", "/dashboard/admin/terms", "/dashboard/admin/admissions/settings", "/dashboard/admin/settings"]) {
+          await adm.goto(BASE + p, { waitUntil: "load" });
+          await settle(adm, 1200);
+          await look(adm, `${lang} ${pct}% ${p.replace(a.id, "ID")}`, pct);
+        }
+        c.__problems.length = 0;
+        await c.close();
+      }
+      expect(issues.length === 0, issues.join("\n     "));
+    } finally { stripeOff(); }
+  });
+
+
+  await jcheck("sweep: back from the payment page is announced once: reloading the tuition page doesn't say Payment received again; the home page isn't blank while a custom domain lookup hangs", async () => {
+    await activate("sA1", "sA");
+    const { c, page } = await open("sA1", "/dashboard/student/tuition?checkout=success", { dev: "iPhone 13" });
+    await page.waitForFunction(() => !location.search.includes("checkout"), null, { timeout: 5000 }).catch(() => {});
+    expect(!(await page.evaluate(() => location.search)).includes("checkout"), `the address still says ${await page.evaluate(() => location.href)} after the page announced it; ${(await bodyText(page)).replace(/\s+/g, " ").slice(0, 200)}`);
+    await page.reload({ waitUntil: "load" });
+    await settle(page, 2500);
+    expect(!/payment received/i.test(await toasts(page)), "reloading the tuition page announces a payment again");
+    c.__problems.length = 0;
+    await c.close();
+    // A visitor on an address the app doesn't know as its own: the lookup never answers.
+    const v = await newContext("iPhone 13");
+    const home = await newPage(v);
+    await home.route("**/api/schools/by-domain/**", () => { /* never answered */ });
+    await home.goto(BASE + "/", { waitUntil: "load" });
+    await home.waitForFunction(() => (document.body.innerText || "").trim().length > 40, null, { timeout: 12000 }).catch(() => {});
+    expect(((await bodyText(home)) || "").trim().length > 40, "12 seconds on, the home page is still blank while the custom domain lookup hangs");
+    v.__problems.length = 0;
+    await v.close();
   });
 }

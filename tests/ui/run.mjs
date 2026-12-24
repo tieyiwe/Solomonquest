@@ -98,8 +98,9 @@ const CORS = { "access-control-allow-origin": "*", "access-control-allow-headers
 const RAW_KEY = /(?<![\w/@.-])(?:admin|auth|public|schools|schoolSite|school|common|layout|ui|nav|teacher|student|parent|help|apply|standalone|onboarding|system|giving|superAdmin)\.[a-z][A-Za-z0-9]*\.[a-zA-Z][A-Za-z0-9._]*(?![\w/-])/g;
 
 /** A browser context wired to the real API and gateway; nothing else on the internet is reachable. */
-async function newContext(dev, { lang = "en", sw = "block", dismissInstall = true } = {}) {
-  const c = await browser.newContext({ ...DEVICES[dev], serviceWorkers: sw, reducedMotion: "reduce" });
+async function newContext(dev, { lang = "en", sw = "block", dismissInstall = true, tz = undefined } = {}) {
+  // tz: the device's time zone (a date-only value read as UTC midnight shows the day before in the Americas).
+  const c = await browser.newContext({ ...DEVICES[dev], serviceWorkers: sw, reducedMotion: "reduce", ...(tz ? { timezoneId: tz } : {}) });
   await c.addInitScript(([l, dismiss]) => {
     try {
       localStorage.setItem("sq_locale", l);
@@ -107,6 +108,11 @@ async function newContext(dev, { lang = "en", sw = "block", dismissInstall = tru
       for (const x of ["admin", "teacher", "staff", "student", "parent", "super_admin", "platform_supervisor"]) localStorage.setItem("tour_done_" + x, "true");
     } catch { /* storage blocked */ }
   }, [lang, dismissInstall]);
+  await wire(c);
+  return c;
+}
+/** Wires a context to the real API and gateway; nothing else on the internet is reachable. */
+async function wire(c) {
   c.__problems = [];
   // Requests answered from here (the API and the auth gateway) would still get
   // through with the context "offline": no signal means no signal for them too.
@@ -800,7 +806,7 @@ await check("a closed school among someone's schools: a teacher of Alpha (suspen
   } finally { await c.close(); }
 });
 // ── Real journeys of people in several schools (journeys.mjs) ───────────────
-const env = { ctx, check, expect, u, sql, BASE, API, GW, SB_KEY, SHOTS, browser, DEVICES, PHONES, newContext, newPage, sessionFor, signInScript, settle, audit, nothingUnderFixedBars, openAs, RAW_KEY, WEB, setWorld: (w) => { WORLD = w; } };
+const env = { wire, ctx, check, expect, u, sql, BASE, API, GW, SB_KEY, SHOTS, browser, DEVICES, PHONES, newContext, newPage, sessionFor, signInScript, settle, audit, nothingUnderFixedBars, openAs, RAW_KEY, WEB, setWorld: (w) => { WORLD = w; } };
 await quizJourneys(env);
 await attendanceJourneys(env);
 await viewAsJourneys(env);

@@ -344,9 +344,9 @@ function SlugField({
   return (
     <div>
       <Label htmlFor="adminschoolbranding-url-slug" className="text-sm font-medium text-foreground/80 mb-1 block">{t("admin.branding.urlSlug")}</Label>
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         <div className="text-sm text-muted-foreground whitespace-nowrap">solomonquest.app/schools/</div>
-        <div className="relative flex-1">
+        <div className="relative min-w-[8rem] flex-1">
           <Input id="adminschoolbranding-url-slug"
             value={value}
             onChange={(e) => handleChange(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ""))}
@@ -409,6 +409,7 @@ function LogoUploadButton({ onUploaded, schoolId }: { onUploaded: (url: string) 
         size="sm"
         disabled={uploading || !schoolId}
         onClick={() => inputRef.current?.click()}
+        className="h-auto min-h-8 max-w-full whitespace-normal py-1.5 text-left"
       >
         {uploading ? <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" /> : null}
         {uploading ? t("admin.branding.uploading") : t("admin.branding.uploadLogo")}
@@ -918,23 +919,24 @@ export default function AdminSchoolBranding() {
       {/* ── LEFT PANEL (60%) ── */}
       <div className="w-full md:w-[60%] flex flex-col md:h-full border-r border-border bg-card">
         <div className="flex flex-wrap items-center justify-between gap-3 px-4 sm:px-6 py-4 border-b border-border">
-          <div className="flex items-center gap-3">
-            <Link href="/dashboard/admin">
+          <div className="flex min-w-0 items-center gap-3">
+            <Link href="/dashboard/admin" className="shrink-0">
               <Button aria-label={t("admin.branding.back")} variant="ghost" size="icon" className="h-8 w-8">
                 <ArrowLeft className="h-4 w-4" />
               </Button>
             </Link>
-            <div>
+            {/* Long words (Swahili "Utambulisho") at large text wrap instead of running off a phone. */}
+            <div className="min-w-0">
               <p className="sq-label text-muted-foreground">{t("nav.groups.school")}</p>
-              <h1 className="font-serif text-[1.85rem] font-medium leading-tight tracking-[-0.01em] text-foreground">{t("admin.branding.title")}</h1>
+              <h1 className="font-serif text-[1.85rem] font-medium leading-tight tracking-[-0.01em] text-foreground [overflow-wrap:anywhere]">{t("admin.branding.title")}</h1>
               <p className="text-sm text-muted-foreground">{t("admin.branding.subtitle")}</p>
             </div>
           </div>
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="flex min-w-0 max-w-full flex-wrap items-center gap-3">
             {branding.slug && (
               <Button
                 variant="outline"
-                className="rounded-full"
+                className="h-auto min-h-9 max-w-full whitespace-normal rounded-full py-1.5 text-left"
                 onClick={() => window.open(`/${branding.slug}`, "_blank")}
               >
                 <Eye className="w-4 h-4 mr-1" />
@@ -984,7 +986,7 @@ export default function AdminSchoolBranding() {
                         fallback={<School className="w-10 h-10 text-muted-foreground/60" />}
                       />
                     </div>
-                    <div className="flex-1 space-y-2">
+                    <div className="min-w-0 flex-1 space-y-2">
                       <LogoUploadButton
                         onUploaded={(url) => update("logo_url", url)}
                         schoolId={schoolId}
@@ -1586,7 +1588,7 @@ export default function AdminSchoolBranding() {
             <div className="w-3 h-3 rounded-full bg-yellow-400" />
             <div className="w-3 h-3 rounded-full bg-green-400" />
           </div>
-          <div className="flex-1 bg-gray-100 rounded px-3 py-1 text-xs text-gray-500 font-mono ml-2">
+          <div className="min-w-0 flex-1 truncate bg-gray-100 rounded px-3 py-1 text-xs text-gray-500 font-mono ml-2">
             solomonquest.app/schools/{branding.slug || t("admin.branding.yourSchoolSlug")}
           </div>
         </div>
@@ -1608,8 +1610,8 @@ export default function AdminSchoolBranding() {
           )}
 
           {/* Mini nav */}
-          <div className="px-4 py-3 flex items-center justify-between" style={{ backgroundColor: branding.primary_color }}>
-            <div className="flex items-center gap-2">
+          <div className="px-4 py-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-1" style={{ backgroundColor: branding.primary_color }}>
+            <div className="flex min-w-0 items-center gap-2">
               <SafeImage
                 src={branding.logo_url || undefined}
                 alt={t("admin.branding.logo")}
@@ -1620,7 +1622,7 @@ export default function AdminSchoolBranding() {
                 {branding.school_name || t("admin.branding.schoolNamePreview")}
               </span>
             </div>
-            <div className="flex gap-3 text-white text-xs opacity-80">
+            <div className="flex min-w-0 flex-wrap gap-x-3 gap-y-1 text-white text-xs opacity-80">
               <span>{t("admin.branding.navAbout")}</span>
               <span>{t("admin.branding.navCourses")}</span>
               <span>{t("admin.branding.navContact")}</span>

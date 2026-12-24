@@ -135,11 +135,22 @@ function Row({ busy, onCancel, onConfirm, label, testId }: { busy: boolean; onCa
 /** Above the applications: money of declined people that has not gone back yet. */
 export function RefundsOwed() {
   const qc = useQueryClient();
-  const { data } = useQuery({ queryKey: ["admission-refunds"], queryFn: () => api<{ refunds: OwedRefund[] }>("/admissions/refunds"), retry: false });
+  const { data, isError, refetch } = useQuery({ queryKey: ["admission-refunds"], queryFn: () => api<{ refunds: OwedRefund[] }>("/admissions/refunds"), retry: false });
   const [busy, setBusy] = useState<string | null>(null);
   const [sending, setSending] = useState<string | null>(null);
   const [reference, setReference] = useState("");
   const owed = data?.refunds ?? [];
+  // "Couldn't read it" is not "nobody is owed money": say so, with a way to ask again.
+  if (isError && !data) {
+    return (
+      <Card className="border-warning/50" data-testid="refunds-failed">
+        <CardContent className="flex flex-wrap items-center justify-between gap-3 p-4">
+          <p className="min-w-0 flex-1 basis-56 text-sm" role="alert">{t("admissionPayments.refunds.loadFailed")}</p>
+          <Button size="sm" variant="outline" onClick={() => void refetch()}>{t("common.retry")}</Button>
+        </CardContent>
+      </Card>
+    );
+  }
   if (!owed.length) return null;
   const run = async (id: string, what: "sent" | "retry") => {
     setBusy(id);

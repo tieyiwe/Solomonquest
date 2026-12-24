@@ -145,7 +145,8 @@
     "done": {
       "sent": "Marcado como enviado.",
       "retry": "Se inició el reembolso con tarjeta."
-    }
+    },
+    "loadFailed": "No pudimos comprobar si hay pagos que devolver. Inténtalo de nuevo antes de continuar."
   },
   "settings": {
     "title": "Pagos para completar una admisión",

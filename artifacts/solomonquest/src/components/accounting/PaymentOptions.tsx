@@ -103,8 +103,8 @@ export function PaymentOptionsSummary({ schoolId }: { schoolId: string }) {
 
 function Option({ icon: Icon, label, value, tone }: { icon: typeof CreditCard; label: string; value: string; tone: string }) {
   return (
-    <li className="flex items-center justify-between gap-2 rounded-lg border px-3 py-2 min-w-0">
-      <span className="flex items-center gap-2 min-w-0">
+    <li className="flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2 min-w-0">
+      <span className="flex min-w-[min(100%,7rem)] flex-1 items-center gap-2">
         <Icon className="h-4 w-4 text-muted-foreground shrink-0" aria-hidden="true" />
         <span className="min-w-0 break-words">{label}</span>
       </span>

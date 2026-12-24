@@ -166,7 +166,7 @@ function PermissionsTab({ schoolId }: { schoolId: string | undefined }) {
         {t("admin.settings.immediate")}
       </div>
 
-      <div className="flex gap-1 border-b pb-0">
+      <div className="flex flex-wrap gap-1 border-b pb-0">
         {ROLES.map((role) => (
           <button
             key={role.key}

@@ -145,7 +145,8 @@
     "done": {
       "sent": "Marcado como enviado.",
       "retry": "O reembolso no cartão foi iniciado."
-    }
+    },
+    "loadFailed": "Não foi possível verificar se há pagamentos a devolver. Tente novamente antes de continuar."
   },
   "settings": {
     "title": "Pagamentos para concluir uma admissão",

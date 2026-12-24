@@ -304,7 +304,17 @@
   "A record stamped with the sender's own school": null,
   "A setting that saves but nothing reads": null,
   "A log that disappears with the account it is about": null,
-  "A log written under the wrong name": null
+  "A log written under the wrong name": null,
+  "A calendar day read as a moment": null,
+  "A decimal comma read as thousands": null,
+  "\"Not found\" said when nobody could answer": null,
+  "A form restarted by something around it": null,
+  "Memory that outlives a sign-out without a reload": null,
+  "A consent that outlives its terms": null,
+  "A return marker used twice": null,
+  "A first screen that waits without limit": null,
+  "Large text checked only for running off the screen": null,
+  "A shared git stash": null
  },
  "runs": [],
  "lastFull": {

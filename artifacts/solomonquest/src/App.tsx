@@ -86,7 +86,10 @@ function useCustomDomainRedirect() {
       return;
     }
 
-    fetch(`/api/schools/by-domain/${encodeURIComponent(hostname)}`)
+    // The page is blank until this answers: a slow or hanging server must not keep it blank.
+    const giveUp = new AbortController();
+    const timer = window.setTimeout(() => giveUp.abort(), 6000);
+    fetch(`/api/schools/by-domain/${encodeURIComponent(hostname)}`, { signal: giveUp.signal })
       // A suspended school answers 403 with its slug: open its page, which says it's unavailable.
       .then((res) => (res.ok || res.status === 403 ? res.json() : null))
       .then((school) => {
@@ -95,7 +98,7 @@ function useCustomDomainRedirect() {
         }
       })
       .catch(() => {})
-      .finally(() => setReady(true));
+      .finally(() => { window.clearTimeout(timer); setReady(true); });
   }, []);
 
   return ready;

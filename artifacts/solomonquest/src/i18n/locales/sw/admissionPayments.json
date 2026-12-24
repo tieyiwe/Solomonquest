@@ -145,7 +145,8 @@
     "done": {
       "sent": "Imewekwa alama imetumwa.",
       "retry": "Marejesho ya kadi yameanza."
-    }
+    },
+    "loadFailed": "Hatukuweza kuangalia kama kuna malipo ya kurudishwa. Jaribu tena kabla ya kuendelea."
   },
   "settings": {
     "title": "Malipo ya kukamilisha udahili",

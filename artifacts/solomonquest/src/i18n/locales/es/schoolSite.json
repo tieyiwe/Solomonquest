@@ -161,7 +161,8 @@
     "communityTitle": "En sus palabras",
     "readyTitle": "¿Listo para unirse a {{school}}?",
     "readyBody": "Presente su solicitud en línea en pocos pasos. Puede consultar su estado en cualquier momento.",
-    "opensNewTab": "{{name}} (se abre en una pestaña nueva)"
+    "opensNewTab": "{{name}} (se abre en una pestaña nueva)",
+    "nextClassDay": "Próxima clase: {{date}}"
   },
   "guest": {
     "title": "Sus datos",
@@ -223,7 +224,9 @@
     "howToPay": "Cómo pagar a {{school}}",
     "quoteReference": "Indique esta referencia con su pago: {{reference}}",
     "contactToPay": "Comuníquese con {{school}} para pagar la cuota de solicitud.",
-    "privateLink": "El enlace de esta página es personal: cualquiera que lo tenga puede ver el estado de su solicitud. No lo comparta."
+    "privateLink": "El enlace de esta página es personal: cualquiera que lo tenga puede ver el estado de su solicitud. No lo comparta.",
+    "unreachableTitle": "No pudimos cargar tu solicitud",
+    "unreachableBody": "La página no se pudo cargar en este momento. Revisa tu conexión e inténtalo de nuevo en un momento. Tu enlace no ha cambiado."
   },
   "standalone": {
     "eyebrow": "Inscríbete en un curso",
