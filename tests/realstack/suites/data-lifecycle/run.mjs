@@ -358,4 +358,50 @@ await check("the platform deleting a student who has no school: asked about thei
   expect(d.status === 200 && n(`select count(*) from profiles where id='${u("stuReq")}'`) === 0, "no payments: " + show(d));
 });
 
+await check("every table that points at a person is classified for a school's delete: held by a school, the family's, only signed by them, or their own", async () => {
+  const unknown = sql(`select tbl || '.' || col from public.sq_person_links() where kind = 'UNKNOWN'`).trim();
+  expect(unknown === "", "not classified in sq_person_links (membership-lifecycle.sql): " + unknown);
+  const held = sql(`select tbl from public.sq_person_links() where kind = 'holds'`);
+  for (const t of ["course_enrollments", "submissions", "quiz_attempts", "attendance", "lesson_completions", "assignment_extensions", "courses", "student_applications", "tuition_ledger_entries", "certificates", "transcripts", "manual_payment_reports"]) expect(held.split("\n").includes(t), t + " is not checked");
+});
+
+const CB = "00000000-0000-4000-a000-0000000000b1", AB = "00000000-0000-4000-a000-0000000000b2", QB = "00000000-0000-4000-a000-0000000000b3", MB = "00000000-0000-4000-a000-0000000000b4", LB = "00000000-0000-4000-a000-0000000000b5";
+const betaCourse = () => sql(`insert into courses (id, school_id, title, is_published) values ('${CB}', '${u("sB")}', 'Beta Biology', true);
+  insert into assignments (id, course_id, title, is_published, points_possible) values ('${AB}', '${CB}', 'Cells', true, 10);
+  insert into quizzes (id, course_id, title) values ('${QB}', '${CB}', 'Cells quiz');
+  insert into course_modules (id, course_id, title) values ('${MB}', '${CB}', 'Unit 1');
+  insert into course_lessons (id, course_id, module_id, title) values ('${LB}', '${CB}', '${MB}', 'Lesson 1')`);
+const HELD_AT_BETA = {
+  "an enrolment in one of its courses": ["stuReq", (p) => `insert into course_enrollments (course_id, student_id, status) values ('${CB}', '${p}', 'dropped')`, "course_enrollments where student_id"],
+  "handed-in work": ["stuReq", (p) => `insert into submissions (assignment_id, student_id, status) values ('${AB}', '${p}', 'graded')`, "submissions where student_id"],
+  "a quiz attempt": ["stuReq", (p) => `insert into quiz_attempts (quiz_id, student_id) values ('${QB}', '${p}')`, "quiz_attempts where student_id"],
+  "attendance": ["stuReq", (p) => `insert into attendance (course_id, student_id, status, session_date) values ('${CB}', '${p}', 'present', current_date)`, "attendance where student_id"],
+  "a finished lesson": ["stuReq", (p) => `insert into lesson_completions (lesson_id, course_id, student_id) values ('${LB}', '${CB}', '${p}')`, "lesson_completions where student_id"],
+  "an extension": ["stuReq", (p) => `insert into assignment_extensions (assignment_id, student_id, extended_due_at) values ('${AB}', '${p}', now() + interval '3 days')`, "assignment_extensions where student_id"],
+  "a course they teach": ["tA", (p) => `update courses set teacher_id = '${p}' where id = '${CB}'`, "courses where id = '" + CB + "' and teacher_id"],
+  "a child who studies there": ["sponsor", (p) => `insert into parent_student_links (parent_id, student_id) values ('${p}', '${u("stuFormer")}'); delete from school_memberships where user_id = '${u("stuFormer")}'; insert into school_memberships (user_id, school_id, role) values ('${u("stuFormer")}', '${u("sB")}', 'student'); update profiles set school_id = '${u("sB")}' where id = '${u("stuFormer")}'`, "parent_student_links where parent_id"],
+  "a certificate": ["stuReq", (p) => `insert into certificates (school_id, student_id, course_id, verification_code, student_name, school_name, title, body) values ('${u("sB")}', '${p}', '${CB}', 'BETA-0001-ABCD', 'Rita', 'Beta', 'Beta Biology', 'Completed')`, "certificates where student_id"],
+};
+let turn = 0;
+for (const [what, [who, seedSql, where]] of Object.entries(HELD_AT_BETA)) {
+  const bulk = turn++ % 2 === 1;
+  await check(`a school can't delete for good someone of whom another school holds ${what} (${bulk ? "bulk delete" : "delete"})`, async () => {
+    betaCourse();
+    sql(seedSql(u(who)));
+    const left = () => n(`select count(*) from ${where} = '${u(who)}'`);
+    expect(left() === 1, "seed");
+    let r, only;
+    if (bulk) {
+      r = await call("POST", "/bulk/users/delete", "adminA", { ids: [u(who)], confirmCount: 1, confirmPayments: true });
+      only = r.status === 200 && JSON.stringify(r.json).includes("removedFromSchoolOnly");
+    } else {
+      r = await call("DELETE", `/users/${u(who)}`, "adminA", { confirmPayments: true });
+      only = r.status === 200 && r.json.removedFromSchoolOnly === true;
+    }
+    expect(left() === 1, `Beta lost it: ` + show(r));
+    expect(only && n(`select count(*) from profiles where id='${u(who)}'`) === 1, "the account: " + show(r));
+    expect(n(`select count(*) from school_memberships where user_id='${u(who)}' and school_id='${u("sA")}'`) === 0, "still a member of Alpha");
+  });
+}
+
 process.exit(ctx.finish() ? 1 : 0);

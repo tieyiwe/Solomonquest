@@ -665,7 +665,13 @@ select * from (values
     and to_regprocedure('public.sq_owner_power_grant_check()') is not null
     and (select count(*) from pg_trigger where not tgisinternal and tgname in ('sq_owner_power_grant_check', 'sq_owner_power_grants_end_member', 'sq_owner_power_grants_end_account', 'sq_owner_power_grants_end_owner')) = 4),
   ('membership-lifecycle.sql (run again after 2026-12-24): a school can''t delete for good an account another school holds records of (sq_purge_member_other_schools)',
-    exists (select 1 from pg_proc where proname='sq_purge_member' and pronamespace='public'::regnamespace and prosrc like '%sq_purge_member_other_schools%')),
+    exists (select 1 from pg_proc where proname='sq_purge_member' and pronamespace='public'::regnamespace and prosrc like '%sq_purge_member_other_schools%' and prosrc like '%sq_held_by_other_school%')),
+  ('membership-lifecycle.sql: every table that points at a person is classified for a school''s delete (sq_person_links has no UNKNOWN; a new table must be added to its list or carry a school)',
+    to_regprocedure('public.sq_person_links()') is not null
+    and to_regprocedure('public.sq_row_school_sql(regclass,text,integer)') is not null
+    and to_regprocedure('public.sq_held_by_other_school(uuid,uuid)') is not null
+    and not exists (select 1 from pg_proc p where p.proname = 'sq_person_links' and p.pronamespace = 'public'::regnamespace
+                    and (select count(*) from public.sq_person_links() l where l.kind = 'UNKNOWN') > 0)),
   ('membership-lifecycle.sql: switching school and changing a role are one step each (sq_set_active_school, sq_set_member_role, closed to the browser); losing a membership moves to an open school and takes Test Mode off; one General chat channel per school (chat_channels.school_default, unique)',
     to_regprocedure('public.sq_set_active_school(uuid, uuid)') is not null
     and to_regprocedure('public.sq_set_member_role(uuid, uuid, text, boolean)') is not null
