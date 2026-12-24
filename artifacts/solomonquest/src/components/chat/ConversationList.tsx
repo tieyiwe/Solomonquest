@@ -414,6 +414,7 @@ export function ConversationList({
   currentUserId,
   currentUserName,
   currentUserAvatar,
+  isAdmin,
   dashboardHref,
   onSelect,
   onArchive,
@@ -428,6 +429,8 @@ export function ConversationList({
   currentUserId: string;
   currentUserName: string;
   currentUserAvatar?: string | null;
+  /** An admin of the school (or the platform's). */
+  isAdmin: boolean;
   dashboardHref: string;
   onSelect: (ch: Channel) => void;
   onArchive: (ch: Channel, archived: boolean) => void;
@@ -441,6 +444,8 @@ export function ConversationList({
   const navRef = useRef<HTMLDivElement>(null);
   const q = query.trim().toLowerCase();
   const people = usePeopleSearch(query, q.length > 0);
+  // The school's General channel is its admins' to archive or delete.
+  const mayManage = (c: Channel) => !c.schoolGeneral || isAdmin;
 
   const groups = useMemo(() => {
     const match = (c: Channel) => !q || c.name.toLowerCase().includes(q);
@@ -574,7 +579,7 @@ export function ConversationList({
               >
                 <ul className="space-y-0.5">
                   {groups.direct.map((ch) => (
-                    <ConversationRow key={ch.id} ch={ch} active={ch.id === activeId} {...rowProps} onArchive={onArchive} onDelete={onDelete} />
+                    <ConversationRow key={ch.id} ch={ch} active={ch.id === activeId} {...rowProps} onArchive={mayManage(ch) ? onArchive : undefined} onDelete={mayManage(ch) ? onDelete : undefined} />
                   ))}
                 </ul>
                 {groups.direct.length === 0 && (
@@ -601,7 +606,7 @@ export function ConversationList({
               >
                 <ul className="space-y-0.5">
                   {groups.private.map((ch) => (
-                    <ConversationRow key={ch.id} ch={ch} active={ch.id === activeId} {...rowProps} onArchive={onArchive} onDelete={onDelete} />
+                    <ConversationRow key={ch.id} ch={ch} active={ch.id === activeId} {...rowProps} onArchive={mayManage(ch) ? onArchive : undefined} onDelete={mayManage(ch) ? onDelete : undefined} />
                   ))}
                 </ul>
                 {groups.private.length === 0 && <p className="px-3 py-2 text-sm text-sidebar-foreground/55">{t("chat.list.noneYet")}</p>}
@@ -611,7 +616,7 @@ export function ConversationList({
               <Section id="archived" label={t("chat.list.archived")} count={groups.archived.length} defaultCollapsed={!q}>
                 <ul className="space-y-0.5">
                   {groups.archived.map((ch) => (
-                    <ConversationRow key={ch.id} ch={ch} active={ch.id === activeId} {...rowProps} onArchive={onArchive} onDelete={onDelete} />
+                    <ConversationRow key={ch.id} ch={ch} active={ch.id === activeId} {...rowProps} onArchive={mayManage(ch) ? onArchive : undefined} onDelete={mayManage(ch) ? onDelete : undefined} />
                   ))}
                 </ul>
               </Section>

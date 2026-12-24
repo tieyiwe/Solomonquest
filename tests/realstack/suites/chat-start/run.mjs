@@ -222,6 +222,40 @@ await check("cross-school targets are refused, for every awkward account", async
   expect(sa.status === 201 && sa.json.schoolId == null, "super admin: " + show(sa));
 });
 
+await check("General belongs to the school: opening chat first, or an old creator's stamp, gives nobody a say over it; its admins archive and delete it", async () => {
+  sql(`delete from chat_channels where school_id='${u("sA")}' and type='public'`);
+  const list = async (who, q = "") => ok(await call("GET", `/chat/channels${q}`, who), `${who} opens chat`);
+  const general = async (who) => (await list(who, "?archived=true")).find((c) => c.type === "public" && c.name === "General");
+  const first = await general("s1");
+  expect(first && one(`select coalesce(created_by::text, '-') from chat_channels where id='${u(first.id)}'`) === "-", "the first to open chat became its creator");
+  expect(!first.createdBy && first.schoolGeneral === true, "the list names a creator: " + JSON.stringify(first));
+  await general("adminA"); // opening chat makes them a member
+  ok(await call("POST", `/chat/channels/${first.id}/messages`, "adminA", { content: "From the admin" }), "message", 201);
+  const theirs = one(`select id from chat_messages where channel_id='${u(first.id)}' and sender_id='${u("adminA")}'`);
+  // As left by the old code: stamped with a student, with a teacher; marked as the school's, or only by its name.
+  for (const [who, mark] of [["s1", "true"], ["tA", "true"], ["s1", "false"]]) {
+    await general(who);
+    sql(`update chat_channels set created_by='${u(who)}', school_default=${mark} where id='${u(first.id)}'`);
+    expect((await call("PUT", `/chat/channels/${first.id}/archive`, who, { archived: true })).status === 403, `${who} archived General (${mark})`);
+    expect((await call("DELETE", `/chat/messages/${theirs}`, who)).status === 403, `${who} deleted the admin's message (${mark})`);
+    expect((await call("DELETE", `/chat/channels/${first.id}`, who)).status === 403, `${who} deleted General (${mark})`);
+    expect((await general(who))?.createdBy === null, `the list still names ${who} its creator`);
+  }
+  expect(one(`select count(*)||'|'||bool_or(is_archived) from chat_channels where id='${u(first.id)}'`) === "1|false", "it changed");
+  // Their own group is still theirs.
+  const group = ok(await call("POST", "/chat/channels", "tA", { name: "Biology team", type: "private", memberIds: ["s1", "s2"] }), "group", 201);
+  ok(await call("POST", `/chat/channels/${group.id}/messages`, "s1", { content: "hi" }), "group message", 201);
+  const m = one(`select id from chat_messages where channel_id='${u(group.id)}'`);
+  expect((await call("DELETE", `/chat/messages/${m}`, "tA")).status === 200, "a group's creator removes a message in it");
+  expect((await call("PUT", `/chat/channels/${group.id}/archive`, "s1", { archived: true })).status === 403, "a member archived the group");
+  ok(await call("PUT", `/chat/channels/${group.id}/archive`, "tA", { archived: true }), "its creator archives it");
+  // The school's admins look after General.
+  await general("adminA");
+  ok(await call("PUT", `/chat/channels/${first.id}/archive`, "adminA", { archived: true }), "admin archives");
+  ok(await call("PUT", `/chat/channels/${first.id}/archive`, "adminA", { archived: false }), "admin brings it back");
+  expect((await call("DELETE", `/chat/channels/${first.id}`, "adminA")).status < 300, "admin deletes it");
+});
+
 await check("people in two schools get one conversation per school; a DM of the other school is never reopened here", async () => {
   // Their conversation at Alpha, from before.
   sql(`insert into chat_channels (id, name, type, school_id) values ('${u("dmAlpha")}', 'alpha dm', 'direct', '${u("sA")}');
