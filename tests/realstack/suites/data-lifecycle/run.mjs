@@ -283,4 +283,32 @@ await check("while the database can't say whether a notice was already sent, the
   expect(notes("stuReq", "assignment_due_soon") === 1 && notes("adminA", "program_finished") === 1, `once it answers again: ${notes("stuReq", "assignment_due_soon")} / ${notes("adminA", "program_finished")}`);
 });
 
+await check("the hourly check that wakes a sleeping server counts due-tomorrow notices and program reminders, and stops counting once they are sent", async () => {
+  const due = () => n(`select public.scheduled_work_due()`);
+  expect(due() === 0, "seed: " + due());
+  sql(`insert into course_enrollments (course_id, student_id, status) values ('${u("cP1")}', '${u("stuReq")}', 'active');
+       insert into assignments (course_id, title, is_published, points_possible, due_date) values ('${u("cP1")}', 'Lab report', true, 10, now() + interval '10 hours'), ('${u("cP1")}', 'Next week', true, 10, now() + interval '6 days'), ('${u("cP1")}', 'Draft', false, 10, now() + interval '10 hours')`);
+  expect(due() === 1, "an assignment due in ten hours: " + due());
+  sql(`update programs set start_date = current_date - 90, end_date = current_date - 3 where id='${u("prog1")}';
+       update programs set start_date = current_date - 300, end_date = current_date - 200 where id='${u("progB")}'`);
+  expect(due() === 2, "and a program that finished three days ago (not one that finished 200 days ago): " + due());
+  ok(await cron(), "run"); await ctx.settle(400);
+  expect(notes("stuReq", "assignment_due_soon") === 1 && notes("adminA", "program_finished") === 1, "sent");
+  expect(due() === 0, "after sending, still counted: " + due());
+  // Closed 8 days ago: the first 'next dates' step. In the bin: nothing.
+  sql(`update programs set is_active = false, closed_at = now() - interval '8 days' where id='${u("prog1")}'`);
+  expect(due() === 1, "closed eight days ago: " + due());
+  sql(`update programs set deleted_at = now(), purge_after = now() + interval '10 days' where id='${u("prog1")}'`);
+  expect(due() === 0, "a deleted program: " + due());
+});
+
+await check("the change log keeps 90 days, also on a day the hourly database job ran the clean-up first", async () => {
+  sql(`delete from scheduled_job_runs`);
+  sql(`insert into school_change_log (school_id, user_id, role, via, method, path, status, fields, page, created_at) values ('${u("sA")}', '${u("staffA")}', 'staff', 'school', 'PATCH', '/old/one', 200, '{}', null, now() - interval '100 days'), ('${u("sA")}', '${u("staffA")}', 'staff', 'school', 'PATCH', '/recent/one', 200, '{}', null, now() - interval '80 days')`);
+  sql(`select public.run_db_maintenance()`);
+  ok(await cron(), "run"); await ctx.settle(300);
+  expect(n(`select count(*) from school_change_log where path = '/old/one'`) === 0, "a 100-day-old entry is still there");
+  expect(n(`select count(*) from school_change_log where path = '/recent/one'`) === 1, "an 80-day-old entry was removed");
+});
+
 process.exit(ctx.finish() ? 1 : 0);

@@ -73,9 +73,24 @@ async function runRetentionIfDue(): Promise<ScheduledRunResult["retention"]> {
   };
   logger.info(out, "[retention] cleanup done");
   await pruneUserActivity();
+  return out;
+}
+
+/**
+ * The clean-ups only the API does (the database's own run_db_maintenance(),
+ * called hourly by the GitHub Action, doesn't know them). They used to run
+ * inside the shared "retention" slot: whenever the Action took the day's slot
+ * first, the change log (promised: 90 days) and the sent-notice keys weren't
+ * pruned that day. Their own daily slot now.
+ */
+async function runApiCleanupIfDue(): Promise<void> {
+  const { data: claimed, error } = await supabaseAdmin.rpc("claim_scheduled_job", {
+    p_job: "retention_api",
+    p_min_interval: RETENTION_INTERVAL,
+  });
+  if (error || claimed !== true) return;
   await pruneNotificationEvents();
   await pruneChangeLog();
-  return out;
 }
 
 /** user_activity_days keeps 13 months (user-activity.sql); a missing table is fine. */
@@ -164,6 +179,7 @@ async function runOnce(): Promise<ScheduledRunResult> {
     logger.error({ err }, "[retention] failed");
     return "unavailable" as const;
   });
+  await runApiCleanupIfDue().catch((err) => logger.error({ err }, "[retention] api cleanup failed"));
   return { reminders, digests, openings, dueSoon, programReminders, retention, ms: Date.now() - t0 };
 }
 

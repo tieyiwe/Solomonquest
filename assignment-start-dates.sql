@@ -111,6 +111,47 @@ begin
                and available_from is not null and available_from <= now()' into m;
     n := n + coalesce(m, 0);
   end if;
+  -- "Due tomorrow" notices and the reminders about finished programs are sent
+  -- by the API too. They were not counted here, so while nobody was using the
+  -- app (a weekend, a holiday) nothing woke the API for them: the notice the
+  -- day before a deadline was never sent. Same rules as lib/dueSoon.ts and
+  -- lib/programReminders.ts; a notice already sent has its key in
+  -- notification_events.
+  if to_regclass('public.notification_events') is not null and to_regclass('public.assignments') is not null then
+    execute 'select count(*) from public.assignments a
+             where a.is_published = true and a.due_date > now() and a.due_date <= now() + interval ''24 hours''
+               and not exists (select 1 from public.notification_events e
+                               where e.key >= ''due_soon:'' || a.id::text || '':''
+                                 and e.key <  ''due_soon:'' || a.id::text || '';'')' into m;
+    n := n + coalesce(m, 0);
+    if exists (select 1 from information_schema.columns
+               where table_schema = 'public' and table_name = 'programs' and column_name = 'closed_at')
+       and exists (select 1 from information_schema.columns
+               where table_schema = 'public' and table_name = 'programs' and column_name = 'deleted_at') then
+      execute 'with p as (
+                 select id, end_date, is_active is not false as open,
+                        case when is_active is not false
+                             then ((now() - interval ''12 hours'') at time zone ''UTC'')::date - end_date
+                             else floor(extract(epoch from now() - closed_at) / 86400)::int end as days
+                 from public.programs
+                 where deleted_at is null and end_date is not null
+                   and end_date < ((now() - interval ''12 hours'') at time zone ''UTC'')::date
+                   and (is_active is not false or closed_at is not null)
+               ), s as (
+                 select id, end_date, open,
+                        case when days > 75 then null
+                             when open then case when days >= 28 then 28 when days >= 14 then 14 when days >= 7 then 7 when days >= 1 then 1 end
+                             else case when days >= 60 then 60 when days >= 30 then 30 when days >= 7 then 7 end end as step
+                 from p
+               )
+               select count(*) from s
+               where step is not null
+                 and not exists (select 1 from public.notification_events e
+                                 where e.key = ''program_'' || case when open then ''finished'' else ''next_dates'' end
+                                               || '':'' || id::text || '':'' || end_date::text || '':'' || step::text)' into m;
+      n := n + coalesce(m, 0);
+    end if;
+  end if;
   return n;
 end;
 $$;
