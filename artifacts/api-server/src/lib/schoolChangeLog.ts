@@ -1,6 +1,7 @@
 import type { Request, Response } from "express";
 import { supabaseAdmin } from "./supabase";
 import { logger } from "./logger";
+import { onAnswered } from "./onAnswered";
 
 /**
  * What a school's admins and staff did, for a super admin in School assist
@@ -66,7 +67,7 @@ export function watchSchoolChange(req: Request, res: Response, who: { userId: st
     return json(body);
   };
 
-  res.on("finish", () => {
+  onAnswered(res, () => {
     if (Date.now() < unavailableUntil) return;
     const body = isRecord(req.body) ? req.body : {};
     const lists = Object.entries(body).filter(([k, v]) => /ids$/i.test(k) && Array.isArray(v)) as [string, unknown[]][];

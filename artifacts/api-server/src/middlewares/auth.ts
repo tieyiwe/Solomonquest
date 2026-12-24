@@ -10,6 +10,7 @@ import { RECORDED_ROLES, watchSchoolChange } from "../lib/schoolChangeLog";
 import { runInAssist, runInHelp } from "../lib/assistContext";
 import { effectivePermissions, getGrantedPermissions, isMissingSupervisorTable, normalizePermissions } from "../lib/platformPermissions";
 import { isSuspendedIn } from "../lib/memberSuspensions";
+import { onAnswered } from "../lib/onAnswered";
 import { staleSchoolRefusal } from "../lib/activeSchoolGuard";
 import { helpTokenOf, recordHelpAction, resolveHelp, type HelpContext } from "../lib/helpSessions";
 
@@ -85,7 +86,7 @@ async function applyViewSession(
     const session = r.session;
     req.assistSession = session;
     if (isWrite && res) {
-      res.on("finish", () => recordAssistChange(session, req, res.statusCode));
+      onAnswered(res, () => recordAssistChange(session, req, res.statusCode));
       watchSchoolChange(req, res, { userId, schoolId, role: "super_admin", via: "assist" });
     }
   } else req.viewSession = r.session;
@@ -419,8 +420,8 @@ function continueIn(req: AuthenticatedRequest, next: NextFunction): void {
   else next();
 }
 
-/** The request's path under /api (whichever router it reached). */
+/** The request's path under /api, as Express read it to find the route (never the raw address: lib/plainUrl.ts). */
 function apiPathOf(req: Request): string {
-  const url = (req.originalUrl || req.url || "").split("?")[0];
+  const url = `${req.baseUrl}${req.path}`;
   return url.replace(/^\/api(?=\/|$)/i, "") || "/";
 }
