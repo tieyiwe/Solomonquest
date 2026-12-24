@@ -469,4 +469,20 @@ await check("a program in Deleted programs: its course and work are on no transc
   expect(back.length === before.length, "after restoring, missing from: " + before.filter((x) => !back.includes(x)).join("; "));
 });
 
+await check("a term's dates stay in order when one of them is edited, and an edit that can't be saved doesn't answer 'not found'", async () => {
+  const t = ok(await call("POST", "/terms", "adminA", { name: "Spring", startDate: "2027-01-10", endDate: "2027-05-30" }), "term", 201);
+  const early = await call("PATCH", `/terms/${t.id}`, "adminA", { endDate: "2026-12-01" });
+  expect(early.status === 400, "finish before the start: " + show(early));
+  const late = await call("PATCH", `/terms/${t.id}`, "adminA", { startDate: "2027-09-01" });
+  expect(late.status === 400, "start after the finish: " + show(late));
+  for (const body of [{ name: "" }, { name: null }, { startDate: "not a date" }, { endDate: "2027-13-45" }]) {
+    const r = await call("PATCH", `/terms/${t.id}`, "adminA", body);
+    expect(r.status === 400, JSON.stringify(body) + ": " + show(r));
+  }
+  expect(one(`select name || start_date || end_date from terms`) === "Spring2027-01-102027-05-30", "changed: " + one(`select name || start_date || end_date from terms`));
+  const bad = await call("POST", "/terms", "adminA", { name: "Bad", startDate: "soon", endDate: "later" });
+  expect(bad.status === 400 && !/syntax|invalid input/i.test(bad.text), "a made-up date: " + show(bad));
+  ok(await call("PATCH", `/terms/${t.id}`, "adminA", { startDate: "2027-02-01", endDate: "2027-06-30", name: "Spring 2027" }), "a real edit");
+});
+
 process.exit(ctx.finish() ? 1 : 0);

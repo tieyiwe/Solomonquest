@@ -4,6 +4,13 @@ import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 
 const router: IRouter = Router();
 
+/** A calendar day that exists, as YYYY-MM-DD (optionally with a time after it). */
+function realDay(v: unknown): v is string {
+  if (typeof v !== "string" || !/^\d{4}-\d{2}-\d{2}/.test(v)) return false;
+  const d = new Date(`${v.slice(0, 10)}T00:00:00Z`);
+  return !isNaN(d.getTime()) && d.toISOString().slice(0, 10) === v.slice(0, 10);
+}
+
 function canManageTerms(role: string | undefined): boolean {
   return role === "admin" || role === "super_admin" || role === "staff";
 }
@@ -55,6 +62,10 @@ router.post("/terms", requireAuth, async (req: AuthenticatedRequest, res): Promi
     return;
   }
 
+  if (typeof name !== "string" || !name.trim() || !realDay(startDate) || !realDay(endDate)) {
+    res.status(400).json({ error: "A term needs a name and real start and end dates (YYYY-MM-DD)" });
+    return;
+  }
   if (new Date(endDate) < new Date(startDate)) {
     res.status(400).json({ error: "endDate cannot be before startDate" });
     return;
@@ -122,6 +133,27 @@ router.patch("/terms/:id", requireAuth, async (req: AuthenticatedRequest, res): 
   if (status && !validStatuses.includes(status)) {
     res.status(400).json({ error: "Invalid status" });
     return;
+  }
+
+  // The same rules as creating a term. Editing one date used to be saved
+  // unchecked: a term could finish before it started, and a value the
+  // database refused answered "Term not found".
+  if (name !== undefined && (typeof name !== "string" || !name.trim())) {
+    res.status(400).json({ error: "A term needs a name" });
+    return;
+  }
+  if ((startDate !== undefined && !realDay(startDate)) || (endDate !== undefined && !realDay(endDate))) {
+    res.status(400).json({ error: "Dates must be real dates (YYYY-MM-DD)" });
+    return;
+  }
+  if (startDate !== undefined || endDate !== undefined) {
+    const { data: current } = await supabaseAdmin.from("terms").select("start_date, end_date").eq("id", id).maybeSingle();
+    const start = String(startDate ?? current?.start_date ?? "").slice(0, 10);
+    const end = String(endDate ?? current?.end_date ?? "").slice(0, 10);
+    if (start && end && end < start) {
+      res.status(400).json({ error: "endDate cannot be before startDate" });
+      return;
+    }
   }
 
   const updates: Record<string, unknown> = {};
