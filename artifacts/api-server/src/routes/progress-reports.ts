@@ -311,18 +311,23 @@ router.get("/students/:id/progress-report", requireAuth, async (req: Authenticat
   const teacherName = new Map((teachers ?? []).map((t) => [t.id as string, fullName(t)]));
 
   // Recent activity: submissions, quiz attempts, logins.
+  const scopeIds = courseIds.length > 0 ? courseIds : [NO_SCHOOL];
   const [subsRes, attemptsRes, loginsRes] = await Promise.all([
     supabaseAdmin
       .from("submissions")
-      .select("submitted_at, status, assignments:assignment_id (title, course_id)")
+      // Only these courses' work counts towards the newest 15 (another
+      // school's or teacher's used to fill them, leaving this list empty).
+      .select("submitted_at, status, assignments:assignment_id!inner (title, course_id)")
       .eq("student_id", studentId)
+      .in("assignments.course_id", scopeIds)
       .not("submitted_at", "is", null)
       .order("submitted_at", { ascending: false })
       .limit(15),
     supabaseAdmin
       .from("quiz_attempts")
-      .select("submitted_at, score, quizzes:quiz_id (title, course_id)")
+      .select("submitted_at, score, quizzes:quiz_id!inner (title, course_id)")
       .eq("student_id", studentId)
+      .in("quizzes.course_id", scopeIds)
       .in("status", ["submitted", "graded"])
       .order("submitted_at", { ascending: false })
       .limit(10),

@@ -212,11 +212,13 @@ async function prepareSubmission(raw: SubmissionBody): Promise<{ ok: true; prepa
   }
 
   if (formResponses !== undefined && !Array.isArray(formResponses)) return refuse(400, { error: "formResponses must be a list" });
-  const responses = (formResponses ?? []) as { fieldId?: unknown; value?: unknown }[];
+  let responses = (formResponses ?? []) as { fieldId?: unknown; value?: unknown }[];
   if (responses.length > MAX_FORM_RESPONSES) return refuse(400, { error: "Too many form answers" });
   if (responses.some((r) => !r || typeof r.fieldId !== "string" || (r.value != null && typeof r.value !== "string") || String(r.value ?? "").length > MAX_ANSWER_CHARS)) {
     return refuse(400, { error: `Each answer must be text of at most ${MAX_ANSWER_CHARS} characters` });
   }
+  // One answer per question (the last one given).
+  responses = [...new Map(responses.map((r) => [r.fieldId, r])).values()];
   const fieldLabels = new Map<string, string>();
   if (responses.length > 0) {
     // Answers may only be attached to this school's own application-form fields.
@@ -233,7 +235,8 @@ async function prepareSubmission(raw: SubmissionBody): Promise<{ ok: true; prepa
 
   // Applying to a program can stand on its own (its courses are enrolled
   // on approval); otherwise at least one course is still required.
-  const courseIds = Array.isArray(rawCourseIds) ? rawCourseIds : [];
+  // Each once: one named twice broke the save (one row per course).
+  const courseIds = Array.isArray(rawCourseIds) ? Array.from(new Set(rawCourseIds)) : [];
   if (courseIds.length > MAX_COURSE_SELECTIONS || courseIds.some((c) => typeof c !== "string")) {
     return refuse(400, { error: "Too many courses selected" });
   }
