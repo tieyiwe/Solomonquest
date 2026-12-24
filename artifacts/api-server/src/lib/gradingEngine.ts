@@ -396,6 +396,9 @@ export async function computeCourseGrades(courseId: string, studentIds: string[]
     supabaseAdmin.from("assignments").select("id, points_possible").eq("course_id", courseId).eq("is_published", true),
     supabaseAdmin.from("quizzes").select("*").eq("course_id", courseId),
   ]);
+  // As in computeCourseGrade(): a failed lookup is not "no grades".
+  const failed = courseRes.error ?? assignmentsRes.error ?? quizzesRes.error;
+  if (failed) throw new Error(`course grades lookup failed: ${failed.message}`);
   const assignments = (assignmentsRes.data ?? []) as { id: string; points_possible: number | null }[];
   const assignmentIds = assignments.map((a) => a.id);
   const quizIds = countedQuizIds(quizzesRes.data as Record<string, unknown>[] | null, opts);
@@ -415,6 +418,10 @@ export async function computeCourseGrades(courseId: string, studentIds: string[]
       : Promise.resolve({ data: [] as (AttemptRow & { student_id: string })[] }),
     supabaseAdmin.from("attendance").select("student_id, status").eq("course_id", courseId),
   ]);
+
+  for (const r of [subsRes, attemptsRes, attendanceRes] as { error?: { message: string } | null }[]) {
+    if (r.error) throw new Error(`course grades lookup failed: ${r.error.message}`);
+  }
 
   const gradeBy = new Map<string, number | null>();
   for (const s of (subsRes.data ?? []) as { assignment_id: string; student_id: string; grade: number | null }[]) {

@@ -163,6 +163,20 @@ const sendDigest = async () => {
   return emails.map((e) => String(e.to).toLowerCase());
 };
 
+await check("gradebook: a failed lookup is an error, not a class without grades", async () => {
+  ok(await call("GET", "/gradebook?course_id=cA", "tA"), "gradebook");
+  ctx.allow500();
+  for (const table of ["quizzes", "attendance"]) {
+    sql(`revoke select on ${table} from service_role`);
+    try {
+      const r = await call("GET", "/gradebook?course_id=cA", "tA");
+      expect(r.status >= 500, `${table} unreadable: ${r.status} ${r.text.slice(0, 200)}`);
+    } finally {
+      sql(`grant select on ${table} to service_role`);
+    }
+  }
+});
+
 await check("digest: a quiz score the teacher holds back isn't told to the parents", async () => {
   quiz("qh", "cA", false);
   attempt("qh", "s1", 1, 10);
