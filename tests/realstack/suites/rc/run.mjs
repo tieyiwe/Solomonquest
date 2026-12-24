@@ -49,7 +49,7 @@ await check("F1 view-as: a school admin can't view as someone who also belongs t
   expect(t.status === 403, "test-mode s2 views as s1: " + show(t));
   // Controls: a single-school student still works; a super admin still can.
   const c = await call("POST", "/admin/impersonate/s2", "adminA", {});
-  expect(c.status === 200 && c.json?.emailOtp, "control: view as s2 " + show(c));
+  expect(c.status === 200 && c.json?.session?.access_token, "control: view as s2 " + show(c));
   db.profiles.push({ id: "super", role: "super_admin", school_id: null, email: "super@x.test", first_name: "Sue", last_name: "Per" });
   const sa = await call("POST", "/admin/impersonate/s1", "super", {});
   expect(sa.status === 200, "super admin views as s1 " + show(sa));

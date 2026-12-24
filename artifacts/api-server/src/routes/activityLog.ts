@@ -44,6 +44,27 @@ router.post("/activity-log", requireAuth, async (req: AuthenticatedRequest, res)
   }
 });
 
+/**
+ * The two people behind the entries written during a help session. A route
+ * that logs on its own names the account it ran in (metadata.help_session,
+ * lib/auditLog.ts); help_change names the helper (metadata.session_id). The
+ * names are the session's own: they outlive the accounts.
+ */
+async function helpersOf(rows: Record<string, unknown>[]): Promise<Map<string, { helper: string; account: string }>> {
+  const of = new Map<string, string>();
+  for (const e of rows) {
+    const m = e.metadata as { help_session?: unknown; session_id?: unknown } | null;
+    const id = m?.help_session ?? (e.action === "help_change" ? m?.session_id : null);
+    if (typeof id === "string") of.set(e.id as string, id);
+  }
+  const out = new Map<string, { helper: string; account: string }>();
+  if (!of.size) return out;
+  const { data } = await supabaseAdmin.from("help_sessions").select("id, helper_name, helped_name").in("id", [...new Set(of.values())]);
+  const names = new Map((data ?? []).map((s) => [s.id as string, { helper: s.helper_name as string, account: s.helped_name as string }]));
+  for (const [entry, id] of of) if (names.has(id)) out.set(entry, names.get(id)!);
+  return out;
+}
+
 // GET /activity-log — fetch activity log for school admins
 router.get("/activity-log", requireAuth, async (req: AuthenticatedRequest, res): Promise<void> => {
   const role = req.userRole;
@@ -103,6 +124,8 @@ router.get("/activity-log", requireAuth, async (req: AuthenticatedRequest, res):
   const performerIds = Array.from(new Set((data ?? []).map((e) => e.performed_by as string | null).filter((x): x is string => !!x)));
   const rolesHere = await schoolRolesOf(performerIds, req.schoolId).catch(() => new Map<string, string>());
 
+  const helps = await helpersOf(data ?? []);
+
   res.json({
     entries: (data ?? []).map((e: Record<string, unknown>) => {
       const profile = e.profiles as Record<string, unknown> | null;
@@ -120,6 +143,8 @@ router.get("/activity-log", requireAuth, async (req: AuthenticatedRequest, res):
         // Not a member: someone from the platform who came through School assist.
         performerRole: rolesHere.get(e.performed_by as string) ??
           (String(e.action).startsWith("school_assist_") || (e.metadata as { school_assist?: unknown } | null)?.school_assist ? "super_admin" : ""),
+        // Made in a help session: who really did it, and in whose account.
+        help: helps.get(e.id as string) ?? null,
         createdAt: e.created_at,
       };
     }),

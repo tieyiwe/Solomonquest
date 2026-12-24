@@ -6,6 +6,7 @@ import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { activeCourseIdsOf, courseHere } from "../lib/courseAccess";
 import { roleFeatureAllowed } from "../lib/roleFeatures";
 import { gradeSubmission } from "../lib/gradingEngine";
+import { helperMaySee } from "../lib/helpSessions";
 import {
   parseLatePolicyInput,
   latePolicyFields,
@@ -289,7 +290,8 @@ async function withStudentView<T extends { id: unknown; dueDate: unknown }>(
       extendedDueDate: ext?.extendedDueAt ?? null,
       penaltyWaived: ext?.waivePenalty ?? false,
       hasSubmitted: handedIn,
-      submissionStatus: handedIn ? sub!.status : null,
+      // "graded" says a mark exists: hidden with it, as on the dashboard.
+      submissionStatus: handedIn ? (hideGrades ? "submitted" : sub!.status) : null,
       grade: graded?.grade ?? null,
       // The student's own feedback: it was saved by the teacher and
       // emailed about, but no student screen could ever show it.
@@ -306,7 +308,8 @@ async function withStudentView<T extends { id: unknown; dueDate: unknown }>(
 
 async function gradesHidden(req: AuthenticatedRequest): Promise<boolean> {
   try {
-    return !(await roleFeatureAllowed(req.schoolId, req.userRole, "grades"));
+    // Nor on a helper's screen before the student allowed "Grades and records".
+    return !(await roleFeatureAllowed(req.schoolId, req.userRole, "grades")) || !(await helperMaySee(req, "records"));
   } catch {
     return true; // can't tell: don't show a mark the school may have hidden
   }

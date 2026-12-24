@@ -12,6 +12,7 @@ import { effectivePermissions, getGrantedPermissions, isMissingSupervisorTable, 
 import { isSuspendedIn } from "../lib/memberSuspensions";
 import { onAnswered } from "../lib/onAnswered";
 import { staleSchoolRefusal } from "../lib/activeSchoolGuard";
+import { viewedBy } from "../lib/viewAs";
 import { helpTokenOf, recordHelpAction, resolveHelp, type HelpContext } from "../lib/helpSessions";
 
 export interface AuthenticatedRequest extends Request {
@@ -100,7 +101,8 @@ async function applyViewSession(
  */
 async function applyHelp(req: AuthenticatedRequest, res: Response | null, helperId: string, token: string): Promise<boolean> {
   const path = apiPathOf(req);
-  if (tabSessionOf(req)) {
+  // Nor from a "View as" of the helper: only they themself may work here.
+  if (tabSessionOf(req) || (await viewedBy(req).catch(() => "admin"))) {
     res?.status(403).json({ error: "This help session is over.", code: "help_over" });
     return false;
   }
@@ -123,7 +125,7 @@ async function applyHelp(req: AuthenticatedRequest, res: Response | null, helper
   req.helpSession = ctx;
   if (res) {
     recordHelpAction(ctx, req, res, path);
-    if (RECORDED_ROLES.has(ctx.helpedRole)) watchSchoolChange(req, res, { userId: ctx.helpedId, schoolId: ctx.schoolId, role: ctx.helpedRole, via: "school" });
+    if (RECORDED_ROLES.has(ctx.helpedRole)) watchSchoolChange(req, res, { userId: ctx.helpedId, schoolId: ctx.schoolId, role: ctx.helpedRole, via: "school", helpSession: ctx.id });
   }
   return true;
 }

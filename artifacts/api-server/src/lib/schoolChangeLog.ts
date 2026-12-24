@@ -50,7 +50,7 @@ const text = (v: unknown, max: number): string | null => (typeof v === "string" 
 let unavailableUntil = 0;
 
 /** Watches one request's answer and records it. Call once, before the route runs. */
-export function watchSchoolChange(req: Request, res: Response, who: { userId: string; schoolId: string; role: string; via: ChangeVia }): void {
+export function watchSchoolChange(req: Request, res: Response, who: { userId: string; schoolId: string; role: string; via: ChangeVia; helpSession?: string }): void {
   const method = req.method.toUpperCase();
   if (method === "GET" || method === "HEAD" || method === "OPTIONS") return;
   const path = cleanPath((req.originalUrl || req.url || "").split("?")[0].replace(/^\/api(?=\/|$)/i, ""));
@@ -85,6 +85,8 @@ export function watchSchoolChange(req: Request, res: Response, who: { userId: st
       item_count: lists.length ? Math.max(...lists.map(([, v]) => v.length)) : null,
       error,
       page: pageOf(req),
+      // Made by a helper in this person's account (help-sessions-safety.sql).
+      ...(who.helpSession ? { help_session: who.helpSession } : {}),
     };
     void Promise.resolve(supabaseAdmin.from("school_change_log").insert(row))
       .then(({ error: err }) => {

@@ -7,6 +7,7 @@
 import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
+import { gzipSync } from "node:zlib";
 import { makeCtx } from "../../realctx.mjs";
 import { alias, tokenFor } from "../../harness.mjs";
 import { seedObject as coreSeed } from "../seed-core.mjs";
@@ -47,12 +48,19 @@ const fresh = () => globalThis.__clearHelpCache?.();
 const ask = (who, person, kind = "request", topic = "Please help") => call("POST", "/help/sessions", who, { kind, personId: u(person), topic, category: "assignments" });
 const refused = (r, code) => r.status === 403 && r.json?.code === code;
 
+/** Parcels of the helper's screen, as rrweb sends them: a whole page, and what changed since. */
+const pack = (events) => gzipSync(JSON.stringify(events)).toString("base64");
+const PAGE = pack([{ type: 4, data: { href: "x", width: 100, height: 100 }, timestamp: 1 }, { type: 2, data: { node: { type: 0, childNodes: [], id: 1 }, initialOffset: { left: 0, top: 0 } }, timestamp: 2 }]);
+const MOVE = pack([{ type: 3, data: { source: 0, adds: [{ parentId: 1, node: { type: 2, tagName: "p", attributes: {}, childNodes: [], id: 9 } }] }, timestamp: 3 }]);
+const screen = (s, helper, b = { body: PAGE }) => call("POST", `/help/sessions/${s.id}/screen`, helper, b);
 /** A running session: helper works in helped's account. */
 async function start(helped, helper) {
   const r = ok(await ask(helped, helper), "ask", 201);
   ok(await call("POST", `/help/sessions/${r.id}/accept`, helper, {}), "accept");
   const c = ok(await call("POST", `/help/sessions/${r.id}/code`, helped, {}), "code");
   const e = ok(await call("POST", `/help/sessions/${r.id}/enter`, helper, { code: c.code }), "enter");
+  // The helper's tab shows itself before it can do anything.
+  ok(await screen(r, helper), "screen");
   return { id: r.id, token: e.token, code: c.code };
 }
 const permit = async (s, helper, helped, area, allow = true) => {
@@ -213,10 +221,10 @@ await check("it only runs while the person is there, and every way it ends takes
 });
 
 await check("the live picture: only the helper sends it, only the person sees it, gone when it ends; changes are recorded with both names", async () => {
-  const s = await start("adminA", "ad2"); const body = Buffer.from("[1]").toString("base64");
+  const s = await start("adminA", "ad2"); const body = PAGE;
   expect((await call("POST", `/help/sessions/${s.id}/screen`, "adminA", { body })).status === 403 && (await call("GET", `/help/sessions/${s.id}/watch`, "ad2")).status === 403, "the wrong side");
-  for (const bad of [{ body: "<b>" }, { body: 5 }, { body: "A".repeat(1_600_000) }]) expect((await call("POST", `/help/sessions/${s.id}/screen`, "ad2", bad)).status === 400, "accepted " + String(bad.body).slice(0, 9));
-  ok(await call("POST", `/help/sessions/${s.id}/screen`, "ad2", { body, full: true }), "full"); ok(await call("POST", `/help/sessions/${s.id}/screen`, "ad2", { body }), "next");
+  for (const bad of [{ body: "<b>" }, { body: 5 }, { body: "A".repeat(1_600_000) }, { body: Buffer.from("not a zip").toString("base64") }, { body: pack("text") }, { body: gzipSync("[{" + " ".repeat(60_000_000)).toString("base64") }]) expect((await call("POST", `/help/sessions/${s.id}/screen`, "ad2", bad)).status === 400, "accepted " + String(bad.body).slice(0, 9));
+  ok(await call("POST", `/help/sessions/${s.id}/screen`, "ad2", { body }), "full"); ok(await call("POST", `/help/sessions/${s.id}/screen`, "ad2", { body: MOVE }), "next");
   const w = ok(await call("GET", `/help/sessions/${s.id}/watch`, "adminA"), "watch"); expect(w.frames.length === 2 && w.helperHere, show({ json: w }));
   expect(ok(await call("GET", `/help/sessions/${s.id}/watch?after=${w.frames[1].id}`, "adminA"), "watch on").frames.length === 0, "sent twice");
   // A change in their name.
@@ -379,7 +387,8 @@ await check("a session left open in another school, or past its time, doesn't ke
 });
 
 await check("no picture of the screen outlives the session: sent as it ends, or left behind when both closed their browsers", async () => {
-  const body = Buffer.from("x".repeat(400_000)).toString("base64"); let left = 0;
+  const noise = Array.from({ length: 40_000 }, () => Math.random().toString(36)).join("");
+  const body = pack([{ type: 2, data: { node: { type: 0, childNodes: [], id: 1, noise } }, timestamp: 1 }]); let left = 0;
   for (let i = 0; i < 5; i++) {
     sql("delete from help_sessions"); fresh(); const s = await start("s1", "tA"); const send = () => call("POST", `/help/sessions/${s.id}/screen`, "tA", { body, full: true });
     await Promise.all([send(), send(), call("POST", `/help/sessions/${s.id}/stop`, "s1", {}), send(), send()]); left += Number(one("select count(*) from help_frames"));
@@ -389,7 +398,7 @@ await check("no picture of the screen outlives the session: sent as it ends, or 
   const run = async () => ok(await call("POST", "/internal/run-scheduled", null, {}, { Authorization: "Bearer cron-secret-test", "X-Cron-Secret": "cron-secret-test" }), "run");
   sql("delete from help_sessions"); fresh(); const s = await start("s1", "tA");
   const old = `insert into help_frames (session_id, body, full_view, created_at) values ('${u(s.id)}', 'x', true, now() - interval '5 minutes')`;
-  sql(old); await run(); expect(one("select count(*) from help_frames") === "1", "the picture of a helper who is there was taken away");
+  sql("delete from help_frames"); sql(old); await run(); expect(one("select count(*) from help_frames") === "1", "the picture of a helper who is there was taken away");
   sql("update help_sessions set helper_seen_at = now() - interval '5 minutes'"); await run(); expect(one("select count(*) from help_frames") === "0", "a picture stayed after the helper was gone");
   sql("update help_sessions set expires_at = now() - interval '10 minutes'"); await run(); expect(one("select status || ' ' || ended_reason || ' ' || (ended_at = expires_at) from help_sessions") === "ended expired true", "never closed");
 });
@@ -404,6 +413,118 @@ await check("putting a student in a program and reading its list need the same y
   const s = await start("own", "adminA"); const x = "00000000-0000-4000-8000-0000000000aa";
   for (const [m, p, area] of [["GET", `/programs/${x}/students`, "people"], ["POST", `/programs/${x}/enroll-student`, "people"], ["POST", `/bulk/assignments/${x}/extensions`, "records"]]) { const r = await as(s.token, m, p, "adminA", m === "GET" ? undefined : {}); expect(refused(r, "help_permission") && r.json.area === area, `${m} ${p}: ${show(r)}`); }
   ok(await as(s.token, "GET", "/programs", "adminA"), "the programs themselves are open");
+});
+
+await check("no picture of the helper's screen, no help: nothing is opened or changed until it arrives, after a gap, or on a page too large to show; it goes on by itself", async () => {
+  const r = ok(await ask("s1", "tA"), "ask", 201); ok(await call("POST", `/help/sessions/${r.id}/accept`, "tA", {}), "accept");
+  const c = ok(await call("POST", `/help/sessions/${r.id}/code`, "s1", {}), "code"); const e = ok(await call("POST", `/help/sessions/${r.id}/enter`, "tA", { code: c.code }), "enter");
+  const s = { id: r.id, token: e.token }; const opens = () => as(s.token, "GET", "/courses/my", "tA"); const changes = () => as(s.token, "PUT", "/users/me/locale", "tA", { locale: "fr" });
+  const paused = async (what) => { for (const x of [await opens(), await changes()]) expect(refused(x, "help_no_screen"), `${what}: ${show(x)}`); const w = ok(await call("GET", `/help/sessions/${s.id}/watch?frames=0`, "s1"), "watch"); expect(w.status === "active" && w.picture === false, `${what}: the person isn't told: ${JSON.stringify(w)}`); };
+  const goes = async (what) => { ok(await opens(), what); expect((await changes()).json?.code === "help_permission", what + ": a change"); expect(ok(await call("GET", `/help/sessions/${s.id}/watch?frames=0`, "s1"), "watch").picture === true, what + ": the person isn't told"); };
+  await paused("before the first picture"); ok(await as(s.token, "GET", "/auth/me", "tA"), "who the tab belongs to (it can't start without)");
+  ok(await screen(s, "tA", {}), "empty"); await paused("a tab that says it's there and sends nothing");
+  ok(await screen(s, "tA", { body: MOVE }), "changes"); await paused("changes to a page that was never shown");
+  expect(ok(await screen(s, "tA"), "page").picture === true, "the helper isn't told"); await goes("with a picture");
+  sql("update help_sessions set helper_screen_at = now() - interval '20 seconds'"); fresh(); await goes("a slow phone: 20 seconds since the last one");
+  sql("update help_sessions set helper_screen_at = now() - interval '31 seconds'"); fresh(); await paused("31 seconds without one");
+  ok(await screen(s, "tA", { body: pack([{ type: 5, data: { tag: "still", payload: {} }, timestamp: 9 }]) }), "still"); await goes("nothing moved, and it says so");
+  expect(ok(await screen(s, "tA", { tooLarge: true }), "too large").picture === false, "the helper isn't told"); fresh(); await paused("a page too large to show");
+  ok(await screen(s, "tA"), "page"); await goes("another page"); expect((await screen(s, "tA", { body: gzipSync("[{" + " ".repeat(40_000_000)).toString("base64") })).status === 400, "a parcel the person's screen can't draw"); fresh(); await paused("a parcel that can't be drawn");
+  // A yes for one deletion isn't used up by a try that was refused for the picture.
+  ok(await screen(s, "tA"), "page"); await permit(s, "tA", "s1", "delete"); ok(await screen(s, "tA", { tooLarge: true }), "too large"); fresh();
+  expect(refused(await as(s.token, "DELETE", "/terms/x", "tA"), "help_no_screen") && one("select status from help_grants where area='delete'") === "allowed", "the yes was used up");
+});
+
+await check("a session ends as soon as its reason is gone: the student or the parent's child left the teacher's course, another teacher took it, or either of the two has another role", async () => {
+  const ways = [
+    ["the student dropped the course", "s1", "tA", () => `update course_enrollments set status='dropped' where student_id='${u("s1")}' and course_id='${u("cA")}'`],
+    ["the student was taken off the course", "s1", "tA", () => `delete from course_enrollments where student_id='${u("s1")}' and course_id='${u("cA")}'`],
+    ["the parent's child dropped it", "par", "tA", () => `update course_enrollments set status='dropped' where student_id='${u("s1")}' and course_id='${u("cA")}'`],
+    ["another teacher has the course", "s1", "tA", () => `update courses set teacher_id='${u("tA2")}' where id='${u("cA")}'`],
+    ["the helper became an admin", "s1", "tA", () => `update school_memberships set role='admin' where user_id='${u("tA")}'; update profiles set role='admin' where id='${u("tA")}'`],
+    ["the student became staff", "s1", "adminA", () => `update school_memberships set role='staff' where user_id='${u("s1")}'; update profiles set role='staff' where id='${u("s1")}'`],
+    ["the helper left the school", "s1", "tA", () => `delete from school_memberships where user_id='${u("tA")}'; update profiles set school_id=null where id='${u("tA")}'`],
+  ];
+  const over = [];
+  for (const [what, helped, helper, end] of ways) for (const step of ["request", "accept", "code", "enter", "use"]) {
+    ctx.seed(); fresh(); globalThis.__clearProfileCache?.();
+    if (step === "request") { sql(end()); fresh(); if (!/role|became|left the school/.test(what)) { const x = await ask(helped, helper); if (!refused(x, "help_not_allowed")) over.push(`${what}: asked anyway ${x.status}`); } continue; }
+    let r; let token; let code;
+    if (step === "use") { const s = await start(helped, helper); r = s; token = s.token; ok(await as(token, "GET", "/courses/my", helper), what + ": before"); }
+    else { r = ok(await ask(helped, helper), "ask", 201); if (step !== "accept") ok(await call("POST", `/help/sessions/${r.id}/accept`, helper, {}), "accept"); if (step === "enter") code = ok(await call("POST", `/help/sessions/${r.id}/code`, helped, {}), "code").code; }
+    sql(end()); fresh();
+    const x = step === "use" ? await as(token, "PUT", "/users/me/locale", helper, { locale: "fr" }) : step === "code" ? await call("POST", `/help/sessions/${r.id}/code`, helped, {}) : await call("POST", `/help/sessions/${r.id}/${step}`, helper, step === "enter" ? { code } : {});
+    if (x.status < 400) over.push(`${what}: ${step} ${x.status}`);
+    if (one(`select status || ' ' || coalesce(ended_reason, '') from help_sessions where id='${u(r.id)}'`) !== "ended access" && !/left the school/.test(what)) over.push(`${what}: ${step} left it ${one(`select status || ' ' || coalesce(ended_reason, '') from help_sessions where id='${u(r.id)}'`)}`);
+  }
+  expect(!over.length, over.join(" | "));
+});
+
+await check("figures on open pages wait for the yes too: marks and feedback on a student's dashboard and assignments, work to grade on a teacher's, people and applications on an admin's", async () => {
+  sql(`insert into assignments (id, course_id, title, is_published, points_possible, due_date) values (gen_random_uuid(), '${u("cA")}', 'Essay', true, 100, now() + interval '3 days');
+       insert into submissions (assignment_id, student_id, status, grade, raw_grade, feedback, graded_at) select id, '${u("s1")}', 'graded', 77, 81, 'QX_FEEDBACK', now() from assignments where title='Essay';
+       insert into submissions (assignment_id, student_id, status) select id, '${u("s2")}', 'submitted' from assignments where title='Essay';
+       insert into student_applications (school_id, status, applicant_first_name, applicant_last_name, applicant_email, email_verified_at) values ('${u("sA")}', 'submitted', 'Ann', 'Applicant', 'ann@x.test', now())`);
+  const id = one("select id from assignments where title='Essay'"); const marks = (j) => /QX_FEEDBACK|\b77\b|\b81\b|"graded"|Assignment graded/.test(JSON.stringify(j).replace(/"(id|dueDate|originalDueDate|submittedAt|createdAt)":"[^"]*"/g, "")); const leaks = [];
+  const s = await start("s1", "tA"); const pages = ["/dashboard/student/stats", `/assignments/${id}`, `/courses/${u("cA")}/assignments`];
+  for (const p of pages) { const j = ok(await as(s.token, "GET", p, "tA"), p); if (marks(j) || j.averageGrade || (Array.isArray(j) && j.some((a) => a.gradedAt || a.grade !== null)) || j.gradedAt) leaks.push(`student ${p}: ${JSON.stringify(j).slice(0, 300)}`); expect(marks(ok(await call("GET", p, "s1"), "own " + p)), `the student no longer sees their own marks: ${p}`); }
+  await permit(s, "tA", "s1", "records"); for (const p of pages) expect(marks(ok(await as(s.token, "GET", p, "tA"), p)), "still hidden after the yes: " + p);
+  ok(await call("POST", `/help/sessions/${s.id}/stop`, "tA", {}), "stop");
+  const t2 = await start("tA", "adminA"); const t = ok(await as(t2.token, "GET", "/dashboard/teacher/stats", "adminA"), "teacher"); if (t.pendingGrading || t.recentActivity.length) leaks.push("teacher: " + JSON.stringify(t)); expect(t.totalCourses === 1, "courses are open");
+  expect(ok(await call("GET", "/dashboard/teacher/stats", "tA"), "own").pendingGrading === 1, "the teacher no longer sees their own"); await permit(t2, "adminA", "tA", "records"); expect(ok(await as(t2.token, "GET", "/dashboard/teacher/stats", "adminA"), "teacher").pendingGrading === 1, "hidden after the yes");
+  ok(await call("POST", `/help/sessions/${t2.id}/stop`, "adminA", {}), "stop");
+  const a2 = await start("own", "adminA"); const a = ok(await as(a2.token, "GET", "/dashboard/admin/stats", "adminA"), "admin"); if (a.totalStudents || a.totalTeachers || a.pendingApplications || /application/.test(JSON.stringify(a.recentActivity))) leaks.push("admin: " + JSON.stringify(a)); expect(a.totalCourses === 2, "courses are open");
+  for (const p of ["/programs/deleted", `/courses/${u("cA")}/audit-log`]) { const x = await as(a2.token, "GET", p, "adminA"); if (!refused(x, "help_permission")) leaks.push(p + " " + x.status); }
+  await permit(a2, "adminA", "own", "people"); expect(ok(await as(a2.token, "GET", "/dashboard/admin/stats", "adminA"), "admin").totalStudents > 0, "hidden after the yes");
+  expect(!leaks.length, leaks.join(" | "));
+});
+
+await check("a change that breaks off with a server error is in the log, marked as failed; one that was refused isn't there", async () => {
+  sql(`insert into help_settings (school_id, areas) values ('${u("sA")}', '{"settings":"open"}')`); const s = await start("adminA", "ad2");
+  sql(`insert into assignments (id, course_id, title, is_published) values (gen_random_uuid(), '${u("cA")}', 'Breaks', true); insert into submissions (assignment_id, student_id, status) select id, '${u("s1")}', 'submitted' from assignments where title='Breaks'`);
+  const id = one("select id from assignments where title='Breaks'"); await permit(s, "ad2", "adminA", "delete");
+  // The work handed in is deleted first; then the assignment itself can't be.
+  ctx.allow500(); sql(`create or replace function qx_break() returns trigger language plpgsql as $f$ begin raise exception 'broken for a test'; end $f$; create trigger qx_break before delete on assignments for each row execute function qx_break()`);
+  let r; try { r = await as(s.token, "DELETE", `/assignments/${id}`, "ad2"); } finally { sql("drop trigger qx_break on assignments; drop function qx_break()"); }
+  expect(r.status >= 500 && one(`select count(*) from submissions where assignment_id='${id}'`) === "0", "not a change that broke off partway: " + show(r)); expect((await as(s.token, "POST", "/terms", "ad2", {})).status === 400, "an empty term"); ok(await as(s.token, "POST", "/terms", "ad2", { name: "Fine", startDate: "2027-01-01", endDate: "2027-03-01" }), "fine", 201); await new Promise((z) => setTimeout(z, 300));
+  const acts = ok(await call("GET", `/help/sessions/${s.id}/watch`, "adminA"), "watch").actions; expect(acts.length === 2 && acts[1].failed === true && acts[0].failed === false, "what the person sees: " + JSON.stringify(acts));
+  const log = ok(await call("GET", "/help/log", "own"), "log").sessions[0].actions; expect(log.length === 2 && log[0].failed === true && log[1].failed === false, "the school's log: " + JSON.stringify(log));
+  expect(one("select count(*) from platform_audit_log where action='help_change' and metadata->>'failed'='true'") === "1", "the activity log");
+});
+
+await check("the school's activity log and School assist name both: the helper, and whose account it was", async () => {
+  sql(`insert into help_settings (school_id, areas) values ('${u("sA")}', '{"people":"open"}')`); const s = await start("own", "adminA");
+  ok(await as(s.token, "PATCH", `/users/${u("s2")}`, "adminA", { firstName: "Suzy" }), "change"); ok(await as(s.token, "POST", "/courses", "adminA", { title: "Chemistry", name: "Chemistry" }), "course", 201); await new Promise((z) => setTimeout(z, 400));
+  // A row a route wrote itself, in the name of the account (as deleting or archiving does).
+  sql(`insert into platform_audit_log (action, performed_by, school_id, metadata) values ('course_deleted', '${u("own")}', '${u("sA")}', jsonb_build_object('help_session', '${u(s.id)}', 'helped_by', '${u("adminA")}')), ('course_archived', '${u("own")}', '${u("sA")}', null)`);
+  const both = (e) => /Ada Admin/.test(e.help?.helper ?? "") && /Olu Owner/.test(e.help?.account ?? "");
+  const log = ok(await call("GET", "/activity-log", "ad2"), "log").entries; const made = log.filter((e) => ["help_change", "course_deleted"].includes(e.action)); expect(made.length >= 3 && made.every(both), JSON.stringify(made.map((e) => [e.action, e.performerName, e.help])));
+  expect(log.find((e) => e.action === "course_archived").help === null, "the owner's own work is put on a helper");
+  sql(`update help_sessions set helper_id=null where id='${u(s.id)}'`); expect(ok(await call("GET", "/activity-log", "ad2"), "log").entries.filter((e) => e.action === "course_deleted").every(both), "the helper's name went with their account (what deleting it does to the session)");
+  expect(one(`select count(*) from school_change_log where help_session='${u(s.id)}'`) >= "1", "School assist's list doesn't know it was a helper");
+});
+
+await check("View as: the server knows it (renewed too), and such a session can't ask, accept, show the code, enter, answer, watch, stop or read the log; the person themself still can, and View as works as before", async () => {
+  const via = (t, m, p, body) => fetch(`${ctx.base}${p}`, { method: m, headers: { Authorization: `Bearer ${t}`, "Content-Type": "application/json" }, ...(m === "GET" ? {} : { body: JSON.stringify(body ?? {}) }) }).then(async (r) => ({ status: r.status, json: await r.json().catch(() => null) }));
+  const viewed = async (who, by) => { const r = ok(await via(tokenFor(u(by)), "POST", `/admin/impersonate/${u(who)}`), `view ${who}`); expect(!r.emailOtp, "the one-time link still goes to the browser, which could redeem it unseen"); expect(r.session?.access_token && r.session.refresh_token, "no session: " + JSON.stringify(r).slice(0, 200)); return r.session; };
+  const v = await viewed("s1", "adminA"); const me = await via(v.access_token, "GET", "/auth/me"); const theirs = await via(v.access_token, "GET", "/courses/my"); expect(me.status === 200 && me.json.role === "student" && theirs.status === 200 && theirs.json.length > 0, `View as doesn't open the account: ${show(me)} ${show(theirs)}`);
+  const gw = process.env.SUPABASE_URL ?? process.env.VITE_SUPABASE_URL; const again = await (await fetch(`${gw}/auth/v1/token?grant_type=refresh_token`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ refresh_token: v.refresh_token }) })).json(); expect(again.access_token && again.access_token !== v.access_token, "not renewed: " + JSON.stringify(again).slice(0, 200));
+  for (const t of [v.access_token, again.access_token]) {
+    sql("delete from help_sessions"); fresh(); const no = async (what, m, p, b) => { const r = await via(t, m, p, b); expect(refused(r, "help_view_as"), `${what}: ${show(r)}`); };
+    await no("asked", "POST", "/help/sessions", { kind: "request", personId: u("adminA"), topic: "x", category: "grades" }); expect(one("select count(*) from help_sessions") === "0", "a request was made");
+    const r = ok(await ask("s1", "adminA"), "the student asks", 201); ok(await call("POST", `/help/sessions/${r.id}/accept`, "adminA", {}), "accept"); await no("the code", "POST", `/help/sessions/${r.id}/code`);
+    const c = ok(await call("POST", `/help/sessions/${r.id}/code`, "s1", {}), "code"); const e = ok(await call("POST", `/help/sessions/${r.id}/enter`, "adminA", { code: c.code }), "enter"); ok(await screen(r, "adminA"), "screen"); ok(await call("POST", `/help/sessions/${r.id}/ask`, "adminA", { area: "records" }), "ask");
+    await no("answered for them", "POST", `/help/sessions/${r.id}/answer`, { area: "records", allow: true }); await no("watched for them", "GET", `/help/sessions/${r.id}/watch`); await no("stopped it", "POST", `/help/sessions/${r.id}/stop`); await no("their pictures", "GET", `/help/sessions/${r.id}/shots`);
+    const l = await via(t, "GET", "/help/sessions"); expect(l.status === 200 && l.json.viewAs === "admin" && l.json.sessions.length === 0, "the list: " + show(l)); expect(refused(await as(e.token, "GET", "/accounting/summary", "adminA"), "help_permission"), "the helper still works");
+  }
+  // As the helper: accepting, entering, and a token that was already given.
+  sql("delete from help_sessions"); fresh(); const t = await viewed("tA", "adminA"); const r = ok(await ask("s1", "tA"), "ask", 201); expect(refused(await via(t.access_token, "POST", `/help/sessions/${r.id}/accept`), "help_view_as"), "accepted for the teacher");
+  ok(await call("POST", `/help/sessions/${r.id}/accept`, "tA", {}), "accept"); const c = ok(await call("POST", `/help/sessions/${r.id}/code`, "s1", {}), "code"); expect(refused(await via(t.access_token, "POST", `/help/sessions/${r.id}/enter`, { code: c.code }), "help_view_as"), "entered as the teacher");
+  const e = ok(await call("POST", `/help/sessions/${r.id}/enter`, "tA", { code: c.code }), "enter"); ok(await screen(r, "tA"), "screen"); const x = await fetch(`${ctx.base}/courses/my`, { headers: { Authorization: `Bearer ${t.access_token}`, "X-Help-Session": e.token } }); expect(x.status === 403, "the teacher's token used from a View as: " + x.status);
+  // A tester looking through an admin's account reads no log; a super admin may.
+  sql(`update profiles set test_mode_enabled=true, test_mode_admin_access=true where id='${u("s2")}'`); const q = await viewed("ad2", "s2"); expect(refused(await via(q.access_token, "GET", "/help/log"), "help_view_as") && refused(await via(q.access_token, "GET", "/help/settings"), "help_view_as"), "a tester read the log");
+  const z = await viewed("ad2", "super"); expect((await via(z.access_token, "GET", "/help/log")).status === 200, "a super admin can't read the log");
+  expect(one("select count(*) from view_as_sessions") >= "4" && !(await call("GET", "/help/sessions", "s1")).json.viewAs, "the person's own session is taken for a view");
 });
 
 process.exit(ctx.finish() ? 1 : 0);

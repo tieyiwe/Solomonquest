@@ -53,7 +53,8 @@ function dashboardPathFor(role: string): string {
 
 /**
  * Starts a "view as" / Test Mode session: mints a real Supabase session for
- * the target user (via a server-generated magic-link OTP, redeemed here) so
+ * the target user (the server redeems the link and remembers that this
+ * sign-in is a view: api-server lib/viewAs.ts), put in place here so
  * every existing fetch/query in the app works unmodified once the client
  * swaps to it — no per-page auth plumbing needed. The caller's own session
  * (and role, so we know where to send them back) is saved first so
@@ -82,7 +83,7 @@ export async function startImpersonation(userId: string): Promise<void> {
     throw new Error(body.error ?? t("superAdmin.failedToStartViewAsSession"));
   }
 
-  const { emailOtp, targetUser } = await impersonateRes.json();
+  const { session, targetUser } = await impersonateRes.json();
   const originRole: string = meRes.ok ? (await meRes.json())?.role ?? "student" : "student";
 
   // The way back is saved BEFORE the session is swapped: if saving fails
@@ -99,10 +100,7 @@ export async function startImpersonation(userId: string): Promise<void> {
   );
   sessionStorage.setItem(TARGET_KEY, JSON.stringify(targetUser as ImpersonationTarget));
 
-  const { error: verifyError } = await supabase.auth.verifyOtp({
-    type: "email",
-    token_hash: emailOtp,
-  });
+  const { error: verifyError } = session?.access_token ? await supabase.auth.setSession(session) : { error: new Error(t("superAdmin.failedToStartViewAsSession")) };
   if (verifyError) {
     sessionStorage.removeItem(ADMIN_SESSION_KEY);
     sessionStorage.removeItem(TARGET_KEY);

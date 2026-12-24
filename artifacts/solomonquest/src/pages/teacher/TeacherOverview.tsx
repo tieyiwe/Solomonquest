@@ -77,7 +77,7 @@ async function apiFetch<T>(path: string, options?: RequestInit): Promise<T> {
 interface TeacherStats {
   totalCourses?: number;
   totalStudents?: number;
-  pendingGrading?: number;
+  pendingGrading?: number | null;
   dueThisWeek?: number;
 }
 
@@ -202,7 +202,7 @@ function StatCard({
   loading,
 }: {
   title: string;
-  value: number | undefined;
+  value: number | null | undefined;
   icon: React.ElementType;
   color: string;
   bg: string;
@@ -220,7 +220,7 @@ function StatCard({
         {loading ? (
           <Skeleton className="h-8 w-16" />
         ) : (
-          <div className="text-3xl font-bold text-foreground">{value ?? 0}</div>
+          <div className="text-3xl font-bold text-foreground">{value === null ? "—" : value ?? 0}</div>
         )}
       </CardContent>
     </Card>

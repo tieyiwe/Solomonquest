@@ -1054,6 +1054,8 @@
         "The session is marked, and nobody is still in someone's account."
       ],
       "problems": [
+        { "q": "The helper is paused although the other person is there.", "a": "The picture of the helper's screen isn't arriving. Nothing can be opened or changed without it. It goes on by itself when the connection is better; if the page is too large to show, the helper opens another page." },
+        { "q": "I opened a student's account with View as and can't use Help sessions there.", "a": "That is on purpose: only the student can ask for help, show the code or allow something. Use your own account." },
         { "q": "The helper sees that something needs permission.", "a": "They tap Ask permission. The other person allows or refuses it on their own screen." },
         { "q": "The helper can't change a password, a role, the owner's settings or make a payment.", "a": "That is never possible in a help session. The person does it themselves, with the helper telling them where." },
         { "q": "I want to switch this off.", "a": "In Rules for this school, switch off Allow help sessions. Running sessions end at once." }
@@ -1343,6 +1345,8 @@
         "The student can do it alone next time."
       ],
       "problems": [
+        { "q": "It says they can't see my screen.", "a": "Your screen isn't reaching them, so nothing opens or changes until it does. Wait a moment or move to a better connection. If the page is too large to show, open another one." },
+        { "q": "The session ended by itself.", "a": "It ends when the time is up, when one of you gets another role, and when the student leaves your course." },
         { "q": "It says paused.", "a": "The student left the page or lost their connection. It goes on when they are back." },
         { "q": "I can't hand in work or take the quiz for them.", "a": "That is on purpose. Show them the page and let them do it." }
       ],

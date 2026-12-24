@@ -3,11 +3,12 @@ import { Replayer } from "@rrweb/replay";
 import "@rrweb/replay/dist/style.css";
 import { MonitorPlay } from "lucide-react";
 import { t } from "@/i18n";
+import { lockFrame, safeEvent } from "./safePicture";
 
 // What arrives is whatever the helper's browser chose to send: a small parcel
 // can unpack to gigabytes, and a page can claim any height. Neither may
 // freeze this screen, where the Stop button is.
-const MAX_UNPACKED = 32_000_000;
+const MAX_UNPACKED = 16_000_000;
 const MAX_RATIO = 4;
 
 async function unpack(body: string): Promise<unknown[]> {
@@ -20,12 +21,13 @@ async function unpack(body: string): Promise<unknown[]> {
     size += value.length;
     if (size > MAX_UNPACKED) {
       void reader.cancel();
-      return [];
+      throw new Error("too large");
     }
     parts.push(value as Uint8Array<ArrayBuffer>);
   }
   const v = JSON.parse(await new Blob(parts).text()) as unknown;
-  return Array.isArray(v) ? v : [];
+  if (!Array.isArray(v)) throw new Error("not a picture");
+  return v;
 }
 
 /**
@@ -40,6 +42,7 @@ export function LiveScreen({ frames }: { frames: { id: number; body: string }[] 
   const queue = useRef<Promise<void>>(Promise.resolve());
   const seen = useRef(0);
   const [started, setStarted] = useState(false);
+  const [unreadable, setUnreadable] = useState(false);
 
   const fit = () => {
     const el = box.current;
@@ -83,15 +86,19 @@ export function LiveScreen({ frames }: { frames: { id: number; body: string }[] 
               if (!box.current) return;
               if (e.type !== 4) continue; // start with a whole page
               player.current = new Replayer([], { root: box.current, liveMode: true, mouseTail: true, triggerFocus: false, pauseAnimation: true, showWarning: false, showDebug: false });
+              lockFrame(player.current.iframe.contentDocument);
               player.current.on("resize", fit);
               player.current.startLive(e.timestamp - 300);
               setStarted(true);
             }
-            player.current.addEvent(e as never);
+            const safe = safeEvent(e);
+            if (safe) player.current.addEvent(safe as never);
+            if (e.type === 2) setUnreadable(false);
           }
           fit();
         } catch {
-          /* one parcel that can't be read: the next whole page puts it right */
+          // The next whole page puts it right; until then say that what is on show isn't what they are doing.
+          setUnreadable(true);
         }
       });
     }
@@ -100,6 +107,7 @@ export function LiveScreen({ frames }: { frames: { id: number; body: string }[] 
   return (
     <div className="relative overflow-hidden rounded-lg border border-border bg-muted" data-testid="live-screen" data-started={started || undefined}>
       <div ref={box} className="pointer-events-none min-h-40 w-full overflow-hidden" aria-hidden="true" />
+      {started && unreadable ? <p role="status" data-testid="live-unreadable" className="absolute inset-x-0 top-0 bg-warning p-2 text-center text-sm font-medium text-warning-foreground">{t("helpSessions.live.unreadable")}</p> : null}
       {!started && (
         <p className="absolute inset-0 flex items-center justify-center gap-2 p-4 text-center text-sm text-muted-foreground">
           <MonitorPlay size={16} aria-hidden="true" /> {t("helpSessions.live.waiting")}

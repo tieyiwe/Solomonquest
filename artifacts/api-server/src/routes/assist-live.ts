@@ -132,7 +132,7 @@ router.get("/assist/live", requireAuth, async (req: AuthenticatedRequest, res: R
 interface ChangeRow {
   id: number; user_id: string | null; role: string | null; via: string; method: string; path: string; status: number;
   target_id: string | null; item_name: string | null; fields: string[] | null; item_count: number | null;
-  error: string | null; page: string | null; created_at: string;
+  error: string | null; page: string | null; created_at: string; help_session?: string | null;
 }
 
 /** The names of the things the rows point at, only those that belong to this school. */
@@ -203,6 +203,9 @@ router.get("/assist/changes", requireAuth, async (req: AuthenticatedRequest, res
     const all = (data ?? []) as ChangeRow[];
     const rows = all.slice(0, PAGE_SIZE);
     const who = [...new Set(rows.map((r) => r.user_id).filter((x): x is string => !!x))];
+    const inHelp = [...new Set(rows.map((r) => r.help_session).filter((x): x is string => !!x))];
+    const { data: helps } = inHelp.length ? await supabaseAdmin.from("help_sessions").select("id, helper_name").in("id", inHelp) : { data: [] };
+    const helperOf = new Map((helps ?? []).map((h) => [h.id as string, h.helper_name as string]));
     const [names, profiles] = await Promise.all([
       targetNames(rows, s.schoolId),
       who.length ? supabaseAdmin.from("profiles").select("id, first_name, last_name, email, avatar_url").in("id", who) : Promise.resolve({ data: [], error: null }),
@@ -215,6 +218,8 @@ router.get("/assist/changes", requireAuth, async (req: AuthenticatedRequest, res
         id: Number(r.id),
         ...describeChange(r.method, r.path),
         by: r.user_id ? { id: r.user_id, name: nameOf(by.get(r.user_id)), avatarUrl: by.get(r.user_id)?.avatar_url ?? null } : null,
+        // Made in their account by someone helping them.
+        helper: r.help_session ? helperOf.get(r.help_session) ?? "" : null,
         role: r.via === "assist" ? "super_admin" : r.role,
         you: r.user_id === s.userId,
         item: r.item_name,

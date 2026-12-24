@@ -61,7 +61,7 @@ export function HelpLog() {
                         <ul className="mt-1 divide-y divide-border rounded-md bg-muted px-3">
                           {r.actions.map((a) => (
                             <li key={a.id} className="flex justify-between gap-3 py-2 text-sm">
-                              <span className="min-w-0 break-words">{r.helper} · {t(`superAdmin.assist.areas.${a.area}`)}: {t(`superAdmin.assist.verbs.${a.verb}`)}</span>
+                              <span className="min-w-0 break-words">{r.helper} · {t(`superAdmin.assist.areas.${a.area}`)}: {t(`superAdmin.assist.verbs.${a.verb}`)}{a.failed ? <span className="block text-xs text-destructive">{t("helpSessions.live.failed")}</span> : null}</span>
                               <span className="shrink-0 text-xs text-muted-foreground">{formatTime(a.at)}</span>
                             </li>
                           ))}

@@ -94,3 +94,4 @@ payment-disputes.sql
 quiz-attempt-start.sql
 help-sessions.sql
 platform-feature-analytics.sql
+help-sessions-safety.sql

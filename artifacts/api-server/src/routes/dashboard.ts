@@ -6,6 +6,7 @@ import { hiddenIndex } from "../lib/deletedPrograms";
 import { activeCourseIdsOf } from "../lib/courseAccess";
 import { memberIdsWithRole, type MembershipRole } from "../lib/memberships";
 import { callerMayUse } from "../lib/roleFeatures";
+import { helperMaySee } from "../lib/helpSessions";
 
 // A school id no school has: "no school" matches nothing (an empty string is not a uuid and errors).
 const NO_SCHOOL = "00000000-0000-0000-0000-000000000000";
@@ -35,6 +36,8 @@ router.get("/dashboard/admin/stats", requireAuth, async (req: AuthenticatedReque
     return;
   }
   const schoolId = req.schoolId ?? "";
+  // A helper sees no figures about people before the admin allowed that area (null: the tile shows a dash).
+  const peopleShown = await helperMaySee(req, "people");
 
   const [
     { count: totalStudents },
@@ -72,7 +75,7 @@ router.get("/dashboard/admin/stats", requireAuth, async (req: AuthenticatedReque
       description: `Announcement: ${a.title}`,
       createdAt: a.created_at as string,
     })),
-    ...(recentApplications ?? []).map((a: Record<string, unknown>) => ({
+    ...(peopleShown ? recentApplications ?? [] : []).map((a: Record<string, unknown>) => ({
       id: a.id as string,
       type: "application",
       description: `New application (${a.status})`,
@@ -95,10 +98,10 @@ router.get("/dashboard/admin/stats", requireAuth, async (req: AuthenticatedReque
   }
 
   res.json({
-    totalStudents: totalStudents ?? 0,
-    totalTeachers: totalTeachers ?? 0,
+    totalStudents: peopleShown ? totalStudents ?? 0 : null,
+    totalTeachers: peopleShown ? totalTeachers ?? 0 : null,
     totalCourses: Math.max(0, (totalCourses ?? 0) - hiddenCourses),
-    pendingApplications: pendingApplications ?? 0,
+    pendingApplications: peopleShown ? pendingApplications ?? 0 : null,
     activePrograms: Math.max(0, (activePrograms ?? 0) - hiddenPrograms),
     recentActivity,
   });
@@ -125,6 +128,7 @@ router.get("/dashboard/teacher/stats", requireAuth, async (req: AuthenticatedReq
   // the tiles say nothing about assignments (the pages are refused; these
   // figures were a way round).
   const assignmentsOn = await callerMayUse(req, "assignments");
+  const recordsShown = await helperMaySee(req, "records");
 
   if (courseIds.length > 0) {
     const { count: studentCount } = await supabaseAdmin
@@ -167,7 +171,7 @@ router.get("/dashboard/teacher/stats", requireAuth, async (req: AuthenticatedReq
   }
 
   // Recent activity
-  const recentActivity = courseIds.length > 0 && assignmentsOn ? await (async () => {
+  const recentActivity = courseIds.length > 0 && assignmentsOn && recordsShown ? await (async () => {
     const { data: subs } = await supabaseAdmin
       .from("submissions")
       .select("id, status, submitted_at")
@@ -190,7 +194,7 @@ router.get("/dashboard/teacher/stats", requireAuth, async (req: AuthenticatedReq
   res.json({
     totalCourses,
     totalStudents,
-    pendingGrading,
+    pendingGrading: recordsShown ? pendingGrading : null,
     dueThisWeek,
     recentActivity,
   });
@@ -214,7 +218,8 @@ router.get("/dashboard/student/stats", requireAuth, async (req: AuthenticatedReq
   let averageGrade: number | null = null;
   // Role Permissions: no mark with Grades off, no assignment figures with
   // Assignments off (for the caller's role in this school).
-  const [assignmentsOn, gradesOn] = await Promise.all([callerMayUse(req, "assignments"), callerMayUse(req, "grades")]);
+  // Nor on a helper's screen before the student allowed "Grades and records".
+  const [assignmentsOn, gradesOn] = await Promise.all([callerMayUse(req, "assignments"), Promise.all([callerMayUse(req, "grades"), helperMaySee(req, "records")]).then((x) => x.every(Boolean))]);
 
   if (courseIds.length > 0 && assignmentsOn) {
     const { data: assignments } = await supabaseAdmin

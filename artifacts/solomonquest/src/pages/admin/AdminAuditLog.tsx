@@ -39,6 +39,8 @@ interface AuditEntry {
   performedBy: string | null;
   performerName: string;
   performerRole: string;
+  /** Made in a help session: the helper, and the account they worked in. */
+  help: { helper: string; account: string } | null;
   createdAt: string;
 }
 
@@ -113,7 +115,7 @@ export default function AdminAuditLog() {
   // Actor name search is applied client-side against the current page —
   // the backend doesn't index performer names, only ids.
   const visibleEntries = actorSearch.trim()
-    ? entries.filter((e) => e.performerName.toLowerCase().includes(actorSearch.trim().toLowerCase()))
+    ? entries.filter((e) => [e.performerName, e.help?.helper, e.help?.account].join("\n").toLowerCase().includes(actorSearch.trim().toLowerCase()))
     : entries;
 
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
@@ -241,6 +243,7 @@ export default function AdminAuditLog() {
                             ({isEnglish() ? entry.performerRole.replace("_", " ") : roleText(entry.performerRole)})
                           </span>
                         )}
+                        {entry.help && <span className="block text-xs text-muted-foreground" data-testid="audit-help">{t("helpSessions.log.who", { helper: entry.help.helper, helped: entry.help.account })}</span>}
                       </TableCell>
                       <TableCell className="text-sm text-muted-foreground">
                         {formatDateTime(entry.createdAt)}

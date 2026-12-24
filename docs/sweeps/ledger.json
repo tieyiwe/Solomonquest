@@ -328,7 +328,10 @@
   "Requests that go around the wrapper": null,
   "Something from another person unpacked without a limit": null,
   "A page that only fits in our own font": null,
-  "A new choice added to a list that a test counts": null
+  "A new choice added to a list that a test counts": null,
+  "A \"nothing leaks out\" test that can't notice a leak": null,
+  "Summary figures that give away a closed area": null,
+  "A session acting as someone else that the server can't recognise": null
  },
  "runs": [],
  "lastFull": {

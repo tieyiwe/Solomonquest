@@ -62,7 +62,9 @@
     "describe": "Choisissez le sujet et décrivez-le en quelques mots.",
     "shots": "Joignez 3 images au maximum (JPEG, PNG ou WebP).",
     "answered": "La personne que vous avez aidée a déjà répondu.",
-    "notDone": "Vous pourrez le marquer une fois la session terminée."
+    "notDone": "Vous pourrez le marquer une fois la session terminée.",
+    "noScreen": "En pause : la personne que vous aidez ne voit pas votre écran en ce moment. Rien n'a été modifié. Réessayez dans un instant.",
+    "viewAs": "Vous consultez ce compte à la place de quelqu'un d'autre. Seul son titulaire peut utiliser les sessions d'aide."
   },
   "helper": {
     "bar": "Vous êtes dans le compte de {{name}}, qui voit tout ce que vous faites.",
@@ -74,11 +76,14 @@
     "ask": "Demander la permission",
     "allowed": "Vous pouvez maintenant ouvrir {{area}}.",
     "allowedOnce": "Vous pouvez supprimer une chose.",
-    "refused": "{{area}} : la réponse est non."
+    "refused": "{{area}} : la réponse est non.",
+    "noPicture": "En pause : {{name}} ne voit pas votre écran en ce moment. Tout reprend dès que l'image revient.",
+    "tooLarge": "En pause : cette page est trop grande pour être montrée à {{name}}. Ouvrez une autre page pour continuer."
   },
   "helped": {
     "bar": "{{name}} vous aide dans votre compte",
-    "watch": "Regarder"
+    "watch": "Regarder",
+    "noPicture": "{{name}} est en pause : son écran ne vous parvient pas"
   },
   "asked": {
     "title": "{{name}} demande votre permission",
@@ -111,7 +116,10 @@
     "changesAbout": "Enregistré par SolomonQuest, pas par l'aidant.",
     "noChanges": "Rien n'a été modifié.",
     "allowed": "Ce que vous avez autorisé",
-    "takeBack": "Retirer"
+    "takeBack": "Retirer",
+    "noPicture": "L'écran de {{name}} ne vous parvient pas : cette personne ne peut donc rien ouvrir ni modifier. Tout reprend quand l'image revient.",
+    "unreadable": "Cette image n'est plus à jour : la dernière ne peut pas être affichée. Touchez Arrêter si cela dure.",
+    "failed": "Échec. Une partie a pu être enregistrée."
   },
   "pending": {
     "youAsked": "Vous avez demandé de l'aide à {{name}}.",

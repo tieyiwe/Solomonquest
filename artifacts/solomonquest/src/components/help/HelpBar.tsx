@@ -4,11 +4,11 @@ import { Eye, Hand, Hourglass, LogOut, Octagon } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
 import { apiJson } from "@/lib/apiClient";
-import { backToMyself, getHelpState, HELP_NEEDS_EVENT, HELP_PAGE, helpError, ownCall, setHelpedSession, type HelpNeed, type HelpState } from "@/lib/helpSession";
+import { backToMyself, getHelpState, HELP_NEEDS_EVENT, HELP_PAGE, helpError, ownCall, pictureArrived, setHelpedSession, type HelpNeed, type HelpState } from "@/lib/helpSession";
 import { t } from "@/i18n";
 import { formatTime } from "@/i18n/format";
 import { AskedFor } from "./AskedFor";
-import { useHelpedId, useWatch } from "./useHelped";
+import { useHelpedId, useLasting, useWatch } from "./useHelped";
 
 const TONE = { helper: "bg-amber-300 text-amber-950", helped: "bg-destructive text-destructive-foreground" };
 
@@ -37,13 +37,14 @@ const BTN = "inline-flex shrink-0 items-center gap-1 rounded-md px-2.5 py-1 text
 
 // ─── In the helper's tab ─────────────────────────────────────────────────────
 
-interface Screen { status: string; expiresAt?: string; watching?: boolean; grants: { area: string; status: string }[] }
+interface Screen { status: string; expiresAt?: string; watching?: boolean; picture?: boolean; grants: { area: string; status: string }[] }
 
 function HelperBar({ help }: { help: HelpState }) {
   const [state, setState] = useState<Screen | null>(null);
   const [need, setNeed] = useState<HelpNeed | null>(null);
   const [leaving, setLeaving] = useState(false);
   const [lost, setLost] = useState(false);
+  const [tooLarge, setTooLarge] = useState(false);
   const [path] = useLocation();
   const needRef = useRef<HelpNeed | null>(null);
   needRef.current = need;
@@ -89,6 +90,7 @@ function HelperBar({ help }: { help: HelpState }) {
         if (fails) share?.restart(); // what was sent meanwhile is lost: start from a whole page
         fails = 0;
         setLost(false);
+        setTooLarge(!!parcel?.tooLarge);
         if (s.status !== "active") {
           backToMyself();
           return;
@@ -107,6 +109,7 @@ function HelperBar({ help }: { help: HelpState }) {
         known = new Map(s.grants.map((g) => [g.area, g.status]));
         first = false;
         setState(s);
+        if (s.picture) pictureArrived();
       } catch (err) {
         if (over) return;
         if ((err as { status?: number }).status === 404) return backToMyself();
@@ -126,7 +129,8 @@ function HelperBar({ help }: { help: HelpState }) {
     };
   }, [help.id]);
 
-  const paused = lost || state?.watching === false;
+  const noPicture = useLasting(state?.picture === false) || tooLarge;
+  const paused = lost || state?.watching === false || noPicture;
   const waiting = !!need && state?.grants.some((g) => g.area === need.area && g.status === "asked");
   const ask = async () => {
     if (!need) return;
@@ -141,7 +145,7 @@ function HelperBar({ help }: { help: HelpState }) {
   return (
     <Bar tone="helper" testId="helper-bar">
       <span className="min-w-0 flex-1 basis-40 sm:flex-none sm:basis-auto">
-        {paused ? <><Hourglass size={14} className="mr-1 inline" aria-hidden="true" />{lost ? t("helpSessions.helper.lost") : t("helpSessions.helper.paused", { name: help.name })}</> : t("helpSessions.helper.bar", { name: help.name })}
+        {paused ? <><Hourglass size={14} className="mr-1 inline" aria-hidden="true" />{t(lost ? "helpSessions.helper.lost" : state?.watching === false ? "helpSessions.helper.paused" : tooLarge ? "helpSessions.helper.tooLarge" : "helpSessions.helper.noPicture", { name: help.name })}</> : t("helpSessions.helper.bar", { name: help.name })}
         {state?.expiresAt ? <span className="ml-1 hidden opacity-80 sm:inline">· {t("helpSessions.until", { time: formatTime(state.expiresAt) })}</span> : null}
       </span>
       <button
@@ -186,6 +190,7 @@ function HelpedBar({ id }: { id: string }) {
   const [name, setName] = useState("");
   const [stopping, setStopping] = useState(false);
   const active = watch?.status === "active";
+  const noPicture = useLasting(active && watch?.picture === false);
   useEffect(() => {
     if (!active || name) return;
     void apiJson<{ sessions: { id: string; other: { name: string } | null }[] }>("/api/help/sessions").then((r) => setName(r.sessions.find((s) => s.id === id)?.other?.name ?? "")).catch(() => undefined);
@@ -193,7 +198,7 @@ function HelpedBar({ id }: { id: string }) {
   if (onPage || !active || !watch) return null;
   return (
     <Bar tone="helped" testId="helped-bar" below={<AskedFor id={id} name={name} grants={watch.grants} onAnswered={refresh} />}>
-      <span className="min-w-0 flex-1 basis-40 sm:flex-none sm:basis-auto">{t("helpSessions.helped.bar", { name })}</span>
+      <span className="min-w-0 flex-1 basis-40 sm:flex-none sm:basis-auto">{t(noPicture ? "helpSessions.helped.noPicture" : "helpSessions.helped.bar", { name })}</span>
       <span className="flex gap-2">
         <button type="button" data-testid="helped-watch" onClick={() => navigate(HELP_PAGE)} className={`${BTN} bg-black/20 hover:bg-black/30`}><Eye size={14} aria-hidden="true" /> {t("helpSessions.helped.watch")}</button>
         <button type="button" data-testid="helped-stop" disabled={stopping} onClick={async () => { setStopping(true); await stopHelp(id); setStopping(false); }} className={`${BTN} bg-white text-destructive hover:bg-white/90`}><Octagon size={14} aria-hidden="true" /> {t("helpSessions.stop")}</button>

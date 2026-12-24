@@ -62,7 +62,9 @@
     "describe": "Elige de qué se trata y descríbelo en pocas palabras.",
     "shots": "Adjunta hasta 3 imágenes (JPEG, PNG o WebP).",
     "answered": "La persona a la que ayudaste ya respondió.",
-    "notDone": "Podrás marcarlo cuando termine la sesión."
+    "notDone": "Podrás marcarlo cuando termine la sesión.",
+    "noScreen": "En pausa: la persona a la que ayudas no puede ver tu pantalla ahora. No se cambió nada. Inténtalo de nuevo en un momento.",
+    "viewAs": "Estás viendo esta cuenta en lugar de otra persona. Solo su titular puede usar las sesiones de ayuda."
   },
   "helper": {
     "bar": "Estás en la cuenta de {{name}}, que ve todo lo que haces.",
@@ -74,11 +76,14 @@
     "ask": "Pedir permiso",
     "allowed": "Ya puedes abrir {{area}}.",
     "allowedOnce": "Puedes eliminar una cosa.",
-    "refused": "{{area}}: ha dicho que no."
+    "refused": "{{area}}: ha dicho que no.",
+    "noPicture": "En pausa: {{name}} no puede ver tu pantalla ahora. Sigue solo cuando vuelva la imagen.",
+    "tooLarge": "En pausa: esta página es demasiado grande para mostrársela a {{name}}. Abre otra página para seguir."
   },
   "helped": {
     "bar": "{{name}} te está ayudando en tu cuenta",
-    "watch": "Mirar"
+    "watch": "Mirar",
+    "noPicture": "{{name}} está en pausa: su pantalla no te está llegando"
   },
   "asked": {
     "title": "{{name}} pide permiso",
@@ -111,7 +116,10 @@
     "changesAbout": "Lo guarda SolomonQuest, no quien ayuda.",
     "noChanges": "No se ha cambiado nada.",
     "allowed": "Lo que permitiste",
-    "takeBack": "Retirar"
+    "takeBack": "Retirar",
+    "noPicture": "La pantalla de {{name}} no te está llegando, así que no puede abrir ni cambiar nada. Sigue cuando vuelva la imagen.",
+    "unreadable": "Esta imagen no está al día: la última no se puede mostrar. Toca Parar si sigue así.",
+    "failed": "Falló. Es posible que se guardara una parte."
   },
   "pending": {
     "youAsked": "Pediste ayuda a {{name}}.",
