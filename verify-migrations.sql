@@ -817,6 +817,13 @@ select * from (values
     and to_regprocedure('public.sq_help_use_grant(uuid, text)') is not null
     and not coalesce(has_function_privilege('authenticated', to_regprocedure('public.sq_help_enter(uuid, uuid, text, text, integer)'), 'execute'), true)),
 
+  ('help-sessions-safety.sql: a recent picture of the helper''s screen, the two roles, and View as sessions told apart',
+    (select count(*) from information_schema.columns where table_schema='public' and table_name='help_sessions' and column_name in ('helper_screen_at', 'helped_role', 'helper_role')) = 3
+    and exists (select 1 from information_schema.columns where table_schema='public' and table_name='school_change_log' and column_name='help_session')
+    and coalesce((select relrowsecurity from pg_class where oid = to_regclass('public.view_as_sessions')), false)
+    and coalesce(not has_table_privilege('authenticated', to_regclass('public.view_as_sessions'), 'select, insert, update, delete'), false)
+    and coalesce(not has_table_privilege('anon', to_regclass('public.view_as_sessions'), 'select, insert, update, delete'), false)),
+
   ('platform-feature-analytics.sql: platform_feature_figures() (server only)',
     to_regprocedure('public.platform_feature_figures(uuid[], date, date)') is not null
     and not coalesce(has_function_privilege('authenticated', to_regprocedure('public.platform_feature_figures(uuid[], date, date)'), 'execute'), true)

@@ -96,12 +96,12 @@ async function handleAuth(req, res, path, url) {
   // plain "r" most tests seed is not (as before: they never renew).
   if (path === "/token" && req.method === "POST" && url.searchParams.get("grant_type") === "refresh_token") {
     stats.refreshes = (stats.refreshes ?? 0) + 1;
-    const m = /^r:([0-9a-f-]{36})$/i.exec(String(json.refresh_token ?? ""));
+    const m = /^r:([0-9a-f-]{36})(?::([0-9a-f-]{36}))?$/i.exec(String(json.refresh_token ?? ""));
     const u = m ? await getUser(m[1]) : null;
     if (!u) return authErr(res, 400, "Invalid Refresh Token: Refresh Token Not Found", "refresh_token_not_found");
     const exp = Math.floor(Date.now() / 1000) + 3600;
-    const token = signJwt({ sub: u.id, role: "authenticated", aud: "authenticated", email: u.email, exp, iat: Math.floor(Date.now() / 1000), jti: crypto.randomUUID() });
-    return send(res, 200, { access_token: token, token_type: "bearer", expires_in: 3600, expires_at: exp, refresh_token: `r:${u.id}`, user: userJson(u) });
+    const token = signJwt({ sub: u.id, role: "authenticated", aud: "authenticated", email: u.email, exp, iat: Math.floor(Date.now() / 1000), jti: crypto.randomUUID(), ...(m[2] ? { session_id: m[2] } : {}) });
+    return send(res, 200, { access_token: token, token_type: "bearer", expires_in: 3600, expires_at: exp, refresh_token: json.refresh_token, user: userJson(u) });
   }
   if (path === "/token" && req.method === "POST") {
     const { rows } = await pool.query("select * from auth.users where lower(email)=lower($1)", [json.email]);
@@ -127,8 +127,10 @@ async function handleAuth(req, res, path, url) {
     const u = await getUser(rec.userId);
     if (!u) return authErr(res, 403, "User not found", "user_not_found");
     const exp = Math.floor(Date.now() / 1000) + 3600;
-    const token = signJwt({ sub: u.id, role: "authenticated", aud: "authenticated", email: u.email, exp });
-    return send(res, 200, { access_token: token, token_type: "bearer", expires_in: 3600, expires_at: exp, refresh_token: `r:${u.id}`, user: userJson(u) });
+    // Every sign-in has an id of its own, kept through renewals, as in GoTrue.
+    const sid = crypto.randomUUID();
+    const token = signJwt({ sub: u.id, role: "authenticated", aud: "authenticated", email: u.email, exp, session_id: sid });
+    return send(res, 200, { access_token: token, token_type: "bearer", expires_in: 3600, expires_at: exp, refresh_token: `r:${u.id}:${sid}`, user: userJson(u) });
   }
   if (path === "/verify" && req.method === "GET") {
     const tok = url.searchParams.get("token") || "";

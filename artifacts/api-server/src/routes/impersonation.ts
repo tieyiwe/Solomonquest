@@ -4,6 +4,7 @@ import { insertAuditRow } from "../lib/auditLog";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { logger } from "../lib/logger";
 import { grantedPowers } from "../lib/ownerPowers";
+import { openViewAs, type ViewAsSession } from "../lib/viewAs";
 import { otherSchoolsOf, schoolRoleOf, tenantLookupFailed, type SchoolRole } from "../lib/tenant";
 
 const router: IRouter = Router();
@@ -28,10 +29,9 @@ const ROLE_RANK: Record<string, number> = { student: 0, staff: 0, teacher: 1, ad
 
 // ─── POST /admin/impersonate/:userId ─────────────────────────────────────────
 // Mints a one-time login link for the target user via the Supabase admin API
-// and hands back just the pieces the client needs to redeem it with
-// supabase.auth.verifyOtp — this establishes a *real* session as that user,
-// so every existing fetch/query in the app "just works" once the client
-// swaps to it, with no per-page changes needed.
+// and redeems it (lib/viewAs.ts, which remembers that this sign-in is a
+// view). The client puts the *real* session as that user in place, so every
+// existing fetch/query in the app "just works" with no per-page changes.
 //
 // Two kinds of caller are allowed: an admin/super_admin using "View As", or
 // any user an admin has explicitly flagged with test_mode_enabled — lets a
@@ -197,6 +197,16 @@ router.post(
       return;
     }
 
+    // Redeemed here and marked as someone else's view (lib/viewAs.ts).
+    let session: ViewAsSession;
+    try {
+      session = await openViewAs(hashedToken, { id: req.userId ?? "", superAdmin: req.userRole === "super_admin" });
+    } catch (err) {
+      logger.error({ err: (err as Error)?.message }, "View-as session failed");
+      res.status(500).json({ error: "Failed to start view-as session" });
+      return;
+    }
+
     await insertAuditRow({
       action: isAdmin ? "admin_impersonate_start" : "test_mode_switch_start",
       performed_by: req.userId,
@@ -212,8 +222,9 @@ router.post(
       "View-as session started"
     );
 
+    res.setHeader("Cache-Control", "no-store");
     res.json({
-      emailOtp: hashedToken,
+      session,
       email: targetEmail,
       targetUser: {
         id: target.id,
