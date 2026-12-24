@@ -17,7 +17,7 @@ export PGHOST=${PGHOST:-127.0.0.1} PGPORT=${PGPORT:-5432} PGUSER=${PGUSER:-postg
 export RS_DB=${RS_DB:-sq_realstack} RS_PGRST_PORT=${RS_PGRST_PORT:-54721}
 export API_ROOT="$REPO/artifacts/api-server"
 POSTGREST_BIN=${POSTGREST_BIN:-postgrest}
-ALL="rc join giving admission-payments books help delete-users delete-errors schools courses quizzes attendance-roll course-delete data-lifecycle rls attacks tenant tuition-flex student-isolation viewonly assist multi-owner notifications standalone money settings-grading public member-ids role-permissions chat-start privilege role-sweep owner-powers lifecycle isolation isolation-writes isolation-db ownership-transfer gates"
+ALL="rc join giving admission-payments books help delete-users delete-errors schools courses quizzes records attendance-roll course-delete data-lifecycle rls attacks tenant tuition-flex student-isolation viewonly assist multi-owner notifications standalone money settings-grading public member-ids role-permissions chat-start privilege role-sweep owner-powers lifecycle isolation isolation-writes isolation-db ownership-transfer gates"
 SUITES=${*:-$ALL}
 mkdir -p logs out
 
@@ -82,6 +82,7 @@ for s in $SUITES; do
     notifications) cmd=(timeout 900 node suites/notifications/run.mjs) ;;
     standalone)    cmd=(timeout 1200 node suites/standalone/run.mjs) ;;
     money)         cmd=(timeout 1200 node suites/money/run.mjs) ;;
+    records)       cmd=(timeout 900 node suites/records/run.mjs) ;;
     settings-grading) cmd=(timeout 900 node suites/settings-grading/run.mjs) ;;
     role-permissions) cmd=(timeout 1500 node suites/role-permissions/run.mjs) ;;
     chat-start)    cmd=(timeout 900 node suites/chat-start/run.mjs) ;;

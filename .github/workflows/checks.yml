@@ -71,7 +71,7 @@ jobs:
           - name: core
             suites: rc join delete-users delete-errors schools courses course-delete rls attacks tenant tuition-flex student-isolation public
           - name: records
-            suites: quizzes attendance-roll data-lifecycle
+            suites: quizzes records attendance-roll data-lifecycle
           - name: multi-owner
             suites: multi-owner viewonly assist notifications
           - name: enrollment
