@@ -327,3 +327,25 @@ export async function codeSendLimit(email: string, requester: string): Promise<{
   }
   return { ok: true, perRequester };
 }
+
+/**
+ * codeSendLimit reads before the new code is stored, so requests sent at the
+ * same moment all passed it, and a stranger's inbox got one email for each.
+ * Called right after storing: of codes asked for together, the first goes
+ * out; this one is dropped and refused when another came just before it.
+ */
+export async function dropDuplicateCode(id: string, email: string, requester: string, perRequester: boolean): Promise<CodeRefusal | null> {
+  let q = supabaseAdmin
+    .from("application_email_codes")
+    .select("id, created_at")
+    .eq("email", email)
+    .gte("created_at", new Date(Date.now() - GUEST_CODE_RESEND_SECONDS * 1000).toISOString())
+    .order("created_at", { ascending: true })
+    .order("id", { ascending: true })
+    .limit(1);
+  if (perRequester) q = q.eq("requester_hash", requester);
+  const { data, error } = await q;
+  if (error || !data?.length || data[0].id === id) return null;
+  await supabaseAdmin.from("application_email_codes").delete().eq("id", id);
+  return { status: 429, retryAfter: GUEST_CODE_RESEND_SECONDS, body: { code: "code_cooldown", retryAfterSeconds: GUEST_CODE_RESEND_SECONDS, error: `Please wait ${GUEST_CODE_RESEND_SECONDS} seconds before asking for another code.` } };
+}

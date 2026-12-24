@@ -172,6 +172,13 @@ await check("guest submit is refused without a verified email (no token, forged 
   expect(n(`select count(*) from student_applications`) === 0, "no application stored");
 });
 
+await check("codes: asked for many times at the same moment, one email goes out", async () => {
+  const r = await Promise.all(Array.from({ length: 8 }, () => sendCode("burst@x.test")));
+  expect(codeMails("burst@x.test").length === 1, "emails: " + codeMails("burst@x.test").length + ", answers: " + r.map((x) => x.status).join(" "));
+  expect(r.filter((x) => x.status === 200).length === 1 && r.every((x) => [200, 429].includes(x.status)), "answers: " + r.map((x) => x.status).join(" "));
+  expect((await call("POST", "/guest-applications/verify-code", null, { email: "burst@x.test", code: codeMails("burst@x.test")[0].subject.match(/\d{6}/)[0] })).status === 200, "the one that arrived works");
+});
+
 await check("guest submit: answers, program/courses and message kept; ticket single-use; admin sees name + verified email; emails go out", async () => {
   const token = await verifiedTicket("gina@x.test");
   const r = await call("POST", "/guest-applications", null, guestBody(token, { courseIds: ["cP1", "cP2"] }));

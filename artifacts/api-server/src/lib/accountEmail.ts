@@ -10,6 +10,7 @@ import {
   GUEST_CODE_TTL_MINUTES,
   GUEST_CODES_PER_ADDRESS_PER_HOUR,
   codeSendLimit,
+  dropDuplicateCode,
   hashCode,
   newCode,
   normalizeEmail,
@@ -156,6 +157,8 @@ export async function sendAccountCode(
     logger.error({ err: error }, "[account-email] could not store a code");
     return { ok: false, refusal: { status: 500, body: { error: "Could not send a code right now. Try again in a moment." } } };
   }
+  const twice = await dropDuplicateCode(row.id as string, email, requester, limit.perRequester);
+  if (twice) return { ok: false, refusal: { ...twice, body: { ...twice.body, email } } };
   const locale: Locale = isLocale(opts.locale) ? opts.locale : await recipientLocale(userId);
   try {
     await sendApplicationCodeEmail({

@@ -11,6 +11,7 @@ import {
   GUEST_CODES_PER_ADDRESS_PER_HOUR,
   GUEST_CODE_MAX_FOREIGN_ATTEMPTS,
   codeSendLimit,
+  dropDuplicateCode,
   hasSchoolRequestCodes,
   hasRequesterLimits,
   requesterKey,
@@ -714,6 +715,12 @@ router.post("/guest-applications/send-code", async (req, res): Promise<void> => 
   if (insertError || !row) {
     if (guestSetupMissing(insertError)) res.status(503).json(GUEST_SETUP_ERROR);
     else res.status(500).json({ error: "Could not send a code right now. Try again in a moment." });
+    return;
+  }
+  const twice = await dropDuplicateCode(row.id as string, email, requester, perRequester);
+  if (twice) {
+    if (twice.retryAfter) res.setHeader("Retry-After", String(twice.retryAfter));
+    res.status(twice.status).json(twice.body);
     return;
   }
 
