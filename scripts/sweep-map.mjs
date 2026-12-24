@@ -70,7 +70,7 @@ function due() {
     const days = Math.floor((Date.parse(today()) - Date.parse(last.date)) / 86_400_000);
     if (days >= MAX_DAYS) return `full sweep (${days} days since the last one, ${last.date}; ${MAX_DAYS} is the most)`;
     let changes = null;
-    try { changes = execFileSync("git", ["log", "--no-merges", "--format=%h", `${last.commit}..HEAD`, "--", "artifacts/*/src", "*.sql"], { cwd: ROOT, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).split("\n").filter(Boolean).length; } catch { /* history not here: say so below */ }
+    try { changes = execFileSync("git", ["log", "--no-merges", "--format=%h", `${last.commit}..HEAD`, "--", "artifacts/*/src/*", "*.sql"], { cwd: ROOT, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).split("\n").filter(Boolean).length; } catch { /* history not here: say so below */ }
     if (changes === null) return `full sweep, unless you can tell that fewer than ${MAX_CHANGES} changes were made since ${last.commit} (its history isn't in this checkout)`;
     if (changes >= MAX_CHANGES) return `full sweep (${changes} changes to the app since the last one, ${last.date}; ${MAX_CHANGES} is the most)`;
   }
