@@ -496,6 +496,23 @@ await check("an application fee confirmed on the way back from Stripe is recorde
 });
 
 // ── 8. Payment notices name their school ─────────────────────────────────────
+await check("a confirmed Zelle payment whose link to the ledger was lost: undoing it still takes the payment out, so confirming again doesn't count it twice", async () => {
+  ok(await setPlan({ courseId: "cS", amountCents: 50000, currency: "usd", allowFullPayment: true, allowInstallments: false }), "price", 201);
+  ok(await enroll("cS", "s1"), "enrol", 201);
+  ok(await call("PUT", "/accounting/zelle/settings", "adminA", { enabled: true, recipientName: "Alpha School", handle: "pay@alpha.test", instructions: "" }), "zelle on");
+  const info = ok(await call("GET", "/zelle/pay-info?studentId=s1", "p1"), "pay-info");
+  const rep = ok(await call("POST", "/zelle/reports", "p1", { purpose: "tuition", studentId: "s1", memoCode: info.memoCode, memoToken: info.memoToken, option: "custom", amountCents: 10000 }), "report", 201);
+  ok(await call("POST", `/accounting/zelle/reports/${rep.report.id}/confirm`, "adminA", {}), "confirm");
+  // What a failed write of the link leaves behind (it was never checked).
+  sql(`update manual_payment_reports set ledger_entry_id = null`);
+  const live = () => Number(sql(`select coalesce(sum(amount_cents),0) from tuition_ledger_entries where kind='payment' and method='zelle' and voided_at is null`).trim());
+  expect(live() === 10000, "seed: " + live());
+  const undo = await call("POST", `/accounting/zelle/reports/${rep.report.id}/reopen`, "adminA", { reason: "by mistake" });
+  expect(undo.status < 300 ? live() === 0 : live() === 10000 && sql(`select status from manual_payment_reports`).trim() === "confirmed", `after undo (${undo.status}): ${live()} still counted`);
+  if (undo.status < 300) ok(await call("POST", `/accounting/zelle/reports/${rep.report.id}/confirm`, "adminA", {}), "confirm again");
+  expect(live() === 10000, "counted " + live() + " for one payment of 10000");
+});
+
 await check("payment notices (receipt, Zelle reported / confirmed / not received / undone) name their school and open in it", async () => {
   ok(await setPlan({ courseId: "cS", amountCents: 50000, currency: "usd", allowFullPayment: true, allowInstallments: false }), "price", 201);
   ok(await enroll("cS", "s1"), "enrol", 201);

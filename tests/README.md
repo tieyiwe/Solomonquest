@@ -38,6 +38,7 @@ Postgres cluster: a run truncates every table of its database before each check.
 | `join` | apply-first join: codes, guest applications, status links, approval, invitations, open sign-up, multi-school apply; school requests confirm the sign-in email with a code (school-request-email-codes.sql: no / wrong / expired / used / another account's code refused, twenty at once, resend limits, a stranger can't lock the address); requests made before codes can't be approved until confirmed (console Send code, /verify-email); unverified owners and admins get one automatic code (twenty sign-ins at once), the banner, and the super admin's bulk send (unverified only, once each, super admin only) |
 | `delete-users`, `delete-errors` | who may delete whom; the real cause of a failed delete reaches the admin |
 | `course-delete` | a removed teacher's or student's leftovers never block deleting a course; a course with records says what's in it and an admin can delete it with their password (grades kept on transcripts); removing someone from a school drops their enrollments; re-adding re-activates |
+| `data-lifecycle` | what must survive a delete, through the real routes (never a hand-written `delete from`): a deposit owed back when the applicant's account goes; a registration fee that was part of a program's price when the program is purged; requests to join a deleted course; a sponsorship when the sponsor's account goes; the change log of a deleted person; an account another school holds records of is only removed from this school; a payment count that fails stops the delete |
 | `courses` | a course is in one of its own school's programs or standalone; switching to standalone clears the program |
 | `schools` | super admin deletes schools (empty: permanent; with people: archived); the list, dashboard stats and billing agree afterwards; lifecycle: archived keeps programs/courses/enrollments, restore brings them all back, after the 30 days the school is purged with its programs and courses |
 | `rls` | direct PostgREST with the anon key and user JWTs: table reads/writes per role, privilege escalation, rpc reachability, forged JWT |
@@ -103,6 +104,14 @@ Logs: `tests/realstack/logs/<suite>.out` (and `<suite>.app.log` for the API's ow
 * A new route is not done until the awkward accounts in `suites/tenant` have tried it.
 * A new root migration goes into `order.txt` (setup fails otherwise) and gets a row in `verify-migrations.sql`.
 * Keep checks independent: each one starts from the seed.
+
+### Running an older SQL file again
+
+`tests/realstack/rerun-check.sh` builds a database from every file in order,
+then runs each file again on its own and compares the whole schema (function
+bodies, triggers, policies, constraints, every GRANT). A file that changes
+anything, or fails, would undo a later file on the live database: fix the
+older file. CI runs it with the `core` suites.
 
 ## Static checks (run in CI)
 

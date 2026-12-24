@@ -132,23 +132,48 @@ const RECHECK_MS = 10 * 60_000;
  * Without the migration every claim succeeds (as before).
  */
 export async function claimNotificationEvent(key: string, windowSeconds?: number): Promise<boolean> {
-  if (Date.now() < claimMissingUntil) return true;
+  return (await claimEvent(key, windowSeconds)) !== false;
+}
+
+/** true = claimed now, false = already claimed, null = the database couldn't say (missing migration or an error). */
+async function claimEvent(key: string, windowSeconds?: number): Promise<boolean | null> {
+  if (Date.now() < claimMissingUntil) return null;
   const { data, error } = await supabaseAdmin.rpc("claim_notification_event", {
     p_key: key.slice(0, 500),
     p_window_seconds: windowSeconds ?? null,
   });
   if (error) {
-    if (error.code === "PGRST202" || error.code === "42883" || /claim_notification_event/.test(error.message ?? "")) {
+    if (error.code === "PGRST202" || error.code === "42883") {
       claimMissingUntil = Date.now() + RECHECK_MS;
       logger.warn("[notifications] claim_notification_event missing: run notifications-delivery.sql (duplicates are not prevented until then)");
-      return true;
+      return null;
     }
-    // Any other failure: deliver rather than lose the notification.
-    logger.warn({ err: error.message }, "[notifications] event claim failed; delivering anyway");
-    return true;
+    // Any other failure: an event that happens once is delivered rather than lost.
+    logger.warn({ err: error.message }, "[notifications] event claim failed");
+    return null;
   }
   // Only an explicit "already claimed" stops the delivery.
-  return data !== false;
+  return data === false ? false : true;
+}
+
+const settledKeys = new Set<string>();
+
+/**
+ * The claim for a job that runs again every minute (due soon, program
+ * reminders). Two differences from an event that happens once:
+ *  - when the database can't say, the job waits for its next run. "Deliver
+ *    rather than lose" sent the same notice and e-mail on every run for as
+ *    long as the claim kept failing;
+ *  - an answered key is remembered by this process, so each run doesn't ask
+ *    again for every assignment and program it already settled.
+ */
+export async function claimRecurringEvent(key: string): Promise<boolean> {
+  if (settledKeys.has(key)) return false;
+  const claimed = await claimEvent(key);
+  if (claimed === null) return false;
+  if (settledKeys.size > 20_000) settledKeys.clear();
+  settledKeys.add(key);
+  return claimed;
 }
 
 async function insertRows(rows: Record<string, unknown>[]): Promise<number> {

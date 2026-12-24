@@ -599,6 +599,21 @@ router.post(
     }
 
     const coverImage = typeof req.body.coverImage === "string" ? req.body.coverImage.trim() : null;
+    // An image address, as the form asks for. Any text was stored and sent to
+    // every reader's browser as an image source: megabytes of data: text in
+    // every list, plain http, or something that is no address at all.
+    if (coverImage) {
+      let okUrl = coverImage.length <= 2000;
+      try {
+        okUrl = okUrl && new URL(coverImage).protocol === "https:";
+      } catch {
+        okUrl = false;
+      }
+      if (!okUrl) {
+        res.status(400).json({ code: "bad_cover_image", error: "The cover image must be a web address starting with https://" });
+        return;
+      }
+    }
 
     const { data, error } = await supabaseAdmin
       .from("forum_topics")

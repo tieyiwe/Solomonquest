@@ -27,10 +27,12 @@
 --    with search_path = public, pg_temp, and only the database (triggers) and
 --    the service role can execute them. The RLS helper functions
 --    (can_view_chat_message, can_view_forum_topic, current_user_role,
---    current_user_school_id, is_channel_member) and upsert_video_watch_progress
---    keep their EXECUTE grants (RLS policies call the helpers as the signed-in
---    user) and get pg_temp pinned last in their search_path, so a session's
---    temporary tables can never shadow the tables they read.
+--    current_user_school_id, is_channel_member) keep their EXECUTE grants
+--    (RLS policies call the helpers as the signed-in user) and, like
+--    upsert_video_watch_progress (service role only: rls-lockdown.sql and
+--    video-watch-progress-atomic-upsert.sql), get pg_temp pinned last in
+--    their search_path, so a session's temporary tables can never shadow the
+--    tables they read.
 
 -- ─── 1. Expiry purge vs restore ─────────────────────────────────────────────
 create or replace function public.purge_expired_school_archives()

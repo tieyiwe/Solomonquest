@@ -22,7 +22,7 @@
  *     .single() its usual "0 rows" error). Writes keep the error.
  *
  * Only plain table reads/writes are touched: single-object reads
- * (.single()), explicit .limit()/.range(), HEAD counts, CSV and RPC calls
+ * (.single()), .range(), a .limit() within the cap, HEAD counts, CSV and RPC calls
  * go straight through.
  */
 
@@ -172,6 +172,8 @@ function jsonResponse(first: Response, rows: unknown[], total: number | null): R
 
 /** A GET read, paged past the max-rows cap. */
 async function fetchAllPages(url: URL, init: RequestInit): Promise<{ res: Response; rows?: unknown[]; total: number | null }> {
+  // An explicit limit above the cap ("up to 10,000 rows"): page up to it.
+  const want = Number(url.searchParams.get("limit")) || Infinity;
   const first = await fetchRest(url, init, "GET");
   if (!first.ok) return { res: first, total: null };
   const body = await first.text();
@@ -184,15 +186,16 @@ async function fetchAllPages(url: URL, init: RequestInit): Promise<{ res: Respon
   if (!Array.isArray(rows)) return { res: new Response(body, { status: first.status, statusText: first.statusText, headers: first.headers }), total: null };
   const all: unknown[] = rows;
   let page = rows as unknown[];
-  for (let n = 1; page.length >= MAX_ROWS && n < MAX_PAGES; n++) {
+  for (let n = 1; page.length >= MAX_ROWS && all.length < want && n < MAX_PAGES; n++) {
     const next = new URL(url.toString());
-    next.searchParams.set("limit", String(MAX_ROWS));
+    next.searchParams.set("limit", String(Math.min(MAX_ROWS, want - all.length)));
     next.searchParams.set("offset", String(n * MAX_ROWS));
     const r = await fetchRest(next, init, "GET");
     if (!r.ok) return { res: r, total: null };
     page = (await r.json()) as unknown[];
     all.push(...page);
   }
+  if (all.length > want) all.length = want;
   return { res: first, rows: all, total: totalFrom(first) };
 }
 
@@ -205,9 +208,12 @@ export async function restFetch(input: string | URL | Request, init: RequestInit
   const url = new URL(href);
   const headers = new Headers(init.headers);
   const accept = headers.get("accept") ?? "";
+  // A limit above the cap was cut at the cap without a word: an export "of up
+  // to 10,000 rows" held the first 1,000. Such a read is paged up to its limit.
+  const overCap = Number(url.searchParams.get("limit")) > MAX_ROWS;
   const pageable =
     method === "GET" &&
-    !url.searchParams.has("limit") &&
+    (!url.searchParams.has("limit") || overCap) &&
     !url.searchParams.has("offset") &&
     !headers.has("range") &&
     !accept.includes("vnd.pgrst") &&

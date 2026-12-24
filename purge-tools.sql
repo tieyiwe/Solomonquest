@@ -83,6 +83,33 @@ begin
       fk.child_col ~ '_by$'
       or fk.child_col in ('teacher_id', 'owner_id', 'actor_id', 'admin_id', 'reviewer_id', 'approver_id')
       or fk.child = 'public.profiles'::regclass
+      -- Records that outlive what they point at (sq_purge_keeps_records): the
+      -- row stays, without the link. Money held for an application (a deposit
+      -- to give back) when the applicant's account or the course goes; what
+      -- the change log and the course history say a deleted person did; a
+      -- sponsorship when the sponsor's account goes; a request to join a
+      -- course when the course goes. Their own keys say ON DELETE SET NULL,
+      -- but this walker used to delete them as "belonging to" the parent.
+      or (fk.on_delete = 'n' and (fk.child::text || '.' || fk.child_col) in (
+        'admission_payments.application_id',
+        -- A charge (and the payments recorded on it) never goes because the
+        -- program, course or plan it was for goes. purge_program detached
+        -- program_id and course_id by hand but not part_of_program_id
+        -- (registration-in-tuition.sql), so a registration fee that was
+        -- part of a program's price left the books with the program.
+        'tuition_payments.part_of_program_id',
+        'tuition_payments.program_id',
+        'tuition_payments.course_id',
+        'tuition_payments.tuition_plan_id',
+        'certificates.program_id',
+        'certificates.course_id',
+        'school_change_log.user_id',
+        'course_audit_log.previous_teacher_id',
+        'course_audit_log.new_teacher_id',
+        'school_ownership_transfers.from_user_id',
+        'application_sponsors.sponsor_id',
+        'student_applications.enroll_course_id'
+      ))
     ) then
       execute format('update %s set %I = null where %s', fk.child, fk.child_col, v_cond);
       get diagnostics v_n = row_count;

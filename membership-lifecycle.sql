@@ -181,6 +181,126 @@ $$;
 -- Returns {"elsewhere": true} when they belong to another school (nothing is
 -- deleted; the API then removes them from this school only), {"gone": true}
 -- when the account no longer exists, else what purge_user returns.
+-- Which school a row of p_table belongs to, as SQL over the alias "t": its own
+-- school_id, or its course's, assignment's, quiz's, lesson's, topic's,
+-- channel's or application's (up to three steps). Null when it has none.
+create or replace function public.sq_row_school_sql(p_table regclass, p_alias text default 't', p_depth integer default 0)
+returns text
+language plpgsql
+stable
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  fk record;
+  v_inner text;
+begin
+  if exists (select 1 from pg_attribute where attrelid = p_table and attname = 'school_id' and attnum > 0 and not attisdropped) then
+    return format('%I.school_id', p_alias);
+  end if;
+  if p_depth >= 3 then
+    return null;
+  end if;
+  for fk in
+    select c.confrelid::regclass as parent, a.attname as col, pa.attname as parent_col
+    from pg_constraint c
+    join pg_attribute a on a.attrelid = c.conrelid and a.attnum = c.conkey[1]
+    join pg_attribute pa on pa.attrelid = c.confrelid and pa.attnum = c.confkey[1]
+    join pg_namespace n on n.oid = (select relnamespace from pg_class where oid = c.confrelid)
+    where c.contype = 'f' and c.conrelid = p_table and array_length(c.conkey, 1) = 1
+      and n.nspname = 'public'
+      and c.confrelid not in ('public.profiles'::regclass, p_table)
+    -- The nearest owner first: the course, then what hangs from a course.
+    order by case c.confrelid::regclass::text
+               when 'courses' then 1 when 'assignments' then 2 when 'quizzes' then 3 when 'course_lessons' then 4
+               when 'forum_topics' then 5 when 'chat_channels' then 6 when 'student_applications' then 7 else 9 end,
+             a.attname
+  loop
+    v_inner := public.sq_row_school_sql(fk.parent, 'p' || p_depth, p_depth + 1);
+    if v_inner is not null then
+      return format('(select %s from %s %I where %I.%I = %I.%I)', v_inner, fk.parent, 'p' || p_depth, 'p' || p_depth, fk.parent_col, p_alias, fk.col);
+    end if;
+  end loop;
+  return null;
+end;
+$$;
+
+-- Every link from a table to a person, and what it means when a school
+-- deletes that person for good (sq_purge_member_catalog):
+--   holds    a row another school may hold (their enrolment, work, grades,
+--            money, messages, a course they teach): checked, by the row's school
+--   family   parent_student_links: a child who belongs to another school
+--   cleared  the row stays and only "done by" is emptied (purge-tools.sql)
+--   ignored  the person's own or the platform's (memberships, notifications,
+--            presence, activity, preferences, notes, reactions)
+--   UNKNOWN  a new table nobody classified: tests and verify-migrations fail
+create or replace function public.sq_person_links()
+returns table (tbl text, col text, kind text, school_sql text)
+language sql
+stable
+security definer
+set search_path = public, pg_temp
+as $$
+  select x.tbl, x.col,
+         case
+           when x.tbl = any (array[
+             'profiles', 'school_memberships', 'school_member_numbers', 'school_owner_power_grants',
+             'notifications', 'school_presence', 'user_activity_days', 'usage_events',
+             'agent_conversations', 'application_email_codes', 'notes', 'note_shares',
+             'platform_supervisor_permissions', 'platform_view_sessions', 'platform_audit_log', 'platform_settings',
+             'school_creation_requests', 'chat_message_reactions', 'chat_message_edits', 'chat_channel_members',
+             'forum_reactions', 'forum_mentions', 'school_change_log', 'course_audit_log', 'school_archive',
+             'school_deletion_requests', 'school_ownership_transfers', 'question_bank_questions']) then 'ignored'
+           when x.tbl = 'parent_student_links' then 'family'
+           when not x.not_null and x.col <> 'teacher_id'
+                and (x.col ~ '_by$' or x.col in ('owner_id', 'actor_id', 'admin_id', 'reviewer_id', 'approver_id')) then 'cleared'
+           when x.school_sql is not null then 'holds'
+           else 'UNKNOWN'
+         end,
+         x.school_sql
+  from (
+    select c.conrelid::regclass::text as tbl, a.attname::text as col, a.attnotnull as not_null,
+           public.sq_row_school_sql(c.conrelid, 't', 0) as school_sql
+    from pg_constraint c
+    join pg_attribute a on a.attrelid = c.conrelid and a.attnum = c.conkey[1]
+    join pg_class r on r.oid = c.conrelid
+    join pg_namespace n on n.oid = r.relnamespace
+    where c.contype = 'f' and c.confrelid = 'public.profiles'::regclass
+      and array_length(c.conkey, 1) = 1 and n.nspname = 'public'
+  ) x;
+$$;
+
+-- The first thing ANOTHER school holds of this person, or null.
+create or replace function public.sq_held_by_other_school(p_user uuid, p_school uuid)
+returns text
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  l record;
+  v_found boolean;
+begin
+  for l in select * from public.sq_person_links() where kind = 'holds' order by tbl, col loop
+    execute format('select exists (select 1 from public.%I t where t.%I = $1 and %s is distinct from $2 and %s is not null)',
+                   l.tbl, l.col, l.school_sql, l.school_sql)
+      into v_found using p_user, p_school;
+    if v_found then
+      return l.tbl;
+    end if;
+  end loop;
+  -- A parent whose child belongs to another school is that family's contact there.
+  if exists (
+    select 1 from public.parent_student_links k
+    join public.school_memberships m on m.user_id = k.student_id
+    where k.parent_id = p_user and m.school_id <> p_school
+  ) then
+    return 'parent_student_links';
+  end if;
+  return null;
+end;
+$$;
+
 create or replace function public.sq_purge_member(p_user uuid, p_school uuid)
 returns jsonb
 language plpgsql
@@ -189,6 +309,7 @@ set search_path = public, pg_temp
 as $$
 declare
   v_school uuid;
+  v_held text;
 begin
   if p_user is null or p_school is null then
     raise exception 'sq_purge_member: a user and a school are required';
@@ -200,6 +321,18 @@ begin
   if v_school is distinct from p_school
      or exists (select 1 from public.school_memberships where user_id = p_user and school_id <> p_school) then
     return jsonb_build_object('elsewhere', true);
+  end if;
+  -- Not a member anywhere else, but ANOTHER school still holds records of
+  -- theirs (sq_purge_member_other_schools): an application or a request
+  -- waiting there, a sponsorship, the books, grades, work, attendance and
+  -- certificates of a former student, a course they teach, a child. The list
+  -- comes from the database's own foreign keys (sq_person_links), so a new
+  -- table is covered the day it is created. purge_user would take those out
+  -- of that school too, so this school only lets them go (as for a member of
+  -- two schools).
+  v_held := public.sq_held_by_other_school(p_user, p_school);
+  if v_held is not null then
+    return jsonb_build_object('elsewhere', true, 'records', v_held);
   end if;
   if exists (select 1 from public.schools where id = p_school and owner_id = p_user and deleted_at is null) then
     raise exception 'owns_school';
@@ -317,6 +450,10 @@ revoke execute on function public.sq_membership_removed() from public, anon, aut
 revoke execute on function public.sq_remove_membership(uuid, uuid) from public, anon, authenticated;
 grant execute on function public.sq_remove_membership(uuid, uuid) to service_role;
 revoke execute on function public.sq_purge_member(uuid, uuid) from public, anon, authenticated;
+revoke execute on function public.sq_row_school_sql(regclass, text, integer) from public, anon, authenticated;
+revoke execute on function public.sq_person_links() from public, anon, authenticated;
+revoke execute on function public.sq_held_by_other_school(uuid, uuid) from public, anon, authenticated;
+grant execute on function public.sq_held_by_other_school(uuid, uuid) to service_role;
 grant execute on function public.sq_purge_member(uuid, uuid) to service_role;
 -- member-numbers.sql left its prefix helper open to the browser roles (a
 -- harmless text function, but nothing here is for the browser to call).

@@ -70,6 +70,8 @@ const EMPTY: HiddenIndex = { available: false, programIds: new Set(), courseIds:
 let cached: { at: number; ttl: number; value: HiddenIndex } | null = null;
 let inflight: Promise<HiddenIndex> | null = null;
 let generation = 0;
+/** Non-zero while the list could not be loaded and there is no earlier one to use. */
+let unknownSince = 0;
 
 /** True when an error is about the program-soft-delete.sql columns being absent. */
 export function isMissingSoftDeleteColumn(message: string | null | undefined): boolean {
@@ -88,8 +90,12 @@ async function idsWhereIn(table: string, col: string, values: string[]): Promise
   for (const part of chunk(values, CHUNK)) {
     const { data, error } = await supabaseAdmin.from(table).select("id").in(col, part);
     if (error) {
-      logger.warn({ table, err: error.message }, "[deleted-programs] index lookup skipped");
-      return out;
+      // Only a table this database doesn't have counts as "none". Any other
+      // failure used to give a list with a hole in it (say, no assignments),
+      // remembered as complete: the load fails instead, and the last good
+      // list keeps being used.
+      if (error.code === "42P01" || error.code === "PGRST205") return out;
+      throw new Error(`${table}: ${error.message}`);
     }
     for (const r of data ?? []) out.push(String((r as { id: unknown }).id));
   }
@@ -125,7 +131,7 @@ async function loadIndex(): Promise<HiddenIndex> {
   return { available: true, programIds: new Set(programIds), courseIds: new Set(courseIds), ids };
 }
 
-/** The current hidden ids (cached; never throws: on a database error nothing is hidden). */
+/** The current hidden ids (cached; never throws: on a database error the last list is used, and the gate refuses when there is none). */
 export async function hiddenIndex(): Promise<HiddenIndex> {
   const now = Date.now();
   if (cached && now - cached.at < cached.ttl) return cached.value;
@@ -133,11 +139,13 @@ export async function hiddenIndex(): Promise<HiddenIndex> {
   const startedAt = generation;
   inflight = loadIndex()
     .then((value) => {
+      unknownSince = 0;
       if (generation === startedAt) cached = { at: Date.now(), ttl: value.available ? HIDDEN_TTL_MS : MISSING_TTL_MS, value };
       return value;
     })
     .catch((err) => {
       logger.error({ err: (err as { message?: string })?.message ?? String(err) }, "[deleted-programs] index load failed");
+      unknownSince = cached ? 0 : Date.now();
       return cached?.value ?? EMPTY;
     })
     .finally(() => {
@@ -243,7 +251,7 @@ function scrub(v: unknown, idx: HiddenIndex, depth = 0): unknown {
 /**
  * Mounted on /api after body parsing (app.ts). Refuses requests that name
  * content of a deleted program and removes such rows from GET list
- * responses. A failure to load the index lets the request through unchanged.
+ * responses. When the index can't be loaded the last one is used; with none, 503.
  */
 export function deletedProgramGate(req: Request, res: Response, next: NextFunction): void {
   const path = req.path;
@@ -253,6 +261,14 @@ export function deletedProgramGate(req: Request, res: Response, next: NextFuncti
   }
   hiddenIndex()
     .then((idx) => {
+      // Not known at all (the load failed and this server has no earlier
+      // list): letting the request through showed everyone the content of
+      // every deleted program. Ask to try again; the next request reloads.
+      if (unknownSince) {
+        res.setHeader("Retry-After", "5");
+        res.status(503).json({ code: "try_again", error: "The server is busy. Try again in a moment." });
+        return;
+      }
       if (idx.ids.size === 0) return next();
       const ids = idx.ids;
       const hit =

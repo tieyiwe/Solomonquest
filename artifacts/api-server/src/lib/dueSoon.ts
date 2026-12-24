@@ -1,6 +1,6 @@
 import { supabaseAdmin } from "./supabase";
 import { logger } from "./logger";
-import { claimNotificationEvent, deliver } from "./notifications";
+import { claimRecurringEvent, deliver } from "./notifications";
 import { formatDateTimeUtcL, t, type Locale } from "../i18n";
 import { mentionsHidden } from "./deletedPrograms";
 
@@ -60,7 +60,7 @@ export async function dispatchDueSoon(now = new Date()): Promise<number> {
     if (notOpen.has(a.id as string)) continue;
     // Nothing about a course of a deleted program (lib/deletedPrograms.ts).
     if (await mentionsHidden([a.course_id, a.id])) continue;
-    if (await claimNotificationEvent(`due_soon:${a.id as string}:${a.due_date as string}`)) claimed.push(a);
+    if (await claimRecurringEvent(`due_soon:${a.id as string}:${a.due_date as string}`)) claimed.push(a);
   }
   if (claimed.length === 0) return 0;
 

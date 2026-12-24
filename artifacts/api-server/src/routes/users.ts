@@ -315,6 +315,11 @@ router.delete("/users/:id", requireAuth, async (req: AuthenticatedRequest, res):
       await removeMembership(id, req.schoolId!);
     } catch (err) {
       req.log?.warn?.({ err: (err as Error).message }, "remove membership failed");
+      // They became this school's owner a moment ago (a transfer accepted meanwhile).
+      if (/owns_school/.test((err as Error).message ?? "")) {
+        res.status(409).json({ code: "owns_school", error: "This person owns a school. Transfer ownership first." });
+        return;
+      }
       res.status(500).json({ error: "Could not remove this user from your school. Nothing was changed." });
       return;
     }

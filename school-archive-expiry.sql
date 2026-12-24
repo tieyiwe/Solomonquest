@@ -39,8 +39,7 @@ begin
     limit 20
   loop
     -- Lock and re-check: a restore that committed after the list above was
-    -- read (or is committing now: this waits for it) wins
-    -- (rc-security-fixes.sql has the same function).
+    -- read (or is committing now: this waits for it) wins.
     perform 1 from public.schools s where s.id = e.school_id and s.deleted_at is not null for update;
     if not found then continue; end if;
     perform 1 from public.school_archive a

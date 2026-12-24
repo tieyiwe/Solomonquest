@@ -65,4 +65,9 @@ begin
 end;
 $$;
 
-grant execute on function public.upsert_video_watch_progress(uuid, uuid, numeric, numeric, numeric) to authenticated, service_role;
+-- Only the API (service role) calls it. It used to be granted to every
+-- signed-in user too: rls-lockdown.sql takes that away, but running this file
+-- again gave it back, and anyone could then mark any student's video watched
+-- straight through the database.
+revoke all on function public.upsert_video_watch_progress(uuid, uuid, numeric, numeric, numeric) from public, anon, authenticated;
+grant execute on function public.upsert_video_watch_progress(uuid, uuid, numeric, numeric, numeric) to service_role;

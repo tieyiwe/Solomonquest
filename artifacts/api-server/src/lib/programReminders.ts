@@ -1,6 +1,6 @@
 import { supabaseAdmin } from "./supabase";
 import { logger } from "./logger";
-import { claimNotificationEvent, deliver } from "./notifications";
+import { claimRecurringEvent, deliver } from "./notifications";
 import { formatLongDateL, t, type Locale } from "../i18n";
 import { memberIdsWithRole } from "./memberships";
 import { mentionsHidden } from "./deletedPrograms";
@@ -61,7 +61,7 @@ export async function dispatchProgramReminders(now = new Date()): Promise<number
     const step = stepFor(open ? FINISHED_STEPS : NEXT_STEPS, days);
     if (step === undefined) continue;
     if (await mentionsHidden([p.id])) continue;
-    if (!(await claimNotificationEvent(`program_${kind}:${p.id as string}:${end}:${step}`))) continue;
+    if (!(await claimRecurringEvent(`program_${kind}:${p.id as string}:${end}:${step}`))) continue;
     const key = `${p.school_id as string}:${kind}`;
     const g = due.get(key) ?? { schoolId: p.school_id as string, kind, programs: [] };
     g.programs.push(p);

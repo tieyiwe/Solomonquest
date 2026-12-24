@@ -29,3 +29,18 @@ create policy "school_creation_requests_all" on public.school_creation_requests 
 
 create index if not exists school_creation_requests_requester_idx on public.school_creation_requests (requester_id);
 create index if not exists school_creation_requests_status_idx on public.school_creation_requests (status, created_at desc);
+
+-- Re-run guard. This file's policies date from before rls-lockdown.sql, which
+-- replaces every one of them by narrow ones "to authenticated". Run again
+-- afterwards, this file used to put the open ones back. Once the lockdown is
+-- in place, whatever this file re-created is removed again here.
+do $$
+declare r record;
+begin
+  if not exists (select 1 from pg_policies where schemaname = 'public' and policyname = 'lockdown_profiles_select_own') then
+    return;
+  end if;
+  for r in select tablename, policyname from pg_policies where schemaname = 'public' and roles = '{public}' loop
+    execute format('drop policy if exists %I on public.%I', r.policyname, r.tablename);
+  end loop;
+end $$;

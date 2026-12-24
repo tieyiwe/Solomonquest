@@ -13,6 +13,7 @@
  * shows: no feedback, no email, no submission data.
  */
 import { Router, type IRouter, type Response } from "express";
+import { hiddenIndex } from "../lib/deletedPrograms";
 import { supabaseAdmin } from "../lib/supabase";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { computeCourseGrade, percentToLetterGrade } from "../lib/gradingEngine";
@@ -307,7 +308,10 @@ async function buildSharedTranscript(studentId: string, scopeSchoolId: string | 
   const { data: allCourseRows } = courseIds.length
     ? await supabaseAdmin.from("courses").select("*").in("id", courseIds)
     : { data: [] as Record<string, unknown>[] };
-  const courseRows = ((allCourseRows ?? []) as Record<string, unknown>[]).filter((c) => inScope(c.school_id));
+  // Not the courses of a program in Deleted programs: the school has taken
+  // them down for everyone, and this page is read by people outside it.
+  const hiddenCourses = (await hiddenIndex()).courseIds;
+  const courseRows = ((allCourseRows ?? []) as Record<string, unknown>[]).filter((c) => inScope(c.school_id) && !hiddenCourses.has(c.id as string));
 
   const courses = await Promise.all(
     ((courseRows ?? []) as Record<string, unknown>[]).map(async (c) => {

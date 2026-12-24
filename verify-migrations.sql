@@ -77,8 +77,10 @@ select * from (values
     exists (select 1 from information_schema.tables
       where table_schema='public' and table_name='video_watch_progress')),
 
-  ('video-watch-progress-atomic-upsert.sql: upsert_video_watch_progress() function',
-    exists (select 1 from pg_proc where proname='upsert_video_watch_progress')),
+  ('video-watch-progress-atomic-upsert.sql: upsert_video_watch_progress() function, for the server only (not callable by signed-in users)',
+    exists (select 1 from pg_proc where proname='upsert_video_watch_progress')
+    and not exists (select 1 from pg_proc p where p.proname='upsert_video_watch_progress' and p.pronamespace='public'::regnamespace
+                    and (has_function_privilege('authenticated', p.oid, 'execute') or has_function_privilege('anon', p.oid, 'execute')))),
 
   ('school-creation-requests.sql: school_creation_requests table',
     exists (select 1 from information_schema.tables
@@ -347,6 +349,10 @@ select * from (values
     and to_regprocedure('public.purge_user(uuid)') is not null
     and to_regprocedure('public.sq_purge_rows(regclass, text, integer, text)') is not null),
 
+  ('purge-tools.sql (run again after 2026-12-24): deleting a person or a course keeps deposits owed back, charges and their payments, the change log, sponsorships and requests to join (sq_purge_keeps_records)',
+    exists (select 1 from pg_proc where proname='sq_purge_rows' and pronamespace='public'::regnamespace
+            and prosrc like '%sq_purge_keeps_records%' and prosrc like '%admission_payments.application_id%' and prosrc like '%tuition_payments.part_of_program_id%')),
+
   ('user-activity.sql: user_activity_days (RLS on, one row per person, school and day) + touch_user_activity()/activity_*() (people by membership) + profiles online_at index',
     exists (select 1 from pg_class c join pg_namespace n on n.oid = c.relnamespace
       where n.nspname='public' and c.relname='user_activity_days' and c.relrowsecurity)
@@ -367,8 +373,8 @@ select * from (values
         and c.relname in ('certificates', 'certificate_settings', 'school_admission_settings', 'program_admission_settings')
         and a.grantee in (select oid from pg_roles where rolname in ('anon', 'authenticated')))),
 
-  ('scheduled-work.sql: scheduled_work_due + run_db_maintenance',
-    exists (select 1 from pg_proc where proname='scheduled_work_due')
+  ('scheduled-work.sql: scheduled_work_due + run_db_maintenance (run again after 2026-12-24: it also counts due-tomorrow notices and program reminders)',
+    exists (select 1 from pg_proc where proname='scheduled_work_due' and prosrc like '%due_soon:%' and prosrc like '%program_%next_dates%')
     and exists (select 1 from pg_proc where proname='run_db_maintenance')),
 
   ('school-memberships.sql: school_memberships (RLS on) + sync triggers + school_overview_counts()/school_overview_activity() + request details',
@@ -658,6 +664,14 @@ select * from (values
     and coalesce(not has_table_privilege('authenticated', to_regclass('public.school_owner_power_grants'), 'select, insert, update, delete'), false)
     and to_regprocedure('public.sq_owner_power_grant_check()') is not null
     and (select count(*) from pg_trigger where not tgisinternal and tgname in ('sq_owner_power_grant_check', 'sq_owner_power_grants_end_member', 'sq_owner_power_grants_end_account', 'sq_owner_power_grants_end_owner')) = 4),
+  ('membership-lifecycle.sql (run again after 2026-12-24): a school can''t delete for good an account another school holds records of (sq_purge_member_other_schools)',
+    exists (select 1 from pg_proc where proname='sq_purge_member' and pronamespace='public'::regnamespace and prosrc like '%sq_purge_member_other_schools%' and prosrc like '%sq_held_by_other_school%')),
+  ('membership-lifecycle.sql: every table that points at a person is classified for a school''s delete (sq_person_links has no UNKNOWN; a new table must be added to its list or carry a school)',
+    to_regprocedure('public.sq_person_links()') is not null
+    and to_regprocedure('public.sq_row_school_sql(regclass,text,integer)') is not null
+    and to_regprocedure('public.sq_held_by_other_school(uuid,uuid)') is not null
+    and not exists (select 1 from pg_proc p where p.proname = 'sq_person_links' and p.pronamespace = 'public'::regnamespace
+                    and (select count(*) from public.sq_person_links() l where l.kind = 'UNKNOWN') > 0)),
   ('membership-lifecycle.sql: switching school and changing a role are one step each (sq_set_active_school, sq_set_member_role, closed to the browser); losing a membership moves to an open school and takes Test Mode off; one General chat channel per school (chat_channels.school_default, unique)',
     to_regprocedure('public.sq_set_active_school(uuid, uuid)') is not null
     and to_regprocedure('public.sq_set_member_role(uuid, uuid, text, boolean)') is not null

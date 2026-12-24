@@ -71,6 +71,15 @@ import {
 
 const router: IRouter = Router();
 
+/** Ties a confirmed report to its ledger entry (undo voids that entry). Checked, tried twice, and loud when it fails. */
+async function linkLedgerEntry(reportId: string, ledgerEntryId: string): Promise<void> {
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const { error } = await supabaseAdmin.from("manual_payment_reports").update({ ledger_entry_id: ledgerEntryId }).eq("id", reportId);
+    if (!error) return;
+    if (attempt === 1) logger.error({ err: error.message, reportId, ledgerEntryId }, "[zelle] couldn't link the report to its ledger entry");
+  }
+}
+
 // Per-IP cap on report creation on top of the per-payer hourly cap below.
 const reportLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
@@ -747,7 +756,7 @@ router.post("/accounting/zelle/reports/:id/confirm", requireAuth, async (req: Au
         await release();
         throw err;
       }
-      await supabaseAdmin.from("manual_payment_reports").update({ ledger_entry_id: entry.id }).eq("id", report.id);
+      await linkLedgerEntry(report.id as string, entry.id);
       // The usual receipt email + "Payment received" notification to the student.
       void sendPaymentConfirmation(entry);
       if (report.payer_id !== report.student_id) {
@@ -808,7 +817,7 @@ router.post("/accounting/zelle/reports/:id/confirm", requireAuth, async (req: Au
       recordedBy: req.userId ?? null,
     }, req.userId ?? null);
     if (enrollment?.outcome === "enrolled" && enrollment.ledgerEntryId) {
-      await supabaseAdmin.from("manual_payment_reports").update({ ledger_entry_id: enrollment.ledgerEntryId }).eq("id", report.id);
+      await linkLedgerEntry(report.id as string, enrollment.ledgerEntryId);
     }
     void notifyPeople({
       schoolId: schoolId,
@@ -919,7 +928,32 @@ router.post("/accounting/zelle/reports/:id/reopen", requireAuth, async (req: Aut
       return;
     }
     const wasConfirmed = report.status === "confirmed";
-    const ledgerEntryId = (report.ledger_entry_id as string | null) ?? null;
+    let ledgerEntryId = (report.ledger_entry_id as string | null) ?? null;
+    // A confirmed tuition payment always has a ledger entry. Without the link
+    // (its write failed), undoing used to leave the payment in the books, and
+    // confirming again counted it twice: find it by its reference, or stop.
+    if (wasConfirmed && report.purpose === "tuition" && !ledgerEntryId) {
+      const { data: found, error: findErr } = await supabaseAdmin
+        .from("tuition_ledger_entries")
+        .select("id")
+        .eq("school_id", schoolId)
+        .eq("student_id", report.student_id)
+        .eq("kind", "payment")
+        .eq("method", "zelle")
+        .eq("reference", ledgerReference(report.memo_code, report.confirmation_ref as string | null))
+        .is("voided_at", null)
+        .order("recorded_at", { ascending: false })
+        .limit(2);
+      if (findErr) throw new Error(findErr.message);
+      if ((found ?? []).length !== 1) {
+        res.status(409).json({
+          code: "payment_record_not_found",
+          error: "This payment's entry in Accounting couldn't be matched from here. Void it in Accounting first, then try again.",
+        });
+        return;
+      }
+      ledgerEntryId = found![0].id as string;
+    }
 
     if (wasConfirmed && report.purpose === "application_fee") {
       const { data: app, error: appErr } = await supabaseAdmin

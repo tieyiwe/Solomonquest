@@ -69,7 +69,7 @@ jobs:
       matrix:
         part:
           - name: core
-            suites: rc join delete-users delete-errors schools courses course-delete rls attacks tenant tuition-flex student-isolation public
+            suites: rc join delete-users delete-errors schools courses course-delete data-lifecycle rls attacks tenant tuition-flex student-isolation public
           - name: multi-owner
             suites: multi-owner viewonly assist notifications
           - name: enrollment
@@ -117,6 +117,9 @@ jobs:
             "https://github.com/PostgREST/postgrest/releases/download/v${POSTGREST_VERSION}/postgrest-v${POSTGREST_VERSION}-linux-static-x64.tar.xz"
           tar -xJf .postgrest/postgrest.tar.xz -C .postgrest
           .postgrest/postgrest --version | grep -q "PostgREST ${POSTGREST_VERSION}"
+      - name: Re-running an older SQL file undoes nothing
+        if: matrix.part.name == 'core'
+        run: bash tests/realstack/rerun-check.sh
       - name: Real-stack security suites (${{ matrix.part.name }})
         run: bash tests/realstack/run.sh ${{ matrix.part.suites }}
       - name: Logs
