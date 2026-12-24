@@ -325,4 +325,25 @@ await check("on the 31st, the admin's twelve-month enrolment chart still has all
   expect(count("2027-02") === 1 && count("2026-04") === 1, `February ${count("2027-02")}, April ${count("2026-04")}`);
 });
 
+await check("a program in Deleted programs is not offered anywhere: the public apply and sponsor pages, admissions, giving and payment settings, pricing, digest options, the dashboard count", async () => {
+  const before = ok(await call("GET", "/dashboard/admin/stats", "adminA"), "stats");
+  sql(`insert into school_giving_settings (school_id, sponsorship_enabled) values ('${u("sA")}', true) on conflict (school_id) do update set sponsorship_enabled = true; update schools set applications_open = true where id='${u("sA")}'`);
+  const pages = [
+    ["GET", "/schools/sA/admissions/public", null], ["GET", "/schools/sA/giving/public", null],
+    ["GET", "/admissions/settings", "adminA"], ["GET", "/giving/settings", "adminA"], ["GET", "/admissions/payment-settings", "adminA"],
+    ["GET", "/tuition/pricing", "adminA"], ["GET", "/parent-digest/options", "adminA"], ["GET", "/programs", "adminA"],
+  ];
+  const shown = async () => { const out = []; for (const [m, p, who] of pages) { const r = await call(m, p, who); if (r.status === 200 && r.text.includes("prog1")) out.push(p); } return out; };
+  const listed = await shown();
+  expect(listed.length >= 6, "seed: the program should be on these pages while it exists: " + listed.join(", "));
+  const d = await call("DELETE", "/programs/prog1", "adminA", { password: "admin-pw" });
+  expect(d.status === 200 && d.json.deleted === false || d.json?.purgeAfter || d.json?.inBin || d.status === 200, "to the bin: " + show(d));
+  expect(one(`select (deleted_at is not null)::text from programs where id='${u("prog1")}'`) === "true", "not in the bin: " + show(d));
+  const still = await shown();
+  expect(still.length === 0, "still offered on: " + still.join(", "));
+  const after = ok(await call("GET", "/dashboard/admin/stats", "adminA"), "stats");
+  const key = Object.keys(before).find((k) => /program/i.test(k));
+  expect(key && after[key] === before[key] - 1, `dashboard ${key}: ${before[key]} -> ${after[key]}`);
+});
+
 process.exit(ctx.finish() ? 1 : 0);
