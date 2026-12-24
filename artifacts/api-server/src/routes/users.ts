@@ -1,3 +1,4 @@
+import { paymentRecordsOf } from "../lib/paymentRecords";
 import { RECORDED_ROLES, recordPresence } from "../lib/schoolChangeLog";
 import { describePurgeError } from "../lib/purgeErrors";
 import { Router, type IRouter } from "express";
@@ -346,30 +347,21 @@ router.delete("/users/:id", requireAuth, async (req: AuthenticatedRequest, res):
   // the admin confirms with confirmPayments: true. Voided entries don't count.
   // An application fee the person paid is in the books too (the P&L reads it
   // from their application, which goes with the account), whatever their role.
+  // A school's admin is asked about this school's books; the platform, about
+  // every school's (its purge empties them all, and someone with no school,
+  // or with payments at another school, used to be deleted without asking).
   if ((req.body as { confirmPayments?: unknown } | undefined)?.confirmPayments !== true) {
-    const school = (target.school_id as string | null) ?? "";
-    const { count: ledgerCount, error: ledgerError } = String(target.role) === "student"
-      ? await supabaseAdmin
-          .from("tuition_ledger_entries")
-          .select("id", { count: "exact", head: true })
-          .eq("student_id", id)
-          .eq("school_id", school)
-          .in("kind", ["payment", "refund"])
-          .is("voided_at", null)
-      : { count: 0, error: null };
-    const { count: feeCount, error: feeError } = await supabaseAdmin
-      .from("student_applications")
-      .select("id", { count: "exact", head: true })
-      .eq("applicant_id", id)
-      .eq("school_id", school)
-      .eq("fee_status", "paid")
-      .gt("fee_amount_cents", 0);
-    const payments = (ledgerError ? 0 : ledgerCount ?? 0) + (feeError ? 0 : feeCount ?? 0);
-    if (payments > 0) {
+    const records = await paymentRecordsOf(id, role === "super_admin" ? null : req.schoolId ?? "00000000-0000-0000-0000-000000000000");
+    if (!records.ok) {
+      req.log?.warn?.({ err: records.error }, "delete user: couldn't count payment records");
+      res.status(500).json({ error: "Could not check this person's payment records. Nothing was changed." });
+      return;
+    }
+    if (records.count > 0) {
       res.status(409).json({
         code: "has_payment_records",
-        count: payments,
-        error: `This person has ${payments} payment record(s) in Accounting. Deleting them also deletes these from your books.`,
+        count: records.count,
+        error: `This person has ${records.count} payment record(s) in Accounting. Deleting them also deletes these from your books.`,
       });
       return;
     }

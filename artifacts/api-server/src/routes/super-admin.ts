@@ -1,3 +1,4 @@
+import { paymentRecordsOf } from "../lib/paymentRecords";
 import { describePurgeError } from "../lib/purgeErrors";
 import { verifiedFor } from "../lib/accountEmail";
 import { Router, type IRouter, type Response } from "express";
@@ -937,6 +938,30 @@ router.delete(
           });
           return;
         }
+      }
+      // Payments in any school's books go with the account (purge_user takes
+      // the tuition account and the applications): ask first, as a school's
+      // admin is asked, naming the schools. Before anything is deleted.
+      if (req.query.confirmPayments !== "1") {
+        const records = await paymentRecordsOf(id, null);
+        if (!records.ok) {
+          logger.error({ err: records.error, userId: id }, "[super-admin] couldn't count payment records before a delete");
+          res.status(500).json({ error: "Could not check this person's payment records. Nothing was changed." });
+          return;
+        }
+        if (records.count > 0) {
+          const { data: where } = await supabaseAdmin.from("schools").select("id, name").in("id", records.schoolIds);
+          res.status(409).json({
+            code: "has_payment_records",
+            count: records.count,
+            schools: (where ?? []).map((w) => ({ id: w.id, name: w.name })),
+            error: `This person has ${records.count} payment record(s) in Accounting. Deleting them also deletes these from the schools' books.`,
+          });
+          return;
+        }
+      }
+
+      if (liveOwned.length > 0) {
         for (const s of liveOwned) {
           const { error: schoolErr } = await supabaseAdmin.rpc("purge_school", { p_school: s.id });
           if (schoolErr) {

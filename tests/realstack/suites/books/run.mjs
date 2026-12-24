@@ -23,6 +23,7 @@ const seedObject = () => {
     { id: "adminA2", role: "admin", school_id: "sA", first_name: "Ann", last_name: "Second", email: "ann2@x.test" },
     { id: "appl", role: null, school_id: null, first_name: "Abe", last_name: "Applicant", email: "appl@x.test" },
     { id: "appl2", role: null, school_id: null, first_name: "Bix", last_name: "Applicant", email: "appl2@x.test" },
+    { id: "boss", role: "super_admin", school_id: null, first_name: "Pat", last_name: "Platform", email: "boss@x.test" },
   );
   s.school_memberships = [
     { user_id: "adminA", school_id: "sA", role: "admin" }, { user_id: "adminA2", school_id: "sA", role: "admin" }, { user_id: "adminB", school_id: "sB", role: "admin" },
@@ -221,7 +222,22 @@ await check("deleting a person whose application fee is in the books asks first 
   expect(r.status === 409 && r.json.code === "has_payment_records" && r.json.count === 1 && (await summary()).applicationFeesCents === 2500 && n(`select count(*) from student_applications where id='${appId}'`) === 1, "deleted without asking: " + show(r));
   // Someone with no payments is deleted as before; with the confirmation, so is this one.
   ok(await call("DELETE", "/users/s2", "adminA", {}), "no payments");
-  ok(await call("DELETE", "/users/s3", "adminA", { confirmPayments: true }), "confirmed");
+  // A count that fails is not "no payments": nothing is deleted. (Only a database without the table has nothing to ask.)
+  sql(`revoke select on public.student_applications from service_role`);
+  let blind; try { blind = await call("DELETE", "/users/s3", "adminA", {}); } finally { sql(`grant select on public.student_applications to service_role`); }
+  ctx.allow500();
+  expect(blind.status === 500 && n(`select count(*) from student_applications where id='${appId}'`) === 1, "deleted without being able to count: " + show(blind));
+  // The platform's console: the same question, across schools, naming them; nothing goes before the yes.
+  const sa = await call("DELETE", "/super-admin/users/s3", "boss");
+  expect(sa.status === 409 && sa.json.code === "has_payment_records" && sa.json.count === 1 && sa.json.schools.length === 1 && n(`select count(*) from profiles where id='${u("s3")}'`) === 1, "the console deleted without asking: " + show(sa));
+  // Its other delete (DELETE /users/:id as the platform) asks too, also for someone with no school at all.
+  sql(`update student_applications set applicant_id='${u("appl")}' where id='${appId}'; update profiles set role='student' where id in ('${u("appl")}', '${u("appl2")}')`);
+  const nos = await call("DELETE", "/users/appl", "boss", {});
+  expect(nos.status === 409 && nos.json.code === "has_payment_records", "someone with no school: " + show(nos));
+  ok(await call("DELETE", "/users/appl2", "boss", {}), "no school, no payments: deleted");
+  sql(`update student_applications set applicant_id='${u("s3")}' where id='${appId}'`);
+  ok(await call("DELETE", "/super-admin/users/s3?confirmPayments=1", "boss"), "the console, confirmed");
+  expect(n(`select count(*) from profiles where id='${u("s3")}'`) === 0, "deleted after the yes");
 });
 
 /** `change()` goes through while the answer to `read()`'s query `match` is on its way back from the database. */

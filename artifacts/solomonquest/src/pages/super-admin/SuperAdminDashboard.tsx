@@ -535,9 +535,12 @@ export default function SuperAdminDashboard() {
   const [ownedSchools, setOwnedSchools] = useState<{ id: string; name: string; archived: boolean }[] | null>(null);
   const [deleteConfirmText, setDeleteConfirmText] = useState("");
   const [deletingUser, setDeletingUser] = useState(false);
+  // Payments in schools' books that the delete would take with the account: asked before it happens.
+  const [paymentAsk, setPaymentAsk] = useState<{ count: number; schools: string[] } | null>(null);
   const closeDeleteUser = () => {
     setDeleteUserDialog(null);
     setOwnedSchools(null);
+    setPaymentAsk(null);
     setDeleteConfirmText("");
   };
   const [changeRoleUser, setChangeRoleUser] = useState<{ user: UserRecord; role: string } | null>(null);
@@ -1070,14 +1073,19 @@ export default function SuperAdminDashboard() {
     setDeletingUser(true);
     try {
       const res = await apiFetch(
-        `/api/super-admin/users/${deleteUserDialog.id}${withSchools ? "?deleteOwnedSchools=1" : ""}`,
+        `/api/super-admin/users/${deleteUserDialog.id}?${[withSchools ? "deleteOwnedSchools=1" : "", paymentAsk ? "confirmPayments=1" : ""].filter(Boolean).join("&")}`,
         { method: "DELETE" },
       );
       const body = (await res.json().catch(() => ({}))) as {
         code?: string;
         error?: string;
         schools?: { id: string; name: string; archived: boolean }[];
+        count?: number;
       };
+      if (res.status === 409 && body.code === "has_payment_records") {
+        setPaymentAsk({ count: Number(body.count) || 1, schools: (body.schools ?? []).map((x) => x.name) });
+        return;
+      }
       if (res.status === 409 && body.code === "owns_school" && body.schools?.length) {
         setOwnedSchools(body.schools);
         setDeleteConfirmText("");
@@ -2976,6 +2984,11 @@ export default function SuperAdminDashboard() {
               </div>
             </div>
           )}
+          {paymentAsk ? (
+            <p className="rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-foreground" data-testid="sa-delete-payments-warning">
+              {t("superAdmin.deleteHasPayments", { count: paymentAsk.count, schools: paymentAsk.schools.join(", ") || "-" })}
+            </p>
+          ) : null}
           <DialogFooter>
             <Button variant="outline" className="border-input text-foreground/80" onClick={closeDeleteUser}>
               {t("superAdmin.cancel")}
@@ -2986,7 +2999,7 @@ export default function SuperAdminDashboard() {
               disabled={deletingUser || (!!ownedSchools && deleteConfirmText.trim() !== "DELETE")}
               data-testid="sa-delete-user-submit"
             >
-              {ownedSchools ? t("superAdmin.ownsSchoolDeleteBoth") : t("superAdmin.delete")}
+              {paymentAsk ? t("superAdmin.deleteWithPayments") : ownedSchools ? t("superAdmin.ownsSchoolDeleteBoth") : t("superAdmin.delete")}
             </Button>
           </DialogFooter>
         </DialogContent>
