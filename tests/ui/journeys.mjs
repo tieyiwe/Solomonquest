@@ -2423,6 +2423,35 @@ export async function journeys(env) {
     } finally { stripeOff(); }
   });
 
+  await jcheck("super admin console: Chat, Messages and SOPs are in the menu, the owner is one tap away, and the platform's own SOPs open (phone and desktop)", async () => {
+    for (const [dev, lang] of [["iPhone SE", "en"], ["iPhone 13", "fr"], ["iPhone SE", "sw"], ["Desktop", "en"]]) {
+      const { c, page, failed } = await open("superP", "/super_admin?section=schools", { dev, lang });
+      for (const x of ["chat", "messages", "sops"]) expect((await page.getByTestId(`console-${x}`).count()) === 1, `${dev}: no ${x} in the console`);
+      await auditPage(page, c, `console (${dev}, ${lang})`, { phone: isPhone(dev) });
+      await page.getByTestId("console-sops").scrollIntoViewIfNeeded(); await tap(page.getByTestId("console-sops"), "SOPs");
+      await page.waitForFunction(() => location.pathname === "/sops"); await settle(page, 1500);
+      expect((await page.locator('[data-audience="super_admin"]:visible').count()) >= 6, `${dev}: the platform's SOPs aren't listed`);
+      await auditPage(page, c, `SOPs (${dev}, ${lang})`, { phone: isPhone(dev) });
+      await page.screenshot({ path: path.join(SHOTS, `super-sops-${dev === "Desktop" ? "desktop" : lang}.png`) });
+      await page.goto(BASE + "/sops/super-giving", { waitUntil: "load" }); await settle(page, 1200);
+      const text = await page.locator("main").last().innerText(); expect(!/\{[a-z0-9]+\}/.test(text) && !(text.match(env.RAW_KEY) ?? []).length, `${lang}: raw text in the SOP: ${text.slice(0, 200)}`);
+      await auditPage(page, c, `one SOP (${dev}, ${lang})`, { phone: isPhone(dev) });
+      await page.screenshot({ path: path.join(SHOTS, `super-sop-${dev === "Desktop" ? "desktop" : lang}.png`), fullPage: true });
+      expect(!failed.length, `${dev}: ${failed.join(", ")}`); await c.close();
+    }
+    const { c, page } = await open("superP", "/super_admin?section=schools", { dev: "iPhone 13" });
+    await tap(page.getByTestId(`school-actions-${u("sB")}`), "Actions"); await tap(page.getByTestId("row-message-person"), "Message the owner");
+    await page.waitForFunction(() => location.pathname === "/chat", null, { timeout: 15000 }); await settle(page, 1500);
+    const box = page.locator("textarea:visible").first(); await box.fill("Hello from the platform team"); await box.press("Enter"); await settle(page, 1200);
+    await page.screenshot({ path: path.join(SHOTS, "super-chat.png") });
+    if (sql("select count(*) from chat_messages where content='Hello from the platform team'").trim() === "0") await page.locator('button[aria-label*="Send" i]:visible').first().click();
+    await until(page, `select count(*) from chat_messages where content='Hello from the platform team'`, "1", "sent");
+    await page.goto(BASE + "/messages", { waitUntil: "load" }); await settle(page, 1200); await auditPage(page, c, "messages of a super admin", { phone: true });
+    await page.goto(BASE + "/chat", { waitUntil: "load" }); await settle(page, 1200); await auditPage(page, c, "chat of a super admin", { phone: true });
+    await c.close();
+    const o = await open("own", "/chat", { dev: "iPhone 13" }); expect(/Hello from the platform team/.test(await o.page.locator("body").innerText()), "the owner doesn't see it"); await o.c.close();
+  });
+
   await jcheck("disputed card payments: the reason, suspending the student, what they see, and letting them back in (phone, every language)", async () => {
     const dispute = (ref, extra = {}) => { const d = { kind: "tuition", student: u("sA1"), name: "Sam QX_A_One", reason: "fraudulent", status: "needs_response", taken: true, closed: false, ...extra };
       sql(`insert into payment_disputes (school_id, stripe_dispute_id, stripe_payment_intent_id, kind, student_id, person_name, amount_cents, currency, reason, status, money_taken, respond_by, opened_at, closed_at) values ('${u("sA")}', '${ref}', 'pi_${ref}', '${d.kind}', ${d.student ? `'${d.student}'` : "null"}, '${d.name}', 1234500, 'usd', '${d.reason}', '${d.status}', ${d.taken}, now() + interval '7 days', now(), ${d.closed ? "now()" : "null"})`); };
@@ -2465,8 +2494,8 @@ export async function journeys(env) {
       expect((await m.page.evaluate(() => location.pathname)).startsWith("/dashboard/student") && sql(`select school_id from profiles where id='${u("sA1")}'`).trim() === u("sB"), "not moved to the other school: " + (await m.page.evaluate(() => location.pathname)));
       m.c.__problems.length = 0; await m.c.close();
       // Users shows it, and lets them back in.
-      await a.page.goto(BASE + "/dashboard/admin/users?role=student", { waitUntil: "load" });
-      const badge = a.page.locator('[data-testid="suspended-here"]:visible'); await badge.first().waitFor({ timeout: 15000 });
+      await a.page.goto(BASE + "/dashboard/admin/users?tab=students", { waitUntil: "load" });
+      const badge = a.page.locator('[data-testid="suspended-here"]:visible'); await badge.first().waitFor({ timeout: 15000 }).catch(async () => { await shot(a.page, "disputes-users"); throw new Error("Users doesn't mark the suspended student: " + a.failed.join(", ")); });
       expect((await badge.count()) === 1, "one person is marked"); await auditPage(a.page, a.c, "users with a suspended student", { phone: true });
       await tap(a.page.locator("li", { has: badge }).locator('button[aria-haspopup="menu"]').last(), "row menu"); await tap(a.page.getByTestId("row-lift-suspension"), "Lift");
       await badge.first().waitFor({ state: "detached", timeout: 10000 });

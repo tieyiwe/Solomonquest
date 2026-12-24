@@ -66,6 +66,10 @@ export function DisputesTab() {
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
 
+  // Those the school still has to answer first, the soonest date on top.
+  const waits = (d: Dispute) => (["answer", "question"].includes(stateOf(d)) ? 0 : d.closedAt ? 2 : 1);
+  const disputes = [...(data?.disputes ?? [])].sort((a, b) => waits(a) - waits(b) || (waits(a) === 0 ? (a.respondBy ?? "9").localeCompare(b.respondBy ?? "9") : 0));
+
   const run = async (key: string, work: () => Promise<unknown>, done: string) => {
     setBusy(key);
     try {
@@ -95,7 +99,7 @@ export function DisputesTab() {
         <EmptyState icon={Scale} title={t("accounting.disputes.none")} description={t("accounting.disputes.noneDesc")} />
       ) : (
         <ul className="space-y-3">
-          {data.disputes.map((d) => {
+          {disputes.map((d) => {
             const state = stateOf(d);
             const name = d.personName || t("accounting.disputes.someone");
             return (

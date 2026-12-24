@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback, useRef } from "react";
 import { AdminLayout } from "@/components/layout/AdminLayout";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -166,6 +166,13 @@ export default function AdminAccounting() {
     const q = new URLSearchParams(window.location.search).get("tab");
     return q && ["overview", "students", "expenses", "zelle", "disputes", "settings"].includes(q) ? q : "overview";
   });
+  // Opened by a link on a phone, the tab in use can be outside the sideways-scrolling row.
+  const tabsRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const row = tabsRef.current;
+    const on = row?.querySelector<HTMLElement>('[role="tab"][data-state="active"]');
+    if (row && on) row.scrollLeft = on.offsetLeft - (row.clientWidth - on.offsetWidth) / 2;
+  }, [tab]);
   const zellePending = useZellePending();
   const openDisputes = useDisputes().data?.openCount ?? 0;
   const zelleCount = zellePending.data?.pendingCount ?? 0;
@@ -285,7 +292,7 @@ export default function AdminAccounting() {
         </div>
 
         <Tabs value={tab} onValueChange={setTab}>
-          <div className="overflow-x-auto -mx-1 px-1">
+          <div ref={tabsRef} className="relative overflow-x-auto -mx-1 px-1">
             <TabsList>
               <TabsTrigger value="overview">{t("accounting.page.tabOverview")}</TabsTrigger>
               <TabsTrigger value="students">{t("accounting.page.tabStudents")}</TabsTrigger>
