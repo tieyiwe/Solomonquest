@@ -286,6 +286,27 @@ await check("a fee paid at the very moment an approval 'waiting for payment' wai
   expect(appRow(a.id).fee_status === "paid" && (await summary()).applicationFeesCents === 2500, `the paid fee became '${appRow(a.id).fee_status}': ${show(r)}`);
 }));
 
+await check("a card payment (or a refund Stripe made) can't be voided in the ledger: the money is at Stripe, and a refund there later took it off the books twice", () => withStripe(async () => {
+  ok(await setRules({ applicantWhen: "billed" }), "rules");
+  const a = await applies({ programId: "prog1" }); ok(await status(a.id, "approved"), "approve"); await settle(300);
+  const student = appRow(a.id).applicant_id;
+  const d = JSON.parse(one(`select json_build_object('p', p.id, 'i', i.id, 'a', i.amount_cents) from tuition_payments p join tuition_installments i on i.payment_id = p.id where p.student_id='${student}' and p.charge_kind='registration' limit 1`));
+  const sess = { id: `cs_test_void${++seq}`, object: "checkout.session", status: "complete", payment_status: "paid", amount_total: d.a, currency: "usd", payment_intent: `pi_void${seq}`, account: "acct_alpha", metadata: { tuition_payment_id: d.p, tuition_installment_id: d.i } };
+  sessions.set(sess.id, sess); await event("checkout.session.completed", sess);
+  const entry = () => one(`select id from tuition_ledger_entries where student_id='${student}' and source='stripe' and kind='payment'`);
+  const online = async () => byMethod(await summary()).online ?? 0;
+  expect(entry() && (await online()) === 20000, "paid by card");
+  const v = await call("POST", `/accounting/ledger/${entry()}/void`, "adminA", { reason: "refunding it" });
+  await dashboardRefund(sess.payment_intent, 20000);
+  expect(v.status === 409 && v.json.code === "card_entry" && (await online()) === 0 && stripeHolds() === 0, `void answered ${v.status}; after the refund in Stripe the P&L says ${await online()} came in by card, Stripe holds ${stripeHolds()}`);
+  // The refund Stripe made is as real as the payment.
+  const refundEntry = one(`select id from tuition_ledger_entries where student_id='${student}' and source='stripe' and kind='refund'`);
+  expect((await call("POST", `/accounting/ledger/${refundEntry}/void`, "adminA", { reason: "by mistake" })).status === 409, "a Stripe refund was voided");
+  // What a person recorded by hand can still be voided.
+  const manual = ok(await call("POST", `/accounting/students/${student}/ledger`, "adminA", { kind: "payment", amountCents: 5000, currency: "usd", method: "cash", keepCredit: true }), "manual payment", 201);
+  ok(await call("POST", `/accounting/ledger/${manual.entry.id}/void`, "adminA", { reason: "typed wrong" }), "void a manual entry");
+}));
+
 // The app runs as several instances; the turn-taking locks are per instance. Instance 2 is a second copy in this process.
 const mod2 = await import(pathToFileURL(process.env.APP_OUT || path.join(path.dirname(fileURLToPath(import.meta.url)), "../../out/app.mjs")).href + "?instance=2");
 const server2 = mod2.app.listen(0);
@@ -317,7 +338,7 @@ await check("two instances: Stripe's word through one, the payer's return and th
 
 // ── 2. Long random sequences: the books must agree after every step ─────────
 function rng(seed) { let a = seed >>> 0; return () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
-const SEEDS = (process.env.BOOKS_SEED ? [Number(process.env.BOOKS_SEED)] : Array.from({ length: Number(process.env.BOOKS_SEEDS ?? 3) }, (_, i) => 1101 + i));
+const SEEDS = (process.env.BOOKS_SEED ? [Number(process.env.BOOKS_SEED)] : Array.from({ length: Number(process.env.BOOKS_SEEDS ?? 3) }, (_, i) => Number(process.env.BOOKS_FROM ?? 1101) + i));
 const STEPS = Number(process.env.BOOKS_STEPS ?? 45);
 
 for (const seed of SEEDS) await check(`random sequence ${seed}: Stripe, cash, deposits, the ledger, statements and the P&L agree after each of ${STEPS} steps`, () => withStripe(async () => {

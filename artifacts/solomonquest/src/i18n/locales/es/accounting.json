@@ -212,6 +212,7 @@
     "voidEntry": "Anular movimiento",
     "voidExplain": "Queda en los movimientos, marcado como anulado, y deja de contar para el saldo. No se puede deshacer; regístrelo de nuevo si es necesario.",
     "voidFailed": "No se pudo anular el movimiento",
+    "voidCardEntry": "Esto lo registró Stripe (un pago con tarjeta o un reembolso hecho allí), así que no se puede anular aquí. Para devolver un pago con tarjeta, reembólselo en Stripe: el reembolso se registra aquí solo.",
     "voidLine": "Anulado el {{date}}: {{reason}}",
     "voidLineBy": "Anulado por {{name}} el {{date}}: {{reason}}",
     "voidTitle": "¿Anular este movimiento?",

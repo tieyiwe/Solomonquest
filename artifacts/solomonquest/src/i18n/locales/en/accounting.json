@@ -212,6 +212,7 @@
     "voidEntry": "Void entry",
     "voidExplain": "It stays in the ledger, marked void, and no longer counts towards the balance. This can't be undone; record it again if needed.",
     "voidFailed": "Couldn't void the entry",
+    "voidCardEntry": "This was recorded by Stripe (a card payment, or a refund made there), so it can't be voided here. To give a card payment back, refund it in Stripe: the refund is recorded here by itself.",
     "voidLine": "Void on {{date}}: {{reason}}",
     "voidLineBy": "Void by {{name}} on {{date}}: {{reason}}",
     "voidTitle": "Void this entry?",

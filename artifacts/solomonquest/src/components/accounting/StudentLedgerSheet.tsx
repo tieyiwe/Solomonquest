@@ -90,7 +90,7 @@ export function StudentLedgerSheet({
       await load();
       onChanged?.();
     } catch (e: any) {
-      toast.error(e.message || t("accounting.ledger.voidFailed"));
+      toast.error(e?.body?.code === "card_entry" ? t("accounting.ledger.voidCardEntry") : e.message || t("accounting.ledger.voidFailed"));
     } finally {
       setBusy(false);
     }

@@ -212,6 +212,7 @@
     "voidEntry": "Batilisha ingizo",
     "voidExplain": "Linabaki kwenye leja likiwa limewekwa alama ya kubatilishwa, na halihesabiwi tena kwenye salio. Haiwezi kutenduliwa; liandike tena ikihitajika.",
     "voidFailed": "Imeshindwa kubatilisha ingizo",
+    "voidCardEntry": "Hii ilirekodiwa na Stripe (malipo ya kadi, au marejesho yaliyofanywa huko), kwa hiyo haiwezi kubatilishwa hapa. Ili kurudisha malipo ya kadi, yarejeshe ndani ya Stripe: marejesho hurekodiwa hapa yenyewe.",
     "voidLine": "Imebatilishwa {{date}}: {{reason}}",
     "voidLineBy": "Imebatilishwa na {{name}} {{date}}: {{reason}}",
     "voidTitle": "Batilisha ingizo hili?",

@@ -415,6 +415,19 @@ router.post("/accounting/ledger/:entryId/void", requireAuth, async (req: Authent
       res.status(409).json({ error: "This entry is already void." });
       return;
     }
+    // What Stripe recorded is real money at Stripe: a card payment, or a
+    // refund made there. Voiding one left the books and Stripe apart for
+    // good (a void can't be undone), and a refund in Stripe afterwards took
+    // the same money off a second time.
+    if (existing.source === "stripe") {
+      res.status(409).json({
+        code: "card_entry",
+        error: existing.kind === "refund"
+          ? "This refund was made in Stripe, so it can't be voided here."
+          : "This was paid by card, so it can't be voided here. To give it back, refund it in Stripe: the refund is recorded here by itself.",
+      });
+      return;
+    }
     const row = await voidLedgerEntry(req.schoolId as string, existing.id, reason, req.userId ?? null);
     if (!row) {
       res.status(409).json({ error: "This entry is already void." });

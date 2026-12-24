@@ -212,6 +212,7 @@
     "voidEntry": "Annuler l'écriture",
     "voidExplain": "Elle reste dans le grand livre, marquée comme annulée, et n'entre plus dans le solde. Action irréversible ; enregistrez-la à nouveau si besoin.",
     "voidFailed": "Impossible d'annuler l'écriture",
+    "voidCardEntry": "Ceci a été enregistré par Stripe (un paiement par carte ou un remboursement fait là-bas) et ne peut donc pas être annulé ici. Pour rendre un paiement par carte, remboursez-le dans Stripe : le remboursement s'enregistre ici tout seul.",
     "voidLine": "Annulé le {{date}} : {{reason}}",
     "voidLineBy": "Annulé par {{name}} le {{date}} : {{reason}}",
     "voidTitle": "Annuler cette écriture ?",

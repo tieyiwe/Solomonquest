@@ -212,6 +212,7 @@
     "voidEntry": "Anular lançamento",
     "voidExplain": "Ele permanece nos lançamentos, marcado como anulado, e deixa de contar no saldo. Isso não pode ser desfeito; registre novamente se necessário.",
     "voidFailed": "Não foi possível anular o lançamento",
+    "voidCardEntry": "Isto foi registado pelo Stripe (um pagamento com cartão ou um reembolso feito lá), por isso não pode ser anulado aqui. Para devolver um pagamento com cartão, reembolse-o no Stripe: o reembolso fica registado aqui automaticamente.",
     "voidLine": "Anulado em {{date}}: {{reason}}",
     "voidLineBy": "Anulado por {{name}} em {{date}}: {{reason}}",
     "voidTitle": "Anular este lançamento?",
