@@ -890,6 +890,10 @@
       "body": "Lipa {{amount}} ili kukamilisha kujiunga kwako.",
       "title_apply": "Ombi lako kwa {{school}} linasubiri malipo",
       "body_apply": "Lipa {{amount}} ili shule iweze kuamua."
+    },
+    "stripe_account_off": {
+      "title": "Malipo ya kadi yamezimwa",
+      "body": "Stripe inasema akaunti ya shule yako haiwezi kupokea malipo ya kadi kwa sasa (inahitaji kushughulikiwa ndani ya Stripe, au imetenganishwa na jukwaa hili). Kurasa za malipo hazitoi tena chaguo la kadi. Fungua Uhasibu, Mipangilio kuona Stripe inahitaji nini."
     }
   },
   "zelle": {
@@ -911,6 +915,10 @@
     "payer_reopened": {
       "title": "Malipo ya Zelle yanakaguliwa tena: {{amount}}",
       "body": "{{school}} imerudisha malipo yako ya Zelle ya {{amount}} (msimbo {{memo}}) kwenye \"yanasubiri shule kuthibitisha\". Sababu: {{reason}} Huhitaji kuyatuma tena."
+    },
+    "confirm_again": {
+      "title": "Thibitisha tena malipo haya ya Zelle: {{amount}}",
+      "body": "Malipo ya Zelle ya {{amount}} (kumbukumbu {{memo}}) yaliwekwa alama kuwa yamepokelewa, lakini hayakuandikwa kwenye akaunti ya mwanafunzi (seva ilisimama wakati huo). Yamerudi kwenye \"yanasubiri\": tafadhali yathibitishe tena."
     }
   },
   "errors": {

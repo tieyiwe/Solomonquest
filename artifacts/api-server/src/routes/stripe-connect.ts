@@ -1,3 +1,4 @@
+import { saveStripeAccountState } from "../lib/stripeAccountState";
 import { Router, type IRouter } from "express";
 import { supabaseAdmin } from "../lib/supabase";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
@@ -75,6 +76,18 @@ router.get("/schools/:id/stripe/status", requireAuth, async (req: AuthenticatedR
     }
     res.json({ ...live, platformReady: true });
   } catch (err) {
+    // Stripe says this platform may no longer use the account (the school
+    // disconnected it in its Stripe settings, or the account is gone): card
+    // payments are off, and the pay pages stop offering them. The cached
+    // "connected" used to be shown for good.
+    const e = err as { statusCode?: number; code?: string };
+    if (e?.statusCode === 403 || e?.statusCode === 404 || e?.code === "account_invalid" || e?.code === "resource_missing") {
+      if (!isViewOnly(req)) {
+        await saveStripeAccountState({ schoolId: id }, { status: "restricted", detailsSubmitted: false, chargesEnabled: false }).catch((e2) => logger.warn({ err: e2 }, "[stripe-connect] couldn't store the account's state"));
+      }
+      res.json({ status: "restricted", detailsSubmitted: false, chargesEnabled: false, platformReady: true, disconnected: true });
+      return;
+    }
     logger.warn({ err }, "[stripe-connect] Failed to refresh live account status, returning cached");
     res.json({
       platformReady: true,

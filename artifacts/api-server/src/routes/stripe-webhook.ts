@@ -1,3 +1,4 @@
+import { saveStripeAccountState } from "../lib/stripeAccountState";
 import { Router, type IRouter } from "express";
 import express from "express";
 import type Stripe from "stripe";
@@ -52,6 +53,25 @@ router.post(
     }
 
     try {
+      // The school's Stripe account changed on Stripe's side: card payments
+      // switched off there (missing details, a review), or the school
+      // disconnected this platform in its Stripe settings. Only the admin
+      // opening the payment settings used to notice; until then every pay
+      // page offered a card payment that failed.
+      if (event.type === "account.updated" || event.type === "account.application.deauthorized") {
+        const account = event.account ?? (event.type === "account.updated" ? (event.data.object as { id?: string }).id : null);
+        if (account) {
+          const a = event.data.object as { charges_enabled?: boolean; details_submitted?: boolean; requirements?: { currently_due?: string[] | null } | null };
+          const gone = event.type === "account.application.deauthorized";
+          const chargesEnabled = !gone && a.charges_enabled === true;
+          const detailsSubmitted = !gone && a.details_submitted === true;
+          const status = chargesEnabled && detailsSubmitted ? "connected" : gone || (detailsSubmitted && (a.requirements?.currently_due?.length ?? 0) > 0) ? "restricted" : "pending";
+          await saveStripeAccountState({ account }, { status, detailsSubmitted, chargesEnabled });
+        }
+        res.json({ received: true });
+        return;
+      }
+
       // Refunds made in the school's Stripe dashboard become ledger refunds,
       // once each (lib/stripeRefunds.ts), partial refunds included.
       if (event.type === "charge.refunded") {

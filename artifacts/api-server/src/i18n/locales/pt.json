@@ -892,6 +892,10 @@
       "body": "Pague {{amount}} para concluir sua matrícula.",
       "title_apply": "Sua inscrição em {{school}} aguarda pagamento",
       "body_apply": "Pague {{amount}} para que a escola possa decidir."
+    },
+    "stripe_account_off": {
+      "title": "Os pagamentos com cartão estão desativados",
+      "body": "O Stripe indica que a conta da sua escola não pode aceitar pagamentos com cartão neste momento (precisa de atenção no Stripe, ou foi desligada desta plataforma). As páginas de pagamento deixaram de oferecer o cartão. Abra Contabilidade, Definições para ver o que o Stripe precisa."
     }
   },
   "zelle": {
@@ -913,6 +917,10 @@
     "payer_reopened": {
       "title": "Pagamento Zelle voltou para análise: {{amount}}",
       "body": "{{school}} voltou seu pagamento Zelle de {{amount}} (código {{memo}}) para \"aguardando confirmação da escola\". Motivo: {{reason}} Você não precisa enviar novamente."
+    },
+    "confirm_again": {
+      "title": "Confirme novamente este pagamento Zelle: {{amount}}",
+      "body": "Um pagamento Zelle de {{amount}} (nota {{memo}}) foi marcado como recebido, mas nunca foi lançado na conta do aluno (o servidor parou nesse momento). Voltou a estar \"em espera\": confirme-o novamente."
     }
   },
   "errors": {

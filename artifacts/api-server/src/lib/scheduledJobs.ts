@@ -6,6 +6,7 @@ import { dispatchDueOpenings } from "./availability";
 import { dispatchDueSoon } from "./dueSoon";
 import { dispatchProgramReminders } from "./programReminders";
 import { invalidateHiddenIndex } from "./deletedPrograms";
+import { repairConfirmedWithoutEntry } from "./zellePayments";
 
 /**
  * One entry point for the periodic work: scheduled reminders, scheduled
@@ -159,6 +160,8 @@ async function runOnce(): Promise<ScheduledRunResult> {
     logger.error({ err }, "[program-reminders] dispatch failed");
     return 0;
   });
+  // A Zelle payment marked confirmed whose ledger entry was never written (lib/zellePayments.ts).
+  await repairConfirmedWithoutEntry().catch((err) => logger.error({ err }, "[zelle] repair failed"));
   await purgeDeletedProgramsIfDue().catch((err) => logger.error({ err }, "[programs] purge failed"));
   const retention = await runRetentionIfDue().catch((err) => {
     logger.error({ err }, "[retention] failed");

@@ -4,7 +4,7 @@ import { memberIdsWithRole } from "./memberships";
 import { logger } from "./logger";
 import { deliver } from "./notifications";
 import { formatMoneyL, t, type Locale } from "../i18n";
-import { displayHandle, generateMemoCode } from "./zelleCore";
+import { displayHandle, generateMemoCode, ledgerReference } from "./zelleCore";
 
 /**
  * Database side of Zelle payments: the school's published recipient, memo
@@ -180,4 +180,67 @@ export async function notifyPeople(opts: {
 
 export function moneyFor(locale: Locale, cents: number, currency: string): string {
   return formatMoneyL(cents, currency, locale);
+}
+
+/**
+ * A tuition report is claimed as "confirmed" a moment before its payment is
+ * written to the ledger. A server that stopped in between left a report that
+ * said confirmed with no money in the books (the payer was never told, the
+ * balance never moved), and nobody could see it. The scheduled jobs look for
+ * these: the entry is found by its reference and linked, or, when there is
+ * none, the report goes back to waiting and the school's admins are told.
+ * Ten minutes are left for a confirmation that is simply still running; every
+ * write is a compare-and-set, so two runs at once do it once.
+ */
+export async function repairConfirmedWithoutEntry(): Promise<number> {
+  const before = new Date(Date.now() - 10 * 60_000).toISOString();
+  const { data, error } = await supabaseAdmin
+    .from("manual_payment_reports")
+    .select("id, school_id, student_id, memo_code, confirmation_ref, amount_cents, currency")
+    .eq("status", "confirmed")
+    .eq("purpose", "tuition")
+    .is("ledger_entry_id", null)
+    .lt("reviewed_at", before)
+    .limit(50);
+  if (error || !data?.length) return 0;
+  let repaired = 0;
+  for (const r of data) {
+    const { data: found, error: findError } = await supabaseAdmin
+      .from("tuition_ledger_entries")
+      .select("id")
+      .eq("school_id", r.school_id as string)
+      .eq("student_id", r.student_id as string)
+      .eq("kind", "payment")
+      .eq("method", "zelle")
+      .eq("reference", ledgerReference(r.memo_code as string, (r.confirmation_ref as string | null) ?? null))
+      .limit(2);
+    if (findError) continue;
+    if ((found ?? []).length === 1) {
+      const { data: linked } = await supabaseAdmin.from("manual_payment_reports").update({ ledger_entry_id: found![0].id }).eq("id", r.id as string).eq("status", "confirmed").is("ledger_entry_id", null).select("id").maybeSingle();
+      if (linked) repaired++;
+    } else if ((found ?? []).length === 0) {
+      const { data: back } = await supabaseAdmin
+        .from("manual_payment_reports")
+        .update({ status: "pending", reviewed_by: null, reviewed_at: null, review_note: null, received_amount_cents: null, received_on: null, updated_at: new Date().toISOString() })
+        .eq("id", r.id as string)
+        .eq("status", "confirmed")
+        .is("ledger_entry_id", null)
+        .select("id")
+        .maybeSingle();
+      if (!back) continue;
+      repaired++;
+      logger.warn({ reportId: r.id }, "[zelle] a confirmed report had no payment in the ledger: back to waiting");
+      void notifyPeople({
+        schoolId: r.school_id as string,
+        userIds: await schoolAdminIds(r.school_id as string),
+        type: "zelle_payment_reported",
+        titleKey: "zelle.confirm_again.title",
+        bodyKey: "zelle.confirm_again.body",
+        params: (locale) => ({ amount: moneyFor(locale, r.amount_cents as number, r.currency as string), memo: r.memo_code as string }),
+        link: "/dashboard/admin/accounting?tab=zelle",
+        metadata: { reportId: r.id },
+      });
+    }
+  }
+  return repaired;
 }
