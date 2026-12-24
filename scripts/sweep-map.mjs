@@ -13,6 +13,7 @@
 //   node scripts/sweep-map.mjs sync                             record new lessons from SKILL.md
 //   node scripts/sweep-map.mjs automate "<lesson>" <check file>   the lesson is enforced by a check
 //   node scripts/sweep-map.mjs --check      CI: the ledger is sound and no lesson was lost
+import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -24,6 +25,8 @@ const SKILL = path.join(ROOT, ".claude/skills/deepsweep/SKILL.md");
 const DEPTHS = ["read", "tested", "attacked"];
 const KINDS = ["focused", "full"];
 const MIN_FOCUSED = 3, MAX_FOCUSED = 5;
+// A full sweep is also due once this many changes to the app, or days, have passed since the last one.
+const MAX_CHANGES = 10, MAX_DAYS = 3;
 const RUN_FIELDS = ["kind", "date", "report", "findings", "newKinds", "outsideChecklist", "escaped", "planted", "plantedCaught"];
 const SKIP = new Set(["node_modules", "dist", ".git", ".claude", "out", "logs"]);
 const CODE = /\.(tsx?|mjs|cjs|js|sh|sql|ya?ml|css|html)$/;
@@ -62,6 +65,15 @@ function lessonsInSkill() {
 
 /** Focused rounds since the last full sweep decide what comes next (SKILL.md, rule 5). */
 function due() {
+  const last = ledger.lastFull;
+  if (last) {
+    const days = Math.floor((Date.parse(today()) - Date.parse(last.date)) / 86_400_000);
+    if (days >= MAX_DAYS) return `full sweep (${days} days since the last one, ${last.date}; ${MAX_DAYS} is the most)`;
+    let changes = null;
+    try { changes = execFileSync("git", ["log", "--no-merges", "--format=%h", `${last.commit}..HEAD`, "--", "artifacts/*/src", "*.sql"], { cwd: ROOT, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).split("\n").filter(Boolean).length; } catch { /* history not here: say so below */ }
+    if (changes === null) return `full sweep, unless you can tell that fewer than ${MAX_CHANGES} changes were made since ${last.commit} (its history isn't in this checkout)`;
+    if (changes >= MAX_CHANGES) return `full sweep (${changes} changes to the app since the last one, ${last.date}; ${MAX_CHANGES} is the most)`;
+  }
   const rounds = ledger.runs.slice(ledger.runs.findLastIndex((r) => r.kind === "full") + 1);
   const n = rounds.length, fresh = n ? rounds[n - 1].newKinds : 0;
   if (n >= MAX_FOCUSED) return `full sweep (${n} focused rounds done, ${MAX_FOCUSED} is the most)`;
@@ -113,8 +125,10 @@ if (cmd === "mark") {
   const missing = RUN_FIELDS.filter((k) => r?.[k] === undefined);
   if (missing.length) die(`run: missing ${missing.join(", ")}`);
   if (!KINDS.includes(r.kind)) die('run: "kind" must be focused or full');
+  if (!/^\d{4}-\d\d-\d\d$/.test(r.date)) die("run: date must be YYYY-MM-DD");
   if (r.plantedCaught > r.planted) die("run: more planted bugs caught than planted");
   ledger.runs.push(r);
+  if (r.kind === "full") ledger.lastFull = { date: r.date, commit: execFileSync("git", ["rev-parse", "HEAD"], { cwd: ROOT, encoding: "utf8" }).trim() };
   save();
   console.log("run saved");
 } else if (cmd === "next") {
