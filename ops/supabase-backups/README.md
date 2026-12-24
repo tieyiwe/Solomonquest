@@ -68,6 +68,24 @@ comments there show examples.
 
 GitHub emails you if a run fails.
 
+## What the backup job refuses to do
+
+The job never leaves the `backups` branch with fewer backups than it had:
+
+- if the existing backups can't be fetched (GitHub had a bad moment), it stops
+  instead of saving tonight's dump alone over the other 29;
+- every new dump is decrypted again with the passphrase and compared with the
+  original before anything older is rotated out; one that doesn't open is refused;
+- it saves only if every backup that was on the branch is still there (apart
+  from what the 30-day rotation removes), and only if the branch hasn't
+  changed since it was read.
+
+A stopped run shows red in the Actions tab and GitHub emails you; the branch
+is as it was. "Run workflow" tries again.
+
+`scripts/backup-test.sh` (app repo only; no need to copy it) tests all of this
+against a throwaway git remote and a local test database.
+
 ## Restoring
 
 ```bash

@@ -32,34 +32,25 @@ jobs:
           sudo apt-get install -y -qq postgresql-client-17
           echo "/usr/lib/postgresql/17/bin" >> "$GITHUB_PATH"
 
+      # The three steps live in scripts/backup.sh. Each stops the run rather
+      # than leave the "backups" branch with fewer backups than it had: a
+      # failed fetch, a dump that doesn't decrypt again, or a set that lost
+      # files is never saved.
       - name: Fetch existing backups
-        run: |
-          git fetch --depth=1 origin backups:backups 2>/dev/null || true
-          mkdir -p backups
-          if git rev-parse --verify -q backups >/dev/null; then
-            git --work-tree=. checkout backups -- backups 2>/dev/null || true
-          fi
+        env:
+          BACKUP_DIR: backups
+        run: bash scripts/backup.sh fetch
 
-      - name: Dump, encrypt, rotate
+      - name: Dump, encrypt, verify, rotate
         env:
           SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
           BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
           BACKUP_DIR: backups
           KEEP: "30"
-        run: bash scripts/backup.sh
+        run: bash scripts/backup.sh dump
 
       - name: Save to the backups branch
-        # One fresh commit each time (force-pushed), so old dumps don't pile
-        # up in git history and the repo stays small.
-        run: |
-          git config user.name "backup-bot"
-          git config user.email "backup-bot@users.noreply.github.com"
-          tmpdir="$(mktemp -d)"
-          cp backups/*.dump.gpg "$tmpdir"/
-          git checkout --orphan backups-new
-          git rm -rq --cached . || true
-          rm -rf backups && mkdir backups && cp "$tmpdir"/*.dump.gpg backups/
-          printf 'Encrypted Supabase backups. See README.md on main for how to restore.\n' > README-backups.txt
-          git add backups README-backups.txt
-          git commit -qm "Backup $(date -u +%Y-%m-%dT%H:%MZ)"
-          git push -q -f origin backups-new:backups
+        env:
+          BACKUP_DIR: backups
+          KEEP: "30"
+        run: bash scripts/backup.sh save
