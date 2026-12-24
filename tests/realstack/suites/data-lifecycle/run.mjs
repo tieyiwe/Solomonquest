@@ -260,4 +260,27 @@ await check("closing a program records when (the next-season reminders count fro
   expect(one(`select (closed_at is null)::text from programs where id='${u("prog1")}'`) === "true", "closed_at kept after reopening");
 });
 
+await check("while the database can't say whether a notice was already sent, the every-minute jobs wait instead of sending it again each run", async () => {
+  sql(`insert into course_enrollments (course_id, student_id, status) values ('${u("cP1")}', '${u("stuReq")}', 'active');
+       insert into assignments (course_id, title, is_published, points_possible, due_date) values ('${u("cP1")}', 'Lab report', true, 10, now() + interval '10 hours');
+       update programs set start_date = current_date - 90, end_date = current_date - 3 where id='${u("prog1")}';
+       alter function public.claim_notification_event(text, integer) rename to claim_notification_event_real;
+       create function public.claim_notification_event(p_key text, p_window_seconds integer default null) returns boolean language plpgsql as $$ begin raise exception 'canceling statement due to statement timeout'; end $$;
+       grant execute on function public.claim_notification_event(text, integer) to service_role;
+       notify pgrst, 'reload schema'`);
+  try {
+    await ctx.settle(1500);
+    for (let i = 0; i < 3; i++) { ok(await cron(), "run"); await ctx.settle(300); }
+    expect(notes("stuReq", "assignment_due_soon") <= 1, `the student was told ${notes("stuReq", "assignment_due_soon")} times in three runs`);
+    expect(notes("adminA", "program_finished") <= 1, `the admin was told ${notes("adminA", "program_finished")} times in three runs`);
+  } finally {
+    sql(`drop function public.claim_notification_event(text, integer);
+         alter function public.claim_notification_event_real(text, integer) rename to claim_notification_event;
+         notify pgrst, 'reload schema'`);
+    await ctx.settle(1500);
+  }
+  for (let i = 0; i < 2; i++) { ok(await cron(), "run"); await ctx.settle(300); }
+  expect(notes("stuReq", "assignment_due_soon") === 1 && notes("adminA", "program_finished") === 1, `once it answers again: ${notes("stuReq", "assignment_due_soon")} / ${notes("adminA", "program_finished")}`);
+});
+
 process.exit(ctx.finish() ? 1 : 0);
