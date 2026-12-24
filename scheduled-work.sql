@@ -28,7 +28,7 @@ begin
     n := n + coalesce(m, 0);
   end if;
   -- assignment-start-dates.sql: published items whose start passed and whose
-  -- "now open" notice has not gone out yet (keep identical to that file).
+  -- "now open" notice has not gone out yet.
   if exists (select 1 from information_schema.columns
              where table_schema = 'public' and table_name = 'assignments' and column_name = 'open_notified_at') then
     execute 'select count(*) from public.assignments

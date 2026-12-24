@@ -88,7 +88,8 @@ begin
   from public.school_memberships m
   join public.schools s on s.id = m.school_id
   where m.user_id = old.user_id
-  order by (s.deleted_at is null) desc, s.name
+  -- An open school first, then a suspended one, then a deleted (archived) one.
+  order by (s.deleted_at is null) desc, (coalesce(s.is_active, true)) desc, s.name, s.id
   limit 1;
   if found then
     update public.profiles
@@ -97,6 +98,15 @@ begin
         and (school_id is null or school_id = old.school_id)
         and coalesce(role, '') not in ('super_admin', 'platform_supervisor');
   end if;
+  -- Test Mode is granted by one school: it never outlives a membership.
+  begin
+    update public.profiles
+       set test_mode_enabled = false, test_mode_admin_access = false
+     where id = old.user_id
+       and (test_mode_enabled or test_mode_admin_access);
+  exception when undefined_column then
+    null; -- test-mode-admin-access.sql not run: nothing to take off
+  end;
   return null;
 end;
 $$;

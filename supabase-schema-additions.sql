@@ -67,7 +67,14 @@ ALTER TABLE profiles ADD COLUMN IF NOT EXISTS phone text;
 -- unique index): re-running this file must not bring back the old version,
 -- which let two same-name sign-ups at once take the same address and dropped
 -- upper-case letters before lower-casing ("Ada" became "da").
-CREATE OR REPLACE FUNCTION public.generate_internal_email(
+-- Made only when it doesn't exist yet: later files (internal-email-unique.sql,
+-- member-numbers.sql) replace it, and running this file again used to bring
+-- this old version back.
+do $guard$
+begin
+  if to_regprocedure('public.generate_internal_email(text, text)') is null then
+    execute $fn$
+create function public.generate_internal_email(
   p_first_name text,
   p_last_name text
 ) RETURNS text
@@ -93,6 +100,10 @@ BEGIN
   RETURN v_candidate;
 END;
 $$;
+$fn$;
+  end if;
+end
+$guard$;
 
 -- ─── New user trigger ─────────────────────────────────────────────────────────
 -- Same definition as member-numbers.sql (which runs later and is the one that
@@ -100,7 +111,14 @@ $$;
 -- with memberships (school_member_numbers). The old version made an ID from an
 -- arbitrary school's initials and the clock's seconds, so everyone who signed
 -- up in the same second got the same ID.
-CREATE OR REPLACE FUNCTION public.handle_new_user()
+-- Made only when it doesn't exist yet: later files (internal-email-unique.sql,
+-- member-numbers.sql) replace it, and running this file again used to bring
+-- this old version back.
+do $guard$
+begin
+  if to_regprocedure('public.handle_new_user()') is null then
+    execute $fn$
+create function public.handle_new_user()
 RETURNS trigger
 LANGUAGE plpgsql
 SECURITY DEFINER
@@ -135,6 +153,10 @@ BEGIN
   RETURN new;
 END;
 $$;
+$fn$;
+  end if;
+end
+$guard$;
 
 DROP TRIGGER IF EXISTS on_auth_user_created ON auth.users;
 CREATE TRIGGER on_auth_user_created
@@ -725,3 +747,18 @@ ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS test_mode_enabled boolean N
 -- Force PostgREST to pick up the columns above immediately instead of
 -- waiting for its schema cache to refresh on its own.
 NOTIFY pgrst, 'reload schema';
+
+-- Re-run guard. This file's policies date from before rls-lockdown.sql, which
+-- replaces every one of them by narrow ones "to authenticated". Run again
+-- afterwards, this file used to put the open ones back. Once the lockdown is
+-- in place, whatever this file re-created is removed again here.
+do $$
+declare r record;
+begin
+  if not exists (select 1 from pg_policies where schemaname = 'public' and policyname = 'lockdown_profiles_select_own') then
+    return;
+  end if;
+  for r in select tablename, policyname from pg_policies where schemaname = 'public' and roles = '{public}' loop
+    execute format('drop policy if exists %I on public.%I', r.policyname, r.tablename);
+  end loop;
+end $$;

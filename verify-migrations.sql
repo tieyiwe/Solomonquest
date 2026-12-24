@@ -77,8 +77,10 @@ select * from (values
     exists (select 1 from information_schema.tables
       where table_schema='public' and table_name='video_watch_progress')),
 
-  ('video-watch-progress-atomic-upsert.sql: upsert_video_watch_progress() function',
-    exists (select 1 from pg_proc where proname='upsert_video_watch_progress')),
+  ('video-watch-progress-atomic-upsert.sql: upsert_video_watch_progress() function, for the server only (not callable by signed-in users)',
+    exists (select 1 from pg_proc where proname='upsert_video_watch_progress')
+    and not exists (select 1 from pg_proc p where p.proname='upsert_video_watch_progress' and p.pronamespace='public'::regnamespace
+                    and (has_function_privilege('authenticated', p.oid, 'execute') or has_function_privilege('anon', p.oid, 'execute')))),
 
   ('school-creation-requests.sql: school_creation_requests table',
     exists (select 1 from information_schema.tables
