@@ -329,6 +329,8 @@ function SettingsTab({ saved }: { saved: GivingSettings }) {
         }),
       });
       queryClient.setQueryData(["giving-settings"], next);
+      // Tuition's "Payments to complete an admission" shows whether sponsoring is on and the smallest share.
+      void queryClient.invalidateQueries({ queryKey: ["admission-payment-settings"] });
       toast.success(t("giving.admin.saved"));
     } catch (err) {
       setError(errorText(err));

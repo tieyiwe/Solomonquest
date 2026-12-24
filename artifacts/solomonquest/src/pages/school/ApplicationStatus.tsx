@@ -52,6 +52,8 @@ export default function ApplicationStatus() {
     isLoading,
     isError,
     error,
+    isFetching,
+    refetch,
   } = useQuery<ApplicationSummary>({
     queryKey: ["application-summary", id],
     queryFn: () => api<ApplicationSummary>(`/applications/${id}/summary`),
@@ -148,6 +150,21 @@ export default function ApplicationStatus() {
         <div className="container mx-auto px-4 py-12 max-w-2xl space-y-4">
           <Skeleton className="h-10 w-2/3" />
           <Skeleton className="h-40 w-full rounded-xl" />
+        </div>
+      </PublicLayout>
+    );
+  }
+
+  // No answer, or a busy or failing server: the application is still there.
+  const errStatus = error instanceof ApiError ? error.status : null;
+  if (isError && !app && (errStatus === null || errStatus === 429 || errStatus >= 500)) {
+    return (
+      <PublicLayout>
+        <div className="container mx-auto px-4 py-24 text-center max-w-md" data-testid="status-unreachable">
+          <AlertCircle className="h-10 w-10 text-muted-foreground mx-auto mb-3" />
+          <h1 className="text-xl font-bold mb-2">{t("schoolSite.guestStatus.unreachableTitle")}</h1>
+          <p className="text-muted-foreground mb-6" role="alert">{t("schoolSite.guestStatus.unreachableBody")}</p>
+          <Button variant="outline" disabled={isFetching} onClick={() => void refetch()}>{t("common.retry")}</Button>
         </div>
       </PublicLayout>
     );

@@ -68,10 +68,19 @@ export default function GuestApplicationStatus() {
   const [confirming, setConfirming] = useState(false);
   const handledReturn = useRef(false);
 
-  const { data: app, isLoading, isError } = useQuery<GuestStatus>({
+  // Only the server saying "no such link" makes it invalid; no answer, a busy or a failing server doesn't.
+  const [unreachable, setUnreachable] = useState(false);
+  const { data: app, isLoading, isError, isFetching, refetch } = useQuery<GuestStatus>({
     queryKey: ["guest-application-status", token],
     queryFn: async () => {
-      const r = await postToken<GuestStatus>("/guest-applications/status", token!);
+      let r;
+      try {
+        r = await postToken<GuestStatus>("/guest-applications/status", token!);
+      } catch (err) {
+        setUnreachable(true);
+        throw err;
+      }
+      setUnreachable(!r.ok && (r.status === 429 || r.status >= 500));
       if (!r.ok) throw new Error(r.body.error || String(r.status));
       return r.body;
     },
@@ -155,6 +164,22 @@ export default function GuestApplicationStatus() {
         <div className="container mx-auto px-4 py-12 max-w-2xl space-y-4" role="status" aria-label={t("schoolSite.loading")}>
           <Skeleton className="h-10 w-2/3" />
           <Skeleton className="h-40 w-full rounded-xl" />
+        </div>
+      </PublicLayout>
+    );
+  }
+
+  if (token && unreachable && !app) {
+    return (
+      <PublicLayout>
+        <div className="container mx-auto px-4 py-24 text-center max-w-md" data-testid="guest-status-unreachable">
+          <AlertCircle className="h-10 w-10 text-muted-foreground mx-auto mb-3" aria-hidden="true" />
+          <h1 className="text-xl font-bold mb-2">{t("schoolSite.guestStatus.unreachableTitle")}</h1>
+          <p className="text-muted-foreground mb-6" role="alert">{t("schoolSite.guestStatus.unreachableBody")}</p>
+          <Button variant="outline" disabled={isFetching} onClick={() => void refetch()}>
+            {isFetching && <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />}
+            {t("common.retry")}
+          </Button>
         </div>
       </PublicLayout>
     );

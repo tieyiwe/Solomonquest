@@ -1230,7 +1230,11 @@ export default function AdminAdmissions() {
         <AdmissionsBulkActions
           apps={apps}
           selection={selection}
-          onFinished={() => queryClient.invalidateQueries({ queryKey: getListApplicationsQueryKey() })}
+          onFinished={() => {
+            queryClient.invalidateQueries({ queryKey: getListApplicationsQueryKey() });
+            // Declining several at once can leave money to send back, like declining one.
+            queryClient.invalidateQueries({ queryKey: ["admission-refunds"] });
+          }}
         />
       </div>
 

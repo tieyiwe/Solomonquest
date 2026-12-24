@@ -115,6 +115,9 @@ export function FeesSetup({ schoolId }: { schoolId: string }) {
   const [editing, setEditing] = useState<Row | null>(null);
   const refresh = () => {
     queryClient.invalidateQueries({ queryKey: pricingKey(schoolId) });
+    // "Payments to complete an admission" (same page) and Giving quote this fee and these prices.
+    queryClient.invalidateQueries({ queryKey: ["admission-payment-settings"] });
+    queryClient.invalidateQueries({ queryKey: ["giving-settings"] });
   };
 
   if (isLoading) {
