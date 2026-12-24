@@ -112,6 +112,7 @@ const AREA_OF: [RegExp, HelpArea][] = [
   [/^\/(submissions|bulk\/submissions|gradebook|grades|transcripts?|certificates|progress|prior-grades|at-risk|analytics|students|parents|attendance|reports?)(\/|$)/, "records"],
   [/^\/courses\/[^/]+\/(attendance|progress|students)(\/|$)|^\/assignments\/[^/]+\/(submissions|extensions|watch-progress)(\/|$)|^\/bulk\/assignments\/[^/]+\/extensions(\/|$)/, "records"],
   [/^\/quizzes\/[^/]+\/(attempts|analytics)(\/|$)/, "records"],
+  [/^\/programs\/(deleted|[^/]+\/delete-preview)$|^\/courses\/[^/]+\/audit-log$/, "people"],
   [/^\/(users|bulk\/users|invitations|bulk\/invitations|applications|bulk\/applications|admissions|search|activity-log|admin)(\/|$)/, "people"],
   [/^\/courses\/[^/]+\/enroll|^\/programs\/[^/]+\/(students|enroll-student)(\/|$)/, "people"],
   [/^\/(schools|permissions|reminders|parent-digest|convert)(\/|$)/, "settings"],

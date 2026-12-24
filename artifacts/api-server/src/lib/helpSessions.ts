@@ -1,4 +1,6 @@
 import { createHash, randomBytes, randomInt } from "node:crypto";
+import { promisify } from "node:util";
+import { gunzip } from "node:zlib";
 import type { Request, Response } from "express";
 import { supabaseAdmin } from "./supabase";
 import { logger } from "./logger";
@@ -29,11 +31,17 @@ import { ALWAYS_ASK, classify, ONE_TIME, rulesOf, type HelpArea, type HelpRule }
  *    the token is worth nothing without the helper's own sign-in;
  *  - it only works while the person is there: their page says so every few
  *    seconds, and without it every request is refused (help_paused);
+ *  - and only while they can see it: the helper's tab sends its screen, and
+ *    without a recent picture nothing is opened or changed (help_no_screen).
+ *    The API can tell that a picture comes, not that it is an honest one:
+ *    what was changed is therefore also listed from the server's own record;
  *  - lib/helpAreas.ts: sensitive areas wait for the person's "Allow", and
  *    some things can't be done by a helper at all. A request with a password
- *    in it is refused;
- *  - either one ends it at any moment; so do the time limit, losing the role
- *    or the school, a suspension, the person switching to another school and
+ *    in it is refused. Answers of open pages leave out what belongs to an
+ *    area that hasn't been allowed (helperMaySee);
+ *  - either one ends it at any moment; so do the time limit, another role for
+ *    either, the student leaving the teacher's course (mayHelp, the one rule
+ *    for asking, accepting, entering and working), leaving the school, a suspension, the person switching to another school and
  *    the school switching the feature off. Checked on every request, and
  *    read afresh before every change;
  *  - a header that doesn't check out is refused, never ignored: the tab
@@ -43,6 +51,8 @@ import { ALWAYS_ASK, classify, ONE_TIME, rulesOf, type HelpArea, type HelpRule }
 export const HELP_HEADER = "x-help-session";
 /** The person being helped must have been seen this recently. */
 export const HELPED_PRESENT_MS = 30_000;
+/** The picture of the helper's screen must be this recent: long enough for a big page on a slow phone. */
+export const SCREEN_FRESH_MS = 30_000;
 export const CODE_TTL_MS = 10 * 60_000;
 export const REQUEST_TTL_MS = 30 * 60_000;
 
@@ -65,6 +75,10 @@ export interface HelpRow {
   expires_at: string;
   helped_seen_at: string | null;
   helper_seen_at: string | null;
+  helper_screen_at: string | null;
+  /** Their roles when it was asked for (null: asked before help-sessions-safety.sql). */
+  helped_role: string | null;
+  helper_role: string | null;
   ended_at: string | null;
   ended_reason: string | null;
   ended_by: string | null;
@@ -72,7 +86,7 @@ export interface HelpRow {
   outcome_by: string | null;
 }
 /** Everything but the hashes. */
-export const HELP_COLS = "id, school_id, helped_id, helper_id, kind, category, topic, status, code_expires_at, created_at, accepted_at, started_at, expires_at, helped_seen_at, helper_seen_at, ended_at, ended_reason, ended_by, outcome, outcome_by";
+export const HELP_COLS = "id, school_id, helped_id, helper_id, kind, category, topic, status, code_expires_at, created_at, accepted_at, started_at, expires_at, helped_seen_at, helper_seen_at, helper_screen_at, helped_role, helper_role, ended_at, ended_reason, ended_by, outcome, outcome_by";
 /** What a request is about (help_sessions.category; analytics count by it). */
 export const HELP_CATEGORIES = ["account", "courses", "assignments", "grades", "schedule", "payments", "messages", "people", "school_setup", "technical", "other"];
 /** Screenshots sent with a request: a few, small, and gone after this long. */
@@ -100,7 +114,7 @@ export interface HelpContext {
 export class HelpNotSetUp extends Error {}
 export function throwIf(error: { code?: string; message?: string } | null): void {
   if (!error) return;
-  if (error.code === "42P01" || error.code === "PGRST205" || error.code === "PGRST202") throw new HelpNotSetUp("help-sessions.sql has not been run");
+  if (error.code === "42P01" || error.code === "42703" || error.code === "PGRST204" || error.code === "PGRST205" || error.code === "PGRST202") throw new HelpNotSetUp("help-sessions.sql or help-sessions-safety.sql has not been run");
   throw new Error(error.message);
 }
 
@@ -131,8 +145,8 @@ export async function helpSettings(schoolId: string): Promise<HelpSettings> {
   };
 }
 
-/** May someone with this role help someone with that one (who teaches whom is checked when it's asked)? */
-export function roleMayHelp(helper: SchoolRole | null, helped: SchoolRole | null, s: Pick<HelpSettings, "teachersHelp">): boolean {
+/** May someone with this role help someone with that one? Who teaches whom: mayHelp(). */
+function roleMayHelp(helper: SchoolRole | null, helped: SchoolRole | null, s: Pick<HelpSettings, "teachersHelp">): boolean {
   if (!helped || !helper) return false;
   if (helper === "admin") return true;
   return helper === "teacher" && s.teachersHelp && (helped === "student" || helped === "parent");
@@ -147,13 +161,44 @@ export async function teachersOf(userId: string, role: SchoolRole, schoolId: str
     students = (data ?? []).map((r) => r.student_id as string);
   } else if (role !== "student") return new Set();
   if (!students.length) return new Set();
-  const { data: en, error: e1 } = await supabaseAdmin.from("course_enrollments").select("course_id").in("student_id", students);
+  const { data: en, error: e1 } = await supabaseAdmin.from("course_enrollments").select("course_id").in("student_id", students).eq("status", "active");
   throwIf(e1);
   const courses = [...new Set((en ?? []).map((r) => r.course_id as string))];
   if (!courses.length) return new Set();
   const { data: cs, error: e2 } = await supabaseAdmin.from("courses").select("teacher_id").in("id", courses).eq("school_id", schoolId);
   throwIf(e2);
   return new Set((cs ?? []).map((c) => c.teacher_id as string | null).filter((x): x is string => !!x && x !== userId));
+}
+
+/**
+ * THE rule: may this person help that one in this school, as things are now?
+ * An admin may help anyone; a teacher their own students and the parents of
+ * those. Asked when a request is made and again at every step and every
+ * request after it (whyOver). Their roles, or null for no.
+ */
+export async function mayHelp(helperId: string, helpedId: string, schoolId: string, s: Pick<HelpSettings, "teachersHelp">): Promise<{ helperRole: SchoolRole; helpedRole: SchoolRole } | null> {
+  const [helperRole, helpedRole, out1, out2] = await Promise.all([schoolRoleOf(helperId, schoolId), schoolRoleOf(helpedId, schoolId), isSuspendedIn(helperId, schoolId), isSuspendedIn(helpedId, schoolId)]);
+  if (!helperRole || !helpedRole || out1 || out2 || !roleMayHelp(helperRole, helpedRole, s)) return null;
+  if (helperRole === "teacher" && !(await teachersOf(helpedId, helpedRole, schoolId)).has(helperId)) return null;
+  return { helperRole, helpedRole };
+}
+
+/** Did a picture of the helper's screen arrive lately? */
+export const screenShown = (row: Pick<HelpRow, "helper_screen_at">): boolean => !!row.helper_screen_at && Date.now() - Date.parse(row.helper_screen_at) < SCREEN_FRESH_MS;
+
+const unzip = promisify(gunzip);
+/** More than this unpacked isn't drawn by the watcher either (LiveScreen.tsx MAX_UNPACKED). */
+const MAX_UNPACKED = 16_000_000;
+/** What a parcel of the helper's screen holds: a whole page, what changed since, or nothing that can be shown (null). */
+export async function readParcel(body: string): Promise<"page" | "changes" | null> {
+  try {
+    const text = (await unzip(Buffer.from(body, "base64"), { maxOutputLength: MAX_UNPACKED })).toString("utf8");
+    if (!/^\s*\[\s*\{/.test(text)) return null;
+    // rrweb's FullSnapshot event ("type":2 alone is also any element that was added).
+    return /"type":2,"data":\{"node":/.test(text) ? "page" : "changes";
+  } catch {
+    return null;
+  }
 }
 
 // ─── Ending ──────────────────────────────────────────────────────────────────
@@ -209,12 +254,9 @@ export async function whyOver(row: HelpRow, fresh = false): Promise<Standing> {
 }
 
 async function readStanding(row: HelpRow): Promise<Standing> {
-  const [settings, helperRole, helpedRole, s1, s2, people, school] = await Promise.all([
-    helpSettings(row.school_id),
-    schoolRoleOf(row.helper_id, row.school_id),
-    schoolRoleOf(row.helped_id, row.school_id),
-    isSuspendedIn(row.helper_id, row.school_id),
-    isSuspendedIn(row.helped_id, row.school_id),
+  const settings = await helpSettings(row.school_id);
+  const [may, people, school] = await Promise.all([
+    mayHelp(row.helper_id, row.helped_id, row.school_id, settings),
     supabaseAdmin.from("profiles").select("id, school_id, role, is_suspended").in("id", [row.helper_id, row.helped_id]),
     supabaseAdmin.from("schools").select("is_active, deleted_at").eq("id", row.school_id).maybeSingle(),
   ]);
@@ -225,9 +267,10 @@ async function readStanding(row: HelpRow): Promise<Standing> {
   const helped = list.find((p) => p.id === row.helped_id);
   const open = school.data && school.data.is_active !== false && !school.data.deleted_at;
   // Working in another school now: nothing of that one may show here.
-  if (!open || s1 || s2 || !helped || list.length < 2 || list.some((p) => p.is_suspended) || helped.school_id !== row.school_id || helped.role !== helpedRole) return { reason: "access" };
-  if (!helpedRole || !roleMayHelp(helperRole, helpedRole, settings)) return { reason: "access" };
-  return { reason: null, helpedRole, settings };
+  if (!open || !may || !helped || list.length < 2 || list.some((p) => p.is_suspended) || helped.school_id !== row.school_id || helped.role !== may.helpedRole) return { reason: "access" };
+  // Someone who became something else since: ask again as who they are now.
+  if ((row.helped_role && row.helped_role !== may.helpedRole) || (row.helper_role && row.helper_role !== may.helperRole)) return { reason: "access" };
+  return { reason: null, helpedRole: may.helpedRole, settings };
 }
 
 // ─── A helper's request ──────────────────────────────────────────────────────
@@ -280,6 +323,11 @@ export async function resolveHelp(req: Request, token: string, helperId: string,
       return no("help_never", "Only the person themself can do this. Tell them where to click.");
     }
     if (what.kind === "areas") {
+      if (!screenShown(row)) {
+        row = await loadByToken(token, true);
+        if (!row) return over();
+        if (!screenShown(row)) return no("help_no_screen", "Paused: the person you are helping can't see your screen right now.");
+      }
       for (const area of what.areas) {
         const rule = state.settings.areas[area];
         if (rule === "closed") return no("help_closed", "This school keeps this area closed to helpers.", area);
@@ -302,16 +350,36 @@ export async function resolveHelp(req: Request, token: string, helperId: string,
   }
 }
 
-/** Notes a change that went through, once the answer is sent. */
+/**
+ * For an answer that also holds figures of another area (a dashboard, a list
+ * of assignments with the marks on it): may this request see those? Always,
+ * unless it comes from a helper: then only with the area open or allowed.
+ */
+export async function helperMaySee(req: { helpSession?: HelpContext }, area: HelpArea): Promise<boolean> {
+  const h = req.helpSession;
+  if (!h) return true;
+  try {
+    const rule = (await helpSettings(h.schoolId)).areas[area];
+    if (rule === "closed") return false;
+    if (rule === "open" && !ALWAYS_ASK.has(area)) return true;
+    const { data, error } = await supabaseAdmin.from("help_grants").select("status").eq("session_id", h.id).eq("area", area).maybeSingle();
+    return !error && data?.status === "allowed";
+  } catch {
+    return false;
+  }
+}
+
+/** Notes a change, once the answer is sent: one that went through, and one that broke off with a server error (part of it may be saved). */
 export function recordHelpAction(ctx: HelpContext, req: Request, res: Response, path: string): void {
   const method = req.method.toUpperCase();
   if (method === "GET" || method === "HEAD" || method === "OPTIONS") return;
   const what = classify(method, path, ctx.helpedId);
   onAnswered(res, () => {
-    if (res.statusCode >= 400) return;
+    const failed = res.statusCode >= 500;
+    if (res.statusCode >= 400 && !failed) return;
     const clean = cleanPath(path) ?? "/";
     // The school's log says who really did it: the helper, in whose account.
-    void logPlatformAction({ action: "help_change", performedBy: ctx.helperId, targetType: "user", targetId: ctx.helpedId, schoolId: ctx.schoolId, metadata: { session_id: ctx.id, helped_id: ctx.helpedId, method, path: clean } });
+    void logPlatformAction({ action: "help_change", performedBy: ctx.helperId, targetType: "user", targetId: ctx.helpedId, schoolId: ctx.schoolId, metadata: { session_id: ctx.id, helped_id: ctx.helpedId, method, path: clean, ...(failed ? { failed: true } : {}) } });
     void supabaseAdmin
       .from("help_actions")
       .insert({ session_id: ctx.id, method, path: clean, area: what.kind === "areas" ? what.areas[what.areas.length - 1] : "account", status: res.statusCode })
