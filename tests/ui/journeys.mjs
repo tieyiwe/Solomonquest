@@ -2833,7 +2833,7 @@ export async function journeys(env) {
     await activate("sA1", "sA");
     const { c, page } = await open("sA1", "/dashboard/student/tuition?checkout=success", { dev: "iPhone 13" });
     await page.waitForFunction(() => !location.search.includes("checkout"), null, { timeout: 5000 }).catch(() => {});
-    expect(!(await page.evaluate(() => location.search)).includes("checkout"), `the address still says ${await page.evaluate(() => location.search)} after the page announced it`);
+    expect(!(await page.evaluate(() => location.search)).includes("checkout"), `the address still says ${await page.evaluate(() => location.href)} after the page announced it; ${(await bodyText(page)).replace(/\s+/g, " ").slice(0, 200)}`);
     await page.reload({ waitUntil: "load" });
     await settle(page, 2500);
     expect(!/payment received/i.test(await toasts(page)), "reloading the tuition page announces a payment again");
