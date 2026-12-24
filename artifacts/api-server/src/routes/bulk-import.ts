@@ -1,4 +1,5 @@
 import { Router, type IRouter, type Response } from "express";
+import { hiddenIndex } from "../lib/deletedPrograms";
 import { supabaseAdmin } from "../lib/supabase";
 import { memberIdsWithRole } from "../lib/memberships";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
@@ -93,9 +94,12 @@ function splitList(v: string): string[] {
 }
 
 async function programLookup(schoolId: string) {
-  const { data } = await supabaseAdmin.from("programs").select("id, name, code").eq("school_id", schoolId);
+  const [{ data }, hidden] = await Promise.all([supabaseAdmin.from("programs").select("id, name, code").eq("school_id", schoolId), hiddenIndex()]);
   const map = new Map<string, { id: string; name: string }>();
   for (const p of data ?? []) {
+    // One in Deleted programs isn't there to join: a new program with the
+    // same name was passed over for it, and the students went into the bin.
+    if (hidden.programIds.has(p.id as string)) continue;
     const v = { id: p.id as string, name: p.name as string };
     if (p.name) map.set(key(p.name as string), v);
     if (p.code) map.set(key(p.code as string), v);
@@ -192,7 +196,9 @@ async function validateStudents(schoolId: string, rows: Record<string, unknown>[
   const programs = await programLookup(schoolId);
   const { data: courseRows } = await supabaseAdmin.from("courses").select("id, title, code").eq("school_id", schoolId);
   const courseByKey = new Map<string, { id: string; title: string }[]>();
+  const hiddenCourses = (await hiddenIndex()).courseIds;
   for (const c of courseRows ?? []) {
+    if (hiddenCourses.has(c.id as string)) continue;
     const v = { id: c.id as string, title: c.title as string };
     for (const k of [c.code, c.title]) {
       if (!k) continue;
