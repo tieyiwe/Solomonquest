@@ -224,4 +224,27 @@ await check("an admin's reminder goes to teaching staff only: not to a student o
   ok(await call("POST", "/reminders", "adminA", { target_role: "teacher", message: "Staff meeting", send_at: at }), "to all teachers", 201);
 });
 
+await check("more than 1,000 students with work due tomorrow: every one of them is reminded, not the first thousand", async () => {
+  const N = 1130;
+  sql(`insert into auth.users (id, email, email_confirmed_at) select ('00000000-0000-4000-9000-' || lpad(g::text, 12, '0'))::uuid, 'big' || g || '@x.test', now() from generate_series(1, ${N}) g;
+       update profiles set role='student', school_id='${u("sA")}', first_name='Big', last_name='Class', email=null where id::text like '00000000-0000-4000-9000-%';
+       insert into school_memberships (user_id, school_id, role) select id, '${u("sA")}', 'student' from profiles where id::text like '00000000-0000-4000-9000-%' on conflict do nothing;
+       insert into course_enrollments (course_id, student_id, status) select '${u("cP1")}', id, 'active' from profiles where id::text like '00000000-0000-4000-9000-%';
+       insert into assignments (course_id, title, is_published, points_possible, due_date) values ('${u("cP1")}', 'Big essay', true, 10, now() + interval '12 hours')`);
+  ok(await cron(), "run"); await ctx.settle(1500);
+  const told = n(`select count(distinct user_id) from notifications where type='assignment_due_soon' and user_id::text like '00000000-0000-4000-9000-%'`);
+  expect(told === N, `${told} of ${N} students were reminded`);
+});
+
+await check("an export asked for 'up to 10,000 rows' gives them all, not the first thousand", async () => {
+  const N = 1240;
+  sql(`insert into manual_payment_reports (school_id, payer_id, student_id, purpose, amount_cents, memo_code, status, created_at)
+       select '${u("sA")}', '${u("stuReq")}', '${u("stuReq")}', 'tuition', 1000 + g, 'MEMO' || lpad(g::text, 5, '0'), 'cancelled', now() - (g || ' minutes')::interval from generate_series(1, ${N}) g`);
+  const r = await ctx.callText("GET", "/accounting/export/zelle", "adminA");
+  expect(r.status === 200, "export " + r.status);
+  const got = new Set(r.text.match(/MEMO\d{5}/g) ?? []).size;
+  expect(got === N, `${got} of ${N} Zelle reports in the export`);
+  expect(r.text.indexOf("MEMO00001") < r.text.indexOf("MEMO01240"), "newest first");
+});
+
 process.exit(ctx.finish() ? 1 : 0);

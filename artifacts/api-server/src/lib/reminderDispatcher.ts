@@ -24,9 +24,7 @@ async function recipientsFor(r: Record<string, unknown>): Promise<string[]> {
       .from("course_enrollments")
       .select("student_id")
       .eq("course_id", r.course_id as string)
-      .eq("status", "active")
-      .order("student_id")
-      .limit(5000);
+      .eq("status", "active");
     // A roster that couldn't be read is not an empty class.
     if (error) throw new Error(error.message);
     return (data ?? []).map((e) => e.student_id as string);
