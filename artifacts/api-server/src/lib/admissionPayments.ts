@@ -387,6 +387,44 @@ export async function waivePayment(p: AdmissionPaymentRow, actorId: string | nul
   return waived;
 }
 
+/**
+ * The registration fee is charged once per person and school. Someone with
+ * two applications open was asked for it on each (only a person already
+ * registered when they applied was let off), so the second one stayed blocked,
+ * or was paid twice. Called when the person is billed the fee: their other
+ * open applications here that only waited for that fee go ahead without it.
+ * A sponsor's payment is left as it is (it was agreed with the sponsor).
+ */
+export async function releaseRegistrationDeposits(schoolId: string, studentId: string): Promise<void> {
+  const { data: me } = await supabaseAdmin.from("profiles").select("email").eq("id", studentId).maybeSingle();
+  const email = String(me?.email ?? "").trim().toLowerCase();
+  const open = () => supabaseAdmin.from("student_applications").select("*").eq("school_id", schoolId).not("status", "in", "(approved,rejected)");
+  const [own, guest] = await Promise.all([
+    open().eq("applicant_id", studentId),
+    // Applied without an account, with the address that is now theirs.
+    email ? open().is("applicant_id", null).eq("applicant_email", email) : Promise.resolve({ data: [], error: null }),
+  ]);
+  if (own.error || guest.error) {
+    if (paymentsTableMissing(own.error ?? guest.error)) return;
+    throw new Error((own.error ?? guest.error)!.message);
+  }
+  for (const app of [...(own.data ?? []), ...(guest.data ?? [])] as Record<string, unknown>[]) {
+    if (app.sponsored === true) continue;
+    const p = await loadAdmissionPayment(app.id as string);
+    if (!p || p.status !== "due" || p.payer_kind !== "applicant" || p.registration_cents <= 0 || p.tuition_cents > 0) continue;
+    const waived = await move(p.id, ["due"], { status: "waived", waived_at: stamp(), waiver_reason: "Already registered at this school" });
+    if (!waived) continue;
+    await closeCheckoutOf(p);
+    logger.info({ applicationId: app.id, paymentId: p.id }, "[admission-payments] registration fee no longer asked: the person is registered");
+    // Approved and only waiting for this payment: enrolled now.
+    if (p.accepted_at) {
+      const { finishAcceptedApplication } = await import("../routes/applications");
+      const done = await finishAcceptedApplication(app, waived);
+      if (!done.ok) logger.warn({ applicationId: app.id, code: done.code }, "[admission-payments] released, but the student could not be enrolled");
+    }
+  }
+}
+
 /** Puts back a waiver whose approval didn't go through. */
 export async function undoWaiver(before: AdmissionPaymentRow): Promise<void> {
   await move(before.id, ["waived"], { status: before.status, waived_at: null, waived_by: null, waiver_reason: null });

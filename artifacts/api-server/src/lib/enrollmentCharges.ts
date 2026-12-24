@@ -196,6 +196,10 @@ export async function ensureRegistrationCharge(args: {
     logger.error({ err: instError }, "[fees] failed to create the registration fee installment");
     return { outcome: "error", message: instError.message };
   }
+  // Registered now: another application of theirs no longer waits for this same fee.
+  await import("./admissionPayments")
+    .then((m) => m.releaseRegistrationDeposits(args.schoolId, args.studentId))
+    .catch((err) => logger.warn({ err: String((err as Error)?.message ?? err) }, "[fees] other applications not released from the registration fee"));
   return { outcome: "created", paymentId: payment.id as string, amountCents: fee.amountCents, currency: fee.currency };
 }
 
