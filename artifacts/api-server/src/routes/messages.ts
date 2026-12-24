@@ -17,7 +17,7 @@ const router: IRouter = Router();
  * school's messages while working in it; messages from the platform team
  * (no school) show in every school. A super admin isn't tied to a school.
  */
-function inSchool<Q extends { or: (filter: string) => Q }>(query: Q, req: AuthenticatedRequest): Q {
+export function inSchool<Q extends { or: (filter: string) => Q }>(query: Q, req: AuthenticatedRequest): Q {
   if (req.userRole === "super_admin") return query;
   const sid = req.schoolId && /^[0-9a-f-]{36}$/i.test(req.schoolId) ? req.schoolId : "00000000-0000-0000-0000-000000000000";
   return query.or(`school_id.eq.${sid},school_id.is.null`);
