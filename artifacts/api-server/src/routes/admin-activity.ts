@@ -3,6 +3,7 @@ import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { supabaseAdmin } from "../lib/supabase";
 import { TtlCache } from "../lib/ttlCache";
 import { ONLINE_WINDOW_MS } from "../lib/userActivity";
+import { isCalendarDate } from "../lib/tuitionLedgerCore";
 import { logger } from "../lib/logger";
 
 /**
@@ -29,7 +30,6 @@ type Role = (typeof ROLES)[number];
 type ByRole = Record<Role, number>;
 const PAGE_SIZE = 50;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 const onlineCache = new TtlCache<OnlineNow>(30_000);
 const periodCache = new TtlCache<PeriodPayload>(60_000);
@@ -225,7 +225,7 @@ router.get("/admin/activity", requireAuth, async (req: AuthenticatedRequest, res
   const dateQ = typeof req.query.date === "string" ? req.query.date : "";
   let date = new Date();
   if (dateQ) {
-    const parsed = DATE_RE.test(dateQ) ? new Date(`${dateQ}T00:00:00Z`) : null;
+    const parsed = isCalendarDate(dateQ) ? new Date(`${dateQ}T00:00:00Z`) : null;
     if (!parsed || Number.isNaN(parsed.getTime())) {
       res.status(400).json({ error: "date must be YYYY-MM-DD" });
       return;

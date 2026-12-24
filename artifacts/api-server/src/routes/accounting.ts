@@ -42,8 +42,8 @@ function parseRange(req: AuthenticatedRequest): { from: string; to: string } {
   const defaultTo = now.toISOString().slice(0, 10);
   // An unreadable date (?from=abc) falls back to the default instead of
   // failing the query (and Invalid Date.toISOString() throwing) with a 500.
-  const valid = (d: unknown): d is string => typeof d === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d) && !Number.isNaN(Date.parse(d));
-  return { from: valid(from) ? from : defaultFrom, to: valid(to) ? to : defaultTo };
+  // So does a day that doesn't exist (2026-02-30): the books came back empty.
+  return { from: isCalendarDate(from) ? from : defaultFrom, to: isCalendarDate(to) ? to : defaultTo };
 }
 
 /**
