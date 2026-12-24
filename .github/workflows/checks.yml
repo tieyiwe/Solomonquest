@@ -48,6 +48,8 @@ jobs:
         run: |
           (cd artifacts/api-server && node scripts/i18n-check.mjs && node scripts/sop-check.mjs)
           (cd artifacts/solomonquest && node scripts/i18n-check.mjs && node scripts/help-i18n-check.mjs && node scripts/video-url-check.mjs && node scripts/covers-check.mjs && node scripts/phone-password-check.mjs)
+      - name: Every security suite runs on GitHub
+        run: node scripts/ci-suites-check.mjs
       - name: Every migration object is checked by verify-migrations.sql
         run: node scripts/verify-coverage-check.mjs
       - name: The deepsweep's memory is sound and no lesson was lost

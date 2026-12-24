@@ -2,7 +2,17 @@
 // everything the API bundle loads at runtime. Exits non-zero on any problem,
 // and slim-deploy.sh then restores the full node_modules.
 //
-// Usage: node scripts/deploy-runtime-check.mjs <package> [<package>...]
+// Usage (from the repository root): node scripts/deploy-runtime-check.mjs <package> [<package>...]
+
+import { readFileSync } from "node:fs";
+
+// What the bundle really imports (not only the list we were given) must load:
+// a package esbuild leaves external and slim-deploy.sh forgot would only be
+// missed when the live server starts.
+const list = new URL("../artifacts/api-server/dist/externals.json", import.meta.url); // written by build.mjs
+const external = JSON.parse(readFileSync(list, "utf8"));
+if (!external.length) throw new Error("dist/externals.json names no package: the build no longer records them");
+for (const p of external) await import(p);
 
 // Every external the bundle imports must load.
 for (const p of process.argv.slice(2)) {
