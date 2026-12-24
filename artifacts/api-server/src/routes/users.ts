@@ -350,13 +350,18 @@ router.delete("/users/:id", requireAuth, async (req: AuthenticatedRequest, res):
   // stay): payments silently vanished from revenue and exports. Ask first;
   // the admin confirms with confirmPayments: true. Voided entries don't count.
   if (String(roleHere) === "student" && (req.body as { confirmPayments?: unknown } | undefined)?.confirmPayments !== true) {
-    const { count: payments, error: ledgerError } = await supabaseAdmin
+    // What the delete would take: a school's admin, this school's books; the
+    // platform, the books of every school (its purge empties them all). The
+    // student's active school said nothing for someone with no school, or
+    // with payments at another school: they were deleted without asking.
+    let ledger = supabaseAdmin
       .from("tuition_ledger_entries")
       .select("id", { count: "exact", head: true })
       .eq("student_id", id)
-      .eq("school_id", target.school_id ?? "")
       .in("kind", ["payment", "refund"])
       .is("voided_at", null);
+    if (role !== "super_admin") ledger = ledger.eq("school_id", req.schoolId ?? "00000000-0000-0000-0000-000000000000");
+    const { count: payments, error: ledgerError } = await ledger;
     // A count that failed is never "no payments": that would delete the
     // student's books without asking. Only a database without the ledger
     // (tuition-ledger.sql not run) has nothing to ask about.

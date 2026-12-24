@@ -346,4 +346,16 @@ await check("a program in Deleted programs is not offered anywhere: the public a
   expect(key && after[key] === before[key] - 1, `dashboard ${key}: ${before[key]} -> ${after[key]}`);
 });
 
+await check("the platform deleting a student who has no school: asked about their payment records in every school, never a 500", async () => {
+  // Fred left Alpha; his books at Beta remain. He has no school now.
+  sql(`delete from school_memberships where user_id='${u("stuFormer")}'; update profiles set school_id = null where id='${u("stuFormer")}'`);
+  const r = await call("DELETE", `/users/${u("stuFormer")}`, "boss", {});
+  expect(r.status === 409 && r.json.code === "has_payment_records" && r.json.count === 1, "asked first: " + show(r));
+  expect(n(`select count(*) from profiles where id='${u("stuFormer")}'`) === 1, "deleted without asking");
+  // And one with no payments anywhere, no school: deleted, not refused.
+  sql(`delete from school_memberships where user_id='${u("stuReq")}'; update profiles set school_id = null where id='${u("stuReq")}'; delete from tuition_ledger_entries where student_id='${u("stuReq")}'`);
+  const d = await call("DELETE", `/users/${u("stuReq")}`, "boss", {});
+  expect(d.status === 200 && n(`select count(*) from profiles where id='${u("stuReq")}'`) === 0, "no payments: " + show(d));
+});
+
 process.exit(ctx.finish() ? 1 : 0);
