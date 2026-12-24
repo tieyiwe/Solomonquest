@@ -1080,7 +1080,7 @@
       ],
       "steps": [
         { "action": "Ouvrez Utilisateurs. La carte Ce que les autres administrateurs peuvent faire est en haut ; vous seul la voyez.", "where": "Utilisateurs" },
-        { "action": "Trouvez l'administrateur. Chacun a quatre interrupteurs : Coordonnées de paiement, Adresse web, Suppression de l'école, et Paiements d'admission et parrainage.", "tip": "Coordonnées de paiement couvre le destinataire Zelle, le compte Stripe et les instructions de paiement. Adresse web couvre l'adresse web de l'école et son propre domaine. Paiements d'admission et parrainage couvre ce que candidats et parrains paient pour finaliser une admission, quand, si c'est remboursable, et les réglages de parrainage." },
+        { "action": "Trouvez l'administrateur. Chacun a quatre interrupteurs : Coordonnées de paiement, Adresse web, Suppression de l'école, et Paiements d'admission et parrainage.", "tip": "Coordonnées de paiement couvre le destinataire Zelle, le compte Stripe, les instructions de paiement et celles données aux donateurs. Adresse web couvre l'adresse web de l'école et son propre domaine. Paiements d'admission et parrainage couvre ce que candidats et parrains paient pour finaliser une admission, quand, si c'est remboursable, et les réglages de parrainage." },
         { "action": "Activez seulement ce dont cette personne a besoin. C'est effectif tout de suite, et elle reçoit une notification.", "warning": "Coordonnées de paiement permet de changer où va l'argent de l'école. Ne l'accordez qu'à quelqu'un à qui vous confieriez le compte bancaire de l'école." },
         { "action": "Pour la reprendre, désactivez l'interrupteur. Cela s'arrête tout de suite, et la personne est prévenue." },
         { "action": "Surveillez vos notifications : vous êtes prévenu chaque fois qu'un administrateur autorisé modifie les coordonnées de paiement, l'adresse web ou le domaine, les paiements d'admission ou le parrainage, ou demande la suppression de l'école." }
@@ -1160,6 +1160,7 @@
         "La Comptabilité affiche le total sous Dons."
       ],
       "problems": [
+        { "q": "Il est indiqué que seul le propriétaire de l'école, ou un administrateur qu'il autorise, peut modifier ceci.", "a": "L'autre moyen de donner décide où va l'argent de l'école : il appartient donc au propriétaire. Demandez-lui de vous autoriser les coordonnées de paiement. Vous pouvez toujours modifier les autres réglages des dons." },
         { "q": "J'ai marqué le mauvais don comme reçu.", "a": "Touchez Annuler. Il sort des revenus et repasse en attente. Le donateur a déjà été remercié : écrivez-lui si nécessaire." },
         { "q": "Un donateur qui a payé par carte veut être remboursé.", "a": "Remboursez le paiement dans Stripe. Le don apparaît alors comme remboursé et sort des revenus." }
       ]

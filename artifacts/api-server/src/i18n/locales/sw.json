@@ -621,7 +621,8 @@
       "body_zelle": "{{name}} amebadilisha mahali malipo ya Zelle ya {{school}} yanapotumwa. Sasa yanaenda kwa: {{recipient}}. Kama hukutarajia hili, fungua Uhasibu, Mipangilio na ukague mara moja.",
       "body_zelle_off": "{{name}} amezima malipo ya Zelle kwa {{school}}. Kama hukutarajia hili, fungua Uhasibu, Mipangilio na ukague.",
       "body_stripe": "{{name}} ameanza kuunganisha akaunti ya Stripe itakayopokea malipo ya kadi ya {{school}}. Kama hukutarajia hili, fungua Uhasibu, Mipangilio na ukague mara moja.",
-      "body_instructions": "{{name}} amebadilisha maelekezo ya malipo ambayo familia huona kwa {{school}}. Kama hukutarajia hili, fungua Uhasibu, Mipangilio na ukague mara moja."
+      "body_instructions": "{{name}} amebadilisha maelekezo ya malipo ambayo familia huona kwa {{school}}. Kama hukutarajia hili, fungua Uhasibu, Mipangilio na ukague mara moja.",
+      "body_donations": "{{name}} amebadilisha maelekezo ya jinsi wafadhili wanavyotoa kwa {{school}}. Kama hukutarajia hili, fungua Ufadhili, Mipangilio na ukague mara moja."
     },
     "school_deletion": {
       "title": "Ombi la kufuta shule",

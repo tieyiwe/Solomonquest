@@ -621,7 +621,8 @@
       "body_zelle": "{{name}} changed where Zelle payments to {{school}} are sent. They now go to: {{recipient}}. If you did not expect this, open Accounting, Settings and check it right away.",
       "body_zelle_off": "{{name}} switched Zelle payments off for {{school}}. If you did not expect this, open Accounting, Settings and check it.",
       "body_stripe": "{{name}} started connecting a Stripe account that will receive the card payments of {{school}}. If you did not expect this, open Accounting, Settings and check it right away.",
-      "body_instructions": "{{name}} changed the payment instructions families see for {{school}}. If you did not expect this, open Accounting, Settings and check them right away."
+      "body_instructions": "{{name}} changed the payment instructions families see for {{school}}. If you did not expect this, open Accounting, Settings and check them right away.",
+      "body_donations": "{{name}} changed how donors are told to give to {{school}}. If you did not expect this, open Giving, Settings and check it right away."
     },
     "school_deletion": {
       "title": "School Deletion Request",

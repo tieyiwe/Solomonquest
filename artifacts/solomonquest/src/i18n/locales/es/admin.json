@@ -2097,7 +2097,7 @@
     "saveFailed": "No se pudo guardar. Inténtelo de nuevo.",
     "payouts": {
       "label": "Datos de pago",
-      "desc": "Cambiar adónde va el dinero de la escuela: el destinatario de Zelle, la cuenta de Stripe y las instrucciones de pago que ven las familias."
+      "desc": "Cambiar adónde va el dinero de la escuela: el destinatario de Zelle, la cuenta de Stripe, las instrucciones de pago que ven las familias y las indicaciones para donantes."
     },
     "web_address": {
       "label": "Dirección web",

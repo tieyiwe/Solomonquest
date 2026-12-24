@@ -1080,7 +1080,7 @@
       ],
       "steps": [
         { "action": "Abra Usuários. O cartão O que os outros administradores podem fazer fica no topo; só você o vê.", "where": "Usuários" },
-        { "action": "Encontre o administrador. Cada um tem quatro chaves: Dados de pagamento, Endereço web, Exclusão da escola, e Pagamentos de admissão e patrocínio.", "tip": "Dados de pagamento inclui o destinatário do Zelle, a conta Stripe e as instruções de pagamento. Endereço web inclui o endereço web da escola e o domínio próprio dela. Pagamentos de admissão e patrocínio inclui o que candidatos e patrocinadores pagam para concluir uma admissão, quando, se é reembolsável, e as configurações de patrocínio." },
+        { "action": "Encontre o administrador. Cada um tem quatro chaves: Dados de pagamento, Endereço web, Exclusão da escola, e Pagamentos de admissão e patrocínio.", "tip": "Dados de pagamento inclui o destinatário do Zelle, a conta Stripe, as instruções de pagamento e as instruções para doadores. Endereço web inclui o endereço web da escola e o domínio próprio dela. Pagamentos de admissão e patrocínio inclui o que candidatos e patrocinadores pagam para concluir uma admissão, quando, se é reembolsável, e as configurações de patrocínio." },
         { "action": "Ative só o que essa pessoa precisa. Vale na hora, e ela recebe uma notificação.", "warning": "Dados de pagamento permite alterar para onde vai o dinheiro da escola. Permita apenas a quem você confiaria a conta bancária da escola." },
         { "action": "Para retirar, desative a chave. Deixa de valer na hora, e a pessoa é avisada." },
         { "action": "Fique de olho nas notificações: você é avisado sempre que um administrador autorizado altera os dados de pagamento, o endereço web ou o domínio, os pagamentos de admissão ou o patrocínio, ou pede a exclusão da escola." }
@@ -1160,6 +1160,7 @@
         "A Contabilidade mostra o total em Doações."
       ],
       "problems": [
+        { "q": "Aparece que só o proprietário da escola, ou um administrador autorizado por ele, pode alterar isto.", "a": "A outra forma de doar decide para onde vai o dinheiro da escola, por isso pertence ao proprietário. Peça ao proprietário que libere os dados de pagamento para você. Você ainda pode alterar o resto das configurações de doação." },
         { "q": "Marquei a doação errada como recebida.", "a": "Toque em Desfazer. Ela sai da receita e volta a aguardar. O doador já recebeu o agradecimento; escreva a ele se for preciso." },
         { "q": "Um doador que pagou com cartão quer o dinheiro de volta.", "a": "Reembolse o pagamento no Stripe. A doação passa a aparecer como reembolsada e sai da receita." }
       ]

@@ -320,7 +320,7 @@ export const adminGuides: Guide[] = [
     steps: [
       { title: "Turn them on", text: "Open Giving, then Settings. Allow sponsorships, donations or both, and tap Save. They appear on your school page." },
       { title: "Set the smallest share", text: "Choose the smallest part of the tuition a sponsor must cover, for the whole school or program by program. Sponsors choose from there up to 100%. The registration fee is never part of it." },
-      { title: "Say how people can donate", text: "Donors can use the card and Zelle payments you turned on in Accounting. You can also write another way, such as a bank transfer. Suggested amounts and a message are optional." },
+      { title: "Say how people can donate", text: "Donors can use the card and Zelle payments you turned on in Accounting. The school owner, or an admin they allow, can also write another way, such as a bank transfer. Suggested amounts and a message are optional." },
       { title: "Call the sponsor", text: "A sponsored application arrives in Admissions with a Sponsored badge. Open it to see the sponsor's phone, email and relationship. Call to confirm and thank them, then tap I spoke with the sponsor." },
       { title: "Approve as usual", text: "The student gets a congratulations letter that names the sponsor, with a link to create their account. The sponsor gets an account like a parent's. Before approval, we never write to the student.", tip: "If you decline, only the sponsor is told." },
       { title: "Follow sponsorships", text: "The Sponsorships tab shows every sponsor and their share. You can change the share, email the sponsor again or end the sponsorship." },

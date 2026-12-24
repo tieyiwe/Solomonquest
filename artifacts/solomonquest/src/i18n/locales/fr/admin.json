@@ -2097,7 +2097,7 @@
     "saveFailed": "Impossible d'enregistrer. Veuillez réessayer.",
     "payouts": {
       "label": "Coordonnées de paiement",
-      "desc": "Changer où va l'argent de l'école : le destinataire Zelle, le compte Stripe et les instructions de paiement que voient les familles."
+      "desc": "Changer où va l'argent de l'école : le destinataire Zelle, le compte Stripe, les instructions de paiement que voient les familles et celles données aux donateurs."
     },
     "web_address": {
       "label": "Adresse web",

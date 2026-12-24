@@ -2097,7 +2097,7 @@
     "saveFailed": "Haikuweza kuhifadhiwa. Tafadhali jaribu tena.",
     "payouts": {
       "label": "Maelezo ya malipo",
-      "desc": "Kubadilisha pesa za shule zinakoenda: mpokeaji wa Zelle, akaunti ya Stripe na maelekezo ya malipo ambayo familia huona."
+      "desc": "Kubadilisha pesa za shule zinakoenda: mpokeaji wa Zelle, akaunti ya Stripe, maelekezo ya malipo ambayo familia huona na maelekezo kwa wachangiaji."
     },
     "web_address": {
       "label": "Anwani ya wavuti",

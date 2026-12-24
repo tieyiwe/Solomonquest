@@ -23,6 +23,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { api, ApiError, CURRENCIES } from "@/lib/admissions";
 import { givingErrorText, moneyText, percentOptions, type Donation, type GivingSettings, type Sponsor, type Sponsorship } from "@/lib/giving";
+import { ConfirmEmailNotice, isEmailUnverified } from "@/components/account/ConfirmEmailNotice";
 import { OwnerOnlyNote, useOwnerPowers } from "@/components/ownerPowers/ownerPowers";
 import { t } from "@/i18n";
 
@@ -297,12 +298,16 @@ function ShareLink({ path }: { path: string }) {
 
 function SettingsTab({ saved }: { saved: GivingSettings }) {
   // The sponsorship part belongs to the owner (or an admin they allow); donations to any admin.
-  const locked = useOwnerPowers().locked("admission_payments");
+  // How donors are told to give is where the money goes: the owner's too, like the payment instructions in Accounting.
+  const powers = useOwnerPowers();
+  const locked = powers.locked("admission_payments");
+  const payoutsLocked = powers.locked("payouts");
   const queryClient = useQueryClient();
   const [d, setD] = useState(saved);
   const [amounts, setAmounts] = useState(() => saved.amounts.map((a) => String(a / 100)).join(", "));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [needsEmail, setNeedsEmail] = useState(false);
   const set = (patch: Partial<GivingSettings>) => setD((v) => ({ ...v, ...patch }));
   const amountsOf = (text: string) => text.split(/[;,\s]+/).filter(Boolean).map(toCents);
   const dirty = JSON.stringify(d) !== JSON.stringify(saved) || amounts !== saved.amounts.map((a) => String(a / 100)).join(", ");
@@ -315,6 +320,7 @@ function SettingsTab({ saved }: { saved: GivingSettings }) {
 
   const save = async () => {
     setError(null);
+    setNeedsEmail(false);
     const list = amountsOf(amounts);
     if (list.length > 6 || list.some((a) => a == null || a < 100)) return setError(t("giving.admin.amountsInvalid"));
     setBusy(true);
@@ -333,7 +339,8 @@ function SettingsTab({ saved }: { saved: GivingSettings }) {
       void queryClient.invalidateQueries({ queryKey: ["admission-payment-settings"] });
       toast.success(t("giving.admin.saved"));
     } catch (err) {
-      setError(errorText(err));
+      if (isEmailUnverified(err)) setNeedsEmail(true);
+      else setError(errorText(err));
     } finally {
       setBusy(false);
     }
@@ -390,8 +397,9 @@ function SettingsTab({ saved }: { saved: GivingSettings }) {
             <p className="text-sm text-muted-foreground">{saved.methods.some((m) => m !== "other") ? t("giving.admin.methodsNow", { methods: saved.methods.filter((m) => m !== "other").map((m) => t(`giving.method.${m}`)).join(", ") }) : t("giving.admin.methodsNone")}</p>
             <div className="space-y-1.5">
               <Label htmlFor="donation-instructions">{t("giving.admin.instructions")}</Label>
-              <Textarea id="donation-instructions" rows={3} maxLength={1000} placeholder={t("giving.admin.instructionsPlaceholder")} value={d.donationInstructions ?? ""} onChange={(e) => set({ donationInstructions: e.target.value || null })} />
+              <Textarea id="donation-instructions" rows={3} maxLength={1000} placeholder={t("giving.admin.instructionsPlaceholder")} value={d.donationInstructions ?? ""} disabled={payoutsLocked} onChange={(e) => set({ donationInstructions: e.target.value || null })} />
               <p className="text-xs text-muted-foreground">{t("giving.admin.instructionsHint")}</p>
+              {payoutsLocked && <OwnerOnlyNote />}
             </div>
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-1.5">
@@ -415,6 +423,7 @@ function SettingsTab({ saved }: { saved: GivingSettings }) {
           </CardContent>
         )}
       </Card>
+      {needsEmail && <ConfirmEmailNotice />}
       {error && <p className="text-sm text-destructive" role="alert" data-testid="giving-error">{error}</p>}
       <div className="flex justify-end">
         <Button onClick={save} disabled={busy || !dirty} data-testid="giving-save">{busy && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}{t("common.save")}</Button>

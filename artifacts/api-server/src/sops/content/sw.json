@@ -1080,7 +1080,7 @@
       ],
       "steps": [
         { "action": "Fungua Watumiaji. Kadi ya Wasimamizi wengine wanaruhusiwa nini iko juu; ni wewe tu unayeiona.", "where": "Watumiaji" },
-        { "action": "Mtafute msimamizi. Kila mmoja ana swichi nne: Maelezo ya malipo, Anwani ya wavuti, Kufuta shule, na Malipo ya udahili na ufadhili.", "tip": "Maelezo ya malipo yanahusu mpokeaji wa Zelle, akaunti ya Stripe na maelekezo ya malipo. Anwani ya wavuti inahusu anwani ya wavuti ya shule na kikoa chake. Malipo ya udahili na ufadhili yanahusu kile waombaji na wafadhili wanacholipa kukamilisha udahili, lini, kama kinarudishwa, na mipangilio ya ufadhili." },
+        { "action": "Mtafute msimamizi. Kila mmoja ana swichi nne: Maelezo ya malipo, Anwani ya wavuti, Kufuta shule, na Malipo ya udahili na ufadhili.", "tip": "Maelezo ya malipo yanahusu mpokeaji wa Zelle, akaunti ya Stripe, maelekezo ya malipo na maelekezo kwa wachangiaji. Anwani ya wavuti inahusu anwani ya wavuti ya shule na kikoa chake. Malipo ya udahili na ufadhili yanahusu kile waombaji na wafadhili wanacholipa kukamilisha udahili, lini, kama kinarudishwa, na mipangilio ya ufadhili." },
         { "action": "Washa kile tu ambacho mtu huyu anahitaji. Inaanza kufanya kazi papo hapo, na anapata arifa.", "warning": "Maelezo ya malipo yanamruhusu kubadilisha pesa za shule zinakoenda. Mruhusu tu mtu ambaye ungemwamini na akaunti ya benki ya shule." },
         { "action": "Ili kuliondoa, zima swichi. Linaacha kufanya kazi papo hapo, na anajulishwa." },
         { "action": "Fuatilia arifa zako: unajulishwa kila mara msimamizi aliyeruhusiwa anapobadilisha maelezo ya malipo, anwani ya wavuti au kikoa, malipo ya udahili au ufadhili, au anapoomba shule ifutwe." }
@@ -1160,6 +1160,7 @@
         "Uhasibu unaonyesha jumla chini ya Michango."
       ],
       "problems": [
+        { "q": "Inasema ni mmiliki wa shule tu, au msimamizi aliyemruhusu, anayeweza kubadilisha hili.", "a": "Njia nyingine ya kutoa huamua pesa za shule zinakoenda, kwa hivyo ni ya mmiliki wa shule. Mwombe mmiliki akuruhusu maelezo ya malipo. Bado unaweza kubadilisha mipangilio mingine ya michango." },
         { "q": "Niliweka mchango usio sahihi kuwa umepokelewa.", "a": "Gusa Tendua. Unaondoka kwenye mapato na kusubiri tena. Mchangiaji tayari ameshukuriwa, kwa hiyo mwandikie ikihitajika." },
         { "q": "Mchangiaji aliyelipa kwa kadi anataka pesa zake.", "a": "Rudisha malipo ndani ya Stripe. Mchango utaonyeshwa umerudishwa na kuondoka kwenye mapato yako." }
       ]
