@@ -625,7 +625,7 @@ router.get("/quizzes/:id", requireAuth, async (req: AuthenticatedRequest, res): 
       // Locked behind a module prerequisite (unless they already took it:
       // their last score stays readable).
       if (!attempts) {
-        const lockError = await lockedItemError(quiz.course_id as string, req.userId ?? "", { type: "quiz", id });
+        const lockError = await lockedItemError(quiz.course_id as string, req.userId ?? "", { type: "quiz", id: String(id) });
         if (lockError) {
           res.status(403).json({ error: lockError, code: "locked", title: quiz.title });
           return;
