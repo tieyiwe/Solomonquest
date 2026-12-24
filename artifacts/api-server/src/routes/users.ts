@@ -344,19 +344,31 @@ router.delete("/users/:id", requireAuth, async (req: AuthenticatedRequest, res):
   // a student's ledger entries with them (and the dialog said shared records
   // stay): payments silently vanished from revenue and exports. Ask first;
   // the admin confirms with confirmPayments: true. Voided entries don't count.
-  if (String(target.role) === "student" && (req.body as { confirmPayments?: unknown } | undefined)?.confirmPayments !== true) {
-    const { count: payments, error: ledgerError } = await supabaseAdmin
-      .from("tuition_ledger_entries")
+  // An application fee the person paid is in the books too (the P&L reads it
+  // from their application, which goes with the account), whatever their role.
+  if ((req.body as { confirmPayments?: unknown } | undefined)?.confirmPayments !== true) {
+    const school = (target.school_id as string | null) ?? "";
+    const { count: ledgerCount, error: ledgerError } = String(target.role) === "student"
+      ? await supabaseAdmin
+          .from("tuition_ledger_entries")
+          .select("id", { count: "exact", head: true })
+          .eq("student_id", id)
+          .eq("school_id", school)
+          .in("kind", ["payment", "refund"])
+          .is("voided_at", null)
+      : { count: 0, error: null };
+    const { count: feeCount, error: feeError } = await supabaseAdmin
+      .from("student_applications")
       .select("id", { count: "exact", head: true })
-      .eq("student_id", id)
-      .eq("school_id", target.school_id ?? "")
-      .in("kind", ["payment", "refund"])
-      .is("voided_at", null);
-    if (!ledgerError && (payments ?? 0) > 0) {
+      .eq("applicant_id", id)
+      .eq("fee_status", "paid")
+      .gt("fee_amount_cents", 0);
+    const payments = (ledgerError ? 0 : ledgerCount ?? 0) + (feeError ? 0 : feeCount ?? 0);
+    if (payments > 0) {
       res.status(409).json({
         code: "has_payment_records",
         count: payments,
-        error: `This student has ${payments} payment record(s) in Accounting. Deleting the student also deletes them from your books.`,
+        error: `This person has ${payments} payment record(s) in Accounting. Deleting them also deletes these from your books.`,
       });
       return;
     }
