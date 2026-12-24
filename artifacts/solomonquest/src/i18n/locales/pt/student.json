@@ -315,6 +315,8 @@
     "noQuestions": "Nenhuma pergunta disponível.",
     "alreadySubmitted": "Esta tentativa já foi entregue.",
     "locked": "Este quiz ainda não está liberado para você. Conclua primeiro os itens anteriores do curso.",
+    "timeUpSending": "O tempo acabou. As suas respostas estão a ser entregues: mantenha esta página aberta até aparecer a confirmação.",
+    "submittedLate": "As suas respostas chegaram depois do tempo limite, por isso só contaram as respostas guardadas a tempo.",
     "manualGradingNote": "Algumas respostas são corrigidas pelo professor, então sua nota final pode mudar.",
     "lastScore": "Sua nota mais recente: {{score}} / {{max}}",
     "resume": "Retomar quiz",

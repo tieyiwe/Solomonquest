@@ -772,7 +772,12 @@ select * from (values
     and to_regclass('public.admission_payments_intent_key') is not null
     and exists (select 1 from pg_constraint
       where conrelid = to_regclass('public.school_owner_power_grants') and contype = 'c'
-        and pg_get_constraintdef(oid) like '%admission_payments%'))
+        and pg_get_constraintdef(oid) like '%admission_payments%')),
+
+  ('quiz-attempt-start.sql: sq_start_quiz_attempt (one attempt per start, under a lock), not callable by browsers',
+    to_regprocedure('public.sq_start_quiz_attempt(uuid, uuid, integer, jsonb)') is not null
+    and not coalesce(has_function_privilege('authenticated', to_regprocedure('public.sq_start_quiz_attempt(uuid, uuid, integer, jsonb)'), 'execute'), true)
+    and not coalesce(has_function_privilege('anon', to_regprocedure('public.sq_start_quiz_attempt(uuid, uuid, integer, jsonb)'), 'execute'), true))
 
 ) as checks(migration, ok)
 order by ok asc, migration;

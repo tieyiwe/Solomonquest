@@ -409,6 +409,25 @@ async function finalizeAttempt(
   return { attempt: data ?? null, error: error?.message, questions, earned, total, percent };
 }
 
+/**
+ * Hands in every timed attempt of this quiz whose time (plus the grace) is
+ * over, from the answers saved in time. An attempt used to stay "in progress"
+ * until the student came back and pressed Start again: a student whose phone
+ * died never did, so the teacher could not mark what they had written.
+ * Returns the ids it handed in.
+ */
+async function finalizeExpiredAttempts(quiz: Record<string, unknown>, attempts: Record<string, unknown>[]): Promise<Set<string>> {
+  const done = new Set<string>();
+  for (const a of attempts) {
+    if (a.status !== "in_progress") continue;
+    const deadline = attemptDeadline(quiz, a);
+    if (deadline === null || Date.now() <= deadline + TIME_LIMIT_GRACE_MS) continue;
+    const out = await finalizeAttempt(quiz.id as string, a, (a.answers as Record<string, unknown> | null) ?? {});
+    if (out.attempt) done.add(a.id as string);
+  }
+  return done;
+}
+
 /** A quiz result can complete a course (module items, course grade):
  *  give "issue automatically" certificates a chance, in the background. */
 function checkCertificateAfterQuiz(quizId: string, studentId: string | null | undefined): void {
@@ -592,9 +611,30 @@ router.get("/quizzes/:id", requireAuth, async (req: AuthenticatedRequest, res): 
       return;
     }
 
-    const safeQuestions = access.isManager
-      ? questions ?? []
-      : sanitizeQuestionsForStudent(questions ?? []);
+    // A student never gets the questions here: they come with the attempt
+    // (POST /quizzes/:id/attempts), which is what starts the clock, counts
+    // against the attempt limit and checks module prerequisites. This route
+    // used to hand an enrolled student every fixed question before any of
+    // that. The start screen only needs to know how many there are.
+    if (!access.isManager) {
+      const { count: attempts } = await supabaseAdmin
+        .from("quiz_attempts")
+        .select("id", { count: "exact", head: true })
+        .eq("quiz_id", id)
+        .eq("student_id", req.userId ?? "");
+      // Locked behind a module prerequisite (unless they already took it:
+      // their last score stays readable).
+      if (!attempts) {
+        const lockError = await lockedItemError(quiz.course_id as string, req.userId ?? "", { type: "quiz", id });
+        if (lockError) {
+          res.status(403).json({ error: lockError, code: "locked", title: quiz.title });
+          return;
+        }
+      }
+    }
+    const safeQuestions = access.isManager ? questions ?? [] : [];
+    const questionCount = (questions ?? []).length;
+    const hasEssay = (questions ?? []).some((q) => String(q.type ?? q.question_type ?? "") === "essay");
 
     // Random-draw rules (question banks): students get their drawn questions
     // when they start an attempt; here they only learn how many to expect.
@@ -607,7 +647,7 @@ router.get("/quizzes/:id", requireAuth, async (req: AuthenticatedRequest, res): 
       randomQuestionCount = (draws ?? []).reduce((sum, d) => sum + (Number(d.draw_count) || 0), 0);
     }
 
-    res.json({ ...quiz, questions: safeQuestions, random_question_count: randomQuestionCount });
+    res.json({ ...quiz, questions: safeQuestions, question_count: questionCount, has_essay: hasEssay, random_question_count: randomQuestionCount });
   } catch (err: any) {
     res.status(500).json({ error: err.message });
   }
@@ -1116,6 +1156,8 @@ router.post(
             questions,
             resumed: true,
             deadline: deadline !== null ? new Date(deadline).toISOString() : null,
+            // The page counts down from the server's clock, not the phone's.
+            server_time: new Date().toISOString(),
           });
           return;
         }
@@ -1124,11 +1166,10 @@ router.post(
       }
 
       // Attempt limit (every attempt counts, including an expired one).
-      if (quiz.attempt_limit !== null && quiz.attempt_limit !== undefined) {
-        if ((existing ?? []).length >= Number(quiz.attempt_limit)) {
-          res.status(400).json({ error: "Attempt limit reached" });
-          return;
-        }
+      const limit = quiz.attempt_limit !== null && quiz.attempt_limit !== undefined ? Number(quiz.attempt_limit) : null;
+      if (limit !== null && (existing ?? []).length >= limit) {
+        res.status(400).json({ error: "Attempt limit reached", code: "attempt_limit" });
+        return;
       }
 
       // Random draws from question banks are resolved HERE, server-side, and
@@ -1149,22 +1190,52 @@ router.post(
         }
       }
 
-      const { data, error } = await supabaseAdmin
-        .from("quiz_attempts")
-        .insert({
-          quiz_id: id,
-          student_id: userId,
-          started_at: new Date().toISOString(),
-          status: "in_progress",
-          attempt_number: (existing ?? []).length + 1,
-          answers: {},
-          ...(drawnIds.length > 0 ? { drawn_question_ids: drawnIds } : {}),
-        })
-        .select()
-        .single();
-
-      if (error) {
-        res.status(500).json({ error: error.message });
+      // The limit check and the insert happen together under a lock
+      // (quiz-attempt-start.sql): two starts at the same moment (two tabs, a
+      // double tap) used to pass the check above together and create several
+      // attempts, past the limit and each with its own draw of questions.
+      let data: Record<string, unknown> | null = null;
+      let created = true;
+      const locked = await supabaseAdmin.rpc("sq_start_quiz_attempt", {
+        p_quiz: id,
+        p_student: userId,
+        p_limit: limit,
+        p_drawn: drawnIds.length > 0 ? drawnIds : null,
+      });
+      if (!locked.error) {
+        const out = (locked.data ?? {}) as { created?: boolean; limit_reached?: boolean; attempt?: Record<string, unknown> };
+        if (out.limit_reached || !out.attempt) {
+          res.status(400).json({ error: "Attempt limit reached", code: "attempt_limit" });
+          return;
+        }
+        data = out.attempt;
+        created = out.created === true;
+      } else if (/PGRST202|42883|schema cache|does not exist/i.test(`${locked.error.code ?? ""} ${locked.error.message ?? ""}`)) {
+        // quiz-attempt-start.sql not run yet: the old way.
+        const inserted = await supabaseAdmin
+          .from("quiz_attempts")
+          .insert({
+            quiz_id: id,
+            student_id: userId,
+            started_at: new Date().toISOString(),
+            status: "in_progress",
+            attempt_number: (existing ?? []).length + 1,
+            answers: {},
+            ...(drawnIds.length > 0 ? { drawn_question_ids: drawnIds } : {}),
+          })
+          .select()
+          .single();
+        if (inserted.error) {
+          res.status(500).json({ error: inserted.error.message });
+          return;
+        }
+        data = inserted.data;
+      } else {
+        res.status(500).json({ error: locked.error.message });
+        return;
+      }
+      if (!data) {
+        res.status(500).json({ error: "Failed to start the attempt" });
         return;
       }
 
@@ -1172,12 +1243,13 @@ router.post(
       const attemptQs = sanitizeQuestionsForStudent(await attemptQuestions(id, data));
       const deadline = attemptDeadline(quiz, data);
 
-      res.status(201).json({
+      res.status(created ? 201 : 200).json({
         ...studentAttemptView(data, false),
-        answers: {},
+        answers: created ? {} : ((data.answers as Record<string, unknown> | null) ?? {}),
         questions: attemptQs,
-        resumed: false,
+        resumed: !created,
         deadline: deadline !== null ? new Date(deadline).toISOString() : null,
+        server_time: new Date().toISOString(),
       });
     } catch (err: any) {
       res.status(500).json({ error: err.message });
@@ -1191,7 +1263,7 @@ async function loadOwnOpenAttempt(
   attemptId: string,
   userId: string,
   req: AuthenticatedRequest,
-): Promise<{ ok: true; attempt: Record<string, unknown>; quiz: Record<string, unknown> } | { ok: false; status: number; error: string }> {
+): Promise<{ ok: true; attempt: Record<string, unknown>; quiz: Record<string, unknown> } | { ok: false; status: number; error: string; code?: string }> {
   const { data: attempt } = await supabaseAdmin
     .from("quiz_attempts")
     .select("*")
@@ -1204,7 +1276,7 @@ async function loadOwnOpenAttempt(
   // from inside its school (someone who studies in two could save answers to
   // the other school's quiz from here).
   if (!quiz || !(await courseHere(quiz.course_id as string, req))) return { ok: false, status: 404, error: "Attempt not found" };
-  if (attempt.status !== "in_progress") return { ok: false, status: 409, error: "This attempt has already been submitted" };
+  if (attempt.status !== "in_progress") return { ok: false, status: 409, error: "This attempt has already been submitted", code: "already_submitted" };
   return { ok: true, attempt, quiz };
 }
 
@@ -1230,7 +1302,7 @@ router.patch(
     const quizId = String(req.params.id);
     const loaded = await loadOwnOpenAttempt(quizId, String(req.params.aid), req.userId ?? "", req);
     if (!loaded.ok) {
-      res.status(loaded.status).json({ error: loaded.error });
+      res.status(loaded.status).json({ error: loaded.error, ...(loaded.code ? { code: loaded.code } : {}) });
       return;
     }
     const answers = answersFromBody(req.body);
@@ -1240,7 +1312,7 @@ router.patch(
     }
     const deadline = attemptDeadline(loaded.quiz, loaded.attempt);
     if (deadline !== null && Date.now() > deadline + TIME_LIMIT_GRACE_MS) {
-      res.status(409).json({ error: "Time is up for this attempt" });
+      res.status(409).json({ error: "Time is up for this attempt", code: "time_up" });
       return;
     }
     const { error } = await supabaseAdmin
@@ -1285,14 +1357,12 @@ router.put(
       // super_admin). This used to accept any teacher/admin on the
       // platform, who could then finalize another school's in-progress
       // attempt with whatever answers they sent.
+      // Only the student hands in their attempt. A teacher or admin of the
+      // quiz used to be able to, with whatever answers they sent: no page
+      // does that, and it wrote a student's answers for them.
       if (attempt.student_id !== userId) {
-        const manage = isTeacherOrAdmin(req.userRole)
-          ? await assertCanManageQuiz(id, userId, req.userRole, req.schoolId)
-          : null;
-        if (!manage?.ok) {
-          res.status(403).json({ error: "Forbidden" });
-          return;
-        }
+        res.status(403).json({ error: "Forbidden" });
+        return;
       } else {
         // The student's own attempt: handed in from inside the quiz's school.
         const { data: ownQuiz } = await supabaseAdmin.from("quizzes").select("course_id").eq("id", id).maybeSingle();
@@ -1307,7 +1377,7 @@ router.put(
       // auto-grader re-ran every time and overwrote the score, which made
       // attempt_limit meaningless (one "attempt" = unlimited retries).
       if (attempt.status !== "in_progress") {
-        res.status(409).json({ error: "This attempt has already been submitted" });
+        res.status(409).json({ error: "This attempt has already been submitted", code: "already_submitted" });
         return;
       }
 
@@ -1336,7 +1406,7 @@ router.put(
         return;
       }
       if (!done.attempt) {
-        res.status(409).json({ error: "This attempt has already been submitted" });
+        res.status(409).json({ error: "This attempt has already been submitted", code: "already_submitted" });
         return;
       }
       const updatedAttempt = done.attempt;
@@ -1422,15 +1492,19 @@ router.get(
           return;
         }
 
-        const { data, error } = await supabaseAdmin
-          .from("quiz_attempts")
-          .select("*")
-          .eq("quiz_id", id)
-          .order("started_at", { ascending: false });
+        const readAll = () =>
+          supabaseAdmin.from("quiz_attempts").select("*").eq("quiz_id", id).order("started_at", { ascending: false });
+        let { data, error } = await readAll();
 
         if (error) {
           res.status(500).json({ error: error.message });
           return;
+        }
+
+        // Attempts whose time ran out are handed in from what was saved.
+        if ((data ?? []).some((a) => a.status === "in_progress")) {
+          const { data: timed } = await supabaseAdmin.from("quizzes").select("*").eq("id", id).maybeSingle();
+          if (timed && (await finalizeExpiredAttempts(timed, data ?? [])).size > 0) ({ data, error } = await readAll());
         }
 
         // Names for the grading screen.
@@ -1479,12 +1553,9 @@ router.get(
           res.status(404).json({ error: "Quiz not found" });
           return;
         }
-        const { data, error } = await supabaseAdmin
-          .from("quiz_attempts")
-          .select("*")
-          .eq("quiz_id", id)
-          .eq("student_id", userId)
-          .order("started_at", { ascending: false });
+        const readOwn = () =>
+          supabaseAdmin.from("quiz_attempts").select("*").eq("quiz_id", id).eq("student_id", userId).order("started_at", { ascending: false });
+        let { data, error } = await readOwn();
 
         if (error) {
           res.status(500).json({ error: error.message });
@@ -1496,6 +1567,9 @@ router.get(
           .select("*")
           .eq("id", id)
           .maybeSingle();
+
+        // Their own attempt whose time ran out while they were away.
+        if (quiz && (await finalizeExpiredAttempts(quiz, data ?? [])).size > 0) ({ data, error } = await readOwn());
 
         const released = scoresReleased(quiz);
         const attemptsUsed = (data ?? []).length;

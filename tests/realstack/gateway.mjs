@@ -91,6 +91,18 @@ async function handleAuth(req, res, path, url) {
       return send(res, 200, { access_token: token, token_type: "bearer", expires_in: 3600, refresh_token: "r", user: userJson(u) });
     } catch (e) { return authErr(res, 422, "User already registered", "user_already_exists"); }
   }
+  // Renewing a session (supabase-js does this about hourly, and when its token
+  // is close to running out). A refresh token "r:<user id>" is honoured; the
+  // plain "r" most tests seed is not (as before: they never renew).
+  if (path === "/token" && req.method === "POST" && url.searchParams.get("grant_type") === "refresh_token") {
+    stats.refreshes = (stats.refreshes ?? 0) + 1;
+    const m = /^r:([0-9a-f-]{36})$/i.exec(String(json.refresh_token ?? ""));
+    const u = m ? await getUser(m[1]) : null;
+    if (!u) return authErr(res, 400, "Invalid Refresh Token: Refresh Token Not Found", "refresh_token_not_found");
+    const exp = Math.floor(Date.now() / 1000) + 3600;
+    const token = signJwt({ sub: u.id, role: "authenticated", aud: "authenticated", email: u.email, exp, iat: Math.floor(Date.now() / 1000), jti: crypto.randomUUID() });
+    return send(res, 200, { access_token: token, token_type: "bearer", expires_in: 3600, expires_at: exp, refresh_token: `r:${u.id}`, user: userJson(u) });
+  }
   if (path === "/token" && req.method === "POST") {
     const { rows } = await pool.query("select * from auth.users where lower(email)=lower($1)", [json.email]);
     const u = rows[0];

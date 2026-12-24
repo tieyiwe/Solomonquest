@@ -315,6 +315,8 @@
     "noQuestions": "No hay preguntas disponibles.",
     "alreadySubmitted": "Este intento ya fue entregado.",
     "locked": "Este cuestionario aún no está abierto para ti. Completa primero los elementos anteriores del curso.",
+    "timeUpSending": "Se acabó el tiempo. Tus respuestas se están entregando: mantén esta página abierta hasta que se confirme.",
+    "submittedLate": "Tus respuestas llegaron después del tiempo límite, así que solo contaron las respuestas guardadas a tiempo.",
     "manualGradingNote": "Algunas respuestas las corrige tu profesor, así que tu nota final puede cambiar.",
     "lastScore": "Tu puntuación más reciente: {{score}} / {{max}}",
     "resume": "Reanudar cuestionario",
