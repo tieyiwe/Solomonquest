@@ -49,7 +49,7 @@ import { PaymentInstructionsCard } from "@/components/accounting/PaymentInstruct
 import { ZelleSetupCard } from "@/components/payments/zelle/ZelleSetupCard";
 import { ZelleQueue, useZellePending } from "@/components/payments/zelle/ZelleQueue";
 import { DisputesTab, useDisputes } from "@/components/accounting/DisputesTab";
-import { methodLabel } from "@/components/accounting/shared";
+import { methodLabel, todayLocal } from "@/components/accounting/shared";
 import { CardPaymentsCard } from "@/components/accounting/PaymentOptions";
 import { useAuth } from "@/contexts/AuthContext";
 import { getLocale, t } from "@/i18n";
@@ -185,7 +185,7 @@ export default function AdminAccounting() {
   const [expensesLoading, setExpensesLoading] = useState(true);
   const [expenseDialogOpen, setExpenseDialogOpen] = useState(false);
   const [editingExpense, setEditingExpense] = useState<Expense | null>(null);
-  const [expenseForm, setExpenseForm] = useState({ category: "other", description: "", amount: "", currency: "usd", date: new Date().toISOString().slice(0, 10) });
+  const [expenseForm, setExpenseForm] = useState({ category: "other", description: "", amount: "", currency: "usd", date: todayLocal() });
   const [savingExpense, setSavingExpense] = useState(false);
 
   const fetchSummary = useCallback(async () => {
@@ -217,7 +217,7 @@ export default function AdminAccounting() {
   function openNewExpense() {
     setEditingExpense(null);
     // The school's main currency (the P&L's first) unless the admin picks another.
-    setExpenseForm({ category: "other", description: "", amount: "", currency: (summary?.currency || "usd").toLowerCase(), date: new Date().toISOString().slice(0, 10) });
+    setExpenseForm({ category: "other", description: "", amount: "", currency: (summary?.currency || "usd").toLowerCase(), date: todayLocal() });
     setExpenseDialogOpen(true);
   }
 

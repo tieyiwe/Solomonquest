@@ -822,6 +822,36 @@ await check("shared computer: a video that must be watched to the end starts fro
   } finally { await c.close(); }
 });
 
+await check("reminders can be set from now on in the device's own time (west of Greenwich the next hours were refused)", async () => {
+  const c = await newContext("Desktop", { tz: "America/Los_Angeles" });
+  try {
+    await signInScript(c, "tA");
+    const page = await newPage(c);
+    await page.goto(BASE + "/dashboard/teacher/reminders", { waitUntil: "load" });
+    await settle(page, 1000);
+    const [min, now] = await page.evaluate(() => [document.querySelector("#teacherreminders-send-at").min, new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16)]);
+    const off = (Date.parse(min + "Z") - Date.parse(now + "Z")) / 60000;
+    expect(off >= 0 && off <= 3, `it is ${now} here, and the earliest time offered is ${min}`);
+  } finally { await c.close(); }
+});
+
+await check("accounting: a new expense is dated today where the admin is, not in Greenwich", async () => {
+  // Wherever it is another day than in Greenwich right now.
+  const tz = new Date().getUTCHours() < 10 ? "Pacific/Honolulu" : "Pacific/Kiritimati";
+  const c = await newContext("Desktop", { tz });
+  try {
+    await signInScript(c, "adminA");
+    const page = await newPage(c);
+    await page.goto(BASE + "/dashboard/admin/accounting?tab=expenses", { waitUntil: "load" });
+    await settle(page, 1200);
+    await page.getByRole("tab", { name: /expenses/i }).click();
+    await page.getByRole("button", { name: /^add expense$/i }).first().click();
+    const date = await page.locator("#adminaccounting-date").inputValue();
+    const today = new Intl.DateTimeFormat("en-CA", { timeZone: tz }).format(new Date());
+    expect(date === today, `it is ${today} there, and the expense is dated ${date}`);
+  } finally { await c.close(); }
+});
+
 // ── One person, several schools: the device and a closed school ─────────────
 await check("shared computer: the saved logins of a person's other accounts leave when their session ends without Sign Out (expired, or ended on another device)", async () => {
   const c = await newContext("Desktop");
