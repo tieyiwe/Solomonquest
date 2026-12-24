@@ -539,6 +539,10 @@ router.post("/tuition-payments", requireAuth, async (req: AuthenticatedRequest, 
     const billedFee = plan.program_id && "registration_included" in plan ? ((await supabaseTuitionRepo.findIncludedRegistration?.(req.userId as string, plan.program_id as string)) ?? 0) : 0;
     const amountCents = (plan.amount_cents as number) - billedFee;
     if (billedFee > 0 && amountCents <= 0) return { status: 400, body: { error: "Your registration fee already covers this price.", code: "nothing_to_pay" } };
+    // The 0.50 rule again, on what is really split.
+    if (method === "installments" && Math.floor(amountCents / Math.max(2, installmentCount as number)) < MIN_INSTALLMENT_CENTS) {
+      return { status: 400, body: tooSmallError(amountCents, installmentCount as number) };
+    }
 
     const { data: payment, error: paymentError } = await supabaseAdmin
       .from("tuition_payments")

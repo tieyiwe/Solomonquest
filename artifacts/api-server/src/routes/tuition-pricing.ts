@@ -3,7 +3,7 @@ import { supabaseAdmin } from "../lib/supabase";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { requireSchoolFeature } from "../lib/featureFlags";
 import { isSupportedCurrency } from "../lib/admissions";
-import { includedFeeProblem, loadRegistrationFees, resolveRegistrationFee, saveRegistrationFee, type RegistrationFeeRow } from "../lib/enrollmentCharges";
+import { fixedSplit, includedFeeProblem, loadRegistrationFees, resolveRegistrationFee, saveRegistrationFee, type RegistrationFeeRow } from "../lib/enrollmentCharges";
 import { loadProgramPlan } from "../lib/admissionApproval";
 import { hasChargeKind } from "../lib/tuitionLedger";
 import { logger } from "../lib/logger";
@@ -216,7 +216,7 @@ router.put("/tuition/registration-fee", requireAuth, requireSchoolFeature("tuiti
   if (programId) {
     const plan = await loadProgramPlan(schoolId, programId);
     const fee = amount === null ? resolveRegistrationFee(fees.filter((f) => f.program_id !== programId), { programId }) : { amountCents: amount, currency };
-    const problem = plan?.registration_included === true ? includedFeeProblem({ amountCents: plan.amount_cents, currency: plan.currency || "usd" }, fee) : null;
+    const problem = plan?.registration_included === true ? includedFeeProblem({ amountCents: plan.amount_cents, currency: plan.currency || "usd", installments: fixedSplit(plan) }, fee) : null;
     if (problem) {
       res.status(400).json(problem);
       return;

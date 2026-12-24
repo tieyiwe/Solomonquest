@@ -1,7 +1,7 @@
 import { supabaseAdmin } from "./supabase";
 import { logger } from "./logger";
 import { isFeatureEnabled } from "./featureFlags";
-import { buildInstallmentRows, ensureCourseTuitionPayment, ensureProgramTuitionPayment, type EnsureTuitionResult } from "./programTuition";
+import { buildInstallmentRows, ensureCourseTuitionPayment, ensureProgramTuitionPayment, isFlexiblePlan, type EnsureTuitionResult, type PlanRow } from "./programTuition";
 import { loadProgramPlan, supabaseTuitionRepo } from "./admissionApproval";
 import { hasChargeKind } from "./tuitionLedger";
 import { syncStudentStatuses } from "./tuitionLedger";
@@ -69,9 +69,22 @@ export function resolveRegistrationFee(
 /** Smallest amount left as tuition, and smallest fee (a card payment can't be less). */
 export const MIN_FEE_CENTS = 50;
 
-/** Why a registration fee can't be part of a program's price, or null when it can. */
+/**
+ * Installments a fixed plan's bill is split in (1 = not split). `billed`: only
+ * when the split is how enrolment bills it, i.e. paying at once isn't offered.
+ */
+export function fixedSplit(plan: PlanRow, billed = false): number {
+  if (!plan.allow_installments || isFlexiblePlan(plan) || (billed && plan.allow_full_payment)) return 1;
+  return Math.max(2, plan.installment_count || 2);
+}
+
+/**
+ * Why a registration fee can't be part of a program's price, or null when it
+ * can. What is left must still split into installments a card can pay: a 9.00
+ * fee inside a 10.00 price in 5 left installments of 0.20.
+ */
 export function includedFeeProblem(
-  price: { amountCents: number; currency: string; smallestPart?: (cents: number) => number },
+  price: { amountCents: number; currency: string; installments?: number },
   fee: { amountCents: number; currency: string }
 ): { code: string; error: string } | null {
   if (price.amountCents <= 0 || fee.amountCents <= 0) return null;
@@ -80,6 +93,10 @@ export function includedFeeProblem(
   }
   const rest = price.amountCents - fee.amountCents;
   if (rest < MIN_FEE_CENTS) return { code: "registration_over_price", error: "The registration fee must be less than the tuition it is part of, leaving at least 0.50." };
+  const count = price.installments ?? 1;
+  if (Math.floor(rest / count) < MIN_FEE_CENTS) {
+    return { code: "installment_too_small", error: `With this fee inside the price, each of the ${count} installments would be less than 0.50. Use a lower fee or fewer installments.` };
+  }
   return null;
 }
 
@@ -150,7 +167,7 @@ export async function ensureRegistrationCharge(args: {
   const plan = args.programId ? await loadProgramPlan(args.schoolId, args.programId) : null;
   const included = !!plan && plan.registration_included === true && plan.amount_cents > 0;
   if (included) {
-    if (includedFeeProblem({ amountCents: plan.amount_cents, currency: plan.currency || "usd" }, fee)) return { outcome: "free" };
+    if (includedFeeProblem({ amountCents: plan.amount_cents, currency: plan.currency || "usd", installments: fixedSplit(plan, true) }, fee)) return { outcome: "free" };
     if (await supabaseTuitionRepo.findPayment(args.studentId, plan.id, { programId: args.programId })) return { outcome: "free" };
   }
 

@@ -4,7 +4,7 @@ import { logger } from "./logger";
 import { getStripe, isStripeConfigured } from "./stripe";
 import { closeOpenCheckout, inTurn } from "./checkoutGuard";
 import { isFeatureEnabled } from "./featureFlags";
-import { includedFeeProblem, loadRegistrationFees, MIN_FEE_CENTS, resolveRegistrationFee, type RegistrationFeeRow } from "./enrollmentCharges";
+import { fixedSplit, includedFeeProblem, loadRegistrationFees, MIN_FEE_CENTS, resolveRegistrationFee, type RegistrationFeeRow } from "./enrollmentCharges";
 import { getSchoolPaymentInfo, hasChargeKind, recordLedgerEntry } from "./tuitionLedger";
 import { loadProgramPlan } from "./admissionApproval";
 import type { PlanRow } from "./programTuition";
@@ -172,7 +172,7 @@ export function quotePayment(input: {
   const fee = resolveRegistrationFee(fees ?? [], { programId });
   let registrationCents = (payer === "applicant" || rules.sponsorRegistration) && !input.registered ? fee.amountCents : 0;
   // Part of a price it no longer fits in: it isn't billed on its own (ensureRegistrationCharge).
-  if (registrationCents && plan?.registration_included && plan.amount_cents > 0 && includedFeeProblem({ amountCents: plan.amount_cents, currency: plan.currency || "usd" }, fee)) registrationCents = 0;
+  if (registrationCents && plan?.registration_included && plan.amount_cents > 0 && includedFeeProblem({ amountCents: plan.amount_cents, currency: plan.currency || "usd", installments: fixedSplit(plan, true) }, fee)) registrationCents = 0;
 
   let tuitionCents = 0;
   let currency = fee.currency;
