@@ -776,6 +776,52 @@ await check("shared computer: when a session ends without Sign Out (expired, or 
   } finally { await c.close(); }
 });
 
+await check("shared computer: a video that must be watched to the end starts from the beginning for the next student, and how far each got leaves with them", async () => {
+  // 40 seconds of silence (a WAV plays in <video>).
+  const rate = 8000, len = rate * 40, wav = Buffer.alloc(44 + len, 128);
+  wav.write("RIFF", 0); wav.writeUInt32LE(36 + len, 4); wav.write("WAVEfmt ", 8); wav.writeUInt32LE(16, 16); wav.writeUInt16LE(1, 20); wav.writeUInt16LE(1, 22);
+  wav.writeUInt32LE(rate, 24); wav.writeUInt32LE(rate, 28); wav.writeUInt16LE(1, 32); wav.writeUInt16LE(8, 34); wav.write("data", 36); wav.writeUInt32LE(len, 40);
+  sql(`insert into assignments (course_id, title, is_published, points_possible, assignment_type, video_url, require_full_watch, video_duration_seconds) values ('${u("cA")}', 'QX_video', true, 10, 'video', 'https://videos.test/lesson.mp4', true, 40)`);
+  const c = await newContext("Desktop");
+  try {
+    await c.addInitScript((ids) => { for (const id of ids) localStorage.setItem("sq_lang_chosen_" + id, "1"); }, [u("s1"), u("s2")]);
+    const page = await newPage(c);
+    await page.route("https://videos.test/**", (r) => {
+      const m = /bytes=(\d+)-(\d*)/.exec(r.request().headers().range ?? "");
+      const from = m ? Number(m[1]) : 0, to = m && m[2] ? Number(m[2]) : wav.length - 1;
+      return r.fulfill({ status: m ? 206 : 200, headers: { "content-type": "audio/wav", "accept-ranges": "bytes", "access-control-allow-origin": "*", ...(m ? { "content-range": `bytes ${from}-${to}/${wav.length}` } : {}) }, body: wav.subarray(from, to + 1) });
+    });
+    const open = async (who) => {
+      const s = await sessionFor(who);
+      await page.goto(BASE + "/auth/login", { waitUntil: "load" });
+      await page.evaluate(([key, s]) => localStorage.setItem(key, JSON.stringify(s)), [SB_KEY, s]);
+      await page.goto(BASE + "/dashboard/student/assignments", { waitUntil: "load" });
+      await settle(page, 1000);
+      await page.locator("div").filter({ hasText: "QX_video" }).filter({ has: page.getByRole("button", { name: /submit/i }) }).last().getByRole("button", { name: /submit/i }).first().click();
+      await page.locator("video").first().waitFor({ state: "attached", timeout: 10000 });
+      await page.waitForFunction(() => document.querySelector("video").readyState >= 1, null, { timeout: 15000 });
+      await page.waitForTimeout(800);
+      return page.evaluate(() => document.querySelector("video").currentTime);
+    };
+    expect((await open("s1")) < 1, "Sam starts at the beginning");
+    await page.evaluate(async () => { const v = document.querySelector("video"); v.muted = true; v.playbackRate = 8; await v.play(); });
+    await page.waitForFunction(() => document.querySelector("video").currentTime > 20, null, { timeout: 20000 });
+    await page.evaluate(() => document.querySelector("video").pause());
+    await page.waitForTimeout(500);
+    const kept = () => page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith("sq_video_pos:")));
+    expect((await kept()).length === 1, `Sam's place is kept on this device: ${JSON.stringify(await kept())}`);
+    const at = await open("s2");
+    expect(at < 1, `Sue's video starts at ${at.toFixed(0)} s, where Sam stopped: she can skip what she never watched`);
+    expect((await open("s1")) > 15, "Sam himself goes on where he stopped");
+    await page.keyboard.press("Escape");
+    await page.getByRole("button", { name: /^sign out$/i }).last().click();
+    await page.waitForFunction(() => location.pathname.startsWith("/auth/login"), null, { timeout: 15000 });
+    await page.waitForTimeout(400);
+    expect((await kept()).length === 0, `after Sign Out: ${JSON.stringify(await kept())}`);
+    c.__problems.length = 0;
+  } finally { await c.close(); }
+});
+
 // ── One person, several schools: the device and a closed school ─────────────
 await check("shared computer: the saved logins of a person's other accounts leave when their session ends without Sign Out (expired, or ended on another device)", async () => {
   const c = await newContext("Desktop");
