@@ -2497,9 +2497,11 @@ export async function journeys(env) {
       const where = "/profile"; await b.page.goto(BASE + where, { waitUntil: "load" }); await b.page.getByTestId("helper-bar").waitFor(); await settle(b.page, 1200);
       expect(!(await b.page.getByRole("dialog").count()), "a question for the other person opened in the helper's tab");
       const typed = b.page.locator("main textarea:visible").first(); await typed.fill("Typed by the helper");
-      const frame = a.page.frameLocator('[data-testid="live-screen"] iframe');
       await wait(a.page, () => { const d = document.querySelector('[data-testid="live-screen"] iframe')?.contentDocument; return [...(d?.querySelectorAll("textarea") ?? [])].some((t) => t.value === "Typed by the helper"); }, "what the helper typed isn't on the picture");
-      expect((await frame.locator("script").evaluateAll((l) => l.filter((x) => x.textContent.trim()).length)) === 0, "a script is in the picture");
+      // Read through the page, never frameLocator(): that puts Playwright's own script in the sandboxed frame, and at the next
+      // whole picture Chromium logs "Blocked script execution" for it (12 of 12 replays with one such call, 0 of 12 without).
+      const inside = await a.page.evaluate(() => { const l = [...document.querySelector('[data-testid="live-screen"] iframe').contentDocument.querySelectorAll("*")]; return { all: l.length, bad: l.filter((x) => /^(script|object|embed)$/i.test(x.localName) || [...x.attributes].some((y) => /^on/i.test(y.name) || /^\s*javascript:/i.test(y.value))).map((x) => x.outerHTML.slice(0, 120)) }; });
+      expect(inside.all > 20 && !inside.bad.length, `something that runs is in the picture (${inside.all} elements): ${inside.bad.join(" | ")}`);
       expect(/allow-same-origin/.test(await a.page.locator('[data-testid="live-screen"] iframe').getAttribute("sandbox")) && !/allow-scripts/.test(await a.page.locator('[data-testid="live-screen"] iframe').getAttribute("sandbox")), "the picture isn't sandboxed");
       if (!isPhone(dev2)) {
         await b.page.mouse.move(200, 200); for (let i = 1; i <= 6; i++) { await b.page.mouse.move(200 + i * 36, 200 + i * 20); await b.page.waitForTimeout(120); } await b.page.mouse.move(420, 330); await b.page.mouse.move(421, 330); await b.page.waitForTimeout(150); await b.page.mouse.move(420, 330);
