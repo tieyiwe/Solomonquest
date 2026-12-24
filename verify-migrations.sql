@@ -196,6 +196,9 @@ select * from (values
     and to_regprocedure('public.sq_storage_can_manage_course(text)') is not null
     and coalesce((select prosecdef and proconfig::text like '%search_path=public, pg_temp%' from pg_proc where oid = to_regprocedure('public.sq_storage_can_manage_school(text)')), false)
     and coalesce((select prosecdef and proconfig::text like '%search_path=public, pg_temp%' from pg_proc where oid = to_regprocedure('public.sq_storage_can_manage_course(text)')), false)
+    -- 2026-12-24: and someone their school has suspended (school_member_suspensions)
+    and coalesce((select prosrc like '%school_member_suspensions%' from pg_proc where oid = to_regprocedure('public.sq_storage_can_manage_school(text)')), false)
+    and coalesce((select prosrc like '%school_member_suspensions%' from pg_proc where oid = to_regprocedure('public.sq_storage_can_manage_course(text)')), false)
     and coalesce(not has_function_privilege('anon', to_regprocedure('public.sq_storage_can_manage_school(text)'), 'execute'), false)
     and coalesce(not has_function_privilege('anon', to_regprocedure('public.sq_storage_can_manage_course(text)'), 'execute'), false)
     and (select count(*) from pg_policies where schemaname='storage' and tablename='objects'
