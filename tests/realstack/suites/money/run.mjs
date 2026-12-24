@@ -580,7 +580,7 @@ await check("ledger = statement = receipts = balances = charges list = exports =
   const info = ok(await call("GET", "/zelle/pay-info", "s1"), "pay-info");
   const rep = ok(await call("POST", "/zelle/reports", "s1", { purpose: "tuition", memoCode: info.memoCode, memoToken: info.memoToken, option: "custom", amountCents: 15000 }), "report", 201);
   ok(await call("POST", `/accounting/zelle/reports/${rep.report.id}/confirm`, "adminA", {}), "zelle 150");
-  ok(await call("POST", `/accounting/students/s1/ledger`, "adminA", { kind: "refund", amountCents: 4000, method: "cash" }), "refund 40", 201);
+  ok(await call("POST", `/accounting/students/s1/ledger`, "adminA", { kind: "refund", amountCents: 4000, method: "cash", outsideStripe: true }), "refund 40", 201);
   // What's left (900 - 200 - 300 - 150 + 40 - 30 = 260) plus 100 as credit.
   const last = ok(await record(36000, { allowCredit: true }), "pay the rest + 100 credit", 201);
 
