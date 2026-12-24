@@ -212,4 +212,16 @@ await check("a finished program still open: the school's admins are told once pe
   expect(notes("adminA", "program_finished") + notes("adminA", "program_next_dates") === 0, "still reminded after new dates");
 });
 
+await check("an admin's reminder goes to teaching staff only: not to a student or parent, and not with a made-up role", async () => {
+  const at = new Date(Date.now() + 3600_000).toISOString();
+  for (const who of ["stuReq", "sponsor"]) {
+    const r = await call("POST", "/reminders", "adminA", { target_user_id: u(who), target_role: "teacher", message: "Staff meeting", send_at: at });
+    expect(r.status === 400, `${who}: ` + show(r));
+  }
+  const odd = await call("POST", "/reminders", "adminA", { target_user_id: u("tA"), target_role: "student", message: "Staff meeting", send_at: at });
+  expect(odd.status === 400 && n(`select count(*) from reminders`) === 0, "odd role: " + show(odd));
+  ok(await call("POST", "/reminders", "adminA", { target_user_id: u("tA"), message: "Staff meeting", send_at: at }), "to a teacher", 201);
+  ok(await call("POST", "/reminders", "adminA", { target_role: "teacher", message: "Staff meeting", send_at: at }), "to all teachers", 201);
+});
+
 process.exit(ctx.finish() ? 1 : 0);

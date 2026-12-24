@@ -35,6 +35,7 @@ router.post("/reminders", requireAuth, async (req: AuthenticatedRequest, res): P
   // attach another school's course id to it — the row is stored with their
   // own school_id, so nothing downstream would catch the mismatch. Mirrors
   // the checks the agent's create_reminder tool already performs.
+  let targetRoleHere: SchoolRole | null = null;
   if (target_user_id) {
     // A member of this school (who may be working in another of their schools right now).
     let roleHere: SchoolRole | null;
@@ -48,6 +49,7 @@ router.post("/reminders", requireAuth, async (req: AuthenticatedRequest, res): P
       res.status(404).json({ error: "Target user not found in your school" });
       return;
     }
+    targetRoleHere = roleHere;
   }
 
   if (course_id) {
@@ -70,6 +72,17 @@ router.post("/reminders", requireAuth, async (req: AuthenticatedRequest, res): P
   if (role === "admin" || role === "super_admin") {
     if (!target_user_id && target_role !== "teacher") {
       res.status(400).json({ error: "Admin reminders require target_user_id or target_role='teacher'" });
+      return;
+    }
+    // An admin's reminder is for the school's teaching staff (the only people
+    // the page offers). Any member's id used to be accepted, with any role
+    // name beside it: a student or parent got a notice written for a teacher.
+    if (target_user_id && (targetRoleHere === "student" || targetRoleHere === "parent")) {
+      res.status(400).json({ code: "not_staff", error: "Admin reminders go to teachers and staff" });
+      return;
+    }
+    if (target_role != null && target_role !== "teacher") {
+      res.status(400).json({ error: "target_role must be 'teacher'" });
       return;
     }
 
