@@ -332,6 +332,9 @@ await check("a card payment (or a refund Stripe made) can't be voided in the led
   ok(await call("POST", `/accounting/ledger/${manual.entry.id}/void`, "adminA", { reason: "typed wrong" }), "void a manual entry");
   // Money given back another way is still recorded, after the question (and without it once nothing is left at Stripe).
   const cash = ok(await call("POST", `/accounting/students/${student}/ledger`, "adminA", { kind: "payment", amountCents: 10000, currency: "usd", method: "cash", allowCredit: true }), "cash payment", 201);
+  // Only a currency the school can bill in: any other text used to open a P&L of its own.
+  const odd = await call("POST", `/accounting/students/${student}/ledger`, "adminA", { kind: "payment", amountCents: 5000, currency: "xof", method: "cash", allowCredit: true });
+  expect(odd.status === 400 && (await summary()).currencies.every((c) => c.currency === "usd"), "a payment in a currency the school can't bill in: " + show(odd).slice(0, 200));
   const last = await byHand({ method: "cash" });
   expect(last.status === 201, "a cash refund when nothing is at Stripe any more: " + show(last).slice(0, 300));
 }));
@@ -406,6 +409,22 @@ await check("Stripe switches a school's card payments off, or the school disconn
   expect(st.status === 200 && st.json.chargesEnabled === false && on() === "false/restricted", "the settings page: " + show(st));
   // Another school's admin can't see or flip it; an event from another account changes only that account's school.
   expect((await call("GET", "/schools/sA/stripe/status", "adminB")).status === 403, "another school's admin");
+}));
+
+await check("across a year end: a deposit paid on 31 December and approved in January stays in December's books; each year's P&L adds up to what Stripe holds", () => withStripe(async () => {
+  ok(await setRules({ applicantWhen: "application", registrationRefundable: true }), "rules");
+  const a = await applies({ programId: "prog1" }); ok(await pay(a, "checkout"), "checkout"); const sess = pays(lastSession()); await event("checkout.session.completed", sess);
+  const y = new Date().getUTCFullYear(); const last = `${y - 1}-12-31`;
+  sql(`update admission_payments set paid_at='${last}T23:30:00Z' where application_id='${a.id}'`);
+  const year = async (from, to) => { const r = ok(await call("GET", `/accounting/summary?from=${from}&to=${to}`, "adminA"), "P&L"); return r.currencies.find((c) => c.currency === "usd")?.revenueCents ?? 0; };
+  expect((await year(`${y - 1}-01-01`, last)) === 20000 && (await year(`${y}-01-01`, today)) === 0, "held: last year's");
+  ok(await status(a.id, "approved"), "approve"); await settle(300);
+  expect((await year(`${y - 1}-01-01`, last)) === 20000 && (await year(`${y}-01-01`, today)) === 0, `approved in the new year: last year ${await year(`${y - 1}-01-01`, last)}, this year ${await year(`${y}-01-01`, today)}`);
+  expect((await year(last, last)) === 20000 && (await year(`${y}-01-01`, `${y}-01-01`)) === 0, "the last day of the year is in it, the first day of the next isn't");
+  // A refund this year of last year's payment is this year's: last year's closed figure doesn't move.
+  await dashboardRefund(sess.payment_intent, 5000); await settle(200);
+  const both = (await year(`${y - 1}-01-01`, last)) + (await year(`${y}-01-01`, today));
+  expect(both === stripeHolds() && (await year(`${y - 1}-01-01`, last)) === 20000, `the two years add up to ${both}, Stripe holds ${stripeHolds()}; last year ${await year(`${y - 1}-01-01`, last)}`);
 }));
 
 // The app runs as several instances; the turn-taking locks are per instance. Instance 2 is a second copy in this process.

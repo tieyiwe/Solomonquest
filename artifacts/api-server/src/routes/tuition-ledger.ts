@@ -1,3 +1,4 @@
+import { isSupportedCurrency } from "../lib/admissions";
 import { Router, type IRouter, type Response } from "express";
 import { supabaseAdmin } from "../lib/supabase";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
@@ -318,6 +319,12 @@ router.post(
       }
       const planCurrency = paymentId ? ledger.items.find((i) => i.paymentId === paymentId)?.currency : undefined;
       const currency = normCurrency((body.currency as string) || planCurrency || ledger.statement.primaryCurrency);
+      // Only the currencies the school can bill in (all two-decimal): an entry
+      // in any other text made a P&L of its own that nothing could ever settle.
+      if (!isSupportedCurrency(currency) && currency !== planCurrency && !ledger.statement.totals.some((t) => t.currency === currency)) {
+        res.status(400).json({ code: "unsupported_currency", error: "Unsupported currency" });
+        return;
+      }
       if (planCurrency && currency !== planCurrency) {
         res.status(400).json({ error: `That plan is billed in ${planCurrency.toUpperCase()}.` });
         return;
