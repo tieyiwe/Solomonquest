@@ -107,4 +107,17 @@ await check("a deletion request is not approved when the school's archive can't 
   expect(r.status === 500 && reqState(id) === "pending:0", `answered ${r.status}, stored ${reqState(id)}: approved with no way back`);
   expect((await call("POST", `/super-admin/deletion-requests/${id}/approve`, "super", {})).status === 200 && reqState(id) === "approved:1", `again: ${reqState(id)}`);
 });
+await check("platform usage: each school's money per currency, refunds taken off, voided entries left out, as in its own books", async () => {
+  const day = new Date().toISOString().slice(0, 10);
+  const K = ctx.A.toU.get("sKeep"), st = ctx.A.toU.get("stuK");
+  const entry = (kind, cents, cur, voided = "null") => sql(`insert into tuition_ledger_entries (school_id, student_id, amount_cents, currency, kind, method, paid_on, voided_at, void_reason) values ('${K}', '${st}', ${cents}, '${cur}', '${kind}', 'cash', '${day}', ${voided}, 'typo')`);
+  entry("payment", 50000, "usd"); entry("refund", 20000, "usd"); entry("payment", 9000, "usd", "now()"); entry("payment", 700000, "ghs"); entry("discount", 5000, "usd");
+  sql(`insert into expenses (school_id, description, amount_cents, currency, expense_date) values ('${K}', 'Paper', 10000, 'usd', '${day}'), ('${K}', 'Rent', 300000, 'ghs', '${day}')`);
+  const r = await call("GET", "/super-admin/usage?days=30", "super");
+  expect(r.status === 200, `usage ${r.status}`);
+  const row = r.json.schools.find((s) => s.schoolName === "Keep School");
+  const by = Object.fromEntries((row?.money ?? []).map((m) => [m.currency, [m.tuitionRevenueCents, m.expensesCents, m.netCents].join()]));
+  expect(by.usd === "30000,10000,20000" && by.ghs === "700000,300000,400000", `usage: ${JSON.stringify(row)}`);
+});
+
 process.exit(ctx.finish() ? 1 : 0);

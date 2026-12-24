@@ -13,6 +13,7 @@ import { becameOwner, OWNS_SCHOOL, refuseOwnerDemotion } from "../lib/ownerRole"
 import { closeOpenInvitations, isMembershipRole, memberIdsWithRole, schoolHeadcount, setMemberRole, unassignFromSchoolCourses, upsertMembership } from "../lib/memberships";
 import { invalidateCachedProfile, invalidateCachedProfilesForSchool } from "../lib/profileCache";
 import { invalidateFeatureCache } from "../lib/featureFlags";
+import { isMissingRelation } from "../lib/tuitionLedger";
 import { estimateCostCents } from "../lib/usageTracking";
 import { requirePlatformPermission, requireSuperAdmin, invalidateSupervisorPermissions } from "../lib/platformPermissions";
 import { memberNumbersIn } from "../lib/memberNumbers";
@@ -2046,34 +2047,39 @@ router.get(
         return;
       }
 
-      const [{ data: events, error }, { data: schools }, { data: tuitionPayments }, { data: expenseRows }] = await Promise.all([
+      const [{ data: events, error }, { data: schools }, ledgerRes, expenseRes] = await Promise.all([
         supabaseAdmin
           .from("usage_events")
           .select("school_id, event_type, ai_model, input_tokens, output_tokens")
           .gte("created_at", since),
         supabaseAdmin.from("schools").select("id, name"),
-        // Revenue = installments actually paid in the window, by paid_at —
-        // the same definition the school-facing accounting P&L uses.
-        // Previously this summed whole tuition_payments with status='paid'
-        // by created_at, so a plan on installments contributed nothing until
-        // its final installment cleared, and then its entire amount landed in
-        // whichever window its *creation* fell into — a different revenue
-        // number than the school's own accounting page for the same period.
+        // Tuition received as each school's own P&L counts it: the ledger's
+        // payments less its refunds, by the day the money came (routes/accounting.ts).
         supabaseAdmin
-          .from("tuition_installments")
-          .select("amount_cents, tuition_payments!inner(school_id)")
-          .eq("status", "paid")
-          .gte("paid_at", since),
+          .from("tuition_ledger_entries")
+          .select("school_id, amount_cents, currency, kind")
+          .in("kind", ["payment", "refund"])
+          .is("voided_at", null)
+          .gte("paid_on", since.slice(0, 10)),
         supabaseAdmin
           .from("expenses")
-          .select("school_id, amount_cents")
+          .select("school_id, amount_cents, currency")
           .gte("expense_date", since.slice(0, 10)),
       ]);
 
-      if (error) {
-        res.status(500).json({ error: error.message });
+      // tuition-ledger.sql not run: the installments paid in the window.
+      const paidRes = ledgerRes.error && isMissingRelation(ledgerRes.error)
+        ? await supabaseAdmin.from("tuition_installments").select("amount_cents, tuition_payments!inner(school_id, currency)").eq("status", "paid").gte("paid_at", since)
+        : null;
+      const failed = error ?? (paidRes ? paidRes.error : ledgerRes.error) ?? expenseRes.error;
+      if (failed) {
+        res.status(500).json({ error: failed.message });
         return;
       }
+      type MoneyRow = { school_id?: string; amount_cents?: number | null; currency?: string | null; kind?: string };
+      const received: MoneyRow[] = paidRes
+        ? (paidRes.data ?? []).map((p) => ({ ...(p.tuition_payments as unknown as MoneyRow), amount_cents: p.amount_cents as number }))
+        : ((ledgerRes.data ?? []) as MoneyRow[]);
 
       const schoolNameById = new Map((schools ?? []).map((s) => [s.id as string, s.name as string]));
 
@@ -2087,8 +2093,8 @@ router.get(
           chatMessages: number;
           forumPosts: number;
           videoCalls: number;
-          tuitionRevenueCents: number;
-          expensesCents: number;
+          /** Per currency: amounts in different currencies are never added up. */
+          money: Map<string, { tuitionRevenueCents: number; expensesCents: number }>;
         }
       >();
 
@@ -2100,8 +2106,7 @@ router.get(
         chatMessages: 0,
         forumPosts: 0,
         videoCalls: 0,
-        tuitionRevenueCents: 0,
-        expensesCents: 0,
+        money: new Map<string, { tuitionRevenueCents: number; expensesCents: number }>(),
       });
 
       for (const e of events ?? []) {
@@ -2126,28 +2131,24 @@ router.get(
         bySchool.set(schoolId, row);
       }
 
-      for (const p of tuitionPayments ?? []) {
-        const parent = (p as Record<string, any>).tuition_payments as { school_id?: string } | null;
-        const schoolId = parent?.school_id;
-        if (!schoolId) continue;
-        const row = bySchool.get(schoolId) ?? emptyRow();
-        row.tuitionRevenueCents += (p.amount_cents as number) ?? 0;
-        bySchool.set(schoolId, row);
-      }
-
-      for (const e of expenseRows ?? []) {
-        const schoolId = e.school_id as string;
-        const row = bySchool.get(schoolId) ?? emptyRow();
-        row.expensesCents += (e.amount_cents as number) ?? 0;
-        bySchool.set(schoolId, row);
-      }
+      const addMoney = (r: MoneyRow, key: "tuitionRevenueCents" | "expensesCents", cents: number) => {
+        if (!r.school_id) return;
+        const row = bySchool.get(r.school_id) ?? emptyRow();
+        const currency = String(r.currency || "usd").toLowerCase();
+        const m = row.money.get(currency) ?? { tuitionRevenueCents: 0, expensesCents: 0 };
+        m[key] += cents;
+        row.money.set(currency, m);
+        bySchool.set(r.school_id, row);
+      };
+      for (const r of received) addMoney(r, "tuitionRevenueCents", r.kind === "refund" ? -Math.abs(r.amount_cents ?? 0) : r.amount_cents ?? 0);
+      for (const e of (expenseRes.data ?? []) as MoneyRow[]) addMoney(e, "expensesCents", e.amount_cents ?? 0);
 
       const result = Array.from(bySchool.entries())
         .map(([schoolId, stats]) => ({
           schoolId,
           schoolName: schoolNameById.get(schoolId) ?? "Unknown school",
           ...stats,
-          netCents: stats.tuitionRevenueCents - stats.expensesCents,
+          money: Array.from(stats.money, ([currency, m]) => ({ currency, ...m, netCents: m.tuitionRevenueCents - m.expensesCents })).sort((a, b) => a.currency.localeCompare(b.currency)),
         }))
         .sort((a, b) => b.estimatedCostCents - a.estimatedCostCents);
 
