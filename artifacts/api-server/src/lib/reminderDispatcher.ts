@@ -14,27 +14,33 @@ import { msg } from "../i18n";
  * sends an in-app notification (plus email, per the user's preferences).
  */
 const BATCH = 100;
+const RETRY_FOR_MS = 24 * 60 * 60 * 1000;
 
 async function recipientsFor(r: Record<string, unknown>): Promise<string[]> {
   if (r.target_user_id) return [r.target_user_id as string];
 
   if (r.type === "teacher_to_student" && r.course_id) {
-    const { data } = await supabaseAdmin
+    const { data, error } = await supabaseAdmin
       .from("course_enrollments")
       .select("student_id")
       .eq("course_id", r.course_id as string)
-      .eq("status", "active");
+      .eq("status", "active")
+      .order("student_id")
+      .limit(5000);
+    // A roster that couldn't be read is not an empty class.
+    if (error) throw new Error(error.message);
     return (data ?? []).map((e) => e.student_id as string);
   }
 
   if (r.target_role === "teacher" && r.school_id) {
     // A course-scoped admin reminder goes to that course's teacher only.
     if (r.course_id) {
-      const { data: course } = await supabaseAdmin
+      const { data: course, error } = await supabaseAdmin
         .from("courses")
         .select("teacher_id")
         .eq("id", r.course_id as string)
         .maybeSingle();
+      if (error) throw new Error(error.message);
       return course?.teacher_id ? [course.teacher_id as string] : [];
     }
     // Every teacher of the school, including those working in another of
@@ -97,7 +103,14 @@ export async function dispatchDueReminders(): Promise<number> {
       });
       delivered++;
     } catch (err) {
-      logger.error({ err, reminderId: r.id }, "[reminders] delivery failed");
+      logger.error({ err: (err as Error)?.message ?? String(err), reminderId: r.id }, "[reminders] delivery failed");
+      // It was claimed before it was sent (so two servers never send it
+      // twice), and a failed send was then lost for good without a word.
+      // Give it back for the next run, for a day at most: after that it is
+      // old news, and a reminder that can never be sent must not loop.
+      if (Date.now() - Date.parse(String(r.send_at)) < RETRY_FOR_MS) {
+        await supabaseAdmin.from("reminders").update({ sent: false }).eq("id", r.id).eq("sent", true);
+      }
     }
   }
   return delivered;

@@ -176,4 +176,40 @@ await check("only a student can be put on a course's roster: not a parent, a tea
   ok(await call("POST", "/courses/cP1/enroll", "adminA", { studentId: u("stuReq") }), "a student");
 });
 
+// ── Scheduled jobs ──────────────────────────────────────────────────────────
+const cron = () => call("POST", "/internal/run-scheduled", null, {}, { "X-Cron-Secret": process.env.CRON_SECRET });
+const notes = (who, type) => n(`select count(*) from notifications where user_id='${u(who)}' and type='${type}'`);
+
+await check("a reminder that couldn't be sent is tried again on the next run, and sent once", async () => {
+  sql(`insert into course_enrollments (course_id, student_id, status) values ('${u("cP1")}', '${u("stuReq")}', 'active');
+       insert into reminders (school_id, created_by, target_role, course_id, message, send_at, type, sent) values ('${u("sA")}', '${u("tA")}', 'student', '${u("cP1")}', 'Bring your calculator', now() - interval '2 minutes', 'teacher_to_student', false)`);
+  sql(`revoke select on public.course_enrollments from service_role`);
+  try { ok(await cron(), "run while the roster can't be read"); await ctx.settle(300); } finally { sql(`grant select on public.course_enrollments to service_role`); }
+  expect(notes("stuReq", "reminder") === 0, "seed: sent although the roster was unreadable");
+  expect(one(`select sent from reminders where message='Bring your calculator'`) === "f", "the reminder was dropped: marked sent with nobody told");
+  ok(await cron(), "run again"); await ctx.settle(300); ok(await cron(), "and again"); await ctx.settle(300);
+  expect(notes("stuReq", "reminder") === 1 && one(`select sent from reminders where message='Bring your calculator'`) === "t", "after the retry: " + notes("stuReq", "reminder"));
+});
+
+await check("a finished program still open: the school's admins are told once per step, however often the job runs; never for a deleted program or a closed school", async () => {
+  sql(`update programs set start_date = current_date - 90, end_date = current_date - 3 where id='${u("prog1")}';
+       update programs set start_date = current_date - 90, end_date = current_date - 3 where id='${u("progB")}';
+       update schools set is_active = false where id='${u("sB")}'`);
+  for (let i = 0; i < 3; i++) { ok(await cron(), "run"); await ctx.settle(200); }
+  expect(notes("adminA", "program_finished") === 1, "Alpha's admin told " + notes("adminA", "program_finished") + " times");
+  expect(notes("adminB", "program_finished") === 0, "a suspended school's admin was told");
+  expect(notes("tA", "program_finished") + notes("stuSp", "program_finished") === 0, "someone who isn't an admin was told");
+  // Closed after finishing: the 'next season' reminders start 7 days after closing, not before.
+  ok(await call("PATCH", "/programs/prog1", "adminA", { isActive: false }), "close");
+  ok(await cron(), "run"); await ctx.settle(200);
+  expect(notes("adminA", "program_next_dates") === 0, "asked for next dates on the day it was closed");
+  sql(`update programs set closed_at = now() - interval '8 days' where id='${u("prog1")}'`);
+  for (let i = 0; i < 2; i++) { ok(await cron(), "run"); await ctx.settle(200); }
+  expect(notes("adminA", "program_next_dates") === 1, "next dates: " + notes("adminA", "program_next_dates"));
+  // New dates end it.
+  ok(await call("PATCH", "/programs/prog1", "adminA", { startDate: "2099-01-10", endDate: "2099-06-30", isActive: true }), "new season");
+  sql(`delete from notifications`); ok(await cron(), "run"); await ctx.settle(200);
+  expect(notes("adminA", "program_finished") + notes("adminA", "program_next_dates") === 0, "still reminded after new dates");
+});
+
 process.exit(ctx.finish() ? 1 : 0);
