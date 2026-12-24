@@ -433,7 +433,6 @@
     "installments": "Installments ({{count}})",
     "intro": "Set what students owe: tuition for each program and stand-alone course, and a one-time registration fee. Charges are created automatically when a student is admitted or enrolled. Money received, balances, receipts and Zelle are in Accounting.",
     "loadFailed": "Failed to load tuition data",
-    "nextDue": "Next due",
     "nextDueOn": "Next payment due {{date}}",
     "noMatches": "No charges match this filter.",
     "noPaymentsDesc": "Charges appear here when a student is admitted or enrolled in a priced program or course.",

@@ -433,7 +433,6 @@
     "installments": "Awamu ({{count}})",
     "intro": "Weka kile wanafunzi wanadaiwa: ada ya masomo ya kila programu na kozi inayojitegemea, na ada ya usajili ya mara moja. Madeni huundwa yenyewe mwanafunzi anapokubaliwa au kusajiliwa. Pesa zilizopokelewa, salio, risiti na Zelle viko kwenye Uhasibu.",
     "loadFailed": "Imeshindwa kupakia taarifa za ada ya masomo",
-    "nextDue": "Tarehe ijayo",
     "nextDueOn": "Malipo yajayo {{date}}",
     "noMatches": "Hakuna deni linalolingana na kichujio hiki.",
     "noPaymentsDesc": "Madeni huonekana hapa mwanafunzi anapokubaliwa au kusajiliwa kwenye programu au kozi yenye bei.",

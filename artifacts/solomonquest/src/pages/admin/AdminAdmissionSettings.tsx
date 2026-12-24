@@ -248,7 +248,7 @@ function StepsEditor({ steps, onChange, idPrefix }: { steps: NextStep[]; onChang
         </div>
       ))}
       {steps.length < 10 && (
-        <Button type="button" variant="outline" size="sm" onClick={() => onChange([...steps, { title: "", description: "", url: null }])}>
+        <Button type="button" variant="outline" size="sm" className="max-w-full whitespace-normal" onClick={() => onChange([...steps, { title: "", description: "", url: null }])}>
           <Plus className="h-4 w-4 mr-1" /> {t("admin.admissionSettings.addStep")}
         </Button>
       )}
@@ -282,7 +282,7 @@ function ListEditor({
         </div>
       ))}
       {items.length < 20 && (
-        <Button type="button" variant="outline" size="sm" onClick={() => onChange([...items, ""])}>
+        <Button type="button" variant="outline" size="sm" className="max-w-full whitespace-normal" onClick={() => onChange([...items, ""])}>
           <Plus className="h-4 w-4 mr-1" /> {addLabel}
         </Button>
       )}

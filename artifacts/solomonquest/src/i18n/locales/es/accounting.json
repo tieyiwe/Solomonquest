@@ -433,7 +433,6 @@
     "installments": "Cuotas ({{count}})",
     "intro": "Defina lo que deben los estudiantes: la colegiatura de cada programa y curso independiente, y una cuota de inscripción única. Los cargos se crean automáticamente cuando un estudiante es admitido o inscrito. Los pagos recibidos, saldos, recibos y Zelle están en Contabilidad.",
     "loadFailed": "No se pudieron cargar los datos de colegiatura",
-    "nextDue": "Próximo vencimiento",
     "nextDueOn": "Próximo pago el {{date}}",
     "noMatches": "Ningún cargo coincide con este filtro.",
     "noPaymentsDesc": "Los cargos aparecen aquí cuando un estudiante es admitido o inscrito en un programa o curso con precio.",

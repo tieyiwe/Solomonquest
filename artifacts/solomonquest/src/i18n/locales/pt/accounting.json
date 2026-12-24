@@ -433,7 +433,6 @@
     "installments": "Parcelas ({{count}})",
     "intro": "Defina o que os alunos devem: a mensalidade de cada programa e curso avulso, e uma taxa de matrícula única. As cobranças são criadas automaticamente quando um aluno é admitido ou matriculado. Valores recebidos, saldos, recibos e Zelle ficam em Contabilidade.",
     "loadFailed": "Falha ao carregar os dados de mensalidade",
-    "nextDue": "Próximo vencimento",
     "nextDueOn": "Próximo pagamento em {{date}}",
     "noMatches": "Nenhuma cobrança corresponde a este filtro.",
     "noPaymentsDesc": "As cobranças aparecem aqui quando um aluno é admitido ou matriculado num programa ou curso pago.",

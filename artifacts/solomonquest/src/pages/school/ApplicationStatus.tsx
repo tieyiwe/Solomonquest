@@ -207,13 +207,13 @@ export default function ApplicationStatus() {
       <div className="container mx-auto px-4 py-10 sm:py-14 max-w-2xl space-y-5">
         <div className="pb-3">
           <p className="sq-eyebrow text-ink-soft">{enrolling ? t("schoolSite.enroll.statusEyebrow") : t("schoolSite.status.eyebrow")}</p>
-          <h1 className="sq-h2 mt-3 text-[color:var(--school-heading)]">{app.schoolName ?? t("schoolSite.status.theSchool")}</h1>
+          <h1 className="sq-h2 mt-3 text-[color:var(--school-heading)] break-words">{app.schoolName ?? t("schoolSite.status.theSchool")}</h1>
         </div>
 
         <Card>
           <CardContent className="p-5 flex items-center gap-3">
             <StatusIcon className={`h-6 w-6 shrink-0 ${st.tone}`} />
-            <div>
+            <div className="min-w-0 break-words [overflow-wrap:anywhere]">
               <p className="text-xs uppercase tracking-wide text-muted-foreground">{enrolling ? t("schoolSite.enroll.statusLabel") : t("schoolSite.status.label")}</p>
               <p className={`text-lg font-semibold ${st.tone}`} data-testid="application-status">
                 {statusLabel}

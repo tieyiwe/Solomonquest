@@ -433,7 +433,6 @@
     "installments": "Échéances ({{count}})",
     "intro": "Définissez ce que doivent les élèves : les frais de scolarité de chaque programme et cours indépendant, et des frais d'inscription uniques. Les montants dus sont créés automatiquement à l'admission ou à l'inscription d'un élève. Les sommes reçues, soldes, reçus et Zelle sont dans Comptabilité.",
     "loadFailed": "Impossible de charger les données de scolarité",
-    "nextDue": "Prochaine échéance",
     "nextDueOn": "Prochain paiement le {{date}}",
     "noMatches": "Aucun montant ne correspond à ce filtre.",
     "noPaymentsDesc": "Les montants dus apparaissent ici quand un élève est admis ou inscrit dans un programme ou un cours payant.",

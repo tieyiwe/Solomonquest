@@ -231,7 +231,7 @@ export default function GuestApplicationStatus() {
         <Card>
           <CardContent className="p-5 flex items-center gap-3">
             <StatusIcon className={`h-6 w-6 shrink-0 ${st.tone}`} aria-hidden="true" />
-            <div>
+            <div className="min-w-0 break-words [overflow-wrap:anywhere]">
               <p className="text-xs uppercase tracking-wide text-muted-foreground">{enrolling ? t("schoolSite.enroll.statusLabel") : t("schoolSite.status.label")}</p>
               <p className={`text-lg font-semibold ${st.tone}`} data-testid="application-status">
                 {statusLabel}

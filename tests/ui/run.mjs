@@ -643,7 +643,7 @@ await check("Help Center layers: platform guides for super admins only; a school
   expect(st.length > 0 && !st.some((x) => /^(admin|super|teacher)-/.test(x)), `student lists ${st.filter((x) => /^(admin|super|teacher)-/.test(x))}`);
 });
 
-await check("owner's powers in the browser: the owner has three switches for each other admin; an admin who wasn't allowed sees the web address, payment details and deletion read-only with the reason (390px and 1280px, five languages)", async () => {
+await check("owner's powers in the browser: the owner has four switches for each other admin; an admin who wasn't allowed sees the web address, payment details and deletion read-only with the reason (390px and 1280px, five languages)", async () => {
   sql(`delete from school_owner_power_grants`);
   const grants = () => sql(`select coalesce(string_agg(power, ',' order by power), '-') from school_owner_power_grants where user_id = '${u("adminP2")}'`).trim();
   const fits = async (page, label) => {
@@ -683,7 +683,7 @@ await check("owner's powers in the browser: the owner has three switches for eac
       expect((await page.getByTestId("owner-powers-card").count()) === 0, `${dev} ${lang}: an admin sees the owner's switches`);
       await c.close();
     }
-    // The owner: three switches for the other admin, each with its description; one switched on.
+    // The owner: four switches for the other admin, each with its description; one switched on.
     const c = await newContext(dev);
     await signInScript(c, "adminA");
     const page = await newPage(c);
@@ -694,7 +694,7 @@ await check("owner's powers in the browser: the owner has three switches for eac
     expect(/Abe Second/.test(text) && /Payment details/.test(text) && /Web address/.test(text) && /School deletion/.test(text) && !RAW_KEY.test(text), `${dev}: the owner's card reads: ${text.slice(0, 400)}`);
     expect(!/Ada Admin/.test(text), `${dev}: the owner is listed among the admins`);
     const switches = card.locator('button[role="switch"]');
-    expect((await switches.count()) === 3, `${dev}: ${await switches.count()} switches`);
+    expect((await switches.count()) === 4 && (await card.locator(`[data-testid="owner-power-${u("adminP2")}-admission_payments"]`).count()) === 1, `${dev}: ${await switches.count()} switches`);
     const boxes = await switches.evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return { right: r.right, w: window.innerWidth }; }));
     expect(boxes.every((b) => b.right <= b.w + 1), `${dev}: a switch runs off the screen ${JSON.stringify(boxes)}`);
     await fits(page, `${dev} owner's users page`);
@@ -714,7 +714,7 @@ await check("owner's powers in the browser: the owner has three switches for eac
     await settle(page, 900);
     expect(!(await page.locator("#adminschoolbranding-url-slug").isDisabled()) && (await page.getByTestId("owner-only-note").count()) === 0, `${dev}: the owner's web address is locked`);
     await c.close();
-    // The admin, now allowed the web address: that one opens, the other two stay closed.
+    // The admin, now allowed the web address: that one opens, the others stay closed.
     const c2 = await newContext(dev);
     await signInScript(c2, "adminP2");
     const p2 = await newPage(c2);

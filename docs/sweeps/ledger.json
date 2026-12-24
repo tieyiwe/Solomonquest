@@ -326,7 +326,9 @@
   "A change that leaves no trace when the caller hangs up": null,
   "A log with a silent row limit": null,
   "Requests that go around the wrapper": null,
-  "Something from another person unpacked without a limit": null
+  "Something from another person unpacked without a limit": null,
+  "A page that only fits in our own font": null,
+  "A new choice added to a list that a test counts": null
  },
  "runs": [],
  "lastFull": {

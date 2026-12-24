@@ -221,7 +221,6 @@ export default function AdminTuition() {
                           <TableHead className="text-right">{t("accounting.tuition.paid")}</TableHead>
                           <TableHead className="text-right">{t("accounting.tuition.remaining")}</TableHead>
                           <TableHead>{t("accounting.tuition.status")}</TableHead>
-                          <TableHead>{t("accounting.tuition.nextDue")}</TableHead>
                           <TableHead>{t("accounting.tuition.actions")}</TableHead>
                         </TableRow>
                       </TableHeader>
@@ -244,8 +243,12 @@ export default function AdminTuition() {
                               <TableCell className="text-right tabular-nums">{money(c.billedCents ?? c.amountCents, cur)}</TableCell>
                               <TableCell className="text-right tabular-nums">{money(c.paidCents ?? 0, cur)}</TableCell>
                               <TableCell className="text-right tabular-nums font-medium">{money(c.remainingCents ?? 0, cur)}</TableCell>
-                              <TableCell><Badge variant="secondary" className={STATUS_STYLE[s]}>{t(`accounting.tuition.st.${s}`)}</Badge></TableCell>
-                              <TableCell className="text-sm text-muted-foreground">{c.nextDueDate ? day(c.nextDueDate) : "—"}</TableCell>
+                              <TableCell>
+                                <Badge variant="secondary" className={STATUS_STYLE[s]}>{t(`accounting.tuition.st.${s}`)}</Badge>
+                                {c.nextDueDate && s !== "paid" && (
+                                  <span className={`block pt-1 text-xs ${s === "overdue" ? "text-destructive" : "text-muted-foreground"}`}>{t("accounting.tuition.nextDueOn", { date: day(c.nextDueDate) })}</span>
+                                )}
+                              </TableCell>
                               <TableCell>
                                 <ChargeActions c={c} onRecord={() => setRecordFor(c)} statementHref={statementHref(c.studentId)} />
                               </TableCell>
