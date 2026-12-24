@@ -85,7 +85,13 @@ router.get("/students/:id/prior-grades", requireAuth, async (req: AuthenticatedR
   if (!schoolId) return;
   const student = await studentInSchool(req, res, schoolId);
   if (!student) return;
-  const rows = await loadPriorGrades(student.id, { schoolId });
+  let rows: Awaited<ReturnType<typeof loadPriorGrades>>;
+  try {
+    rows = await loadPriorGrades(student.id, { schoolId });
+  } catch {
+    res.status(503).json({ error: "Could not load the prior grades. Please try again." });
+    return;
+  }
   res.json({ studentId: student.id, studentName: student.name, priorGrades: rows });
 });
 

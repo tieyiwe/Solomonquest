@@ -315,7 +315,13 @@
   "A first screen that waits without limit": null,
   "Large text checked only for running off the screen": null,
   "A shared git stash": null,
-  "A text range that depends on the database's language": null
+  "A text range that depends on the database's language": null,
+  "An automatic action that undoes a person's decision": null,
+  "An old way in after someone was removed or demoted": null,
+  "A failed lookup shown as an empty record": null,
+  "A new rule that emails and public pages never learned": null,
+  "Prerequisites that form a loop": null,
+  "A limit applied before the filter": null
  },
  "runs": [],
  "lastFull": {

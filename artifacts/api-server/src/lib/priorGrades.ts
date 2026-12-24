@@ -196,8 +196,10 @@ export async function loadPriorGrades(studentId: string, opts: { schoolId?: stri
   if (opts.schoolId) query = query.eq("school_id", opts.schoolId);
   const { data, error } = await query;
   if (error) {
-    if (!isMissingPriorTable(error)) logger.warn({ err: error.message }, "prior grades lookup failed");
-    return [];
+    if (isMissingPriorTable(error)) return [];
+    logger.warn({ err: error.message }, "prior grades lookup failed");
+    // Not "none": a transcript would go out with grades silently missing.
+    throw new Error("Could not load the prior grades");
   }
   return ((data ?? []) as Record<string, unknown>[]).map(toPriorGrade).sort(comparePrior);
 }

@@ -248,6 +248,27 @@ async function loadCompletions(
   return byStudent;
 }
 
+/**
+ * The modules whose prerequisites lead back to themselves (A after B, B after
+ * A, or longer; "previous" follows the given order): nobody could open them.
+ */
+export function cyclicModules(modules: { id: string; prerequisiteMode: PrerequisiteMode; prerequisiteModuleId: string | null }[]): Set<string> {
+  const before = new Map<string, string>();
+  modules.forEach((m, i) => {
+    const p = m.prerequisiteMode === "previous" ? modules[i - 1]?.id : m.prerequisiteMode === "module" ? m.prerequisiteModuleId : null;
+    if (p) before.set(m.id, p);
+  });
+  const out = new Set<string>();
+  for (const m of modules) {
+    let at = before.get(m.id);
+    for (let step = 0; at && step <= modules.length; step++) {
+      if (at === m.id) { out.add(m.id); break; }
+      at = before.get(at);
+    }
+  }
+  return out;
+}
+
 /** Pure: applies completions + prerequisite rules to a visible structure. */
 export function computeStudentState(
   modules: StructureModule[],
@@ -260,6 +281,7 @@ export function computeStudentState(
   let total = 0;
   let done = 0;
   let lastAt: string | null = null;
+  const inCycle = cyclicModules(modules);
 
   modules.forEach((m, idx) => {
     let locked = false;
@@ -272,7 +294,13 @@ export function computeStudentState(
         lockReason = `Complete “${prev.title}” to unlock this module`;
         lockTitle = prev.title;
       }
-    } else if (m.prerequisiteMode === "module" && m.prerequisiteModuleId && m.prerequisiteModuleId !== m.id) {
+    } else if (
+      m.prerequisiteMode === "module" && m.prerequisiteModuleId && m.prerequisiteModuleId !== m.id &&
+      // Waiting for a later module that (in the end) waits for this one: both
+      // stayed locked for good. New ones are refused; reordering, hiding or
+      // deleting a module can still make one, so it isn't enforced here.
+      !(inCycle.has(m.id) && !completeById.has(m.prerequisiteModuleId))
+    ) {
       // Only enforce prerequisites the student can actually see/complete.
       if (titleById.has(m.prerequisiteModuleId)) {
         const prereqDone =
@@ -326,7 +354,9 @@ export function computeStudentState(
       }
     }
 
-    const moduleDone = items.every((i) => i.completed);
+    // Nothing to do in it yet, but itself locked: not done, or the module
+    // after it ("previous") would open before the ones they both wait for.
+    const moduleDone = items.every((i) => i.completed) && !(locked && items.length === 0);
     completeById.set(m.id, moduleDone);
     states.push({
       ...m,

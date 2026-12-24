@@ -280,7 +280,7 @@ router.get("/calendar", requireAuth, async (req: AuthenticatedRequest, res): Pro
   const feats = await featuresFor(req.schoolId, req.userRole).catch(() => null);
   // (A failed lookup hides them rather than show what may be switched off.)
   const shown = (type: string) =>
-    type.startsWith("assignment_") ? !!feats?.assignments : type === "video_session" ? !!feats?.video : true;
+    type.startsWith("assignment_") ? !!feats?.assignments : type.startsWith("quiz_") ? !!feats?.quizzes : type === "video_session" ? !!feats?.video : true;
   res.json(events.filter((e) => shown(String((e as { type?: unknown }).type ?? ""))));
 });
 

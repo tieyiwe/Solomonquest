@@ -8,11 +8,13 @@ import {
   getCertificateSettings,
   issueCertificate,
   mapCertificate,
+  mapOwnCertificate,
   normalizeSignatories,
   DEFAULT_ACCENT,
   pendingCertificatesCache,
   invalidatePendingCertificates,
 } from "../lib/certificates";
+import { getCourseProgressForStudents, type CourseProgress } from "../lib/courseProgress";
 import { fetchAllIn } from "../lib/studentProgress";
 
 const router: IRouter = Router();
@@ -216,7 +218,18 @@ async function computePendingCertificates(schoolId: string) {
 
     const batch = await computeCourseGrades(courseId, candidates);
     const grades = candidates.map((sid) => [sid, batch.get(sid)?.overallPercent ?? null] as const);
-    const passing = grades.filter(([, pct]) => pct !== null && pct >= settings.passPercent);
+    let passing = grades.filter(([, pct]) => pct !== null && pct >= settings.passPercent);
+    if (passing.length === 0) continue;
+    // Everything in the course's modules done too, as for automatic issuing
+    // (lib/certificates.ts checkCourseEligibility).
+    const progress = await getCourseProgressForStudents(courseId, passing.map(([sid]) => sid)).catch((err: Error) => {
+      if (/does not exist|schema cache|Could not find the table/i.test(err.message)) return new Map<string, CourseProgress>();
+      throw err;
+    });
+    passing = passing.filter(([sid]) => {
+      const p = progress.get(sid);
+      return !p || p.completedItems >= p.totalItems;
+    });
     if (passing.length === 0) continue;
 
     const { data: profiles } = await supabaseAdmin
@@ -307,7 +320,7 @@ router.get("/certificates/mine", requireAuth, async (req: AuthenticatedRequest, 
     if (req.schoolId) query = query.eq("school_id", req.schoolId);
     const { data, error } = await query.order("issued_at", { ascending: false });
     if (error) { res.status(500).json({ error: error.message }); return; }
-    res.json((data ?? []).map(mapCertificate));
+    res.json((data ?? []).map(mapOwnCertificate));
   } catch (err: any) {
     res.status(500).json({ error: err?.message ?? "Failed to load certificates" });
   }
@@ -399,7 +412,7 @@ router.get("/certificates/:id", requireAuth, async (req: AuthenticatedRequest, r
       res.status(404).json({ error: "Certificate not found" });
       return;
     }
-    res.json(mapCertificate(data));
+    res.json(isSchoolAdmin || req.userRole === "super_admin" ? mapCertificate(data) : mapOwnCertificate(data));
   } catch (err: any) {
     res.status(500).json({ error: err?.message ?? "Failed to load certificate" });
   }

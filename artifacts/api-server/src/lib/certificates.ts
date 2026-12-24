@@ -203,8 +203,12 @@ export async function checkCourseEligibility(
         gradedAssignments: gradedCount,
       };
     }
-  } catch {
-    // modules not available: grade-based completion only
+  } catch (err) {
+    // Modules not set up in this database: grade-based completion only. Any
+    // other failure: not known to be done, so nothing is issued on it.
+    if (!/does not exist|schema cache|Could not find the table/i.test((err as Error)?.message ?? "")) {
+      return { eligible: false, reason: "Course progress could not be checked", finalPercent: pct, publishedAssignments: assignmentIds.length, gradedAssignments: gradedCount };
+    }
   }
   return { eligible: true, reason: null, finalPercent: pct, publishedAssignments: assignmentIds.length, gradedAssignments: gradedCount };
 }
@@ -367,8 +371,10 @@ async function issueCertificateInner(params: IssueParams): Promise<IssueResult> 
  * Auto-issue hook. Call this whenever a student may have just completed a
  * course (fire-and-forget; never throws). It only does anything when the
  * course's school has certificates enabled + configured with issue mode
- * "auto", the student has no valid certificate for the course yet, and
- * checkCourseEligibility passes.
+ * "auto", the student takes the course now and never had a certificate for
+ * it, and checkCourseEligibility passes. One the school revoked counts as
+ * had: the next grade (or the student undoing and redoing a lesson) used to
+ * issue a new valid one in its place. An admin can still issue it by hand.
  *
  * Currently called from gradeSubmission() (lib/gradingEngine.ts) after every
  * grade, since "last assignment graded" is when completion happens today.
@@ -383,14 +389,12 @@ export async function maybeIssueCertificate(studentId: string, courseId: string)
     const settings = await getCertificateSettings(schoolId);
     if (!canIssue(settings) || settings.issueMode !== "auto") return;
 
-    const { data: existing } = await supabaseAdmin
-      .from("certificates")
-      .select("id")
-      .eq("student_id", studentId)
-      .eq("course_id", courseId)
-      .eq("status", "valid")
-      .maybeSingle();
-    if (existing) return;
+    const [had, enrolled] = await Promise.all([
+      supabaseAdmin.from("certificates").select("id").eq("student_id", studentId).eq("course_id", courseId).limit(1),
+      // Old work graded after the student dropped the course completes nothing.
+      supabaseAdmin.from("course_enrollments").select("student_id").eq("student_id", studentId).eq("course_id", courseId).eq("status", "active").maybeSingle(),
+    ]);
+    if (had.error || (had.data ?? []).length > 0 || !enrolled.data) return;
 
     const elig = await checkCourseEligibility(studentId, courseId, settings.passPercent);
     if (!elig.eligible) return;
@@ -409,6 +413,15 @@ export async function maybeIssueCertificate(studentId: string, courseId: string)
   } catch (err) {
     logger.warn({ err, studentId, courseId }, "[certificates] maybeIssueCertificate error");
   }
+}
+
+/**
+ * What the student (or their parent) gets: not the course percentage, which
+ * counts quiz scores the teacher still holds back, nor the school's own note
+ * on why it was revoked. Neither is on their page.
+ */
+export function mapOwnCertificate(row: Record<string, unknown>) {
+  return { ...mapCertificate(row), finalPercent: null, revokeReason: null };
 }
 
 /** API shape for a certificate row (camelCase). */

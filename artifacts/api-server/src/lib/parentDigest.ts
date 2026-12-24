@@ -1,5 +1,6 @@
 import { hiddenIndex } from "./deletedPrograms";
 import { supabaseAdmin } from "./supabase";
+import { suspendedInSchool } from "./memberSuspensions";
 import { schoolRoleOf, schoolRolesOf } from "./tenant";
 import { logger } from "./logger";
 import { isSmtpConfigured, sendRenderedEmail } from "./email";
@@ -333,10 +334,12 @@ export async function resolveAudience(schoolId: string, settings: DigestSettings
   // this school who is working in another of their schools under another
   // role right now (a parent here, staff there).
   const parentsHere = await schoolRolesOf(parentRows.map((p) => p.id as string), schoolId).catch(() => new Map<string, string>());
+  // Closed out by this school (payment-disputes.sql): not by e-mail either.
+  const closedOut = await suspendedInSchool(schoolId);
   const parents = new Map<string, ParentProfile>(
     // Not a suspended account: it is locked out of the app, so no digest by e-mail either.
     parentRows
-      .filter((p) => (p.role === "parent" || parentsHere.get(p.id as string) === "parent") && p.is_suspended !== true)
+      .filter((p) => (p.role === "parent" || parentsHere.get(p.id as string) === "parent") && p.is_suspended !== true && !closedOut.has(p.id as string))
       .map((p) => [p.id as string, p as ParentProfile])
   );
   const grouped = groupChildrenByParent(
@@ -398,6 +401,9 @@ export async function buildDigests(opts: {
           studentIds: childIds,
           loginLookbackDays: Math.max(thresholds.inactiveDays, 30),
           now,
+          // For parents: quiz scores the teacher holds back don't count yet
+          // (as in the progress report a parent opens).
+          heldQuizScores: "exclude",
         })
       : new Map();
 
@@ -524,9 +530,12 @@ export async function previewForStudent(
   if (parentIds.length) {
     const { data: ps } = await supabaseAdmin
       .from("profiles")
-      .select("id, first_name, last_name, email, notification_prefs, role")
+      .select("id, first_name, last_name, email, notification_prefs, role, is_suspended")
       .in("id", parentIds);
-    const parents = (ps ?? []).filter((p) => p.role === "parent") as (ParentProfile & { role: string })[];
+    // The same people a send reaches (resolveAudience): a parent here who is
+    // working in another school under another role was "no parent linked".
+    const [rolesHere, closedOut] = await Promise.all([schoolRolesOf(parentIds, schoolId), suspendedInSchool(schoolId)]);
+    const parents = (ps ?? []).filter((p) => (p.role === "parent" || rolesHere.get(p.id as string) === "parent") && p.is_suspended !== true && !closedOut.has(p.id as string)) as (ParentProfile & { role: string })[];
     parentCount = parents.length;
     parent = parents.sort((a, b) => (a.first_name ?? "").localeCompare(b.first_name ?? ""))[0] ?? null;
   }

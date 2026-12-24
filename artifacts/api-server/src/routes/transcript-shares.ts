@@ -170,21 +170,25 @@ router.post("/transcripts/shares", requireAuth, async (req: AuthenticatedRequest
   }
 
   // Bound how many live codes a student can have out at once.
-  let existingQuery = supabaseAdmin
-    .from("transcript_shares")
-    .select("id, expires_at, revoked_at")
-    .eq("student_id", target.studentId)
-    .is("revoked_at", null);
-  // Counted per school, like the list the person sees.
-  if (target.adminScope) existingQuery = existingQuery.eq("school_id", target.adminScope);
-  const { data: existing, error: existingError } = await existingQuery;
+  const liveShares = () => {
+    let existingQuery = supabaseAdmin
+      .from("transcript_shares")
+      .select("id, expires_at, revoked_at")
+      .eq("student_id", target.studentId)
+      .is("revoked_at", null);
+    // Counted per school, like the list the person sees.
+    if (target.adminScope) existingQuery = existingQuery.eq("school_id", target.adminScope);
+    return existingQuery;
+  };
+  const tooMany = () => res.status(409).json({ error: `You already have ${SHARE_MAX_ACTIVE} active share codes. Revoke one before creating another.` });
+  const { data: existing, error: existingError } = await liveShares();
   if (existingError) {
     if (missingTable(res, existingError)) return;
     res.status(500).json({ error: "Failed to create a share code" });
     return;
   }
   if ((existing ?? []).filter((s) => isLive(s)).length >= SHARE_MAX_ACTIVE) {
-    res.status(409).json({ error: `You already have ${SHARE_MAX_ACTIVE} active share codes. Revoke one before creating another.` });
+    tooMany();
     return;
   }
 
@@ -209,6 +213,14 @@ router.post("/transcripts/shares", requireAuth, async (req: AuthenticatedRequest
       .single();
 
     if (!error && data) {
+      // Counted again now that it is in: requests at the same moment all
+      // passed the check above. One over the limit takes itself back.
+      const { data: now25 } = await liveShares();
+      if ((now25 ?? []).filter((s) => isLive(s)).length > SHARE_MAX_ACTIVE) {
+        await supabaseAdmin.from("transcript_shares").delete().eq("id", data.id as string);
+        tooMany();
+        return;
+      }
       // The only time the code itself is ever returned.
       res.status(201).json({ code, share: toShareJson(data) });
       return;
@@ -272,16 +284,27 @@ router.delete("/transcripts/shares/:id", requireAuth, async (req: AuthenticatedR
  */
 async function buildSharedTranscript(studentId: string, scopeSchoolId: string | null = null, recordSchoolId: string | null = null) {
   const inScope = (schoolId: unknown) => scopeSchoolId === null || schoolId === scopeSchoolId;
-  const [{ data: profile }, { data: rows }] = await Promise.all([
+  // Any lookup that fails throws (the route answers "try again"): outside the
+  // school this page is taken for the whole record.
+  const must = <T extends { error: { message: string } | null }>(r: T): T => {
+    if (r.error) throw new Error(r.error.message);
+    return r;
+  };
+  const [{ data: profile }, { data: rows }, { data: enrolled }] = await Promise.all([
     supabaseAdmin
       .from("profiles")
       .select("id, first_name, last_name, school_id")
       .eq("id", studentId)
-      .maybeSingle(),
+      .maybeSingle()
+      .then(must),
     // Same course source as the student's own transcript page
     // (GET /transcript/:id): the transcripts table. Only course ids and
     // dates are read from it — never feedback.
-    supabaseAdmin.from("transcripts").select("course_id, graded_at").eq("student_id", studentId),
+    supabaseAdmin.from("transcripts").select("course_id, graded_at").eq("student_id", studentId).then(must),
+    // ... and, like that page, the courses taken now: one graded only by
+    // quizzes has no transcripts row and was missing here, with its grade
+    // left out of the GPA (without any grade at all it is dropped below).
+    supabaseAdmin.from("course_enrollments").select("course_id").eq("student_id", studentId).eq("status", "active").then(must),
   ]);
   if (!profile) return null;
 
@@ -291,7 +314,7 @@ async function buildSharedTranscript(studentId: string, scopeSchoolId: string | 
   const schoolOfRecord = scopeSchoolId ?? recordSchoolId ?? (profile.school_id as string | null);
   const [{ data: school }, memberNumber] = await Promise.all([
     schoolOfRecord
-      ? supabaseAdmin.from("schools").select("name").eq("id", schoolOfRecord).maybeSingle()
+      ? supabaseAdmin.from("schools").select("name").eq("id", schoolOfRecord).maybeSingle().then(must)
       : Promise.resolve({ data: null }),
     memberNumberOf(studentId, schoolOfRecord),
   ]);
@@ -302,18 +325,18 @@ async function buildSharedTranscript(studentId: string, scopeSchoolId: string | 
     const prev = lastGradedByCourse.get(r.course_id) ?? null;
     if (!prev || (r.graded_at && r.graded_at > prev)) lastGradedByCourse.set(r.course_id, r.graded_at ?? prev);
   }
-  const courseIds = Array.from(lastGradedByCourse.keys());
+  const courseIds = Array.from(new Set([...lastGradedByCourse.keys(), ...(enrolled ?? []).map((e) => e.course_id as string).filter(Boolean)]));
 
   // "*" so an optional credits column is picked up if a school adds one.
   const { data: allCourseRows } = courseIds.length
-    ? await supabaseAdmin.from("courses").select("*").in("id", courseIds)
+    ? await supabaseAdmin.from("courses").select("*").in("id", courseIds).then(must)
     : { data: [] as Record<string, unknown>[] };
   // Not the courses of a program in Deleted programs: the school has taken
   // them down for everyone, and this page is read by people outside it.
   const hiddenCourses = (await hiddenIndex()).courseIds;
   const courseRows = ((allCourseRows ?? []) as Record<string, unknown>[]).filter((c) => inScope(c.school_id) && !hiddenCourses.has(c.id as string));
 
-  const courses = await Promise.all(
+  const courses = (await Promise.all(
     ((courseRows ?? []) as Record<string, unknown>[]).map(async (c) => {
       // Outside the school: quiz scores the teacher holds back don't count yet.
       const breakdown = await computeCourseGrade(c.id as string, studentId, { heldQuizScores: "exclude" });
@@ -336,9 +359,12 @@ async function buildSharedTranscript(studentId: string, scopeSchoolId: string | 
         note: null as string | null,
         completed: true,
         gpaPoints: undefined as number | null | undefined,
+        quizOnly: !lastGradedByCourse.has(c.id as string),
       };
     })
-  );
+  ))
+    .filter((c) => !c.quizOnly || c.finalPercent !== null)
+    .map(({ quizOnly: _q, ...c }) => c);
   // Permanently deleted courses keep the grade saved at that moment.
   for (const a of await loadArchivedCourseGrades(studentId, { schoolId: scopeSchoolId, excludeCourseIds: (allCourseRows ?? []).map((c) => c.id as string) })) {
     courses.push({
@@ -451,11 +477,18 @@ router.post("/transcripts/verify", async (req, res): Promise<void> => {
   // (a school id that matches nothing).
   const ownShare = !!share.created_by && share.created_by === share.student_id;
   const shareSchool = (share.school_id as string | null) ?? null;
-  const transcript = await buildSharedTranscript(
-    share.student_id as string,
-    shareSchool ?? (ownShare ? null : "00000000-0000-0000-0000-000000000000"),
-    shareSchool
-  );
+  let transcript: Awaited<ReturnType<typeof buildSharedTranscript>>;
+  try {
+    transcript = await buildSharedTranscript(
+      share.student_id as string,
+      shareSchool ?? (ownShare ? null : "00000000-0000-0000-0000-000000000000"),
+      shareSchool
+    );
+  } catch (err) {
+    logger.error({ err: (err as Error).message }, "shared transcript could not be built");
+    res.status(503).json({ error: "Transcript verification is unavailable right now. Try again shortly." });
+    return;
+  }
   if (!transcript) {
     res.status(404).json({ error: NOT_FOUND });
     return;

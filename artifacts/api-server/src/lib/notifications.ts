@@ -6,6 +6,7 @@ import { mentionsHidden } from "./deletedPrograms";
 import { schoolRolesOf, type SchoolRole } from "./tenant";
 import { linkWithSchool, notificationSchool } from "./notificationSchool";
 import { schoolMemberRoles } from "./memberships";
+import { suspendedInSchool } from "./memberSuspensions";
 
 /**
  * NOTIFICATION DELIVERY
@@ -236,10 +237,15 @@ export async function deliver(n: DeliveryOptions): Promise<DeliveryResult> {
   if (n.membersOnly && !schoolId) return none;
   if (n.membersOnly && schoolId) {
     let roles: Map<string, SchoolRole>;
+    let closedOut = new Set<string>();
     try {
       const ids = new Set<string>();
       for (const r of byId.values()) ids.add(r.forStudentId ?? r.userId);
       roles = await schoolRolesOf([...ids], schoolId);
+      // Suspended by this school (lib/memberSuspensions.ts): closed out of it
+      // until an admin lifts it, so its grades, messages and announcements
+      // don't follow them by e-mail. What they must hear (transactional) does.
+      if (n.transactional !== true) closedOut = await suspendedInSchool(schoolId);
     } catch (err) {
       // A failed lookup notifies nobody rather than someone who left.
       logger.error({ err: (err as Error).message }, "[notifications] membership lookup failed; nothing sent");
@@ -247,6 +253,10 @@ export async function deliver(n: DeliveryOptions): Promise<DeliveryResult> {
     }
     const allowed = Array.isArray(n.membersOnly) ? new Set<string>(n.membersOnly) : null;
     for (const [id, r] of [...byId]) {
+      if (closedOut.has(id)) {
+        byId.delete(id);
+        continue;
+      }
       if (r.forStudentId) {
         if (roles.get(r.forStudentId) !== "student") byId.delete(id);
         continue;
