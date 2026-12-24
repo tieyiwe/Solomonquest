@@ -822,6 +822,26 @@ await check("shared computer: a video that must be watched to the end starts fro
   } finally { await c.close(); }
 });
 
+await check("teacher: marking work lowers the number waiting for a mark at once", async () => {
+  const r = await ctx.call("POST", "/assignments/essay/submissions", "s1", { content: "QX_my_answer" });
+  expect(r.status < 300, `hand in: ${r.status}`);
+  const c = await newContext("Desktop");
+  try {
+    await signInScript(c, "tA");
+    const page = await newPage(c);
+    await page.goto(BASE + "/dashboard/teacher/assignments", { waitUntil: "load" });
+    await settle(page, 1200);
+    const waiting = () => page.getByTestId("pending-grading").innerText();
+    expect((await waiting()) === "1", `waiting for a mark: ${await waiting()}`);
+    await page.getByRole("button", { name: /submissions/i }).first().click();
+    const box = page.getByLabel(/score/i).first();
+    await box.waitFor({ timeout: 10000 });
+    await box.fill("80"); await box.press("Enter");
+    await page.waitForTimeout(2500);
+    expect((await waiting()) === "0", `the work is marked and ${await waiting()} still wait for a mark`);
+  } finally { await c.close(); }
+});
+
 await check("reminders can be set from now on in the device's own time (west of Greenwich the next hours were refused)", async () => {
   const c = await newContext("Desktop", { tz: "America/Los_Angeles" });
   try {

@@ -68,6 +68,7 @@ import { supabase } from "@/lib/supabase";
 import { EmptyState } from "@/components/common/States";
 import { CourseModulesManager } from "@/components/modules/CourseModulesManager";
 import { CourseProgressTable } from "@/components/modules/CourseProgressTable";
+import { refreshGraded } from "@/lib/gradesChanged";
 import { t } from "@/i18n";
 import { formatDate } from "@/i18n/format";
 import {
@@ -302,7 +303,10 @@ export default function TeacherCourseDetail() {
     gradeSubmission.mutate(
       { id: submissionId, data: { grade, feedback } },
       {
-        onSuccess: () => toast.success(t("teacher.gradebook.gradeSaved")),
+        onSuccess: () => {
+          toast.success(t("teacher.gradebook.gradeSaved"));
+          refreshGraded(queryClient);
+        },
         onError: () => toast.error(t("teacher.gradebook.gradeSaveError")),
       }
     );
