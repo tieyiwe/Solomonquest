@@ -1,4 +1,5 @@
 import { reportLiveSessionJoin } from "@/lib/attendance";
+import { t } from "@/i18n";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { Switch, Route, useParams, useLocation } from "wouter";
@@ -119,18 +120,18 @@ function StudentVideoSession() {
 
   return (
     <div className="min-h-screen flex flex-col items-center justify-center bg-background p-8">
-      <h1 className="text-2xl font-bold mb-4">Live Video Session</h1>
+      <h1 className="text-2xl font-bold mb-4">{t("course.detail.liveVideoClass")}</h1>
       {room === undefined ? (
-        <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" />
+        <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" role="status" aria-label={t("common.loading")} />
       ) : room === null ? (
-        <p className="text-muted-foreground">There is no live class running for this course right now.</p>
+        <p className="text-muted-foreground text-center" data-testid="no-live-class">{t("student.course.noSessionHint")}</p>
       ) : (
         <div className="w-full max-w-4xl aspect-video bg-muted rounded-xl flex items-center justify-center border">
           <iframe
             src={`https://meet.jit.si/${room}`}
             allow="camera; microphone; fullscreen; display-capture"
             className="w-full h-full rounded-xl"
-            title="Video Session"
+            title={t("course.detail.liveVideoClass")}
           />
         </div>
       )}

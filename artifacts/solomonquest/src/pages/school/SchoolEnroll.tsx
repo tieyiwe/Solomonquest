@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useKeptState, useOnChange } from "@/lib/keptState";
 import { paymentCodeMessage } from "@/lib/paymentErrors";
 import { SchoolUnavailable } from "@/components/public/SchoolUnavailable";
 import { isSchoolUnavailable } from "@/lib/publicFetch";
@@ -57,13 +58,15 @@ export default function SchoolEnroll() {
   const queryClient = useQueryClient();
   const { user, isLoading: isAuthLoading } = useAuth();
   const isGuest = !user;
-  const [step, setStep] = useState<"details" | "review">(isGuest ? "details" : "review");
-  const [guest, setGuest] = useState<GuestIdentity>({ firstName: "", lastName: "", email: "", verification: null });
-  const [payWith, setPayWith] = useState<PayWith | null>(null);
+  // Kept through a change of language (lib/keptState.ts).
+  const keep = `enroll:${slug}:${courseId}:${user?.id ?? "guest"}:`;
+  const [step, setStep] = useKeptState<"details" | "review">(keep + "step", isGuest ? "details" : "review");
+  const [guest, setGuest] = useKeptState<GuestIdentity>(keep + "guest", { firstName: "", lastName: "", email: "", verification: null });
+  const [payWith, setPayWith] = useKeptState<PayWith | null>(keep + "pay", null);
   const [submitting, setSubmitting] = useState(false);
-  const [done, setDone] = useState<EnrollResult | null>(null);
+  const [done, setDone] = useKeptState<EnrollResult | null>(keep + "done", null);
   const [error, setError] = useState<string | null>(null);
-  useEffect(() => setStep(isGuest ? "details" : "review"), [isGuest]);
+  useOnChange(() => setStep(isGuest ? "details" : "review"), [isGuest]);
 
   const { data: school, isLoading: isSchoolLoading, error: schoolError } = useGetSchoolBySlug(slug, { query: { queryKey: getGetSchoolBySlugQueryKey(slug), enabled: !!slug } });
   const schoolErr = schoolError as { status?: number; data?: unknown } | null;

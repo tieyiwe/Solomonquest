@@ -20,6 +20,7 @@ import { isSchoolUnavailable } from "@/lib/publicFetch";
 import { EMAIL_RE, fetchPublicGiving, givingErrorText, moneyText, type DonationMethod, type DonationStarted } from "@/lib/giving";
 import { cn } from "@/lib/utils";
 import { getLocale, t } from "@/i18n";
+import { useKeptState } from "@/lib/keptState";
 
 const METHOD_ICON: Record<DonationMethod, React.ElementType> = { card: CreditCard, zelle: Landmark, other: HeartHandshake };
 const MIN_CENTS = 100;
@@ -41,15 +42,17 @@ export default function SchoolDonate() {
     retry: 1,
   });
 
-  const [amount, setAmount] = useState("");
-  const [method, setMethod] = useState<DonationMethod | null>(null);
-  const [name, setName] = useState("");
-  const [email, setEmail] = useState("");
-  const [phone, setPhone] = useState("");
-  const [message, setMessage] = useState("");
+  // Kept through a change of language (lib/keptState.ts): the form, and the instructions after a promise.
+  const keep = `donate:${slug}:${user?.id ?? "guest"}:`;
+  const [amount, setAmount] = useKeptState(keep + "amount", "");
+  const [method, setMethod] = useKeptState<DonationMethod | null>(keep + "method", null);
+  const [name, setName] = useKeptState(keep + "name", "");
+  const [email, setEmail] = useKeptState(keep + "email", "");
+  const [phone, setPhone] = useKeptState(keep + "phone", "");
+  const [message, setMessage] = useKeptState(keep + "message", "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [done, setDone] = useState<(DonationStarted & { amountCents: number; currency: string }) | null>(null);
+  const [done, setDone] = useKeptState<(DonationStarted & { amountCents: number; currency: string }) | null>(keep + "done", null);
   const [paid, setPaid] = useState<null | "checking" | "received" | "processing">(checkout.result === "success" && checkout.session ? "checking" : null);
 
   // Signed in: their own name and email, still editable.

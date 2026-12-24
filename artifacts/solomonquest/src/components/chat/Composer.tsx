@@ -1,4 +1,5 @@
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from "react";
+import { chatDrafts as drafts } from "@/lib/chatDrafts";
 import { FileText, Loader2, Paperclip, Pencil, SendHorizontal, Smile, X } from "lucide-react";
 import { toast } from "sonner";
 import { EmojiPopover } from "./EmojiPicker";
@@ -12,8 +13,7 @@ export const MAX_ATTACHMENT_BYTES = ATTACHMENT_MAX_BYTES;
 const MAX_PENDING = 6;
 const ACCEPT = "image/*,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.rtf";
 
-// Unsent text per conversation, so switching chats doesn't lose a draft.
-const drafts = new Map<string, string>();
+// Unsent text per conversation, so switching chats doesn't lose a draft (lib/chatDrafts.ts).
 
 /** Touch-first devices: Enter inserts a newline, the send button sends. */
 function isTouchFirst(): boolean {

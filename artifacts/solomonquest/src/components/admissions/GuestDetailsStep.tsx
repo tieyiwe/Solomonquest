@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useKeptState } from "@/lib/keptState";
 import { Link } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -88,9 +89,11 @@ export function GuestDetailsStep({
   sponsoring?: boolean;
 }) {
   const enrolling = !!enrollCourseId;
-  const [sentTo, setSentTo] = useState<string | null>(null);
-  const [expiresIn, setExpiresIn] = useState(15);
-  const [code, setCode] = useState("");
+  // The code box stays open through a change of language (lib/keptState.ts).
+  const keep = `guest-code:${schoolId}:${enrollCourseId ?? ""}:`;
+  const [sentTo, setSentTo] = useKeptState<string | null>(keep + "sent", null);
+  const [expiresIn, setExpiresIn] = useKeptState(keep + "expires", 15);
+  const [code, setCode] = useKeptState(keep + "code", "");
   const [busy, setBusy] = useState<null | "send" | "verify">(null);
   const [error, setError] = useState<string | null>(null);
   const [resendAt, setResendAt] = useState(0);

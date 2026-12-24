@@ -46,6 +46,7 @@ import { GuestDetailsStep, rememberStatusToken, type GuestIdentity } from "@/com
 import { EMPTY_SPONSOR, SponsorStep, sponsorMissing, sponsorPercent, sponsorshipPayload, type SponsorDraft } from "@/components/giving/SponsorStep";
 import { fetchPublicGiving, givingErrorText, moneyText, relationshipLabel, shareCents } from "@/lib/giving";
 import { HeartHandshake } from "lucide-react";
+import { useKeptState, useOnChange } from "@/lib/keptState";
 
 interface ApplicationFormField {
   id: string;
@@ -404,10 +405,12 @@ export default function SchoolApply() {
   const isGuest = !user;
   const search = useSearch();
   const sponsoring = new URLSearchParams(search).get("sponsor") === "1";
-  const [sponsor, setSponsor] = useState<SponsorDraft>(EMPTY_SPONSOR);
+  // What the person has filled in survives a change of language (lib/keptState.ts), per school and account.
+  const keep = `apply:${slug}:${user?.id ?? "guest"}:`;
+  const [sponsor, setSponsor] = useKeptState<SponsorDraft>(keep + "sponsor", EMPTY_SPONSOR);
   const baseSteps = isGuest ? GUEST_STEPS : ACCOUNT_STEPS;
   const steps = sponsoring ? withSponsor(baseSteps) : baseSteps;
-  const [stepIdx, setStepIdx] = useState(0);
+  const [stepIdx, setStepIdx] = useKeptState(keep + "step", 0);
   const current = steps[Math.min(stepIdx, steps.length - 1)];
   const goTo = (key: StepKey) => {
     setStepIdx(Math.max(0, steps.indexOf(key)));
@@ -415,19 +418,19 @@ export default function SchoolApply() {
     window.scrollTo({ top: 0 });
   };
   // A visitor without an account: their name and their verified email.
-  const [guest, setGuest] = useState<GuestIdentity>({ firstName: "", lastName: "", email: "", verification: null });
+  const [guest, setGuest] = useKeptState<GuestIdentity>(keep + "guest", { firstName: "", lastName: "", email: "", verification: null });
   // Signing in (or out) mid-way switches between the two step lists.
-  useEffect(() => {
+  useOnChange(() => {
     setStepIdx(0);
   }, [isGuest, sponsoring]);
-  const [selectedCourseIds, setSelectedCourseIds] = useState<string[]>([]);
-  const [formResponses, setFormResponses] = useState<Record<string, string | boolean>>({});
+  const [selectedCourseIds, setSelectedCourseIds] = useKeptState<string[]>(keep + "courses", []);
+  const [formResponses, setFormResponses] = useKeptState<Record<string, string | boolean>>(keep + "answers", {});
   const [submitting, setSubmitting] = useState(false);
-  const [message, setMessage] = useState("");
-  const [selectedProgramId, setSelectedProgramId] = useState<string | null>(null);
+  const [message, setMessage] = useKeptState(keep + "message", "");
+  const [selectedProgramId, setSelectedProgramId] = useKeptState<string | null>(keep + "program", null);
   // "Apply" on one program of the school's page (?program=): chosen already.
   const wantedProgramId = new URLSearchParams(search).get("program");
-  const [wantedDone, setWantedDone] = useState(false);
+  const [wantedDone, setWantedDone] = useKeptState(keep + "wanted", false);
 
   const { data: school, isLoading: isSchoolLoading, error: schoolError } = useGetSchoolBySlug(slug, {
     query: { enabled: !!slug },
@@ -546,6 +549,8 @@ export default function SchoolApply() {
 
   const chooseProgram = (programId: string | null) => {
     setSelectedProgramId(programId);
+    // Another program is another tuition and another smallest share: the sponsor's promise is asked again.
+    setSponsor((sp) => (sp.responsible ? { ...sp, responsible: false } : sp));
     if (programId) {
       // Picking a program selects its courses (still adjustable below).
       setSelectedCourseIds((prev) => [...prev.filter(isStandalone), ...schoolCourses.filter((c) => c.programId === programId).map((c) => c.id)]);

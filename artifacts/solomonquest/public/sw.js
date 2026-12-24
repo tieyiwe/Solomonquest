@@ -73,7 +73,10 @@ self.addEventListener("fetch", (event) => {
         const cached = await cache.match(request);
         if (cached) return cached;
         const response = await fetch(request);
-        if (response.ok) cache.put(request, response.clone());
+        // A host that answers a missing file with the app's index.html (200,
+        // text/html) must not have that page kept as a script or a style.
+        const type = response.headers.get("content-type") || "";
+        if (response.ok && !type.includes("text/html")) cache.put(request, response.clone());
         return response;
       })
     );
