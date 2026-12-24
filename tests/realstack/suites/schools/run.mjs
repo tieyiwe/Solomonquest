@@ -1,6 +1,7 @@
 // Super admin deletes schools; the list AND the dashboard stats agree afterwards.
 //   node suites/schools/run.mjs [filter]
 import { makeCtx } from "../../realctx.mjs";
+import { gw } from "../../gateway.mjs";
 const ctx = await makeCtx({ name: "schools", seedObject: () => ({
   schools: [
     { id: "sEmpty", name: "Empty School", is_active: true },
@@ -84,5 +85,26 @@ await check("the other school is untouched; school admins can't use these routes
   expect(names(await call("GET", "/super-admin/schools", "super")).includes("Keep School"), "Keep School gone");
   expect((await call("DELETE", "/super-admin/schools/sKeep/quick-delete", "adminK")).status === 403, "admin reached quick-delete");
   expect((await call("GET", "/super-admin/dashboard", "adminK")).status === 403, "admin reached stats");
+});
+const askDeletion = (school) => sql(`insert into school_deletion_requests (school_id, school_name, requested_by, reason) select id, name, '${ctx.A.toU.get("adminK")}', 'closing' from schools where id = '${ctx.A.toU.get(school)}' returning id`).trim().split("\n")[0];
+const reqState = (id) => sql(`select status || ':' || (select count(*) from school_archive a where a.deletion_request_id = r.id) from school_deletion_requests r where id = '${id}'`).trim();
+await check("a deletion request is decided once: two approvals at the same time, or an approval and a rejection, never both count", async () => {
+  for (let i = 0; i < 4; i++) {
+    const id = askDeletion("sKeep");
+    const rs = await Promise.all(["approve", "approve", "reject"].map((d) => call("POST", `/super-admin/deletion-requests/${id}/${d}`, "super", { review_notes: "n" })));
+    const won = rs.map((r) => r.status === 200);
+    expect(won.filter(Boolean).length === 1, `round ${i}: answers ${rs.map((r) => r.status)}; ${reqState(id)}`);
+    expect(reqState(id) === (won[2] ? "rejected:0" : "approved:1"), `round ${i}: answers ${rs.map((r) => r.status)} but stored ${reqState(id)}`);
+    sql(`delete from school_archive where deletion_request_id = '${id}'; delete from school_deletion_requests where id = '${id}'`);
+  }
+});
+await check("a deletion request is not approved when the school's archive can't be written; approving again works", async () => {
+  ctx.allow500();
+  const id = askDeletion("sKeep");
+  gw.failRest = (m, p) => m === "POST" && /^\/school_archive/.test(p.replace("/rest/v1", ""));
+  let r;
+  try { r = await call("POST", `/super-admin/deletion-requests/${id}/approve`, "super", {}); } finally { gw.failRest = null; }
+  expect(r.status === 500 && reqState(id) === "pending:0", `answered ${r.status}, stored ${reqState(id)}: approved with no way back`);
+  expect((await call("POST", `/super-admin/deletion-requests/${id}/approve`, "super", {})).status === 200 && reqState(id) === "approved:1", `again: ${reqState(id)}`);
 });
 process.exit(ctx.finish() ? 1 : 0);
