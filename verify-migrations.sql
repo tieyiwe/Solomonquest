@@ -374,7 +374,7 @@ select * from (values
         and a.grantee in (select oid from pg_roles where rolname in ('anon', 'authenticated')))),
 
   ('scheduled-work.sql: scheduled_work_due + run_db_maintenance (run again after 2026-12-24: it also counts due-tomorrow notices and program reminders)',
-    exists (select 1 from pg_proc where proname='scheduled_work_due' and prosrc like '%due_soon:%' and prosrc like '%program_%next_dates%')
+    exists (select 1 from pg_proc where proname='scheduled_work_due' and prosrc like '%starts_with(e.key%' and prosrc like '%program_%next_dates%')
     and exists (select 1 from pg_proc where proname='run_db_maintenance')),
 
   ('school-memberships.sql: school_memberships (RLS on) + sync triggers + school_overview_counts()/school_overview_activity() + request details',

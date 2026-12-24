@@ -13,7 +13,9 @@ mkdir -p "$HERE/logs"
 MIGLOG="$HERE/logs/migrations.log"
 : > "$MIGLOG"
 
-$PSQL -d postgres -c "drop database if exists $DB with (force)" -c "create database $DB"
+# Sorted like a real Supabase database (a language's order), whatever this
+# machine's default is: text ranges behave differently in the C order.
+$PSQL -d postgres -c "drop database if exists $DB with (force)" -c "create database $DB template template0 encoding 'UTF8' locale 'C.UTF-8' locale_provider icu icu_locale 'en-US'"
 $PSQL -d postgres -c "alter database $DB set search_path to \"\$user\", public, extensions"
 $PSQL -d "$DB" -f "$HERE/bootstrap.sql" >> "$MIGLOG" 2>&1
 

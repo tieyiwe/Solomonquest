@@ -116,13 +116,15 @@ begin
   -- app (a weekend, a holiday) nothing woke the API for them: the notice the
   -- day before a deadline was never sent. Same rules as lib/dueSoon.ts and
   -- lib/programReminders.ts; a notice already sent has its key in
-  -- notification_events.
+  -- notification_events. (Not a range on the key: "between ':' and ';'" is only
+  -- right in the C collation; in en_US it found nothing, and the server was
+  -- woken every hour of the day before a deadline.)
   if to_regclass('public.notification_events') is not null and to_regclass('public.assignments') is not null then
     execute 'select count(*) from public.assignments a
              where a.is_published = true and a.due_date > now() and a.due_date <= now() + interval ''24 hours''
                and not exists (select 1 from public.notification_events e
-                               where e.key >= ''due_soon:'' || a.id::text || '':''
-                                 and e.key <  ''due_soon:'' || a.id::text || '';'')' into m;
+                               where e.created_at > now() - interval ''25 hours''
+                                 and starts_with(e.key, ''due_soon:'' || a.id::text || '':''))' into m;
     n := n + coalesce(m, 0);
     if exists (select 1 from information_schema.columns
                where table_schema = 'public' and table_name = 'programs' and column_name = 'closed_at')
