@@ -38,7 +38,9 @@ for (const f of files) {
   if (/\.map$/i.test(f)) problems.push(`${rel}: source map served to everyone`);
   if (!TEXT.test(f)) continue;
   const text = fs.readFileSync(f, "utf8");
-  if (/[#@]\s*sourceMappingURL=(?!data:)\S+\.map/.test(text)) problems.push(`${rel}: points at a source map`);
+  // The address itself, right after the "=": code that only handles such
+  // comments (a CSS parser in the live view of help sessions) names no map.
+  if (/[#@]\s*sourceMappingURL=(?!data:)[^\s"'`()*,;<>]+\.map\b/.test(text)) problems.push(`${rel}: points at a source map`);
   for (const [re, what] of SECRET) if (re.test(text)) problems.push(`${rel}: contains a ${what}`);
   for (const m of text.matchAll(/eyJ[A-Za-z0-9_-]{8,}\.(eyJ[A-Za-z0-9_-]{8,})\.[A-Za-z0-9_-]{8,}/g)) {
     let role = null;
