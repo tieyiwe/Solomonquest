@@ -46,7 +46,8 @@ const num = (v: unknown): number | null => (v === null || v === undefined || v =
  * A student's archived course grades, oldest term first. `schoolId` limits
  * them to one school (staff of a school only ever see that school's
  * records). Courses that still exist are left out, so a course is never
- * listed twice. Empty when final-fixes.sql has not been run.
+ * listed twice. Empty when final-fixes.sql has not been run; any other
+ * failure throws (a transcript with grades silently missing is wrong).
  */
 export async function loadArchivedCourseGrades(
   studentId: string,
@@ -65,10 +66,9 @@ export async function loadArchivedCourseGrades(
   const { data, error } = await query;
   if (error) {
     // Table missing (final-fixes.sql not run yet): no archived grades.
-    if (!/archived_course_grades/.test(error.message ?? "") && error.code !== "42P01" && error.code !== "PGRST205") {
-      logger.warn({ err: error.message }, "archived course grades lookup failed");
-    }
-    return [];
+    if (error.code === "42P01" || error.code === "PGRST205" || /does not exist|schema cache|Could not find/i.test(error.message ?? "")) return [];
+    logger.warn({ err: error.message }, "archived course grades lookup failed");
+    throw new Error("Could not load the archived grades");
   }
   const exclude = new Set(opts.excludeCourseIds ?? []);
   return ((data ?? []) as Record<string, unknown>[])
