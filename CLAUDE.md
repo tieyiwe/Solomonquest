@@ -38,7 +38,7 @@ SolomonQuest is a multi-school LMS: pnpm monorepo, `artifacts/api-server` (Expre
 `.github/workflows/checks.yml` runs all of these on every push and pull request; run them locally first.
 
 - `npx tsc -b lib/api-client-react lib/api-zod`, then `node scripts/typecheck-baseline.mjs` (no new errors vs. the baseline: api-server 11, solomonquest 25; lower it when a count drops).
-- `pnpm run build`.
+- `pnpm run build`, then `node scripts/web-dist-check.mjs`.
 - `node scripts/i18n-check.mjs` in both artifacts, `scripts/help-i18n-check.mjs`, `scripts/video-url-check.mjs`, `scripts/covers-check.mjs` and `scripts/phone-password-check.mjs` (solomonquest), `scripts/sop-check.mjs` (api-server).
 - `node scripts/verify-coverage-check.mjs`, `node scripts/sweep-map.mjs --check`, `node artifacts/api-server/scripts/tenant-check.mjs`, `node artifacts/api-server/scripts/unused-routes-check.mjs`.
 - `pnpm test:security` (real Postgres + PostgREST; see `tests/README.md`).

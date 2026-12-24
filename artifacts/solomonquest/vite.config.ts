@@ -94,6 +94,22 @@ function buildCommit(): string {
   }
 }
 
+/**
+ * The screen recorder of help sessions (rrweb) carries a small worker as text,
+ * ending in a comment that points at a source map it doesn't ship. Drop the
+ * comment, so browsers don't ask us for a file that doesn't exist.
+ */
+function dropLibraryMapComments() {
+  return {
+    name: "drop-library-map-comments",
+    apply: "build" as const,
+    transform(code: string, id: string) {
+      if (!/[\\/]@rrweb[\\/]/.test(id)) return null;
+      return { code: code.replace(/\/\/# sourceMappingURL=[\w.-]+\.map/g, ""), map: null };
+    },
+  };
+}
+
 export default defineConfig({
   base: basePath,
   // Shown in the super admin console so a stale deploy is easy to spot.
@@ -105,6 +121,7 @@ export default defineConfig({
     react(),
     tailwindcss(),
     contentSecurityPolicy(),
+    dropLibraryMapComments(),
     runtimeErrorOverlay(),
     ...(process.env.NODE_ENV !== "production" &&
     process.env.REPL_ID !== undefined
