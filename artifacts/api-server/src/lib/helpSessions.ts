@@ -137,7 +137,7 @@ export function roleMayHelp(helper: SchoolRole | null, helped: SchoolRole | null
   return helper === "teacher" && s.teachersHelp && (helped === "student" || helped === "parent");
 }
 
-/** The teachers of this student's (or this parent's children's) courses in this school. */
+/** The teachers of the courses this student (or this parent's children) takes NOW in this school: a dropped one's teacher has no way into their account. */
 export async function teachersOf(userId: string, role: SchoolRole, schoolId: string): Promise<Set<string>> {
   let students = [userId];
   if (role === "parent") {
@@ -146,7 +146,7 @@ export async function teachersOf(userId: string, role: SchoolRole, schoolId: str
     students = (data ?? []).map((r) => r.student_id as string);
   } else if (role !== "student") return new Set();
   if (!students.length) return new Set();
-  const { data: en, error: e1 } = await supabaseAdmin.from("course_enrollments").select("course_id").in("student_id", students);
+  const { data: en, error: e1 } = await supabaseAdmin.from("course_enrollments").select("course_id").in("student_id", students).eq("status", "active");
   throwIf(e1);
   const courses = [...new Set((en ?? []).map((r) => r.course_id as string))];
   if (!courses.length) return new Set();
