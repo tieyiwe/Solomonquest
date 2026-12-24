@@ -118,4 +118,81 @@ await check("limits: a limited path written in capitals, with a slash or with en
   expect(gifts[19] !== 429 && gifts[20] === 429, "gift form in capitals: " + gifts.join());
 });
 
+await check("old parent invitation: no link to a child who has left the school since", async () => {
+  sql(`insert into auth.users (id, email, email_confirmed_at, last_sign_in_at) values ('11111111-2222-4333-8444-888888888888', 'newparent@x.test', now(), now());
+       insert into profiles (id, email, first_name) values ('11111111-2222-4333-8444-888888888888', 'newparent@x.test', 'Nia') on conflict (id) do update set email = excluded.email`);
+  const links = (student) => Number(one(`select count(*) from parent_student_links where parent_id = '11111111-2222-4333-8444-888888888888' and student_id = '${u(student)}'`));
+  const invite = async (student) => {
+    const r = await raw("POST", "/invitations", "adminA", { email: "newparent@x.test", role: "parent", studentId: u(student), sendEmail: false });
+    expect(r.status === 201, "invited " + show(r));
+    return one(`select token from invitations where email = 'newparent@x.test' order by created_at desc limit 1`);
+  };
+  const accept = (token) => fetch(`${base}/invitations/accept/${token}`, { method: "POST", headers: { Authorization: `Bearer ${tokenFor("11111111-2222-4333-8444-888888888888")}`, "Content-Type": "application/json" }, body: "{}" }).then(async (r) => ({ status: r.status, json: await r.json().catch(() => null) }));
+  const token = await invite("s2");
+  // The child stops being a student here before the parent opens the link (made a teacher; a
+  // purged account takes its invitations with it).
+  const moved = await raw("PATCH", `/users/${u("s2")}/role`, "adminA", { role: "teacher" });
+  expect(moved.status === 200, "role changed " + show(moved));
+  const r = await accept(token);
+  expect(r.status === 200, "accepted " + show(r));
+  await ctx.settle(400);
+  expect(links("s2") === 0, "no link to the child who left");
+  // A child who is still a student is linked as before.
+  sql(`delete from invitations where email = 'newparent@x.test'`);
+  const t2 = await invite("s1");
+  expect((await accept(t2)).status === 200, "second accept");
+  await ctx.settle(400);
+  expect(links("s1") === 1, "linked to the child who is still a student");
+});
+
+await check("assistant actions: a suspended person gets no broadcast, sizes are limited, a deleted program's course takes no announcement or reminder", async () => {
+  const act = (who, tool, input) => raw("POST", "/agent/execute-action", who, { tool, input });
+  sql(`update profiles set is_suspended = true where id = '${u("s2")}'`);
+  ctx.emails.length = 0;
+  const sent = await act("adminA", "send_broadcast", { target_role: "student", method: "email", subject: "Sports day", message: "Bring water." });
+  expect(sent.status === 200, "broadcast " + show(sent));
+  const to = ctx.emails.filter((m) => /Sports day/.test(m.subject ?? "")).map((m) => m.to);
+  expect(to.includes("s1@x.test") && !to.includes("s2@x.test"), "who got it: " + to.join());
+  const inbox = await act("adminA", "send_broadcast", { target_role: "student", method: "chat", subject: "Sports day", message: "Bring water." });
+  expect(inbox.status === 200 && one(`select count(*) from internal_messages where to_user_id = '${u("s2")}'`) === "0", "no in-app copy for the suspended one " + show(inbox));
+  for (const big of [{ subject: "x".repeat(201), message: "m" }, { subject: "s", message: "x".repeat(5001) }, { subject: ["a"], message: "m" }]) {
+    const r = await act("adminA", "send_broadcast", { target_role: "student", method: "chat", ...big });
+    expect(r.status === 400, "oversized or malformed broadcast " + show(r));
+  }
+  // cA2 is in a program that is then deleted.
+  sql(`update auth.users set encrypted_password = encode(sha256('admin-pw'::bytea), 'hex') where id = '${u("adminA")}'`);
+  expect((await raw("DELETE", `/programs/${u("pGone")}`, "adminA", { password: "admin-pw" })).status === 200, "program deleted");
+  const before = one(`select (select count(*) from announcements) || '/' || (select count(*) from reminders)`);
+  const a = await act("adminA", "create_announcement", { title: "Hello", content: "x", course_id: u("cA2") });
+  const b = await act("tA2", "create_announcement", { title: "Hello", content: "x", course_id: u("cA2") });
+  const c = await act("tA2", "create_reminder", { message: "Read", target_role: "student", send_at: new Date(Date.now() + 86400000).toISOString(), course_id: u("cA2") });
+  expect([a, b, c].every((r) => r.status === 404), "deleted program's course: " + [a, b, c].map(show).join(" | "));
+  expect(one(`select (select count(*) from announcements) || '/' || (select count(*) from reminders)`) === before, "nothing was posted");
+  const fine = await act("tA", "create_announcement", { title: "Hello", content: "x", course_id: u("cA") });
+  expect(fine.status === 200, "a live course still takes one " + show(fine));
+});
+
+await check("messages: a reply goes only to the other person of the conversation; sizes and types are checked", async () => {
+  const send = (who, body) => raw("POST", "/messages", who, body);
+  const first = await send("tA", { to_user_id: u("s1"), subject: "Your essay", body: "Well done." });
+  expect(first.status < 300 && first.json?.id, "first message " + show(first));
+  // tA "replies" in that conversation, but to a third person: s1 would read it under the conversation.
+  const third = await send("tA", { to_user_id: u("s2"), subject: "About Sam", body: "SECRETNOTE between teachers", parent_id: first.json.id });
+  expect(third.status === 400 && third.json?.code === "reply_recipient", "reply to a third person " + show(third));
+  const seen = await raw("GET", `/messages/${first.json.id}`, "s1");
+  expect(seen.status === 200 && !JSON.stringify(seen.json).includes("SECRETNOTE"), "the other party sees nothing addressed elsewhere");
+  const reply = await send("s1", { to_user_id: u("tA"), subject: "Re: Your essay", body: "Thank you.", parent_id: first.json.id });
+  expect(reply.status < 300, "a real reply still goes " + show(reply));
+  for (const bad of [{ subject: "x".repeat(301), body: "b" }, { subject: "s", body: "x".repeat(20001) }, { subject: { a: 1 }, body: "b" }, { subject: "s", body: ["b"] }, { subject: "   ", body: "b" }]) {
+    const r = await send("tA", { to_user_id: u("s1"), ...bad });
+    expect(r.status === 400, "refused " + JSON.stringify(bad).slice(0, 40) + " " + show(r));
+  }
+  const res = (body) => raw("POST", `/courses/${u("cA")}/resources`, "tA", { resourceType: "link", externalUrl: "https://example.org/a", ...body });
+  for (const bad of [{ title: { a: 1 } }, { title: "x".repeat(301) }, { title: "ok", description: ["x"] }, { title: "ok", section: "x".repeat(201) }]) {
+    const r = await res(bad);
+    expect(r.status === 400, "resource refused " + JSON.stringify(bad).slice(0, 40) + " " + show(r));
+  }
+  expect((await res({ title: "Reading list" })).status < 300, "a normal resource is saved");
+});
+
 process.exit(ctx.finish() ? 1 : 0);

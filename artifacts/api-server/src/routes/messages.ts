@@ -6,6 +6,9 @@ import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { schoolRoleOf, tenantLookupFailed } from "../lib/tenant";
 import { isViewOnly } from "../lib/viewSession";
 
+const MAX_SUBJECT_CHARS = 300;
+const MAX_BODY_CHARS = 20000;
+
 const router: IRouter = Router();
 
 /**
@@ -378,6 +381,15 @@ router.post(
       res.status(400).json({ error: "to_user_id, subject, and body are required" });
       return;
     }
+    // Sizes and types: a 2 MB body was stored whole, and then e-mailed as the notice's text.
+    if (typeof to_user_id !== "string" || typeof subject !== "string" || typeof body !== "string" || (parent_id !== undefined && parent_id !== null && typeof parent_id !== "string")) {
+      res.status(400).json({ error: "to_user_id, subject, and body must be text" });
+      return;
+    }
+    if (!subject.trim() || !body.trim() || subject.length > MAX_SUBJECT_CHARS || body.length > MAX_BODY_CHARS) {
+      res.status(400).json({ error: `The subject can have at most ${MAX_SUBJECT_CHARS} characters and the message ${MAX_BODY_CHARS}.`, code: "message_too_long" });
+      return;
+    }
 
     // Validate recipient exists and is in same school
     const { data: recipient, error: recipientError } = await supabaseAdmin
@@ -438,12 +450,12 @@ router.post(
       // A reply goes to the other participant of that conversation, or (as
       // for a new message) to someone in the sender's own school.
       const otherParty = parentMsg.from_user_id === userId ? parentMsg.to_user_id : parentMsg.from_user_id;
-      if (
-        !crossSchoolOk &&
-        to_user_id !== otherParty &&
-        !recipientInSchool
-      ) {
-        res.status(400).json({ error: "Recipient is not in the same school" });
+      // A reply goes to the other person of that conversation and nobody
+      // else: addressed to a third person it was still filed under the
+      // conversation, where the other party read a message never sent to them
+      // (and the third person got a reply to a conversation they can't open).
+      if (to_user_id !== otherParty) {
+        res.status(400).json({ error: "A reply goes to the other person in the conversation. Start a new message to write to someone else.", code: "reply_recipient" });
         return;
       }
 
