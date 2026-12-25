@@ -60,6 +60,11 @@ export async function dispatchDueDigests(now = new Date()): Promise<number> {
       .single();
     if (runError || !run) {
       logger.warn({ err: runError, schoolId: settings.schoolId }, "[digest] could not record scheduled run (already sent?)");
+      // Not "already sent" (the slot's unique row): the slot is given back, or
+      // this week's digest would never go out and no run would say so.
+      if (runError && runError.code !== "23505") {
+        await supabaseAdmin.from("school_digest_settings").update({ next_run_at: slot, last_run_at: row.last_run_at ?? null }).eq("school_id", settings.schoolId).eq("next_run_at", next as string);
+      }
       continue;
     }
     started++;

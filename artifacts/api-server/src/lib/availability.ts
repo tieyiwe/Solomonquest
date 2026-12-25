@@ -1,7 +1,8 @@
 import { supabaseAdmin } from "./supabase";
 import { logger } from "./logger";
+import { must } from "./must";
 import { msg } from "../i18n";
-import { dispatchNotifications } from "./notifyAudience";
+import { deliver } from "./notifications";
 
 /**
  * Start dates ("available from") for assignments and quizzes
@@ -118,16 +119,16 @@ export function resetOpenNoticeIfNeeded(
 /** Notifies a course's active students that an assignment or quiz is now open. */
 async function notifyStudentsOpen(kind: ScheduledKind, row: Record<string, unknown>): Promise<void> {
   const courseId = row.course_id as string;
-  const { data: enrollments } = await supabaseAdmin
+  const enrollments = must(await supabaseAdmin
     .from("course_enrollments")
     .select("student_id")
     .eq("course_id", courseId)
-    .eq("status", "active");
+    .eq("status", "active"));
   if (!enrollments || enrollments.length === 0) return;
   const title = String(row.title ?? "");
   // Through the shared fan-out so the student's notification preferences
   // ("assignments"), language and email delivery apply.
-  dispatchNotifications({
+  await deliver({
     recipients: enrollments.map((e: Record<string, unknown>) => ({
       userId: e.student_id as string,
       link: kind === "quiz" ? "/dashboard/student/quizzes" : `/dashboard/student/courses/${courseId}`,
@@ -140,7 +141,20 @@ async function notifyStudentsOpen(kind: ScheduledKind, row: Record<string, unkno
     courseId,
     // Only students who still belong to the course's school.
     membersOnly: true,
+    orThrow: true,
   });
+}
+
+/** Claimed, and the notice could not go out: not announced yet after all. */
+async function notifyOrGiveBack(kind: ScheduledKind, row: Record<string, unknown>): Promise<boolean> {
+  try {
+    await notifyStudentsOpen(kind, row);
+    return true;
+  } catch (err) {
+    logger.error({ err, kind, id: row.id }, "[openings] notify failed");
+    await supabaseAdmin.from(tableOf(kind)).update({ open_notified_at: null }).eq("id", row.id as string);
+    return false;
+  }
 }
 
 const tableOf = (kind: ScheduledKind) => (kind === "quiz" ? "quizzes" : "assignments");
@@ -162,11 +176,11 @@ export async function announceIfOpen(
   try {
     if (row.is_published !== true) return;
     if (!hasStartDateColumns(row)) {
-      if (kind === "assignment" && opts.justPublished) await notifyStudentsOpen(kind, row);
+      if (kind === "assignment" && opts.justPublished) void notifyStudentsOpen(kind, row).catch((err) => logger.error({ err, id: row.id }, "[openings] notify failed"));
       return;
     }
     if (row.open_notified_at || isNotOpenYet(row)) return;
-    const { data: claimed } = await supabaseAdmin
+    const claim = () => supabaseAdmin
       .from(tableOf(kind))
       .update({ open_notified_at: new Date().toISOString() })
       .eq("id", row.id as string)
@@ -174,7 +188,12 @@ export async function announceIfOpen(
       .is("open_notified_at", null)
       .select("id")
       .maybeSingle();
-    if (claimed) await notifyStudentsOpen(kind, row);
+    // Twice: the scheduled job announces only what has a start date, so
+    // nobody would hear of this one.
+    let claimed = await claim();
+    if (claimed.error) claimed = await claim();
+    // The answer to the teacher doesn't wait for the e-mails.
+    if (must(claimed)) void notifyOrGiveBack(kind, row).catch((err) => logger.error({ err, id: row.id }, "[openings] could not be given back"));
   } catch (err) {
     logger.warn({ err, kind, id: row.id }, "[openings] announce failed");
   }
@@ -213,12 +232,7 @@ export async function dispatchDueOpenings(): Promise<number> {
         .select("id")
         .maybeSingle();
       if (!claimed) continue; // another instance took it
-      try {
-        await notifyStudentsOpen(kind, row);
-        sent += 1;
-      } catch (err) {
-        logger.error({ err, kind, id: row.id }, "[openings] notify failed");
-      }
+      if (await notifyOrGiveBack(kind, row)) sent += 1;
     }
   }
   return sent;

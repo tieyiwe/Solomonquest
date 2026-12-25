@@ -1,11 +1,13 @@
+import { randomUUID } from "node:crypto";
 import { appUrl } from "./appUrl";
 import { supabaseAdmin } from "./supabase";
 import { isSmtpConfigured, sendGenericNotificationEmail } from "./email";
 import { logger } from "./logger";
+import { must } from "./must";
 import { localize, recipientLocales, type Locale, type Localized } from "../i18n";
 import { mentionsHidden } from "./deletedPrograms";
 import { schoolRolesOf, type SchoolRole } from "./tenant";
-import { linkWithSchool, notificationSchool } from "./notificationSchool";
+import { findNotificationSchool, linkWithSchool } from "./notificationSchool";
 import { schoolMemberRoles } from "./memberships";
 import { suspendedInSchool } from "./memberSuspensions";
 
@@ -91,6 +93,8 @@ export interface DeliveryOptions {
   /** Set false for in-app only, or (inApp false) for e-mail only. */
   email?: boolean;
   inApp?: boolean;
+  /** For the scheduled jobs, which try again later: throws when the database kept it from going out. */
+  orThrow?: boolean;
 }
 
 export interface DeliveryResult {
@@ -160,6 +164,12 @@ async function claimEvent(key: string, windowSeconds?: number): Promise<boolean 
 
 const settledKeys = new Set<string>();
 
+/** Gives back what a job claimed and then could not send, for its next run. */
+export async function releaseEvents(keys: string[]): Promise<void> {
+  for (const k of keys) settledKeys.delete(k);
+  if (keys.length) must(await supabaseAdmin.from("notification_events").delete().in("key", keys));
+}
+
 /**
  * The claim for a job that runs again every minute (due soon, program
  * reminders). Two differences from an event that happens once:
@@ -180,7 +190,8 @@ export async function claimRecurringEvent(key: string): Promise<boolean> {
 
 async function insertRows(rows: Record<string, unknown>[]): Promise<number> {
   let inserted = 0;
-  for (const part of chunk(rows, INSERT_CHUNK)) {
+  const chunks = chunk(rows, INSERT_CHUNK);
+  for (const part of chunks) {
     const payload = Date.now() < schoolColumnMissingUntil ? part.map(({ school_id: _s, ...r }) => r) : part;
     let { error } = await supabaseAdmin.from("notifications").insert(payload);
     if (error && missingColumn(error, "school_id")) {
@@ -188,8 +199,13 @@ async function insertRows(rows: Record<string, unknown>[]): Promise<number> {
       logger.warn("[notifications] notifications.school_id missing: run notifications-delivery.sql");
       ({ error } = await supabaseAdmin.from("notifications").insert(part.map(({ school_id: _s, ...r }) => r)));
     }
-    if (error) logger.error({ err: error.message }, "[notifications] insert failed");
-    else inserted += part.length;
+    // Again, by the rows' own ids: one that is there already (only the answer was lost) isn't doubled.
+    if (error) ({ error } = await supabaseAdmin.from("notifications").upsert(payload, { onConflict: "id", ignoreDuplicates: true }));
+    if (error) {
+      logger.error({ err: error.message }, "[notifications] insert failed");
+      // Nothing has gone out yet: the whole notice is tried again.
+      if (part === chunks[0]) throw new NothingSent(error.message);
+    } else inserted += part.length;
   }
   return inserted;
 }
@@ -209,6 +225,27 @@ type Profile = {
 };
 
 export async function deliver(n: DeliveryOptions): Promise<DeliveryResult> {
+  const progress = { claimed: false };
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await deliverOnce(n, progress);
+    } catch (err) {
+      if (!(err instanceof NothingSent)) throw err;
+      if (attempt >= 2) {
+        logger.error({ err: err.message, type: n.type }, "[notifications] could not be sent");
+        if (n.orThrow) throw err;
+        return { inApp: 0, emailed: 0, recipients: 0 };
+      }
+      await new Promise((r) => setTimeout(r, 200 * (attempt + 1)));
+    }
+  }
+}
+
+/** The database didn't answer, and nobody has been told anything yet. */
+class NothingSent extends Error {}
+const orNothingSent = <T>(p: Promise<T>): Promise<T> => p.catch((err: Error) => { throw new NothingSent(err.message); });
+
+async function deliverOnce(n: DeliveryOptions, progress: { claimed: boolean }): Promise<DeliveryResult> {
   const none = { inApp: 0, emailed: 0, recipients: 0 };
   // One entry per person (first link wins), never the actor.
   const byId = new Map<string, DeliveryRecipient>();
@@ -226,11 +263,11 @@ export async function deliver(n: DeliveryOptions): Promise<DeliveryResult> {
   }
 
   // The school it is about: given, else the course's (metadata or link).
-  const brand = await notificationSchool({
+  const brand = await orNothingSent(findNotificationSchool({
     schoolId: n.schoolId ?? null,
     metadata: { ...meta, ...(n.courseId ? { courseId: n.courseId } : {}) },
     links,
-  });
+  }));
   const schoolId = brand?.id ?? null;
 
   // Only people who still belong to the school. No school found (its course
@@ -250,7 +287,7 @@ export async function deliver(n: DeliveryOptions): Promise<DeliveryResult> {
     } catch (err) {
       // A failed lookup notifies nobody rather than someone who left.
       logger.error({ err: (err as Error).message }, "[notifications] membership lookup failed; nothing sent");
-      return none;
+      throw new NothingSent((err as Error).message);
     }
     const allowed = Array.isArray(n.membersOnly) ? new Set<string>(n.membersOnly) : null;
     for (const [id, r] of [...byId]) {
@@ -269,7 +306,8 @@ export async function deliver(n: DeliveryOptions): Promise<DeliveryResult> {
   }
 
   // Exactly once (after the cheap checks, so a skipped event doesn't use its key).
-  if (n.dedupeKey && !(await claimNotificationEvent(n.dedupeKey, n.dedupeWindowSeconds))) return none;
+  if (n.dedupeKey && !progress.claimed && !(await claimNotificationEvent(n.dedupeKey, n.dedupeWindowSeconds))) return none;
+  progress.claimed = true;
 
   const ids = [...byId.keys()];
   const profiles: Profile[] = [];
@@ -284,7 +322,7 @@ export async function deliver(n: DeliveryOptions): Promise<DeliveryResult> {
     }
     if (error) {
       logger.error({ err: error.message }, "[notifications] profile lookup failed");
-      continue;
+      throw new NothingSent(error.message);
     }
     // A suspended account (super admin "Suspend user") is locked out of the
     // app; it must not go on receiving the school's chat messages, grades,
@@ -361,6 +399,7 @@ export async function deliver(n: DeliveryOptions): Promise<DeliveryResult> {
   const rows = inAppTargets
     .filter((p) => !collapsed.has(p.id))
     .map((p) => ({
+      id: randomUUID(),
       user_id: p.id,
       type: n.type,
       title: textFor(p.id).title,
@@ -429,6 +468,7 @@ interface NotifyOptions {
   transactional?: boolean;
   email?: boolean;
   inApp?: boolean;
+  orThrow?: boolean;
 }
 
 /** In-app row + e-mail (per preferences) for each of these people. */
