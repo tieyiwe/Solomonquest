@@ -828,6 +828,36 @@ await check("shared computer: a video that must be watched to the end starts fro
   } finally { await c.close(); }
 });
 
+await check("applying: the school's questions can't be loaded: it says so with Retry instead of going on without them (it was taken for a school without questions)", async () => {
+  sql(`update schools set applications_open = true where id = '${u("sA")}';
+    insert into programs (id, school_id, name, is_active) values ('00000000-0000-4000-b000-0000000004f1', '${u("sA")}', 'QX_apply_program', true);
+    delete from application_form_fields where school_id = '${u("sA")}';
+    insert into application_form_fields (school_id, label, field_type, is_required, sort_order) values ('${u("sA")}', 'QX_why_us', 'text', true, 1)`);
+  const c = await newContext("iPhone SE", { lang: "fr" });
+  try {
+    await signInScript(c, "sB1");
+    const page = await newPage(c);
+    let down = true;
+    await page.route("**/application-form", (r) => (down ? r.fulfill({ status: 500, contentType: "application/json", body: '{"error":"Something went wrong. Please try again."}' }) : r.fallback()));
+    await page.goto(BASE + "/alpha/apply", { waitUntil: "load" });
+    const picker = page.getByTestId("program-picker");
+    await picker.waitFor({ timeout: 15000 });
+    await picker.getByRole("button", { name: /QX_apply_program/ }).click();
+    await page.getByTestId("apply-continue").click();
+    const failed = page.getByTestId("form-failed");
+    await failed.waitFor({ timeout: 20000 });
+    expect(!/Something went wrong/.test(await page.evaluate(() => document.body.innerText)), "in English");
+    const next = page.getByRole("button", { name: /vérifier|continuer|suivant/i }).last();
+    expect(!(await next.count()) || (await next.isDisabled()), "can go on without the questions");
+    down = false;
+    await failed.getByRole("button").click();
+    await page.getByText("QX_why_us").first().waitFor({ timeout: 10000 });
+  } finally {
+    await c.close();
+    sql(`delete from application_form_fields where school_id = '${u("sA")}'; delete from programs where name = 'QX_apply_program'; update schools set applications_open = false where id = '${u("sA")}'`);
+  }
+});
+
 await check("teacher: marking work lowers the number waiting for a mark at once", async () => {
   const r = await ctx.call("POST", "/assignments/essay/submissions", "s1", { content: "QX_my_answer" });
   expect(r.status < 300, `hand in: ${r.status}`);

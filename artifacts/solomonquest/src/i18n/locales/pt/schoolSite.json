@@ -65,6 +65,8 @@
     "lead": "Poucos passos rápidos. Suas respostas vão só para {{school}}.",
     "chooseProgram": "Escolha um programa",
     "programsFailed": "Não foi possível carregar os programas desta escola. Verifique sua conexão e tente de novo.",
+    "formFailed": "Não foi possível carregar as perguntas desta escola. Verifique sua conexão e tente de novo.",
+    "answerRequired": "Responda à pergunta da escola: {{question}}",
     "chooseToContinue": "Escolha um programa para continuar.",
     "chooseProgramLead": "Escolha o programa ao qual você está se candidatando. Os cursos dele são selecionados para você.",
     "feeNotice": "Esta escola cobra uma taxa de inscrição de <b>{{amount}}</b>, paga on-line ao enviar.",
