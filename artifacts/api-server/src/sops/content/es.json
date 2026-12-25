@@ -1080,7 +1080,7 @@
       ],
       "steps": [
         { "action": "Abra Usuarios. La tarjeta Lo que pueden hacer los demás administradores está arriba; solo usted la ve.", "where": "Usuarios" },
-        { "action": "Busque al administrador. Cada uno tiene cuatro interruptores: Datos de pago, Dirección web, Eliminación de la escuela, y Pagos de admisión y patrocinio.", "tip": "Datos de pago incluye el destinatario de Zelle, la cuenta de Stripe y las instrucciones de pago. Dirección web incluye la dirección web de la escuela y su dominio propio. Pagos de admisión y patrocinio incluye lo que pagan solicitantes y patrocinadores para completar una admisión, cuándo, si es reembolsable, y los ajustes de patrocinio." },
+        { "action": "Busque al administrador. Cada uno tiene cuatro interruptores: Datos de pago, Dirección web, Eliminación de la escuela, y Pagos de admisión y patrocinio.", "tip": "Datos de pago incluye el destinatario de Zelle, la cuenta de Stripe, las instrucciones de pago y las indicaciones para donantes. Dirección web incluye la dirección web de la escuela y su dominio propio. Pagos de admisión y patrocinio incluye lo que pagan solicitantes y patrocinadores para completar una admisión, cuándo, si es reembolsable, y los ajustes de patrocinio." },
         { "action": "Active solo lo que esta persona necesita. Funciona al instante, y recibe una notificación.", "warning": "Datos de pago permite cambiar adónde va el dinero de la escuela. Permítalo solo a alguien a quien confiaría la cuenta bancaria de la escuela." },
         { "action": "Para retirarlo, desactive el interruptor. Deja de funcionar al instante, y se le avisa." },
         { "action": "Esté atento a sus notificaciones: se le avisa cada vez que un administrador autorizado cambia los datos de pago, la dirección web o el dominio, los pagos de admisión o el patrocinio, o solicita la eliminación de la escuela." }
@@ -1160,6 +1160,7 @@
         "Contabilidad muestra el total en Donaciones."
       ],
       "problems": [
+        { "q": "Dice que solo el propietario de la escuela, o un administrador autorizado por él, puede cambiar esto.", "a": "La otra forma de donar decide adónde va el dinero de la escuela, por eso pertenece al propietario. Pide al propietario que te permita los datos de pago. Puedes seguir cambiando el resto de los ajustes de donación." },
         { "q": "Marqué como recibida la donación equivocada.", "a": "Toca Deshacer. Sale de tus ingresos y vuelve a esperar. El donante ya recibió el agradecimiento; escríbele si hace falta." },
         { "q": "Un donante que pagó con tarjeta quiere su dinero.", "a": "Reembolsa el pago en Stripe. La donación aparece como reembolsada y sale de tus ingresos." }
       ]

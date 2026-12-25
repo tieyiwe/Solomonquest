@@ -1,8 +1,9 @@
 import { supabaseAdmin } from "./supabase";
 import { logger } from "./logger";
 import { getStripe } from "./stripe";
+import { must } from "./must";
 import { inTurn } from "./checkoutGuard";
-import { recordLedgerEntry, voidLedgerEntry, type LedgerRow } from "./tuitionLedger";
+import { isMissingRelation, recordLedgerEntry, voidLedgerEntry, type LedgerRow } from "./tuitionLedger";
 import { alertAdmissions } from "./admissionsAlerts";
 import { applyDonationRefund } from "./donations";
 import { applyAdmissionPaymentRefund } from "./admissionPayments";
@@ -45,13 +46,16 @@ export async function applyStripeRefund(account: string | null | undefined, refu
   const pi = piOf(refund);
   if (!refund?.id || !pi || !account) return "ignored: no payment";
   // The card payment it refunds, in our books.
-  const { data: original } = await supabaseAdmin
+  // Each lookup that fails throws, so Stripe sends the refund again: read as
+  // "not one of our payments", the refund was dropped and the books kept the money.
+  const { data: original, error: originalError } = await supabaseAdmin
     .from("tuition_ledger_entries")
     .select("*")
     .eq("source", "stripe")
     .eq("reference", pi)
     .eq("kind", "payment")
     .maybeSingle();
+  if (originalError && !isMissingRelation(originalError)) throw new Error(originalError.message);
   const paid = original as LedgerRow | null;
   if (!paid) {
     // A deposit paid to complete an admission, not on a tuition account yet.
@@ -62,11 +66,11 @@ export async function applyStripeRefund(account: string | null | undefined, refu
     return (await applyApplicationFeeRefund(account, refund)) ? "application fee refund" : "ignored: not a tuition payment";
   }
   // Only from the school's own Stripe account.
-  const { data: school } = await supabaseAdmin.from("schools").select("stripe_connect_account_id").eq("id", paid.school_id).maybeSingle();
+  const school = must(await supabaseAdmin.from("schools").select("stripe_connect_account_id").eq("id", paid.school_id).maybeSingle());
   if (!school?.stripe_connect_account_id || school.stripe_connect_account_id !== account) return "ignored: account mismatch";
 
   return inTurn(`stripe-refund:${refund.id}`, async () => {
-    const { data: seen } = await supabaseAdmin.from("tuition_ledger_entries").select("*").eq("source", "stripe").eq("reference", refund.id).maybeSingle();
+    const seen = must(await supabaseAdmin.from("tuition_ledger_entries").select("*").eq("source", "stripe").eq("reference", refund.id).maybeSingle());
     const existing = seen as LedgerRow | null;
     const currency = String(refund.currency || paid.currency || "usd").toLowerCase();
 
@@ -104,6 +108,15 @@ export async function applyStripeRefund(account: string | null | undefined, refu
     await tell(paid, refund, currency, "refunded");
     return "refund recorded";
   });
+}
+
+/** The refunds and disputes of a payment recorded late: any that arrived before it found nothing to come off. */
+export async function catchUpLatePayment(account: string, paymentIntentId: string): Promise<void> {
+  const refunds = await getStripe().refunds.list({ payment_intent: paymentIntentId, limit: 100 }, { stripeAccount: account });
+  for (const r of refunds.data ?? []) await applyStripeRefund(account, r as unknown as RefundLike);
+  const { applyStripeDispute } = await import("./stripeDisputes");
+  const disputes = await getStripe().disputes.list({ payment_intent: paymentIntentId, limit: 100 }, { stripeAccount: account });
+  for (const d of disputes.data ?? []) await applyStripeDispute(account, d);
 }
 
 async function tell(paid: LedgerRow, refund: RefundLike, currency: string, what: "refunded" | "failed"): Promise<void> {

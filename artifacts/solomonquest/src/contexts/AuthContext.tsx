@@ -80,6 +80,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [_, setLocation] = useLocation();
   const loggedInRef = useRef(false);
   const sessionUserIdRef = useRef<string | null>(null);
+  // Whose data the query cache holds, kept while nobody is signed in: a
+  // session that ends by itself (expired, ended on another device or in
+  // another tab) doesn't go through signOut below.
+  const cacheOwnerRef = useRef<string | null>(null);
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data: { session } }) => {
@@ -98,6 +102,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setSession(session);
       setIsLoadingSession(false);
       sessionUserIdRef.current = session?.user?.id ?? null;
+      if (session?.user?.id) cacheOwnerRef.current = session.user.id;
     });
 
     const {
@@ -116,11 +121,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (newUserId !== sessionUserIdRef.current) {
         // Another account in this tab (or in another tab of this browser,
         // which shares the session): nothing the previous one loaded may
-        // stay on screen under the new one's name and school.
-        if (sessionUserIdRef.current && newUserId) void queryClient.resetQueries();
+        // stay on screen under the new one's name and school. Also when
+        // nobody was signed in for a while in between.
+        if (cacheOwnerRef.current && newUserId && newUserId !== cacheOwnerRef.current) void queryClient.resetQueries();
         else queryClient.removeQueries({ queryKey: getGetMeQueryKey() });
       }
       sessionUserIdRef.current = newUserId;
+      if (newUserId) cacheOwnerRef.current = newUserId;
 
       if (event === "SIGNED_IN" && !loggedInRef.current) {
         loggedInRef.current = true;
@@ -135,6 +142,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           removeAllDrafts();
           clearChatDrafts();
           clearLinkedSchools();
+          // ...and everything loaded for them, on their way to the sign-in page.
+          if (cacheOwnerRef.current) {
+            queryClient.clear();
+            cacheOwnerRef.current = null;
+          }
           // Only a real sign-out: a visitor who never signed in keeps the language they chose.
           if (event === "SIGNED_OUT") forgetLocaleChoice();
         }
@@ -278,6 +290,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     queryClient.clear();
     setSession(null);
     sessionUserIdRef.current = null;
+    cacheOwnerRef.current = null;
     setLocation("/auth/login");
   };
 

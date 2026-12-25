@@ -19,6 +19,8 @@
 --   - a suspended account, and an admin or teacher of a suspended or deleted
 --     school, can no longer replace the school's logo or Zelle QR code, or
 --     delete course files (the API locked them out; storage did not);
+--   - the same for someone only this school has suspended
+--     (school_member_suspensions, payment-disputes.sql);
 --   - a teacher uploads to and deletes from the courses they teach, not every
 --     course of the school;
 --   - the school is the one the person is working in (profiles.school_id),
@@ -56,6 +58,12 @@ begin
   if v_prof is null or coalesce((v_prof->>'is_suspended')::boolean, false) then return false; end if;
   if v_prof->>'role' = 'super_admin' then return true; end if;
   if v_prof->>'role' is distinct from 'admin' or v_prof->>'school_id' is distinct from p_school_id then return false; end if;
+  -- Suspended by this school (payment-disputes.sql; that table may not exist yet).
+  if to_regclass('public.school_member_suspensions') is not null
+     and exists (select 1 from public.school_member_suspensions x
+                 where x.user_id = auth.uid() and x.school_id::text = p_school_id) then
+    return false;
+  end if;
   select to_jsonb(s) into v_school from public.schools s where s.id::text = p_school_id;
   return v_school is not null
      and coalesce((v_school->>'is_active')::boolean, true)
@@ -82,6 +90,12 @@ begin
   if v_course is null then return false; end if;
   if v_prof->>'role' = 'super_admin' then return true; end if;
   if v_prof->>'school_id' is null or v_prof->>'school_id' is distinct from v_course->>'school_id' then return false; end if;
+  -- Suspended by this school (payment-disputes.sql; that table may not exist yet).
+  if to_regclass('public.school_member_suspensions') is not null
+     and exists (select 1 from public.school_member_suspensions x
+                 where x.user_id = auth.uid() and x.school_id::text = v_course->>'school_id') then
+    return false;
+  end if;
   if not (v_prof->>'role' = 'admin'
           or (v_prof->>'role' = 'teacher' and v_course->>'teacher_id' = auth.uid()::text)) then
     return false;

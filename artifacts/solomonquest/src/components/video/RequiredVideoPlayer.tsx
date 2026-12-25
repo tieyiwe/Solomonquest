@@ -1,6 +1,8 @@
 import { useRef, useState, useCallback, useEffect } from "react";
 import { Play, Pause, Volume2, VolumeX, Lock, CheckCircle2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useAuth } from "@/contexts/AuthContext";
+import { videoPositionKey } from "@/lib/deviceDrafts";
 import { supabase } from "@/lib/supabase";
 import { t } from "@/i18n";
 
@@ -40,7 +42,10 @@ export function RequiredVideoPlayer({ src, onComplete, className = "", assignmen
   // picks up where they stopped instead of rewatching from 0:00 — which they
   // couldn't skip through. The server's record wins for assignments; this
   // device's copy covers lessons and the seconds since the last report.
-  const storageKey = `sq_video_pos:${assignmentId ?? src}`;
+  // Per account: on a shared computer the next student started at the last
+  // one's position and could skip the part they never watched.
+  const { user } = useAuth();
+  const storageKey = videoPositionKey(user?.id ?? null, assignmentId ?? src);
   const [resumeAt, setResumeAt] = useState<number | null>(() => {
     try {
       const v = Number(localStorage.getItem(storageKey));

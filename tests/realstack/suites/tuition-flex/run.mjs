@@ -578,6 +578,18 @@ await check("applicants see the public price of ONE published stand-alone course
   const draft = await call("GET", "/tuition-plans?courseId=cS", "s1");
   expect(draft.status === 200 && draft.json.length === 0, "draft course price: " + show(draft));
 });
+await check("a registration fee inside the price can't leave installments too small to pay by card, whichever is set first", async () => {
+  const pay = (installmentCount, extra = {}) => ({ programId: "pF", amountCents: 1000, currency: "usd", allowFullPayment: false, allowInstallments: true, installmentCount, registrationIncluded: true, ...extra });
+  const fee = (amountCents) => call("PUT", "/tuition/registration-fee", "adminA", { scope: "program", id: "pF", amountCents, currency: "usd" });
+  ok(await setPlan(pay(5)), "10.00 in 5", 201);
+  const high = await fee(900);
+  expect(high.status === 400 && high.json.code === "installment_too_small", `9.00 fee, 5 parts of 0.20: ${show(high)}`);
+  ok(await fee(700), "7.00 fee leaves 5 x 0.60");
+  // Flexible installments aren't split, so nothing is too small.
+  ok(await setPlan({ ...pay(2), installmentMode: "flexible" }), "flexible", 201);
+  ok(await fee(900), "9.00 with flexible installments");
+});
+
 const failed = ctx.finish();
 https.request = realHttpsRequest;
 fakeStripe.close();

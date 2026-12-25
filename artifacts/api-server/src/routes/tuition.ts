@@ -539,6 +539,10 @@ router.post("/tuition-payments", requireAuth, async (req: AuthenticatedRequest, 
     const billedFee = plan.program_id && "registration_included" in plan ? ((await supabaseTuitionRepo.findIncludedRegistration?.(req.userId as string, plan.program_id as string)) ?? 0) : 0;
     const amountCents = (plan.amount_cents as number) - billedFee;
     if (billedFee > 0 && amountCents <= 0) return { status: 400, body: { error: "Your registration fee already covers this price.", code: "nothing_to_pay" } };
+    // The 0.50 rule again, on what is really split.
+    if (method === "installments" && Math.floor(amountCents / Math.max(2, installmentCount as number)) < MIN_INSTALLMENT_CENTS) {
+      return { status: 400, body: tooSmallError(amountCents, installmentCount as number) };
+    }
 
     const { data: payment, error: paymentError } = await supabaseAdmin
       .from("tuition_payments")
@@ -693,17 +697,26 @@ router.post(
       // Balances are computed from the tuition ledger, so the amount this
       // marks as received must be in it too (what was still owed on the
       // installment). Staff use this as "Mark paid" for offline money.
-      await recordInstallmentPayment({
-        schoolId: payment.school_id as string,
-        studentId: payment.student_id as string,
-        paymentId: payment.id as string,
-        installmentId: claimedInst.id as string,
-        currency: payment.currency as string,
-        source: isSchoolStaff && !isOwnPayment ? "manual" : "simulated",
-        method: "other",
-        note: isSchoolStaff && !isOwnPayment ? "Marked paid from the Tuition page" : "Test payment (simulated, no money moved)",
-        recordedBy: req.userId ?? null,
-      });
+      try {
+        await recordInstallmentPayment({
+          schoolId: payment.school_id as string,
+          studentId: payment.student_id as string,
+          paymentId: payment.id as string,
+          installmentId: claimedInst.id as string,
+          currency: payment.currency as string,
+          source: isSchoolStaff && !isOwnPayment ? "manual" : "simulated",
+          method: "other",
+          note: isSchoolStaff && !isOwnPayment ? "Marked paid from the Tuition page" : "Test payment (simulated, no money moved)",
+          recordedBy: req.userId ?? null,
+        });
+      } catch (err) {
+        // Not in the books: not "paid" either. Put back as it was, and say so
+        // (it used to answer "paid" while the balance still showed it owed).
+        logger.error({ err, installmentId: claimedInst.id }, "simulate-pay: the ledger entry could not be written");
+        await supabaseAdmin.from("tuition_installments").update({ status: claimedInst.status, paid_at: claimedInst.paid_at ?? null }).eq("id", claimedInst.id as string);
+        await supabaseAdmin.from("tuition_payments").update({ status: payment.status, updated_at: new Date().toISOString() }).eq("id", id);
+        return { status: 500, error: "The payment could not be recorded. Nothing was changed. Try again in a moment." };
+      }
       return { updatedPayment: updatedPayment as Record<string, unknown> };
     });
     if ("error" in outcome) {
@@ -802,12 +815,20 @@ router.post(
 
     // Charge what's still owed on the installment: an admin may already have
     // recorded part of it (cash, bank transfer) in the ledger.
-    const amountDue = await remainingForInstallment(
-      payment.school_id as string,
-      payment.student_id as string,
-      nextUnpaid.id as string,
-      nextUnpaid.amount_cents as number
-    );
+    let amountDue: number;
+    try {
+      amountDue = await remainingForInstallment(
+        payment.school_id as string,
+        payment.student_id as string,
+        nextUnpaid.id as string,
+        nextUnpaid.amount_cents as number
+      );
+    } catch (err) {
+      // Not known: never charged as if nothing had been paid.
+      logger.error({ err }, "tuition checkout: the balance could not be read");
+      res.status(500).json({ error: "Could not load the figures. Try again in a moment." });
+      return;
+    }
     if (amountDue <= 0) {
       res.status(400).json({ error: flexible ? "This balance is already paid." : "This installment is already covered." });
       return;

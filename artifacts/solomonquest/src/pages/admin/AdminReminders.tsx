@@ -38,6 +38,7 @@ import { ArrowLeft, Bell, Loader2, Trash2, Search, Users } from "lucide-react";
 import { Link } from "wouter";
 import { toast } from "sonner";
 import { EmptyState } from "@/components/common/States";
+import { isoToLocalInput } from "@/components/assignments/Schedule";
 import { t } from "@/i18n";
 import { formatDateTime } from "@/i18n/format";
 import { roleText } from "./i18nHelpers";
@@ -241,7 +242,7 @@ export default function AdminReminders() {
     return r.targetRole ? roleText(r.targetRole) : t("admin.reminders.unknown");
   };
 
-  const minDateTime = new Date(Date.now() + 60_000).toISOString().slice(0, 16);
+  const minDateTime = isoToLocalInput(new Date(Date.now() + 60_000).toISOString());
 
   return (
     <AdminLayout>

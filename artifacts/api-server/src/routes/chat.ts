@@ -106,6 +106,20 @@ export async function assertChannelMember(
   return programChannelOpenTo(rel, userId, viewer.role);
 }
 
+/**
+ * The school's own General channel. It belongs to the school, not to a
+ * person: it used to be stamped with whoever opened chat first, and that
+ * person (often a student) could archive it, delete it for everyone and
+ * remove anyone's messages in it. Rows still carrying such a stamp give
+ * nobody anything; only the school's admins look after it. (By name too: a
+ * school's channel from before it was marked.)
+ */
+function isSchoolGeneral(channel: Record<string, unknown>): boolean {
+  return channel.school_default === true || (channel.type === "public" && channel.name === "General" && !!channel.school_id);
+}
+/** Who made a channel, for the rules its creator has; nobody for the school's General. */
+const channelCreator = (channel: Record<string, unknown>): string | null => (isSchoolGeneral(channel) ? null : ((channel.created_by as string | null) ?? null));
+
 // ─── Direct messages: one conversation per pair of people per school ───────
 
 /** A super admin "Suspend user" (profile-suspension.sql). False when the column isn't there yet. */
@@ -346,17 +360,7 @@ router.get(
         `
         last_read_at,
         joined_at,
-        chat_channels (
-          id,
-          name,
-          type,
-          course_id,
-          program_id,
-          school_id,
-          created_at,
-          created_by,
-          is_archived
-        )
+        chat_channels ( * )
       `
       )
       .eq("user_id", req.userId ?? "");
@@ -379,7 +383,9 @@ router.get(
           type: channel.type,
           courseId: channel.course_id,
           createdAt: channel.created_at,
-          createdBy: (channel.created_by as string | null) ?? null,
+          createdBy: channelCreator(channel),
+          // Only the school's admins archive or delete it (the menu leaves those out for others).
+          schoolGeneral: isSchoolGeneral(channel),
           isArchived: channel.is_archived ?? false,
           lastReadAt: (m.last_read_at as string | null) ?? null,
           // Unread counting starts from the last read mark, or from when the
@@ -568,7 +574,7 @@ router.put(
     // student, could archive the school-wide General channel before).
     const { data: channel } = await supabaseAdmin
       .from("chat_channels")
-      .select("type, created_by")
+      .select("*")
       .eq("id", channelId)
       .maybeSingle();
     if (!channel) {
@@ -576,8 +582,8 @@ router.put(
       return;
     }
     const isAdmin = req.userRole === "admin" || req.userRole === "super_admin";
-    if (channel.type !== "direct" && channel.created_by !== req.userId && !isAdmin) {
-      res.status(403).json({ error: "Only the channel's creator or an admin can archive it" });
+    if (channel.type !== "direct" && channelCreator(channel) !== req.userId && !isAdmin) {
+      res.status(403).json({ error: isSchoolGeneral(channel) ? "Only an admin of the school can archive this channel" : "Only the channel's creator or an admin can archive it" });
       return;
     }
 
@@ -607,7 +613,7 @@ router.delete(
 
     const { data: channel, error: fetchError } = await supabaseAdmin
       .from("chat_channels")
-      .select("id, type, created_by")
+      .select("*")
       .eq("id", channelId)
       .single();
 
@@ -617,7 +623,7 @@ router.delete(
     }
 
     const isMember = await assertChannelMember(channelId, req.userId!);
-    const isOwner = channel.created_by === req.userId;
+    const isOwner = channelCreator(channel) === req.userId;
     const isAdmin = req.userRole === "admin" || req.userRole === "super_admin";
     // Anyone in a DM can delete it (there's no single "owner" of a direct
     // message); private/public channels require the creator or an admin.
@@ -1624,7 +1630,7 @@ router.delete(
 
     const channelId = message.channel_id as string;
     const [{ data: channel }, isMember] = await Promise.all([
-      supabaseAdmin.from("chat_channels").select("id, type, school_id, created_by").eq("id", channelId).maybeSingle(),
+      supabaseAdmin.from("chat_channels").select("*").eq("id", channelId).maybeSingle(),
       assertChannelMember(channelId, req.userId!),
     ]);
 
@@ -1634,7 +1640,7 @@ router.delete(
     }
 
     const isSender = message.sender_id === req.userId && isMember;
-    const isChannelOwner = channel.type !== "direct" && channel.created_by === req.userId && isMember;
+    const isChannelOwner = channel.type !== "direct" && channelCreator(channel) === req.userId && isMember;
     const isSchoolAdmin =
       req.userRole === "super_admin" ||
       (req.userRole === "admin" && !!req.schoolId && channel.school_id === req.schoolId);
@@ -1772,7 +1778,7 @@ export default router;
  * per school: membership-lifecycle.sql), so a second insert collides and the
  * loser uses the winner's. Without that column yet: the oldest by name.
  */
-async function schoolGeneralChannel(schoolId: string, createdBy: string): Promise<string | null> {
+async function schoolGeneralChannel(schoolId: string): Promise<string | null> {
   const marked = await supabaseAdmin.from("chat_channels").select("id").eq("school_id", schoolId).eq("school_default", true).limit(1);
   const hasMark = !marked.error;
   if (marked.data?.[0]) return marked.data[0].id as string;
@@ -1794,7 +1800,7 @@ async function schoolGeneralChannel(schoolId: string, createdBy: string): Promis
 
   const { data: created, error: createErr } = await supabaseAdmin
     .from("chat_channels")
-    .insert({ name: "General", type: "public", school_id: schoolId, created_by: createdBy, ...(hasMark ? { school_default: true } : {}) })
+    .insert({ name: "General", type: "public", school_id: schoolId, created_by: null, ...(hasMark ? { school_default: true } : {}) })
     .select("id")
     .single();
   if (created) return created.id as string;
@@ -1819,7 +1825,7 @@ export async function enrollUserInSchoolChannels(
   creatorId?: string
 ): Promise<void> {
   // 1. Ensure General channel exists
-  const generalId = await schoolGeneralChannel(schoolId, creatorId ?? userId);
+  const generalId = await schoolGeneralChannel(schoolId);
   if (!generalId) return;
 
   // 2. Fetch all public channels for this school

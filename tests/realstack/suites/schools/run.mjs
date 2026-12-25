@@ -1,6 +1,7 @@
 // Super admin deletes schools; the list AND the dashboard stats agree afterwards.
 //   node suites/schools/run.mjs [filter]
 import { makeCtx } from "../../realctx.mjs";
+import { gw } from "../../gateway.mjs";
 const ctx = await makeCtx({ name: "schools", seedObject: () => ({
   schools: [
     { id: "sEmpty", name: "Empty School", is_active: true },
@@ -85,4 +86,38 @@ await check("the other school is untouched; school admins can't use these routes
   expect((await call("DELETE", "/super-admin/schools/sKeep/quick-delete", "adminK")).status === 403, "admin reached quick-delete");
   expect((await call("GET", "/super-admin/dashboard", "adminK")).status === 403, "admin reached stats");
 });
+const askDeletion = (school) => sql(`insert into school_deletion_requests (school_id, school_name, requested_by, reason) select id, name, '${ctx.A.toU.get("adminK")}', 'closing' from schools where id = '${ctx.A.toU.get(school)}' returning id`).trim().split("\n")[0];
+const reqState = (id) => sql(`select status || ':' || (select count(*) from school_archive a where a.deletion_request_id = r.id) from school_deletion_requests r where id = '${id}'`).trim();
+await check("a deletion request is decided once: two approvals at the same time, or an approval and a rejection, never both count", async () => {
+  for (let i = 0; i < 4; i++) {
+    const id = askDeletion("sKeep");
+    const rs = await Promise.all(["approve", "approve", "reject"].map((d) => call("POST", `/super-admin/deletion-requests/${id}/${d}`, "super", { review_notes: "n" })));
+    const won = rs.map((r) => r.status === 200);
+    expect(won.filter(Boolean).length === 1, `round ${i}: answers ${rs.map((r) => r.status)}; ${reqState(id)}`);
+    expect(reqState(id) === (won[2] ? "rejected:0" : "approved:1"), `round ${i}: answers ${rs.map((r) => r.status)} but stored ${reqState(id)}`);
+    sql(`delete from school_archive where deletion_request_id = '${id}'; delete from school_deletion_requests where id = '${id}'`);
+  }
+});
+await check("a deletion request is not approved when the school's archive can't be written; approving again works", async () => {
+  ctx.allow500();
+  const id = askDeletion("sKeep");
+  gw.failRest = (m, p) => m === "POST" && /^\/school_archive/.test(p.replace("/rest/v1", ""));
+  let r;
+  try { r = await call("POST", `/super-admin/deletion-requests/${id}/approve`, "super", {}); } finally { gw.failRest = null; }
+  expect(r.status === 500 && reqState(id) === "pending:0", `answered ${r.status}, stored ${reqState(id)}: approved with no way back`);
+  expect((await call("POST", `/super-admin/deletion-requests/${id}/approve`, "super", {})).status === 200 && reqState(id) === "approved:1", `again: ${reqState(id)}`);
+});
+await check("platform usage: each school's money per currency, refunds taken off, voided entries left out, as in its own books", async () => {
+  const day = new Date().toISOString().slice(0, 10);
+  const K = ctx.A.toU.get("sKeep"), st = ctx.A.toU.get("stuK");
+  const entry = (kind, cents, cur, voided = "null") => sql(`insert into tuition_ledger_entries (school_id, student_id, amount_cents, currency, kind, method, paid_on, voided_at, void_reason) values ('${K}', '${st}', ${cents}, '${cur}', '${kind}', 'cash', '${day}', ${voided}, 'typo')`);
+  entry("payment", 50000, "usd"); entry("refund", 20000, "usd"); entry("payment", 9000, "usd", "now()"); entry("payment", 700000, "ghs"); entry("discount", 5000, "usd");
+  sql(`insert into expenses (school_id, description, amount_cents, currency, expense_date) values ('${K}', 'Paper', 10000, 'usd', '${day}'), ('${K}', 'Rent', 300000, 'ghs', '${day}')`);
+  const r = await call("GET", "/super-admin/usage?days=30", "super");
+  expect(r.status === 200, `usage ${r.status}`);
+  const row = r.json.schools.find((s) => s.schoolName === "Keep School");
+  const by = Object.fromEntries((row?.money ?? []).map((m) => [m.currency, [m.tuitionRevenueCents, m.expensesCents, m.netCents].join()]));
+  expect(by.usd === "30000,10000,20000" && by.ghs === "700000,300000,400000", `usage: ${JSON.stringify(row)}`);
+});
+
 process.exit(ctx.finish() ? 1 : 0);

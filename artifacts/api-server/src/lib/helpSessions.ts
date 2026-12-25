@@ -152,7 +152,7 @@ function roleMayHelp(helper: SchoolRole | null, helped: SchoolRole | null, s: Pi
   return helper === "teacher" && s.teachersHelp && (helped === "student" || helped === "parent");
 }
 
-/** The teachers of this student's (or this parent's children's) courses in this school. */
+/** The teachers of the courses this student (or this parent's children) takes NOW in this school: a dropped one's teacher has no way into their account. */
 export async function teachersOf(userId: string, role: SchoolRole, schoolId: string): Promise<Set<string>> {
   let students = [userId];
   if (role === "parent") {

@@ -17,6 +17,7 @@ import {
   isIsoDate,
   isSchoolAdmin,
   loadMarkableCourse,
+  liveSince,
   localDate,
   recordArrival,
   saveMarks,
@@ -341,7 +342,7 @@ router.get("/attendance/today", requireAuth, async (req: AuthenticatedRequest, r
   const [{ data: sessions }, { data: video }] = ids.length
     ? await Promise.all([
         supabaseAdmin.from("attendance_sessions").select("course_id, session_date, starts_at, source").in("course_id", ids).in("session_date", dates),
-        supabaseAdmin.from("video_sessions").select("course_id, started_at").in("course_id", ids).eq("is_active", true),
+        supabaseAdmin.from("video_sessions").select("course_id, started_at").in("course_id", ids).eq("is_active", true).gte("started_at", liveSince()),
       ])
     : [{ data: [] as Row[] }, { data: [] as Row[] }];
   const sessionOf = new Map<string, Row>();
@@ -410,7 +411,7 @@ router.get("/attendance/my-today", requireAuth, async (req: AuthenticatedRequest
   const cids = courses.map((c) => c.id);
   const [{ data: sessions }, { data: video }, { data: mine }] = await Promise.all([
     supabaseAdmin.from("attendance_sessions").select("course_id, session_date, starts_at").in("course_id", cids).in("session_date", dates),
-    supabaseAdmin.from("video_sessions").select("course_id").in("course_id", cids).eq("is_active", true),
+    supabaseAdmin.from("video_sessions").select("course_id").in("course_id", cids).eq("is_active", true).gte("started_at", liveSince()),
     supabaseAdmin.from("attendance").select("course_id, session_date, status, checked_in_at").eq("student_id", req.userId ?? "").in("course_id", cids).in("session_date", dates),
   ]);
   const sessionOf = new Map<string, Row>();
@@ -762,7 +763,7 @@ router.post("/attendance/checkin", requireAuth, async (req: AuthenticatedRequest
   if (!meets) {
     const [{ data: sess }, { data: video }] = await Promise.all([
       supabaseAdmin.from("attendance_sessions").select("id").eq("course_id", course.id).eq("session_date", today).maybeSingle(),
-      supabaseAdmin.from("video_sessions").select("id").eq("course_id", course.id).eq("is_active", true).limit(1),
+      supabaseAdmin.from("video_sessions").select("id").eq("course_id", course.id).eq("is_active", true).gte("started_at", liveSince()).limit(1),
     ]);
     meets = !!sess || (video ?? []).length > 0;
   }

@@ -623,7 +623,8 @@
       "body_zelle": "{{name}} alterou o destino dos pagamentos por Zelle de {{school}}. Agora vão para: {{recipient}}. Se não esperava esta alteração, abra Contabilidade, Definições e verifique de imediato.",
       "body_zelle_off": "{{name}} desativou os pagamentos por Zelle em {{school}}. Se não esperava esta alteração, abra Contabilidade, Definições e verifique.",
       "body_stripe": "{{name}} começou a ligar uma conta Stripe que vai receber os pagamentos por cartão de {{school}}. Se não esperava esta alteração, abra Contabilidade, Definições e verifique de imediato.",
-      "body_instructions": "{{name}} alterou as instruções de pagamento que as famílias veem em {{school}}. Se você não esperava isso, abra Contabilidade, Configurações e verifique imediatamente."
+      "body_instructions": "{{name}} alterou as instruções de pagamento que as famílias veem em {{school}}. Se você não esperava isso, abra Contabilidade, Configurações e verifique imediatamente.",
+      "body_donations": "{{name}} alterou as instruções para quem quer doar a {{school}}. Se você não esperava isso, abra Apoio, Configurações e verifique imediatamente."
     },
     "school_deletion": {
       "title": "Pedido de exclusão de escola",

@@ -83,6 +83,7 @@ import { ExtensionsPanel } from "@/components/assignments/ExtensionsPanel";
 import { GradeBulkActions } from "@/components/bulk/GradeBulkActions";
 import { useBulkSelection } from "@/components/bulk/useBulkSelection";
 import { BulkHeaderCheckbox, BulkRowCheckbox } from "@/components/bulk/BulkActionBar";
+import { refreshGraded } from "@/lib/gradesChanged";
 import { t } from "@/i18n";
 import { formatDate } from "@/i18n/format";
 import {
@@ -255,6 +256,7 @@ function SubmissionsPanel({
     query: { enabled: !!assignmentId },
   });
   const gradeSubmission = useGradeSubmission();
+  const queryClient = useQueryClient();
   const selection = useBulkSelection((submissions ?? []).map((sub) => sub.id));
 
   const handleGrade = (submissionId: string, grade: number) => {
@@ -268,6 +270,7 @@ function SubmissionsPanel({
         onSuccess: () => {
           toast.success(t("teacher.gradebook.gradeSaved"));
           refetch();
+          refreshGraded(queryClient);
         },
         onError: () => toast.error(t("teacher.gradebook.gradeSaveError")),
       }
@@ -415,7 +418,10 @@ function SubmissionsPanel({
             submissions={submissions.map((sub) => ({ id: sub.id, studentName: sub.studentName || sub.studentId }))}
             pointsPossible={pointsPossible ?? null}
             selection={selection}
-            onFinished={() => refetch()}
+            onFinished={() => {
+              refetch();
+              refreshGraded(queryClient);
+            }}
           />
         ) : !isLoading ? (
           <div className="text-center py-6">

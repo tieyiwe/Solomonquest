@@ -10,7 +10,6 @@ import {
   useListSubmissions,
   useGradeSubmission,
   getListSubmissionsQueryKey,
-  getGetTeacherStatsQueryKey,
 } from "@workspace/api-client-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { authedApi } from "@/lib/authedApi";
@@ -63,6 +62,7 @@ import { cn } from "@/lib/utils";
 import { EmptyState } from "@/components/common/States";
 import { HelpLink } from "@/help/components/HelpLink";
 import { isScheduled, formatScheduleDate } from "@/components/assignments/Schedule";
+import { refreshGraded } from "@/lib/gradesChanged";
 import { t } from "@/i18n";
 import { MessagePersonButton } from "@/components/chat/MessagePerson";
 
@@ -529,9 +529,8 @@ function CourseGradebook({ courseId, courseTitle }: { courseId: string; courseTi
     if (selectedCell?.assignmentId) {
       queryClient.invalidateQueries({ queryKey: getListSubmissionsQueryKey(selectedCell.assignmentId) });
     }
-    queryClient.invalidateQueries({ queryKey: getGetTeacherStatsQueryKey() });
-    queryClient.invalidateQueries({ queryKey: ["gradebook-averages", courseId] });
-  }, [queryClient, selectedCell?.assignmentId, courseId]);
+    refreshGraded(queryClient);
+  }, [queryClient, selectedCell?.assignmentId]);
 
   if (isLoadingStudents || isLoadingAssignments) {
     return (

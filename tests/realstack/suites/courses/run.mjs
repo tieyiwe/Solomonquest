@@ -43,4 +43,19 @@ await check("a course can't be put in another school's program", async () => {
   expect(mv.status >= 400 && mv.status < 500, `move into other school's program: ${mv.status}`);
   expect(programOf("cA") === u("pA"), "program changed");
 });
+await check("a resource's edit is held to what a new one is: no empty, huge or non-text fields", async () => {
+  const add = await call("POST", "/courses/cA/resources", "adminA", { title: "Reading list", resourceType: "link", externalUrl: "https://example.org/a" });
+  expect(add.status === 201 || add.status === 200, `add ${add.status} ${add.text}`);
+  const id = add.json.id;
+  const stored = () => sql(`select row_to_json(r) from (select title, description, resource_type, section, is_published, external_url from course_resources where id = '${u(id)}') r`).trim();
+  const was = stored();
+  for (const bad of [{ title: "" }, { title: "  " }, { title: null }, { title: { a: 1 } }, { title: "x".repeat(301) }, { description: "x".repeat(5001) }, { description: ["a"] }, { section: "x".repeat(201) }, { resourceType: "x".repeat(41) }, { resourceType: "" }, { isPublished: "no" }]) {
+    const r = await call("PATCH", `/courses/cA/resources/${id}`, "adminA", bad);
+    expect(r.status === 400, `${JSON.stringify(bad).slice(0, 60)}: ${r.status}`);
+    expect(stored() === was, `${JSON.stringify(bad).slice(0, 60)} was stored`);
+  }
+  const good = await call("PATCH", `/courses/cA/resources/${id}`, "adminA", { title: "Books", description: null, isPublished: true });
+  expect(good.status === 200 && /"title":"Books"/.test(stored()) && /"is_published":true/.test(stored()), `a real edit: ${good.status} ${stored()}`);
+});
+
 process.exit(ctx.finish() ? 1 : 0);

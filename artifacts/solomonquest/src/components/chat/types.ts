@@ -22,6 +22,8 @@ export interface Channel {
   createdAt?: string | null;
   /** Channel creator; for group channels they can moderate messages. */
   createdBy?: string | null;
+  /** The school's General channel: only the school's admins archive or delete it. */
+  schoolGeneral?: boolean;
   isArchived?: boolean;
   /** When the current user last read this conversation (server-provided). */
   lastReadAt?: string | null;

@@ -244,9 +244,16 @@ interface SchoolUsage {
   chatMessages: number;
   forumPosts: number;
   videoCalls: number;
-  tuitionRevenueCents: number;
-  expensesCents: number;
-  netCents: number;
+  /** One line per currency the school took or spent money in. */
+  money: { currency: string; tuitionRevenueCents: number; expensesCents: number; netCents: number }[];
+}
+
+/** A school's figure in each of its currencies, one under the other (never added up). */
+function usageMoney(s: SchoolUsage, pick: (m: SchoolUsage["money"][number]) => number, signed = false) {
+  if (!s.money?.length) return formatMoneyCents(0);
+  return s.money.map((m) => (
+    <div key={m.currency} className={`whitespace-nowrap ${signed ? (pick(m) >= 0 ? "text-success" : "text-destructive") : ""}`}>{formatMoneyCents(pick(m), m.currency)}</div>
+  ));
 }
 
 interface UserUsage {
@@ -2269,9 +2276,9 @@ export default function SuperAdminDashboard() {
                         <td className="px-4 py-3 text-foreground/80">{s.chatMessages}</td>
                         <td className="px-4 py-3 text-foreground/80">{s.forumPosts}</td>
                         <td className="px-4 py-3 text-foreground/80">{s.videoCalls}</td>
-                        <td className="px-4 py-3 text-success font-medium">{formatMoneyCents(s.tuitionRevenueCents)}</td>
-                        <td className="px-4 py-3 text-destructive">{formatMoneyCents(s.expensesCents)}</td>
-                        <td className={`px-4 py-3 font-medium ${s.netCents >= 0 ? "text-success" : "text-destructive"}`}>{formatMoneyCents(s.netCents)}</td>
+                        <td className="px-4 py-3 text-success font-medium">{usageMoney(s, (m) => m.tuitionRevenueCents)}</td>
+                        <td className="px-4 py-3 text-destructive">{usageMoney(s, (m) => m.expensesCents)}</td>
+                        <td className="px-4 py-3 font-medium">{usageMoney(s, (m) => m.netCents, true)}</td>
                         <td className="px-4 py-3">
                           <Button
                             size="sm"

@@ -60,6 +60,8 @@ const one = (q) => sql(q).trim();
 
 const POWERS = ["payouts", "web_address", "deletion"];
 const REFUSED = (r) => r.status === 403 && r.json?.code === "owner_power_required";
+/** Giving settings with everything but the donation instructions as they are by default. */
+const givingBody = (donationInstructions, extra = {}) => ({ sponsorshipEnabled: false, minPercent: 50, sponsorshipMessage: null, donationsEnabled: true, donationMessage: null, donationInstructions, amounts: [2500], currency: "usd", programMinimums: [], ...extra });
 const zelleBody = (handle) => ({ enabled: true, recipientName: "School Office", handle, instructions: null });
 
 // Every route that uses one of the three powers. `school` is the school the
@@ -73,6 +75,7 @@ function actions(school = "sA", tag = "x") {
       ["payment instructions", (who) => call("PUT", "/accounting/payment-instructions", who, { paymentInstructions: `Pay ${who} (${tag})` })],
       ["Stripe connect", (who) => call("POST", `/schools/${school}/stripe/connect`, who, {})],
       ["Stripe dashboard", (who) => call("POST", `/schools/${school}/stripe/dashboard-link`, who, {})],
+      ["donation instructions", (who) => call("PUT", "/giving/settings", who, givingBody(`Give to ${who} (${tag})`))],
     ],
     web_address: [
       ["web address", (who) => call("PUT", `/schools/${school}/branding`, who, { slug: `${tag}-${low(who)}`, tagline: "t" })],
@@ -87,6 +90,7 @@ function actions(school = "sA", tag = "x") {
 const state = (school = "sA") =>
   one(`select concat_ws('|', s.slug, coalesce(s.custom_domain, '-'), coalesce(s.custom_domain_status, '-'), coalesce(s.payment_instructions, '-'), coalesce(s.stripe_connect_account_id, '-'),
         coalesce((select zelle_handle from school_payment_methods m where m.school_id = s.id), '-'),
+        coalesce((select donation_instructions from school_giving_settings g where g.school_id = s.id), '-'),
         (select count(*) from school_deletion_requests d where d.school_id = s.id))
        from schools s where s.id = '${u(school)}'`);
 
@@ -135,7 +139,7 @@ await check("default: the owner and the super admin can, an admin who was not al
   expect(state().startsWith("yes-admina|"), `owner's web address wasn't saved: ${state()}`);
   expect(/Pay adminA/.test(state()) && /yes\.admina@pay\.example/.test(state()), `owner's payment details weren't saved: ${state()}`);
   // The super admin can (school routes that take the school's id).
-  for (const [name, run] of [...actions("sA", "su").web_address, ...actions("sA", "su").payouts.slice(2)]) {
+  for (const [name, run] of [...actions("sA", "su").web_address, ...actions("sA", "su").payouts.slice(2, 4)]) {
     const s = await run("super");
     expect(s.status !== 401 && s.status !== 403, `super admin ${name}: ${show(s)}`);
   }
@@ -278,6 +282,31 @@ await check("a grant ends for good when the admin is demoted, removed, suspended
   await all("adC2", "sC", "ownC");
   sql(`update profiles set role = 'platform_supervisor' where id = '${u("adC2")}'`);
   expect(grantsOf("adC2", "sC") === "-", `after becoming platform staff: ${grantsOf("adC2", "sC")}`);
+});
+
+await check("how donors are told to give is a payment detail: the owner's say, a confirmed email, the owner told, on record; the rest of the donation settings stay any admin's", async () => {
+  const save = (who, text, extra) => call("PUT", "/giving/settings", who, givingBody(text, extra));
+  const stored = () => one(`select coalesce((select donation_instructions from school_giving_settings where school_id = '${u("sA")}'), '-')`);
+  const notices = () => Number(one(`select count(*) from notifications where type = 'payout_details_changed' and user_id = '${u("adminA")}' and body like '%donors%'`));
+  const audit = () => one(`select coalesce(string_agg(performed_by::text, ',' order by created_at), '') from platform_audit_log where action = 'donation_instructions_updated'`);
+  sql(`delete from school_giving_settings; delete from school_owner_power_grants; delete from platform_audit_log where action = 'donation_instructions_updated'; delete from notifications where type = 'payout_details_changed'`);
+  ok(await save("adminA", "Transfer to the school's account"), "the owner writes them");
+  expect(REFUSED(await save("adminA2", "Transfer to Abe's account")), "an admin who was not allowed changed them");
+  expect(REFUSED(await save("adminA2", "")), "an admin who was not allowed cleared them");
+  expect(stored() === "Transfer to the school's account", "they changed: " + stored());
+  ok(await save("adminA2", "Transfer to the school's account", { donationMessage: "Thank you", amounts: [5000] }), "the other donation settings, by any admin");
+  expect(one(`select donation_message from school_giving_settings where school_id = '${u("sA")}'`) === "Thank you", "the message wasn't saved");
+  await new Promise((r) => setTimeout(r, 300));
+  expect(notices() === 0 && audit() === u("adminA"), `before anyone else changed them: ${notices()} notice(s), record ${audit()}`);
+  ok(await grant("adminA", "sA", "adminA2", "payouts"), "allow adminA2");
+  sql(`update profiles set email_verified_at = null, email_verified_address = null where id = '${u("adminA2")}'`);
+  const r = await save("adminA2", "Transfer to our new account");
+  expect(r.status === 403 && r.json?.code === "email_unverified", "with no confirmed email: " + show(r));
+  sql(`update profiles p set email_verified_at = now(), email_verified_address = lower(au.email) from auth.users au where au.id = p.id and p.id = '${u("adminA2")}'`);
+  ok(await save("adminA2", "Transfer to our new account"), "allowed and confirmed");
+  await new Promise((r) => setTimeout(r, 300));
+  expect(stored() === "Transfer to our new account" && notices() === 1 && audit() === [u("adminA"), u("adminA2")].join(","), `after: ${stored()}, ${notices()} notice(s), record ${audit()}`);
+  ok(await grant("adminA", "sA", "adminA2", "payouts", false), "withdraw");
 });
 
 await check("both rules at once: payment details need the owner's say AND a confirmed email (the owner, and an admin they allowed)", async () => {

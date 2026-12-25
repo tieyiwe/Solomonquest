@@ -623,7 +623,8 @@
       "body_zelle": "{{name}} a modifié le destinataire des paiements Zelle de {{school}}. Ils sont maintenant envoyés à : {{recipient}}. Si vous ne vous y attendiez pas, ouvrez Comptabilité, Paramètres et vérifiez tout de suite.",
       "body_zelle_off": "{{name}} a désactivé les paiements Zelle pour {{school}}. Si vous ne vous y attendiez pas, ouvrez Comptabilité, Paramètres et vérifiez.",
       "body_stripe": "{{name}} a commencé à connecter un compte Stripe qui recevra les paiements par carte de {{school}}. Si vous ne vous y attendiez pas, ouvrez Comptabilité, Paramètres et vérifiez tout de suite.",
-      "body_instructions": "{{name}} a modifié les instructions de paiement que voient les familles de {{school}}. Si vous ne vous y attendiez pas, ouvrez Comptabilité, Paramètres et vérifiez tout de suite."
+      "body_instructions": "{{name}} a modifié les instructions de paiement que voient les familles de {{school}}. Si vous ne vous y attendiez pas, ouvrez Comptabilité, Paramètres et vérifiez tout de suite.",
+      "body_donations": "{{name}} a modifié les instructions données aux donateurs de {{school}}. Si vous ne vous y attendiez pas, ouvrez Soutien, Paramètres et vérifiez tout de suite."
     },
     "school_deletion": {
       "title": "Demande de suppression d'école",

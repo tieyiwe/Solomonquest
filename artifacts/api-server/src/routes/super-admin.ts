@@ -13,6 +13,7 @@ import { becameOwner, OWNS_SCHOOL, refuseOwnerDemotion } from "../lib/ownerRole"
 import { closeOpenInvitations, isMembershipRole, memberIdsWithRole, schoolHeadcount, setMemberRole, unassignFromSchoolCourses, upsertMembership } from "../lib/memberships";
 import { invalidateCachedProfile, invalidateCachedProfilesForSchool } from "../lib/profileCache";
 import { invalidateFeatureCache } from "../lib/featureFlags";
+import { isMissingRelation } from "../lib/tuitionLedger";
 import { estimateCostCents } from "../lib/usageTracking";
 import { requirePlatformPermission, requireSuperAdmin, invalidateSupervisorPermissions } from "../lib/platformPermissions";
 import { memberNumbersIn } from "../lib/memberNumbers";
@@ -1287,6 +1288,48 @@ router.get(
   }
 );
 
+/** Approves or rejects a request that is still waiting; false when somebody else already decided it. */
+async function decideDeletion(id: string, decision: { status: "approved" | "rejected"; reviewed_by: string | undefined; review_notes?: string | null }): Promise<boolean> {
+  const { data, error } = await supabaseAdmin
+    .from("school_deletion_requests")
+    .update({ ...decision, reviewed_at: new Date().toISOString() })
+    .eq("id", id)
+    .eq("status", "pending")
+    .select("id");
+  if (error) throw error;
+  return (data ?? []).length > 0;
+}
+
+/**
+ * The school's snapshot in school_archive, which the archived list and a
+ * restore work from. Throws when it can't be written: a school was put in
+ * the bin without it, on no list and with no way back.
+ */
+async function archiveSchool(schoolId: string, deletedBy: string | undefined, requestId: string | null): Promise<{ restore_deadline: string | null }> {
+  const { data: school, error } = await supabaseAdmin.from("schools").select("*").eq("id", schoolId).single();
+  if (error) throw error;
+  // People by membership (also those working in another of their schools).
+  const headcount = await schoolHeadcount(schoolId).catch(() => null);
+  const [coursesRes, enrollmentsRes] = await Promise.all([
+    supabaseAdmin.from("courses").select("id", { count: "exact", head: true }).eq("school_id", schoolId),
+    // course_enrollments has no school_id column: through the joined course.
+    supabaseAdmin.from("course_enrollments").select("student_id, courses!inner(school_id)", { count: "exact", head: true }).eq("courses.school_id", schoolId),
+  ]);
+  const { data: entry, error: archiveErr } = await supabaseAdmin
+    .from("school_archive")
+    .insert({
+      school_id: schoolId,
+      school_data: school,
+      stats_snapshot: { students: headcount?.student ?? 0, teachers: headcount?.teacher ?? 0, courses: coursesRes.count ?? 0, enrollments: enrollmentsRes.count ?? 0 },
+      deleted_by: deletedBy,
+      deletion_request_id: requestId,
+    })
+    .select("restore_deadline")
+    .single();
+  if (archiveErr) throw archiveErr;
+  return entry as { restore_deadline: string | null };
+}
+
 router.post(
   "/super-admin/deletion-requests/:id/approve",
   requireAuth,
@@ -1311,68 +1354,18 @@ router.post(
         return;
       }
 
-      // Fetch school snapshot
-      const { data: school } = await supabaseAdmin
-        .from("schools")
-        .select("*")
-        .eq("id", request.school_id)
-        .single();
-
-      // course_enrollments has no school_id column — it only links a course to
-      // a student — so the enrollment count has to go through the school's
-      // course ids. Filtering enrollments on school_id made this query error
-      // out and the archived stats snapshot record 0 enrollments.
-      const { data: schoolCourseRows } = await supabaseAdmin
-        .from("courses")
-        .select("id")
-        .eq("school_id", request.school_id);
-      const schoolCourseIds = (schoolCourseRows ?? []).map((c) => c.id as string);
-
-      // Gather stats snapshot
-      // People by membership (also those working in another of their schools).
-      const headcount = await schoolHeadcount(request.school_id as string).catch(() => null);
-      const studentsRes = { count: headcount?.student ?? 0 };
-      const teachersRes = { count: headcount?.teacher ?? 0 };
-      const [coursesRes, enrollmentsRes] = await Promise.all([
-        supabaseAdmin
-          .from("courses")
-          .select("id", { count: "exact", head: true })
-          .eq("school_id", request.school_id),
-        schoolCourseIds.length > 0
-          ? supabaseAdmin
-              .from("course_enrollments")
-              .select("student_id", { count: "exact", head: true })
-              .in("course_id", schoolCourseIds)
-          : Promise.resolve({ count: 0 } as { count: number }),
-      ]);
-
-      // Create archive record
-      await supabaseAdmin.from("school_archive").insert({
-        school_id: request.school_id,
-        school_data: school ?? {},
-        stats_snapshot: {
-          students: studentsRes.count ?? 0,
-          teachers: teachersRes.count ?? 0,
-          courses: coursesRes.count ?? 0,
-          enrollments: enrollmentsRes.count ?? 0,
-        },
-        deleted_by: req.userId,
-        deletion_request_id: id,
-      });
-
-      // Update request status
-      const { error: updateErr } = await supabaseAdmin
-        .from("school_deletion_requests")
-        .update({
-          status: "approved",
-          reviewed_by: req.userId,
-          reviewed_at: new Date().toISOString(),
-        })
-        .eq("id", id);
-
-      if (updateErr) {
-        res.status(500).json({ error: updateErr.message });
+      // Whoever comes first decides: two people deciding at once both got
+      // "done", the school archived twice or a rejected request approved.
+      if (!(await decideDeletion(id, { status: "approved", reviewed_by: req.userId }))) {
+        res.status(409).json({ error: "This request has already been decided.", code: "already_decided" });
         return;
+      }
+      try {
+        await archiveSchool(request.school_id as string, req.userId, id);
+      } catch (err) {
+        // Not approved without its archive: that is what a restore works from.
+        await supabaseAdmin.from("school_deletion_requests").update({ status: "pending", reviewed_by: null, reviewed_at: null }).eq("id", id).eq("status", "approved");
+        throw err;
       }
 
       await auditLog({
@@ -1418,18 +1411,8 @@ router.post(
         return;
       }
 
-      const { error: updateErr } = await supabaseAdmin
-        .from("school_deletion_requests")
-        .update({
-          status: "rejected",
-          reviewed_by: req.userId,
-          reviewed_at: new Date().toISOString(),
-          review_notes: review_notes ?? null,
-        })
-        .eq("id", id);
-
-      if (updateErr) {
-        res.status(500).json({ error: updateErr.message });
+      if (!(await decideDeletion(id, { status: "rejected", reviewed_by: req.userId, review_notes: review_notes ?? null }))) {
+        res.status(409).json({ error: "This request has already been decided.", code: "already_decided" });
         return;
       }
 
@@ -1475,6 +1458,11 @@ router.post(
         res.status(400).json({ error: "No approved deletion request found for this school" });
         return;
       }
+
+      // Approved before the archive was sure to be there: written now.
+      const { data: archived, error: archivedErr } = await supabaseAdmin.from("school_archive").select("id").eq("deletion_request_id", request.id).limit(1);
+      if (archivedErr) throw archivedErr;
+      if (!archived?.length) await archiveSchool(id, req.userId, request.id as string);
 
       const deletedAt = new Date().toISOString();
 
@@ -1551,43 +1539,7 @@ router.post(
         return;
       }
 
-      // The snapshot's people by membership (also those working in another of their schools).
-      const headcount = await schoolHeadcount(id).catch(() => null);
-      const studentsRes = { count: headcount?.student ?? 0 };
-      const teachersRes = { count: headcount?.teacher ?? 0 };
-      const [coursesRes, enrollmentsRes] = await Promise.all([
-        supabaseAdmin.from("courses").select("id", { count: "exact", head: true }).eq("school_id", id),
-        // course_enrollments has no school_id column (it's keyed only by
-        // course_id + student_id), so filtering on one made this query error
-        // out and the archived snapshot always recorded 0 enrollments.
-        // Scope through the joined course instead.
-        supabaseAdmin
-          .from("course_enrollments")
-          .select("student_id, courses!inner(school_id)", { count: "exact", head: true })
-          .eq("courses.school_id", id),
-      ]);
-
-      const { data: archiveEntry, error: archiveErr } = await supabaseAdmin
-        .from("school_archive")
-        .insert({
-          school_id: id,
-          school_data: school,
-          stats_snapshot: {
-            students: studentsRes.count ?? 0,
-            teachers: teachersRes.count ?? 0,
-            courses: coursesRes.count ?? 0,
-            enrollments: enrollmentsRes.count ?? 0,
-          },
-          deleted_by: req.userId,
-          deletion_request_id: null,
-        })
-        .select("restore_deadline")
-        .single();
-
-      if (archiveErr) {
-        res.status(500).json({ error: archiveErr.message });
-        return;
-      }
+      const archiveEntry = await archiveSchool(id, req.userId, null);
 
       const deletedAt = new Date().toISOString();
       const { error: updateErr } = await supabaseAdmin
@@ -2095,34 +2047,39 @@ router.get(
         return;
       }
 
-      const [{ data: events, error }, { data: schools }, { data: tuitionPayments }, { data: expenseRows }] = await Promise.all([
+      const [{ data: events, error }, { data: schools }, ledgerRes, expenseRes] = await Promise.all([
         supabaseAdmin
           .from("usage_events")
           .select("school_id, event_type, ai_model, input_tokens, output_tokens")
           .gte("created_at", since),
         supabaseAdmin.from("schools").select("id, name"),
-        // Revenue = installments actually paid in the window, by paid_at —
-        // the same definition the school-facing accounting P&L uses.
-        // Previously this summed whole tuition_payments with status='paid'
-        // by created_at, so a plan on installments contributed nothing until
-        // its final installment cleared, and then its entire amount landed in
-        // whichever window its *creation* fell into — a different revenue
-        // number than the school's own accounting page for the same period.
+        // Tuition received as each school's own P&L counts it: the ledger's
+        // payments less its refunds, by the day the money came (routes/accounting.ts).
         supabaseAdmin
-          .from("tuition_installments")
-          .select("amount_cents, tuition_payments!inner(school_id)")
-          .eq("status", "paid")
-          .gte("paid_at", since),
+          .from("tuition_ledger_entries")
+          .select("school_id, amount_cents, currency, kind")
+          .in("kind", ["payment", "refund"])
+          .is("voided_at", null)
+          .gte("paid_on", since.slice(0, 10)),
         supabaseAdmin
           .from("expenses")
-          .select("school_id, amount_cents")
+          .select("school_id, amount_cents, currency")
           .gte("expense_date", since.slice(0, 10)),
       ]);
 
-      if (error) {
-        res.status(500).json({ error: error.message });
+      // tuition-ledger.sql not run: the installments paid in the window.
+      const paidRes = ledgerRes.error && isMissingRelation(ledgerRes.error)
+        ? await supabaseAdmin.from("tuition_installments").select("amount_cents, tuition_payments!inner(school_id, currency)").eq("status", "paid").gte("paid_at", since)
+        : null;
+      const failed = error ?? (paidRes ? paidRes.error : ledgerRes.error) ?? expenseRes.error;
+      if (failed) {
+        res.status(500).json({ error: failed.message });
         return;
       }
+      type MoneyRow = { school_id?: string; amount_cents?: number | null; currency?: string | null; kind?: string };
+      const received: MoneyRow[] = paidRes
+        ? (paidRes.data ?? []).map((p) => ({ ...(p.tuition_payments as unknown as MoneyRow), amount_cents: p.amount_cents as number }))
+        : ((ledgerRes.data ?? []) as MoneyRow[]);
 
       const schoolNameById = new Map((schools ?? []).map((s) => [s.id as string, s.name as string]));
 
@@ -2136,8 +2093,8 @@ router.get(
           chatMessages: number;
           forumPosts: number;
           videoCalls: number;
-          tuitionRevenueCents: number;
-          expensesCents: number;
+          /** Per currency: amounts in different currencies are never added up. */
+          money: Map<string, { tuitionRevenueCents: number; expensesCents: number }>;
         }
       >();
 
@@ -2149,8 +2106,7 @@ router.get(
         chatMessages: 0,
         forumPosts: 0,
         videoCalls: 0,
-        tuitionRevenueCents: 0,
-        expensesCents: 0,
+        money: new Map<string, { tuitionRevenueCents: number; expensesCents: number }>(),
       });
 
       for (const e of events ?? []) {
@@ -2175,28 +2131,24 @@ router.get(
         bySchool.set(schoolId, row);
       }
 
-      for (const p of tuitionPayments ?? []) {
-        const parent = (p as Record<string, any>).tuition_payments as { school_id?: string } | null;
-        const schoolId = parent?.school_id;
-        if (!schoolId) continue;
-        const row = bySchool.get(schoolId) ?? emptyRow();
-        row.tuitionRevenueCents += (p.amount_cents as number) ?? 0;
-        bySchool.set(schoolId, row);
-      }
-
-      for (const e of expenseRows ?? []) {
-        const schoolId = e.school_id as string;
-        const row = bySchool.get(schoolId) ?? emptyRow();
-        row.expensesCents += (e.amount_cents as number) ?? 0;
-        bySchool.set(schoolId, row);
-      }
+      const addMoney = (r: MoneyRow, key: "tuitionRevenueCents" | "expensesCents", cents: number) => {
+        if (!r.school_id) return;
+        const row = bySchool.get(r.school_id) ?? emptyRow();
+        const currency = String(r.currency || "usd").toLowerCase();
+        const m = row.money.get(currency) ?? { tuitionRevenueCents: 0, expensesCents: 0 };
+        m[key] += cents;
+        row.money.set(currency, m);
+        bySchool.set(r.school_id, row);
+      };
+      for (const r of received) addMoney(r, "tuitionRevenueCents", r.kind === "refund" ? -Math.abs(r.amount_cents ?? 0) : r.amount_cents ?? 0);
+      for (const e of (expenseRes.data ?? []) as MoneyRow[]) addMoney(e, "expensesCents", e.amount_cents ?? 0);
 
       const result = Array.from(bySchool.entries())
         .map(([schoolId, stats]) => ({
           schoolId,
           schoolName: schoolNameById.get(schoolId) ?? "Unknown school",
           ...stats,
-          netCents: stats.tuitionRevenueCents - stats.expensesCents,
+          money: Array.from(stats.money, ([currency, m]) => ({ currency, ...m, netCents: m.tuitionRevenueCents - m.expensesCents })).sort((a, b) => a.currency.localeCompare(b.currency)),
         }))
         .sort((a, b) => b.estimatedCostCents - a.estimatedCostCents);
 

@@ -534,3 +534,22 @@ Each entry is a kind of bug that was missed before. Check every one on every swe
 - **A "nothing leaks out" test that can't notice a leak:** a test counted requests to outside addresses and passed on the old, leaking code because its counter never worked. Every test for the absence of something first shows, in the same run, that it would see it.
 - **Summary figures that give away a closed area:** an average, a count of applications or "3 to mark" on an open page told a helper what the closed area would have refused. For each area behind a permission, search dashboards, overviews, previews, badges and logs for numbers taken from it.
 - **A session acting as someone else that the server can't recognise:** a View as sign-in looked exactly like the real person, so it could answer "Allow" for them. Any way of working as another person carries a mark the server checks and that survives renewal; consent, codes and passwords are refused to it.
+- **A payment confirmed to Stripe but not written down:** a swallowed database error in a webhook still answered 200, so Stripe never sent the event again and the payment was missing from the books. In every webhook and payment path, make the database fail at each step in turn: the answer is 500, and the retry finishes exactly once.
+- **A default owner made by whoever came first:** the first person to open chat was stamped as creator of the school's channel and could delete it. Things made automatically belong to the school; look for every rule based on `created_by` and ask who that can be.
+- **An owner's power with a second door:** where money goes was protected for tuition but not for donations. For every restricted field, search for other settings that say the same thing.
+- **Raw points averaged as percentages:** 9 out of 10 counted as 9%. Test every average with things marked out of 10, 20 and 100 together.
+- **A thing that never ends unless someone ends it:** live classes, sessions, invitations, codes, holds. Give each a limit and test the day after nobody closed it.
+- **An edit that skips what creating checks:** try every refusal of POST again on PATCH, and on bulk import.
+- **A database failure answered 400:** it reads as the person's mistake, isn't retried and stays out of logs that look for 500. Make the database fail and read the status and the words.
+- **A generic clean-up that follows links between tables:** deleting a person or school walked into rows that had to stay (logs, books, another school's data). List what the walker removes for each table and compare it with what must be kept; a hand-written table list goes stale the same way with each new table.
+- **An older SQL file run again undoing a newer one:** every changed function, policy or rule must survive a second run of all earlier files (`tests/realstack/rerun-check.sh`).
+- **Months subtracted from the 31st:** "today minus N months" skips or repeats a month on the last days. Test on the 29th, 30th and 31st, and in February.
+- **A timer that counts ticks or trusts the device's clock:** it slows when the phone sleeps and can be moved by hand. The server keeps the end time; test with the screen off, the clock changed and the page reloaded.
+- **An effect that starts again when the session renews:** keyed on the session object instead of the person's id, it reset forms and reloaded pages every hour.
+- **A retry with no pause or end:** one bad row or a dead connection was tried without stopping. Every retry waits longer each time and gives up aloud.
+- **A limit checked by reading, then inserting:** several requests at the same moment all pass. Send twenty at once at every limit.
+- **One bad entry refusing the whole batch:** a roll or an import with one invalid line saved nothing. Save the rest and name the line.
+- **The old thing deleted before the new one is saved:** if the second step fails, both are gone. Make the replacement fail and see what is left.
+- **A failure ignored before an overwrite:** `|| true` in a backup script let an empty file replace a good one. In scripts and workflows, check each ignored error against what the next line destroys.
+- **Ids compared as text:** the same id in capitals or with spaces passed a "not yourself" or "not this school" check. Normalize ids before comparing.
+- **An account found by e-mail taken as proof of who is asking:** knowing an address isn't owning it. Anything joined, paid or shown by e-mail needs a confirmed address or a signed link.

@@ -490,4 +490,16 @@ await check("a term's dates stay in order when one of them is edited, and an edi
   ok(await call("PATCH", `/terms/${t.id}`, "adminA", { startDate: "2027-02-01", endDate: "2027-06-30", name: "Spring 2027" }), "a real edit");
 });
 
+await check("bulk import never places a student in a program or course that is in the bin; a new one of the same name is used", async () => {
+  ok(await call("DELETE", "/programs/prog1", "adminA", { password: "admin-pw" }), "to the bin");
+  const row = async (extra) => ok(await call("POST", "/bulk-import/students/validate", "adminA", { rows: [{ name: "Ivy New", email: "ivy@x.test", ...extra }] }), "validate").rows[0];
+  const gone = await row({ program: "Diploma" });
+  expect(!gone.programId, "matched a deleted program: " + show({ json: gone, status: 200 }));
+  const course = await row({ courses: "Algebra" });
+  expect(!(course.courseIds ?? []).length, "matched a deleted program's course: " + JSON.stringify(course).slice(0, 300));
+  const fresh = one(`insert into programs (school_id, name, is_active) values ('${u("sA")}', 'Diploma', true) returning id`).split("\n")[0];
+  const again = await row({ program: "Diploma" });
+  expect(u(again.programId) === fresh || A.toA?.get(fresh) === again.programId, "the new Diploma: " + JSON.stringify(again).slice(0, 300));
+});
+
 process.exit(ctx.finish() ? 1 : 0);

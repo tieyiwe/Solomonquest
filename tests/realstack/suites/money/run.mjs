@@ -13,6 +13,7 @@ import https from "node:https";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { makeCtx } from "../../realctx.mjs";
+import { gw } from "../../gateway.mjs";
 import { tokenFor, translatePath, toDb, HERE as RS_HERE } from "../../harness.mjs";
 import { seedObject as coreSeed } from "../seed-core.mjs";
 
@@ -165,9 +166,9 @@ async function webhook({ type = "checkout.session.completed", paymentStatus = "p
   return { status: r.status, text: await r.text(), pi: event.data.object.payment_intent };
 }
 
-async function sendEvent(session, account = "acct_alpha", type = "checkout.session.completed") {
+async function sendEvent(session, account = "acct_alpha", type = "checkout.session.completed", created = Math.floor(Date.now() / 1000)) {
   evSeq += 1;
-  const payload = JSON.stringify({ id: `evt_g${evSeq}`, object: "event", type, account, data: { object: { object: "checkout.session", ...session } } });
+  const payload = JSON.stringify({ id: `evt_g${evSeq}`, object: "event", type, account, created, data: { object: { object: "checkout.session", ...session } } });
   const ts = Math.floor(Date.now() / 1000);
   const sig = crypto.createHmac("sha256", WHSEC).update(`${ts}.${payload}`).digest("hex");
   const r = await fetch(`${base}/stripe/webhook`, { method: "POST", headers: { "Content-Type": "application/json", "Stripe-Signature": `t=${ts},v1=${sig}` }, body: payload });
@@ -870,6 +871,143 @@ await check("two server instances: Mark paid and starting a charge are claimed i
   } finally {
     server2.close();
   }
+});
+
+// ── A database that stops answering halfway through a payment ───────────────
+// Whatever read or write fails, card money is never answered "received" and
+// lost: the webhook answers 500, Stripe sends the event again, and the books
+// end up exactly as if nothing had gone wrong. Every request the webhook makes
+// is failed in turn: that one only ("blip"), and that one and all after it ("down").
+const pid = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+const APPL = `(id, school_id, applicant_id, status, kind, fee_status, fee_amount_cents, fee_currency, enroll_course_id)`;
+const paidWays = {
+  "a tuition instalment": () => {
+    sql(`insert into tuition_payments (id, school_id, student_id, amount_cents, currency, status, payment_method, installment_count) values ('${pid(1)}', '${u("sA")}', '${u("s1")}', 60000, 'usd', 'pending', 'installments', 2);
+         insert into tuition_installments (id, payment_id, installment_number, amount_cents, status, due_date) values ('${pid(2)}', '${pid(1)}', 1, 30000, 'pending', '2027-01-01'), ('${pid(3)}', '${pid(1)}', 2, 30000, 'pending', '2027-02-01')`);
+    return {
+      type: "checkout.session.completed", object: { amount_total: 30000, metadata: { tuition_payment_id: pid(1), tuition_installment_id: pid(2) } },
+      state: `select json_build_object('ledger', (select json_agg(json_build_array(kind, amount_cents, reference, installment_id)) from tuition_ledger_entries), 'inst', (select json_agg(json_build_array(status, stripe_payment_intent_id) order by installment_number) from tuition_installments), 'pay', (select json_agg(json_build_array(status, provider)) from tuition_payments))`,
+      right: (s) => s.ledger?.length === 1 && s.ledger[0][1] === 30000 && s.inst[0][0] === "paid" && s.pay[0][0] === "partial",
+    };
+  },
+  "a refund made in Stripe": () => {
+    sql(`insert into tuition_payments (id, school_id, student_id, amount_cents, currency, status, payment_method, installment_count) values ('${pid(1)}', '${u("sA")}', '${u("s1")}', 30000, 'usd', 'paid', 'full', 1);
+         insert into tuition_installments (id, payment_id, installment_number, amount_cents, status, due_date) values ('${pid(2)}', '${pid(1)}', 1, 30000, 'paid', '2027-01-01');
+         insert into tuition_ledger_entries (school_id, student_id, payment_id, installment_id, amount_cents, currency, kind, source, reference, method, paid_on) values ('${u("sA")}', '${u("s1")}', '${pid(1)}', '${pid(2)}', 30000, 'usd', 'payment', 'stripe', 'pi_fault', 'online', current_date)`);
+    return {
+      type: "refund.created", object: { id: "re_fault", object: "refund", amount: 10000, currency: "usd", status: "succeeded" },
+      state: `select json_build_object('ledger', (select json_agg(json_build_array(kind, amount_cents, reference) order by kind) from tuition_ledger_entries))`,
+      right: (s) => s.ledger.length === 2 && s.ledger[1][1] === 10000,
+    };
+  },
+  "an application fee": () => {
+    sql(`insert into student_applications ${APPL} values ('${pid(4)}', '${u("sA")}', '${u("s3")}', 'received', 'application', 'awaiting_payment', 2500, 'usd', null)`);
+    return {
+      type: "checkout.session.completed", object: { amount_total: 2500, metadata: { type: "application_fee", applicationId: pid(4), schoolId: u("sA") } },
+      state: `select json_agg(json_build_array(fee_status, fee_payment_method, fee_stripe_payment_intent_id)) from student_applications`,
+      right: (s) => s[0][0] === "paid" && s[0][2] === "pi_fault",
+    };
+  },
+  "a course enrolment": () => {
+    sql(`insert into tuition_plans (school_id, course_id, amount_cents, currency, allow_full_payment, allow_installments) values ('${u("sA")}', '${u("cS")}', 50000, 'usd', true, false);
+         insert into student_applications ${APPL} values ('${pid(4)}', '${u("sA")}', '${u("s3")}', 'submitted', 'enrollment', 'awaiting_payment', 50000, 'usd', '${u("cS")}')`);
+    return {
+      type: "checkout.session.completed", object: { amount_total: 50000, metadata: { type: "application_fee", applicationId: pid(4), schoolId: u("sA") } },
+      state: `select json_build_object('app', (select json_agg(json_build_array(status, fee_status)) from student_applications), 'ledger', (select json_agg(json_build_array(kind, amount_cents, reference)) from tuition_ledger_entries), 'bills', (select json_agg(amount_cents) from tuition_payments), 'in', (select count(*) from course_enrollments where student_id = '${u("s3")}' and course_id = '${u("cS")}' and status = 'active'))`,
+      right: (s) => s.app[0].join() === "approved,paid" && s.ledger?.length === 1 && s.bills?.length === 1 && s.in === 1,
+    };
+  },
+  "a deposit for an approved application": () => {
+    sql(`insert into student_applications ${APPL} values ('${pid(4)}', '${u("sA")}', '${u("s3")}', 'approved', 'application', 'not_required', null, 'usd', null);
+         insert into admission_payments (id, school_id, application_id, payer_kind, payer_name, payer_email, student_name, due_when, registration_cents, tuition_cents, stripe_session_id) values ('${pid(6)}', '${u("sA")}', '${pid(4)}', 'applicant', 'Sid', 'sid@x.test', 'Sid', 'approval', 10000, 20000, 'cs_fault')`);
+    return {
+      type: "checkout.session.completed", object: { amount_total: 30000, metadata: { type: "admission_payment", admissionPaymentId: pid(6) } },
+      state: `select json_build_object('p', (select json_agg(json_build_array(status, applied_at is not null, stripe_payment_intent_id)) from admission_payments), 'ledger', (select json_agg(json_build_array(kind, amount_cents, reference)) from tuition_ledger_entries))`,
+      right: (s) => s.p[0].join() === "paid,true,pi_fault" && s.ledger?.length === 1 && s.ledger[0][1] === 30000,
+    };
+  },
+  "a donation": () => {
+    sql(`insert into donations (id, school_id, donor_name, donor_email, amount_cents, method, reference, stripe_session_id) values ('${pid(5)}', '${u("sA")}', 'Dee', 'dee@x.test', 5000, 'card', 'G-1', 'cs_fault')`);
+    return {
+      type: "checkout.session.completed", object: { amount_total: 5000, metadata: { type: "donation", donationId: pid(5) } },
+      state: `select json_agg(json_build_array(status, stripe_payment_intent_id)) from donations`,
+      right: (s) => s[0].join() === "received,pi_fault",
+    };
+  },
+};
+for (const [what, arrange] of Object.entries(paidWays)) {
+  await check(`${what} by card is never lost when the database stops answering at any step: 500, and Stripe's retry puts it right once`, async () => {
+    ctx.allow500();
+    stripeOn();
+    const sendIt = (w) => sendEvent({ id: "cs_fault", object: "checkout.session", payment_status: "paid", status: "complete", currency: "usd", payment_intent: "pi_fault", ...w.object }, "acct_alpha", w.type);
+    const stateOf = (w) => JSON.parse(one(w.state) || "null");
+    const wrong = [];
+    try {
+      let n = 0;
+      gw.failRest = () => { n++; return false; };
+      let w = arrange();
+      expect((await sendIt(w)).status === 200 && w.right(stateOf(w)), "without a fault: " + one(w.state));
+      const steps = n, clean = one(w.state);
+      expect(steps > 2, "the webhook asked the database nothing");
+      for (const mode of ["blip", "down"]) {
+        for (let k = 1; k <= steps; k++) {
+          gw.failRest = null;
+          ctx.seed(); stripeOn();
+          w = arrange();
+          let i = 0, hit = "";
+          gw.failRest = (m, p) => { i++; const f = mode === "blip" ? i === k : i >= k; if (f && !hit) hit = `${m} ${p.split("?")[0]}`; return f; };
+          const first = await sendIt(w);
+          gw.failRest = null;
+          const after = one(w.state);
+          if (first.status === 200 && !w.right(JSON.parse(after || "null"))) { wrong.push(`${mode} at ${k} (${hit}): answered 200, books ${after}`); continue; }
+          if (first.status !== 200 && first.status !== 500) wrong.push(`${mode} at ${k}: ${first.status}`);
+          // Stripe tries again minutes later.
+          sql(`update student_applications set reviewed_at = reviewed_at - interval '5 minutes'`);
+          const again = await sendIt(w);
+          const end = one(w.state);
+          if (again.status !== 200 || end !== clean) wrong.push(`${mode} at ${k} (${hit}): first ${first.status}, retry ${again.status}: ${end}, not ${clean}`);
+        }
+      }
+    } finally { gw.failRest = null; stripeOff(); }
+    expect(!wrong.length, `${wrong.length} lost or wrong:\n    ` + wrong.slice(0, 12).join("\n    "));
+  });
+}
+
+await check("a card payment recorded late (Stripe's retry) takes in the refund that arrived before it", async () => {
+  const c = await fixedBilled("s1");
+  stripeOn();
+  try {
+    const re = { id: "re_early", object: "refund", amount: 10000, currency: "usd", status: "succeeded", payment_intent: "pi_late" };
+    fake.refunds.set("pi_late", [re]);
+    expect((await sendEvent(re, "acct_alpha", "refund.created")).status === 200, "refund event");
+    const paid = { id: "cs_late", payment_status: "paid", status: "complete", amount_total: 30000, currency: "usd", payment_intent: "pi_late", metadata: { tuition_payment_id: u(c.id), tuition_installment_id: u(c.inst[0].id) } };
+    for (let i = 0; i < 2; i++) expect((await sendEvent(paid, "acct_alpha", "checkout.session.completed", Math.floor(Date.now() / 1000) - 7200)).status === 200, "late event");
+    const t = usd(await statement());
+    // 300.00 paid, 100.00 given back: 200.00 counts, once.
+    expect(t.paidCents === 20000 && t.refundCents === 10000 && t.outstandingCents === 70000, "the refund is in no book: " + JSON.stringify(t));
+  } finally { fake.refunds.delete("pi_late"); stripeOff(); }
+});
+
+await check("Mark paid and a card checkout refuse, changing nothing, when the ledger can't be written or read", async () => {
+  ctx.allow500();
+  const c = await fixedBilled("s1");
+  const inst = () => one(`select string_agg(status, ',' order by installment_number) || '/' || (select status from tuition_payments) from tuition_installments`);
+  const before = inst();
+  try {
+    gw.failRest = (m, p) => m === "POST" && p.startsWith("/tuition_ledger_entries");
+    const r = await call("POST", `/tuition-payments/${c.id}/simulate-pay`, "adminA", {});
+    expect(r.status === 500 && inst() === before, `Mark paid: ${show(r)}, now ${inst()}`);
+    gw.failRest = null;
+    ok(await call("POST", `/tuition-payments/${c.id}/simulate-pay`, "adminA", {}), "again");
+    expect(ledgerSum() === 30000 && inst() !== before, "recorded once: " + ledgerSum() + inst());
+    // 100.00 of the second instalment paid in cash: the card is asked for the other 200.00, never all 300.00.
+    ok(await record(10000), "cash", 201);
+    stripeOn();
+    gw.failRest = (m, p) => m === "GET" && p.startsWith("/tuition_ledger_entries");
+    const n = stripeCalls.length;
+    const co = await call("POST", `/tuition-payments/${c.id}/checkout-session`, "s1", {});
+    expect(co.status === 500 && stripeCalls.length === n, "checkout with an unknown balance: " + show(co) + JSON.stringify(stripeCalls.slice(n)).slice(0, 300));
+  } finally { gw.failRest = null; stripeOff(); }
 });
 
 const failed = ctx.finish();

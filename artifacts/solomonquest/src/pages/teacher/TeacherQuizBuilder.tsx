@@ -50,6 +50,8 @@ import {
 import { toast } from "sonner";
 import { QuizBankTools } from "@/components/quiz/QuizBankTools";
 import { HelpLink } from "@/help/components/HelpLink";
+import { useQueryClient } from "@tanstack/react-query";
+import { refreshGraded } from "@/lib/gradesChanged";
 import { t } from "@/i18n";
 import {
   ScheduleFields,
@@ -672,6 +674,7 @@ function AttemptsPanel({ quiz, onReleased }: { quiz: Quiz; onReleased: () => voi
   const [attempts, setAttempts] = useState<TeacherAttempt[] | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
   const [marks, setMarks] = useState<Record<string, string>>({});
+  const queryClient = useQueryClient();
   const [saving, setSaving] = useState(false);
   const [releasing, setReleasing] = useState(false);
 
@@ -718,6 +721,7 @@ function AttemptsPanel({ quiz, onReleased }: { quiz: Quiz; onReleased: () => voi
       });
       if (!res.ok) throw new Error();
       toast.success(t("quiz.attempts.marksSaved"));
+      refreshGraded(queryClient);
       await load();
     } catch {
       toast.error(t("quiz.attempts.marksError"));

@@ -2,6 +2,7 @@ import { linkWithSchool } from "./notificationSchool";
 import type Stripe from "stripe";
 import { supabaseAdmin } from "./supabase";
 import { logger } from "./logger";
+import { must } from "./must";
 import { enrollStudentInCourse } from "./enrollment";
 import { ensureMembership, upsertMembership } from "./memberships";
 import { invalidateCachedProfile } from "./profileCache";
@@ -21,7 +22,7 @@ import {
 } from "./admissions";
 import { ensureProgramTuitionPayment, isFlexiblePlan, type EnsureTuitionResult, type PlanRow, type TuitionRepo } from "./programTuition";
 import { ensureRegistrationCharge } from "./enrollmentCharges";
-import { syncStudentStatuses } from "./tuitionLedger";
+import { isMissingRelation, syncStudentStatuses } from "./tuitionLedger";
 import { alertAdmissions } from "./admissionsAlerts";
 import { getStripe, isStripeConfigured } from "./stripe";
 import { closeOpenCheckout } from "./checkoutGuard";
@@ -76,23 +77,29 @@ export function feeConfigFromRow(row: Record<string, unknown> | null): SchoolFee
   };
 }
 
+/**
+ * The price of a program or course; null when it has none. Throws when it
+ * can't be read: taken for "no price", a student was let in without a bill.
+ */
 export async function loadProgramPlan(schoolId: string, programId: string): Promise<PlanRow | null> {
-  const { data } = await supabaseAdmin
+  const { data, error } = await supabaseAdmin
     .from("tuition_plans")
     .select("*")
     .eq("school_id", schoolId)
     .eq("program_id", programId)
     .maybeSingle();
+  if (error && !isMissingRelation(error)) throw new Error(`price lookup failed: ${error.message}`);
   return (data as PlanRow | null) ?? null;
 }
 
 export async function loadCoursePlan(schoolId: string, courseId: string): Promise<PlanRow | null> {
-  const { data } = await supabaseAdmin
+  const { data, error } = await supabaseAdmin
     .from("tuition_plans")
     .select("*")
     .eq("school_id", schoolId)
     .eq("course_id", courseId)
     .maybeSingle();
+  if (error && !isMissingRelation(error)) throw new Error(`price lookup failed: ${error.message}`);
   return (data as PlanRow | null) ?? null;
 }
 
@@ -108,7 +115,7 @@ export const supabaseTuitionRepo: TuitionRepo = {
     const ors = [`tuition_plan_id.eq.${planId}`];
     if (scope?.programId && ID_RE.test(scope.programId)) ors.push(`program_id.eq.${scope.programId}`);
     else if (scope?.courseId && ID_RE.test(scope.courseId)) ors.push(`course_id.eq.${scope.courseId}`);
-    const { data } = await supabaseAdmin
+    const { data, error } = await supabaseAdmin
       .from("tuition_payments")
       .select("id, amount_cents, currency")
       .eq("student_id", studentId)
@@ -117,6 +124,8 @@ export const supabaseTuitionRepo: TuitionRepo = {
       .order("created_at", { ascending: true })
       .limit(1)
       .maybeSingle();
+    // "Not billed yet" would bill them a second time: stop instead.
+    if (error) throw new Error(`tuition lookup failed: ${error.message}`);
     return (data as { id: string; amount_cents: number; currency: string | null } | null) ?? null;
   },
   async findIncludedRegistration(studentId, programId) {
@@ -327,7 +336,7 @@ async function buildCongratsEmail(app: Record<string, unknown>, opts: { account?
       ? supabaseAdmin.from("programs").select("*").eq("id", programId).maybeSingle()
       : Promise.resolve({ data: null as { name: string; start_date?: string | null } | null }),
     effectiveDetails(schoolId, programId),
-    programId ? loadProgramPlan(schoolId, programId) : Promise.resolve(null),
+    programId ? loadProgramPlan(schoolId, programId).catch(() => null) : Promise.resolve(null),
     applicationCourseIds(app),
   ]);
   const [term, sponsor] = await Promise.all([termFor(schoolId, courseIds), app.sponsored === true ? loadSponsor(app.id as string).catch(() => null) : null]);
@@ -699,7 +708,7 @@ export async function ensureTuitionForApplication(app: Record<string, unknown>):
     schoolId,
     studentId: app.applicant_id as string,
     programId: (app.program_id as string | null) ?? null,
-  });
+  }).catch((err): EnsureTuitionResult => ({ outcome: "error", message: String((err as Error)?.message ?? err) }));
   if ((result.outcome === "created" || result.outcome === "existing") && app.tuition_payment_id !== result.paymentId) {
     await supabaseAdmin.from("student_applications").update({ tuition_payment_id: result.paymentId }).eq("id", app.id as string);
   }
@@ -724,16 +733,17 @@ export async function handleApplicationFeeSession(
   const applicationId = session.metadata?.applicationId;
   if (!applicationId) return "ignored: missing applicationId";
 
-  const { data: application } = await supabaseAdmin
+  // A failed read throws (Stripe asks again); it isn't "no such application".
+  const application = must(await supabaseAdmin
     .from("student_applications")
     .select("id, school_id, fee_status, fee_amount_cents, fee_currency, fee_stripe_payment_intent_id")
     .eq("id", applicationId)
-    .maybeSingle();
+    .maybeSingle());
 
   const schoolId = (application?.school_id as string | undefined) ?? null;
-  const { data: school } = schoolId
-    ? await supabaseAdmin.from("schools").select("stripe_connect_account_id").eq("id", schoolId).maybeSingle()
-    : { data: null };
+  const school = schoolId
+    ? must(await supabaseAdmin.from("schools").select("stripe_connect_account_id").eq("id", schoolId).maybeSingle())
+    : null;
 
   const decision = evaluateApplicationFeeSession({
     eventAccount,
@@ -901,7 +911,7 @@ export async function applyApplicationFeeRefund(
   // (An enrolled stand-alone enrollment's payment is in the ledger and never
   // gets here; one paid and not enrolled yet is held like a fee.)
   if (!data) return false;
-  const { data: school } = await supabaseAdmin.from("schools").select("stripe_connect_account_id").eq("id", data.school_id as string).maybeSingle();
+  const school = must(await supabaseAdmin.from("schools").select("stripe_connect_account_id").eq("id", data.school_id as string).maybeSingle());
   if (!school?.stripe_connect_account_id || school.stripe_connect_account_id !== account) return true;
   const list = await getStripe().refunds.list({ payment_intent: pi, limit: 100 }, { stripeAccount: account });
   const fee = Math.max(0, Number(data.fee_amount_cents) || 0);

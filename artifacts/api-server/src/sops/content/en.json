@@ -739,6 +739,7 @@
         "Accounting shows the total under Donations."
       ],
       "problems": [
+        { "q": "It says only the school owner, or an admin they allow, can change this.", "a": "The other way to give decides where the school's money goes, so it belongs to the school's owner. Ask the owner to allow payment details for you. You can still change the rest of the donation settings." },
         { "q": "I marked the wrong gift as received.", "a": "Tap Undo on it. It leaves your income and waits again. The donor was already thanked, so write to them if needed." },
         { "q": "A donor who paid by card wants the money back.", "a": "Refund the payment in Stripe. The donation then shows as refunded and leaves your income." }
       ],
@@ -955,7 +956,7 @@
       ],
       "steps": [
         { "action": "Open Users. The card What other admins are allowed is at the top; only you see it.", "where": "Users", "link": "/dashboard/admin/users" },
-        { "action": "Find the admin. Each one has four switches: Payment details, Web address, School deletion, and Admission payments and sponsorship.", "tip": "Payment details covers the Zelle recipient, the Stripe account and the payment instructions. Web address covers the school's web address and its own domain. Admission payments and sponsorship covers what applicants and sponsors pay to complete an admission, when, whether it is refundable, and the sponsorship settings." },
+        { "action": "Find the admin. Each one has four switches: Payment details, Web address, School deletion, and Admission payments and sponsorship.", "tip": "Payment details covers the Zelle recipient, the Stripe account, the payment instructions and how donors are told to give. Web address covers the school's web address and its own domain. Admission payments and sponsorship covers what applicants and sponsors pay to complete an admission, when, whether it is refundable, and the sponsorship settings." },
         { "action": "Switch on only what this person needs. It works at once, and they get a notification.", "warning": "Payment details lets them change where the school's money goes. Allow it only to someone you would trust with the school's bank account." },
         { "action": "To take it back, switch it off. It stops at once, and they are told." },
         { "action": "Watch your notifications: you are told every time an allowed admin changes the payment details, the web address or the domain, the admission payments or sponsorship settings, or asks for the school to be deleted." }

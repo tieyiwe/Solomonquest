@@ -2178,7 +2178,12 @@ export async function journeys(env) {
       await tap(adm.page.getByTestId("giving-save"), "Save bad amounts");
       expect(/up to 6/i.test(await adm.page.getByTestId("giving-error").innerText()), "bad amounts accepted");
       await adm.page.locator("#donation-amounts").fill("25, 50, 100.50");
+      // How donors send money is a payment detail: the owner's own email must be confirmed first (lib/emailGate.ts).
       await tap(adm.page.getByTestId("giving-save"), "Save");
+      await adm.page.getByTestId("confirm-email-notice").waitFor({ timeout: 8000 });
+      adm.failed.length = 0;
+      sql(`update profiles p set email_verified_at = now(), email_verified_address = lower(au.email) from auth.users au where au.id = p.id and p.id = '${u("own")}'`);
+      await tap(adm.page.getByTestId("giving-save"), "Save with a confirmed email");
       await until(adm.page, `select donations_enabled::text from school_giving_settings where school_id = '${u("sA")}'`, "true", "donations on");
       sql(`update schools set stripe_connect_account_id = 'acct_alpha', stripe_connect_charges_enabled = true where id = '${u("sA")}'`);
       const give = async ({ dev, lang, method, amount, email, pick }) => {

@@ -989,6 +989,7 @@ export default function ChatPage() {
               currentUserId={currentUserId}
               currentUserName={currentUserName}
               currentUserAvatar={user?.avatarUrl ?? null}
+              isAdmin={user?.role === "admin" || user?.role === "super_admin"}
               dashboardHref={dashboardPathForRole(user?.role)}
               onSelect={selectChannel}
               onArchive={archiveChannel}

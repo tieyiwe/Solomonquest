@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { supabaseAdmin } from "./supabase";
 import { logger } from "./logger";
+import { must } from "./must";
 import { isStripeConfigured } from "./stripe";
 import {
   allocationDiff,
@@ -39,8 +40,12 @@ function chunk<T>(items: T[], size: number): T[][] {
   return out;
 }
 
-function isMissingRelation(err: { code?: string; message?: string } | null | undefined): boolean {
+/** The table or column isn't there (a migration not run yet), not "the database can't answer right now". */
+export function isMissingRelation(err: { code?: string; message?: string } | null | undefined): boolean {
   if (!err) return false;
+  // PostgREST restarting ("Could not query the database for the schema cache. Retrying."):
+  // the ledger is there, so this must fail and be tried again.
+  if (/^PGRST00\d$/.test(err.code ?? "") || /could not query the database/i.test(err.message ?? "")) return false;
   return err.code === "42P01" || err.code === "PGRST205" || err.code === "42703" || /does not exist|schema cache/i.test(err.message ?? "");
 }
 
@@ -366,7 +371,10 @@ export async function recordLedgerEntry(input: RecordLedgerInput): Promise<Ledge
       .eq("source", "stripe")
       .eq("reference", input.reference)
       .maybeSingle();
-    if (error && isMissingRelation(error)) throw new LedgerUnavailableError();
+    if (error) {
+      if (isMissingRelation(error)) throw new LedgerUnavailableError();
+      throw new Error(error.message);
+    }
     if (existing) return existing as LedgerRow;
   }
 
@@ -392,6 +400,11 @@ export async function recordLedgerEntry(input: RecordLedgerInput): Promise<Ledge
   const { data, error } = await supabaseAdmin.from("tuition_ledger_entries").insert(row).select().single();
   if (error || !data) {
     if (isMissingRelation(error)) throw new LedgerUnavailableError();
+    if (error?.code === "23505" && row.source === "stripe" && row.reference) {
+      // Another server recorded this very payment a moment ago.
+      const { data: theirs } = await supabaseAdmin.from("tuition_ledger_entries").select("*").eq("source", "stripe").eq("reference", row.reference).maybeSingle();
+      if (theirs) return theirs as LedgerRow;
+    }
     throw new Error(error?.message ?? "Failed to record the entry");
   }
 
@@ -441,19 +454,19 @@ export async function syncStudentStatuses(
     const { installments, payments } = statusUpdates(ledger.statement, allow);
     const paidAt = opts.paidOn ? `${opts.paidOn}T12:00:00.000Z` : new Date().toISOString();
     for (const u of installments) {
-      await supabaseAdmin
+      must(await supabaseAdmin
         .from("tuition_installments")
         .update({ status: u.status, paid_at: u.status === "paid" ? paidAt : null })
-        .eq("id", u.id);
+        .eq("id", u.id));
     }
     const ids = Array.from(new Set(ledger.items.map((i) => i.paymentId)));
     if (ids.length) {
-      const { data: current } = await supabaseAdmin.from("tuition_payments").select("id, status").in("id", ids);
+      const current = must(await supabaseAdmin.from("tuition_payments").select("id, status").in("id", ids));
       const now = new Date().toISOString();
       for (const p of payments) {
         const cur = (current ?? []).find((c) => c.id === p.id);
         if (cur && cur.status !== p.status && cur.status !== "failed") {
-          await supabaseAdmin.from("tuition_payments").update({ status: p.status, updated_at: now }).eq("id", p.id);
+          must(await supabaseAdmin.from("tuition_payments").update({ status: p.status, updated_at: now }).eq("id", p.id));
         }
       }
     }

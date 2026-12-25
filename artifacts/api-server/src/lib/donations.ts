@@ -2,6 +2,7 @@ import { randomInt } from "node:crypto";
 import type Stripe from "stripe";
 import { supabaseAdmin } from "./supabase";
 import { logger } from "./logger";
+import { must } from "./must";
 import { getStripe } from "./stripe";
 import { deliver } from "./notifications";
 import { admissionsRecipients } from "./admissionsAlerts";
@@ -123,10 +124,10 @@ export async function thankDonor(d: DonationRow): Promise<boolean> {
 export async function handleDonationSession(eventAccount: string | null | undefined, session: Stripe.Checkout.Session): Promise<string> {
   const id = session.metadata?.donationId;
   if (!id || !/^[0-9a-f-]{36}$/i.test(id)) return "ignored: missing donationId";
-  const { data } = await supabaseAdmin.from("donations").select("*").eq("id", id).maybeSingle();
-  const d = data as DonationRow | null;
+  // A failed read throws (Stripe asks again); it isn't "no such gift".
+  const d = must(await supabaseAdmin.from("donations").select("*").eq("id", id).maybeSingle()) as DonationRow | null;
   if (!d) return "ignored: unknown donation";
-  const { data: school } = await supabaseAdmin.from("schools").select("stripe_connect_account_id").eq("id", d.school_id).maybeSingle();
+  const school = must(await supabaseAdmin.from("schools").select("stripe_connect_account_id").eq("id", d.school_id).maybeSingle());
   const account = (school?.stripe_connect_account_id as string | null) ?? null;
   const why =
     !eventAccount || !account || eventAccount !== account ? "account mismatch"
@@ -183,16 +184,16 @@ export async function applyDonationRefund(account: string | null | undefined, re
   }
   const d = data as DonationRow | null;
   if (!d) return false;
-  const { data: school } = await supabaseAdmin.from("schools").select("stripe_connect_account_id").eq("id", d.school_id).maybeSingle();
+  const school = must(await supabaseAdmin.from("schools").select("stripe_connect_account_id").eq("id", d.school_id).maybeSingle());
   if (!school?.stripe_connect_account_id || school.stripe_connect_account_id !== account) return true;
   // The total from Stripe itself: partial refunds, retries and a refund that later fails all end up right.
   const list = await getStripe().refunds.list({ payment_intent: pi, limit: 100 }, { stripeAccount: account });
   const { disputedCents } = await import("./stripeDisputes");
   const total = Math.min(d.amount_cents, (list.data ?? []).filter((r) => r.status === "succeeded").reduce((n, r) => n + r.amount, 0) + (await disputedCents(pi)));
-  await supabaseAdmin
+  must(await supabaseAdmin
     .from("donations")
     .update({ refunded_cents: total, status: total >= d.amount_cents ? "refunded" : "received", updated_at: new Date().toISOString() })
-    .eq("id", d.id);
+    .eq("id", d.id));
   return true;
 }
 

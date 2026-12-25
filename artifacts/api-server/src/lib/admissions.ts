@@ -9,6 +9,8 @@
  * rows and call these.
  */
 
+import { isCalendarDate } from "./tuitionLedgerCore";
+
 /** Two-decimal currencies only: amounts are stored in cents everywhere. */
 export const SUPPORTED_CURRENCIES = [
   "usd", "eur", "gbp", "cad", "aud", "nzd", "zar", "ngn", "kes", "ghs", "inr", "sgd",
@@ -355,7 +357,7 @@ export function sanitizeAdmissionDetails(input: unknown): { details: AdmissionDe
   let startDate: string | null = null;
   if (typeof r.startDate === "string" && r.startDate.trim()) {
     const d = r.startDate.trim().slice(0, 10);
-    if (DATE_RX.test(d) && !Number.isNaN(Date.parse(`${d}T00:00:00Z`))) startDate = d;
+    if (isCalendarDate(d)) startDate = d;
     else errors.push("Start date must be a valid date");
   }
 

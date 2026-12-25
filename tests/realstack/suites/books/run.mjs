@@ -750,5 +750,12 @@ for (const seed of SEEDS) await check(`random sequence ${seed}: Stripe, cash, de
   if (process.env.BOOKS_LOG) console.log(log.join("\n"));
 }));
 
+await check("a day that doesn't exist (30 February) never gives empty books: the usual period is shown", async () => {
+  const good = ok(await call("GET", "/accounting/summary", "adminA"), "summary");
+  const bad = ok(await call("GET", "/accounting/summary?from=2026-02-30&to=2026-02-31", "adminA"), "impossible days");
+  expect(!/2026-02-3/.test(JSON.stringify(bad)) && JSON.stringify(bad) === JSON.stringify(good), "answered for days that don't exist: " + JSON.stringify(bad).slice(0, 300));
+  expect((await call("GET", "/admin/activity?range=day&date=2026-02-30", "adminA")).status === 400, "activity for 30 February");
+});
+
 server2.close(); fakeStripe.close();
 process.exit(ctx.finish() ? 1 : 0);

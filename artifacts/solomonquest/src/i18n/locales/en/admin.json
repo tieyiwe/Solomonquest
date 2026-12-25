@@ -2097,7 +2097,7 @@
     "saveFailed": "That couldn't be saved. Please try again.",
     "payouts": {
       "label": "Payment details",
-      "desc": "Change where the school's money goes: the Zelle recipient, the Stripe account and the payment instructions families see."
+      "desc": "Change where the school's money goes: the Zelle recipient, the Stripe account, the payment instructions families see and how donors are told to give."
     },
     "web_address": {
       "label": "Web address",

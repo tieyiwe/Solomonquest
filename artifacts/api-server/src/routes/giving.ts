@@ -30,6 +30,9 @@ import { connectSponsor, emailSponsorApproved, endSponsorship, mapSponsor, spons
 import { sendSponsorShareChanged } from "../lib/givingEmails";
 import { confirmDonationSession, mapDonation, newReference, tellSchoolOfDonation, thankDonor, type DonationRow } from "../lib/donations";
 import { requireOwnerPower, tellOwnerPowerUsed } from "../lib/ownerPowers";
+import { requireConfirmedEmail } from "../lib/emailGate";
+import { tellOwnerPayoutChanged } from "../lib/payoutNotice";
+import { logPlatformAction } from "../lib/auditLog";
 import { isLocale } from "../i18n";
 
 /**
@@ -315,6 +318,10 @@ router.put("/giving/settings", requireAuth, async (req: AuthenticatedRequest, re
       wanted.size !== before.programMinimums.size ||
       Array.from(wanted).some(([id, min]) => before.programMinimums.get(id) !== min);
     if (sponsorshipChanged && !(await requireOwnerPower(req, res, schoolId, "admission_payments"))) return;
+    // How donors are told to give is where the money goes: the same rule as
+    // the payment instructions families see (tuition-ledger.ts).
+    const instructionsChanged = ((parsed.row.donation_instructions as string | null) ?? null) !== (before.donationInstructions || null);
+    if (instructionsChanged && !((await requireOwnerPower(req, res, schoolId, "payouts")) && (await requireConfirmedEmail(req, res)))) return;
     // Only this school's own programs.
     const { data: programs } = await supabaseAdmin.from("programs").select("id").eq("school_id", schoolId);
     const mine = new Set((programs ?? []).map((p) => p.id as string));
@@ -334,6 +341,10 @@ router.put("/giving/settings", requireAuth, async (req: AuthenticatedRequest, re
       .from("school_giving_settings")
       .upsert({ school_id: schoolId, ...parsed.row, updated_by: req.userId ?? null, updated_at: now }, { onConflict: "school_id" });
     if (error) throw error;
+    if (instructionsChanged) {
+      void logPlatformAction({ action: "donation_instructions_updated", performedBy: req.userId, targetType: "school", targetId: schoolId });
+      tellOwnerPayoutChanged({ schoolId, actorId: req.userId, kind: "donations" });
+    }
     const keep = Array.from(new Map(parsed.programMinimums.map((p) => [p.programId, p])).values());
     if (keep.length) {
       const { error: e } = await supabaseAdmin

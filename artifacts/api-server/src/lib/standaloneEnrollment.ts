@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import type Stripe from "stripe";
 import { supabaseAdmin } from "./supabase";
 import { logger } from "./logger";
+import { must } from "./must";
 import { isFeatureEnabled } from "./featureFlags";
 import { schoolRoleOf, otherSchoolsOf } from "./tenant";
 import { ensureMembership, upsertMembership } from "./memberships";
@@ -11,7 +12,7 @@ import { invalidateCachedProfile } from "./profileCache";
 import { ensureCourseTuitionPayment, isFlexiblePlan, type PlanRow } from "./programTuition";
 import { ensureRegistrationCharge, loadRegistrationFees, resolveRegistrationFee } from "./enrollmentCharges";
 import { accountLinkFor, APP_URL, closeApplicationCheckout, loadCoursePlan, markApplicationFeePaid, supabaseTuitionRepo } from "./admissionApproval";
-import { recordLedgerEntry, syncStudentStatuses, type LedgerRow } from "./tuitionLedger";
+import { isMissingRelation, LedgerUnavailableError, recordLedgerEntry, syncStudentStatuses, type LedgerRow } from "./tuitionLedger";
 import { sendPaymentConfirmation } from "./paymentConfirmation";
 import { accountForProvedEmail, ensureApplicantAccount, sha256Hex, statusTokenFor, statusUrlFor } from "./guestApplications";
 import { sendCourseEnrolledEmail, sendEnrollmentDeclinedEmail, sendEnrollmentPendingEmail } from "./email";
@@ -105,18 +106,23 @@ export interface EnrollableCourse {
  */
 export async function loadEnrollableCourse(courseId: unknown, opts: { forCompletion?: boolean } = {}): Promise<({ ok: true; course: EnrollableCourse }) | ({ ok: false } & Refusal)> {
   const notFound = { ok: false as const, status: 404, body: { code: "course_not_found", error: "Course not found" } };
+  // The database didn't answer: not the same as "no such course" (someone who
+  // has paid was told their course is gone, and Stripe wasn't asked to retry).
+  const unavailable = { ok: false as const, status: 503, body: { code: "lookup_failed", error: "Couldn't load this course right now. Try again in a moment." } };
   if (typeof courseId !== "string" || !UUID.test(courseId)) return notFound;
-  const { data: course } = await supabaseAdmin
+  const { data: course, error: courseError } = await supabaseAdmin
     .from("courses")
     .select("id, title, school_id, program_id, is_published")
     .eq("id", courseId)
     .maybeSingle();
+  if (courseError) return unavailable;
   if (!course) return notFound;
-  const { data: school } = await supabaseAdmin
+  const { data: school, error: schoolError } = await supabaseAdmin
     .from("schools")
     .select("id, name, slug, is_active, deleted_at, default_locale")
     .eq("id", course.school_id as string)
     .maybeSingle();
+  if (schoolError) return unavailable;
   if (!school || school.deleted_at) return notFound;
   // A course inside a program is applied to (program tuition, admissions review).
   if (course.program_id) {
@@ -444,14 +450,18 @@ export function completeEnrollment(applicationId: string, opts: { payment?: Enro
   return inTurn(`enroll:${applicationId}`, () => completeEnrollmentNow(applicationId, opts));
 }
 
+const LOOKUP_FAILED: CompletionResult = { outcome: "error", status: 503, code: "lookup_failed", error: "Couldn't look up this enrollment right now. Try again in a moment." };
+
 async function completeEnrollmentNow(applicationId: string, opts: { payment?: EnrollmentPayment | null; actorId?: string | null }): Promise<CompletionResult> {
-  const { data: app } = await supabaseAdmin.from("student_applications").select("*").eq("id", applicationId).maybeSingle();
+  const { data: app, error: appError } = await supabaseAdmin.from("student_applications").select("*").eq("id", applicationId).maybeSingle();
+  if (appError) return LOOKUP_FAILED;
   if (!app || app.kind !== "enrollment") return { outcome: "error", status: 404, code: "not_found", error: "Enrollment not found" };
   if (app.status === "approved") return paidForEnrolled(applicationId, opts.payment);
   if (app.status === "rejected") return { outcome: "declined" };
   if (app.fee_status === "awaiting_payment") return { outcome: "awaiting_payment" };
 
   const loaded = await loadEnrollableCourse(app.enroll_course_id, { forCompletion: true });
+  if (!loaded.ok && loaded.status === 503) return LOOKUP_FAILED;
   if (!loaded.ok || loaded.course.schoolId !== app.school_id) {
     return { outcome: "blocked", status: 409, code: "course_unavailable", error: "The course can't be enrolled in any more (it was removed, moved into a program, or the school is closed). Decline the enrollment and refund any payment." };
   }
@@ -478,7 +488,7 @@ async function completeEnrollmentNow(applicationId: string, opts: { payment?: En
 
   // Claim it: only one caller gets past here.
   const now = new Date().toISOString();
-  const { data: claimed } = await supabaseAdmin
+  const { data: claimed, error: claimError } = await supabaseAdmin
     .from("student_applications")
     .update({ status: "approved", reviewed_by: opts.actorId ?? null, reviewed_at: now })
     .eq("id", applicationId)
@@ -486,6 +496,7 @@ async function completeEnrollmentNow(applicationId: string, opts: { payment?: En
     .neq("fee_status", "awaiting_payment")
     .select("id")
     .maybeSingle();
+  if (claimError) return LOOKUP_FAILED;
   if (!claimed) {
     const { data: cur } = await supabaseAdmin.from("student_applications").select("status, applicant_id, fee_status").eq("id", applicationId).maybeSingle();
     if (cur?.status === "approved") return paidForEnrolled(applicationId, opts.payment);
@@ -688,10 +699,11 @@ async function releaseSettledEnrollmentFees(schoolId: string, studentId: string,
  * Stripe payment (recorded once per PaymentIntent whoever records it).
  */
 async function paidForEnrolled(applicationId: string, payment: EnrollmentPayment | null | undefined): Promise<CompletionResult> {
-  const { data: app } = await supabaseAdmin.from("student_applications").select("*").eq("id", applicationId).maybeSingle();
+  const app = must(await supabaseAdmin.from("student_applications").select("*").eq("id", applicationId).maybeSingle());
   const studentId = (app?.applicant_id as string | null) ?? null;
   let ledgerEntryId: string | null = null;
   if (app && studentId && payment && payment.amountCents > 0) {
+    // (Without charge_kind there is no registration charge to find.)
     const { data: reg } = await supabaseAdmin
       .from("tuition_payments")
       .select("id")
@@ -726,7 +738,8 @@ async function recordEnrollmentPayment(schoolId: string, studentId: string, pay:
   try {
     if (pay.method === "stripe" && pay.reference) {
       // Already recorded (by the webhook or the redirect check): no second receipt.
-      const { data: seen } = await supabaseAdmin.from("tuition_ledger_entries").select("id").eq("source", "stripe").eq("reference", pay.reference).maybeSingle();
+      const { data: seen, error } = await supabaseAdmin.from("tuition_ledger_entries").select("id").eq("source", "stripe").eq("reference", pay.reference).maybeSingle();
+      if (error && !isMissingRelation(error)) throw new Error(error.message);
       if (seen) return seen.id as string;
     }
     const entry: LedgerRow = await recordLedgerEntry({
@@ -747,7 +760,10 @@ async function recordEnrollmentPayment(schoolId: string, studentId: string, pay:
     return entry.id;
   } catch (err) {
     logger.error({ err: String((err as Error)?.message ?? err), studentId }, "[enroll] the enrollment payment could not be recorded in the ledger");
-    return null;
+    if (err instanceof LedgerUnavailableError) return null; // tuition-ledger.sql not run yet
+    // Money in no book must not look like a finished enrolment: the caller
+    // undoes the approval, and Stripe (or the admin) tries again.
+    throw err;
   }
 }
 
@@ -831,6 +847,9 @@ export async function afterEnrollmentFeePaid(applicationId: string, payment: Enr
 export async function applicationKind(applicationId: string | null | undefined): Promise<string | null> {
   if (!applicationId || !UUID.test(applicationId)) return null;
   const { data, error } = await supabaseAdmin.from("student_applications").select("kind").eq("id", applicationId).maybeSingle();
+  // Can't be read right now: thrown, so the webhook asks again instead of
+  // taking an enrollment for an ordinary application (paid, never enrolled).
+  if (error && !enrollSetupMissing(error)) throw new Error(error.message);
   if (error || !data) return null;
   return (data.kind as string | null) ?? null;
 }
@@ -850,10 +869,10 @@ export async function onEnrollmentFeeSession(eventAccount: string | null | undef
   const meta = (session.metadata ?? {}) as Record<string, string>;
   const applicationId = meta.applicationId;
   if (meta.type !== "application_fee" || !applicationId || !UUID.test(applicationId)) return "ignored: missing metadata";
-  const { data: app } = await supabaseAdmin.from("student_applications").select("*").eq("id", applicationId).maybeSingle();
+  const app = must(await supabaseAdmin.from("student_applications").select("*").eq("id", applicationId).maybeSingle());
   if (!app || app.kind !== "enrollment") return "ignored: not an enrollment";
   if (app.school_id !== meta.schoolId) return "ignored: school mismatch";
-  const { data: school } = await supabaseAdmin.from("schools").select("stripe_connect_account_id").eq("id", app.school_id as string).maybeSingle();
+  const school = must(await supabaseAdmin.from("schools").select("stripe_connect_account_id").eq("id", app.school_id as string).maybeSingle());
   const expected = (school?.stripe_connect_account_id as string | null) ?? null;
   if (!expected || eventAccount !== expected) return "ignored: account mismatch";
   if (session.payment_status !== "paid") return "ignored: not paid";
@@ -863,7 +882,8 @@ export async function onEnrollmentFeeSession(eventAccount: string | null | undef
   if (amount <= 0) return "ignored: no amount";
 
   // Recorded already (a retried event, or the redirect check got here first).
-  const { data: seen } = await supabaseAdmin.from("tuition_ledger_entries").select("id").eq("source", "stripe").eq("reference", pi).maybeSingle();
+  const { data: seen, error: seenError } = await supabaseAdmin.from("tuition_ledger_entries").select("id").eq("source", "stripe").eq("reference", pi).maybeSingle();
+  if (seenError && !isMissingRelation(seenError)) throw new Error(seenError.message);
   const payment: EnrollmentPayment = { amountCents: amount, currency, method: "stripe", reference: pi };
 
   if (app.fee_status === "awaiting_payment") {
@@ -874,26 +894,29 @@ export async function onEnrollmentFeeSession(eventAccount: string | null | undef
       if (done.outcome === "enrolled" || done.outcome === "already_enrolled") return "enrolled";
       // Paid but not enrolled (the course closed, an account rule): the admin decides.
       void notifyStuck(app as Record<string, unknown>, amount, currency, done);
+      retryLater(done);
       return `paid, not enrolled: ${done.outcome}`;
     }
     // Lost the race to another payment: this one is a second payment (below).
   }
   if (seen) return "ignored: replay";
-  const { data: cur } = await supabaseAdmin.from("student_applications").select("*").eq("id", applicationId).maybeSingle();
+  const cur = must(await supabaseAdmin.from("student_applications").select("*").eq("id", applicationId).maybeSingle());
   if (!cur) return "ignored: gone";
   if (cur.fee_stripe_payment_intent_id === pi) {
     // This very payment marked it paid; finish what may not have finished.
+    await reopenUnfinished(cur as Record<string, unknown>);
     const done = await completeEnrollment(applicationId, { payment });
+    retryLater(done);
     return done.outcome === "enrolled" || done.outcome === "already_enrolled" ? "enrolled" : `paid, not enrolled: ${done.outcome}`;
   }
   // A second, real payment. Make sure the first finished (or wait for the
   // one in progress), then keep this one as credit.
-  if (cur.status !== "rejected") await completeEnrollment(applicationId, {});
-  let { data: after } = await supabaseAdmin.from("student_applications").select("applicant_id, status").eq("id", applicationId).maybeSingle();
+  if (cur.status !== "rejected") retryLater(await completeEnrollment(applicationId, {}));
+  let after = must(await supabaseAdmin.from("student_applications").select("applicant_id, status").eq("id", applicationId).maybeSingle());
   for (let i = 0; i < 10 && after?.status === "approved" && !after.applicant_id; i++) {
     // Being enrolled on another server right now: its account is attached in a moment.
     await new Promise((r) => setTimeout(r, 300));
-    ({ data: after } = await supabaseAdmin.from("student_applications").select("applicant_id, status").eq("id", applicationId).maybeSingle());
+    after = must(await supabaseAdmin.from("student_applications").select("applicant_id, status").eq("id", applicationId).maybeSingle());
   }
   const studentId = (after?.applicant_id as string | null) ?? null;
   let entryId: string | null = null;
@@ -916,6 +939,28 @@ export async function onEnrollmentFeeSession(eventAccount: string | null | undef
   });
   logger.warn({ applicationId, ledgerEntryId: entryId }, "[enroll] a second card payment arrived for an enrollment");
   return entryId ? "extra payment kept as credit" : "extra payment: admins asked to refund";
+}
+
+/**
+ * Approved, paid, but the student never got into the course: the database
+ * stopped answering halfway, and undoing the approval failed too. Put back so
+ * it is done again (every step of it is safe to repeat). Only once nobody can
+ * still be at it: until then Stripe is told to send the payment again.
+ */
+async function reopenUnfinished(app: Record<string, unknown>): Promise<void> {
+  if (app.status !== "approved") return;
+  const rows = app.applicant_id
+    ? must(await supabaseAdmin.from("course_enrollments").select("student_id").eq("student_id", app.applicant_id as string).eq("course_id", app.enroll_course_id as string).limit(1))
+    : [];
+  if (rows?.length) return;
+  const since = Date.parse(String(app.reviewed_at ?? ""));
+  if (Date.now() - since < 2 * 60_000) throw new Error("[enroll] still being enrolled, or stopped a moment ago");
+  must(await supabaseAdmin.from("student_applications").update({ status: "submitted", reviewed_by: null, reviewed_at: null }).eq("id", app.id as string).eq("status", "approved").eq("reviewed_at", app.reviewed_at as string).select("id"));
+}
+
+/** Something failed that may work in a moment (not a rule, which an admin decides): thrown, so Stripe sends the payment again. */
+function retryLater(done: CompletionResult): void {
+  if (done.outcome === "error" && done.status >= 500) throw new Error(`[enroll] ${done.code}`);
 }
 
 async function notifyStuck(app: Record<string, unknown>, amount: number, currency: string, done: CompletionResult): Promise<void> {

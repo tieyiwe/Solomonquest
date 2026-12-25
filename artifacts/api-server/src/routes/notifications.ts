@@ -2,6 +2,7 @@ import { Router, type IRouter } from "express";
 import { supabaseAdmin } from "../lib/supabase";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { roleFeatureAllowed } from "../lib/roleFeatures";
+import { inSchool as messagesHere } from "./messages";
 
 const router: IRouter = Router();
 
@@ -83,11 +84,16 @@ router.get("/notifications/unread-count", requireAuth, async (req: Authenticated
       .eq("user_id", userId)
       .eq("is_read", false)
       .or(`type.is.null,type.neq.${MESSAGE_TYPE}`),
-    supabaseAdmin
-      .from("internal_messages")
-      .select("id", { count: "exact", head: true })
-      .eq("to_user_id", userId)
-      .eq("is_read", false),
+    // The same messages the inbox shows: this school's, not deleted.
+    messagesHere(
+      supabaseAdmin
+        .from("internal_messages")
+        .select("id", { count: "exact", head: true })
+        .eq("to_user_id", userId)
+        .eq("is_read", false)
+        .not("deleted_by", "cs", `["${userId}"]`),
+      req,
+    ),
   ]);
 
   if (notifResult.error || msgResult.error) {

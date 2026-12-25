@@ -82,6 +82,21 @@ await check("whom one may ask: students their own teachers and the admins, staff
   expect(one("select count(*) from help_sessions") === "0", "something was made");
 });
 
+await check("a dropped course's teacher is no longer one of the student's: not offered, and can't be asked", async () => {
+  const offered = async (who) => ok(await call("GET", "/help/people?kind=request", who), who).map((p) => p.id);
+  const has = (l, x) => l.includes(x) || l.includes(u(x));
+  // sDrop dropped tA's course and takes none; s1 (p1's child) drops tA2's and keeps tA's.
+  sql(`update course_enrollments set status='dropped' where student_id='${u("s1")}' and course_id='${u("cA2")}'`);
+  try {
+    const drop = await offered("sDrop"), s1 = await offered("s1"), par = await offered("par");
+    expect(!has(drop, "tA") && has(drop, "adminA"), "a student who dropped the course: " + drop);
+    expect(has(s1, "tA") && !has(s1, "tA2") && has(par, "tA") && !has(par, "tA2"), `one course dropped, one kept: ${s1} / parent ${par}`);
+    for (const [who, to] of [["sDrop", "tA"], ["s1", "tA2"], ["par", "tA2"]]) expect(refused(await ask(who, to), "help_not_allowed"), `${who} asked ${to}`);
+  } finally {
+    sql(`update course_enrollments set status='active' where student_id='${u("s1")}' and course_id='${u("cA2")}'`);
+  }
+});
+
 await check("the way in: only the one asked accepts, only the person being helped sees the code, only the helper enters it, once", async () => {
   const r = ok(await ask("s1", "tA"), "ask", 201);
   expect((await ask("s1", "tA")).json.code === "already_open", "twice");

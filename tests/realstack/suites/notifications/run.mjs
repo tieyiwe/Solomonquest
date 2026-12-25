@@ -680,4 +680,15 @@ await check("a teacher of record who is one of the school's admins gets links an
   schoolNamedEverywhere();
 });
 
+await check("the bell's message count is the inbox's: not another school's messages, nor deleted ones", async () => {
+  // sMul belongs to both schools and works in Beta.
+  const msg = (school, from, extra = "'[]'") => sql(`insert into internal_messages (school_id, from_user_id, to_user_id, subject, body, is_read, deleted_by) values (${school ? `'${u(school)}'` : "null"}, '${u(from)}', '${u("sMul")}', 'S', 'B', false, ${extra}::jsonb)`);
+  sql(`delete from internal_messages where to_user_id = '${u("sMul")}'`);
+  msg("sB", "adminB"); msg("sA", "adminA"); msg("sB", "adminB", `'["${u("sMul")}"]'`);
+  const inbox = ok(await call("GET", "/messages/unread-count", "sMul"), "inbox").count;
+  const bell = ok(await call("GET", "/notifications/unread-count", "sMul"), "bell");
+  expect(inbox === 1, `inbox: ${inbox}`);
+  expect(bell.messages === 1, `the bell counts ${JSON.stringify(bell)}, the inbox has 1 unread`);
+});
+
 process.exit(ctx.finish() ? 1 : 0);
