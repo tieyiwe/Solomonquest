@@ -3038,7 +3038,7 @@ export async function journeys(env) {
     }
   });
 
-  await jcheck("sweep: large text on the new pages (150% and 125% on a 320px phone, French and Swahili): donating, sponsoring, the status page with a payment, Giving, Tuition, Admissions with refunds, Branding, Programs: nothing runs off the screen", async () => {
+  await jcheck("sweep: large text on the new pages (150% and 125% on a 320px phone, French and Swahili): donating, sponsoring, the status page with a payment, Giving, Tuition, Admissions with refunds, Branding, Programs, Accounting, Users: nothing runs off the screen", async () => {
     await stripeOn();
     try {
       await activate("own", "sA");
@@ -3102,7 +3102,7 @@ export async function journeys(env) {
         pub.__problems.length = 0;
         await pub.close();
         const { c, page: adm } = await open("own", "/dashboard/admin/giving", { dev: "iPhone SE", lang });
-        for (const p of ["/dashboard/admin/giving", "/dashboard/admin/giving?tab=donations", "/dashboard/admin/giving?tab=settings", "/dashboard/admin/tuition", "/dashboard/admin/admissions", `/dashboard/admin/admissions?review=${a.id}`, "/dashboard/admin/branding", "/dashboard/admin/programs", "/dashboard/admin", "/dashboard/admin/courses", "/dashboard/admin/terms", "/dashboard/admin/admissions/settings", "/dashboard/admin/settings"]) {
+        for (const p of ["/dashboard/admin/giving", "/dashboard/admin/giving?tab=donations", "/dashboard/admin/giving?tab=settings", "/dashboard/admin/tuition", "/dashboard/admin/admissions", `/dashboard/admin/admissions?review=${a.id}`, "/dashboard/admin/branding", "/dashboard/admin/programs", "/dashboard/admin", "/dashboard/admin/courses", "/dashboard/admin/terms", "/dashboard/admin/admissions/settings", "/dashboard/admin/settings", "/dashboard/admin/accounting", "/dashboard/admin/accounting?tab=expenses", "/dashboard/admin/accounting?tab=students", "/dashboard/admin/accounting?tab=settings", "/dashboard/admin/users", "/dashboard/admin/users?tab=invitations"]) {
           await adm.goto(BASE + p, { waitUntil: "load" });
           await settle(adm, 1200);
           await look(adm, `${lang} ${pct}% ${p.replace(a.id, "ID")}`, pct);
@@ -3134,5 +3134,104 @@ export async function journeys(env) {
     expect(((await bodyText(home)) || "").trim().length > 40, "12 seconds on, the home page is still blank while the custom domain lookup hangs");
     v.__problems.length = 0;
     await v.close();
+  });
+
+  await jcheck("sweep: a lookup that fails says so with Try again, never an empty form or list: My profile, notification settings, a program's price, the application questions (admin and applicant), the teacher's and admin's home, messages", async () => {
+    for (const [who, school] of [["own", "sA"], ["tA", "sA"], ["pA", "sA"]]) await activate(who, school);
+    await ctx.call("PUT", "/users/me/notification-prefs", "tA", { email: false, chat: false });
+    const nameOf = () => sql(`select first_name || '|' || coalesce(last_name, '') from profiles where id = '${u("tA")}'`).trim();
+    const prefs = () => sql(`select coalesce(notification_prefs::text, '') from profiles where id = '${u("tA")}'`).trim();
+    const before = [nameOf(), prefs()];
+    const issues = [];
+    const look = async (who, label, p, blocked, steps) => {
+      const { c, page } = await open(who, null, { dev: "Desktop" });
+      let down = true;
+      await page.route((x) => blocked.test(x.pathname), (r) => (down && r.request().method() === "GET" ? r.fulfill({ status: 500, contentType: "application/json", body: '{"error":"QX500"}' }) : r.fallback()));
+      try {
+        await page.goto(BASE + p, { waitUntil: "load" });
+        await settle(page, 1500);
+        page.setDefaultTimeout(9000);
+        if (steps) await steps(page).catch((e) => issues.push(`${label}: ${e.message.split("\n").slice(0, 3).join(" ")}`));
+        const said = page.locator("[data-testid=load-failed]:visible");
+        await said.first().waitFor({ timeout: 9000 }).catch(() => {});
+        if (!(await said.count())) issues.push(`${label}: nothing says it didn't load: "${((await page.evaluate(() => (document.querySelector("[role=dialog]") ?? document.querySelector("main") ?? document.body).innerText)) || "").replace(/\s+/g, " ").slice(0, 160)}"`);
+        else {
+          down = false;
+          await said.first().getByRole("button").click();
+          await said.first().waitFor({ state: "detached", timeout: 9000 }).catch(() => {});
+          if (await said.count()) issues.push(`${label}: Try again doesn't load it`);
+        }
+      } finally { c.__problems.length = 0; await c.close(); }
+    };
+    await look("tA", "My profile", "/profile", /^\/api\/users\/[0-9a-f-]{36}$/);
+    await look("tA", "notification settings", "/settings/notifications", /notification-prefs/);
+    await look("tA", "the teacher's home", "/dashboard/teacher", /\/courses\/my$/);
+    await look("pA", "a parent's home", "/dashboard/parent", /my-children/);
+    await look("pA", "messages", "/messages", /messages\/inbox/);
+    await look("own", "the admin's home", "/dashboard/admin", /dashboard\/admin\/stats/);
+    await look("own", "the application questions in Settings", "/dashboard/admin/settings?tab=application", /application-form/, async (page) => { await page.getByRole("tab", { name: /application form/i }).click(); });
+    await look("own", "a program's price", "/dashboard/admin/programs", /\/tuition-plans$/, async (page) => { await page.getByRole("button", { name: /edit price/i }).first().click(); });
+    await look("own", "the payment instructions", "/dashboard/admin/accounting?tab=settings", /accounting\/payment-instructions$/);
+    await look("own", "a new course's price", "/dashboard/admin/courses", /tuition\/pricing$/, async (page) => {
+      await page.locator("main").getByRole("button", { name: /course/i }).first().click();
+      await page.getByTestId("course-kind-standalone").click();
+    });
+    admissionWorld();
+    await look("orphan", "the applicant's questions", "/alpha/apply", /application-form/, async (page) => {
+      await page.getByRole("button", { name: /QX_A_program/ }).first().click();
+      await page.getByTestId("apply-continue").click();
+    });
+    if (nameOf() !== before[0] || prefs() !== before[1]) issues.push(`the stored profile changed: ${before.join(" / ")} -> ${nameOf()} / ${prefs()}`);
+    expect(issues.length === 0, issues.join("\n     "));
+  });
+
+  await jcheck("sweep: a platform supervisor's own pages keep their way back to the console (no school menu); closing a dialog gives the keyboard back to the button that opened it; reminders name the courses; a lesson opened again right after saving shows what was saved, not the text before", async () => {
+    const { c, page } = await open("supP", "/profile", { dev: "iPhone SE", lang: "pt" });
+    for (const p of ["/profile", "/notifications", "/settings/notifications", "/forum"]) {
+      await page.goto(BASE + p, { waitUntil: "load" });
+      await settle(page, 1500);
+      const strange = await page.evaluate(() => [...document.querySelectorAll("a[href^='/dashboard/']")].filter((a) => a.getBoundingClientRect().width).map((a) => a.getAttribute("href")));
+      expect(strange.length === 0, `supervisor on ${p}: links to school pages they can't open: ${strange.join(", ")}`);
+      expect((await page.locator("[data-testid=platform-layout] a[href='/super_admin']").count()) > 0, `supervisor on ${p}: no way back to the console`);
+      expect((await page.locator("main .animate-pulse:visible").count()) === 0, `supervisor on ${p}: still loading after 1.5 seconds`);
+    }
+    await c.close();
+    await activate("own", "sA");
+    const a = await open("own", "/dashboard/admin/terms", { dev: "Desktop" });
+    const opener = a.page.getByRole("button", { name: /new term/i }).first();
+    await opener.focus();
+    await a.page.keyboard.press("Enter");
+    await a.page.getByRole("dialog").waitFor({ timeout: 8000 });
+    await a.page.keyboard.press("Escape");
+    await a.page.getByRole("dialog").waitFor({ state: "detached", timeout: 8000 });
+    await settle(a.page, 300);
+    expect(await opener.evaluate((e) => document.activeElement === e), `after Escape the focus is on ${await a.page.evaluate(() => document.activeElement?.outerHTML.slice(0, 80))}, not on New Term`);
+    await a.page.goto(BASE + `/dashboard/admin/courses/${u("cA1")}/modules`, { waitUntil: "load" });
+    const pencil = a.page.getByRole("button", { name: /edit lesson/i }).first();
+    const title = a.page.getByRole("dialog").locator("input").first();
+    await pencil.click();
+    await title.waitFor({ timeout: 9000 });
+    const old = await title.inputValue();
+    try {
+      await title.fill("QX_A_les second text");
+      await a.page.getByRole("dialog").getByRole("button", { name: /save/i }).last().click();
+      await a.page.getByRole("dialog").waitFor({ state: "detached", timeout: 9000 });
+      await settle(a.page, 500);
+      expect(await pencil.evaluate((e) => document.activeElement === e), "after saving a lesson the focus isn't on its Edit button");
+      await pencil.click();
+      await title.waitFor({ timeout: 9000 });
+      const now = await title.inputValue();
+      expect(now === "QX_A_les second text", `the lesson opened again shows "${now}": saving it now would undo the last change`);
+    } finally {
+      const table = sql("select table_name from information_schema.columns where column_name = 'require_video_watch' and table_schema = 'public' limit 1").trim();
+      sql(`update ${table} set title = '${old}' where title = 'QX_A_les second text'`);
+    }
+    await a.c.close();
+    await activate("tA", "sA");
+    const r = await open("tA", "/dashboard/teacher/reminders", { dev: "Pixel 7" });
+    await r.page.locator("main").getByRole("combobox").first().click();
+    const options = (await r.page.getByRole("option").allTextContents()).map((x) => x.trim());
+    expect(options.length > 0 && options.every(Boolean) && options.some((x) => /QX_A_course/.test(x)), `the reminder's course list: ${JSON.stringify(options)}`);
+    await r.c.close();
   });
 }
