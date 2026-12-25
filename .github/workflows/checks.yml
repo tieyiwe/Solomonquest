@@ -82,6 +82,10 @@ jobs:
             suites: isolation-writes
           - name: db-down
             suites: db-down
+          - name: db-down-money
+            suites: db-down-money
+          - name: db-down-people
+            suites: db-down-people
     services:
       postgres:
         image: postgres:16
