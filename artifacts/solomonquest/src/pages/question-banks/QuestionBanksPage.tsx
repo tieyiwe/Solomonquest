@@ -4,7 +4,7 @@ import { toast } from "sonner";
 import { Download, Library, Loader2, Pencil, Plus, Tag, Trash2, X } from "lucide-react";
 import { RoleLayout } from "@/components/layout/RoleLayout";
 import PageHeader from "@/components/layout/PageHeader";
-import { EmptyState, LoadingRows } from "@/components/common/States";
+import { EmptyState, LoadFailed, LoadingRows } from "@/components/common/States";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -93,10 +93,13 @@ function BankQuestionItem({
   const [editor, setEditor] = useState<Question>(() => toEditor(q));
   const [tags, setTags] = useState<string[]>(q.tags);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  /** The save that is still waiting for a pause in the typing. */
+  const waiting = useRef<(() => Promise<void>) | null>(null);
 
   const save = (next: Question, nextTags: string[]) => {
     if (timer.current) clearTimeout(timer.current);
-    timer.current = setTimeout(async () => {
+    waiting.current = async () => {
+      waiting.current = null;
       try {
         const p = questionToApiPayload(next);
         const saved = await apiJson<BankQuestion>(`/api/question-banks/${bankId}/questions/${q.id}`, {
@@ -107,11 +110,15 @@ function BankQuestionItem({
       } catch (e) {
         toast.error((e as Error).message || t("quiz.builder.saveQuestionError"));
       }
-    }, 600);
+    };
+    timer.current = setTimeout(() => void waiting.current?.(), 600);
   };
-  useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
+  // Another bank, another tag or another page right after typing: saved at once, it used to be dropped.
+  useEffect(() => () => { if (timer.current) clearTimeout(timer.current); void waiting.current?.(); }, []);
 
   const remove = async () => {
+    if (timer.current) clearTimeout(timer.current);
+    waiting.current = null;
     try {
       await apiJson(`/api/question-banks/${bankId}/questions/${q.id}`, { method: "DELETE" });
       onDeleted();
@@ -166,21 +173,23 @@ function BankFormDialog({
 }) {
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
-  const [scope, setScope] = useState(SHARED);
+  const [scope, setScope] = useState("");
   const [saving, setSaving] = useState(false);
   useEffect(() => {
     if (!open) return;
     setName(initial?.name ?? "");
     setDescription(initial?.description ?? "");
-    setScope(initial?.courseId ?? (courses[0]?.id ?? SHARED));
-  }, [open, initial, courses]);
+    setScope("");
+  }, [open, initial]);
+  // Only the suggestion follows the course list: when it arrives late, what was typed stays.
+  const belongs = scope || initial?.courseId || courses[0]?.id || SHARED;
 
   const submit = async () => {
     setSaving(true);
     try {
       const b = initial
         ? await apiJson<BankSummary>(`/api/question-banks/${initial.id}`, { method: "PATCH", json: { name, description } })
-        : await apiJson<BankSummary>("/api/question-banks", { method: "POST", json: { name, description, courseId: scope === SHARED ? null : scope } });
+        : await apiJson<BankSummary>("/api/question-banks", { method: "POST", json: { name, description, courseId: belongs === SHARED ? null : belongs } });
       onSaved(b);
       onOpenChange(false);
     } catch (e) {
@@ -209,7 +218,7 @@ function BankFormDialog({
           {!initial && (
             <div className="space-y-1.5">
               <Label>{t("questionBank.belongsTo")}</Label>
-              <Select value={scope} onValueChange={setScope}>
+              <Select value={belongs} onValueChange={setScope}>
                 <SelectTrigger><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value={SHARED}>{t("questionBank.sharedWholeSchool")}</SelectItem>
@@ -357,7 +366,7 @@ function BankDetailPanel({
   const [adding, setAdding] = useState<QuestionType | null>(null);
   const [importOpen, setImportOpen] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
-  const { data: bank, isLoading } = useQuery({
+  const { data: bank, isLoading, isError, refetch } = useQuery({
     queryKey: ["qbank", bankId],
     queryFn: () => apiJson<BankDetail>(`/api/question-banks/${bankId}`),
   });
@@ -430,6 +439,7 @@ function BankDetailPanel({
     }
   };
 
+  if (isError && !bank) return <LoadFailed onRetry={() => void refetch()} />;
   if (isLoading || !bank) return <LoadingRows rows={4} />;
 
   return (
@@ -572,8 +582,8 @@ export default function QuestionBanksPage() {
           </Select>
           {banks.isLoading ? (
             <LoadingRows rows={3} />
-          ) : banks.error ? (
-            <p className="text-sm text-destructive">{(banks.error as Error).message}</p>
+          ) : banks.error && !banks.data ? (
+            <LoadFailed onRetry={() => void banks.refetch()} />
           ) : list.length === 0 ? (
             <EmptyState icon={Library} compact title={t("questionBank.noBanks")} description={t("questionBank.noBanksHint")} />
           ) : (
