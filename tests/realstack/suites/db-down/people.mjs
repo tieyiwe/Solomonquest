@@ -162,11 +162,14 @@ await twiceWhileSlow({ "quiz: started": WRITES["quiz: started"], "quiz: handed i
 // (A claim whose answer is lost loses its reminder: sending it twice would be worse.)
 const run = { headers: { "X-Cron-Secret": process.env.CRON_SECRET }, heals: true, also: ["notifications"], settle: 150, modes: ["blip"] };
 const job = (set) => [null, "POST", "/internal/run-scheduled", {}, set, run];
-const assignment = (cols, vals) => () => sql(`insert into assignments (id, course_id, title, is_published${cols}) values ('${AS}', '${u("cA")}', 'Essay', true${vals})`);
+// Another due time at each try (the server remembers what it has told), always within the same minute (the notice names it).
+let tries = 0;
+const dueTomorrow = () => new Date(Math.floor(START / 60000) * 60000 + 20 * 3600000 + tries++).toISOString();
+const assignment = (cols, vals) => () => sql(`insert into assignments (id, course_id, title, is_published${cols}) values ('${AS}', '${u("cA")}', 'Essay', true${typeof vals === "function" ? vals() : vals})`);
 await writes({
   "scheduled: a reminder that is due": job(() => sql(`update reminders set send_at = now() - interval '1 minute'`)),
   "scheduled: an assignment that opens": job(assignment(", available_from", ", now() - interval '1 minute'")),
-  "scheduled: an assignment due tomorrow": job(assignment(", open_notified_at, due_date", `, now(), '${at(20 / 24)}'`)),
+  "scheduled: an assignment due tomorrow": job(assignment(", open_notified_at, due_date", () => `, now(), '${dueTomorrow()}'`)),
   "scheduled: a program that ended": job(() => sql(`insert into programs (id, school_id, name, is_active, start_date, end_date) values (gen_random_uuid(), '${u("sA")}', 'Diploma', true, current_date - 90, current_date - 8)`)),
 });
 await kit.check("scheduled: a parents' digest whose run can't be recorded goes out at the next run, once", async () => {
