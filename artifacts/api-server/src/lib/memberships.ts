@@ -216,6 +216,11 @@ async function closeOpenInvitationsOf(userId: string, schoolId: string): Promise
  * teacher whose courses could not be taken off kept their rosters and grades.
  */
 export async function removeMembership(userId: string, schoolId: string): Promise<string | null> {
+  // Asked before anything is taken away: the database refuses it at the end
+  // too, but by then their courses and enrolments were gone.
+  const { data: school, error: schoolError } = await supabaseAdmin.from("schools").select("owner_id").eq("id", schoolId).maybeSingle();
+  if (schoolError) throw new Error(schoolError.message);
+  if (school?.owner_id === userId) throw new Error("owns_school");
   await unassignFromSchoolCourses(userId, schoolId);
   await endSchoolEnrollments(userId, schoolId);
   await endSchoolParentLinks(userId, schoolId);

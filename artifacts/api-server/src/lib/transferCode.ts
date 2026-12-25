@@ -1,5 +1,6 @@
 import { createCipheriv, createDecipheriv, randomBytes, timingSafeEqual } from "crypto";
 import { supabaseAdmin } from "./supabase";
+import { must } from "./must";
 import { logger } from "./logger";
 
 /**
@@ -200,7 +201,8 @@ export function regenerateCode(schoolId: string, actor: string | null) {
 }
 
 export async function markRevealed(schoolId: string, version: number): Promise<void> {
-  await supabaseAdmin.from("school_transfer_codes").update({ revealed_at: new Date().toISOString() }).eq("school_id", schoolId).eq("version", version);
+  // Before the code is shown, and never shown when it can't be noted: the owner's card says when it was last seen.
+  must(await supabaseAdmin.from("school_transfer_codes").update({ revealed_at: new Date().toISOString() }).eq("school_id", schoolId).eq("version", version));
 }
 
 /**

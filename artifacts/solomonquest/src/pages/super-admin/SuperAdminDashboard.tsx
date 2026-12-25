@@ -1001,7 +1001,7 @@ export default function SuperAdminDashboard() {
   const handleToggleSchool = async () => {
     if (!toggleSchoolDialog) return;
     try {
-      const res = await apiFetch(`/api/super-admin/schools/${toggleSchoolDialog.id}/toggle-active`, { method: "PATCH" });
+      const res = await apiFetch(`/api/super-admin/schools/${toggleSchoolDialog.id}/toggle-active`, { method: "PATCH", body: JSON.stringify({ isActive: toggleSchoolDialog.status !== "active" }) });
       if (!res.ok) throw new Error();
       toast.success(toggleSchoolDialog.status === "active" ? t("superAdmin.t.schoolDeactivated") : t("superAdmin.t.schoolActivated"));
       setToggleSchoolDialog(null);
