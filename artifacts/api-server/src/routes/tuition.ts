@@ -653,7 +653,10 @@ router.post(
 
     const isOwnPayment = payment.student_id === req.userId;
     const isSchoolStaff = canManageTuition(req.userRole) && payment.school_id === req.schoolId;
-    if (!isOwnPayment && !isSchoolStaff) {
+    // One's own bill too is settled from inside its school (someone who is
+    // only applying has none yet).
+    const elsewhere = !!req.schoolId && payment.school_id !== req.schoolId;
+    if ((!isOwnPayment && !isSchoolStaff) || elsewhere) {
       res.status(403).json({ error: "Not authorized to modify this payment" });
       return;
     }
