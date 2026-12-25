@@ -114,7 +114,7 @@ const READS = {
 };
 await writes(BOOKS, ["blip", "lost"]);
 await writes(MORE);
-await twiceWhileSlow({ "zelle: reported payment confirmed": BOOKS["zelle: reported payment confirmed"], "a charge started in installments": BOOKS["a charge started in installments"], "marked paid": BOOKS["marked paid"], "a payment voided": BOOKS["a payment voided"], "donation: received": BOOKS["donation: received"] });
+await twiceWhileSlow({ "zelle: reported payment confirmed": BOOKS["zelle: reported payment confirmed"], "zelle: application fee confirmed": BOOKS["zelle: application fee confirmed"], "a charge started in installments": BOOKS["a charge started in installments"], "marked paid": BOOKS["marked paid"], "a payment voided": BOOKS["a payment voided"], "donation: received": BOOKS["donation: received"] });
 await guards(GUARDS);
 await reads(READS);
 process.exit(ctx.finish() ? 1 : 0);

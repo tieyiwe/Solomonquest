@@ -778,8 +778,12 @@ router.post("/accounting/zelle/reports/:id/confirm", requireAuth, async (req: Au
         if (ledger.legacy) throw new LedgerUnavailableError();
         // Recorded by an earlier try that failed after it (the code is this
         // report's alone): never a second time.
-        entry = ledger.entries.find((e) => e.kind === "payment" && e.method === "zelle" && !e.voided_at && e.reference === reference) ?? await recordLedgerEntry({
-          id: namedUuid(`zelle:${report.id}:${now}`),
+        const id = namedUuid(`zelle:${report.id}:${now}`);
+        const already = ledger.entries.find((e) => e.kind === "payment" && e.method === "zelle" && !e.voided_at && e.reference === reference);
+        // For this very claim: another request is finishing it, and sends the receipt.
+        if (already?.id === id) throw new EntryExistsError();
+        entry = already ?? await recordLedgerEntry({
+          id,
           schoolId,
           studentId: report.student_id,
           kind: "payment",
@@ -848,7 +852,9 @@ router.post("/accounting/zelle/reports/:id/confirm", requireAuth, async (req: Au
       throw err;
     }
     if (!paid) {
-      if (unfinished && !(await stillUnpaid(report))) {
+      // Paid by this very report: another request is finishing the same claim.
+      const now = must(await supabaseAdmin.from("student_applications").select("fee_status, fee_payment_reference").eq("id", report.application_id as string).maybeSingle());
+      if (now?.fee_status === "paid" && now.fee_payment_reference === reference) {
         alreadyReviewed(res, "confirmed");
         return;
       }
