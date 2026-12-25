@@ -973,6 +973,21 @@ for (const [what, arrange] of Object.entries(paidWays)) {
   });
 }
 
+await check("a refund's events in the wrong order: one that failed is never booked by an earlier 'succeeded' that Stripe sends again later", async () => {
+  const c = await fixedBilled("s1");
+  stripeOn();
+  try {
+    await webhook({ paymentId: c.id, installmentId: c.inst[0].id, amount: 30000, pi: "pi_order" });
+    const re = { id: "re_order", object: "refund", amount: 10000, currency: "usd", status: "failed", payment_intent: "pi_order" };
+    fake.refunds.set("pi_order", [re]);
+    expect((await sendEvent(re, "acct_alpha", "refund.failed")).status === 200, "failed first");
+    // The event of an hour before, which our server couldn't take then.
+    expect((await sendEvent({ ...re, status: "succeeded" }, "acct_alpha", "refund.updated")).status === 200, "succeeded after it");
+    const t = usd(await statement());
+    expect(t.refundCents === 0 && t.paidCents === 30000 && ledgerSum() === 30000, "a refund that never happened is in the books: " + JSON.stringify(t));
+  } finally { fake.refunds.delete("pi_order"); stripeOff(); }
+});
+
 await check("a card payment recorded late (Stripe's retry) takes in the refund that arrived before it", async () => {
   const c = await fixedBilled("s1");
   stripeOn();

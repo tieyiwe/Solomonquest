@@ -496,7 +496,10 @@ export function afterPaymentReceived(paymentId: string, opts: { first?: boolean;
         params: (l) => ({ name: p.student_name, amount: formatMoneyL(totalOf(p), p.currency, l), reason: done.error }),
         category: "tuition",
         transactional: true,
+        // Once, however often Stripe tries again.
+        ...(done.again ? { dedupeKey: `admissions:admission_payment_stuck:${p.id}` } : {}),
       });
+      if (done.again && !opts.byAdmin) throw new Error("paid, but the student could not be enrolled yet");
       if (opts.first) await emailReceived(p, false);
       return "blocked";
     }
@@ -811,6 +814,27 @@ export async function onDepositDispute(account: string, paymentIntentId: string,
 export async function owedWithoutApplication(p: AdmissionPaymentRow): Promise<AdmissionPaymentRow> {
   if (p.status !== "paid" || p.application_id || p.applied_at) return p;
   return (await move(p.id, ["paid"], { status: "refund_owed", refund_cents: totalOf(p) }, { unapplied: true })) ?? p;
+}
+
+/** No answer from Stripe takes this long: the server stopped between the claim and the answer. */
+const REFUND_STUCK_MS = 5 * 60_000;
+
+/**
+ * A card refund left "on its way" (the server or the database stopped before
+ * Stripe's answer was written): set to what Stripe says now, so one that was
+ * never sent becomes "owed", the admins are told and can try again. Nothing
+ * else moved it, and the payer was promised money that never left. The row
+ * itself when it isn't stuck, or when Stripe can't say.
+ */
+export async function unstickCardRefund(p: AdmissionPaymentRow): Promise<AdmissionPaymentRow> {
+  if (p.status !== "refunding" || !p.stripe_payment_intent_id || !(Date.now() - Date.parse(p.updated_at) > REFUND_STUCK_MS)) return p;
+  try {
+    const account = await schoolAccount(p.school_id);
+    return account ? await syncCardRefund(p, account) : (await move(p.id, ["refunding"], { status: "refund_owed" }, { unapplied: true })) ?? p;
+  } catch (err) {
+    logger.warn({ err: String((err as Error)?.message ?? err), paymentId: p.id }, "[admission-payments] a refund under way could not be checked");
+    return p;
+  }
 }
 
 /** An admin tries the card refund again. Null when it isn't owed any more. */

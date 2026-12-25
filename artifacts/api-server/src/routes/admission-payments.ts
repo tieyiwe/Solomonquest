@@ -31,6 +31,7 @@ import {
   publicPayment,
   quotePayment,
   retryCardRefund,
+  unstickCardRefund,
   schoolAccount,
   totalOf,
   undoWaiver,
@@ -517,7 +518,10 @@ router.get("/admissions/refunds", requireAuth, async (req: AuthenticatedRequest,
       }
       throw error;
     }
-    res.json({ refunds: ((data ?? []) as AdmissionPaymentRow[]).map((p) => ({ ...adminPayment(p, null), owedCents: (p.status === "paid" ? totalOf(p) : p.refund_cents) - p.refunded_cents })) });
+    // One the server never finished: what Stripe says now (lib/admissionPayments.ts).
+    const rows: AdmissionPaymentRow[] = [];
+    for (const p of (data ?? []) as AdmissionPaymentRow[]) rows.push(await unstickCardRefund(p));
+    res.json({ refunds: rows.filter((p) => p.status !== "refunded" && p.status !== "kept").map((p) => ({ ...adminPayment(p, null), owedCents: (p.status === "paid" ? totalOf(p) : p.refund_cents) - p.refunded_cents })) });
   } catch (err) {
     fail(res, err, "refunds not loaded");
   }

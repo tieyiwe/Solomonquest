@@ -82,6 +82,10 @@ export async function applyStripeRefund(account: string | null | undefined, refu
     }
     if (refund.status !== "succeeded") return `ignored: refund ${refund.status ?? "unknown"}`;
     if (existing) return "ignored: replay";
+    // The event is a picture of the past: sent again after "failed" (which
+    // found nothing to undo yet), it booked a refund that never happened.
+    const now = ((await getStripe().refunds.list({ payment_intent: pi, limit: 100 }, { stripeAccount: account })).data ?? []).find((r) => r.id === refund.id);
+    if (now && now.status !== "succeeded") return `ignored: refund ${now.status ?? "unknown"} by now`;
     const amount = Math.trunc(Number(refund.amount));
     if (!(amount > 0)) return "ignored: no amount";
 
@@ -101,7 +105,7 @@ export async function applyStripeRefund(account: string | null | undefined, refu
       });
     } catch (err) {
       // Another server recorded it a moment ago (the unique index): done.
-      const { data: again } = await supabaseAdmin.from("tuition_ledger_entries").select("id").eq("source", "stripe").eq("reference", refund.id).maybeSingle();
+      const again = must(await supabaseAdmin.from("tuition_ledger_entries").select("id").eq("source", "stripe").eq("reference", refund.id).maybeSingle());
       if (again) return "ignored: replay";
       throw err;
     }

@@ -249,12 +249,12 @@ export async function checkEnrollingAccount(
       body: { code: "staff_here", error: "This account is a staff or parent account at this school, so it can't enroll as a student. Use a different email address, or ask the school." },
     };
   }
-  const { data: row } = await supabaseAdmin
+  const row = must(await supabaseAdmin
     .from("course_enrollments")
     .select("status")
     .eq("course_id", courseId)
     .eq("student_id", accountId)
-    .maybeSingle();
+    .maybeSingle());
   if (row && row.status !== "active") {
     return { ok: false, status: 409, body: { code: "previously_enrolled", error: "You were enrolled in this course before. Ask the school to enroll you again." } };
   }
@@ -541,15 +541,15 @@ async function completeEnrollmentNow(applicationId: string, opts: { payment?: En
     }
     const studentId = accountId!;
     if (!app.applicant_id) {
-      await supabaseAdmin.from("student_applications").update({ applicant_id: studentId }).eq("id", applicationId).is("applicant_id", null);
+      must(await supabaseAdmin.from("student_applications").update({ applicant_id: studentId }).eq("id", applicationId).is("applicant_id", null));
     }
 
     // 2. A student of this school. Someone with no school yet is made a
     // student here; anyone else keeps their active school and role and gets
     // a student membership here (they switch to it to study).
-    const { data: profile } = await supabaseAdmin.from("profiles").select("school_id").eq("id", studentId).maybeSingle();
+    const profile = must(await supabaseAdmin.from("profiles").select("school_id").eq("id", studentId).maybeSingle());
     if (!profile?.school_id) {
-      await supabaseAdmin
+      must(await supabaseAdmin
         .from("profiles")
         .update({ role: "student", school_id: course.schoolId })
         .eq("id", studentId)
@@ -557,10 +557,10 @@ async function completeEnrollmentNow(applicationId: string, opts: { payment?: En
         // PostgREST re-applies an or=() filter to the RETURNING rows, so role is selected.
         .or("role.is.null,role.not.in.(super_admin,platform_supervisor)")
         .select("id, role")
-        .maybeSingle();
-      await upsertMembership(studentId, course.schoolId, "student");
+        .maybeSingle());
+      await upsertMembership(studentId, course.schoolId, "student", { orThrow: true });
     } else {
-      await ensureMembership(studentId, course.schoolId, "student");
+      await ensureMembership(studentId, course.schoolId, "student", { orThrow: true });
     }
     invalidateCachedProfile(studentId);
 
@@ -590,7 +590,7 @@ async function completeEnrollmentNow(applicationId: string, opts: { payment?: En
       .from("course_enrollments")
       .upsert({ course_id: course.id, student_id: studentId, status: "active" }, { onConflict: "course_id,student_id", ignoreDuplicates: true });
     if (enrolError) throw new Error(enrolError.message);
-    await supabaseAdmin.from("course_enrollments").update({ status: "active" }).eq("course_id", course.id).eq("student_id", studentId).neq("status", "active");
+    must(await supabaseAdmin.from("course_enrollments").update({ status: "active" }).eq("course_id", course.id).eq("student_id", studentId).neq("status", "active"));
     if (created) await syncStudentStatuses(course.schoolId, studentId);
     if (tuitionPaymentId) await supabaseAdmin.from("student_applications").update({ tuition_payment_id: tuitionPaymentId }).eq("id", applicationId);
 
@@ -602,18 +602,21 @@ async function completeEnrollmentNow(applicationId: string, opts: { payment?: En
     const pay = opts.payment ?? heldPayment(app as Record<string, unknown>);
     if (pay && pay.amountCents > 0) {
       ledgerEntryId = await recordEnrollmentPayment(course.schoolId, studentId, pay, feePaymentId ?? tuitionPaymentId, "Enrollment payment");
-      // Part of it given back in Stripe while it waited: recorded as refunds of this payment.
+      // Part of it given back in Stripe, or taken back by the bank, while it
+      // waited: recorded as refunds of this payment. A failure stops here (the
+      // enrolment can be tried again): only logged, the books kept the money.
       if (!opts.payment && pay.method === "stripe" && pay.reference && Number(app.fee_refunded_cents) > 0) {
-        try {
+        const entry = must(await supabaseAdmin.from("tuition_ledger_entries").select("*").eq("source", "stripe").eq("kind", "payment").eq("reference", pay.reference).maybeSingle()) as LedgerRow | null;
+        const sc = must(await supabaseAdmin.from("schools").select("stripe_connect_account_id").eq("id", course.schoolId).maybeSingle());
+        const account = (sc?.stripe_connect_account_id as string | null) ?? null;
+        if (account) {
           const { applyStripeRefund } = await import("./stripeRefunds");
-          const { data: sc } = await supabaseAdmin.from("schools").select("stripe_connect_account_id").eq("id", course.schoolId).maybeSingle();
-          const account = (sc?.stripe_connect_account_id as string | null) ?? null;
-          if (account) {
-            const list = await getStripe().refunds.list({ payment_intent: pay.reference, limit: 100 }, { stripeAccount: account });
-            for (const r of list.data ?? []) await applyStripeRefund(account, r as unknown as Parameters<typeof applyStripeRefund>[1]);
-          }
-        } catch (err) {
-          logger.error({ err: String((err as Error)?.message ?? err), applicationId }, "[enroll] refunds of a held payment could not be recorded");
+          const list = await getStripe().refunds.list({ payment_intent: pay.reference, limit: 100 }, { stripeAccount: account });
+          for (const r of list.data ?? []) await applyStripeRefund(account, r as unknown as Parameters<typeof applyStripeRefund>[1]);
+        }
+        if (entry) {
+          const { carryDisputesToLedger } = await import("./stripeDisputes");
+          await carryDisputesToLedger(entry);
         }
       }
     }
