@@ -2499,10 +2499,12 @@ export async function journeys(env) {
       const wait = (page, fn, what) => page.waitForFunction(fn, null, { timeout: 15000 }).catch(async () => { await shot(a.page, "help-stuck-helped"); await shot(b.page, "help-stuck-helper"); throw new Error(`${tag} (${lang}): ${what}; helper at ${b.page.url()} ${b.failed.slice(-6)} | ${a.failed.slice(-6)}`); });
       // What the helper sees and does is on the other screen: the page, the mouse, what they type.
       await a.page.locator('[data-testid="live-screen"][data-started]').waitFor({ timeout: 20000 });
-      const where = "/profile"; await b.page.goto(BASE + where, { waitUntil: "load" }); await b.page.getByTestId("helper-bar").waitFor(); await settle(b.page, 1200);
+      // The profile waits for a yes: until then its form isn't shown empty over someone else's account.
+      await b.page.goto(BASE + "/profile", { waitUntil: "load" }); await b.page.getByTestId("helper-needs").waitFor({ timeout: 15000 }); expect((await b.page.locator("main textarea:visible").count()) === 0, "an empty profile form is shown before the yes");
+      const where = "/help"; await b.page.goto(BASE + where, { waitUntil: "load" }); await b.page.getByTestId("helper-bar").waitFor(); await settle(b.page, 1200);
       expect(!(await b.page.getByRole("dialog").count()), "a question for the other person opened in the helper's tab");
-      const typed = b.page.locator("main textarea:visible").first(); await typed.fill("Typed by the helper");
-      await wait(a.page, () => { const d = document.querySelector('[data-testid="live-screen"] iframe')?.contentDocument; return [...(d?.querySelectorAll("textarea") ?? [])].some((t) => t.value === "Typed by the helper"); }, "what the helper typed isn't on the picture");
+      const typed = b.page.locator("main input:visible:not(#email-verify-input)").first(); await typed.fill("Typed by the helper");
+      await wait(a.page, () => { const d = document.querySelector('[data-testid="live-screen"] iframe')?.contentDocument; return [...(d?.querySelectorAll("input") ?? [])].some((t) => t.value === "Typed by the helper"); }, "what the helper typed isn't on the picture");
       // Read through the page, never frameLocator(): that puts Playwright's own script in the sandboxed frame, and at the next
       // whole picture Chromium logs "Blocked script execution" for it (12 of 12 replays with one such call, 0 of 12 without).
       const inside = await a.page.evaluate(() => { const l = [...document.querySelector('[data-testid="live-screen"] iframe').contentDocument.querySelectorAll("*")]; return { all: l.length, bad: l.filter((x) => /^(script|object|embed)$/i.test(x.localName) || [...x.attributes].some((y) => /^on/i.test(y.name) || /^\s*javascript:/i.test(y.value))).map((x) => x.outerHTML.slice(0, 120)) }; });
