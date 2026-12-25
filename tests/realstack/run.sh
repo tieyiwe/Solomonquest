@@ -17,7 +17,7 @@ export PGHOST=${PGHOST:-127.0.0.1} PGPORT=${PGPORT:-5432} PGUSER=${PGUSER:-postg
 export RS_DB=${RS_DB:-sq_realstack} RS_PGRST_PORT=${RS_PGRST_PORT:-54721}
 export API_ROOT="$REPO/artifacts/api-server"
 POSTGREST_BIN=${POSTGREST_BIN:-postgrest}
-ALL="rc join giving admission-payments books help delete-users delete-errors schools courses quizzes records attendance-roll course-delete data-lifecycle rls attacks tenant tuition-flex student-isolation viewonly assist multi-owner notifications standalone money settings-grading public member-ids role-permissions chat-start privilege role-sweep owner-powers lifecycle isolation isolation-writes isolation-db ownership-transfer gates db-down"
+ALL="rc join giving admission-payments books help delete-users delete-errors schools courses quizzes records attendance-roll course-delete data-lifecycle rls attacks tenant tuition-flex student-isolation viewonly assist multi-owner notifications standalone money settings-grading public member-ids role-permissions chat-start privilege role-sweep owner-powers lifecycle isolation isolation-writes isolation-db ownership-transfer gates db-down db-down-money db-down-people"
 SUITES=${*:-$ALL}
 mkdir -p logs out
 
@@ -98,6 +98,8 @@ for s in $SUITES; do
     ownership-transfer) cmd=(env POST_SETTLE_MS=30 timeout 1200 node suites/ownership-transfer/run.mjs) ;;
     gates)         cmd=(env POST_SETTLE_MS=30 timeout 900 node suites/gates/run.mjs) ;;
     db-down)       cmd=(env POST_SETTLE_MS=30 timeout 1800 node suites/db-down/run.mjs) ;;
+    db-down-money) cmd=(env POST_SETTLE_MS=30 timeout 1800 node suites/db-down/money.mjs) ;;
+    db-down-people) cmd=(env POST_SETTLE_MS=30 timeout 1800 node suites/db-down/people.mjs) ;;
     # Opt-in (not in ALL): needs Playwright and `pnpm run build` (tests/ui/run.mjs).
     ui)            cmd=(timeout 5400 node ../ui/run.mjs "${UI_FILTER:-}") ;;
     ui-ownership)  cmd=(timeout 1200 node ../ui/ownership.mjs "${UI_FILTER:-}") ;;

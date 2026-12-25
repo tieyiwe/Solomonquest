@@ -98,6 +98,7 @@ export async function dispatchDueReminders(): Promise<number> {
         courseId: (r.course_id as string | null) ?? null,
         membersOnly: true,
         metadata: { reminderId: r.id },
+        orThrow: true,
       });
       delivered++;
     } catch (err) {

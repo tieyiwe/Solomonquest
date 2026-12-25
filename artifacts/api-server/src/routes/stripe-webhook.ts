@@ -12,6 +12,7 @@ import { isMissingRelation, loadStudentLedger } from "../lib/tuitionLedger";
 import { must } from "../lib/must";
 import { moneyFor } from "../lib/zellePayments";
 import { alertAdmissions } from "../lib/admissionsAlerts";
+import { tellStrayPayment } from "../lib/strayPayments";
 import { onAdmissionPaymentSession } from "../lib/admissionPayments";
 import { handleDonationSession } from "../lib/donations";
 import { inTurn } from "../lib/checkoutGuard";
@@ -126,11 +127,10 @@ router.post(
         const feeSession = event.data.object as Stripe.Checkout.Session;
         // A stand-alone course enrollment pays through the same checkout; which
         // one it is comes from our own row, never from the metadata.
-        if ((await applicationKind(feeSession.metadata?.applicationId)) === "enrollment") {
-          await onEnrollmentFeeSession(event.account, feeSession);
-        } else {
-          await handleApplicationFeeSession(event.account, feeSession);
-        }
+        const outcome = (await applicationKind(feeSession.metadata?.applicationId)) === "enrollment"
+          ? await onEnrollmentFeeSession(event.account, feeSession)
+          : await handleApplicationFeeSession(event.account, feeSession);
+        await tellStrayPayment(event.account, feeSession, outcome);
         await catchUpIfLate(event);
         res.json({ received: true });
         return;
@@ -141,7 +141,8 @@ router.post(
         (event.type === "checkout.session.completed" || event.type === "checkout.session.async_payment_succeeded") &&
         (event.data.object as Stripe.Checkout.Session).metadata?.type === "admission_payment"
       ) {
-        await onAdmissionPaymentSession(event.account, event.data.object as Stripe.Checkout.Session);
+        const outcome = await onAdmissionPaymentSession(event.account, event.data.object as Stripe.Checkout.Session);
+        await tellStrayPayment(event.account, event.data.object as Stripe.Checkout.Session, outcome);
         await catchUpIfLate(event);
         res.json({ received: true });
         return;
@@ -152,7 +153,8 @@ router.post(
         (event.type === "checkout.session.completed" || event.type === "checkout.session.async_payment_succeeded") &&
         (event.data.object as Stripe.Checkout.Session).metadata?.type === "donation"
       ) {
-        await handleDonationSession(event.account, event.data.object as Stripe.Checkout.Session);
+        const outcome = await handleDonationSession(event.account, event.data.object as Stripe.Checkout.Session);
+        await tellStrayPayment(event.account, event.data.object as Stripe.Checkout.Session, outcome);
         await catchUpIfLate(event);
         res.json({ received: true });
         return;
@@ -190,7 +192,7 @@ router.post(
             .maybeSingle());
 
           if (!installment) {
-            logger.warn({ paymentId, installmentId }, "Stripe webhook referenced an unknown tuition installment");
+            await tellStrayPayment(event.account, session, "ignored: unknown installment");
             res.json({ received: true });
             return;
           }

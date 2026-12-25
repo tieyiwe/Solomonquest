@@ -87,7 +87,7 @@ export async function tellSchoolOfDonation(d: DonationRow, what: "promised" | "r
 
 /** Thanks the donor, once: the row is claimed first and released if the email can't be sent. */
 export async function thankDonor(d: DonationRow): Promise<boolean> {
-  const { data: claimed } = await supabaseAdmin
+  const claim = () => supabaseAdmin
     .from("donations")
     .update({ thanked_at: new Date().toISOString() })
     .eq("id", d.id)
@@ -95,6 +95,8 @@ export async function thankDonor(d: DonationRow): Promise<boolean> {
     .is("thanked_at", null)
     .select("id")
     .maybeSingle();
+  let { data: claimed, error } = await claim();
+  if (error) ({ data: claimed, error } = await claim());
   if (!claimed) return false;
   try {
     const { data: school } = await supabaseAdmin.from("schools").select("name").eq("id", d.school_id).maybeSingle();

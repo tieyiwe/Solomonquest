@@ -1,6 +1,6 @@
 import { supabaseAdmin } from "./supabase";
 import { logger } from "./logger";
-import { claimRecurringEvent, deliver } from "./notifications";
+import { claimRecurringEvent, deliver, releaseEvents } from "./notifications";
 import { formatLongDateL, t, type Locale } from "../i18n";
 import { memberIdsWithRole } from "./memberships";
 import { mentionsHidden } from "./deletedPrograms";
@@ -48,7 +48,7 @@ export async function dispatchProgramReminders(now = new Date()): Promise<number
     return 0;
   }
 
-  const due = new Map<string, { schoolId: string; kind: Kind; programs: Row[] }>();
+  const due = new Map<string, { schoolId: string; kind: Kind; programs: Row[]; keys: string[] }>();
   for (const p of (data ?? []) as Row[]) {
     if (p.deleted_at || !p.school_id) continue;
     const end = String(p.end_date);
@@ -61,26 +61,33 @@ export async function dispatchProgramReminders(now = new Date()): Promise<number
     const step = stepFor(open ? FINISHED_STEPS : NEXT_STEPS, days);
     if (step === undefined) continue;
     if (await mentionsHidden([p.id])) continue;
-    if (!(await claimRecurringEvent(`program_${kind}:${p.id as string}:${end}:${step}`))) continue;
+    const claimKey = `program_${kind}:${p.id as string}:${end}:${step}`;
+    if (!(await claimRecurringEvent(claimKey))) continue;
     const key = `${p.school_id as string}:${kind}`;
-    const g = due.get(key) ?? { schoolId: p.school_id as string, kind, programs: [] };
+    const g = due.get(key) ?? { schoolId: p.school_id as string, kind, programs: [], keys: [] };
     g.programs.push(p);
+    g.keys.push(claimKey);
     due.set(key, g);
   }
   if (due.size === 0) return 0;
 
-  const { data: schools } = await supabaseAdmin.from("schools").select("*").in("id", [...new Set([...due.values()].map((g) => g.schoolId))]);
+  const { data: schools, error: schoolsError } = await supabaseAdmin.from("schools").select("*").in("id", [...new Set([...due.values()].map((g) => g.schoolId))]);
+  if (schoolsError) {
+    // Not told yet: the next run does it.
+    await releaseEvents([...due.values()].flatMap((g) => g.keys));
+    throw new Error(schoolsError.message);
+  }
   const running = new Set((schools ?? []).filter((s) => s.is_active !== false && !s.deleted_at).map((s) => s.id as string));
 
   let notified = 0;
-  for (const { schoolId, kind, programs } of due.values()) {
+  for (const { schoolId, kind, programs, keys } of due.values()) {
     if (!running.has(schoolId)) continue;
-    const admins = await memberIdsWithRole(schoolId, "admin");
-    if (admins.length === 0) continue;
     const key = `notifications.program_${kind}`;
     const name = String(programs[0].name ?? "");
     const line = (l: Locale, p: Row) => t(l, `${key}.line`, { program: String(p.name ?? ""), date: formatLongDateL(String(p.end_date), l) });
     try {
+      const admins = await memberIdsWithRole(schoolId, "admin");
+      if (admins.length === 0) continue;
       const r = await deliver({
         recipients: admins.map((userId) => ({ userId })),
         type: `program_${kind}`,
@@ -91,10 +98,12 @@ export async function dispatchProgramReminders(now = new Date()): Promise<number
         schoolId,
         membersOnly: ["admin"],
         metadata: { programIds: programs.map((p) => p.id) },
+        orThrow: true,
       });
       notified += r.inApp;
     } catch (err) {
       logger.error({ err: (err as Error).message, schoolId }, "[program-reminders] delivery failed");
+      await releaseEvents(keys);
     }
   }
   return notified;

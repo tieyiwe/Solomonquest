@@ -183,29 +183,26 @@ export function moneyFor(locale: Locale, cents: number, currency: string): strin
 }
 
 /**
- * A tuition report is claimed as "confirmed" a moment before its payment is
- * written to the ledger. A server that stopped in between left a report that
- * said confirmed with no money in the books (the payer was never told, the
- * balance never moved), and nobody could see it. The scheduled jobs look for
- * these: the entry is found by its reference and linked, or, when there is
+ * A report is claimed as "confirmed" a moment before its payment is written:
+ * to the ledger, or for an application fee, on the application. A server that
+ * stopped in between left a report that said confirmed with no money in the
+ * books (the payer was never told, the balance never moved, the application
+ * still waited for its fee), and nobody could see it. The scheduled jobs look
+ * for these: the entry is found by its reference and linked, or, when there is
  * none, the report goes back to waiting and the school's admins are told.
  * Ten minutes are left for a confirmation that is simply still running; every
  * write is a compare-and-set, so two runs at once do it once.
  */
 export async function repairConfirmedWithoutEntry(): Promise<number> {
   const before = new Date(Date.now() - 10 * 60_000).toISOString();
-  const { data, error } = await supabaseAdmin
-    .from("manual_payment_reports")
-    .select("id, school_id, student_id, memo_code, confirmation_ref, amount_cents, currency")
-    .eq("status", "confirmed")
-    .eq("purpose", "tuition")
-    .is("ledger_entry_id", null)
-    .lt("reviewed_at", before)
-    .limit(50);
-  if (error || !data?.length) return 0;
+  const COLS = "id, school_id, student_id, purpose, memo_code, confirmation_ref, amount_cents, currency";
+  const [tuition, fees] = await Promise.all([
+    supabaseAdmin.from("manual_payment_reports").select(COLS).eq("status", "confirmed").eq("purpose", "tuition").is("ledger_entry_id", null).lt("reviewed_at", before).limit(50),
+    supabaseAdmin.from("manual_payment_reports").select(`${COLS}, student_applications!inner(fee_status)`).eq("status", "confirmed").eq("purpose", "application_fee").eq("student_applications.fee_status", "awaiting_payment").is("ledger_entry_id", null).lt("reviewed_at", before).limit(50),
+  ]);
   let repaired = 0;
-  for (const r of data) {
-    const { data: found, error: findError } = await supabaseAdmin
+  for (const r of [...(tuition.data ?? []), ...(fees.data ?? [])] as Record<string, unknown>[]) {
+    const { data: found, error: findError } = r.purpose !== "tuition" ? { data: [], error: null } : await supabaseAdmin
       .from("tuition_ledger_entries")
       .select("id")
       .eq("school_id", r.school_id as string)
@@ -213,6 +210,8 @@ export async function repairConfirmedWithoutEntry(): Promise<number> {
       .eq("kind", "payment")
       .eq("method", "zelle")
       .eq("reference", ledgerReference(r.memo_code as string, (r.confirmation_ref as string | null) ?? null))
+      // One voided by an earlier "undo" is not this confirmation's payment.
+      .is("voided_at", null)
       .limit(2);
     if (findError) continue;
     if ((found ?? []).length === 1) {

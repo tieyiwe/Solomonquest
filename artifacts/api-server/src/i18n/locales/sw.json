@@ -797,6 +797,11 @@
       "title": "Usajili uliolipwa unakuhitaji",
       "body": "{{name}} amelipa {{amount}} ili ajisajili katika {{course}}, lakini hakuweza kusajiliwa: {{reason}} Fungua Udahili ili umsajili au ukatae na urudishe pesa."
     },
+    "stray_card_payment": {
+      "title": "Malipo ya kadi ya kuangalia: {{amount}}",
+      "body": "{{payer}} amelipa {{amount}} kwa kadi, lakini kilichokuwa kinalipiwa hakipo tena hapa, au si kiasi hicho tena (kwa mfano, akaunti au ombi lililofutwa wakati akilipa). Hayamo katika hesabu zako zozote. Yarudishe kupitia dashibodi yako ya Stripe (rejea {{reference}}), au wasiliana naye ukitaka kuyabaki nayo.",
+      "body_no_payer": "Mtu amelipa {{amount}} kwa kadi, lakini kilichokuwa kinalipiwa hakipo tena hapa, au si kiasi hicho tena (kwa mfano, akaunti au ombi lililofutwa wakati akilipa). Hayamo katika hesabu zako zozote. Yarudishe kupitia dashibodi yako ya Stripe (rejea {{reference}})."
+    },
     "tuition_overpaid": {
       "title": "Ada imelipwa mara mbili: salio la {{amount}}",
       "body": "{{name}} amelipa {{amount}} kwa kadi kwa kitu kilichokuwa kimeshalipwa (malipo mawili kwa wakati mmoja). Yamerekodiwa na kuhifadhiwa kama salio kwa ada inayofuata; yarudishe kupitia dashibodi yako ya Stripe (rejea {{reference}}) ukipenda."

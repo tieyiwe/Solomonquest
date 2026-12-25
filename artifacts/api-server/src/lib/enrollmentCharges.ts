@@ -4,6 +4,7 @@ import { isFeatureEnabled } from "./featureFlags";
 import { buildInstallmentRows, ensureCourseTuitionPayment, ensureProgramTuitionPayment, isFlexiblePlan, type EnsureTuitionResult, type PlanRow } from "./programTuition";
 import { loadProgramPlan, supabaseTuitionRepo } from "./admissionApproval";
 import { must } from "./must";
+import { finishCharge } from "./chargeInstallments";
 import { hasChargeKind, isMissingRelation } from "./tuitionLedger";
 import { syncStudentStatuses } from "./tuitionLedger";
 
@@ -162,6 +163,7 @@ export async function ensureRegistrationCharge(args: {
     .limit(1)
     .maybeSingle());
   if (existing) {
+    await finishCharge(existing.id as string);
     return { outcome: "existing", paymentId: existing.id as string, amountCents: existing.amount_cents as number, currency: (existing.currency as string) || "usd" };
   }
 
@@ -216,7 +218,8 @@ export async function ensureRegistrationCharge(args: {
   const { error: instError } = await supabaseAdmin
     .from("tuition_installments")
     .insert(buildInstallmentRows(payment.id as string, fee.amountCents, 1, args.now));
-  if (instError) {
+  // 23505: another request found the charge without them and wrote them (finishCharge).
+  if (instError && instError.code !== "23505") {
     await supabaseAdmin.from("tuition_payments").delete().eq("id", payment.id as string);
     logger.error({ err: instError }, "[fees] failed to create the registration fee installment");
     return { outcome: "error", message: instError.message };

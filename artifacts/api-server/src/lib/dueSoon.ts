@@ -1,6 +1,6 @@
 import { supabaseAdmin } from "./supabase";
 import { logger } from "./logger";
-import { claimRecurringEvent, deliver } from "./notifications";
+import { claimRecurringEvent, deliver, releaseEvents } from "./notifications";
 import { formatDateTimeUtcL, t, type Locale } from "../i18n";
 import { mentionsHidden } from "./deletedPrograms";
 
@@ -20,6 +20,7 @@ const WINDOW_MS = 24 * 60 * 60 * 1000;
 const MAX_ASSIGNMENTS = 500;
 
 type Row = Record<string, unknown>;
+const dueKey = (a: Row) => `due_soon:${a.id as string}:${a.due_date as string}`;
 
 async function inChunks<T>(ids: string[], fn: (part: string[]) => PromiseLike<{ data: T[] | null; error: unknown }>): Promise<T[]> {
   const out: T[] = [];
@@ -60,10 +61,11 @@ export async function dispatchDueSoon(now = new Date()): Promise<number> {
     if (notOpen.has(a.id as string)) continue;
     // Nothing about a course of a deleted program (lib/deletedPrograms.ts).
     if (await mentionsHidden([a.course_id, a.id])) continue;
-    if (await claimRecurringEvent(`due_soon:${a.id as string}:${a.due_date as string}`)) claimed.push(a);
+    if (await claimRecurringEvent(dueKey(a))) claimed.push(a);
   }
   if (claimed.length === 0) return 0;
 
+  let notified = 0;
   try {
     const courseIds = [...new Set(claimed.map((a) => a.course_id as string).filter(Boolean))];
     const assignmentIds = claimed.map((a) => a.id as string);
@@ -108,7 +110,6 @@ export async function dispatchDueSoon(now = new Date()): Promise<number> {
       }
     }
 
-    let notified = 0;
     for (const g of groups.values()) {
       const items = [...g.items].sort((x, y) => String(x.due_date).localeCompare(String(y.due_date)));
       const first = items[0];
@@ -127,12 +128,15 @@ export async function dispatchDueSoon(now = new Date()): Promise<number> {
         schoolId: g.schoolId,
         membersOnly: true,
         metadata: { assignmentIds: items.map((i) => i.id), courseId: items.length === 1 ? first.course_id : null },
+        orThrow: true,
       });
       notified += r.inApp;
     }
     return notified;
   } catch (err) {
     logger.error({ err: (err as Error).message }, "[due-soon] dispatch failed");
-    return 0;
+    // Nobody heard yet: the next run tells them. Once somebody has, not again.
+    if (notified === 0) await releaseEvents(claimed.map((a) => dueKey(a)));
+    return notified;
   }
 }

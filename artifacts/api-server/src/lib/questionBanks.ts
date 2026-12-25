@@ -1,6 +1,6 @@
 import { randomInt } from "crypto";
 import { supabaseAdmin } from "./supabase";
-import { logger } from "./logger";
+import { must } from "./must";
 
 export const QUESTION_TYPES = new Set(["multiple_choice", "true_false", "short_answer", "essay", "fill_blank"]);
 
@@ -28,15 +28,16 @@ export async function drawQuestionsForQuiz(quizId: string): Promise<string[]> {
     .order("created_at", { ascending: true });
   if (error) {
     // Table missing before the migration is run: behave like "no draws".
-    if (!/does not exist|schema cache/i.test(error.message)) logger.warn({ err: error }, "[questionBanks] draw rules lookup failed");
-    return [];
+    // Anything else throws: the attempt would be stored without them for good.
+    if (/does not exist|schema cache/i.test(error.message)) return [];
+    throw new Error(error.message);
   }
   const chosen: string[] = [];
   const seen = new Set<string>();
   for (const rule of rules ?? []) {
     let q = supabaseAdmin.from("question_bank_questions").select("id").eq("bank_id", rule.bank_id as string);
     if (rule.tag) q = q.contains("tags", [rule.tag as string]);
-    const { data: pool } = await q.limit(5000);
+    const pool = must(await q.limit(5000));
     const candidates = (pool ?? []).map((r) => r.id as string).filter((id) => !seen.has(id));
     for (const id of shuffle(candidates).slice(0, Math.max(0, Number(rule.draw_count) || 0))) {
       seen.add(id);
@@ -53,10 +54,11 @@ export async function drawQuestionsForQuiz(quizId: string): Promise<string[]> {
  */
 export async function loadBankQuestionsAsQuizRows(ids: string[], quizId: string): Promise<Record<string, unknown>[]> {
   if (ids.length === 0) return [];
-  const { data } = await supabaseAdmin
+  // Never "no such questions" when they can't be read: attempts are marked with these.
+  const data = must(await supabaseAdmin
     .from("question_bank_questions")
     .select("id, type, question, options, correct_answer, points")
-    .in("id", ids);
+    .in("id", ids));
   const byId = new Map((data ?? []).map((r) => [r.id as string, r]));
   return ids
     .map((id, i) => {

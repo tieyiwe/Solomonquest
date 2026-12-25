@@ -337,7 +337,12 @@ export async function loadStudentLedger(schoolId: string, studentId: string): Pr
   );
 }
 
+/** Another request recorded this very entry (RecordLedgerInput.id). */
+export class EntryExistsError extends Error {}
+
 export interface RecordLedgerInput {
+  /** The entry's own id, when the caller can name what it records: the same one twice is one entry. */
+  id?: string;
   schoolId: string;
   studentId: string;
   kind: LedgerKind;
@@ -360,7 +365,7 @@ export interface RecordLedgerInput {
  * same Stripe reference returns the existing row instead of inserting.
  */
 export async function recordLedgerEntry(input: RecordLedgerInput): Promise<LedgerRow> {
-  const id = randomUUID();
+  const id = input.id ?? randomUUID();
   const paidOn = input.paidOn && /^\d{4}-\d{2}-\d{2}$/.test(input.paidOn) ? input.paidOn : todayUtc();
   const kind = input.kind;
 
@@ -397,9 +402,16 @@ export async function recordLedgerEntry(input: RecordLedgerInput): Promise<Ledge
     recorded_by: input.recordedBy ?? null,
   };
 
-  const { data, error } = await supabaseAdmin.from("tuition_ledger_entries").insert(row).select().single();
+  let { data, error } = await supabaseAdmin.from("tuition_ledger_entries").insert(row).select().single();
   if (error || !data) {
     if (isMissingRelation(error)) throw new LedgerUnavailableError();
+    if (error?.code === "23505" && input.id) throw new EntryExistsError();
+    // The entry can be written and only the answer lost on its way back.
+    // "Not recorded" was then said, and recording it again counted it twice:
+    // look for it by its own id before believing that.
+    ({ data } = await supabaseAdmin.from("tuition_ledger_entries").select("*").eq("id", id).maybeSingle());
+  }
+  if (!data) {
     if (error?.code === "23505" && row.source === "stripe" && row.reference) {
       // Another server recorded this very payment a moment ago.
       const { data: theirs } = await supabaseAdmin.from("tuition_ledger_entries").select("*").eq("source", "stripe").eq("reference", row.reference).maybeSingle();
@@ -417,12 +429,18 @@ export async function recordLedgerEntry(input: RecordLedgerInput): Promise<Ledge
 /**
  * Removes an entry recorded moments ago that lost a race with another one
  * for the same student (see POST /accounting/students/:id/ledger), and puts
- * the installment statuses back.
+ * the installment statuses back. False: it is still in the books.
  */
-export async function withdrawLedgerEntry(schoolId: string, studentId: string, entryId: string): Promise<void> {
-  const { error } = await supabaseAdmin.from("tuition_ledger_entries").delete().eq("id", entryId).eq("school_id", schoolId);
-  if (error) logger.error({ err: error, entryId }, "[ledger] could not withdraw a conflicting entry");
-  await syncStudentStatuses(schoolId, studentId, { downgradeFor: { entryId, removed: true } });
+export async function withdrawLedgerEntry(schoolId: string, studentId: string, entryId: string): Promise<boolean> {
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const { error } = await supabaseAdmin.from("tuition_ledger_entries").delete().eq("id", entryId).eq("school_id", schoolId);
+    if (!error) {
+      await syncStudentStatuses(schoolId, studentId, { downgradeFor: { entryId, removed: true } });
+      return true;
+    }
+    if (attempt) logger.error({ err: error, entryId }, "[ledger] could not withdraw a conflicting entry");
+  }
+  return false;
 }
 
 /**
@@ -435,43 +453,55 @@ export async function syncStudentStatuses(
   studentId: string,
   opts: { downgradeFor?: { entryId: string; removed: boolean }; paidOn?: string } = {}
 ): Promise<void> {
-  try {
-    const ledger = await loadStudentLedger(schoolId, studentId);
-    if (ledger.legacy) return;
-    const allow = new Set<string>();
-    if (opts.downgradeFor) {
-      const lites = ledger.entries.map(toLite);
-      const without = computeStatement(ledger.items, lites.filter((e) => e.id !== opts.downgradeFor!.entryId));
-      const withIt = computeStatement(
-        ledger.items,
-        lites.map((e) => (e.id === opts.downgradeFor!.entryId ? { ...e, voidedAt: null } : e))
-      );
-      // A void: the entry used to count (withIt) and now doesn't (without).
-      // A new debit: it didn't count before (without) and does now (withIt).
-      const diff = opts.downgradeFor.removed ? allocationDiff(withIt, without) : allocationDiff(without, withIt);
-      for (const d of diff) if (d.deltaCents < 0) allow.add(d.itemId);
+  // Tried a few times: a voided payment's installment that stayed "paid" is
+  // never looked at again (only the entry that changed may lower a status).
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await syncStatusesOnce(schoolId, studentId, opts);
+    } catch (err) {
+      if (attempt >= 2) {
+        logger.error({ err, studentId }, "tuition ledger: status sync failed");
+        return;
+      }
+      await new Promise((r) => setTimeout(r, 150 * (attempt + 1)));
     }
-    const { installments, payments } = statusUpdates(ledger.statement, allow);
-    const paidAt = opts.paidOn ? `${opts.paidOn}T12:00:00.000Z` : new Date().toISOString();
-    for (const u of installments) {
-      must(await supabaseAdmin
-        .from("tuition_installments")
-        .update({ status: u.status, paid_at: u.status === "paid" ? paidAt : null })
-        .eq("id", u.id));
-    }
-    const ids = Array.from(new Set(ledger.items.map((i) => i.paymentId)));
-    if (ids.length) {
-      const current = must(await supabaseAdmin.from("tuition_payments").select("id, status").in("id", ids));
-      const now = new Date().toISOString();
-      for (const p of payments) {
-        const cur = (current ?? []).find((c) => c.id === p.id);
-        if (cur && cur.status !== p.status && cur.status !== "failed") {
-          must(await supabaseAdmin.from("tuition_payments").update({ status: p.status, updated_at: now }).eq("id", p.id));
-        }
+  }
+}
+
+async function syncStatusesOnce(schoolId: string, studentId: string, opts: { downgradeFor?: { entryId: string; removed: boolean }; paidOn?: string }): Promise<void> {
+  const ledger = await loadStudentLedger(schoolId, studentId);
+  if (ledger.legacy) return;
+  const allow = new Set<string>();
+  if (opts.downgradeFor) {
+    const lites = ledger.entries.map(toLite);
+    const without = computeStatement(ledger.items, lites.filter((e) => e.id !== opts.downgradeFor!.entryId));
+    const withIt = computeStatement(
+      ledger.items,
+      lites.map((e) => (e.id === opts.downgradeFor!.entryId ? { ...e, voidedAt: null } : e))
+    );
+    // A void: the entry used to count (withIt) and now doesn't (without).
+    // A new debit: it didn't count before (without) and does now (withIt).
+    const diff = opts.downgradeFor.removed ? allocationDiff(withIt, without) : allocationDiff(without, withIt);
+    for (const d of diff) if (d.deltaCents < 0) allow.add(d.itemId);
+  }
+  const { installments, payments } = statusUpdates(ledger.statement, allow);
+  const paidAt = opts.paidOn ? `${opts.paidOn}T12:00:00.000Z` : new Date().toISOString();
+  for (const u of installments) {
+    must(await supabaseAdmin
+      .from("tuition_installments")
+      .update({ status: u.status, paid_at: u.status === "paid" ? paidAt : null })
+      .eq("id", u.id));
+  }
+  const ids = Array.from(new Set(ledger.items.map((i) => i.paymentId)));
+  if (ids.length) {
+    const current = must(await supabaseAdmin.from("tuition_payments").select("id, status").in("id", ids));
+    const now = new Date().toISOString();
+    for (const p of payments) {
+      const cur = (current ?? []).find((c) => c.id === p.id);
+      if (cur && cur.status !== p.status && cur.status !== "failed") {
+        must(await supabaseAdmin.from("tuition_payments").update({ status: p.status, updated_at: now }).eq("id", p.id));
       }
     }
-  } catch (err) {
-    logger.error({ err, studentId }, "tuition ledger: status sync failed");
   }
 }
 
@@ -481,9 +511,10 @@ export async function voidLedgerEntry(
   reason: string,
   voidedBy: string | null
 ): Promise<LedgerRow | null> {
-  const { data, error } = await supabaseAdmin
+  const at = new Date();
+  let { data, error } = await supabaseAdmin
     .from("tuition_ledger_entries")
-    .update({ voided_at: new Date().toISOString(), voided_by: voidedBy, void_reason: reason })
+    .update({ voided_at: at.toISOString(), voided_by: voidedBy, void_reason: reason })
     .eq("id", entryId)
     .eq("school_id", schoolId)
     .is("voided_at", null)
@@ -491,7 +522,9 @@ export async function voidLedgerEntry(
     .maybeSingle();
   if (error) {
     if (isMissingRelation(error)) throw new LedgerUnavailableError();
-    throw new Error(error.message);
+    // Voided, and only the answer lost: this very void, by its own time.
+    ({ data } = await supabaseAdmin.from("tuition_ledger_entries").select("*").eq("id", entryId).eq("school_id", schoolId).maybeSingle());
+    if (!data?.voided_at || new Date(data.voided_at as string).getTime() !== at.getTime()) throw new Error(error.message);
   }
   if (!data) return null;
   const row = data as LedgerRow;

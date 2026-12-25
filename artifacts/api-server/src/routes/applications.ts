@@ -1182,7 +1182,16 @@ router.patch(
             res.status(503).json({ error: "Couldn't check the applicant's account right now. Try again in a moment." });
             return;
           }
-          if (match) guestAccountId = match.id;
+          if (match) {
+            // Made by another approval of this application a moment ago (a double
+            // click)? Then it is done, not "this address already has an account".
+            const now = must(await supabaseAdmin.from("student_applications").select("*").eq("id", id).maybeSingle());
+            if (now?.status === "approved") {
+              res.json({ ...formatApplication(now), congratsEmail: null, alreadyApproved: true, admission: await describeAdmission(now) });
+              return;
+            }
+            guestAccountId = match.id;
+          }
           applicant = match ?? { role: null, school_id: null };
         }
       } else {

@@ -19,8 +19,9 @@ import { isVerifiedSchoolOrigin } from "./lib/customDomainOrigin";
 import { canonicalIds } from "./lib/canonicalIds";
 import { onAnswered } from "./lib/onAnswered";
 import { plainUrl } from "./lib/plainUrl";
+import { isDevelopment } from "./lib/runMode";
 
-const isProduction = process.env.NODE_ENV === "production";
+const isProduction = !isDevelopment;
 
 const app: Express = express();
 

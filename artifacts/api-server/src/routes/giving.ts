@@ -580,6 +580,8 @@ router.patch("/giving/donations/:id", requireAuth, async (req: AuthenticatedRequ
     return;
   }
   if (d.status === b.status) {
+    // Marked received by a try whose answer never came: the donor is still to be thanked.
+    if (d.status === "received" && !d.thanked_at) void thankDonor(d);
     res.json(mapDonation(d));
     return;
   }

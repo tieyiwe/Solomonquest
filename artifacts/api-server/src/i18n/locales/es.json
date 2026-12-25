@@ -799,6 +799,11 @@
       "title": "Una matrícula pagada necesita tu atención",
       "body": "{{name}} pagó {{amount}} para matricularse en {{course}}, pero no se pudo completar: {{reason}} Abre Admisiones para matricularle o rechazar y reembolsar."
     },
+    "stray_card_payment": {
+      "title": "Pago con tarjeta por revisar: {{amount}}",
+      "body": "{{payer}} pagó {{amount}} con tarjeta, pero aquello que pagaba ya no existe aquí o ya no es de ese importe (por ejemplo, una cuenta o solicitud eliminada mientras pagaba). No figura en ninguno de tus registros. Reembólsalo desde tu panel de Stripe (referencia {{reference}}) o contacta con esa persona si quieres conservarlo.",
+      "body_no_payer": "Alguien pagó {{amount}} con tarjeta, pero aquello que pagaba ya no existe aquí o ya no es de ese importe (por ejemplo, una cuenta o solicitud eliminada mientras pagaba). No figura en ninguno de tus registros. Reembólsalo desde tu panel de Stripe (referencia {{reference}})."
+    },
     "tuition_overpaid": {
       "title": "Pago duplicado: {{amount}} de saldo a favor",
       "body": "{{name}} pagó {{amount}} con tarjeta por algo que ya estaba pagado (dos pagos al mismo tiempo). Quedó registrado como saldo a favor para su próximo cargo; reembólsalo desde tu panel de Stripe (referencia {{reference}}) si lo prefieres."

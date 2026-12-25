@@ -1,5 +1,6 @@
 import { Router, type IRouter } from "express";
 import { must } from "../lib/must";
+import { namedUuid } from "../lib/namedUuid";
 import { supabaseAdmin } from "../lib/supabase";
 import { isReservedSlug } from "../lib/reservedSlugs";
 import { logger } from "../lib/logger";
@@ -488,33 +489,15 @@ router.post(
         return;
       }
 
-      // Atomically claim the request (pending -> approved) BEFORE creating
-      // anything. The status check above alone is check-then-act: two
-      // approve calls (double-click, two super admins) both passed it and
-      // each created a school with the requester as owner.
-      const { data: claimed, error: claimError } = await supabaseAdmin
-        .from("school_creation_requests")
-        .update({
-          status: "approved",
-          reviewed_by: req.userId,
-          reviewed_at: new Date().toISOString(),
-        })
-        .eq("id", id)
-        .eq("status", "pending")
-        .select("id")
-        .maybeSingle();
-
-      if (claimError || !claimed) {
-        res.status(409).json({ error: "This request was already reviewed." });
-        return;
-      }
-
-      const releaseClaim = async () => {
-        await supabaseAdmin
-          .from("school_creation_requests")
-          .update({ status: "pending", reviewed_by: null, reviewed_at: null })
-          .eq("id", id);
-      };
+      // The school's id is made of the request's, and the request is marked
+      // approved last. Two approvals at once (a double click, two super
+      // admins) make one school; one that stopped half-way leaves the request
+      // waiting, and approving it again finishes that same school. It used to
+      // be marked first: when the database failed after that, it stayed
+      // "approved" with no school, or its name was "already taken" by the
+      // school it had just made.
+      const newId = namedUuid(`school-request:${id}`);
+      let school = must(await supabaseAdmin.from("schools").select("*").eq("id", newId).maybeSingle());
 
       // The super admin may adjust the name / web address while approving;
       // otherwise the owner's requested ones are used. A taken address gets
@@ -524,16 +507,14 @@ router.post(
         typeof overrides.name === "string" && overrides.name.trim().length >= 2
           ? overrides.name.trim().slice(0, 120)
           : String(request.suggested_school_name ?? "").trim();
-      if (await nameTaken(schoolName)) {
-        await releaseClaim();
+      if (!school && (await nameTaken(schoolName))) {
         res.status(409).json({ error: `A school named "${schoolName}" already exists. Approve it under a different name.`, field: "name" });
         return;
       }
       const explicitSlug = typeof overrides.slug === "string" && overrides.slug.trim() ? overrides.slug.trim().toLowerCase() : "";
-      if (explicitSlug) {
+      if (!school && explicitSlug) {
         const problem = await slugProblem(explicitSlug);
         if (problem) {
-          await releaseClaim();
           res.status(problem === "taken" ? 409 : 400).json({ error: SLUG_ERRORS[problem], field: "slug", reason: problem });
           return;
         }
@@ -547,6 +528,7 @@ router.post(
       }
 
       const schoolRow: Record<string, unknown> = {
+        id: newId,
         name: schoolName,
         slug,
         owner_id: request.requester_id,
@@ -556,14 +538,25 @@ router.post(
       };
       if (typeof request.default_locale === "string" && LOCALES.includes(request.default_locale)) schoolRow.default_locale = request.default_locale;
 
-      const { data: school, error: schoolError } = await supabaseAdmin.from("schools").insert(schoolRow).select().single();
+      let schoolError: { code?: string; message?: string } | null = null;
+      if (!school) {
+        ({ data: school, error: schoolError } = await supabaseAdmin.from("schools").insert(schoolRow).select().single());
+        // Made by another approval at this moment, or made and only the answer lost.
+        if (schoolError) school = must(await supabaseAdmin.from("schools").select("*").eq("id", newId).maybeSingle());
+      }
 
-      if (schoolError || !school) {
-        await releaseClaim();
+      if (!school) {
         const duplicate = schoolError?.code === "23505";
         res.status(duplicate ? 409 : 500).json({
-          error: duplicate ? "A school with this name or web address already exists." : schoolError?.message ?? "Failed to create school",
+          error: duplicate ? "A school with this name or web address already exists." : "The school could not be created. Try again in a moment.",
         });
+        return;
+      }
+      // Refused by someone else meanwhile: no school then (nobody is in it yet).
+      const meanwhile = must(await supabaseAdmin.from("school_creation_requests").select("status").eq("id", id).maybeSingle());
+      if (meanwhile?.status !== "pending") {
+        if (meanwhile?.status === "rejected") must(await supabaseAdmin.from("schools").delete().eq("id", newId));
+        res.status(409).json({ error: "This request was already reviewed." });
         return;
       }
 
@@ -572,20 +565,25 @@ router.post(
       // back any time); the new school becomes their active one so they land
       // in its setup.
       await upsertMembership(request.requester_id as string, school.id as string, "admin");
-      let promoteError: unknown = null;
-      try {
-        await setActiveSchool(request.requester_id as string, school.id as string, "admin");
-      } catch (err) {
-        promoteError = err;
-      }
+      await setActiveSchool(request.requester_id as string, school.id as string, "admin");
       invalidateCachedProfile(request.requester_id as string);
-
-      await supabaseAdmin.from("school_creation_requests").update({ school_id: school.id }).eq("id", id);
       await carryRequestIntoSchool(request as Record<string, unknown>, school.id as string);
 
-      if (promoteError) {
-        logger.error({ err: promoteError, schoolId: school.id }, "School created but failed to promote requester to admin");
-        res.status(500).json({ error: "School was created but the requester could not be made its admin. Assign them from the school's settings." });
+      const reviewedAt = new Date();
+      const { data: marked, error: markError } = await supabaseAdmin
+        .from("school_creation_requests")
+        .update({ status: "approved", reviewed_by: req.userId, reviewed_at: reviewedAt.toISOString(), school_id: school.id })
+        .eq("id", id)
+        // "rejected": a refusal that is putting itself back, having seen the school (below).
+        .in("status", ["pending", "rejected"])
+        .select("id")
+        .maybeSingle();
+      if (markError) {
+        // Marked, and only the answer lost? Otherwise it still waits, to be approved again.
+        const now = must(await supabaseAdmin.from("school_creation_requests").select("status, reviewed_at").eq("id", id).maybeSingle());
+        if (now?.status !== "approved" || new Date(now.reviewed_at as string).getTime() !== reviewedAt.getTime()) throw new Error(markError.message);
+      } else if (!marked) {
+        res.status(409).json({ error: "This request was already reviewed." });
         return;
       }
 
@@ -622,10 +620,16 @@ router.post(
  * What the requester already told us goes into their new school, so they
  * don't type it again: the description (their "about the school"), website
  * and country on the school; their name, e-mail and phone as the admissions
- * contact; their phone on their profile when it has none. Each step is
- * best-effort: the school exists either way.
+ * contact; their phone on their profile when it has none. A database that
+ * lacks a column goes without that part; one that doesn't answer throws, and
+ * the approval is tried again (it was skipped in silence, and never copied).
  */
 async function carryRequestIntoSchool(request: Record<string, unknown>, schoolId: string): Promise<void> {
+  const settle = (error: { code?: string; message: string } | null, what: string) => {
+    if (!error) return;
+    if (!/^(PGRST20\d|42P01|42703)$/.test(error.code ?? "")) throw new Error(error.message);
+    logger.warn({ err: error.message }, `[school-requests] ${what}`);
+  };
   const str = (v: unknown, max: number) => (typeof v === "string" && v.trim() ? v.trim().slice(0, max) : null);
   const website = str(request.website, 300);
   const profile = {
@@ -636,7 +640,7 @@ async function carryRequestIntoSchool(request: Record<string, unknown>, schoolId
   const filled = Object.fromEntries(Object.entries(profile).filter(([, v]) => v !== null));
   if (Object.keys(filled).length) {
     const { error } = await supabaseAdmin.from("schools").update(filled).eq("id", schoolId);
-    if (error) logger.warn({ err: error.message }, "[school-requests] school profile not copied (run school-profile.sql)");
+    settle(error, "school profile not copied (run school-profile.sql)");
   }
   const contact = {
     contact_name: str(request.requester_name, 120),
@@ -647,10 +651,10 @@ async function carryRequestIntoSchool(request: Record<string, unknown>, schoolId
     const { error } = await supabaseAdmin
       .from("school_admission_settings")
       .upsert({ school_id: schoolId, ...contact }, { onConflict: "school_id", ignoreDuplicates: true });
-    if (error) logger.warn({ err: error.message }, "[school-requests] admissions contact not copied");
+    settle(error, "admissions contact not copied");
   }
   if (contact.contact_phone && typeof request.requester_id === "string") {
-    await supabaseAdmin.from("profiles").update({ phone: contact.contact_phone }).eq("id", request.requester_id).is("phone", null);
+    settle((await supabaseAdmin.from("profiles").update({ phone: contact.contact_phone }).eq("id", request.requester_id).is("phone", null)).error, "phone not copied");
   }
 }
 
@@ -681,10 +685,17 @@ router.post(
         return;
       }
 
-      // Claimed like approval (pending -> rejected): a second reject, or a
-      // reject racing an approve, used to pass the check above too, so the
-      // requester was told twice, or told "refused" about a school that had
-      // just been created.
+      // An approval that is under way, or stopped half-way, has made the
+      // school already: it is finished, not refused.
+      const schoolMade = async () => !!must(await supabaseAdmin.from("schools").select("id").eq("id", namedUuid(`school-request:${id}`)).maybeSingle());
+      const halfApproved = () => res.status(409).json({ code: "school_made", error: "The school for this request has already been created. Approve the request again to finish it; you can delete the school afterwards." });
+      if (await schoolMade()) {
+        halfApproved();
+        return;
+      }
+
+      // Claimed (pending -> rejected): a second reject used to pass the check
+      // above too, so the requester was told twice.
       const { data: claimed, error: updateError } = await supabaseAdmin
         .from("school_creation_requests")
         .update({
@@ -705,6 +716,12 @@ router.post(
       }
       if (!claimed) {
         res.status(409).json({ error: "This request was already reviewed." });
+        return;
+      }
+      // An approval at this very moment: it made the school before it read the request, so one of the two sees the other.
+      if (await schoolMade()) {
+        must(await supabaseAdmin.from("school_creation_requests").update({ status: "pending", reviewed_by: null, reviewed_at: null, review_notes: null }).eq("id", id).eq("status", "rejected"));
+        halfApproved();
         return;
       }
 

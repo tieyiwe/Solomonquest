@@ -205,7 +205,18 @@ function topo(tables) {
   return out;
 }
 
+/** Set `reset.quick` by a suite that seeds thousands of times: truncating every table syncs each file to disk (a second or more on a busy machine). */
+export const reset = { quick: false };
+let quickResets = 0;
+const sequences = sql(`select quote_ident(c.relname) from pg_class c join pg_namespace n on n.oid = c.relnamespace where c.relkind = 'S' and n.nspname = 'public'`).trim().split("\n").filter(Boolean);
 export function truncateAll() {
+  // A real one now and then: deleted rows are only cleared up later.
+  if (reset.quick && quickResets++ % 100) {
+    sql(`set synchronous_commit = off; begin; set local session_replication_role = replica; ${[...allTables.map((t) => `public.${ident(t)}`), "auth.users", "storage.objects"].map((t) => `delete from ${t};`).join(" ")}
+       ${sequences.map((q) => `select setval('public.${q}', 1, false);`).join(" ")}
+       insert into platform_settings select * from json_populate_recordset(null::platform_settings, ${lit(savedPlatformSettings)}::json) on conflict do nothing; commit;`);
+    return;
+  }
   sql(`truncate table ${allTables.map(ident).join(", ")} restart identity cascade; delete from auth.users; delete from storage.objects;
        insert into platform_settings select * from json_populate_recordset(null::platform_settings, ${lit(savedPlatformSettings)}::json) on conflict do nothing;`);
 }

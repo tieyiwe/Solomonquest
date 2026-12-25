@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { Router, type IRouter, type Response } from "express";
 import { supabaseAdmin } from "../lib/supabase";
 import { logger } from "../lib/logger";
@@ -367,9 +368,15 @@ router.post("/schools/:id/ownership-transfer", requireAuth, async (req: Authenti
   if (!(await passwordOk(req, res, body.password))) return;
   try {
     await expireStale(school.id);
-    const { data, error } = await supabaseAdmin
+    // The code exists from now on, so the owner can reveal it and hand it
+    // over. Before the transfer: when it failed after it, the answer was
+    // "nothing was changed" while a transfer nobody was told of was waiting.
+    await currentOrNewCode(school.id, req.userId ?? null);
+    const id = randomUUID();
+    const { data: inserted, error } = await supabaseAdmin
       .from("school_ownership_transfers")
       .insert({
+        id,
         school_id: school.id,
         from_user_id: school.owner_id,
         to_user_id: target,
@@ -383,10 +390,9 @@ router.post("/schools/:id/ownership-transfer", requireAuth, async (req: Authenti
       res.status(409).json({ code: "transfer_pending", error: "A transfer is already waiting. Cancel it first to start another." });
       return;
     }
-    if (error || !data) throw new Error(error?.message ?? "insert failed");
-    const t = data as TransferRow;
-    // The code exists from now on, so the owner can reveal it and hand it over.
-    await currentOrNewCode(school.id, req.userId ?? null);
+    // Written, and only the answer lost?
+    const t = (inserted as TransferRow | null) ?? (await loadTransfer(id));
+    if (!t) throw new Error(error?.message ?? "insert failed");
     const ownerName = await nameOf(req.userId);
     void logPlatformAction({
       action: "school.ownership_transfer.started",
@@ -542,8 +548,13 @@ router.post("/ownership-transfers/:id/accept", requireAuth, async (req: Authenti
       res.status(403).json({ code: "wrong_transfer_code", attemptsLeft: left, error: `That transfer code isn't right. ${left} ${left === 1 ? "try" : "tries"} left.` });
       return;
     }
-    const { data, error } = await supabaseAdmin.rpc("complete_ownership_transfer", { p_transfer: t.id, p_user: req.userId, p_code_version: check.version });
-    if (error) throw new Error(error.message);
+    const { data: done, error } = await supabaseAdmin.rpc("complete_ownership_transfer", { p_transfer: t.id, p_user: req.userId, p_code_version: check.version });
+    let data: unknown = done;
+    if (error) {
+      // Done, and only the answer lost? The school is theirs: both are told, and trying again must not say "no longer open".
+      if ((await loadTransfer(t.id))?.status !== "accepted") throw new Error(error.message);
+      data = { ok: true, from_user_id: t.from_user_id };
+    }
     const r = (data ?? {}) as { ok?: boolean; result?: string; status?: string; from_user_id?: string | null; previous_role?: string };
     if (!r.ok) {
       const map: Record<string, [number, string, string]> = {
@@ -625,8 +636,13 @@ router.post("/schools/:id/ownership-transfer/override", requireAuth, async (req:
   }
   if (!(await passwordOk(req, res, body.password))) return;
   try {
-    const { data, error } = await supabaseAdmin.rpc("override_ownership_transfer", { p_school: school.id, p_new_owner: target, p_actor: req.userId });
-    if (error) throw new Error(error.message);
+    const { data: done, error } = await supabaseAdmin.rpc("override_ownership_transfer", { p_school: school.id, p_new_owner: target, p_actor: req.userId });
+    let data: unknown = done;
+    if (error) {
+      // Done, and only the answer lost? Then both people are told.
+      if ((await loadSchool(school.id))?.owner_id !== target) throw new Error(error.message);
+      data = { ok: true, from_user_id: school.owner_id };
+    }
     const r = (data ?? {}) as { ok?: boolean; result?: string; from_user_id?: string | null; previous_role?: string };
     if (!r.ok) {
       res.status(r.result === "not_found" ? 404 : 409).json({ code: r.result ?? "transfer_failed", error: "The school could not be transferred. Nothing was changed." });

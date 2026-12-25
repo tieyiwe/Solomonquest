@@ -5,7 +5,7 @@
 //   - "done" is only answered when it is done: the database ends up as without the fault;
 //   - after an honest 500, doing it again puts everything right, once.
 //   node suites/db-down/run.mjs [filter]       DB_DOWN_SHOW=1 prints every difference
-import { makeCtx } from "../../realctx.mjs";
+import { makeKit } from "./kit.mjs";
 import { gw } from "../../gateway.mjs";
 import { seedObject as coreSeed } from "../seed-core.mjs";
 
@@ -42,50 +42,15 @@ function seedObject() {
   s.forum_topics = [{ id: "ft1", school_id: "sA", course_id: "cA", created_by: "tA", title: "Topic", content: "c" }];
   return s;
 }
-const ctx = await makeCtx({ name: "db-down", seedObject, filter: "", afterSeed: () => ctx0() });
-const { call, check, expect, show, sql, A } = ctx;
-const u = (a) => A.toU.get(a) ?? a;
+const { ctx, only, once, writes, guards, reads, u } = await makeKit({ name: "db-down", seedObject, afterSeed: () => ctx0() });
+const { check, expect, show, sql } = ctx;
 function ctx0() {
   sql(`update schools set owner_id='${u("adminA")}' where id='${u("sA")}'`);
   sql(`insert into school_owner_power_grants (school_id, user_id, power) values ('${u("sA")}', '${u("adminTwo")}', 'payouts') on conflict do nothing`);
 }
-const only = process.argv[2] ?? process.env.DB_DOWN_ONLY ?? ""; // parts of cases' names, separated by |
-const picked = (name) => only.split("|").some((o) => name.includes(o));
-
-// Side effects nobody loses anything by (logs, notices, presence, counters): not compared.
-const NOISE = new Set(["activity_log", "platform_audit_log", "platform_audit_logs", "audit_logs", "notifications", "notification_outbox", "user_activity", "user_sessions", "keepalive", "scheduled_job_runs", "platform_usage_daily", "feature_usage_daily", "tuition_reminders", "notification_events", "attendance_audit"]);
-// The General channel is joined on the side: opening the chat adds whoever is missing (routes/chat.ts).
-// The marks are what counts; the day's session row and the alerts are worked out again at the next save.
-const HEALS = new Set(["chat_channels", "chat_channel_members", "attendance_sessions", "attendance_alerts"]);
-// Whether the congratulations email went is shown to the admin, with a button to send it again.
-const PRESENCE = /^(session_id|congrats_email_.*|online_at|last_seen.*|last_active.*)$/;
-const tables = sql(`select table_name from information_schema.tables where table_schema='public' and table_type='BASE TABLE' order by 1`).trim().split("\n").filter((t) => !NOISE.has(t) && !HEALS.has(t) && !/log$|logs$|activity|usage|_runs$|heartbeat/.test(t));
-const known = () => new Set([...A.toA.keys()]);
-function state() {
-  const raw = JSON.parse(sql(`select json_object_agg(t, r) from (${tables.map((t) => `select '${t}' t, (select coalesce(json_agg(x order by x::text), '[]') from (select to_jsonb(y) x from "${t}" y) z) r`).join(" union all ")}) q`));
-  const k = known(); const out = {};
-  for (const [t, rows] of Object.entries(raw)) {
-    out[t] = rows.map((r) => JSON.stringify(r, (key, v) => (PRESENCE.test(key) ? undefined : typeof v !== "string" ? v
-      : /^\d{4}-\d\d-\d\d[T ]\d\d:/.test(v) ? "T"
-      : /token|hash|code|receipt|reference|member_number/.test(key) ? "R"
-      : v.replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, (m) => (k.has(m.toLowerCase()) ? A.toA.get(m.toLowerCase()) : "NEW"))))).sort();
-  }
-  return out;
-}
-const diff = (a, b) => Object.keys(a).filter((t) => a[t].join() !== b[t].join()).map((t) => `${t}: ${a[t].filter((r) => !b[t].includes(r)).slice(0, 2).join(" ").slice(0, 330) || "(none)"} | expected ${b[t].filter((r) => !a[t].includes(r)).slice(0, 2).join(" ").slice(0, 330) || "(none)"} (${a[t].length} rows for ${b[t].length})`);
-const clean = (j) => JSON.stringify(j ?? null, (key, v) => (typeof v === "string" ? (/^\d{4}-\d\d-\d\dT/.test(v) ? "T" : v.replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, "NEW")) : v));
-/** Every value of an answer by its path; `length` too, so a missing row shows. */
-const leaves = (j, at = "", out = {}) => {
-  if (j && typeof j === "object") { if (Array.isArray(j)) { out[`${at}.length`] = j.length; if (j[0]?.id) j = [...j].sort((x, y) => (x.id < y.id ? -1 : 1)); } for (const [k, v] of Object.entries(j)) leaves(v, `${at}.${k}`, out); }
-  else out[at] = clean(j);
-  return out;
-};
-const RAW = /temporary failure|XX000|supabase|fetch failed/i;
 
 // name: [who, method, path, body, before?] — `before` runs without faults.
-const PERFECT = { ip: 0 };
-const guest = () => ({ "X-Forwarded-For": `10.77.${Math.floor(PERFECT.ip / 200)}.${(PERFECT.ip++ % 200) + 1}` });
-export const WRITES = {
+const WRITES = {
   "admissions: approve an application": ["adminA", "PATCH", "/applications/ap1/status", { status: "approved" }],
   "admissions: decline an application": ["adminA", "PATCH", "/applications/ap1/status", { status: "rejected" }],
   "admissions: apply": ["newS", "POST", "/applications", { schoolId: "sA", programId: "prog1", formResponses: [{ fieldId: "ff1", value: "Because" }], responses: [{ fieldId: "ff1", value: "Because" }] }, () => sql(`delete from student_applications`)],
@@ -114,7 +79,7 @@ export const WRITES = {
   "content: an assignment": ["tA", "POST", "/courses/cA/assignments", { title: "HW", maxGrade: 10, dueDate: at(4) }],
   "content: a message": ["s1", "POST", "/messages", { to_user_id: "tA", subject: "Hi", body: "Hello" }],
 };
-export const READS = {
+const READS = {
   "admissions list": ["adminA", "/applications?schoolId=sA"],
   "gradebook": ["tA", "/gradebook?course_id=cA"],
   "recent grades": ["s1", "/grades/recent"],
@@ -136,7 +101,7 @@ export const READS = {
 };
 
 // name: [who, method, path, body, before?]: refused. A lookup that fails must never turn that into a yes.
-export const GUARDS = {
+const GUARDS = {
   "view as the owner": ["tester", "POST", "/admin/impersonate/adminA", {}],
   "view as an admin with owner's powers": ["tester", "POST", "/admin/impersonate/adminTwo", {}],
   "view as someone of two schools": ["adminTwo", "POST", "/admin/impersonate/mm", {}],
@@ -163,47 +128,7 @@ export const GUARDS = {
   "another school's people": ["tB", "GET", "/courses/cA/students"],
 };
 
-const settle = (ms) => new Promise((r) => setTimeout(r, ms));
-async function run([who, method, path, body, before]) {
-  before?.();
-  const r = await call(method, path, who, body, guest()); // its own address each time: no limit is ever what refuses it
-  await settle(60);
-  return r;
-}
-for (const [name, sc] of Object.entries(WRITES)) {
-  if (!picked(name)) continue;
-  await check(`${name}: whichever database request fails, nobody is blamed, nothing is lost or doubled, and trying again works`, async () => {
-    ctx.allow500();
-    let n = 0;
-    gw.failRest = () => { n++; return false; };
-    const good = await run(sc);
-    gw.failRest = null;
-    expect(good.status < 300, "without a fault: " + show(good));
-    const want = state(), steps = n;
-    const wrong = [];
-    for (let k = 1; k <= steps; k++) {
-      ctx.seed();
-      sc[4]?.();
-      let i = 0, hit = "";
-      gw.failRest = (m, p) => { if (++i !== k) return false; hit = `${m} ${decodeURIComponent(p).slice(0, 110)}`; return true; };
-      const r = await run([...sc.slice(0, 4)]);
-      gw.failRest = null;
-      if (!hit) continue;
-      const where = `#${k} ${hit}`;
-      if (RAW.test(r.text)) wrong.push(`${where}: tells ${r.text.slice(0, 120)}`);
-      if (r.status >= 400 && r.status < 500) { wrong.push(`${where}: blamed: ${show(r)}`); continue; }
-      const now = state();
-      // Several at once: the one it couldn't do is named in the answer.
-      if (r.status < 300 && r.json?.failed > 0) r.status = 500;
-      if (r.status < 300) { const d = diff(now, want); if (d.length) wrong.push(`${where}: answered ${r.status}, but ${d.join("; ")}`); continue; }
-      const again = await run([...sc.slice(0, 4)]);
-      const d = diff(state(), want);
-      if (again.status >= 300 || d.length) wrong.push(`${where}: ${r.status}, then again ${show(again).slice(0, 160)} ${d.join("; ")}`);
-    }
-    if (process.env.DB_DOWN_SHOW) for (const w of wrong) console.log(`   ${name} ${w}`);
-    expect(!wrong.length, `${wrong.length} of ${steps}:\n    ` + wrong.slice(0, 12).join("\n    "));
-  });
-}
+await writes(WRITES);
 // What the database refuses (a duplicate, a missing reference, a value it doesn't take) is about what was sent: still 4xx.
 if (!only) await check("a refusal by the database stays a 4xx; the same write unanswered is a 500", async () => {
   ctx.allow500();
@@ -212,7 +137,7 @@ if (!only) await check("a refusal by the database stays a 4xx; the same write un
     for (const [status, code] of [[409, "23505"], [409, "23503"], [400, "23514"], [500, "XX000"], [503, "57P03"]]) {
       ctx.seed();
       gw.failRest = (m, p) => (m === "POST" && p.startsWith(`/${table}`) ? { status, body: { code, message: `refused ${code}`, details: null, hint: null } } : false);
-      const r = await run(WRITES[name].slice(0, 4));
+      const r = await once(WRITES[name].slice(0, 4));
       gw.failRest = null;
       if (status >= 500 ? r.status !== 500 || r.text.includes(code) : r.status < 400 || r.status >= 500) wrong.push(`${name}, ${code}: ${show(r)}`);
     }
@@ -220,58 +145,6 @@ if (!only) await check("a refusal by the database stays a 4xx; the same write un
   expect(!wrong.length, wrong.join("\n    "));
 });
 
-for (const [name, sc] of Object.entries(GUARDS)) {
-  if (!picked(`refused: ${name}`)) continue;
-  await check(`refused: ${name}, whichever database request fails`, async () => {
-    ctx.allow500();
-    let n = 0;
-    sc[4]?.();
-    gw.failRest = () => { n++; return false; };
-    const no = await run(sc.slice(0, 4));
-    gw.failRest = null;
-    expect(no.status >= 400 && no.status < 500, "not refused to begin with: " + show(no));
-    const wrong = [];
-    for (let k = 1; k <= n; k++) {
-      ctx.seed();
-      sc[4]?.();
-      let i = 0, hit = "";
-      gw.failRest = (m, p) => { if (++i !== k) return false; hit = `${m} ${decodeURIComponent(p).slice(0, 110)}`; return true; };
-      const r = await run(sc.slice(0, 4));
-      gw.failRest = null;
-      if (hit && r.status < 400) wrong.push(`#${k} ${hit}: let through: ${show(r).slice(0, 200)}`);
-    }
-    if (process.env.DB_DOWN_SHOW) for (const w of wrong) console.log(`   refused: ${name} ${w}`);
-    expect(!wrong.length, `${wrong.length} of ${n}:\n    ` + wrong.join("\n    "));
-  });
-}
-for (const [name, [who, path]] of Object.entries(READS)) {
-  if (!picked(`read: ${name}`)) continue;
-  await check(`read: ${name}: a list that can't be read says so instead of showing nothing`, async () => {
-    ctx.allow500();
-    let n = 0;
-    gw.failRest = () => { n++; return false; };
-    const good = await call("GET", path, who, undefined, guest());
-    gw.failRest = null;
-    expect(good.status < 300, "without a fault: " + show(good));
-    // What differs between two healthy answers (made-up numbers) says nothing.
-    ctx.seed();
-    const a = leaves(good.json), b = leaves((await call("GET", path, who, undefined, guest())).json);
-    const same = [...new Set([...Object.keys(a), ...Object.keys(b)])].filter((k) => a[k] === b[k]);
-    const lost = (j) => { const x = leaves(j); return same.filter((k) => x[k] !== a[k]).slice(0, 5).map((k) => `${k}=${x[k]} (${a[k]})`).join(", "); };
-    const wrong = [], steps = n;
-    for (let k = 1; k <= steps; k++) {
-      ctx.seed();
-      let i = 0, hit = "";
-      gw.failRest = (m, p) => { if (++i !== k) return false; hit = `${m} ${decodeURIComponent(p).slice(0, 110)}`; return true; };
-      const r = await call("GET", path, who, undefined, guest());
-      gw.failRest = null;
-      if (!hit) continue;
-      if (RAW.test(r.text)) wrong.push(`#${k} ${hit}: tells ${r.text.slice(0, 120)}`);
-      if (r.status >= 400 && r.status < 500) wrong.push(`#${k} ${hit}: blamed: ${show(r)}`);
-      else if (r.status < 300 && lost(r.json)) wrong.push(`#${k} ${hit}: 200 with ${lost(r.json)}`);
-    }
-    if (process.env.DB_DOWN_SHOW) for (const w of wrong) console.log(`   read: ${name} ${w}`);
-    expect(!wrong.length, `${wrong.length} of ${steps}:\n    ` + wrong.slice(0, 12).join("\n    "));
-  });
-}
+await guards(GUARDS);
+await reads(READS);
 process.exit(ctx.finish() ? 1 : 0);

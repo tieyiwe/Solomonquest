@@ -22,6 +22,7 @@ export async function makeCtx({ seedObject, filter = process.argv[2] ?? "", name
   process.env.ALLOWED_ORIGINS ??= "http://localhost:3000";
   process.env.SMTP_HOST = "smtp.test"; process.env.SMTP_USER = "u"; process.env.SMTP_PASS = "p";
   process.env.APP_URL ??= "https://app.test";
+  process.env.NODE_ENV ??= "development"; // unset counts as live (lib/runMode.ts)
   process.env.CRON_SECRET ??= "cron-secret-test";
   process.env.APP_LOG ??= path.join(HERE, `logs/${name}.app.log`);
   fs.mkdirSync(path.join(HERE, "logs"), { recursive: true });

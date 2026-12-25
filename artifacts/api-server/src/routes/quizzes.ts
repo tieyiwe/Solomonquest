@@ -1,5 +1,6 @@
 import { Router, type IRouter } from "express";
 import { supabaseAdmin } from "../lib/supabase";
+import { must } from "../lib/must";
 import { courseHere } from "../lib/courseAccess";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { lockedItemError } from "../lib/courseProgress";
@@ -261,7 +262,7 @@ function parseQuestionInput(body: Record<string, unknown>, mode: "create" | "upd
  * correct answer marked (every student then scored 0 on them).
  */
 async function publishProblem(quizId: string): Promise<{ code: string; error: string } | null> {
-  const { data: questions } = await supabaseAdmin.from("quiz_questions").select("*").eq("quiz_id", quizId);
+  const questions = must(await supabaseAdmin.from("quiz_questions").select("*").eq("quiz_id", quizId));
   const { data: draws, error: drawsError } = await supabaseAdmin.from("quiz_bank_draws").select("id").eq("quiz_id", quizId);
   const hasDraws = !drawsError && (draws ?? []).length > 0;
   if ((questions ?? []).length === 0 && !hasDraws) return { code: "no_questions", error: "Add at least one question before publishing" };
@@ -302,15 +303,19 @@ function studentAttemptView(attempt: Record<string, unknown>, released: boolean)
     : { ...rest, score: null, earned_points: null, total_points: null, passed: null, scores_released: false };
 }
 
-/** The questions of one attempt (fixed + bank-drawn), with answer keys. */
+/**
+ * The questions of one attempt (fixed + bank-drawn), with answer keys. Throws
+ * when they can't be read: an attempt handed in at that moment was marked
+ * against no questions, 0 out of 0 and finished, and couldn't be sent again.
+ */
 async function attemptQuestions(quizId: string, attempt: Record<string, unknown>): Promise<Record<string, unknown>[]> {
-  const { data: fixed } = await supabaseAdmin
+  const fixed = must(await supabaseAdmin
     .from("quiz_questions")
     .select("*")
     .eq("quiz_id", quizId)
     .order("order_index", { ascending: true })
     .order("created_at", { ascending: true })
-    .order("id", { ascending: true });
+    .order("id", { ascending: true }));
   return [...(fixed ?? []), ...(await loadBankQuestionsAsQuizRows(drawnIdsOf(attempt), quizId))];
 }
 
@@ -838,13 +843,13 @@ router.post(
       // order_index 0, so one added after questions copied from a bank
       // (numbered 1, 2, ...) jumped above them.
       if (parsed.row.order_index === undefined) {
-        const { data: last } = await supabaseAdmin
+        const last = must(await supabaseAdmin
           .from("quiz_questions")
           .select("order_index")
           .eq("quiz_id", id)
           .order("order_index", { ascending: false })
           .limit(1)
-          .maybeSingle();
+          .maybeSingle());
         parsed.row.order_index = last ? Number(last.order_index ?? 0) + 1 : 0;
       }
       const { data, error } = await supabaseAdmin
@@ -1180,10 +1185,11 @@ router.post(
       // questions all came from a bank that was deleted afterwards had none
       // left, and students started (and used up attempts on) an empty quiz.
       if (drawnIds.length === 0) {
-        const { count: fixedCount } = await supabaseAdmin
+        const { count: fixedCount, error: countError } = await supabaseAdmin
           .from("quiz_questions")
           .select("id", { count: "exact", head: true })
           .eq("quiz_id", id);
+        if (countError) throw new Error(countError.message);
         if (!fixedCount) {
           res.status(409).json({ code: "no_questions", error: "This quiz has no questions yet" });
           return;
@@ -1387,11 +1393,12 @@ router.put(
         return;
       }
 
-      const { data: quizSettings } = await supabaseAdmin
+      // Read for sure: the time limit is in it.
+      const quizSettings = must(await supabaseAdmin
         .from("quizzes")
         .select("*")
         .eq("id", id)
-        .maybeSingle();
+        .maybeSingle());
 
       // The time limit used to be a browser countdown only: answers sent
       // after it ran out were accepted. Past the deadline (plus a short

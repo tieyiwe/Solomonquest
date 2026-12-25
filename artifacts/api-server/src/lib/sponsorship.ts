@@ -3,6 +3,7 @@ import { logger } from "./logger";
 import { cleanName, ensureApplicantAccount, normalizeEmail } from "./guestApplications";
 import { cleanPhone, givingTableMissing, GIVING_SETUP_ERROR, loadGivingSettings, minPercentFor, validPercent } from "./givingSettings";
 import { ensureMembership } from "./memberships";
+import { must } from "./must";
 import { invalidateCachedProfile } from "./profileCache";
 import { schoolRoleOf } from "./tenant";
 import { accountLinkFor, loadProgramPlan } from "./admissionApproval";
@@ -276,52 +277,59 @@ export async function sponsorshipsOfStudent(schoolId: string, studentId: string,
 export async function connectSponsor(s: SponsorRow, studentId: string, opts: { allowAccess: boolean }): Promise<SponsorRow> {
   let accountId = s.sponsor_id;
   if (accountId) {
-    const { data } = await supabaseAdmin.from("profiles").select("id").eq("id", accountId).maybeSingle();
-    if (!data) accountId = null;
+    if (!must(await supabaseAdmin.from("profiles").select("id").eq("id", accountId).maybeSingle())) accountId = null;
   }
   if (!accountId) {
     const made = await ensureApplicantAccount({ email: s.email, firstName: s.first_name, lastName: s.last_name, locale: isLocale(s.locale) ? s.locale : null });
     accountId = made.id;
-    if (made.created) await supabaseAdmin.from("profiles").update({ phone: s.phone }).eq("id", accountId).is("phone", null);
+    if (made.created) {
+      const { error } = await supabaseAdmin.from("profiles").update({ phone: s.phone }).eq("id", accountId).is("phone", null);
+      if (error) await supabaseAdmin.from("profiles").update({ phone: s.phone }).eq("id", accountId).is("phone", null);
+    }
   }
 
   let note: string | null = null;
-  let linkedNow = false;
-  const { data: profile } = await supabaseAdmin.from("profiles").select("id, role").eq("id", accountId).maybeSingle();
+  const profile = must(await supabaseAdmin.from("profiles").select("id, role").eq("id", accountId).maybeSingle());
   if (profile?.role === "super_admin" || profile?.role === "platform_supervisor") note = "platform_account";
   else if (accountId === studentId) note = "same_person";
   else {
     let roleHere = await schoolRoleOf(accountId, s.school_id);
     if (!roleHere) {
-      await ensureMembership(accountId, s.school_id, "parent");
+      await ensureMembership(accountId, s.school_id, "parent", { orThrow: true });
+      roleHere = await schoolRoleOf(accountId, s.school_id);
+    }
+    if (roleHere === "parent") {
       // Someone with no school yet starts here; anyone else keeps the school they are working in.
-      await supabaseAdmin
+      // Also when an earlier try stopped after the membership: their account opened on no school.
+      must(await supabaseAdmin
         .from("profiles")
         .update({ role: "parent", school_id: s.school_id })
         .eq("id", accountId)
         .is("school_id", null)
         .or("role.is.null,role.not.in.(super_admin,platform_supervisor)")
         .select("id, role")
-        .maybeSingle();
+        .maybeSingle());
       invalidateCachedProfile(accountId);
-      roleHere = await schoolRoleOf(accountId, s.school_id);
     }
     if (roleHere !== "parent") note = "other_role";
     else if (!opts.allowAccess) note = "existing_account";
     else {
-      const { data: link } = await supabaseAdmin.from("parent_student_links").select("id").eq("parent_id", accountId).eq("student_id", studentId).maybeSingle();
+      const link = must(await supabaseAdmin.from("parent_student_links").select("id").eq("parent_id", accountId).eq("student_id", studentId).maybeSingle());
       if (!link) {
+        // Noted before it is made: only a link known to be the sponsorship's
+        // ends with it. Noted after, a failure in between left the sponsor
+        // seeing the student's grades for good.
+        must(await supabaseAdmin.from("application_sponsors").update({ linked_student_id: studentId }).eq("id", s.id));
         const { error } = await supabaseAdmin
           .from("parent_student_links")
           .upsert({ parent_id: accountId, student_id: studentId }, { onConflict: "parent_id,student_id", ignoreDuplicates: true });
         if (error) throw new Error(error.message);
-        linkedNow = true;
       }
     }
   }
   const { data: saved, error } = await supabaseAdmin
     .from("application_sponsors")
-    .update({ sponsor_id: accountId, access_note: note, ...(linkedNow ? { linked_student_id: studentId } : {}), updated_at: new Date().toISOString() })
+    .update({ sponsor_id: accountId, access_note: note, updated_at: new Date().toISOString() })
     .eq("id", s.id)
     .select()
     .single();
@@ -394,7 +402,7 @@ export async function endSponsorship(s: SponsorRow, actorId: string | null): Pro
     if (othersError) throw new Error(othersError.message);
     if (others?.length) {
       // The other sponsorship carries the link from now on.
-      await supabaseAdmin.from("application_sponsors").update({ linked_student_id: s.linked_student_id }).eq("id", others[0].id as string);
+      must(await supabaseAdmin.from("application_sponsors").update({ linked_student_id: s.linked_student_id }).eq("id", others[0].id as string));
     } else {
       const { error: linkError } = await supabaseAdmin.from("parent_student_links").delete().eq("parent_id", s.sponsor_id).eq("student_id", s.linked_student_id);
       if (linkError) throw new Error(linkError.message);

@@ -67,7 +67,10 @@ export async function recipientLocales(userIds: (string | null | undefined)[]): 
 
   const needSchool = new Map<string, string>();
   for (let i = 0; i < ids.length; i += CHUNK) {
-    const { data, error } = await supabaseAdmin.from("profiles").select("id, locale, school_id").in("id", ids.slice(i, i + CHUNK));
+    const read = () => supabaseAdmin.from("profiles").select("id, locale, school_id").in("id", ids.slice(i, i + CHUNK));
+    let { data, error } = await read();
+    // Once more before an e-mail goes out in the wrong language.
+    if (error && !isMissingColumn(error)) ({ data, error } = await read());
     if (error) {
       if (isMissingColumn(error)) {
         profileColumnMissingUntil = Date.now() + RECHECK_MS;

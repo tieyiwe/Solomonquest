@@ -450,6 +450,10 @@ await check("card donation: Stripe confirms it; forged, foreign, wrong-amount, u
   await event("checkout.session.completed", paid(s, { metadata: { type: "donation", donationId: "x'; drop" } })); expect(st() === "pending", "nonsense id");
   const confirm = (sessionId, school = "sA") => call("POST", `/schools/${school}/donations/confirm`, null, { sessionId });
   expect((await confirm(s.id)).json.received === false && (await confirm(s.id, "sB")).status === 404 && (await confirm("cs_nope")).status === 404 && (await confirm({ a: 1 })).status === 404, "confirm before payment, other school, unknown");
+  // Those reached Alpha's own Stripe account as paid: its admins are told about them, and nobody else is.
+  await settle(300);
+  expect(emails.length > 0 && emails.every((m) => m.to === "adminA@x.test"), "told of the ones that fit nothing: " + emails.map((m) => m.to));
+  emails.length = 0;
   Object.assign(s, paid(s));
   const both = await Promise.all([event("checkout.session.completed", s), event("checkout.session.completed", s), confirm(s.id), confirm(s.id)]); await settle(300);
   expect(st() === "received" && mailTo("dana@x.test").length === 1 && mailTo("adminA@x.test").length === 1, `recorded once ${JSON.stringify(both.map((x) => x.status ?? x))} ${emails.map((m) => m.to)}`);
