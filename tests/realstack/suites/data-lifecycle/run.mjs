@@ -491,9 +491,7 @@ await check("a term's dates stay in order when one of them is edited, and an edi
 });
 
 await check("bulk import never places a student in a program or course that is in the bin; a new one of the same name is used", async () => {
-  sql(`update programs set deleted_at = now() where id = '${u("prog1")}'`);
-  ok(await call("GET", "/programs", "adminA"), "programs");
-  await new Promise((r) => setTimeout(r, 1100));
+  ok(await call("DELETE", "/programs/prog1", "adminA", { password: "admin-pw" }), "to the bin");
   const row = async (extra) => ok(await call("POST", "/bulk-import/students/validate", "adminA", { rows: [{ name: "Ivy New", email: "ivy@x.test", ...extra }] }), "validate").rows[0];
   const gone = await row({ program: "Diploma" });
   expect(!gone.programId, "matched a deleted program: " + show({ json: gone, status: 200 }));

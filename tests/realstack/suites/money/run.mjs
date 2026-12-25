@@ -983,7 +983,8 @@ await check("a card payment recorded late (Stripe's retry) takes in the refund t
     const paid = { id: "cs_late", payment_status: "paid", status: "complete", amount_total: 30000, currency: "usd", payment_intent: "pi_late", metadata: { tuition_payment_id: u(c.id), tuition_installment_id: u(c.inst[0].id) } };
     for (let i = 0; i < 2; i++) expect((await sendEvent(paid, "acct_alpha", "checkout.session.completed", Math.floor(Date.now() / 1000) - 7200)).status === 200, "late event");
     const t = usd(await statement());
-    expect(t.paidCents === 30000 && t.refundCents === 10000, "the refund is in no book: " + JSON.stringify(t));
+    // 300.00 paid, 100.00 given back: 200.00 counts, once.
+    expect(t.paidCents === 20000 && t.refundCents === 10000 && t.outstandingCents === 70000, "the refund is in no book: " + JSON.stringify(t));
   } finally { fake.refunds.delete("pi_late"); stripeOff(); }
 });
 

@@ -44,7 +44,9 @@ const u = (a) => A.toU.get(a) ?? a;
 const one = (q) => sql(q).trim();
 const n = (q) => Number(one(q));
 // The sponsorship settings are the owner's (owner power "admission_payments"): the admins here own their schools.
-const check = (name, fn) => ctx.check(name, async () => { sql(`update schools set owner_id='${u("adminA")}' where id='${u("sA")}'; update schools set owner_id='${u("adminB")}' where id='${u("sB")}'`); await fn(); });
+// Their emails are confirmed: how donors send money waits for it (lib/emailGate.ts; suites/owner-powers).
+const check = (name, fn) => ctx.check(name, async () => { sql(`update schools set owner_id='${u("adminA")}' where id='${u("sA")}'; update schools set owner_id='${u("adminB")}' where id='${u("sB")}';
+  update profiles p set email_verified_at = now(), email_verified_address = lower(u.email) from auth.users u where u.id = p.id and p.role = 'admin'`); await fn(); });
 
 // The public form takes 20 submissions an hour from one address: more cases than that need another.
 let ipN = 0;
