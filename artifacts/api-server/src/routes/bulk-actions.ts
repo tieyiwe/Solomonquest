@@ -1,5 +1,6 @@
 import { Router, type IRouter, type Response } from "express";
 import rateLimit from "express-rate-limit";
+import { must } from "../lib/must";
 import { supabaseAdmin } from "../lib/supabase";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { schoolRoleOf, schoolRolesOf } from "../lib/tenant";
@@ -317,23 +318,23 @@ bulkRoute("/bulk/users/program", {
   async params(req) {
     const programId = body(req).programId;
     if (typeof programId !== "string" || !ID_RX.test(programId)) return "programId is required";
-    const { data } = await supabaseAdmin.from("programs").select("id").eq("id", programId).eq("school_id", req.schoolId!).maybeSingle();
+    const data = must(await supabaseAdmin.from("programs").select("id").eq("id", programId).eq("school_id", req.schoolId!).maybeSingle());
     return data ? null : "Program not found";
   },
   auditParams: (req) => ({ programId: body(req).programId }),
   async scope(req, ids) {
     const programId = String(body(req).programId);
     const rows = await peopleInSchool(ids, req.schoolId!);
-    const { data: courses } = await supabaseAdmin.from("courses").select("id").eq("program_id", programId).eq("school_id", req.schoolId!);
+    const courses = must(await supabaseAdmin.from("courses").select("id").eq("program_id", programId).eq("school_id", req.schoolId!));
     const courseIds = (courses ?? []).map((c) => c.id as string);
     const enrolled = new Map<string, number>();
     if (courseIds.length) {
-      const { data: rowsEnr } = await supabaseAdmin
+      const rowsEnr = must(await supabaseAdmin
         .from("course_enrollments")
         .select("student_id, course_id")
         .in("course_id", courseIds)
         .in("student_id", ids)
-        .eq("status", "active");
+        .eq("status", "active"));
       for (const e of rowsEnr ?? []) enrolled.set(e.student_id as string, (enrolled.get(e.student_id as string) ?? 0) + 1);
     }
     const out = new Map<string, ItemResult | null>();
@@ -355,19 +356,19 @@ bulkRoute("/bulk/users/course", {
   async params(req) {
     const courseId = body(req).courseId;
     if (typeof courseId !== "string" || !ID_RX.test(courseId)) return "courseId is required";
-    const { data } = await supabaseAdmin.from("courses").select("id").eq("id", courseId).eq("school_id", req.schoolId!).maybeSingle();
+    const data = must(await supabaseAdmin.from("courses").select("id").eq("id", courseId).eq("school_id", req.schoolId!).maybeSingle());
     return data ? null : "Course not found";
   },
   auditParams: (req) => ({ courseId: body(req).courseId }),
   async scope(req, ids) {
     const courseId = String(body(req).courseId);
     const rows = await peopleInSchool(ids, req.schoolId!);
-    const { data: enr } = await supabaseAdmin
+    const enr = must(await supabaseAdmin
       .from("course_enrollments")
       .select("student_id")
       .eq("course_id", courseId)
       .in("student_id", ids)
-      .eq("status", "active");
+      .eq("status", "active"));
     const already = new Set((enr ?? []).map((e) => e.student_id as string));
     const out = new Map<string, ItemResult | null>();
     for (const [id, p] of rows) {
@@ -537,13 +538,15 @@ bulkRoute("/bulk/submissions/grade", {
     const { data: subs, error } = await supabaseAdmin.from("submissions").select("*").in("id", ids);
     if (error) throw new Error(error.message);
     const assignmentIds = Array.from(new Set((subs ?? []).map((s) => s.assignment_id as string).filter(Boolean)));
-    const { data: assignments } = assignmentIds.length
+    const { data: assignments, error: aErr } = assignmentIds.length
       ? await supabaseAdmin.from("assignments").select("id, course_id").in("id", assignmentIds)
-      : { data: [] as { id: string; course_id: string }[] };
+      : { data: [] as { id: string; course_id: string }[], error: null };
+    if (aErr) throw new Error(aErr.message);
     const courseIds = Array.from(new Set((assignments ?? []).map((a) => a.course_id as string).filter(Boolean)));
-    const { data: courses } = courseIds.length
+    const { data: courses, error: cErr } = courseIds.length
       ? await supabaseAdmin.from("courses").select("id, school_id, teacher_id").in("id", courseIds).eq("school_id", req.schoolId!)
-      : { data: [] as { id: string; school_id: string; teacher_id: string }[] };
+      : { data: [] as { id: string; school_id: string; teacher_id: string }[], error: null };
+    if (cErr) throw new Error(cErr.message);
     const courseById = new Map((courses ?? []).map((c) => [c.id as string, c]));
     const courseOfAssignment = new Map((assignments ?? []).map((a) => [a.id as string, a.course_id as string]));
     const b = body(req);
@@ -593,28 +596,28 @@ bulkRoute("/bulk/assignments/:id/extensions", {
     // student is enrolled; here only the course roster is used to skip
     // non-members and extensions that already say the same thing.
     const assignmentId = String(req.params.id ?? "");
-    const { data: assignment } = await supabaseAdmin.from("assignments").select("id, course_id").eq("id", assignmentId).maybeSingle();
+    const assignment = must(await supabaseAdmin.from("assignments").select("id, course_id").eq("id", assignmentId).maybeSingle());
     const out = new Map<string, ItemResult | null>();
     if (!assignment) return out;
-    const { data: course } = await supabaseAdmin
+    const course = must(await supabaseAdmin
       .from("courses")
       .select("id, teacher_id")
       .eq("id", assignment.course_id as string)
       .eq("school_id", req.schoolId!)
-      .maybeSingle();
+      .maybeSingle());
     if (!course) return out;
     if (req.userRole === "teacher" && course.teacher_id !== req.userId) return out;
-    const { data: enr } = await supabaseAdmin
+    const enr = must(await supabaseAdmin
       .from("course_enrollments")
       .select("student_id")
       .eq("course_id", course.id as string)
       .in("student_id", ids)
-      .eq("status", "active");
-    const { data: existing } = await supabaseAdmin
+      .eq("status", "active"));
+    const existing = must(await supabaseAdmin
       .from("assignment_extensions")
       .select("student_id, extended_due_at, waive_penalty")
       .eq("assignment_id", assignmentId)
-      .in("student_id", ids);
+      .in("student_id", ids));
     const extBy = new Map((existing ?? []).map((e) => [e.student_id as string, e]));
     const b = body(req);
     const want = new Date(String(b.extendedDueAt)).getTime();

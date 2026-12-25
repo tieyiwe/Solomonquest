@@ -153,6 +153,7 @@ const fakeStripe = http.createServer((req, res) => {
       const s = sessions.get(m[1]);
       return s ? reply(200, s) : reply(404, { error: { type: "invalid_request_error", message: "No such checkout.session" } });
     }
+    if ((m = req.url.match(/^\/v1\/disputes\/([^/?]+)/)) && stripeDisputes.has(m[1])) return reply(200, stripeDisputes.get(m[1]));
     if ((m = req.url.match(/^\/v1\/refunds\?(.*)/)) && req.method === "GET") return reply(200, { object: "list", data: stripeRefunds.get(new URLSearchParams(m[1]).get("payment_intent")) ?? [], has_more: false, url: "/v1/refunds" });
     return reply(200, { id: `obj_${++seq}`, object: "unknown" });
   });
@@ -169,6 +170,7 @@ https.request = function (opts, ...rest) {
   return realHttpsRequest.call(this, opts, ...rest);
 };
 const stripeRefunds = new Map();
+const stripeDisputes = new Map();
 const WHSEC = "whsec_realstack_standalone";
 function stripeOn() {
   process.env.STRIPE_SECRET_KEY = "sk_test_realstack";
@@ -555,6 +557,33 @@ await check("paid, but the course closed meanwhile: the admins are told, the mon
     b = await pl();
     expect(online(b) === 50000 && b.revenueCents === 50000, "after the refund: " + JSON.stringify(b).slice(0, 300));
   } finally { stripeOff(); sql(`update courses set program_id=null where id='${u("cPrice")}'`); }
+});
+
+await check("a payment held for an enrolment is disputed with the bank: the school is told, the books follow, and enrolling them later carries it onto their account", async () => {
+  await price("cPrice", { mode: "price", priceCents: 50000 });
+  stripeOn();
+  try {
+    const r = await guestEnroll("dispute@x.test", "cPrice");
+    ok(await call("POST", "/guest-applications/fee-checkout", null, { token: r.json.statusToken }), "checkout"); const s = lastSession();
+    sql(`update courses set program_id='${u("pA")}' where id='${u("cPrice")}'`);
+    const p = await pay(s.id);
+    const d = { id: "dp_held", object: "dispute", amount: 50000, currency: "usd", status: "needs_response", reason: "fraudulent", payment_intent: p.pi, evidence_details: { due_by: Math.floor(Date.now() / 1000) + 5 * 86400 }, created: Math.floor(Date.now() / 1000) };
+    stripeDisputes.set(d.id, d);
+    const payload = JSON.stringify({ id: `evt_${++seq}`, object: "event", type: "charge.dispute.created", account: "acct_alpha", data: { object: d } }); const ts = Math.floor(Date.now() / 1000);
+    const w = await fetch(`${ctx.base}/stripe/webhook`, { method: "POST", headers: { "Content-Type": "application/json", "Stripe-Signature": `t=${ts},v1=${crypto.createHmac("sha256", WHSEC).update(`${ts}.${payload}`).digest("hex")}` }, body: payload });
+    await settle(200);
+    expect(w.status === 200 && n(`select count(*) from payment_disputes where stripe_dispute_id='dp_held' and money_taken`) === 1, "the dispute isn't recorded");
+    expect(n(`select count(*) from notifications where type='payment_dispute_opened' and user_id='${u("adminA")}'`) === 1, "the admins are told, with the days left to answer");
+    const today = new Date().toISOString().slice(0, 10);
+    expect(ok(await call("GET", `/accounting/summary?from=${today}&to=${today}`, "adminA"), "P&L").revenueCents === 0, "money the bank holds is counted");
+    // Enrolled later by an admin: paid, and taken back by the bank.
+    sql(`update courses set program_id=null where id='${u("cPrice")}'`);
+    ok(await call("PATCH", `/applications/${r.json.id}/status`, "adminA", { status: "approved" }), "enrol");
+    const id = authUser("dispute@x.test");
+    expect(ledger(id).map((x) => `${x.kind}:${x.amount}`).sort().join() === "payment:50000,refund:50000", "their account: " + JSON.stringify(ledger(id)));
+    const st = ok(await call("GET", `/accounting/students/${id}/statement`, "adminA"), "statement").statement.totals[0];
+    expect(st.outstandingCents === 50000, "the money the bank took back is owed: " + JSON.stringify(st));
+  } finally { stripeOff(); stripeDisputes.clear(); sql(`update courses set program_id=null where id='${u("cPrice")}'`); }
 });
 
 // ── 5. Paid: card ────────────────────────────────────────────────────────────

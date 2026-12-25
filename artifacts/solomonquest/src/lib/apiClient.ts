@@ -1,6 +1,10 @@
 import { supabase } from "@/lib/supabase";
 import { t } from "@/i18n";
 
+/** What the server says of its own failures (api-server lib/dbFailures.ts, app.ts): in the reader's language. */
+const PLAIN_FAILURES = ["Something went wrong. Please try again.", "Internal server error"];
+export const failureText = (status: number, error: string): string => (status >= 500 && PLAIN_FAILURES.includes(error) ? t("common.errors.generic") : error);
+
 /** Thrown by apiJson for non-2xx responses; `message` is the API's `error`. */
 export class ApiError extends Error {
   status: number;
@@ -32,6 +36,6 @@ export async function apiJson<T = unknown>(url: string, options: RequestInit & {
   });
   if (res.status === 204) return undefined as T;
   const body = await res.json().catch(() => ({}));
-  if (!res.ok) throw new ApiError(res.status, (body as { error?: string })?.error ?? t("ui.lib.requestFailed", { status: res.status }), body);
+  if (!res.ok) throw new ApiError(res.status, failureText(res.status, (body as { error?: string })?.error ?? t("ui.lib.requestFailed", { status: res.status })), body);
   return body as T;
 }

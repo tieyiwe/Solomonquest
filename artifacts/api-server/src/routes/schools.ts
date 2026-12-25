@@ -2,6 +2,7 @@ import { appUrl, OWN_ORIGINS } from "../lib/appUrl";
 import { Router, type IRouter } from "express";
 import { randomBytes } from "crypto";
 import { resolveTxt } from "dns/promises";
+import { must } from "../lib/must";
 import { supabaseAdmin } from "../lib/supabase";
 import { insertAuditRow } from "../lib/auditLog";
 import { platformStaffWith } from "../lib/platformPermissions";
@@ -217,11 +218,11 @@ router.post("/schools/create", requireAuth, async (req: AuthenticatedRequest, re
   }
 
   // Enforce unique school name (case-insensitive)
-  const { data: nameConflict } = await supabaseAdmin
+  const nameConflict = must(await supabaseAdmin
     .from("schools")
     .select("id")
     .ilike("name", name)
-    .maybeSingle();
+    .maybeSingle());
 
   if (nameConflict) {
     res.status(409).json({ error: "A school with this name already exists. Please choose a different name." });
@@ -229,11 +230,11 @@ router.post("/schools/create", requireAuth, async (req: AuthenticatedRequest, re
   }
 
   // Enforce unique slug
-  const { data: slugConflict } = await supabaseAdmin
+  const slugConflict = must(await supabaseAdmin
     .from("schools")
     .select("id")
     .eq("slug", slug)
-    .maybeSingle();
+    .maybeSingle());
 
   if (slugConflict) {
     res.status(409).json({ error: "This URL slug is already taken. Please choose a different one." });
@@ -357,12 +358,12 @@ router.put("/schools/:id/branding", requireAuth, async (req: AuthenticatedReques
       res.status(400).json({ error: "That URL is reserved by the platform. Please choose a different one." });
       return;
     }
-    const { data: slugConflict } = await supabaseAdmin
+    const slugConflict = must(await supabaseAdmin
       .from("schools")
       .select("id")
       .eq("slug", slug)
       .neq("id", id)
-      .maybeSingle();
+      .maybeSingle());
     if (slugConflict) {
       res.status(409).json({ error: "Slug is already taken" });
       return;
@@ -485,12 +486,12 @@ router.post(
       return;
     }
 
-    const { data: conflict } = await supabaseAdmin
+    const conflict = must(await supabaseAdmin
       .from("schools")
       .select("id")
       .eq("custom_domain", normalizedDomain)
       .neq("id", id)
-      .maybeSingle();
+      .maybeSingle());
     if (conflict) {
       res.status(409).json({ error: "That domain is already connected to another school" });
       return;
@@ -812,10 +813,11 @@ router.post("/schools/:id/request-deletion", requireAuth, async (req: Authentica
   }
 
   // Prerequisite 3: active courses
-  const { count: courseCount } = await supabaseAdmin
+  const { count: courseCount, error: courseError } = await supabaseAdmin
     .from("courses")
     .select("id", { count: "exact", head: true })
     .eq("school_id", id);
+  if (courseError) throw courseError;
 
   if ((courseCount ?? 0) > 0) {
     res.status(400).json({

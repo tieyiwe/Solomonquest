@@ -1,4 +1,5 @@
 import { Router, type IRouter } from "express";
+import { must } from "../lib/must";
 import { supabaseAdmin } from "../lib/supabase";
 import { memberIdsWithRole } from "../lib/memberships";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
@@ -684,12 +685,12 @@ router.post(
       return;
     }
 
-    const { data: program } = await supabaseAdmin
+    const program = must(await supabaseAdmin
       .from("programs")
       .select("*")
       .eq("id", id)
       .eq("school_id", req.schoolId ?? "")
-      .maybeSingle();
+      .maybeSingle());
     if (program?.deleted_at) {
       res.status(409).json(PROGRAM_DELETED);
       return;
@@ -723,8 +724,12 @@ router.post(
       return;
     }
 
-    for (const course of courses ?? []) {
-      await enrollStudentInCourse(course.id as string, studentId);
+    try {
+      for (const course of courses ?? []) await enrollStudentInCourse(course.id as string, studentId);
+    } catch (err) {
+      logger.error({ err: (err as Error)?.message, programId: id, studentId }, "program enrolment failed");
+      res.status(500).json({ error: "The student could not be enrolled. Try again in a moment." });
+      return;
     }
 
     notifyUsers({

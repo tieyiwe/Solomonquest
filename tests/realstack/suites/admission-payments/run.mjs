@@ -332,6 +332,28 @@ await check("a refund Stripe refuses becomes 'refund owed'; trying again works, 
   expect(row(a.id).status === "refunded" && row(a.id).refunded_cents === 20000, JSON.stringify(row(a.id)));
 }));
 
+await check("a refund the server never finished (stopped between its claim and Stripe's answer) is checked with Stripe: owed again if it was never sent, done if it was", () => withStripe(async () => {
+  ok(await setRules({ applicantWhen: "application" }), "rules");
+  const stuck = async (minutes) => {
+    const a = await applies(); const s = await card(a); await event("checkout.session.completed", s);
+    const id = row(a.id).id;
+    sql(`update student_applications set status='rejected' where id='${u(a.id)}'; set session_replication_role=replica; update admission_payments set status='refunding', refund_cents=20000, updated_at=now()-interval '${minutes} minutes' where id='${id}'`);
+    return { a, s, id };
+  };
+  const list = async () => ok(await call("GET", "/admissions/refunds", "adminA"), "list").refunds;
+  const never = await stuck(30); const now = await stuck(1); const sent = await stuck(30);
+  refunds.set(sent.s.payment_intent, [{ id: "re_lost", object: "refund", amount: 20000, currency: "usd", status: "succeeded", payment_intent: sent.s.payment_intent }]);
+  sql(`delete from notifications`);
+  const seen = await list(); await settle(200);
+  const at = (x) => row(x.a.id).status;
+  expect(at(never) === "refund_owed" && seen.find((x) => x.id === never.id)?.status === "refund_owed", "never sent: " + at(never));
+  expect(n(`select count(*) from notifications where type='admission_refund_owed' and user_id='${u("adminA")}'`) === 1, "the admins are told");
+  expect(at(now) === "refunding", "one that has only just begun is left alone: " + at(now));
+  expect(at(sent) === "refunded" && row(sent.a.id).refunded_cents === 20000 && !seen.some((x) => x.id === sent.id), "sent, but its answer was lost: " + at(sent));
+  ok(await call("POST", `/admissions/refunds/${never.id}/retry`, "adminA", {}), "try again");
+  expect(at(never) === "refunded" && refunds.get(never.s.payment_intent).length === 1, "sent once: " + at(never));
+}));
+
 await check("Zelle: owed until an admin says it was sent; a re-opened application cancels an unsent refund and can be approved with the money", async () => {
   ok(await setRules({ applicantWhen: "application" }), "rules");
   const got = async () => { const a = await applies(); ok(await call("POST", `/applications/${a.id}/admission-payment/received`, "adminA", { method: "zelle" }), "received"); ok(await status(a.id, "rejected"), "decline"); return a; };

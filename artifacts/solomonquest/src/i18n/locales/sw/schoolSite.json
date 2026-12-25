@@ -65,6 +65,8 @@
     "lead": "Hatua chache fupi. Majibu yako yanaenda kwa {{school}} pekee.",
     "chooseProgram": "Chagua programu",
     "programsFailed": "Hatukuweza kupakia programu za shule hii. Angalia muunganisho wako kisha ujaribu tena.",
+    "formFailed": "Hatukuweza kupakia maswali ya shule hii. Angalia muunganisho wako kisha ujaribu tena.",
+    "answerRequired": "Tafadhali jibu swali la shule: {{question}}",
     "chooseToContinue": "Chagua programu ili kuendelea.",
     "chooseProgramLead": "Chagua programu unayoiombea. Kozi zake zitachaguliwa kwa ajili yako.",
     "feeNotice": "Shule hii inatoza ada ya maombi ya <b>{{amount}}</b>, inayolipwa mtandaoni unapotuma.",

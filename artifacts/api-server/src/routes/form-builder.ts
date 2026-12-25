@@ -1,4 +1,5 @@
 import { Router, type IRouter } from "express";
+import { must } from "../lib/must";
 import { supabaseAdmin } from "../lib/supabase";
 import { requireAuth, optionalAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { publicSchoolVisible } from "../lib/publicSchool";
@@ -102,10 +103,11 @@ router.post(
       res.status(400).json({ error: problem });
       return;
     }
-    const { count: existing } = await supabaseAdmin
+    const { count: existing, error: countError } = await supabaseAdmin
       .from("application_form_fields")
       .select("id", { count: "exact", head: true })
       .eq("school_id", schoolId);
+    if (countError) throw countError;
     if ((existing ?? 0) >= MAX_FIELDS) {
       res.status(400).json({ error: `An application form can have at most ${MAX_FIELDS} questions` });
       return;
@@ -114,11 +116,7 @@ router.post(
     // Default sort_order to end of list if not provided
     let resolvedSortOrder = sortOrder;
     if (resolvedSortOrder === undefined || resolvedSortOrder === null) {
-      const { count } = await supabaseAdmin
-        .from("application_form_fields")
-        .select("*", { count: "exact", head: true })
-        .eq("school_id", schoolId);
-      resolvedSortOrder = (count ?? 0) + 1;
+      resolvedSortOrder = (existing ?? 0) + 1;
     }
 
     const { data, error } = await supabaseAdmin

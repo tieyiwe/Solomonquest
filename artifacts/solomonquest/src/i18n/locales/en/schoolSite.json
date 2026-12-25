@@ -65,6 +65,8 @@
     "lead": "A few short steps. Your answers go only to {{school}}.",
     "chooseProgram": "Choose a Program",
     "programsFailed": "We couldn't load this school's programs. Check your connection and try again.",
+    "formFailed": "We couldn't load this school's questions. Check your connection and try again.",
+    "answerRequired": "Please answer the school's question: {{question}}",
     "chooseToContinue": "Choose a program to continue.",
     "chooseProgramLead": "Pick the program you're applying to. Its courses are selected for you.",
     "feeNotice": "This school charges an application fee of <b>{{amount}}</b>, paid online when you submit.",

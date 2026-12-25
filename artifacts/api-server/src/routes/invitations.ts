@@ -10,6 +10,7 @@ import { has, localeForEmail, msg, recipientLocale, t } from "../i18n";
 import { logPlatformAction } from "../lib/auditLog";
 import { ensureMembership, getMembership, isMembershipRole, unassignFromSchoolCourses, upsertMembership } from "../lib/memberships";
 import { schoolRoleOf } from "../lib/tenant";
+import { must } from "../lib/must";
 import { invalidateCachedProfile } from "../lib/profileCache";
 import { isHiddenProgram, PROGRAM_DELETED, withoutHiddenCourses } from "../lib/deletedPrograms";
 import { claimPendingPriorGrades } from "../lib/priorGrades";
@@ -703,11 +704,14 @@ router.post(
       // request) hits this with someone else's token — their OWN account
       // would silently be overwritten with the invite's role and school.
       // Require the caller's email to match the invited email.
-      const { data: callerProfile } = await supabaseAdmin
+      // (A read that fails anywhere here stops: "not known" once read as "no
+      // role yet" and "belongs nowhere", which wrote the invitation's role
+      // over a platform admin's and dropped the school they were in.)
+      const callerProfile = must(await supabaseAdmin
         .from("profiles")
-        .select("email")
+        .select("email, role, school_id")
         .eq("id", userId!)
-        .maybeSingle();
+        .maybeSingle());
       const callerEmail = (callerProfile?.email as string | null)?.toLowerCase().trim();
       if (!callerEmail || callerEmail !== invitation.email.toLowerCase().trim()) {
         res.status(403).json({
@@ -717,11 +721,7 @@ router.post(
       }
 
       // An invitation can't demote a platform super admin.
-      const { data: callerRole } = await supabaseAdmin
-        .from("profiles")
-        .select("role, school_id")
-        .eq("id", userId!)
-        .maybeSingle();
+      const callerRole = callerProfile;
       if (callerRole?.role === "super_admin" || callerRole?.role === "platform_supervisor") {
         res.status(409).json({
           error: "A platform admin account can't join a school. Sign up with a different email address.",
@@ -733,16 +733,16 @@ router.post(
       // someone who already belongs to a school (an owner, a teacher who
       // teaches at two schools) keeps it and can switch back from the
       // school switcher. The invited school becomes their active one.
-      const current = await getMembership(userId!, invitation.school_id).catch(() => null);
+      const current = await getMembership(userId!, invitation.school_id);
       if (current?.role === "admin" && invitation.role !== "admin") {
         res.status(409).json({ error: "You're already an admin of this school, so this invitation isn't needed." });
         return;
       }
       // Make sure the school they're in now is kept as a membership too.
       if (callerRole?.school_id && callerRole.school_id !== invitation.school_id && isMembershipRole(callerRole.role)) {
-        await ensureMembership(userId!, callerRole.school_id as string, callerRole.role);
+        await ensureMembership(userId!, callerRole.school_id as string, callerRole.role, { orThrow: true });
       }
-      const membershipSaved = await upsertMembership(userId!, invitation.school_id, invitation.role);
+      const membershipSaved = await upsertMembership(userId!, invitation.school_id, invitation.role, { orThrow: true });
       // Without the memberships table (school-memberships.sql not run yet)
       // the person's current school can't be kept, so moving them would
       // silently take them out of it (e.g. another school's admin). Refuse.
@@ -782,43 +782,39 @@ router.post(
         console.warn("[invitations] chat enroll error:", e)
       );
 
+      // What the invitation is for comes before it is marked accepted, and a
+      // failure is said: opening it again puts it right. It used to run on
+      // the side: the person was "in", without their program, their bill or
+      // their child, and the used invitation could not be opened again.
+      //
       // A transferring student invited straight into a program gets enrolled
       // in every course of that program, same as the normal cascade-enroll
-      // path (non-blocking; the account is still created either way).
-      // Not one deleted since the invitation was sent (Deleted programs): it
-      // enrolled them in courses nobody can open, and billed its tuition.
+      // path. Not one deleted since the invitation was sent (Deleted
+      // programs): it enrolled them in courses nobody can open, and billed
+      // its tuition.
       if (invitation.role === "student" && invitation.program_id && !(await isHiddenProgram(invitation.program_id))) {
-        supabaseAdmin
+        const [first] = must(await supabaseAdmin
           .from("courses")
           .select("id")
           .eq("program_id", invitation.program_id)
           .eq("school_id", invitation.school_id)
-          .then(async ({ data: programCourses }) => {
-            for (const course of programCourses ?? []) {
-              await enrollStudentInCourse(course.id as string, userId!).catch((e) =>
-                console.warn("[invitations] program enroll error:", e)
-              );
-            }
-
-            const { data: program } = await supabaseAdmin
-              .from("programs")
-              .select("name")
-              .eq("id", invitation.program_id)
-              .maybeSingle();
-
-            notifyUsers({
-              userIds: [userId!],
-              type: "program_enrolled",
-              category: "platform",
-              title: msg("notifications.program_enrolled.title"),
-              body: program?.name
-                ? msg("notifications.program_enrolled.body", { program: program.name })
-                : msg("notifications.program_enrolled.body_unnamed"),
-              link: "/dashboard/student",
-              schoolId: invitation.school_id,
-              dedupeKey: `program_enrolled:invitation:${invitation.id}`,
-            }).catch((e) => console.warn("[invitations] program notify error:", e));
-          });
+          .order("id")
+          .limit(1)) ?? [];
+        // One course brings in the whole program.
+        if (first) await enrollStudentInCourse(first.id as string, userId!);
+        const { data: program } = await supabaseAdmin.from("programs").select("name").eq("id", invitation.program_id).maybeSingle();
+        notifyUsers({
+          userIds: [userId!],
+          type: "program_enrolled",
+          category: "platform",
+          title: msg("notifications.program_enrolled.title"),
+          body: program?.name
+            ? msg("notifications.program_enrolled.body", { program: program.name })
+            : msg("notifications.program_enrolled.body_unnamed"),
+          link: "/dashboard/student",
+          schoolId: invitation.school_id,
+          dedupeKey: `program_enrolled:invitation:${invitation.id}`,
+        }).catch((e) => console.warn("[invitations] program notify error:", e));
       }
 
       // A CSV-imported student invitation can name specific courses
@@ -826,18 +822,14 @@ router.post(
       // the school at import time; re-check here in case a course moved.
       const inviteCourseIds = (invitation as Record<string, unknown>).course_ids;
       if (invitation.role === "student" && Array.isArray(inviteCourseIds) && inviteCourseIds.length > 0) {
-        supabaseAdmin
+        const inviteCourses = must(await supabaseAdmin
           .from("courses")
           .select("id")
           .eq("school_id", invitation.school_id)
-          .in("id", (inviteCourseIds as unknown[]).map(String))
-          .then(async ({ data: inviteCourses }) => {
-            for (const course of await withoutHiddenCourses((inviteCourses ?? []) as Record<string, unknown>[], "id")) {
-              await enrollStudentInCourse(course.id as string, userId!).catch((e) =>
-                console.warn("[invitations] course enroll error:", e)
-              );
-            }
-          });
+          .in("id", (inviteCourseIds as unknown[]).map(String)));
+        for (const course of await withoutHiddenCourses((inviteCourses ?? []) as Record<string, unknown>[], "id")) {
+          await enrollStudentInCourse(course.id as string, userId!);
+        }
       }
 
       // Past grades imported for this email while the invitation was
@@ -860,8 +852,7 @@ router.post(
       }
 
       // A parent invitation links the new account to the student it was
-      // sent for. Non-blocking, same pattern as the program-enroll cascade
-      // above — the parent account is still created either way.
+      // sent for.
       //
       // Only while the child is still a student of the inviting school: the
       // invitation may be weeks old, and a student who has left since (removed,
@@ -869,20 +860,14 @@ router.post(
       // school ends its parent links (lib/memberships.ts endSchoolParentLinks);
       // an old invitation must not make one afterwards.
       if (invitation.role === "parent" && invitation.student_id) {
-        schoolRoleOf(invitation.student_id as string, invitation.school_id as string)
-          .then((childRole) => {
-            if (childRole !== "student") return;
-            return supabaseAdmin
-              .from("parent_student_links")
-              .upsert(
-                { parent_id: userId, student_id: invitation.student_id },
-                { onConflict: "parent_id,student_id" }
-              )
-              .then(({ error: linkError }) => {
-                if (linkError) console.warn("[invitations] parent link error:", linkError);
-              });
-          })
-          .catch((e) => console.warn("[invitations] parent link error:", e));
+        if ((await schoolRoleOf(invitation.student_id as string, invitation.school_id as string)) === "student") {
+          must(await supabaseAdmin
+            .from("parent_student_links")
+            .upsert(
+              { parent_id: userId, student_id: invitation.student_id },
+              { onConflict: "parent_id,student_id" }
+            ));
+        }
       }
 
       // Mark invitation as accepted. Only the request that moves it from
@@ -897,8 +882,10 @@ router.post(
 
       if (inviteUpdateError) {
         console.error("[invitations] status update error:", inviteUpdateError);
+        res.status(500).json({ error: "Joining could not be finished. Open the invitation again in a moment." });
+        return;
       }
-      const firstAccept = !inviteUpdateError && (claimed ?? []).length > 0;
+      const firstAccept = (claimed ?? []).length > 0;
       if (firstAccept) notifyInviterOfAcceptance(invitation as Record<string, unknown>, userId!);
 
       // Send welcome email (non-blocking)
@@ -923,7 +910,7 @@ router.post(
       res.json({ success: true, role: invitation.role, schoolId: invitation.school_id });
     } catch (err: any) {
       console.error("[invitations] Unhandled error in POST /invitations/accept/:token:", err);
-      res.status(500).json({ error: err?.message ?? "Internal server error" });
+      res.status(500).json({ error: "Joining could not be finished. Open the invitation again in a moment." });
     }
   }
 );

@@ -4,6 +4,7 @@ import { verifiedFor } from "../lib/accountEmail";
 import { Router, type IRouter, type Response } from "express";
 import { TtlCache } from "../lib/ttlCache";
 import { randomBytes } from "crypto";
+import { must } from "../lib/must";
 import { supabaseAdmin } from "../lib/supabase";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { logger } from "../lib/logger";
@@ -780,7 +781,7 @@ router.patch(
             return;
           }
           logger.error({ err: (err as Error).message, userId: id }, "[super-admin] role change failed");
-          res.status(500).json({ error: "Could not change the role. Nothing was changed." });
+          res.status(500).json({ error: "The role could not be changed. Try again in a moment." });
           return;
         }
         if (was === null) {
@@ -796,7 +797,7 @@ router.patch(
 
         if (updateErr) {
           logger.error({ err: updateErr.message, userId: id }, "[super-admin] role change failed");
-          res.status(500).json({ error: "Could not change the role. Nothing was changed." });
+          res.status(500).json({ error: "The role could not be changed. Try again in a moment." });
           return;
         }
 
@@ -1865,11 +1866,11 @@ router.post(
         return;
       }
 
-      const { data: school } = await supabaseAdmin
+      const school = must(await supabaseAdmin
         .from("schools")
         .select("id, name, slug, deleted_at")
         .eq("id", entry.school_id)
-        .maybeSingle();
+        .maybeSingle());
       const name = String(school?.name ?? (entry.school_data as Record<string, unknown>)?.name ?? "");
       if (school && !school.deleted_at) {
         res.status(400).json({ error: "Only archived schools can be deleted permanently" });

@@ -1,4 +1,5 @@
 import { Router, type IRouter } from "express";
+import { must } from "../lib/must";
 import { supabaseAdmin } from "../lib/supabase";
 import { isReservedSlug } from "../lib/reservedSlugs";
 import { logger } from "../lib/logger";
@@ -100,17 +101,17 @@ const SLUG_ERRORS = {
 router.post("/school-requests/send-code", requireAuth, async (req: AuthenticatedRequest, res): Promise<void> => {
   try {
     const body = (req.body ?? {}) as { suggestedSchoolName?: unknown; locale?: unknown };
-    const { data: me } = await supabaseAdmin.from("profiles").select("role").eq("id", req.userId).maybeSingle();
+    const me = must(await supabaseAdmin.from("profiles").select("role").eq("id", req.userId).maybeSingle());
     if (me?.role === "super_admin" || me?.role === "platform_supervisor") {
       res.status(400).json({ error: "Platform admins create schools directly from the platform console." });
       return;
     }
-    const { data: pending } = await supabaseAdmin
+    const pending = must(await supabaseAdmin
       .from("school_creation_requests")
       .select("id")
       .eq("requester_id", req.userId)
       .eq("status", "pending")
-      .maybeSingle();
+      .maybeSingle());
     if (pending) {
       res.status(409).json({ error: "You already have a pending school request." });
       return;
@@ -210,12 +211,12 @@ router.post("/school-requests", requireAuth, async (req: AuthenticatedRequest, r
       return;
     }
 
-    const { data: existingPending } = await supabaseAdmin
+    const existingPending = must(await supabaseAdmin
       .from("school_creation_requests")
       .select("id")
       .eq("requester_id", req.userId)
       .eq("status", "pending")
-      .maybeSingle();
+      .maybeSingle());
 
     if (existingPending) {
       res.status(409).json({ error: "You already have a pending school request." });

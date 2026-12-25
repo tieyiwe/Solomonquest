@@ -120,6 +120,7 @@ interface TuitionPlanInfo {
   id: string;
   courseId: string | null;
   amountCents: number;
+  currency?: string;
   allowFullPayment: boolean;
   allowInstallments: boolean;
   installmentCount: number;
@@ -239,7 +240,9 @@ function TuitionSummary({ courseIds, accessToken }: { courseIds: string[]; acces
 
   if (loading || plans.length === 0) return null;
 
-  const totalCents = plans.reduce((sum, p) => sum + p.amountCents, 0);
+  // One total per currency: a school's prices aren't always in dollars, and two currencies are never added up.
+  const totals = new Map<string, number>();
+  for (const p of plans) totals.set(p.currency ?? "usd", (totals.get(p.currency ?? "usd") ?? 0) + p.amountCents);
 
   return (
     <Card>
@@ -250,7 +253,7 @@ function TuitionSummary({ courseIds, accessToken }: { courseIds: string[]; acces
       <CardContent className="pt-0 space-y-4">
         <div className="flex justify-between text-sm font-medium">
           <span>{t("schoolSite.apply.tuition.total")}</span>
-          <span>{formatMoneyCents(totalCents, "usd")}</span>
+          <span className="text-right" data-testid="apply-tuition-total">{Array.from(totals, ([currency, cents]) => formatMoneyCents(cents, currency)).join(" + ")}</span>
         </div>
         {plans.map((plan) => {
           const payment = paymentByPlan[plan.id];
@@ -259,7 +262,7 @@ function TuitionSummary({ courseIds, accessToken }: { courseIds: string[]; acces
           return (
             <div key={plan.id} className="rounded-lg border p-3 space-y-2">
               <div className="flex items-center justify-between text-sm">
-                <span className="font-medium">{formatMoneyCents(plan.amountCents, "usd")}</span>
+                <span className="font-medium">{formatMoneyCents(plan.amountCents, plan.currency ?? "usd")}</span>
                 {payment && (
                   <Badge variant={isPaidInFull ? "default" : "outline"} className="text-xs">
                     {isPaidInFull
@@ -452,13 +455,14 @@ export default function SchoolApply() {
   });
 
   // The school's application questions (public: visitors answer them too).
-  const { data: formConfig, isLoading: isFormLoading } = useQuery<ApplicationFormConfig | null>({
+  // Questions that can't be loaded are said so (with Try again), never taken for "no questions".
+  const { data: formConfig, isLoading: isFormLoading, isError: formFailed, refetch: refetchForm } = useQuery<ApplicationFormConfig | null>({
     queryKey: ["application-form", school?.id],
     queryFn: async () => {
       if (!school?.id) return null;
       const res = await publicFetch(`/api/schools/${school.id}/application-form`);
       if (res.status === 404) return null;
-      if (!res.ok) return null;
+      if (!res.ok) throw new Error(`application form ${res.status}`);
       // The backend returns a bare array of { id, label, fieldType,
       // isRequired, options }. Map it to the { fields: [...] } shape this
       // page renders, otherwise formConfig.fields is always undefined and
@@ -581,6 +585,7 @@ export default function SchoolApply() {
   const canProceedStep1 = selectedCourseIds.length > 0 || !!selectedProgramId;
 
   const canProceedStep2 = () => {
+    if (isFormLoading || formFailed) return false;
     if (!formConfig?.fields) return true;
     return formConfig.fields
       .filter((f) => f.required)
@@ -588,6 +593,15 @@ export default function SchoolApply() {
         const val = formResponses[f.id];
         return val !== undefined && val !== "" && val !== false;
       });
+  };
+
+  // The school added a question it must have since this page was opened.
+  const answerRequired = (body: { code?: string; question?: string }) => {
+    if (body.code !== "answer_required") return false;
+    void refetchForm();
+    goTo("form");
+    toast.error(t("schoolSite.apply.answerRequired", { question: body.question ?? "" }));
+    return true;
   };
 
   const handleSubmit = async () => {
@@ -627,6 +641,7 @@ export default function SchoolApply() {
 
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
+        if (answerRequired(err)) return;
         throw new Error(err.error || err.message || t("schoolSite.apply.submitFailed"));
       }
 
@@ -706,8 +721,9 @@ export default function SchoolApply() {
           message: message.trim() || undefined,
         }),
       });
-      const body = (await res.json().catch(() => ({}))) as { statusToken?: string; requiresPayment?: boolean; code?: string; error?: string; minPercent?: number };
+      const body = (await res.json().catch(() => ({}))) as { statusToken?: string; requiresPayment?: boolean; code?: string; question?: string; error?: string; minPercent?: number };
       if (!res.ok || !body.statusToken) {
+        if (answerRequired(body)) return;
         if (body.code === "email_not_verified") {
           // The confirmation expired or was used: confirm the email again.
           setGuest((g) => ({ ...g, verification: null }));
@@ -1086,6 +1102,11 @@ export default function SchoolApply() {
                 {[1, 2, 3].map((i) => (
                   <Skeleton key={i} className="h-16 w-full rounded-lg" />
                 ))}
+              </div>
+            ) : formFailed ? (
+              <div className="rounded-xl border border-destructive/30 bg-destructive/5 p-4 space-y-3" role="alert" data-testid="form-failed">
+                <p className="text-sm text-foreground">{t("schoolSite.apply.formFailed")}</p>
+                <Button variant="outline" size="sm" onClick={() => void refetchForm()}>{t("common.retry")}</Button>
               </div>
             ) : formConfig?.fields && formConfig.fields.length > 0 ? (
               <div className="space-y-5">

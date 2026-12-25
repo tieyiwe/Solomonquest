@@ -105,7 +105,9 @@ async function findPaid(pi: string): Promise<Paid | null> {
   const gift = await byIntent("donations", "stripe_payment_intent_id", pi);
   if (gift) return { schoolId: gift.school_id as string, kind: "donation", studentId: null, personName: String(gift.donor_name ?? ""), applicationId: null };
   const app = await byIntent("student_applications", "fee_stripe_payment_intent_id", pi);
-  if (app && app.kind !== "enrollment") {
+  // Also an enrolment paid for and not enrolled yet (held like a fee): left
+  // out, the school never heard of the dispute and its days to answer ran out.
+  if (app) {
     return { schoolId: app.school_id as string, kind: "application_fee", studentId: (app.applicant_id as string | null) ?? null, personName: nameOf({ first_name: app.applicant_first_name, last_name: app.applicant_last_name }), applicationId: app.id as string };
   }
   return null;

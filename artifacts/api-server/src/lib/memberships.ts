@@ -1,3 +1,4 @@
+import { must } from "./must";
 import { supabaseAdmin } from "./supabase";
 import { logger } from "./logger";
 import { invalidateCachedProfile } from "./profileCache";
@@ -43,28 +44,34 @@ function warnMissing(): void {
  * active school. Returns false when the table is missing or the write failed
  * (logged; callers treat memberships as best-effort on top of the profile).
  */
-export async function upsertMembership(userId: string, schoolId: string, role: string | null | undefined): Promise<boolean> {
+export async function upsertMembership(userId: string, schoolId: string, role: string | null | undefined, opts: { orThrow?: boolean } = {}): Promise<boolean> {
   if (!userId || !schoolId || !isMembershipRole(role)) return false;
   const { error } = await supabaseAdmin
     .from("school_memberships")
     .upsert({ user_id: userId, school_id: schoolId, role }, { onConflict: "user_id,school_id" });
   if (error) {
     if (missingTable(error)) warnMissing();
-    else logger.error({ err: error.message, userId, schoolId }, "[memberships] upsert failed");
+    else {
+      logger.error({ err: error.message, userId, schoolId }, "[memberships] upsert failed");
+      if (opts.orThrow) throw new Error(error.message);
+    }
     return false;
   }
   return true;
 }
 
 /** Adds a membership only if the person has none for that school (keeps an existing role). */
-export async function ensureMembership(userId: string, schoolId: string, role: MembershipRole): Promise<boolean> {
+export async function ensureMembership(userId: string, schoolId: string, role: MembershipRole, opts: { orThrow?: boolean } = {}): Promise<boolean> {
   if (!userId || !schoolId) return false;
   const { error } = await supabaseAdmin
     .from("school_memberships")
     .upsert({ user_id: userId, school_id: schoolId, role }, { onConflict: "user_id,school_id", ignoreDuplicates: true });
   if (error) {
     if (missingTable(error)) warnMissing();
-    else logger.error({ err: error.message, userId, schoolId }, "[memberships] ensure failed");
+    else {
+      logger.error({ err: error.message, userId, schoolId }, "[memberships] ensure failed");
+      if (opts.orThrow) throw new Error(error.message);
+    }
     return false;
   }
   return true;
@@ -172,7 +179,8 @@ export async function setMemberRole(userId: string, schoolId: string, role: Memb
   }
   invalidateCachedProfile(userId);
   if (error) throw new Error(error.message);
-  if (typeof data === "string" && data !== role) await closeOpenInvitationsOf(userId, schoolId);
+  // Also when the role is this one already: the last try may have stopped here.
+  if (typeof data === "string") await closeOpenInvitationsOf(userId, schoolId);
   return typeof data === "string" ? data : null;
 }
 
@@ -183,26 +191,35 @@ export async function setMemberRole(userId: string, schoolId: string, role: Memb
  * change, for as long as it was valid. They read as expired, and an admin can
  * send one again. `schoolId` null: every school's. Logged, not thrown.
  */
-export async function closeOpenInvitations(email: string | null | undefined, schoolId: string | null): Promise<void> {
+export async function closeOpenInvitations(email: string | null | undefined, schoolId: string | null): Promise<boolean> {
   const to = (email ?? "").trim().toLowerCase();
-  if (!to) return;
+  if (!to) return true;
   let q = supabaseAdmin.from("invitations").update({ expires_at: new Date().toISOString() }).eq("email", to).eq("status", "pending");
   if (schoolId) q = q.eq("school_id", schoolId);
   const { error } = await q;
   if (error) logger.error({ err: error.message, schoolId }, "[memberships] closing open invitations failed");
+  return !error;
 }
 
 async function closeOpenInvitationsOf(userId: string, schoolId: string): Promise<void> {
-  const { data } = await supabaseAdmin.from("profiles").select("email").eq("id", userId).maybeSingle();
-  await closeOpenInvitations(data?.email as string | null | undefined, schoolId);
+  const p = must(await supabaseAdmin.from("profiles").select("email").eq("id", userId).maybeSingle());
+  if (!(await closeOpenInvitations(p?.email as string | null | undefined, schoolId))) throw new Error("open invitations could not be closed");
 }
 
 /**
  * Removes one membership. When it was the person's active school, they are
  * moved to another of their schools (first by name), or left without a
  * school if it was their only one. Returns the school they are now active in.
+ *
+ * What they had in the school ends first, and a step that fails stops here
+ * (throws): once the membership is gone nobody can remove them again, and a
+ * teacher whose courses could not be taken off kept their rosters and grades.
  */
 export async function removeMembership(userId: string, schoolId: string): Promise<string | null> {
+  await unassignFromSchoolCourses(userId, schoolId);
+  await endSchoolEnrollments(userId, schoolId);
+  await endSchoolParentLinks(userId, schoolId);
+  await closeOpenInvitationsOf(userId, schoolId);
   // Through the database function (sq_remove_membership): it locks the
   // person's profile first, like a switch does. A plain delete locks the
   // membership and then (in its trigger) the profile; with the person
@@ -220,10 +237,6 @@ export async function removeMembership(userId: string, schoolId: string): Promis
     error = del.error;
   }
   if (error && !missingTable(error)) throw new Error(error.message);
-  await unassignFromSchoolCourses(userId, schoolId);
-  await endSchoolEnrollments(userId, schoolId);
-  await endSchoolParentLinks(userId, schoolId);
-  await closeOpenInvitationsOf(userId, schoolId);
   await clearTestMode(userId);
   const { data: p } = await supabaseAdmin.from("profiles").select("school_id, role").eq("id", userId).maybeSingle();
   if (p?.school_id && p.school_id !== schoolId) return p.school_id as string;
@@ -249,29 +262,23 @@ export async function removeMembership(userId: string, schoolId: string): Promis
  * Someone removed from a school stops being a student of its courses and a
  * member of its chats. Their enrollments become "dropped" (history and grades
  * kept); before, they stayed active, so a removed person kept blocking course
- * deletion and stayed on rosters. Logged, not thrown: the membership change stands.
+ * deletion and stayed on rosters. Throws when it could not be done.
  */
 export async function endSchoolEnrollments(userId: string, schoolId: string): Promise<void> {
-  const { data: courses, error: cErr } = await supabaseAdmin.from("courses").select("id").eq("school_id", schoolId);
-  if (cErr) {
-    logger.warn({ err: cErr.message, userId, schoolId }, "[memberships] could not list the school's courses to drop enrollments");
-    return;
-  }
+  const courses = must(await supabaseAdmin.from("courses").select("id").eq("school_id", schoolId));
   const courseIds = (courses ?? []).map((c) => c.id as string);
   if (courseIds.length > 0) {
-    const { error } = await supabaseAdmin
+    must(await supabaseAdmin
       .from("course_enrollments")
       .update({ status: "dropped" })
       .eq("student_id", userId)
       .eq("status", "active")
-      .in("course_id", courseIds);
-    if (error) logger.warn({ err: error.message, userId, schoolId }, "[memberships] dropping enrollments failed");
+      .in("course_id", courseIds));
   }
-  const { data: channels } = await supabaseAdmin.from("chat_channels").select("id").eq("school_id", schoolId);
+  const channels = must(await supabaseAdmin.from("chat_channels").select("id").eq("school_id", schoolId));
   const channelIds = (channels ?? []).map((c) => c.id as string);
   if (channelIds.length > 0) {
-    const { error } = await supabaseAdmin.from("chat_channel_members").delete().eq("user_id", userId).in("channel_id", channelIds);
-    if (error) logger.warn({ err: error.message, userId, schoolId }, "[memberships] removing chat memberships failed");
+    must(await supabaseAdmin.from("chat_channel_members").delete().eq("user_id", userId).in("channel_id", channelIds));
   }
 }
 
@@ -281,13 +288,13 @@ export async function endSchoolEnrollments(userId: string, schoolId: string): Pr
  * follow (a parent hears about a child's school), so a parent the school had
  * removed kept receiving its students' grades by e-mail. A link is kept when
  * the child also studies in another school the parent still belongs to (the
- * link is between two people, not per school). Logged, not thrown: the
- * membership change stands.
+ * link is between two people, not per school). Throws when it could not be
+ * done.
  */
 export async function endSchoolParentLinks(userId: string, schoolId: string): Promise<void> {
   const { data: links, error } = await supabaseAdmin.from("parent_student_links").select("id, student_id").eq("parent_id", userId);
   if (error) {
-    if (!missingTable(error)) logger.warn({ err: error.message, userId, schoolId }, "[memberships] could not list parent links");
+    if (!missingTable(error)) throw new Error(error.message);
     return;
   }
   const childIds = Array.from(new Set((links ?? []).map((l) => l.student_id as string).filter(Boolean)));
@@ -298,10 +305,7 @@ export async function endSchoolParentLinks(userId: string, schoolId: string): Pr
     supabaseAdmin.from("school_memberships").select("user_id, school_id").in("user_id", childIds),
     supabaseAdmin.from("profiles").select("id, school_id").in("id", childIds),
   ]);
-  if ((mErr && !missingTable(mErr)) || pErr) {
-    logger.warn({ err: (mErr ?? pErr)?.message, userId, schoolId }, "[memberships] could not look up the children's schools");
-    return;
-  }
+  if ((mErr && !missingTable(mErr)) || pErr) throw new Error((mErr ?? pErr)?.message);
   for (const m of ms ?? []) schoolsOf.get(m.user_id as string)?.add(m.school_id as string);
   for (const p of ps ?? []) if (p.school_id) schoolsOf.get(p.id as string)?.add(p.school_id as string);
   const stillIn = new Set((await listMemberships(userId)).map((m) => m.schoolId));
@@ -313,8 +317,7 @@ export async function endSchoolParentLinks(userId: string, schoolId: string): Pr
     })
     .map((l) => l.id as string);
   if (drop.length === 0) return;
-  const { error: delErr } = await supabaseAdmin.from("parent_student_links").delete().in("id", drop);
-  if (delErr) logger.warn({ err: delErr.message, userId, schoolId }, "[memberships] removing parent links failed");
+  must(await supabaseAdmin.from("parent_student_links").delete().in("id", drop));
 }
 
 /**
@@ -323,11 +326,11 @@ export async function endSchoolParentLinks(userId: string, schoolId: string): Pr
  * someone removed from a school (or no longer staff there) who stays the
  * teacher of its courses would keep its rosters, grades and attendance while
  * active in another school. Deleting an account does the same (purge_user
- * clears "done by" links). Logged, not thrown: the membership change stands.
+ * clears "done by" links). Throws when it could not be done: doing the same
+ * change again finishes it.
  */
 export async function unassignFromSchoolCourses(userId: string, schoolId: string): Promise<void> {
-  const { error } = await supabaseAdmin.from("courses").update({ teacher_id: null }).eq("school_id", schoolId).eq("teacher_id", userId);
-  if (error) logger.error({ err: error.message, userId, schoolId }, "[memberships] unassign from courses failed");
+  must(await supabaseAdmin.from("courses").update({ teacher_id: null }).eq("school_id", schoolId).eq("teacher_id", userId));
 }
 
 /**

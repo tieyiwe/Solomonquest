@@ -1,5 +1,6 @@
 import { Router, type IRouter, type Response } from "express";
 import { randomUUID } from "node:crypto";
+import { must } from "../lib/must";
 import { supabaseAdmin } from "../lib/supabase";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { sendApplicationCodeEmail, sendApplicationReceivedEmail, sendApplicationStatusUpdate } from "../lib/email";
@@ -203,11 +204,11 @@ async function prepareSubmission(raw: SubmissionBody): Promise<{ ok: true; prepa
   if (!schoolId || typeof schoolId !== "string") return refuse(400, { error: "schoolId is required" });
 
   // Only an existing, active school can be applied to.
-  const { data: targetSchool } = await supabaseAdmin
+  const targetSchool = must(await supabaseAdmin
     .from("schools")
     .select("id, name, is_active, deleted_at, applications_open")
     .eq("id", schoolId)
-    .maybeSingle();
+    .maybeSingle());
   if (!targetSchool || targetSchool.is_active === false || targetSchool.deleted_at) {
     return refuse(404, { error: "School not found" });
   }
@@ -221,18 +222,15 @@ async function prepareSubmission(raw: SubmissionBody): Promise<{ ok: true; prepa
   // One answer per question (the last one given).
   responses = [...new Map(responses.map((r) => [r.fieldId, r])).values()];
   const fieldLabels = new Map<string, string>();
-  if (responses.length > 0) {
-    // Answers may only be attached to this school's own application-form fields.
-    const fieldIds = Array.from(new Set(responses.map((r) => r.fieldId as string)));
-    const { data: fields } = await supabaseAdmin
-      .from("application_form_fields")
-      .select("id, label")
-      .eq("school_id", schoolId)
-      .in("id", fieldIds);
-    for (const f of fields ?? []) fieldLabels.set(f.id as string, String(f.label ?? ""));
-    const known = new Set((fields ?? []).map((f) => f.id as string));
-    if (fieldIds.some((id) => !known.has(id))) return refuse(400, { error: "One or more answers are for a question this school doesn't ask" });
-  }
+  // Answers may only be attached to this school's own application-form fields,
+  // and the ones it must have are asked for here too: a page that could not
+  // load the questions (or an old one) sent an application without them.
+  const fields = must(await supabaseAdmin.from("application_form_fields").select("id, label, is_required").eq("school_id", schoolId).order("sort_order"));
+  for (const f of fields ?? []) fieldLabels.set(f.id as string, String(f.label ?? ""));
+  if (responses.some((r) => !fieldLabels.has(r.fieldId as string))) return refuse(400, { error: "One or more answers are for a question this school doesn't ask" });
+  const answered = new Set(responses.filter((r) => typeof r.value === "string" && r.value.trim() && r.value !== "false").map((r) => r.fieldId));
+  const missing = (fields ?? []).find((f) => f.is_required === true && !answered.has(f.id));
+  if (missing) return refuse(400, { code: "answer_required", question: missing.label, error: `Answer the school's question: ${missing.label}` });
 
   // Applying to a program can stand on its own (its courses are enrolled
   // on approval); otherwise at least one course is still required.
@@ -373,10 +371,11 @@ async function storeApplication(
   }
 
   const applicationId = application.id as string;
-  // A guest may submit again with the same confirmation if this fails, so a
-  // half-stored guest application is removed rather than left behind.
+  // They submit again if this fails, so a half-stored application is removed
+  // rather than left behind (a signed-in applicant's stayed, without its
+  // courses or answers, and sending it again made a second one).
   const failed = async (status: number, body: Record<string, unknown>) => {
-    if ("guest" in applicant || quote) await supabaseAdmin.from("student_applications").delete().eq("id", applicationId);
+    await supabaseAdmin.from("student_applications").delete().eq("id", applicationId);
     return { ok: false as const, status, body };
   };
 
@@ -1148,10 +1147,10 @@ router.patch(
     if (approving && !alreadyApproved) {
       let inBin = await isHiddenProgram(existing.program_id as string | null);
       if (!inBin) {
-        const { data: picks } = await supabaseAdmin
+        const picks = must(await supabaseAdmin
           .from("application_course_selections")
           .select("course_id")
-          .eq("application_id", id);
+          .eq("application_id", id));
         const rows = (picks ?? []) as { course_id: string }[];
         inBin = rows.length > 0 && (await withoutHiddenCourses(rows)).length === 0;
       }
@@ -1187,11 +1186,15 @@ router.patch(
           applicant = match ?? { role: null, school_id: null };
         }
       } else {
-        const { data } = await supabaseAdmin
+        const { data, error: applicantError } = await supabaseAdmin
           .from("profiles")
           .select("id, role, school_id")
           .eq("id", existing.applicant_id as string)
           .maybeSingle();
+        if (applicantError) {
+          res.status(503).json({ error: "Couldn't check the applicant's account right now. Try again in a moment." });
+          return;
+        }
         applicant = data;
       }
       // Their role in THIS school (school_memberships): the profile row is only
@@ -1398,7 +1401,22 @@ router.patch(
       if (confirmSponsorId) {
         await supabaseAdmin.from("application_sponsors").update({ contacted_at: new Date().toISOString(), contacted_by: req.userId ?? null }).eq("id", confirmSponsorId).is("contacted_at", null);
       }
-      const outcome = await runApprovalSideEffects(updated!, profilePlan!, { newAccount });
+      let outcome: Awaited<ReturnType<typeof runApprovalSideEffects>>;
+      try {
+        outcome = await runApprovalSideEffects(updated!, profilePlan!, { newAccount });
+      } catch (err) {
+        // Not a student here, not billed or not enrolled: taken back rather
+        // than "approved" with nothing to show for it. Every step that was
+        // done is found done when they are approved again.
+        console.error("[applications] approval not finished, taken back:", (err as Error)?.message);
+        const back: Record<string, unknown> = { status: existing.status, reviewed_by: existing.reviewed_by ?? null, reviewed_at: existing.reviewed_at ?? null };
+        if (updatePayload.fee_status === "waived") Object.assign(back, { fee_status: "awaiting_payment", fee_waived_by: null, fee_waived_at: null, fee_waiver_reason: null });
+        const { error: backError } = await supabaseAdmin.from("student_applications").update(back).eq("id", id).eq("status", "approved").eq("reviewed_at", updatePayload.reviewed_at as string);
+        if (backError) console.error("[applications] the unfinished approval could not be taken back:", backError.message);
+        if (waivedPayment) await undoWaiver(waivedPayment).catch(() => undefined);
+        res.status(500).json({ code: "approval_unfinished", error: "The student could not be enrolled, so the application was not approved. Try again in a moment." });
+        return;
+      }
       const { data: refreshed } = await supabaseAdmin.from("student_applications").select("*").eq("id", id).single();
       res.json({
         ...formatApplication(refreshed ?? updated),
@@ -1654,14 +1672,15 @@ async function acceptApplication(
  * itself, through the same route an admin's click uses (every check, the
  * account, the tuition, the enrolment and the emails, once).
  */
-export async function finishAcceptedApplication(app: Record<string, unknown>, payment: AdmissionPaymentRow): Promise<{ ok: true } | { ok: false; code: string | null; error: string }> {
+export async function finishAcceptedApplication(app: Record<string, unknown>, payment: AdmissionPaymentRow): Promise<{ ok: true } | { ok: false; code: string | null; error: string; again: boolean }> {
   const actor = { userId: payment.accepted_by ?? undefined, userRole: "admin", schoolId: app.school_id as string } as unknown as AuthenticatedRequest;
   const options = payment.accepted_options ?? {};
   const { status, body } = await invokeRoute(routeHandlers(router, "patch", "/applications/:id/status"), actor, {
     params: { id: app.id as string },
     body: { status: "approved", sponsorConfirmed: true, transferStudent: options.transferStudent === true, existingAccountConfirmed: options.existingAccountConfirmed === true },
   });
-  return status < 400 ? { ok: true } : { ok: false, code: (body?.code as string | undefined) ?? null, error: String(body?.error ?? "Unknown error") };
+  // `again`: something failed that may work in a moment, not a rule an admin has to decide on.
+  return status < 400 ? { ok: true } : { ok: false, code: (body?.code as string | undefined) ?? null, error: String(body?.error ?? "Unknown error"), again: status >= 500 };
 }
 
 /**

@@ -116,6 +116,8 @@ export async function fetchPublicGiving(schoolId: string): Promise<PublicGiving>
 export function percentOptions(min = MIN_PERCENT): number[] {
   const out: number[] = [];
   for (let p = min; p <= 100; p += PERCENT_STEP) out.push(p);
+  // A smallest share that isn't a step (33%): paying for all of it is still offered.
+  if (out.at(-1) !== 100) out.push(100);
   return out;
 }
 

@@ -1,5 +1,6 @@
 import { randomInt } from "crypto";
 import { TtlCache } from "./ttlCache";
+import { must } from "./must";
 import { supabaseAdmin } from "./supabase";
 import { schoolRoleOf } from "./tenant";
 import { computeCourseGrade } from "./gradingEngine";
@@ -295,7 +296,7 @@ async function issueCertificateInner(params: IssueParams): Promise<IssueResult> 
     .eq("student_id", studentId)
     .eq("status", "valid");
   existingQuery = courseId ? existingQuery.eq("course_id", courseId) : existingQuery.eq("program_id", programId!).is("course_id", null);
-  const { data: existing } = await existingQuery.maybeSingle();
+  const existing = must(await existingQuery.maybeSingle());
   if (existing) return { ok: false, status: 409, error: "This student already has a valid certificate for it" };
 
   const studentName = `${student.first_name ?? ""} ${student.last_name ?? ""}`.trim() || "Student";

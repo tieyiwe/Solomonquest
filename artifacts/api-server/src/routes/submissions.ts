@@ -1,5 +1,6 @@
 import { Router, type IRouter } from "express";
 import { ATTACHMENT_MAX_BYTES, singleAttachment } from "../lib/uploadLimits";
+import { must } from "../lib/must";
 import { supabaseAdmin } from "../lib/supabase";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { courseHere } from "../lib/courseAccess";
@@ -156,12 +157,12 @@ async function assertStudentCanSubmit(
   // an already-graded submission while keeping its grade, so a student
   // could swap in different work after seeing their mark and the grade
   // would silently attach to it.
-  const { data: prior } = await supabaseAdmin
+  const prior = must(await supabaseAdmin
     .from("submissions")
     .select("id, grade, graded_at")
     .eq("assignment_id", assignmentId)
     .eq("student_id", req.userId ?? "")
-    .maybeSingle();
+    .maybeSingle());
   if (prior && (prior.grade != null || prior.graded_at)) {
     return { ok: false, status: 409, error: "This submission has already been graded and can no longer be changed", code: "already_graded" };
   }

@@ -266,7 +266,10 @@ async function proxyRest(req, res, path, url) {
   if (!headers.authorization && headers.apikey) headers.authorization = `Bearer ${headers.apikey}`;
   const body = ["GET", "HEAD"].includes(req.method) ? undefined : await readBody(req);
   // Test hook: the database doesn't answer this one (nothing is read or written).
-  if (gw.failRest?.(req.method, path + url.search)) return send(res, 500, { code: "XX000", message: "temporary failure (test)", details: null, hint: null });
+  // (An object { status, body } is its answer: a refusal, say.)
+  const faked = gw.failRest?.(req.method, path + url.search);
+  if (faked && typeof faked === "object") return send(res, faked.status, faked.body);
+  if (faked) return send(res, 500, { code: "XX000", message: "temporary failure (test)", details: null, hint: null });
   try {
     const r = await fetch(PGRST + path + url.search, { method: req.method, headers, body });
     const buf = Buffer.from(await r.arrayBuffer());

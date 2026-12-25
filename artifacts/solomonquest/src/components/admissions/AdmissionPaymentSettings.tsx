@@ -24,10 +24,11 @@ const rulesOf = (r: PaymentRules): PaymentRules => ({ applicantWhen: r.applicant
 /** What applicants and sponsors pay to complete an admission, and when (the owner's, or an admin they allow). */
 export function AdmissionPaymentSettings() {
   const q = useQuery({ queryKey: KEY, queryFn: () => api<PaymentSettings>("/admissions/payment-settings") });
-  if (q.isError) return <Card><CardContent className="space-y-3 py-8 text-center text-muted-foreground"><p role="alert">{t("admissionPayments.settings.loadFailed")}</p><Button variant="outline" onClick={() => void q.refetch()}>{t("common.retry")}</Button></CardContent></Card>;
+  // What is being typed stays through a refresh that fails, or that only brings something the form doesn't hold (a way to pay just connected).
+  if (q.isError && !q.data) return <Card><CardContent className="space-y-3 py-8 text-center text-muted-foreground"><p role="alert">{t("admissionPayments.settings.loadFailed")}</p><Button variant="outline" onClick={() => void q.refetch()}>{t("common.retry")}</Button></CardContent></Card>;
   if (!q.data) return <Skeleton className="h-64 w-full rounded-xl" />;
   if (!q.data.available) return <p className="rounded-xl border border-warning/40 bg-warning/10 p-3 text-sm" role="alert">{t("admissionPayments.errors.admission_payments_unavailable")}</p>;
-  return <Editor key={JSON.stringify(q.data)} saved={q.data} />;
+  return <Editor key={JSON.stringify([q.data.canEdit, rulesOf(q.data.school), q.data.programs.map((p) => [p.id, p.own && rulesOf(p.own)])])} saved={q.data} />;
 }
 
 function Editor({ saved }: { saved: PaymentSettings }) {

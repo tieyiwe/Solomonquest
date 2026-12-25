@@ -80,6 +80,8 @@ jobs:
             suites: isolation isolation-db
           - name: isolation-writes
             suites: isolation-writes
+          - name: db-down
+            suites: db-down
     services:
       postgres:
         image: postgres:16

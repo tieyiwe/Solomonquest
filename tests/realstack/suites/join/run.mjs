@@ -172,6 +172,26 @@ await check("guest submit is refused without a verified email (no token, forged 
   expect(n(`select count(*) from student_applications`) === 0, "no application stored");
 });
 
+await check("a question the school requires is required by the server too, and a refused or failed application leaves nothing behind", async () => {
+  const mine = () => n(`select count(*) from student_applications where applicant_id='${u("sB1")}'`);
+  const send = (formResponses) => call("POST", "/applications", "sB1", { schoolId: "sA", programId: "prog1", formResponses });
+  for (const a of [undefined, [], [{ fieldId: "fPrev", value: "   " }]]) {
+    const r = await send(a);
+    expect(r.status === 400 && r.json.code === "answer_required" && r.json.question === "Previous school", "without the answer: " + show(r));
+  }
+  const token = await verifiedTicket("noanswer@x.test");
+  const g = await call("POST", "/guest-applications", null, guestBody(token, { formResponses: [] }));
+  expect(g.status === 400 && g.json.code === "answer_required", "a guest: " + show(g));
+  expect(n(`select count(*) from student_applications`) === 0, "something was stored");
+  // The answers can't be stored: the application isn't kept without them, and sending it again makes one.
+  ctx.allow500();
+  gw.failRest = (m, p) => m === "POST" && p.startsWith("/application_form_responses");
+  try { expect((await send([{ fieldId: "fPrev", value: "Beta" }])).status === 500, "answers not stored"); } finally { gw.failRest = null; }
+  expect(mine() === 0, "an application without its answers stayed");
+  ok(await send([{ fieldId: "fPrev", value: "Beta" }]), "again", 201);
+  expect(mine() === 1 && n(`select count(*) from application_form_responses`) === 1, "applications: " + mine());
+});
+
 await check("codes: asked for many times at the same moment, one email goes out", async () => {
   const r = await Promise.all(Array.from({ length: 8 }, () => sendCode("burst@x.test")));
   expect(codeMails("burst@x.test").length === 1, "emails: " + codeMails("burst@x.test").length + ", answers: " + r.map((x) => x.status).join(" "));
