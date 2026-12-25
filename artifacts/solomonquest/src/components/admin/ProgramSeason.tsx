@@ -170,7 +170,7 @@ export function FinishedProgramsPrompt() {
                   <p className="break-words text-sm font-medium text-foreground">{p.name}</p>
                   <p className="text-xs text-muted-foreground">{t(`${P}.finishedOn`, { date: day(p.endDate) })}</p>
                 </div>
-                <div className="flex flex-wrap gap-2 sm:shrink-0">
+                <div className="sq-wrap-buttons flex flex-wrap gap-2 sm:shrink-0">
                   <Button size="sm" onClick={() => setTask({ program: p, step: "close" })} data-testid="finished-close">{t(`${P}.close`)}</Button>
                   <Button size="sm" variant="outline" onClick={() => setTask({ program: p, step: "extend" })} data-testid="finished-extend">{t(`${P}.extend`)}</Button>
                 </div>

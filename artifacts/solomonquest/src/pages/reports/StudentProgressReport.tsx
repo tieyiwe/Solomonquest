@@ -113,11 +113,11 @@ const PRINT_CSS = `
 
 function Stat({ icon: Icon, label, value, tone }: { icon: React.ComponentType<{ className?: string }>; label: string; value: string; tone?: string }) {
   return (
-    <div className="rounded-lg border bg-card p-4 flex items-center gap-3">
+    <div className="rounded-lg border bg-card p-4 flex flex-wrap items-center gap-3">
       <div className="h-10 w-10 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0 print:hidden">
         <Icon className="h-5 w-5" />
       </div>
-      <div>
+      <div className="min-w-0 break-words">
         <p className="text-xs text-muted-foreground">{label}</p>
         <p className={cn("sq-numeral text-[1.75rem]", tone)}>{value}</p>
       </div>
@@ -357,7 +357,7 @@ export default function StudentProgressReport() {
               </Card>
             </section>
 
-            <div className="grid gap-6 lg:grid-cols-2 [&>section]:min-w-0">
+            <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 [&>section]:min-w-0">
               <section>
                 <Card className="h-full">
                   <CardHeader className="pb-2 flex flex-row items-center gap-2 space-y-0">

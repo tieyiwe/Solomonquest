@@ -167,7 +167,7 @@ function ResourceCard({
           </div>
           <div className="flex-1 min-w-0">
             <div className="flex items-start justify-between gap-2">
-              <p className="font-semibold text-foreground text-sm leading-tight">{resource.title}</p>
+              <p className="min-w-0 break-words font-semibold text-foreground text-sm leading-tight">{resource.title}</p>
               <AlertDialog>
                 <AlertDialogTrigger asChild>
                   <Button aria-label={t("common.delete")}
@@ -567,6 +567,7 @@ export default function AdminResources() {
               <Label>{addMode === "link" ? t("admin.resources.urlLabel") : t("admin.resources.fileUrlLabel")}</Label>
               <Input
                 type="url"
+                aria-label={addMode === "link" ? t("admin.resources.urlLabel") : t("admin.resources.fileUrlLabel")}
                 placeholder="https://..."
                 value={form.file_url}
                 onChange={(e) => setField("file_url", e.target.value)}

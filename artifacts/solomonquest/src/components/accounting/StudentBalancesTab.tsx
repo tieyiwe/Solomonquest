@@ -204,7 +204,7 @@ export function StudentBalancesTab({ onDataChanged, onOpenSettings }: { onDataCh
 
       {showFilters && (
         <Card>
-          <CardContent className="pt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-5 items-end">
+          <CardContent className="pt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5 items-end">
             <div>
               <Label htmlFor="bf-program">{t("accounting.balances.program")}</Label>
               <Select value={programId} onValueChange={setProgramId}>

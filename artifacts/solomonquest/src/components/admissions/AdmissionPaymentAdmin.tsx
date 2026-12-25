@@ -93,7 +93,7 @@ export function AdmissionPaymentAdmin({ applicationId, applicationStatus, paymen
       )}
       {act && open === "received" && (
         <div className="space-y-3" data-testid="admission-received-form">
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div className="space-y-1.5">
               <Label htmlFor="admission-method" className="text-xs">{t("admissionPayments.admin.how")}</Label>
               <Select value={method} onValueChange={setMethod}>

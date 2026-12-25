@@ -147,7 +147,7 @@ export default function StudentTuition() {
 
   return (
     <StudentLayout>
-      <div className="space-y-6">
+      <div className="space-y-6 sq-wrap-buttons">
         <PageHeader title={t("student.tuition.title")} icon={Wallet} description={t("student.tuition.description")} />
 
         {isLoading ? (
@@ -186,7 +186,7 @@ export default function StudentTuition() {
                 />
               </>
             ) : (
-              <div className="grid gap-4 sm:grid-cols-3">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                 <Card><CardContent className="pt-6"><p className="text-xs text-muted-foreground">{t("student.tuition.total")}</p><p className="text-2xl font-semibold">{money(totalOwed, currency)}</p></CardContent></Card>
                 <Card><CardContent className="pt-6"><p className="text-xs text-muted-foreground">{t("student.tuition.paid")}</p><p className="text-2xl font-semibold text-success">{money(totalPaid, currency)}</p></CardContent></Card>
                 <Card><CardContent className="pt-6"><p className="text-xs text-muted-foreground">{t("student.tuition.balance")}</p><p className="text-2xl font-semibold">{money(Math.max(totalOwed - totalPaid, 0), currency)}</p></CardContent></Card>

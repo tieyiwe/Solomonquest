@@ -143,7 +143,7 @@ export function TranscriptSharePanel({
           </div>
         ) : (
           <form
-            className="grid gap-3 sm:grid-cols-[1fr_auto_auto] sm:items-end"
+            className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_auto_auto] sm:items-end"
             onSubmit={(e) => {
               e.preventDefault();
               create.mutate();

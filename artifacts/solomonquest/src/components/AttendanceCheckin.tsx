@@ -95,7 +95,7 @@ export default function AttendanceCheckin({ courses }: AttendanceCheckinProps) {
 
         return (
           <Card key={course.id} className="border-warning/30 bg-warning/10">
-            <CardContent className="flex items-center justify-between py-4 px-5">
+            <CardContent className="flex flex-wrap items-center justify-between gap-3 py-4 px-5">
               <div className="flex items-center gap-3">
                 <Badge className="bg-destructive text-destructive-foreground animate-pulse">{t("course.checkin.live")}</Badge>
                 <div>

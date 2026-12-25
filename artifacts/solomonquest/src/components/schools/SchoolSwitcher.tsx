@@ -179,7 +179,7 @@ export function SchoolSwitcher({ variant = "bar", title, className }: { variant?
 
   const shape =
     variant === "phone"
-      ? "flex min-w-0 flex-1 items-center gap-2 rounded-xl py-1 pr-1 text-left"
+      ? "flex min-w-0 flex-1 items-center gap-2 overflow-hidden rounded-xl py-1 pr-1 text-left focus-visible:ring-inset"
       : "flex min-w-0 items-center gap-2.5 rounded-full border border-border/80 bg-card/80 py-1 pl-1 pr-3 text-left shadow-[0_1px_0_rgba(0,0,0,0.02)]";
 
   if (!several) {

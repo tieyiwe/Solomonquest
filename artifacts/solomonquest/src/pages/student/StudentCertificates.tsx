@@ -22,7 +22,7 @@ export default function StudentCertificates() {
       ) : !data || data.length === 0 ? (
         <EmptyState icon={Award} title={t("certificates.emptyTitle")} description={t("certificates.emptyDesc")} />
       ) : (
-        <div className="grid gap-6 md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
           {data.map((c) => (
             <div key={c.id} className="space-y-3">
               <Link href={`/certificates/${c.id}`} aria-label={t("certificates.openAria", { title: c.title, name: awardName(c) })} className="block">

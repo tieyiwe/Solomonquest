@@ -1,3 +1,6 @@
+import { pressable } from "@/lib/pressable";
+import { okJson } from "@/lib/okJson";
+import { LoadFailed } from "@/components/common/States";
 import { useState, useEffect } from "react";
 import { paymentCodeMessage } from "@/lib/paymentErrors";
 import { SafeImage } from "@/components/common/SafeImage";
@@ -443,12 +446,11 @@ export default function SchoolApply() {
 
   // The school's published courses (public: the applicant isn't a member of
   // the school yet, so its own course list is the wrong one to read).
-  const { data: courses, isLoading: isCoursesLoading } = useQuery<Course[]>({
+  const { data: courses, isLoading: isCoursesLoading, isError: coursesFailed, refetch: refetchCourses } = useQuery<Course[]>({
     queryKey: ["public-courses", school?.id],
     queryFn: async () => {
       const res = await publicFetch(`/api/courses/public?school_id=${encodeURIComponent(school!.id)}`);
-      if (!res.ok) return [];
-      const rows = await res.json();
+      const rows = await okJson(res);
       return Array.isArray(rows) ? (rows as Course[]) : [];
     },
     enabled: !!school?.id,
@@ -473,7 +475,7 @@ export default function SchoolApply() {
         fieldType: ApplicationFormField["type"];
         isRequired?: boolean;
         options?: string[] | null;
-      }> = await res.json();
+      }> = await okJson(res);
       if (!Array.isArray(rows)) return null;
       return {
         fields: rows.map((f) => ({
@@ -991,7 +993,9 @@ export default function SchoolApply() {
             </div>
             )}
 
-            {isProgramsLoading || programsFailed || (hasPrograms && shownCourses.length === 0) ? null : isCoursesLoading ? (
+            {isProgramsLoading || programsFailed || (hasPrograms && shownCourses.length === 0) ? null : coursesFailed ? (
+              <LoadFailed onRetry={() => void refetchCourses()} />
+            ) : isCoursesLoading ? (
               <div className="space-y-3">
                 {[1, 2, 3].map((i) => (
                   <Skeleton key={i} className="h-20 w-full rounded-xl" />
@@ -1015,10 +1019,13 @@ export default function SchoolApply() {
                     <Card
                       key={course.id}
                       className={cn(
-                        "cursor-pointer transition-all border-2",
+                        "cursor-pointer transition-all border-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                         isSelected ? "border-primary bg-primary/5" : "border-border hover:border-primary/50",
                       )}
                       onClick={() => toggleCourse(course.id)}
+                      {...pressable(() => toggleCourse(course.id), "checkbox")}
+                      aria-checked={isSelected}
+                      aria-label={course.title}
                     >
                       <CardContent className="flex items-center gap-4 p-4">
                         <div

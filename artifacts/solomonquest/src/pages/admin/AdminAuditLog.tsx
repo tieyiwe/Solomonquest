@@ -1,3 +1,5 @@
+import { LoadFailed } from "@/components/common/States";
+import { okJson } from "@/lib/okJson";
 import { useEffect, useState } from "react";
 import { AdminLayout } from "@/components/layout/AdminLayout";
 import { supabase } from "@/lib/supabase";
@@ -93,24 +95,29 @@ export default function AdminAuditLog() {
       .catch(() => {});
   }, []);
 
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+
   useEffect(() => {
     setIsLoading(true);
+    setFailed(false);
     const params = new URLSearchParams({
       limit: String(PAGE_SIZE),
       offset: String(page * PAGE_SIZE),
     });
     if (actionFilter !== "all") params.set("action", actionFilter);
-    if (fromDate) params.set("from", new Date(fromDate).toISOString());
+    if (fromDate) params.set("from", new Date(fromDate + "T00:00:00").toISOString());
     if (toDate) params.set("to", new Date(toDate + "T23:59:59").toISOString());
 
     apiFetch(`/api/activity-log?${params.toString()}`)
-      .then((res) => (res.ok ? res.json() : { entries: [], total: 0 }))
+      .then(okJson)
       .then((data) => {
         setEntries(data.entries ?? []);
         setTotal(data.total ?? 0);
       })
+      .catch(() => setFailed(true))
       .finally(() => setIsLoading(false));
-  }, [page, actionFilter, fromDate, toDate]);
+  }, [page, actionFilter, fromDate, toDate, attempt]);
 
   // Actor name search is applied client-side against the current page —
   // the backend doesn't index performer names, only ids.
@@ -213,6 +220,8 @@ export default function AdminAuditLog() {
                   <Skeleton key={i} className="h-10 w-full" />
                 ))}
               </div>
+            ) : failed ? (
+              <LoadFailed onRetry={() => setAttempt((n) => n + 1)} className="m-4" />
             ) : visibleEntries.length === 0 ? (
               <EmptyState compact icon={History} title={t("admin.audit.emptyTitle")} description={t("admin.audit.emptyDesc")} className="m-4" />
             ) : (

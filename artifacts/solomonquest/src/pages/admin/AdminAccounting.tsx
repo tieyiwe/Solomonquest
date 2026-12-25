@@ -42,7 +42,7 @@ import {
   Pencil,
   Receipt,
 } from "lucide-react";
-import { EmptyState } from "@/components/common/States";
+import { EmptyState, LoadFailed } from "@/components/common/States";
 import { HelpLink } from "@/help/components/HelpLink";
 import { StudentBalancesTab } from "@/components/accounting/StudentBalancesTab";
 import { PaymentInstructionsCard } from "@/components/accounting/PaymentInstructionsCard";
@@ -188,11 +188,20 @@ export default function AdminAccounting() {
   const [expenseForm, setExpenseForm] = useState({ category: "other", description: "", amount: "", currency: "usd", date: todayLocal() });
   const [savingExpense, setSavingExpense] = useState(false);
 
+  // A failed read is said: "no expenses in this range", or the figures of the
+  // dates chosen before, would be taken for the truth.
+  const [summaryFailed, setSummaryFailed] = useState(false);
+  const [expensesFailed, setExpensesFailed] = useState(false);
+
   const fetchSummary = useCallback(async () => {
     setSummaryLoading(true);
+    setSummaryFailed(false);
     try {
       const res = await apiFetch(`/api/accounting/summary?from=${range.from}&to=${range.to}`);
       if (res.ok) setSummary(await res.json());
+      else setSummaryFailed(true);
+    } catch {
+      setSummaryFailed(true);
     } finally {
       setSummaryLoading(false);
     }
@@ -200,10 +209,14 @@ export default function AdminAccounting() {
 
   const fetchExpenses = useCallback(async () => {
     setExpensesLoading(true);
+    setExpensesFailed(false);
     try {
       const cat = categoryFilter !== "all" ? `&category=${encodeURIComponent(categoryFilter)}` : "";
       const res = await apiFetch(`/api/accounting/expenses?from=${range.from}&to=${range.to}${cat}`);
       if (res.ok) setExpenses(await res.json());
+      else setExpensesFailed(true);
+    } catch {
+      setExpensesFailed(true);
     } finally {
       setExpensesLoading(false);
     }
@@ -272,7 +285,7 @@ export default function AdminAccounting() {
 
   return (
     <AdminLayout>
-      <div className="space-y-8">
+      <div className="space-y-8 sq-wrap-buttons">
         <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
           <div className="min-w-0">
             <h1>{t("accounting.page.title")}</h1>
@@ -349,6 +362,8 @@ export default function AdminAccounting() {
                 <Skeleton className="h-28" />
                 <Skeleton className="h-28" />
               </div>
+            ) : summaryFailed ? (
+              <LoadFailed onRetry={() => void fetchSummary()} />
             ) : summary ? (
               (summary.currencies?.length ? summary.currencies : [summary]).map((pl, i, all) => {
                 const cur = (pl.currency || "usd").toLowerCase();
@@ -422,14 +437,14 @@ export default function AdminAccounting() {
                         {pl.monthly.map((m) => {
                           const max = Math.max(...pl.monthly.map((x) => Math.max(x.revenueCents, x.expensesCents)), 1);
                           return (
-                            <div key={m.month} className="grid grid-cols-[80px_1fr_1fr] items-center gap-3 text-xs">
-                              <span className="text-muted-foreground">{m.month}</span>
-                              <div className="flex items-center gap-2">
-                                <div className="h-2 rounded-full bg-success" style={{ width: `${(m.revenueCents / max) * 100}%`, minWidth: m.revenueCents ? "4px" : 0 }} />
+                            <div key={m.month} className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] sm:grid-cols-[80px_1fr_1fr] items-center gap-x-3 gap-y-1 text-xs">
+                              <span className="col-span-2 text-muted-foreground sm:col-span-1">{m.month}</span>
+                              <div className="flex min-w-0 flex-wrap items-center gap-2">
+                                <div className="h-2 max-w-full rounded-full bg-success" style={{ width: `${(m.revenueCents / max) * 100}%`, minWidth: m.revenueCents ? "4px" : 0 }} />
                                 <span className="text-success tabular-nums">{money(m.revenueCents, cur)}</span>
                               </div>
-                              <div className="flex items-center gap-2">
-                                <div className="h-2 rounded-full bg-destructive" style={{ width: `${(m.expensesCents / max) * 100}%`, minWidth: m.expensesCents ? "4px" : 0 }} />
+                              <div className="flex min-w-0 flex-wrap items-center gap-2">
+                                <div className="h-2 max-w-full rounded-full bg-destructive" style={{ width: `${(m.expensesCents / max) * 100}%`, minWidth: m.expensesCents ? "4px" : 0 }} />
                                 <span className="text-destructive tabular-nums">{money(m.expensesCents, cur)}</span>
                               </div>
                             </div>
@@ -475,6 +490,8 @@ export default function AdminAccounting() {
               <CardContent className="pt-6">
                 {expensesLoading ? (
                   <Skeleton className="h-40" />
+                ) : expensesFailed ? (
+                  <LoadFailed onRetry={() => void fetchExpenses()} />
                 ) : expenses.length === 0 ? (
                   <EmptyState compact icon={Receipt} title={t("accounting.page.emptyTitle")} description={t("accounting.page.emptyDesc")} />
                 ) : (

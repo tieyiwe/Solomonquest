@@ -87,7 +87,7 @@ export function ProfileMenu() {
           </DropdownMenuItem>
         </Link>
 
-        {(user?.role === "admin" || user?.role === "super_admin") && (
+        {(user?.role === "admin" || (user?.role === "super_admin" && !!user.schoolId)) && (
           <Link href="/dashboard/admin/settings">
             <DropdownMenuItem className="cursor-pointer gap-2">
               <Settings className="h-4 w-4 text-muted-foreground" />
@@ -96,7 +96,7 @@ export function ProfileMenu() {
           </Link>
         )}
 
-        {user?.role === "super_admin" && (
+        {(user?.role === "super_admin" || user?.role === "platform_supervisor") && (
           <Link href="/super_admin">
             <DropdownMenuItem className="cursor-pointer gap-2">
               <Shield className="h-4 w-4 text-muted-foreground" />

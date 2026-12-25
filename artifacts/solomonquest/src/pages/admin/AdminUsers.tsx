@@ -1515,7 +1515,7 @@ function InvitationsTab({
   return (
     <div>
       {!roleFilter && (
-        <div className="flex items-center justify-between px-4 py-3 border-b">
+        <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 border-b">
           <p className="text-sm text-muted-foreground">
             {showArchived ? t("admin.users.archivedInvitations") : t("admin.users.sentInvitations")}
           </p>
@@ -1681,7 +1681,7 @@ export default function AdminUsers() {
   return (
     <AdminLayout>
       <BackLink href="/dashboard/admin" label={t("admin.users.backToDashboard")} />
-      <div className="space-y-6">
+      <div className="space-y-6 sq-wrap-buttons">
         {/* Header */}
         <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
           <div className="min-w-0">

@@ -126,7 +126,7 @@ export default function StudentProfilePage() {
     {/* The school (and the account), as at the top of every page. */}
     <SchoolTopBar title={t("nav.profile")} />
     <div className="p-6">
-      <div className="max-w-2xl mx-auto space-y-6">
+      <div className="max-w-2xl mx-auto space-y-6 sq-wrap-buttons">
 
         {/* Profile Card */}
         <Card>
@@ -160,8 +160,8 @@ export default function StudentProfilePage() {
 
             {/* Unique ID */}
             {uniqueId && (
-              <div className="mt-6 flex items-center gap-3 bg-muted rounded-lg p-4">
-                <div className="flex-1">
+              <div className="mt-6 flex flex-wrap items-center gap-3 bg-muted rounded-lg p-4">
+                <div className="min-w-0 flex-1 break-words">
                   <p className="text-xs text-muted-foreground mb-1">{t("profile.student.uniqueId")}</p>
                   <p className="text-lg font-mono font-bold tracking-wider">{uniqueId}</p>
                 </div>

@@ -186,7 +186,7 @@ function HelpHome({ viewer, isOwner, audience, firstName, onAudience }: {
                 aria-pressed={audience === a}
                 onClick={() => onAudience(a)}
                 className={cn(
-                  "rounded-full border px-3 py-1.5 min-h-10 sm:min-h-0 text-sm font-medium transition-colors",
+                  "max-w-full break-words rounded-full border px-3 py-1.5 min-h-10 sm:min-h-0 text-sm font-medium transition-colors",
                   audience === a ? "border-primary bg-primary text-primary-foreground" : "border-border bg-background text-foreground/80 hover:border-gold/60",
                 )}
               >
@@ -205,7 +205,7 @@ function HelpHome({ viewer, isOwner, audience, firstName, onAudience }: {
             {t("help.home.results", { count: results.length, q })}
           </p>
           {results.length ? (
-            <div className="grid gap-3 sm:grid-cols-2" data-testid="search-results">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2" data-testid="search-results">
               {results.map((g) => <GuideCard key={g.slug} g={g} showRoles={audience === "all"} />)}
             </div>
           ) : (
@@ -236,7 +236,7 @@ function HelpHome({ viewer, isOwner, audience, firstName, onAudience }: {
           {popular.length > 0 && (
             <section className="mt-8" data-testid="popular">
               <h2 className="font-serif text-2xl font-semibold">{t("help.home.popular")}</h2>
-              <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 {popular.map((g) => <GuideCard key={g.slug} g={g} featured />)}
               </div>
             </section>
@@ -263,7 +263,7 @@ function HelpHome({ viewer, isOwner, audience, firstName, onAudience }: {
                         <p className="text-xs text-muted-foreground">{c.blurb}</p>
                       </div>
                     </div>
-                    <div className="grid gap-3 sm:grid-cols-2">
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                       {items.map((g) => <GuideCard key={g.slug} g={g} showRoles={audience === "all"} />)}
                     </div>
                   </div>
@@ -448,7 +448,7 @@ function GuideView({ slug, viewer, isOwner, from, audience }: { slug: string; vi
       {related.length > 0 && (
         <section className="mt-10">
           <h2 className="font-serif text-2xl font-semibold">{t("help.guide.related")}</h2>
-          <div className="mt-3 grid gap-3 sm:grid-cols-2">
+          <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
             {related.map((r) => <GuideCard key={r.slug} g={r} />)}
           </div>
         </section>

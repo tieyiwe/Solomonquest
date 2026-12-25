@@ -1,3 +1,4 @@
+import { LoadFailed } from "@/components/common/States";
 import { useEffect, useState, useCallback } from "react";
 import { RoleLayout } from "@/components/layout/RoleLayout";
 import { useLocation } from "wouter";
@@ -43,15 +44,17 @@ function NotificationsList() {
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
+  const [failed, setFailed] = useState(false);
   const fetchAll = useCallback(async () => {
     setIsLoading(true);
+    setFailed(false);
     try {
       // Signed-in calls: these went out without the bearer token, so the
       // page always answered 401 ("couldn't load") and nothing was marked read.
       const data = await apiJson<NotificationItem[]>("/api/notifications?limit=50");
       setNotifications(data ?? []);
     } catch {
-      toast.error(t("notifications.loadFailed"));
+      setFailed(true);
     } finally {
       setIsLoading(false);
     }
@@ -113,6 +116,8 @@ function NotificationsList() {
                 </div>
               ))}
             </div>
+          ) : failed ? (
+            <LoadFailed onRetry={fetchAll} />
           ) : notifications.length === 0 ? (
             <div className="text-center py-20 text-muted-foreground">
               <Bell className="h-10 w-10 mx-auto mb-3 opacity-30" />

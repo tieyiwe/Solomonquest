@@ -357,7 +357,14 @@
   "A page that shows nothing where it couldn't read": null,
   "Payment events that arrive late or in the wrong order": null,
   "An \"in progress\" status without a way out": null,
-  "A payment kind forgotten by a new rule": null
+  "A payment kind forgotten by a new rule": null,
+  "A form filled from a kept copy": null,
+  "A failed lookup shown as a default in a form with Save": null,
+  "A dialog that loses the keyboard": null,
+  "A card, cell or drop area that only a mouse can use": null,
+  "The browser's own words shown to people": null,
+  "A list that reads a field the API doesn't send": null,
+  "A shared page that assumes who is looking": null
  },
  "runs": [],
  "lastFull": {

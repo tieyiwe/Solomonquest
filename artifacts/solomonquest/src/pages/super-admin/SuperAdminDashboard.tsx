@@ -1464,7 +1464,7 @@ export default function SuperAdminDashboard() {
                   </div>
 
                   {/* Quick actions */}
-                  <div className="flex flex-wrap gap-3">
+                  <div className="sq-wrap-buttons flex flex-wrap gap-3">
                     {canSee("deletion-requests") && (
                     <Button
                       onClick={() => setActiveSection("deletion-requests")}
@@ -1578,11 +1578,13 @@ export default function SuperAdminDashboard() {
               <div className="flex flex-wrap gap-3 mb-4">
                 <Input
                   placeholder={t("superAdmin.searchSchoolsOrOwner")}
+                  aria-label={t("superAdmin.searchSchoolsOrOwner")}
                   value={schoolSearch}
                   onChange={(e) => setSchoolSearch(e.target.value)}
                   className="w-full sm:w-64 bg-card border-border text-foreground placeholder:text-muted-foreground"
                 />
                 <select
+                  aria-label={t("superAdmin.status")}
                   value={schoolStatusFilter}
                   onChange={(e) => setSchoolStatusFilter(e.target.value)}
                   className="bg-card border border-input text-foreground rounded-md px-3 py-2 text-sm"
@@ -1715,7 +1717,7 @@ export default function SuperAdminDashboard() {
                             <p className="text-foreground font-medium">{t("superAdmin.totalCount", { count: school.totalUsers ?? 0 })}</p>
                             <p className="text-muted-foreground text-xs">
                               {Object.entries(school.roleCounts ?? {})
-                                .map(([role, count]) => `${count} ${codeLabel(role)}`)
+                                .map(([role, count]) => `${codeLabel(role)}: ${count}`)
                                 .join(", ") || t("superAdmin.noUsersYet")}
                             </p>
                           </td>
@@ -1786,7 +1788,7 @@ export default function SuperAdminDashboard() {
                                     )}
                                     {Object.entries(school.roleCounts ?? {}).map(([role, count]) => (
                                       <span key={role} className="text-xs px-2 py-0.5 rounded-full bg-muted text-foreground">
-                                        {count} {codeLabel(role)}
+                                        {codeLabel(role)}: {count}
                                       </span>
                                     ))}
                                   </div>
@@ -1946,11 +1948,13 @@ export default function SuperAdminDashboard() {
               <div className="flex flex-wrap gap-3 mb-4">
                 <Input
                   placeholder={t("superAdmin.searchUsers")}
+                  aria-label={t("superAdmin.searchUsers")}
                   value={userSearch}
                   onChange={(e) => setUserSearch(e.target.value)}
                   className="w-full sm:w-64 bg-card border-border text-foreground placeholder:text-muted-foreground"
                 />
                 <select
+                  aria-label={t("superAdmin.role")}
                   value={userRoleFilter}
                   onChange={(e) => setUserRoleFilter(e.target.value)}
                   className="bg-card border border-input text-foreground rounded-md px-3 py-2 text-sm"
@@ -1965,6 +1969,7 @@ export default function SuperAdminDashboard() {
                   <option value="parent">{t("superAdmin.parent")}</option>
                 </select>
                 <select
+                  aria-label={t("superAdmin.school")}
                   value={userSchoolFilter}
                   onChange={(e) => setUserSchoolFilter(e.target.value)}
                   className="bg-card border border-input text-foreground rounded-md px-3 py-2 text-sm"
@@ -2235,6 +2240,7 @@ export default function SuperAdminDashboard() {
                   {t("superAdmin.usageNote")}
                 </p>
                 <select
+                  aria-label={t("superAdmin.usageCosts")}
                   value={usageDays}
                   onChange={(e) => { setUsageDays(e.target.value); fetchUsage(e.target.value); }}
                   className="ml-auto bg-card border border-input text-foreground rounded-md px-3 py-2 text-sm"
@@ -2396,6 +2402,7 @@ export default function SuperAdminDashboard() {
                   className="bg-card border-border text-foreground w-44"
                 />
                 <select
+                  aria-label={t("superAdmin.action")}
                   value={auditActionFilter}
                   onChange={(e) => setAuditActionFilter(e.target.value)}
                   className="bg-card border border-input text-foreground rounded-md px-3 py-2 text-sm"

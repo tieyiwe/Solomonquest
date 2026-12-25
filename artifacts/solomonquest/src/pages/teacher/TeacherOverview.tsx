@@ -1,3 +1,4 @@
+import { LoadFailed } from "@/components/common/States";
 import { useState, useEffect, useRef } from "react";
 import { useMyFeatures, withFeatures } from "@/lib/roleFeatures";
 import { TeacherBottomNav } from "@/components/layout/TeacherLayout";
@@ -244,15 +245,22 @@ export default function TeacherOverview() {
   const [submissionsLoading, setSubmissionsLoading] = useState(true);
 
   const [startingSession, setStartingSession] = useState<string | null>(null);
+  // Reads that failed: the page said "No courses assigned" and 0 students.
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
   // Role Permissions: grading list (GET /submissions) is part of "Grades".
   const features = useMyFeatures();
   const gradesOnRef = useRef(features.grades);
   gradesOnRef.current = features.grades;
   useEffect(() => {
+    setFailed(false);
+    setStatsLoading(true);
+    setCoursesLoading(true);
+    setSubmissionsLoading(true);
     apiFetch<TeacherStats>("/api/dashboard/teacher/stats")
       .then(setStats)
-      .catch(() => {})
+      .catch(() => setFailed(true))
       .finally(() => setStatsLoading(false));
 
     // There is no /api/submissions/pending route; GET /api/submissions is
@@ -270,19 +278,19 @@ export default function TeacherOverview() {
               `/api/submissions?course_ids=${encodeURIComponent(list.map((c) => c.id).join(","))}&ungraded=1&limit=5`
             )
               .then((d) => d.submissions ?? [])
-              .catch(() => [])
+              .catch(() => { setFailed(true); return []; })
           : [];
         const pending = recent
           .filter((s) => s.grade == null)
           .sort((a, b) => String(b.submitted_at ?? "").localeCompare(String(a.submitted_at ?? "")));
         setSubmissions(pending.slice(0, 5));
       })
-      .catch(() => {})
+      .catch(() => setFailed(true))
       .finally(() => {
         setCoursesLoading(false);
         setSubmissionsLoading(false);
       });
-  }, []);
+  }, [attempt]);
 
   const firstName = (user as any)?.firstName || (user as any)?.first_name || t("common.roles.teacher");
 
@@ -337,10 +345,11 @@ export default function TeacherOverview() {
 
         {/* Page Body */}
         <main className="flex-1 overflow-y-auto">
-          <div className="max-w-7xl mx-auto p-4 md:p-6 lg:p-8 space-y-8 has-bottom-nav md:pb-8 sq-dock-pad">
+          <div className="max-w-7xl mx-auto p-4 md:p-6 lg:p-8 space-y-8 sq-wrap-buttons has-bottom-nav md:pb-8 sq-dock-pad">
 
             {/* Welcome */}
             <div>
+              <h1 className="sr-only md:hidden">{t("teacher.overview.title")}</h1>
               <h2 className="text-2xl font-bold tracking-tight text-foreground">
                 {t("teacher.overview.welcome", { name: firstName })}
               </h2>
@@ -389,6 +398,8 @@ export default function TeacherOverview() {
               />}
             </div>
 
+            {failed && <LoadFailed onRetry={() => setAttempt((n) => n + 1)} />}
+
             {/* Two-column layout */}
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
 
@@ -406,11 +417,11 @@ export default function TeacherOverview() {
                 </div>
 
                 {coursesLoading ? (
-                  <div className="grid gap-4 sm:grid-cols-2">
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     {[1, 2, 3, 4].map((i) => <Skeleton key={i} className="h-40 w-full rounded-xl" />)}
                   </div>
                 ) : courses.length > 0 ? (
-                  <div className="grid gap-4 sm:grid-cols-2">
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     {courses.map((course) => {
                       const isLive = course.is_live;
                       const studentCount = course.studentCount ?? course.student_count ?? 0;
@@ -492,7 +503,7 @@ export default function TeacherOverview() {
                       );
                     })}
                   </div>
-                ) : (
+                ) : failed ? null : (
                   <Card className="bg-muted/30 border-dashed">
                     <CardContent className="flex flex-col items-center justify-center p-12 text-center">
                       <BookOpen className="h-10 w-10 text-muted-foreground mb-3 opacity-40" />
@@ -507,7 +518,7 @@ export default function TeacherOverview() {
 
               {/* Right: Recent submissions (part of "Grades") */}
               {features.grades && <div className="space-y-4">
-                <div className="flex items-center justify-between">
+                <div className="flex flex-wrap items-center justify-between gap-x-2">
                   <h3 className="text-lg font-semibold text-foreground">{t("teacher.analytics.recentSubmissions")}</h3>
                   <Link href="/dashboard/teacher/gradebook">
                     <Button variant="ghost" size="sm" className="text-xs text-muted-foreground gap-1">

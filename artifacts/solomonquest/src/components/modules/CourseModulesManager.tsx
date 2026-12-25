@@ -44,7 +44,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { EmptyState, LoadingRows } from "@/components/common/States";
+import { EmptyState, LoadFailed, LoadingRows } from "@/components/common/States";
 import { supabase } from "@/lib/supabase";
 import { cn } from "@/lib/utils";
 import { SafeMarkdown, safeImageSrc } from "./SafeMarkdown";
@@ -563,24 +563,31 @@ function LessonDialog({
   onClose: () => void;
   onSaved: () => void;
 }) {
-  const { data: existing, isLoading } = useQuery<Lesson>({
+  const { data: existing, isError, refetch } = useQuery<Lesson>({
     queryKey: ["course-lesson-edit", lessonId],
     queryFn: () => modulesApi<Lesson>(`/lessons/${lessonId}`),
     enabled: !!lessonId,
+    // Never a kept copy: the form starts from it, so the text from before the
+    // last save would come back, and the next save would write it over the new one.
+    gcTime: 0,
   });
-  if (lessonId && (isLoading || !existing)) {
-    return (
-      <Dialog open onOpenChange={(o) => !o && onClose()}>
-        <DialogContent className="max-w-2xl">
-          <DialogHeader>
-            <DialogTitle>{t("course.modules.loadingLesson")}</DialogTitle>
-          </DialogHeader>
-          <LoadingRows rows={3} />
-        </DialogContent>
-      </Dialog>
-    );
-  }
-  return <LessonForm courseId={courseId} moduleId={moduleId} lesson={existing ?? null} onClose={onClose} onSaved={onSaved} />;
+  // One dialog from loading to form: a second one would not know which button to give the focus back to.
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+        {lessonId && !existing ? (
+          <>
+            <DialogHeader>
+              <DialogTitle>{isError ? t("course.modules.editLesson") : t("course.modules.loadingLesson")}</DialogTitle>
+            </DialogHeader>
+            {isError ? <LoadFailed onRetry={() => void refetch()} /> : <LoadingRows rows={3} />}
+          </>
+        ) : (
+          <LessonForm courseId={courseId} moduleId={moduleId} lesson={existing ?? null} onClose={onClose} onSaved={onSaved} />
+        )}
+      </DialogContent>
+    </Dialog>
+  );
 }
 
 function LessonForm({
@@ -745,8 +752,7 @@ function LessonForm({
   };
 
   return (
-    <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+    <>
         <DialogHeader>
           <DialogTitle className="font-serif text-xl">{lesson ? t("course.modules.editLesson") : t("course.modules.newLesson")}</DialogTitle>
           <DialogDescription>{t("course.modules.markdownHint")}</DialogDescription>
@@ -845,8 +851,7 @@ function LessonForm({
             {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />} {t("course.modules.saveLesson")}
           </Button>
         </DialogFooter>
-      </DialogContent>
-    </Dialog>
+    </>
   );
 }
 

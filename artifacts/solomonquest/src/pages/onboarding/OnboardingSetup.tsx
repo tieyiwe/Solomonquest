@@ -397,7 +397,7 @@ export default function OnboardingSetup() {
   return (
     <PublicLayout>
       <PaperBackdrop>
-        <Container className="grid gap-12 py-14 sm:py-20 lg:grid-cols-12 lg:gap-16">
+        <Container className="grid grid-cols-1 gap-12 py-14 sm:py-20 lg:grid-cols-12 lg:gap-16">
           <div className="lg:col-span-5 lg:pt-4">
             {user?.schoolId && (
               <Link href="/dashboard/admin" className={`${inlineLink} mb-6 inline-flex items-center gap-1.5 text-sm`}>
@@ -506,7 +506,7 @@ export default function OnboardingSetup() {
               ) : (
               <Form {...form}>
                 <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-5" noValidate>
-                  <div className="grid gap-5 sm:grid-cols-2">
+                  <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
                     <FormField
                       control={form.control}
                       name="name"
@@ -596,7 +596,7 @@ export default function OnboardingSetup() {
                       </FormItem>
                     )}
                   />
-                  <div className="grid gap-5 sm:grid-cols-2">
+                  <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
                     <FormField
                       control={form.control}
                       name="country"

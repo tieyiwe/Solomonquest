@@ -560,3 +560,10 @@ Each entry is a kind of bug that was missed before. Check every one on every swe
 - **Payment events that arrive late or in the wrong order:** an old "succeeded" was booked after the refund had failed. Send each event twice, swapped and a day late; ask Stripe for the current state before writing money down.
 - **An "in progress" status without a way out:** a server stopped between "refunding" and the answer left it there forever. Stop the server right after each such status is written, and see who finishes it.
 - **A payment kind forgotten by a new rule:** disputes covered bills and fees but not payments held for an enrolment. For each money rule, go through every place a payment can be kept.
+- **A form filled from a kept copy:** a lesson edited, saved and opened again showed the text from before the save, and the next Save undid the first. For every edit form: edit, save, reopen at once, and save again without typing.
+- **A failed lookup shown as a default in a form with Save:** a profile that didn't load was an empty form, and Save wiped the name; a paid program looked free. Cut each lookup of every page in turn: the page says it didn't load, and nothing can be saved over it.
+- **A dialog that loses the keyboard:** closing it put the focus at the top of the page. Open and close every dialog with the keyboard only, and look where the focus is.
+- **A card, cell or drop area that only a mouse can use:** go through each page with Tab, Enter and Space alone.
+- **The browser's own words shown to people:** "Failed to fetch" with no connection. Switch the network off on every kind of page and read the message, in each language.
+- **A list that reads a field the API doesn't send:** course names were blank because the page read `name` and the API sends `title`. Look at every select and list with real rows in it, not just at whether it opens.
+- **A shared page that assumes who is looking:** supervisors got the student menu on profile, notifications and settings. Open every shared page as every role and follow its menu and its way back.

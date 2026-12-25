@@ -405,7 +405,7 @@ function LessonReader({
           {lesson.attachments.length > 0 && (
             <div className="space-y-2">
               <h3 className="flex items-center gap-1.5 text-sm font-semibold"><Paperclip className="h-4 w-4" /> {t("course.modules.attachments")}</h3>
-              <ul className="grid gap-2 sm:grid-cols-2">
+              <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                 {lesson.attachments.map((a) => (
                   <li key={a.url}>
                     <a

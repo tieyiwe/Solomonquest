@@ -396,7 +396,7 @@
   "ownsSchoolTypeDelete": "Digite DELETE para confirmar",
   "ownsSchoolDeleteBoth": "Excluir conta e escolas",
   "actionsFor": "Ações para {{name}}",
-  "identityCounts": "{{users}} usuários · {{courses}} cursos",
+  "identityCounts": "Usuários: {{users}} · Cursos: {{courses}}",
   "typeSchoolNameToConfirm": "Digite o nome da escola para confirmar",
   "team": {
     "nav": "Equipe da plataforma",
@@ -597,7 +597,7 @@
     "archivedNote": "Escolas arquivadas (excluídas) não estão incluídas. As mensalidades vêm da contabilidade de cada escola, por moeda.",
     "setupMissing": "Estas análises precisam que platform-analytics.sql seja executado no editor SQL do Supabase.",
     "people": "Pessoas",
-    "byRole": "{{students}} alunos · {{teachers}} professores · {{staff}} funcionários",
+    "byRole": "Alunos: {{students}} · Professores: {{teachers}} · Funcionários: {{staff}}",
     "byRole2": "{{admins}} administradores · {{parents}} responsáveis",
     "newMembers_one": "{{count}} novo neste período",
     "newMembers_other": "{{count}} novos neste período",

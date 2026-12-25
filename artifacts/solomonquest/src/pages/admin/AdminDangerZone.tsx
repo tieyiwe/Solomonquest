@@ -1,3 +1,5 @@
+import { LoadFailed } from "@/components/common/States";
+import { okJson } from "@/lib/okJson";
 import { useEffect, useState } from "react";
 import { OwnerOnlyNote, useOwnerPowers } from "@/components/ownerPowers/ownerPowers";
 import { Rich } from "@/components/accounting/Rich";
@@ -103,7 +105,7 @@ function CheckRow({
 type Step = "info" | "confirm" | "reason" | "success";
 
 export default function AdminDangerZone() {
-  const { data: school, isLoading: schoolLoading } = useGetMySchool();
+  const { data: school, isLoading: schoolLoading, isError: schoolFailed, refetch: refetchSchool } = useGetMySchool();
   const schoolId = school?.id as string | undefined;
   // Asking for the school to be deleted is the owner's (or an admin they allow).
   const deletionLocked = useOwnerPowers(schoolId).locked("deletion");
@@ -127,15 +129,20 @@ export default function AdminDangerZone() {
   const [reason, setReason] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
+  // "0 students, 0 courses, ready to delete" is only said when the school answered.
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+
   // fetch counts
   useEffect(() => {
     if (!schoolId) return;
+    setFailed(false);
     setCountsLoading(true);
 
     Promise.all([
-      apiFetch(`/api/users?school_id=${schoolId}&role=student`).then((r) => r.json()),
-      apiFetch(`/api/users?school_id=${schoolId}&role=teacher`).then((r) => r.json()),
-      apiFetch(`/api/courses?school_id=${schoolId}`).then((r) => r.json()),
+      apiFetch(`/api/users?school_id=${schoolId}&role=student`).then(okJson),
+      apiFetch(`/api/users?school_id=${schoolId}&role=teacher`).then(okJson),
+      apiFetch(`/api/courses?school_id=${schoolId}`).then(okJson),
     ])
       .then(([students, teachers, courses]) => {
         const studentCount = Array.isArray(students)
@@ -161,23 +168,23 @@ export default function AdminDangerZone() {
           : 0;
         setCounts({ students: studentCount, teachers: teacherCount, courses: courseCount });
       })
-      .catch(() => {})
+      .catch(() => setFailed(true))
       .finally(() => setCountsLoading(false));
-  }, [schoolId]);
+  }, [schoolId, attempt]);
 
   // fetch deletion request status
   useEffect(() => {
     if (!schoolId) return;
     setStatusLoading(true);
     apiFetch(`/api/schools/${schoolId}/deletion-status`)
-      .then((r) => r.json())
+      .then(okJson)
       .then((data) => {
         setExistingRequest(data?.request ?? null);
         if (data?.request) setStep("success");
       })
-      .catch(() => {})
+      .catch(() => setFailed(true))
       .finally(() => setStatusLoading(false));
-  }, [schoolId]);
+  }, [schoolId, attempt]);
 
   const allClear =
     !countsLoading &&
@@ -237,6 +244,15 @@ export default function AdminDangerZone() {
     }
   };
 
+  if (schoolFailed && !school) {
+    return (
+      <AdminLayout>
+        <BackLink href="/dashboard/admin" label={t("admin.danger.backToDashboard")} />
+        <LoadFailed onRetry={() => void refetchSchool()} />
+      </AdminLayout>
+    );
+  }
+
   if (schoolLoading || statusLoading) {
     return (
       <AdminLayout>
@@ -295,7 +311,8 @@ export default function AdminDangerZone() {
         <TransferOwnershipCard schoolId={schoolId} />
 
         {/* Main deletion card */}
-        {step !== "success" && (
+        {step !== "success" && failed && <LoadFailed onRetry={() => setAttempt((n) => n + 1)} />}
+        {step !== "success" && !failed && (
           <Card className="border border-destructive/30 shadow-sm">
             <CardHeader className="pb-3">
               <div className="flex items-center gap-2">

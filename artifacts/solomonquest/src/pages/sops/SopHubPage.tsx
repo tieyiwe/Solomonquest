@@ -107,7 +107,7 @@ function AudienceBadge({ audience, className }: { audience: Audience; className?
     <span
       data-testid="sop-audience"
       data-audience={audience}
-      className={cn("inline-flex shrink-0 items-center rounded-full border px-2.5 py-0.5 text-[0.7rem] font-semibold tracking-wide", tone[audience], className)}
+      className={cn("inline-flex max-w-full items-center rounded-full border px-2.5 py-0.5 text-[0.7rem] font-semibold tracking-wide", tone[audience], className)}
     >
       {t(`sops.audience.${audience}`)}
     </span>
@@ -296,7 +296,7 @@ function Hub() {
       {isError ? (
         <ErrorBox onRetry={() => void refetch()} />
       ) : isLoading ? (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="h-44 rounded-2xl" />)}
         </div>
       ) : (
@@ -319,7 +319,7 @@ function Hub() {
                     {t(`sops.categories.${c}`)}
                     <span className="font-normal normal-case tracking-normal text-muted-foreground/80">· {items.length}</span>
                   </h2>
-                  <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                  <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
                     {items.map((s) => <li key={s.id} className="min-w-0"><SopCard sop={s} userId={user?.id} /></li>)}
                   </ul>
                 </section>
@@ -457,7 +457,7 @@ function SopView({ id }: { id: string }) {
         </div>
       </header>
 
-      <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_18rem] lg:items-start [&>*]:min-w-0">
+      <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_18rem] lg:items-start [&>*]:min-w-0">
         <div className="space-y-8">
           {/* Before you start */}
           <section aria-labelledby="sop-before" className="sq-card p-5 sm:p-6">

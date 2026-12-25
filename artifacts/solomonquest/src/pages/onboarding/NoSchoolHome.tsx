@@ -76,7 +76,7 @@ export function NoSchoolHome() {
               </PaperCard>
             )}
 
-            <div className="mt-8 grid gap-4 sm:grid-cols-2">
+            <div className="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-2">
               <Link href="/onboarding/join" className={tile} data-testid="no-school-join">
                 <Search className="mt-1 h-5 w-5 shrink-0 text-gold-ink" aria-hidden="true" />
                 <span className="min-w-0 flex-1">

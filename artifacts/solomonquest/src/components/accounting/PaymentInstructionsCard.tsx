@@ -8,6 +8,7 @@ import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "sonner";
 import { Loader2 } from "lucide-react";
+import { LoadFailed } from "@/components/common/States";
 import { apiJson } from "./shared";
 import { t } from "@/i18n";
 
@@ -20,19 +21,24 @@ export function PaymentInstructionsCard() {
   const [online, setOnline] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  // An empty box would invite writing over instructions that are there.
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   // Where families send money waits for a confirmed email (api-server lib/emailGate.ts).
   const [needsEmail, setNeedsEmail] = useState(false);
 
   useEffect(() => {
+    setFailed(false);
+    setLoading(true);
     apiJson<{ paymentInstructions: string; onlinePayments: boolean }>("/api/accounting/payment-instructions")
       .then((d) => {
         setValue(d.paymentInstructions ?? "");
         setSaved(d.paymentInstructions ?? "");
         setOnline(d.onlinePayments);
       })
-      .catch((e) => toast.error(e.message))
+      .catch(() => setFailed(true))
       .finally(() => setLoading(false));
-  }, []);
+  }, [attempt]);
 
   const save = async () => {
     setSaving(true);
@@ -64,6 +70,8 @@ export function PaymentInstructionsCard() {
       <CardContent className="space-y-3 [&_fieldset]:space-y-3">
         {loading ? (
           <Skeleton className="h-32" />
+        ) : failed ? (
+          <LoadFailed onRetry={() => setAttempt((n) => n + 1)} />
         ) : (
           <OwnerPowerGate power="payouts">
             <Label htmlFor="payment-instructions" className="sr-only">{t("accounting.instructions.title")}</Label>

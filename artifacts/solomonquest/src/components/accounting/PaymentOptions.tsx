@@ -62,11 +62,13 @@ function cardLabel(state: ReturnType<typeof cardState>): string {
 export function PaymentOptionsSummary({ schoolId }: { schoolId: string }) {
   const zelle = useQuery<{ enabled: boolean; setUp: boolean } | null>({
     queryKey: ["zelle-settings-summary", schoolId],
+    refetchOnMount: "always",
     queryFn: () => apiJson<{ enabled: boolean; setUp: boolean }>("/api/accounting/zelle/settings").catch(() => null),
     retry: false,
   });
   const instructions = useQuery<{ paymentInstructions: string } | null>({
     queryKey: ["payment-instructions-summary", schoolId],
+    refetchOnMount: "always",
     queryFn: () => apiJson<{ paymentInstructions: string }>("/api/accounting/payment-instructions").catch(() => null),
     retry: false,
   });
@@ -74,6 +76,9 @@ export function PaymentOptionsSummary({ schoolId }: { schoolId: string }) {
   const zelleOn = !!(zelle.data?.enabled && zelle.data?.setUp);
   const hasInstructions = !!instructions.data?.paymentInstructions?.trim();
   const card = cardState(stripe.data);
+  // Not answered (yet, or at all) is not "off": shown as —.
+  const known = !!zelle.data && !!instructions.data && !!stripe.data;
+  const unknown = "bg-muted text-muted-foreground";
   return (
     <Card data-testid="payment-options-summary">
       <CardContent className="p-4 space-y-3">
@@ -88,12 +93,12 @@ export function PaymentOptionsSummary({ schoolId }: { schoolId: string }) {
             </Link>
           </Button>
         </div>
-        <ul className="grid gap-2 sm:grid-cols-3 text-sm">
-          <Option icon={Smartphone} label={t("accounting.payOptions.zelle")} value={zelleOn ? t("accounting.payOptions.on") : t("accounting.payOptions.off")} tone={zelleOn ? "bg-success/10 text-success" : "bg-muted text-muted-foreground"} />
-          <Option icon={Landmark} label={t("accounting.payOptions.instructions")} value={hasInstructions ? t("accounting.payOptions.set") : t("accounting.payOptions.notSet")} tone={hasInstructions ? "bg-success/10 text-success" : "bg-muted text-muted-foreground"} />
-          <Option icon={CreditCard} label={t("accounting.payOptions.cardOptional")} value={cardLabel(card)} tone={CARD_STYLE[card]} />
+        <ul className="grid grid-cols-1 gap-2 sm:grid-cols-3 text-sm">
+          <Option icon={Smartphone} label={t("accounting.payOptions.zelle")} value={!zelle.data ? "—" : zelleOn ? t("accounting.payOptions.on") : t("accounting.payOptions.off")} tone={zelleOn ? "bg-success/10 text-success" : "bg-muted text-muted-foreground"} />
+          <Option icon={Landmark} label={t("accounting.payOptions.instructions")} value={!instructions.data ? "—" : hasInstructions ? t("accounting.payOptions.set") : t("accounting.payOptions.notSet")} tone={hasInstructions ? "bg-success/10 text-success" : "bg-muted text-muted-foreground"} />
+          <Option icon={CreditCard} label={t("accounting.payOptions.cardOptional")} value={stripe.data ? cardLabel(card) : "—"} tone={stripe.data ? CARD_STYLE[card] : unknown} />
         </ul>
-        {!zelleOn && !hasInstructions && card !== "connected" && (
+        {known && !zelleOn && !hasInstructions && card !== "connected" && (
           <p className="text-xs text-warning" data-testid="no-payment-options">{t("accounting.payOptions.noneYet")}</p>
         )}
       </CardContent>

@@ -1,3 +1,5 @@
+import { LoadFailed } from "@/components/common/States";
+import { loadFailed, okJson } from "@/lib/okJson";
 import { useState, useEffect, useRef, useCallback } from "react";
 import { RoleLayout } from "@/components/layout/RoleLayout";
 import { SafeImage } from "@/components/common/SafeImage";
@@ -368,18 +370,19 @@ function ForumTopicPageContent() {
 
   // ── Fetch topic (the single GET returns the topic's own comments too,
   // there is no separate "list comments" endpoint) ──
+  const [failed, setFailed] = useState(false);
   const fetchTopic = useCallback(async () => {
     if (!topicId) return;
     setIsLoadingTopic(true);
     setIsLoadingComments(true);
+    setFailed(false);
     try {
       const res = await apiFetch(`/api/forum/topics/${topicId}`);
-      if (!res.ok) throw new Error(t("forum.topic.notFound"));
-      const raw = await res.json();
+      const raw = await okJson(res);
       setTopic(normalizeTopic(raw));
       setComments(((raw.comments ?? []) as any[]).map(normalizeComment));
     } catch (err: any) {
-      toast.error(err?.message ?? t("forum.topic.loadError"));
+      setFailed(loadFailed(err));
     } finally {
       setIsLoadingTopic(false);
       setIsLoadingComments(false);
@@ -612,6 +615,8 @@ function ForumTopicPageContent() {
       </div>
     );
   }
+
+  if (!topic && failed) return <LoadFailed onRetry={() => void fetchTopic()} />;
 
   if (!topic) {
     return (

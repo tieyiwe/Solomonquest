@@ -45,7 +45,7 @@ export function EmojiPopover({
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>{trigger}</PopoverTrigger>
-      <PopoverContent side={side} align={align} className="w-auto p-1.5">
+      <PopoverContent side={side} align={align} aria-label={t("chat.composer.insertEmoji")} className="w-auto p-1.5">
         <EmojiGrid
           onPick={(e) => {
             onPick(e);

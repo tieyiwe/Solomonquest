@@ -309,7 +309,7 @@ export default function AdminBulkImport() {
         description={t("admin.bulk.description")}
       />
 
-      <Tabs value={kind} onValueChange={(v) => { setKind(v as Kind); reset(); }}>
+      <Tabs value={kind} onValueChange={(v) => { setKind(v as Kind); reset(); }} className="sq-wrap-buttons">
         <TabsList className="max-w-full overflow-x-auto">
           <TabsTrigger value="students">{t("admin.bulk.tabStudents")}</TabsTrigger>
           <TabsTrigger value="courses">{t("admin.bulk.tabCourses")}</TabsTrigger>
@@ -320,7 +320,7 @@ export default function AdminBulkImport() {
         <p className="mt-3 text-sm text-muted-foreground">{t("onboard.import.priorIntro")}</p>
       )}
 
-      <div className="mt-5 grid gap-5 lg:grid-cols-[minmax(0,1fr)_320px]">
+      <div className="mt-5 grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_320px]">
         <div className="min-w-0 space-y-5">
           {!result && (
             <Card>

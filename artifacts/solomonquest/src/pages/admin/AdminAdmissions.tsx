@@ -1,3 +1,4 @@
+import { pressable } from "@/lib/pressable";
 import { useEffect, useRef, useState } from "react";
 import { AdminLayout } from "@/components/layout/AdminLayout";
 import {
@@ -1154,7 +1155,7 @@ export default function AdminAdmissions() {
                               {(app.applicantName || "?")[0].toUpperCase()}
                             </div>
                             <span className="min-w-0">
-                              <span className="block font-medium text-sm text-foreground">
+                              <span {...pressable(() => setSelectedApp(app))} className="block rounded font-medium text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
                                 {app.applicantName || t("admin.admissions.unknown")}
                               </span>
                               {(app.guestApplicant || app.sponsor || app.kind === "enrollment") && (

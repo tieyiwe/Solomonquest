@@ -284,7 +284,7 @@ export default function SchoolEnroll() {
             {paid && (
               <fieldset className="space-y-2" data-testid="enroll-pay-with">
                 <legend className="text-sm font-medium mb-1.5">{t("schoolSite.enroll.payWith")}</legend>
-                <div role="radiogroup" aria-label={t("schoolSite.enroll.payWith")} className="grid gap-2 sm:grid-cols-2">
+                <div role="radiogroup" aria-label={t("schoolSite.enroll.payWith")} className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                   {options.card && (
                     <button type="button" role="radio" aria-checked={choice === "card"} onClick={() => setPayWith("card")} data-testid="pay-card"
                       className={cn("rounded-lg border p-3 text-left min-h-11", choice === "card" ? "border-primary bg-primary/5 ring-1 ring-primary" : "border-input hover:bg-muted/50")}>

@@ -13,7 +13,7 @@ export default function AdminStudentTranscript() {
   return (
     <AdminLayout>
       <BackLink href="/dashboard/admin/users" label={t("admin.transcript.backToUsers")} />
-      <div className="space-y-6 pb-6">
+      <div className="space-y-6 pb-6 sq-wrap-buttons">
         {/* Share codes for this student (the API checks the admin's school). */}
         <div className="print:hidden" data-testid="admin-transcript-share">
           <TranscriptSharePanel

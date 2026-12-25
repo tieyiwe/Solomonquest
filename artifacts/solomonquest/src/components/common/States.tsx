@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { t } from "@/i18n";
@@ -48,6 +49,19 @@ export function EmptyState({
         {description && <p className="text-sm text-muted-foreground">{description}</p>}
       </div>
       {action && <div className="pt-1">{action}</div>}
+    </div>
+  );
+}
+
+/**
+ * What a list shows when it couldn't be fetched: never the "nothing here yet"
+ * text, which would tell a person their work, grades or children are gone.
+ */
+export function LoadFailed({ onRetry, className }: { onRetry: () => void; className?: string }) {
+  return (
+    <div data-testid="load-failed" className={cn("flex flex-col items-center gap-3 rounded-xl border border-dashed border-border bg-card/50 px-4 py-8 text-center text-sm text-muted-foreground", className)}>
+      <p role="alert">{t("common.loadFailed")}</p>
+      <Button type="button" variant="outline" size="sm" onClick={onRetry}>{t("common.retry")}</Button>
     </div>
   );
 }

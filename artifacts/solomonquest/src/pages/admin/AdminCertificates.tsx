@@ -192,8 +192,8 @@ function SettingsTab({ settings }: { settings: CertificateSettings }) {
   ].filter((s, i, a) => /^#[0-9a-fA-F]{6}$/.test(s.value) && a.findIndex((x) => x.value.toLowerCase() === s.value.toLowerCase()) === i);
 
   return (
-    <div className="grid gap-6 xl:grid-cols-[minmax(0,420px)_minmax(0,1fr)]">
-      <div className="space-y-5 min-w-0">
+    <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,420px)_minmax(0,1fr)]">
+      <div className="sq-wrap-buttons space-y-5 min-w-0">
         <Card>
           <CardContent className="flex items-start justify-between gap-4 pt-6">
             <div>
@@ -277,7 +277,7 @@ function SettingsTab({ settings }: { settings: CertificateSettings }) {
                     <Trash2 className="h-3.5 w-3.5" />
                   </Button>
                 </div>
-                <div className="grid gap-3 sm:grid-cols-2">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div className="space-y-1.5">
                     <Label htmlFor={`sig-name-${i}`} className="text-xs">{t("admin.certificates.name")}</Label>
                     <Input id={`sig-name-${i}`} value={s.name} maxLength={120} placeholder="Dr. Jane Mensah" onChange={(e) => setSig(i, { name: e.target.value })} />
@@ -370,8 +370,8 @@ function SettingsTab({ settings }: { settings: CertificateSettings }) {
           </CardContent>
         </Card>
 
-        <div className="sticky bottom-20 z-10 flex justify-end md:bottom-4">
-          <Button onClick={save} disabled={saving || !!uploading} size="lg" className="shadow-lg">
+        <div className="sticky bottom-20 z-10 flex justify-end sq-wrap-buttons md:bottom-4">
+          <Button onClick={save} disabled={saving || !!uploading} size="lg" className="max-w-full shadow-lg max-[400px]:h-auto max-[400px]:min-h-11">
             {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
             {t("admin.certificates.saveSettings")}
           </Button>

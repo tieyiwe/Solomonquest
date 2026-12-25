@@ -1,3 +1,5 @@
+import { LoadFailed } from "@/components/common/States";
+import { okJson } from "@/lib/okJson";
 import { useEffect, useState } from "react";
 import { Link } from "wouter";
 import { RoleLayout } from "@/components/layout/RoleLayout";
@@ -216,17 +218,19 @@ function TermFormDialog({
 function TermScheduleDialog({ term }: { term: Term }) {
   const [open, setOpen] = useState(false);
   const [courses, setCourses] = useState<TermCourse[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
     if (!open) return;
     setLoading(true);
     apiFetch(`/api/terms/${term.id}/courses`)
-      .then((res) => (res.ok ? res.json() : []))
-      .then(setCourses)
-      .catch(() => setCourses([]))
+      .then(okJson)
+      .then((rows) => { setCourses(rows); setFailed(false); })
+      .catch(() => setFailed(true))
       .finally(() => setLoading(false));
-  }, [open, term.id]);
+  }, [open, term.id, attempt]);
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
@@ -245,6 +249,8 @@ function TermScheduleDialog({ term }: { term: Term }) {
               <Skeleton className="h-5 w-full" />
               <Skeleton className="h-5 w-3/4" />
             </div>
+          ) : failed ? (
+            <LoadFailed onRetry={() => setAttempt((n) => n + 1)} />
           ) : !courses || courses.length === 0 ? (
             <p className="p-4 text-sm text-muted-foreground">{t("admin.terms.noClasses")}</p>
           ) : (
@@ -279,11 +285,15 @@ export default function AdminTerms() {
   const [formOpen, setFormOpen] = useState(false);
   const [editTerm, setEditTerm] = useState<Term | null>(null);
 
+  const [failed, setFailed] = useState(false);
+
   const fetchTerms = () => {
     setIsLoading(true);
+    setFailed(false);
     apiFetch("/api/terms")
-      .then((res) => (res.ok ? res.json() : []))
+      .then(okJson)
       .then(setTerms)
+      .catch(() => setFailed(true))
       .finally(() => setIsLoading(false));
   };
 
@@ -331,6 +341,8 @@ export default function AdminTerms() {
                   <Skeleton key={i} className="h-10 w-full" />
                 ))}
               </div>
+            ) : failed ? (
+              <LoadFailed onRetry={fetchTerms} className="m-4" />
             ) : terms.length === 0 ? (
               <p className="p-10 text-center text-sm text-muted-foreground">
                 {t("admin.terms.empty")}

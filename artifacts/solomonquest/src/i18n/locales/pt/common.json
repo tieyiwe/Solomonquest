@@ -31,6 +31,7 @@
   "required": "Obrigatório",
   "loading": "Carregando…",
   "retry": "Tentar novamente",
+  "loadFailed": "Isto não carregou.",
   "view": "Ver",
   "viewAll": "Ver tudo",
   "open": "Abrir",

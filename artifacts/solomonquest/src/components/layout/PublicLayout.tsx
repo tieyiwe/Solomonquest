@@ -337,7 +337,7 @@ export function PublicLayout({
           showFeatured && "pb-[calc(4.75rem+env(safe-area-inset-bottom,0px))] sm:pb-0",
         )}
       >
-        <Container className="grid gap-12 py-16 md:grid-cols-12 md:py-20">
+        <Container className="grid grid-cols-1 gap-12 py-16 md:grid-cols-12 md:py-20">
           <div className="space-y-4 md:col-span-5">
             <p className="flex items-center gap-2.5 font-serif text-2xl font-semibold text-[#f4efe3]">
               <BrandSymbol className="h-9 w-9 text-[#f4efe3]" />

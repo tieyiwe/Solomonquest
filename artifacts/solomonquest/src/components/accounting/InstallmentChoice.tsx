@@ -48,7 +48,7 @@ export function InstallmentChoice({
   ];
   return (
     <div className="space-y-3 pl-3 border-l-2" data-testid="installment-choice">
-      <div className="grid gap-2 sm:grid-cols-2" role="radiogroup" aria-label={t("accounting.fees.installmentType")}>
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2" role="radiogroup" aria-label={t("accounting.fees.installmentType")}>
         {options.map((o) => (
           <button
             key={o.v}

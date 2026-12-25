@@ -236,7 +236,7 @@ export function VideoLinkField({
           <ChevronDown className={cn("h-3.5 w-3.5 transition-transform", helpOpen && "rotate-180")} />
         </button>
         {helpOpen && (
-          <div className="grid gap-3 border-t px-3 py-2.5 text-xs sm:grid-cols-2" data-testid="video-link-help">
+          <div className="grid grid-cols-1 gap-3 border-t px-3 py-2.5 text-xs sm:grid-cols-2" data-testid="video-link-help">
             <div>
               <p className="mb-1 flex items-center gap-1.5 font-semibold"><Youtube className="h-3.5 w-3.5 text-red-600" /> {t("video.link.ytTitle")}</p>
               <ol className="list-decimal space-y-0.5 pl-4 text-muted-foreground">

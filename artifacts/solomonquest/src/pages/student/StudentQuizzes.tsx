@@ -1,3 +1,5 @@
+import { LoadFailed } from "@/components/common/States";
+import { okJson } from "@/lib/okJson";
 import { Link } from "wouter";
 import { useQueries } from "@tanstack/react-query";
 import { useGetMyCourses } from "@workspace/api-client-react";
@@ -31,8 +33,7 @@ async function fetchQuizzes(courseId: string): Promise<QuizRow[]> {
   const res = await fetch(`/api/quizzes?course_id=${encodeURIComponent(courseId)}`, {
     headers: session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : {},
   });
-  if (!res.ok) return [];
-  return res.json();
+  return okJson(res);
 }
 
 /**
@@ -41,7 +42,7 @@ async function fetchQuizzes(courseId: string): Promise<QuizRow[]> {
  * quizzes at all — quizzes were only reachable from inside each course.
  */
 export default function StudentQuizzes() {
-  const { data: courses, isLoading: coursesLoading } = useGetMyCourses();
+  const { data: courses, isLoading: coursesLoading, isError: coursesFailed, refetch } = useGetMyCourses();
   const courseList = courses ?? [];
   const results = useQueries({
     queries: courseList.map((c) => ({
@@ -64,6 +65,8 @@ export default function StudentQuizzes() {
           <div className="space-y-3">
             {[1, 2, 3].map((i) => <Skeleton key={i} className="h-20 w-full rounded-lg" />)}
           </div>
+        ) : coursesFailed || results.some((r) => r.isError) ? (
+          <LoadFailed onRetry={() => { if (coursesFailed) void refetch(); results.forEach((r) => { if (r.isError) void r.refetch(); }); }} />
         ) : groups.length === 0 ? (
           <Card className="border-dashed bg-muted/20">
             <CardContent className="flex flex-col items-center justify-center p-12 text-center">
