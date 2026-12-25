@@ -11,7 +11,9 @@ process.env.TRANSFER_CODE_KEY = "q8nY0m7T1pVb3fZ6cH2kL9sR4wX5aE1dG8jU0iO3yQk="; 
 const HS = "cccccccc-0000-4000-8000-0000000000c1", TR = "cccccccc-0000-4000-8000-0000000000c2"; // a help session, a transfer
 const AS = "cccccccc-0000-4000-8000-0000000000c3"; // an assignment or a program of the scheduled work
 const PW = "right-pw-123";
-const at = (d) => new Date(Date.now() + d * 86400000).toISOString();
+// From one moment, so a notice that names the time reads the same after the minute turns.
+const START = Date.now();
+const at = (d) => new Date(START + d * 86400000).toISOString();
 function seedObject() {
   const s = coreSeed();
   // sE has nobody but its admin; sG was deleted yesterday and can come back.
@@ -164,7 +166,7 @@ const assignment = (cols, vals) => () => sql(`insert into assignments (id, cours
 await writes({
   "scheduled: a reminder that is due": job(() => sql(`update reminders set send_at = now() - interval '1 minute'`)),
   "scheduled: an assignment that opens": job(assignment(", available_from", ", now() - interval '1 minute'")),
-  "scheduled: an assignment due tomorrow": job(assignment(", open_notified_at, due_date", ", now(), now() + interval '20 hours'")),
+  "scheduled: an assignment due tomorrow": job(assignment(", open_notified_at, due_date", `, now(), '${at(20 / 24)}'`)),
   "scheduled: a program that ended": job(() => sql(`insert into programs (id, school_id, name, is_active, start_date, end_date) values (gen_random_uuid(), '${u("sA")}', 'Diploma', true, current_date - 90, current_date - 8)`)),
 });
 await kit.check("scheduled: a parents' digest whose run can't be recorded goes out at the next run, once", async () => {

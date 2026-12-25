@@ -10,7 +10,9 @@ import { gw } from "../../gateway.mjs";
 import { seedObject as coreSeed } from "../seed-core.mjs";
 
 const day = new Date().toISOString().slice(0, 10);
-const at = (d) => new Date(Date.now() + d * 86400000).toISOString();
+// From one moment, so a notice that names the time reads the same after the minute turns.
+const START = Date.now();
+const at = (d) => new Date(START + d * 86400000).toISOString();
 function seedObject() {
   const s = coreSeed();
   Object.assign(s.schools[0], { applications_open: true });
