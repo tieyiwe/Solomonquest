@@ -365,7 +365,14 @@
   "The browser's own words shown to people": null,
   "A list that reads a field the API doesn't send": null,
   "A shared page that assumes who is looking": null,
-  "A live view that shows a change only when it is finished": null
+  "A live view that shows a change only when it is finished": null,
+  "A write that ignores a failed read and says \"done\"": null,
+  "The answer lost after the work was done": null,
+  "\"Paid\", \"approved\" or \"sent\" marked before the thing itself": null,
+  "A switch that means \"the other way round\"": null,
+  "A way to resume a stuck job that lets two in": null,
+  "A safety switch that compares with \"production\"": null,
+  "Money that fits nothing, only in the log": null
  },
  "runs": [],
  "lastFull": {
