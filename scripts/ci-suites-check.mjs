@@ -21,6 +21,9 @@ for (const s of all) {
 }
 for (const s of ci) if (!all.includes(s)) bad.push(`${s}: in checks.yml but not in run.sh's ALL`);
 for (const s of new Set(ci.filter((x, i) => ci.indexOf(x) !== i))) bad.push(`${s}: twice in checks.yml`);
+// The browser suite runs in parts: together they must be all of it.
+const uiParts = JSON.parse(read(".github/workflows/checks.yml").match(/^\s+ui-part: (\[.+\])$/m)?.[1] ?? "[]");
+if (!uiParts.length || uiParts.some((p, i) => p !== `${i + 1}/${uiParts.length}`)) bad.push(`checks.yml: the browser suite's parts (${uiParts.join(", ")}) aren't all of it`);
 for (const d of readdirSync(path.join(root, "tests/realstack/suites"), { withFileTypes: true })) {
   if (!d.isDirectory()) continue;
   for (const f of readdirSync(path.join(root, "tests/realstack/suites", d.name))) {

@@ -85,8 +85,15 @@ export async function makeCtx({ seedObject, filter = process.argv[2] ?? "", name
   const settle = (ms = 250) => new Promise((r) => setTimeout(r, ms));
   const results = [];
   const tooMany = () => { const n = [...refused.values()].reduce((a, b) => a + b, 0); return n ? `  [429 x${n}: ${[...refused.keys()].slice(0, 4).join(", ")}]` : ""; };
+  // RS_PART=2/3 runs every third check from the second one (each check starts
+  // from its own fresh seed), so a long suite can run in parts side by side.
+  const partText = process.env.RS_PART || "";
+  const [part, parts] = partText ? partText.split("/").map(Number) : [1, 1];
+  if (!(Number.isInteger(part) && Number.isInteger(parts) && part >= 1 && part <= parts)) throw new Error(`RS_PART must look like 2/3, not "${partText}"`);
+  let position = 0;
   async function check(nm, fn) {
     if (filter && !nm.includes(filter)) return;
+    if (position++ % parts !== part - 1) return;
     try { seed(); } catch (e) { results.push(["FAIL", `${nm}: SEED ERROR ${e.message}`]); return; }
     ipSeq++; fromThisIp = 0;
     refused.clear();
@@ -114,6 +121,7 @@ export async function makeCtx({ seedObject, filter = process.argv[2] ?? "", name
     const failed = results.filter((r) => r[0] === "FAIL").length;
     const warn = [...new Set(seedWarnings)];
     if (warn.length) console.log("\nseed warnings:\n  " + warn.slice(0, 40).join("\n  "));
+    if (parts > 1) console.log(`\npart ${part} of ${parts}: ${results.length} of ${position} checks`);
     console.log(`\n${results.length - failed}/${results.length} passed`);
     return failed;
   }

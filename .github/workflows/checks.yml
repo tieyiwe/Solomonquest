@@ -137,9 +137,14 @@ jobs:
   # Public pages on phones (320/390/412 px and desktop, English and French),
   # the installed app (service worker, offline) and shared devices, in real
   # Chromium against the real API and database (tests/ui/run.mjs).
+  # In parts side by side: one after the other they no longer fit the time limit.
   ui-phones:
     runs-on: ubuntu-latest
-    timeout-minutes: 100
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        ui-part: ["1/3", "2/3", "3/3"]
     services:
       postgres:
         image: postgres:16
@@ -186,13 +191,18 @@ jobs:
         run: |
           npm install -g "playwright@${PLAYWRIGHT_VERSION}"
           npx -y "playwright@${PLAYWRIGHT_VERSION}" install --with-deps chromium
-      - name: Phone and installed-app suite
-        run: bash tests/realstack/run.sh ui ui-ownership
+      - name: Phone and installed-app suite (part ${{ matrix.ui-part }})
+        env:
+          RS_PART: ${{ matrix.ui-part }}
+        run: bash tests/realstack/run.sh ui
+      - name: Handing a school over, in the browser
+        if: ${{ !cancelled() && matrix.ui-part == '1/3' }}
+        run: bash tests/realstack/run.sh ui-ownership
       - name: Logs
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: ui-logs
+          name: ui-logs-${{ strategy.job-index }}
           path: |
             tests/realstack/logs/
             tests/ui/out/
