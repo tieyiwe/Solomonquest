@@ -122,7 +122,7 @@ export function ZelleQueue({ onChanged }: { onChanged?: () => void }) {
                     <span className="rounded-full border border-gold/50 bg-gold/10 px-2.5 py-0.5 font-mono text-xs tracking-wider text-foreground" data-testid="zelle-queue-memo">{r.memoCode}</span>
                     <span className="text-xs text-muted-foreground">{r.purpose === "application_fee" ? t("zelle.queue.purposeFee") : t("zelle.queue.purposeTuition")}</span>
                   </div>
-                  <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-sm">
+                  <dl className="grid grid-cols-[fit-content(50%)_minmax(0,1fr)] gap-x-3 gap-y-1 text-sm [&>dt]:min-w-0 [&>dt]:break-words">
                     <dt className="text-muted-foreground">{t("zelle.queue.payer")}</dt>
                     <dd className="min-w-0 break-words text-foreground">
                       {r.payerName || "—"}
@@ -135,7 +135,7 @@ export function ZelleQueue({ onChanged }: { onChanged?: () => void }) {
                       </>
                     )}
                     <dt className="text-muted-foreground">{t("zelle.queue.confirmation")}</dt>
-                    <dd className="min-w-0 break-all text-foreground">{r.confirmationRef || <span className="text-muted-foreground">{t("zelle.queue.none")}</span>}</dd>
+                    <dd className="min-w-0 break-all text-foreground">{r.confirmationRef || <span className="break-normal text-muted-foreground">{t("zelle.queue.none")}</span>}</dd>
                     <dt className="text-muted-foreground">{t("zelle.queue.reported")}</dt>
                     <dd className="text-foreground" title={formatDateTime(r.createdAt)}>{formatRelative(r.createdAt)}</dd>
                     {r.note && (

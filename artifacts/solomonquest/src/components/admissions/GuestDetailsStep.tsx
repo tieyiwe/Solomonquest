@@ -173,7 +173,7 @@ export function GuestDetailsStep({
 
       <Card>
         <CardContent className="p-4 sm:p-6 space-y-4">
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="space-y-1.5">
               <Label htmlFor="guest-first-name">{t("schoolSite.guest.firstName")}</Label>
               <Input id="guest-first-name" autoComplete="given-name" maxLength={100} value={value.firstName} onChange={(e) => set({ firstName: e.target.value })} />

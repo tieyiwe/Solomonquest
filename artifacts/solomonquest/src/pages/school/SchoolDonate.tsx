@@ -232,7 +232,7 @@ export default function SchoolDonate() {
               {offer.methods.length > 1 && (
                 <fieldset>
                   <legend className="mb-2 font-semibold">{t("giving.donate.method")}</legend>
-                  <div className="grid gap-2 sm:grid-cols-3">
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
                     {offer.methods.map((m) => {
                       const Icon = METHOD_ICON[m];
                       return (
@@ -245,7 +245,7 @@ export default function SchoolDonate() {
                   </div>
                 </fieldset>
               )}
-              <div className="grid gap-4 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div className="space-y-1.5"><Label htmlFor="donate-name">{t("giving.donate.name")}</Label><Input id="donate-name" autoComplete="name" maxLength={100} value={name} onChange={(e) => setName(e.target.value)} /></div>
                 <div className="space-y-1.5"><Label htmlFor="donate-email">{t("giving.donate.email")}</Label><Input id="donate-email" type="email" inputMode="email" autoComplete="email" maxLength={254} value={email} onChange={(e) => setEmail(e.target.value)} /></div>
               </div>

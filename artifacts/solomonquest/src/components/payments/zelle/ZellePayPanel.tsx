@@ -228,7 +228,7 @@ export function ZellePayPanel({
           {purpose === "tuition" ? (
             <fieldset className="space-y-2">
               <legend className="text-sm font-medium text-foreground">{t("zelle.pay.howMuch")}</legend>
-              <div className="grid gap-2 sm:grid-cols-3" role="radiogroup">
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-3" role="radiogroup">
                 {showNext && (
                   <AmountChoice
                     selected={effectiveOption === "next"}
@@ -293,7 +293,7 @@ export function ZellePayPanel({
           {/* I've sent it */}
           <div className="space-y-3 rounded-xl border border-border/70 p-4">
             <p className="text-sm font-medium text-foreground">{t("zelle.pay.afterSending")}</p>
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div className="space-y-1">
                 <Label htmlFor="zelle-conf">{t("zelle.pay.confLabel")}</Label>
                 <Input id="zelle-conf" value={confirmationRef} maxLength={LIMITS.confirmationRef} onChange={(e) => setConfirmationRef(e.target.value)} autoComplete="off" />
@@ -442,8 +442,8 @@ export function CopyButton({ text, label, testId }: { text: string; label: strin
 
 function CopyRow({ label, value, display, copyLabel, highlight, testId, hint }: { label: string; value: string | null; display?: string; copyLabel: string; highlight?: boolean; testId: string; hint?: string }) {
   return (
-    <div className={cn("flex items-center gap-3 rounded-xl border px-3.5 py-3", highlight ? "border-gold/60 bg-gold/10" : "border-border/70 bg-background")}>
-      <div className="min-w-0 flex-1">
+    <div className={cn("flex flex-wrap items-center gap-3 rounded-xl border px-3.5 py-3", highlight ? "border-gold/60 bg-gold/10" : "border-border/70 bg-background")}>
+      <div className="min-w-[8rem] flex-1">
         <p className="text-xs text-muted-foreground">{label}</p>
         <p className={cn("break-all text-[1.05rem] font-semibold text-foreground", highlight && "font-mono tracking-wider")} data-testid={`${testId}-value`}>
           {display ?? value ?? "—"}
@@ -462,8 +462,8 @@ function CopyRow({ label, value, display, copyLabel, highlight, testId, hint }: 
 export function RecipientBlock({ zelle, amountCents, memoCode, preview }: { zelle: ZelleRecipient; amountCents: number | null; memoCode: string; preview?: boolean }) {
   const [qrOpen, setQrOpen] = useState(false);
   return (
-    <div className={cn("grid gap-5", zelle.qrUrl && !preview && "md:grid-cols-[minmax(0,1fr)_220px]")}>
-      <div className="space-y-2.5">
+    <div className={cn("grid grid-cols-1 gap-5", zelle.qrUrl && !preview && "md:grid-cols-[minmax(0,1fr)_220px]")}>
+      <div className="min-w-0 space-y-2.5 sq-wrap-buttons">
         {zelle.recipientName && (
           <div className="px-1">
             <p className="text-xs text-muted-foreground">{t("zelle.pay.recipientName")}</p>
@@ -550,7 +550,7 @@ export function Steps({ handle }: { handle: string }) {
           <span aria-hidden="true" className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-semibold text-primary">
             {i + 1}
           </span>
-          <span className="pt-0.5">{s}</span>
+          <span className="min-w-0 break-words pt-0.5">{s}</span>
         </li>
       ))}
     </ol>

@@ -117,7 +117,7 @@ function AddFromBankDialog({
           <DialogTitle>{t("quiz.bank.addFromBankTitle")}</DialogTitle>
           <DialogDescription>{t("quiz.bank.addFromBankBody")}</DialogDescription>
         </DialogHeader>
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div className="space-y-1.5">
             <Label>{t("quiz.bank.bank")}</Label>
             <Select value={bankId} onValueChange={setBankId}>
@@ -278,7 +278,7 @@ export function QuizBankTools({
                   <li className="text-xs text-muted-foreground">{t("quiz.bank.perAttempt", { count: totalDrawn })}</li>
                 </ul>
               )}
-              <div className="grid gap-2 sm:grid-cols-[1fr_90px_1fr_auto]">
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-[1fr_90px_1fr_auto]">
                 <Select value={drawBank} onValueChange={(v) => { setDrawBank(v); setDrawTag(ALL); }}>
                   <SelectTrigger className="h-9" aria-label={t("quiz.bank.bankToDraw")}><SelectValue placeholder={t("quiz.bank.bankPlaceholder")} /></SelectTrigger>
                   <SelectContent>

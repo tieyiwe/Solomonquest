@@ -136,7 +136,7 @@ export default function Home() {
           <div className="absolute inset-x-0 bottom-0 h-px bg-hairline" />
           <div className="sq-grain absolute inset-0 opacity-[0.035] mix-blend-multiply dark:opacity-[0.05] dark:mix-blend-screen" />
         </div>
-        <Container className="grid items-center gap-10 pb-8 pt-8 sm:pb-10 sm:pt-12 lg:grid-cols-[1.05fr_1fr] lg:gap-12 lg:pb-10 lg:pt-10">
+        <Container className="grid grid-cols-1 items-center gap-10 pb-8 pt-8 sm:pb-10 sm:pt-12 lg:grid-cols-[1.05fr_1fr] lg:gap-12 lg:pb-10 lg:pt-10">
           <div className="flex max-w-xl flex-col">
             <div className="sq-rise" style={{ ["--i" as string]: 0 }}>
               <Eyebrow>{t("public.home.hero.eyebrow")}</Eyebrow>
@@ -210,7 +210,7 @@ export default function Home() {
       {/* ── What it does ─────────────────────────────────────────────────── */}
       <section id="features" className="scroll-mt-20 bg-paper py-20 sm:py-28">
         <Container>
-          <div className="grid gap-6 lg:grid-cols-12 lg:items-end">
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-end">
             <div className="lg:col-span-7">
               <Eyebrow>{t("public.home.features.eyebrow")}</Eyebrow>
               <h2 className="sq-h2 mt-5 text-ink">
@@ -221,7 +221,7 @@ export default function Home() {
               {t("public.home.features.lead")}
             </p>
           </div>
-          <ul className="mt-14 grid gap-px overflow-hidden rounded-2xl border border-hairline bg-hairline sm:grid-cols-2 lg:grid-cols-3">
+          <ul className="mt-14 grid grid-cols-1 gap-px overflow-hidden rounded-2xl border border-hairline bg-hairline sm:grid-cols-2 lg:grid-cols-3">
             {FEATURES.map(({ icon: Icon, key }) => (
               <li key={key} className="group bg-paper-card p-7 transition-colors duration-300 hover:bg-paper sm:p-8">
                 <span className="flex h-11 w-11 items-center justify-center rounded-full border border-hairline text-gold-ink transition-colors duration-300 group-hover:border-gold-fill/60">
@@ -245,7 +245,7 @@ export default function Home() {
               {t("public.home.roles.lead")}
             </p>
           </div>
-          <div className="mt-14 grid gap-5 md:grid-cols-2">
+          <div className="mt-14 grid grid-cols-1 gap-5 md:grid-cols-2">
             {ROLES.map((r) => (
               <article key={r.key} className="rounded-2xl border border-hairline bg-paper-card p-7 sm:p-9">
                 <div className="flex items-baseline gap-4 border-b border-hairline pb-5">
@@ -281,7 +281,7 @@ export default function Home() {
           <div className="sq-grain absolute inset-0 opacity-[0.05] mix-blend-screen" />
         </div>
         <Container>
-          <div className="grid gap-12 lg:grid-cols-12">
+          <div className="grid grid-cols-1 gap-12 lg:grid-cols-12">
             <div className="lg:col-span-5">
               <Eyebrow onNight>{t("public.home.trust.eyebrow")}</Eyebrow>
               <h2 className="sq-h2 mt-5">{t("public.home.trust.title")}</h2>
@@ -292,7 +292,7 @@ export default function Home() {
                 {t("public.cta.verifyCertificate")} <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
               </Link>
             </div>
-            <ul className="grid gap-x-10 gap-y-10 sm:grid-cols-2 lg:col-span-7">
+            <ul className="grid grid-cols-1 gap-x-10 gap-y-10 sm:grid-cols-2 lg:col-span-7">
               {TRUST.map(({ icon: Icon, key }) => (
                 <li key={key} className="border-t border-white/12 pt-6">
                   <Icon className="h-5 w-5 text-[#d6b673]" aria-hidden="true" />
@@ -310,7 +310,7 @@ export default function Home() {
       {/* ── How to start ─────────────────────────────────────────────────── */}
       <section id="start" className="scroll-mt-20 bg-paper py-20 sm:py-28">
         <Container>
-          <div className="grid gap-14 lg:grid-cols-12">
+          <div className="grid grid-cols-1 gap-14 lg:grid-cols-12">
             <div className="lg:col-span-4">
               <Eyebrow>{t("public.home.start.eyebrow")}</Eyebrow>
               <h2 className="sq-h2 mt-5 text-ink">{t("public.home.start.title")}</h2>
@@ -354,7 +354,7 @@ export default function Home() {
 
       {/* ── FAQ ──────────────────────────────────────────────────────────── */}
       <section id="faq" className="scroll-mt-20 bg-paper py-20 sm:py-28">
-        <Container className="grid gap-12 lg:grid-cols-12">
+        <Container className="grid grid-cols-1 gap-12 lg:grid-cols-12">
           <div className="lg:col-span-4">
             <Eyebrow>{t("public.home.faq.eyebrow")}</Eyebrow>
             <h2 className="sq-h2 mt-5 text-ink">{t("public.home.faq.title")}</h2>
@@ -386,7 +386,7 @@ export default function Home() {
 
       {/* ── About / attribution ──────────────────────────────────────────── */}
       <section aria-labelledby="about-heading" className="border-t border-hairline bg-paper-2 py-20 sm:py-24">
-        <Container className="grid items-center gap-10 md:grid-cols-[auto_1fr] md:gap-14">
+        <Container className="grid grid-cols-1 items-center gap-10 md:grid-cols-[auto_1fr] md:gap-14">
           <div className="relative mx-auto flex h-40 max-h-[60vw] w-40 max-w-[60vw] items-center justify-center rounded-full bg-[#141d33] shadow-[0_30px_60px_-30px_rgba(20,29,51,0.6)] ring-1 ring-[#c9a054]/40 sm:h-48 sm:w-48 md:mx-0">
             <span aria-hidden="true" className="absolute inset-2.5 rounded-full border border-[#c9a054]/30" />
             <BrandSymbol className="h-20 w-20 text-[#f4efe3] sm:h-24 sm:w-24" />

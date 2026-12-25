@@ -76,7 +76,7 @@ export default function CertificatePage() {
   return (
     <div className="min-h-screen bg-muted/40">
       <style>{PRINT_CSS}</style>
-      <div className="mx-auto max-w-6xl px-4 py-4 sm:py-6 print:hidden">
+      <div className="mx-auto max-w-6xl px-4 py-4 sm:py-6 print:hidden sq-wrap-buttons">
         <div className="mb-4 flex flex-wrap items-center gap-2">
           <Button asChild variant="ghost" size="sm" className="-ml-2">
             <Link href={back}><ArrowLeft className="mr-1.5 h-4 w-4" /> {t("common.back")}</Link>

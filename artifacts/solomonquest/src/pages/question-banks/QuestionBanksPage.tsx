@@ -284,7 +284,7 @@ function ImportQuizDialog({
           <DialogTitle>{t("questionBank.importTitle")}</DialogTitle>
           <DialogDescription>{t("questionBank.importHint", { name: bank.name })}</DialogDescription>
         </DialogHeader>
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div className="space-y-1.5">
             <Label>{t("teacher.attendance.course")}</Label>
             <Select value={courseId} onValueChange={(v) => { setCourseId(v); setQuizId(""); }} disabled={!!bank.courseId}>
@@ -560,7 +560,7 @@ export default function QuestionBanksPage() {
         description={t("questionBank.pageDescription")}
         actions={<Button onClick={() => { setEditing(null); setFormOpen(true); }}><Plus className="mr-1.5 h-4 w-4" /> {t("questionBank.newBank")}</Button>}
       />
-      <div className="grid gap-6 lg:grid-cols-[300px_minmax(0,1fr)]">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[300px_minmax(0,1fr)]">
         <div className={`space-y-3 ${selected ? "hidden lg:block" : ""}`}>
           <Select value={filter} onValueChange={setFilter}>
             <SelectTrigger aria-label={t("questionBank.filterBanks")}><SelectValue /></SelectTrigger>

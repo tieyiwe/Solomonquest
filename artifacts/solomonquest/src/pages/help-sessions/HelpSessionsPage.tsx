@@ -190,7 +190,7 @@ function BeingHelped({ s, reload }: { s: HelpSession; reload: () => void }) {
             </div>
           ) : null}
           <p className="flex items-start gap-2 text-xs text-muted-foreground"><ShieldCheck size={14} className="mt-0.5 shrink-0" aria-hidden="true" /> {t("helpSessions.code.warning", { name })}</p>
-          <div className="grid gap-2 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             <Button variant="outline" disabled={busy} onClick={() => void stop()}>{t("helpSessions.cancel")}</Button>
             <Button disabled={busy} onClick={() => void show()} data-testid="help-show-code">{code ? <><RefreshCw size={16} aria-hidden="true" /> {t("helpSessions.code.again")}</> : t("helpSessions.code.show")}</Button>
           </div>
@@ -261,7 +261,7 @@ function EnterCode({ s, reload }: { s: HelpSession; reload: () => void }) {
             {error ? <p id="help-code-error" role="alert" className="text-sm text-destructive">{error}</p> : null}
           </div>
           <p className="text-xs text-muted-foreground">{t("helpSessions.enter.about", { name })}</p>
-          <div className="grid gap-2 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             <Button type="button" variant="outline" disabled={busy} onClick={async () => { await stopHelp(s.id); reload(); }}>{t("helpSessions.cancel")}</Button>
             <Button type="submit" disabled={busy || code.length !== 6} data-testid="help-enter">{busy ? <Loader2 size={16} className="animate-spin" aria-hidden="true" /> : null} {t("helpSessions.enter.go")}</Button>
           </div>
@@ -467,7 +467,7 @@ export default function HelpSessionsPage() {
   }
   return (
     <RoleLayout>
-      <div className="mx-auto w-full max-w-3xl space-y-6">
+      <div className="mx-auto w-full max-w-3xl space-y-6 sq-wrap-buttons">
         <PageHeader title={t("helpSessions.title")} description={t("helpSessions.about")} className="mb-0 pb-6" />
         {error ? <Card><CardContent className="space-y-3 pt-6"><p role="alert" className="text-sm">{helpError(((error as ApiError).body as { code?: string } | null)?.code) ?? t("helpSessions.loadFailed")}</p><Button variant="outline" onClick={() => void refetch()}>{t("helpSessions.tryAgain")}</Button></CardContent></Card> : null}
         {!data && !error && !visiting ? <Skeleton className="h-64 w-full" /> : null}

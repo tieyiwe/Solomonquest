@@ -146,8 +146,8 @@ export function ZelleSetupCard() {
 
   return (
     <section className="sq-card overflow-hidden" data-testid="zelle-setup" aria-labelledby="zelle-setup-title">
-      <div className="flex items-start justify-between gap-4 px-5 pt-5 sm:px-6 sm:pt-6">
-        <div className="min-w-0">
+      <div className="flex flex-wrap items-start justify-between gap-4 px-5 pt-5 sm:px-6 sm:pt-6">
+        <div className="min-w-0 flex-1 basis-40">
           <p className="sq-label flex items-center gap-2 text-muted-foreground">
             <span aria-hidden="true" className="h-px w-5 bg-gold" />
             {t("zelle.setup.eyebrow")}
@@ -172,7 +172,7 @@ export function ZelleSetupCard() {
 
       {locked && <OwnerOnlyNote className="mx-5 mt-3 sm:mx-6" />}
 
-      <div className="grid gap-6 px-5 py-5 sm:px-6 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-6 px-5 py-5 sm:px-6 lg:grid-cols-2">
         <fieldset disabled={locked} className="m-0 min-w-0 space-y-4 border-0 p-0">
           <div className="space-y-1.5">
             <Label htmlFor="zelle-name">{t("zelle.setup.nameLabel")}</Label>

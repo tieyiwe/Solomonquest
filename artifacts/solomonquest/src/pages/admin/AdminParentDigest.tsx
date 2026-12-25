@@ -364,7 +364,7 @@ export default function AdminParentDigest() {
 
       {!form || !settings || !options ? (
         !loadError && (
-          <div className="grid gap-5 xl:grid-cols-2">
+          <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
             <Skeleton className="h-96 w-full" />
             <Skeleton className="h-96 w-full" />
           </div>
@@ -379,7 +379,7 @@ export default function AdminParentDigest() {
             </Alert>
           )}
 
-          <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+          <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
             {/* ── Settings ── */}
             <div className="min-w-0 space-y-5">
               <Card>
@@ -402,7 +402,7 @@ export default function AdminParentDigest() {
                     <Switch id="digest-enabled" checked={form.enabled} onCheckedChange={(v) => update("enabled", v)} />
                   </div>
 
-                  <div className="grid gap-4 sm:grid-cols-2">
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     <div className="space-y-1.5">
                       <Label htmlFor="digest-frequency">{t("admin.digest.howOften")}</Label>
                       <select id="digest-frequency" className={nativeSelect} value={form.frequency} onChange={(e) => update("frequency", e.target.value as Frequency)}>

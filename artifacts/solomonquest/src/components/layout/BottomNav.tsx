@@ -82,7 +82,7 @@ export function BottomNav({ links, more, hidden }: BottomNavProps) {
       active ? "text-primary" : "text-muted-foreground"
     }`;
   const pill = (active: boolean) =>
-    `flex items-center justify-center h-7 w-14 rounded-full transition-[background-color,transform] duration-200 motion-reduce:transition-none ${
+    `flex items-center justify-center h-7 w-14 max-w-full rounded-full transition-[background-color,transform] duration-200 motion-reduce:transition-none ${
       active ? "bg-primary/10" : ""
     }`;
 

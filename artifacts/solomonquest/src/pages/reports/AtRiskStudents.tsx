@@ -150,7 +150,7 @@ function ThresholdsDialog({
           <DialogTitle>{t("reports.atRisk.thresholdsTitle")}</DialogTitle>
           <DialogDescription>{t("reports.atRisk.thresholdsDesc")}</DialogDescription>
         </DialogHeader>
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           {field("minGradePercent", t("reports.atRisk.minGrade"), t("reports.atRisk.default", { value: 70 }), { min: 0, max: 100 })}
           {field("minAttendancePercent", t("reports.atRisk.minAttendance"), t("reports.atRisk.default", { value: 80 }), { min: 0, max: 100 })}
           {field("maxMissingOrLate", t("reports.atRisk.maxMissing"), t("reports.atRisk.missingHint"), { min: 1, max: 100, step: "1" })}
@@ -332,7 +332,7 @@ export default function AtRiskStudents() {
                     </div>
                     <div className="flex flex-wrap gap-1.5 flex-1">
                       {s.flags.map((f) => (
-                        <Badge key={f.rule} variant="outline" className={cn("text-xs font-normal", RULE_STYLE[f.rule])}>
+                        <Badge key={f.rule} variant="outline" className={cn("text-xs font-normal whitespace-normal", RULE_STYLE[f.rule])}>
                           {riskFlagLabel(f)}
                         </Badge>
                       ))}

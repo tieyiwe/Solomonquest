@@ -393,7 +393,7 @@ function DetailsSettings({ data, onSaved }: { data: SettingsResponse; onSaved: (
   const previewBody = useMemo(() => ({ details: d, programId: previewProgram || null }), [d, previewProgram]);
 
   return (
-    <div className="grid gap-6 xl:grid-cols-2">
+    <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
       <div className="space-y-6 min-w-0">
         <Card>
           <CardHeader>
@@ -457,7 +457,7 @@ function DetailsSettings({ data, onSaved }: { data: SettingsResponse; onSaved: (
           <CardHeader>
             <CardTitle className="text-base">{t("admin.admissionSettings.contactPerson")}</CardTitle>
           </CardHeader>
-          <CardContent className="grid gap-3 sm:grid-cols-3">
+          <CardContent className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <div className="space-y-1.5">
               <Label htmlFor="adm-cname">{t("admin.admissionSettings.name")}</Label>
               <Input id="adm-cname" maxLength={120} value={d.contactName} onChange={(e) => set("contactName", e.target.value)} />
@@ -568,7 +568,7 @@ function ProgramOverrides({ data, onSaved }: { data: SettingsResponse; onSaved: 
   const schoolFee = data.fee.enabled ? formatMoney(data.fee.amountCents, data.fee.currency) : t("admin.admissionSettings.free");
 
   return (
-    <div className="grid gap-6 xl:grid-cols-2">
+    <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
       <Card className="min-w-0">
         <CardHeader>
           <CardTitle className="text-base">{t("admin.admissionSettings.programOverrides")}</CardTitle>
@@ -590,7 +590,7 @@ function ProgramOverrides({ data, onSaved }: { data: SettingsResponse; onSaved: 
 
           <div className="space-y-2">
             <Label>{t("admin.admissionSettings.feeForProgram")}</Label>
-            <div className="grid gap-2 sm:grid-cols-3" role="radiogroup" aria-label={t("admin.admissionSettings.feeForProgram")}>
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-3" role="radiogroup" aria-label={t("admin.admissionSettings.feeForProgram")}>
               {(
                 [
                   ["default", t("admin.admissionSettings.schoolDefault", { fee: schoolFee })],

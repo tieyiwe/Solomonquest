@@ -89,7 +89,7 @@ function TotalsBand({ data }: { data: OverviewResponse }) {
           </div>
         ))}
       </dl>
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div className="sq-card px-5 py-5 sm:px-6" data-testid="total-collected">
           <p className="sq-label flex items-center gap-2 text-muted-foreground">
             <Wallet className="h-3.5 w-3.5" aria-hidden="true" />
@@ -152,7 +152,7 @@ function SchoolCard({ s, membership, index }: { s: OverviewSchool; membership?: 
               </span>
             )}
             {s.isOwner && (
-              <span className="rounded-full border border-border bg-muted/60 px-2 py-0.5 text-[0.68rem] font-semibold uppercase tracking-[0.1em] text-foreground/80">
+              <span className="max-w-full break-words rounded-full border border-border bg-muted/60 px-2 py-0.5 text-[0.68rem] font-semibold uppercase tracking-[0.1em] text-foreground/80">
                 {t("schools.switcher.owner")}
               </span>
             )}
@@ -248,7 +248,7 @@ function LoadingState() {
     <div className="space-y-8" aria-busy="true">
       <span className="sr-only">{t("common.loading")}</span>
       <Skeleton className="h-56 w-full rounded-2xl" />
-      <div className="grid gap-5 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
         <Skeleton className="h-96 rounded-2xl" />
         <Skeleton className="h-96 rounded-2xl" />
       </div>
@@ -317,7 +317,7 @@ export default function AdminMySchools() {
             {!overview.data.activityAvailable && <p className="text-xs text-muted-foreground">{t("schools.overview.activityUnavailable")}</p>}
             <section aria-labelledby="per-school-heading" className="space-y-4">
               <h2 id="per-school-heading" className="sq-section-title text-foreground">{t("schools.overview.perSchool")}</h2>
-              <div className="grid gap-5 lg:grid-cols-2 [&>*]:min-w-0">
+              <div className="grid grid-cols-1 gap-5 lg:grid-cols-2 [&>*]:min-w-0">
                 {overview.data.schools.map((s, i) => (
                   <SchoolCard key={s.schoolId} s={s} membership={byId.get(s.schoolId)} index={i} />
                 ))}

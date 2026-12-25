@@ -851,6 +851,12 @@ html:focus-within { scroll-behavior: smooth; }
   .sq-dock, .sq-dock * { transition: none !important; animation: none !important; }
 }
 
+/* Small phones, often with larger text: on pages marked sq-wrap-buttons a long
+   button label takes a second line instead of pushing its card off the screen. */
+@media (max-width: 400px) {
+  .sq-wrap-buttons .whitespace-nowrap:not([role="tab"], td, th) { white-space: normal; min-width: 0; max-width: 100%; }
+}
+
 /* SOP hub print: just the procedure. The role layouts' sidebars, top bars,
    bottom tab bar and floating widgets are hidden, and scroll containers are
    opened up so long procedures print on every page. */

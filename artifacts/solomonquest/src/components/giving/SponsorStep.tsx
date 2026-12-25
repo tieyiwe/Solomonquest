@@ -97,7 +97,7 @@ export function SponsorStep({
       <Card>
         <CardContent className="p-4 sm:p-6 space-y-4">
           <h3 className="font-semibold text-foreground">{t("giving.sponsor.studentTitle")}</h3>
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="space-y-1.5">
               <Label htmlFor="sp-first">{t("schoolSite.guest.firstName")} *</Label>
               <Input id="sp-first" autoComplete="off" maxLength={100} value={value.studentFirstName} onChange={(e) => set({ studentFirstName: e.target.value })} />
@@ -123,7 +123,7 @@ export function SponsorStep({
       <Card>
         <CardContent className="p-4 sm:p-6 space-y-4">
           <h3 className="font-semibold text-foreground">{t("giving.sponsor.youTitle")}</h3>
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="space-y-1.5">
               <Label htmlFor="sp-phone">{t("giving.sponsor.phone")} *</Label>
               <PhoneInput id="sp-phone" value={value.phone} onChange={(phone) => set({ phone })} />

@@ -175,7 +175,7 @@ export default function AdminActivity() {
           </div>
         )}
 
-        <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)] [&>*]:min-w-0">
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)] [&>*]:min-w-0">
           {/* Online now */}
           <section className="sq-card p-5 sm:p-6" aria-labelledby="online-heading" data-testid="activity-online">
             <p className="sq-label flex items-center gap-2 text-muted-foreground">
@@ -217,7 +217,7 @@ export default function AdminActivity() {
           {/* Period */}
           <section className="sq-card overflow-hidden" aria-labelledby="period-heading">
             <div className="flex flex-col gap-4 border-b border-border/70 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
-              <div role="radiogroup" aria-label={t("admin.activity.rangeLabel")} className="inline-flex self-start rounded-full border border-border bg-muted/50 p-1">
+              <div role="radiogroup" aria-label={t("admin.activity.rangeLabel")} className="inline-flex max-w-full flex-wrap self-start rounded-3xl border border-border bg-muted/50 p-1">
                 {(["day", "week", "month"] as Range[]).map((r) => (
                   <button
                     key={r}
@@ -234,7 +234,7 @@ export default function AdminActivity() {
                   </button>
                 ))}
               </div>
-              <div className="flex items-center gap-1">
+              <div className="flex flex-wrap items-center gap-1">
                 <Button variant="ghost" size="icon" className="h-9 w-9 rounded-full" onClick={() => setDate((d) => shift(d, range, -1))} aria-label={t("admin.activity.previous")}>
                   <ChevronLeft className="h-4 w-4" />
                 </Button>
@@ -263,7 +263,7 @@ export default function AdminActivity() {
               <p className="m-5 rounded-xl bg-muted/50 px-4 py-3 text-sm text-muted-foreground sm:m-6">{t("admin.activity.notAvailable")}</p>
             ) : (
               <>
-                <dl className={cn("grid grid-cols-3 divide-x divide-border/70 border-b border-border/70 transition-opacity", isFetching && !isLoading && "opacity-70")}>
+                <dl className={cn("grid grid-cols-1 divide-y divide-border/70 border-b min-[360px]:grid-cols-3 min-[360px]:divide-x min-[360px]:divide-y-0 border-border/70 transition-opacity", isFetching && !isLoading && "opacity-70")}>
                   <Figure label={t("admin.activity.studentsActive")} value={data?.active.byRole.student ?? 0} before={data?.previous.byRole.student ?? 0} range={range} loading={isLoading} />
                   <Figure label={t("admin.activity.teachersActive")} value={data?.active.byRole.teacher ?? 0} before={data?.previous.byRole.teacher ?? 0} range={range} loading={isLoading} />
                   <Figure label={t("admin.activity.everyoneActive")} value={data?.active.total ?? 0} before={data?.previous.total ?? 0} range={range} loading={isLoading} />

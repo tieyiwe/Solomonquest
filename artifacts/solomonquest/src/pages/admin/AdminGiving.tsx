@@ -113,7 +113,7 @@ function SponsorshipsTab() {
   if (!q.data.sponsorships.length) return <Card><CardContent><EmptyState icon={HeartHandshake} title={t("giving.admin.noSponsorships")} description={t("giving.admin.noSponsorshipsHint")} /></CardContent></Card>;
   return (
     <>
-      <ul className="grid gap-4 lg:grid-cols-2" data-testid="sponsorship-list">
+      <ul className="grid grid-cols-1 gap-4 lg:grid-cols-2" data-testid="sponsorship-list">
         {q.data.sponsorships.map((s) => {
           const approved = s.status === "approved";
           const live = approved && !s.endedAt;
@@ -361,7 +361,7 @@ function SettingsTab({ saved }: { saved: GivingSettings }) {
           <CardContent>
           <fieldset disabled={locked} className="m-0 min-w-0 space-y-5 border-0 p-0">
             {!d.applicationsOpen && <p className="rounded-lg border border-warning/30 bg-warning/10 p-3 text-sm">{t("giving.admin.applicationsClosed")}</p>}
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <PercentSelect id="min-school" label={t("giving.admin.minSchool")} value={String(d.minPercent)} onChange={(v) => set({ minPercent: Number(v) })} />
             </div>
             <p className="text-xs text-muted-foreground">{t("giving.admin.minHint")}</p>
@@ -401,7 +401,7 @@ function SettingsTab({ saved }: { saved: GivingSettings }) {
               <p className="text-xs text-muted-foreground">{t("giving.admin.instructionsHint")}</p>
               {payoutsLocked && <OwnerOnlyNote />}
             </div>
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div className="space-y-1.5">
                 <Label htmlFor="donation-currency">{t("giving.admin.currency")}</Label>
                 <Select value={d.currency} onValueChange={(currency) => set({ currency })}>

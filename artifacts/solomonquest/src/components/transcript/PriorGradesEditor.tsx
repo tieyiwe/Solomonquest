@@ -214,7 +214,7 @@ export function PriorGradesEditor({ studentId }: { studentId: string }) {
             <DialogTitle>{editing === "new" ? t("onboard.editor.addTitle") : t("onboard.editor.editTitle")}</DialogTitle>
             <DialogDescription>{t("onboard.editor.formHint")}</DialogDescription>
           </DialogHeader>
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div className="space-y-1.5 sm:col-span-2">
               <Label htmlFor="pg-course">{t("onboard.editor.course")}</Label>
               <Input id="pg-course" value={form.course} onChange={(e) => set("course", e.target.value)} maxLength={200} />
