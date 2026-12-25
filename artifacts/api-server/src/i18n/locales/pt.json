@@ -799,6 +799,11 @@
       "title": "Matrícula paga precisa de você",
       "body": "{{name}} pagou {{amount}} para se matricular em {{course}}, mas não foi possível matricular: {{reason}} Abra Admissões para matricular ou recusar e reembolsar."
     },
+    "stray_card_payment": {
+      "title": "Pagamento com cartão a verificar: {{amount}}",
+      "body": "{{payer}} pagou {{amount}} com cartão, mas aquilo a que se destinava já não existe aqui ou já não tem esse valor (por exemplo, uma conta ou inscrição excluída enquanto a pessoa pagava). O valor não está em nenhum dos seus registros. Reembolse pelo painel do Stripe (referência {{reference}}) ou entre em contato se quiser ficar com ele.",
+      "body_no_payer": "Alguém pagou {{amount}} com cartão, mas aquilo a que se destinava já não existe aqui ou já não tem esse valor (por exemplo, uma conta ou inscrição excluída enquanto a pessoa pagava). O valor não está em nenhum dos seus registros. Reembolse pelo painel do Stripe (referência {{reference}})."
+    },
     "tuition_overpaid": {
       "title": "Mensalidade paga duas vezes: {{amount}} de crédito",
       "body": "{{name}} pagou {{amount}} com cartão por algo que já estava pago (dois pagamentos ao mesmo tempo). O valor foi registrado e fica como crédito para a próxima cobrança; reembolse pelo painel do Stripe (referência {{reference}}) se preferir."

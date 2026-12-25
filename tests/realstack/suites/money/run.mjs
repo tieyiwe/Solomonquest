@@ -1025,6 +1025,63 @@ await check("Mark paid and a card checkout refuse, changing nothing, when the le
   } finally { gw.failRest = null; stripeOff(); }
 });
 
+await check("a card payment for a deleted student, application or gift, or of another amount: the admins of the school it was paid to are told once, nobody else, and nothing is booked", async () => {
+  const c = await fixedBilled("s1");
+  sql("delete from notifications");
+  const told = () => JSON.parse(one(`select coalesce(json_agg(json_build_object('to', user_id, 'title', title, 'body', body) order by user_id), '[]') from notifications where type = 'stray_card_payment'`));
+  const gone = "00000000-0000-4000-a000-00000000dead";
+  const paid = (n, metadata, x = {}) => ({ id: `cs_stray_${n}`, payment_status: "paid", status: "complete", amount_total: 12345, currency: "usd", payment_intent: `pi_stray_${n}`, customer_details: { email: "payer@x.test" }, metadata, ...x });
+  const KINDS = {
+    tuition: { tuition_payment_id: gone, tuition_installment_id: gone },
+    fee: { type: "application_fee", applicationId: gone, schoolId: u("sA") },
+    deposit: { type: "admission_payment", admissionPaymentId: gone, schoolId: u("sA") },
+    gift: { type: "donation", donationId: gone, schoolId: u("sA") },
+  };
+  stripeOn();
+  try {
+    for (const [n, meta] of Object.entries(KINDS)) {
+      sql("delete from notifications");
+      // Not paid yet, or on an account no school here has: nobody is told.
+      expect((await sendEvent(paid(n, meta, { payment_status: "unpaid" }))).status === 200 && (await sendEvent(paid(n, meta), "acct_nobody")).status === 200, n);
+      expect(told().length === 0, `${n}: told of what isn't theirs ${JSON.stringify(told())}`);
+      // Twice: Stripe sends an event again now and then.
+      for (let i = 0; i < 2; i++) { const r = await sendEvent(paid(n, meta)); expect(r.status === 200, `${n}: ${r.status} ${r.text}`); }
+      const rows = told(), admins = JSON.parse(one(`select json_agg(id order by id) from profiles where role = 'admin' and school_id = '${u("sA")}'`));
+      expect(JSON.stringify([...new Set(rows.map((r) => r.to))]) === JSON.stringify(admins) && rows.length === admins.length, `${n}: told ${JSON.stringify(rows)}, admins ${JSON.stringify(admins)}`);
+      expect(rows.every((r) => /123\.45/.test(r.title) && r.body.includes(`pi_stray_${n}`) && r.body.includes("payer@x.test") && !/\{\{/.test(r.title + r.body)), `${n}: ${JSON.stringify(rows[0])}`);
+    }
+    expect(ledgerSum() === 0, "booked " + ledgerSum());
+    // A payment that is somebody's is never called a stray one.
+    sql("delete from notifications");
+    await webhook({ paymentId: c.id, installmentId: c.inst[0].id, amount: 30000, pi: "pi_fine" });
+    await webhook({ paymentId: c.id, installmentId: c.inst[0].id, amount: 30000, pi: "pi_fine" });
+    expect(told().length === 0 && ledgerSum() === 30000, "a good payment: " + JSON.stringify(told()) + ledgerSum());
+  } finally { stripeOff(); }
+});
+
+await check("the test payment button: a server whose NODE_ENV is missing or misspelled never lets a student clear their own tuition; staff can still mark it paid", async () => {
+  const was = process.env.NODE_ENV, allow = process.env.ALLOW_SIMULATED_PAYMENTS;
+  delete process.env.ALLOW_SIMULATED_PAYMENTS;
+  const c = await fixedBilled("s1");
+  try {
+    for (const [i, env] of [undefined, "", "prod", "Production", "production", "live"].entries()) {
+      if (env === undefined) delete process.env.NODE_ENV; else process.env.NODE_ENV = env;
+      const mod = await import(pathToFileURL(process.env.APP_OUT || path.join(RS_HERE, "out/app.mjs")).href + `?instance=env${i}`);
+      const server = mod.app.listen(0);
+      await new Promise((r) => server.once("listening", r));
+      const pay = (who) => fetch(`http://127.0.0.1:${server.address().port}/api/tuition-payments/${c.id}/simulate-pay`, { method: "POST", headers: { Authorization: `Bearer ${tokenFor(who)}`, "Content-Type": "application/json" }, body: "{}" });
+      try {
+        const r = await pay("s1");
+        expect(r.status === 503 && ledgerSum() === 0, `NODE_ENV=${env}: ${r.status} ${await r.text()}, ${ledgerSum()} credited`);
+        if (env === "prod") { expect((await pay("adminA")).status === 200 && ledgerSum() === 30000, "staff could not mark it paid"); sql("delete from tuition_ledger_entries"); }
+      } finally { server.close(); }
+    }
+  } finally {
+    process.env.NODE_ENV = was;
+    if (allow !== undefined) process.env.ALLOW_SIMULATED_PAYMENTS = allow;
+  }
+});
+
 const failed = ctx.finish();
 https.request = realHttpsRequest;
 fakeStripe.close();

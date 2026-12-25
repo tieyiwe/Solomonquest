@@ -797,6 +797,11 @@
       "title": "Paid enrollment needs you",
       "body": "{{name}} paid {{amount}} to enroll in {{course}}, but they couldn't be enrolled: {{reason}} Open Admissions to enroll them or decline and refund."
     },
+    "stray_card_payment": {
+      "title": "Card payment to check: {{amount}}",
+      "body": "{{payer}} paid {{amount}} by card, but what it was for no longer exists here, or is no longer that amount (for example, an account or application deleted while they were paying). It is in none of your books. Refund it from your Stripe dashboard (reference {{reference}}), or contact them if you want to keep it.",
+      "body_no_payer": "Someone paid {{amount}} by card, but what it was for no longer exists here, or is no longer that amount (for example, an account or application deleted while they were paying). It is in none of your books. Refund it from your Stripe dashboard (reference {{reference}})."
+    },
     "tuition_overpaid": {
       "title": "Tuition paid twice: {{amount}} credit",
       "body": "{{name}} paid {{amount}} by card for something that was already paid (two payments at the same moment). It is recorded and kept as credit for their next charge; refund it from your Stripe dashboard (reference {{reference}}) if you prefer."

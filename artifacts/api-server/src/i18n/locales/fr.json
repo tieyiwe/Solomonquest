@@ -799,6 +799,11 @@
       "title": "Une inscription payée attend votre décision",
       "body": "{{name}} a payé {{amount}} pour s'inscrire à {{course}}, mais l'inscription n'a pas pu se faire : {{reason}} Ouvrez Admissions pour l'inscrire, ou refusez et remboursez."
     },
+    "stray_card_payment": {
+      "title": "Paiement par carte à vérifier : {{amount}}",
+      "body": "{{payer}} a payé {{amount}} par carte, mais ce que cela réglait n'existe plus ici, ou n'est plus de ce montant (par exemple, un compte ou une candidature supprimé pendant le paiement). Il ne figure dans aucun de vos comptes. Remboursez-le depuis votre tableau de bord Stripe (référence {{reference}}), ou contactez cette personne si vous souhaitez le garder.",
+      "body_no_payer": "Quelqu'un a payé {{amount}} par carte, mais ce que cela réglait n'existe plus ici, ou n'est plus de ce montant (par exemple, un compte ou une candidature supprimé pendant le paiement). Il ne figure dans aucun de vos comptes. Remboursez-le depuis votre tableau de bord Stripe (référence {{reference}})."
+    },
     "tuition_overpaid": {
       "title": "Frais payés deux fois : {{amount}} de crédit",
       "body": "{{name}} a payé {{amount}} par carte pour un montant déjà réglé (deux paiements au même moment). Il est enregistré et gardé comme crédit pour sa prochaine facture ; remboursez-le depuis votre tableau de bord Stripe (référence {{reference}}) si vous préférez."
