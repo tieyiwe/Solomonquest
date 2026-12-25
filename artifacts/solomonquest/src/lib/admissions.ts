@@ -1,5 +1,6 @@
 import type { PaymentQuotes, PayerPayment } from "@/lib/admissionPayments";
 import { supabase } from "@/lib/supabase";
+import { failureText } from "@/lib/apiClient";
 import { publicFetch } from "@/lib/publicFetch";
 
 /**
@@ -134,7 +135,7 @@ export class ApiError extends Error {
   code?: string;
   body: Record<string, unknown>;
   constructor(status: number, body: Record<string, unknown>) {
-    super(String(body.error ?? `Request failed (${status})`));
+    super(failureText(status, String(body.error ?? `Request failed (${status})`)));
     this.status = status;
     this.code = typeof body.code === "string" ? body.code : undefined;
     this.body = body;
