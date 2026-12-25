@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useSubmissionId } from "@/lib/submissionId";
 import { Link, useParams, useSearch } from "wouter";
 import { useQuery } from "@tanstack/react-query";
 import { getGetSchoolBySlugQueryKey, useGetSchoolBySlug } from "@workspace/api-client-react";
@@ -51,6 +52,7 @@ export default function SchoolDonate() {
   const [phone, setPhone] = useKeptState(keep + "phone", "");
   const [message, setMessage] = useKeptState(keep + "message", "");
   const [busy, setBusy] = useState(false);
+  const submission = useSubmissionId();
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useKeptState<(DonationStarted & { amountCents: number; currency: string }) | null>(keep + "done", null);
   const [paid, setPaid] = useState<null | "checking" | "received" | "processing">(checkout.result === "success" && checkout.session ? "checking" : null);
@@ -179,11 +181,12 @@ export default function SchoolDonate() {
     if (!name.trim()) return setError(t("giving.errors.invalid_name"));
     if (!EMAIL_RE.test(email.trim())) return setError(t("giving.errors.invalid_email"));
     setBusy(true);
+    const gift = { name: name.trim(), email: email.trim(), phone: phone.trim() || undefined, message: message.trim() || undefined, amountCents: cents, method: chosen, locale: getLocale() };
     try {
       const res = await fetch(`/api/schools/${school.id}/donations`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: name.trim(), email: email.trim(), phone: phone.trim() || undefined, message: message.trim() || undefined, amountCents: cents, method: chosen, locale: getLocale() }),
+        body: JSON.stringify({ ...gift, requestId: submission.idFor(gift) }),
       });
       const body = (await res.json().catch(() => ({}))) as DonationStarted & { code?: string; error?: string };
       if (!res.ok) return setError(res.status === 429 ? t("giving.errors.rate_limited") : givingErrorText(body));
@@ -191,6 +194,7 @@ export default function SchoolDonate() {
         window.location.href = body.url;
         return;
       }
+      submission.done();
       setDone({ ...body, amountCents: cents!, currency: offer.currency });
       window.scrollTo({ top: 0 });
     } catch {

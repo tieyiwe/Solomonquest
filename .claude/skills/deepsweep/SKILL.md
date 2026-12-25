@@ -575,3 +575,9 @@ Each entry is a kind of bug that was missed before. Check every one on every swe
 - **A way to resume a stuck job that lets two in:** after making a step repeatable, send it twenty times at once: one success, one receipt.
 - **A safety switch that compares with "production":** test payments opened up when `NODE_ENV` was missing or misspelled. Test tools open only for an exact development value; try missing, misspelled and capitals.
 - **Money that fits nothing, only in the log:** a payment for a deleted person or of the wrong amount. Someone who can give it back must be told, once.
+- **A silent server that takes the page away:** coming back to a tab whose refresh failed replaced a half-filled form with "This didn't load". With something already on screen, a failed refresh keeps it (`isError && !data`). Open each page, type, cut the network, leave the tab and come back.
+- **A form that refills because something else in the same record changed:** saving one card wiped the text being typed in the next. On pages with several forms, type in one, save the other.
+- **Sent twice because the answer was lost:** quizzes, gifts, expenses and payments. Each new thing carries an id made by the page, and the server makes one row per id. Try every create with its answer cut.
+- **An autosave that waits, on a page that closes:** an edit made less than a second before leaving was dropped. Save on leaving.
+- **A how-to that names a button that isn't there:** do what each SOP says, word for word, in the browser (`docs:` journeys).
+- **A test label shown to real people:** the button to pay tuition on the apply page read "Simulate Payment (test)". Search the built app for "test", "simulate", "demo", "todo" and "lorem".

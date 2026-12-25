@@ -204,7 +204,7 @@ function TuitionSummary({ courseIds, accessToken }: { courseIds: string[]; acces
 
       // Try real Stripe checkout first — once STRIPE_SECRET_KEY is set on
       // the server this just starts working with no frontend change; until
-      // then it 503s and we fall back to the test-mode simulate-pay path.
+      // then it 503s, and in development only we fall back to simulate-pay.
       const checkoutRes = await fetch(`/api/tuition-payments/${paymentId}/checkout-session`, {
         method: "POST",
         headers: { Authorization: `Bearer ${accessToken}` },
@@ -221,6 +221,8 @@ function TuitionSummary({ courseIds, accessToken }: { courseIds: string[]; acces
         const err = await checkoutRes.clone().json().catch(() => ({}));
         const busy = paymentCodeMessage(err.code === "payment_pending" || err.code === "payment_processing" ? err.code : null);
         if (busy) throw new Error(busy);
+        // Only a developer's own server has test payments: people who apply are told what the server said.
+        if (!import.meta.env.DEV) throw new Error(paymentCodeMessage(err.code) ?? (err.error || t("schoolSite.apply.tuition.payFailed")));
       }
 
       const payRes = await fetch(`/api/tuition-payments/${paymentId}/simulate-pay`, {
@@ -309,7 +311,7 @@ function TuitionSummary({ courseIds, accessToken }: { courseIds: string[]; acces
                     onClick={() => handlePay(plan)}
                   >
                     {payingPlanId === plan.id ? <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" /> : null}
-                    {payment ? t("schoolSite.apply.tuition.payNextTest") : t("schoolSite.apply.tuition.simulateTest")}
+                    {payment ? t("schoolSite.apply.tuition.payNext") : t("schoolSite.apply.tuition.payNow")}
                   </Button>
                 </>
               )}

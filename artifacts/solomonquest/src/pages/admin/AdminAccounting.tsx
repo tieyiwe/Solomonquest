@@ -1,4 +1,5 @@
 import { useEffect, useState, useCallback, useRef } from "react";
+import { useSubmissionId } from "@/lib/submissionId";
 import { AdminLayout } from "@/components/layout/AdminLayout";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -187,6 +188,7 @@ export default function AdminAccounting() {
   const [editingExpense, setEditingExpense] = useState<Expense | null>(null);
   const [expenseForm, setExpenseForm] = useState({ category: "other", description: "", amount: "", currency: "usd", date: todayLocal() });
   const [savingExpense, setSavingExpense] = useState(false);
+  const submission = useSubmissionId();
 
   // A failed read is said: "no expenses in this range", or the figures of the
   // dates chosen before, would be taken for the truth.
@@ -247,16 +249,11 @@ export default function AdminAccounting() {
       return;
     }
     setSavingExpense(true);
+    const expense = { category: expenseForm.category, description: expenseForm.description, amountCents, currency: expenseForm.currency, expenseDate: expenseForm.date };
     try {
       const res = await apiFetch(editingExpense ? `/api/accounting/expenses/${editingExpense.id}` : "/api/accounting/expenses", {
         method: editingExpense ? "PUT" : "POST",
-        body: JSON.stringify({
-          category: expenseForm.category,
-          description: expenseForm.description,
-          amountCents,
-          currency: expenseForm.currency,
-          expenseDate: expenseForm.date,
-        }),
+        body: JSON.stringify(editingExpense ? expense : { ...expense, requestId: submission.idFor(expense) }),
       });
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
@@ -264,9 +261,12 @@ export default function AdminAccounting() {
         return;
       }
       toast.success(editingExpense ? t("accounting.page.expenseUpdated") : t("accounting.page.expenseAdded"));
+      submission.done();
       setExpenseDialogOpen(false);
       fetchExpenses();
       fetchSummary();
+    } catch {
+      toast.error(t("accounting.page.saveExpenseFailed"));
     } finally {
       setSavingExpense(false);
     }

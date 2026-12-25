@@ -1,3 +1,5 @@
+import { rowIdFor } from "../lib/namedUuid";
+import { must } from "../lib/must";
 import { Router, type IRouter, type Response } from "express";
 import { randomUUID } from "node:crypto";
 import { supabaseAdmin } from "../lib/supabase";
@@ -172,19 +174,46 @@ router.post("/schools/:id/donations", optionalAuth, async (req: AuthenticatedReq
     if (typeof b.method !== "string" || !(give.methods as string[]).includes(b.method)) return bad("invalid_method", "Choose how you would like to give.");
     const method = b.method as Method;
 
+    const same = (d: DonationRow) => d.donor_email === email && d.amount_cents === amount && d.method === method;
+    let id = rowIdFor(`donation:${school.id}`, b.requestId);
     let row: DonationRow | null = null;
-    for (let i = 0; i < 5 && !row; i++) {
+    let before: DonationRow | null = null;
+    for (let i = 0; i < 5 && !row && !before; i++) {
       const { data, error } = await supabaseAdmin
         .from("donations")
         .insert({
-          id: randomUUID(), school_id: school.id, donor_name: name, donor_email: email, donor_phone: phone, message,
+          id, school_id: school.id, donor_name: name, donor_email: email, donor_phone: phone, message,
           locale: isLocale(b.locale) ? b.locale : null, amount_cents: amount, currency: s.currency, method, reference: newReference(),
         })
         .select()
         .single();
-      // Two gifts drew the same reference: draw again.
-      if (error && error.code !== "23505") throw error;
       row = (data as DonationRow | null) ?? null;
+      if (!error) continue;
+      const there = must(await supabaseAdmin.from("donations").select("*").eq("id", id).maybeSingle()) as DonationRow | null;
+      if (error.code !== "23505") {
+        // Written, and only the database's answer lost: carry on with it.
+        if (!there) throw error;
+        row = there;
+      } else if (there && same(there)) before = there; // the donor lost our answer and pressed again
+      else if (there) id = randomUUID();
+      // else: two gifts drew the same reference: draw again.
+    }
+    if (before) {
+      if (method !== "card") {
+        void tellSchoolOfDonation(before, "promised"); // once per gift, whoever asks
+        res.status(201).json({ reference: before.reference, zelle: method === "zelle" ? give.zelle : null, instructions: method === "other" ? s.donationInstructions : null });
+        return;
+      }
+      const sessionId = before.stripe_session_id;
+      if (!sessionId) {
+        res.status(409).json({ code: "in_progress", error: "This gift is being prepared. Try again in a moment." });
+        return;
+      }
+      const acct = must(await supabaseAdmin.from("schools").select("stripe_connect_account_id").eq("id", school.id).maybeSingle());
+      const session = await getStripe().checkout.sessions.retrieve(sessionId, {}, { stripeAccount: acct?.stripe_connect_account_id as string });
+      // The same payment page, or where paying it leads: never a second one to pay.
+      res.status(201).json({ reference: before.reference, url: session.url ?? session.success_url?.replace("{CHECKOUT_SESSION_ID}", session.id) });
+      return;
     }
     if (!row) throw new Error("no free reference");
 

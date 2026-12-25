@@ -199,8 +199,7 @@ export async function againJourneys(env) {
           await press(page, page.locator('[data-testid="donate-form"] button[type=submit]'), "POST", /\/donations$/);
           await page.getByTestId("donate-promised").waitFor({ timeout: 6000 });
           const n = count(`select count(*) from donations where donor_email = 'dora${lost}@x.test'`);
-          // With its answer lost a guest's gift can't be looked up from the page: only the server can see it is the same one.
-          want(lost ? n >= 1 : n === 1, `${n} gifts are on the school's list`);
+          want(n === 1, `${n} gifts are on the school's list`);
         } finally { await c.close(); }
       });
       await step(`help request, ${how}`, async () => {

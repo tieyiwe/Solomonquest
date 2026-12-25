@@ -476,6 +476,23 @@ await check("card donation: Stripe confirms it; forged, foreign, wrong-amount, u
   expect(down.status === 502 && down.json.code === "card_unavailable" && n("select count(*) from donations") === 1, "Stripe says no: nothing left behind " + show(down));
 }));
 
+await check("the same gift sent again (its answer was lost): one gift, one notice to the school and the same payment page; another amount or another press is a new gift", async () => withStripe(async () => {
+  const requestId = "5a1e0000-0000-4000-8000-00000000000a", other = "5a1e0000-0000-4000-8000-00000000000b";
+  const all = () => n("select count(*) from donations");
+  const a = ok(await gift({ requestId }), "gift", 201), b = ok(await gift({ requestId }), "again", 201); await settle(300);
+  const told = () => n(`select count(*) from notifications where user_id='${u("adminA")}' and type='donation_promised'`);
+  expect(a.reference === b.reference && b.instructions === a.instructions && all() === 1 && told() === 1, `${JSON.stringify(b)}: ${all()} gifts, ${told()} notices`);
+  const c = ok(await gift({ requestId, amountCents: 9900 }), "another amount", 201), d = ok(await gift(), "no id", 201);
+  expect(all() === 3 && new Set([a, c, d].map((x) => x.reference)).size === 3, `${all()} gifts`);
+  const e = ok(await gift({ requestId, email: "someone@x.test" }), "someone else with the same id", 201);
+  expect(e.reference !== a.reference && all() === 4, "another person never gets this gift's answer");
+  const before = sessions.size;
+  const card = await Promise.all([1, 2].map(() => gift({ requestId: other, method: "card" })));
+  expect(card.some((r) => r.status === 201) && card.every((r) => r.status === 201 || r.json.code === "in_progress"), card.map(show).join());
+  const f = ok(await gift({ requestId: other, method: "card" }), "card again", 201);
+  expect(f.url === card.find((r) => r.status === 201).json.url && all() === 5 && sessions.size === before + 1, `${f.url}, ${all()} gifts, ${sessions.size - before} payment pages`);
+}));
+
 // ── 5. The database ─────────────────────────────────────────────────────────
 await check("the browser can't read or write any of the four tables; before the SQL file runs everything is simply off and applying still works", async () => {
   const tables = ["school_giving_settings", "program_sponsor_minimums", "application_sponsors", "donations"];

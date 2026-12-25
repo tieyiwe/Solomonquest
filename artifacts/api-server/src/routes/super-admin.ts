@@ -1311,7 +1311,7 @@ async function decideDeletion(id: string, decision: { status: "approved" | "reje
  * restore work from. Throws when it can't be written: a school was put in
  * the bin without it, on no list and with no way back.
  */
-async function archiveSchool(schoolId: string, deletedBy: string | undefined, requestId: string | null): Promise<{ restore_deadline: string | null }> {
+async function archiveSchool(schoolId: string, deletedBy: string | undefined, requestId: string | null): Promise<{ restore_deadline: string | null; byAnotherTry: boolean }> {
   const { data: school, error } = await supabaseAdmin.from("schools").select("*").eq("id", schoolId).single();
   if (error) throw error;
   // People by membership (also those working in another of their schools).
@@ -1340,7 +1340,7 @@ async function archiveSchool(schoolId: string, deletedBy: string | undefined, re
   // Written, and only the answer lost (or by another try at this moment)?
   const entry = written ?? must(await supabaseAdmin.from("school_archive").select("restore_deadline").eq("id", id).maybeSingle());
   if (!entry) throw archiveErr;
-  return entry as { restore_deadline: string | null };
+  return { restore_deadline: entry.restore_deadline as string | null, byAnotherTry: archiveErr?.code === "23505" };
 }
 
 router.post(
@@ -1376,12 +1376,19 @@ router.post(
         res.status(409).json({ error: "This request has already been decided.", code: "already_decided" });
         return;
       }
+      let archived: Awaited<ReturnType<typeof archiveSchool>>;
       try {
-        await archiveSchool(request.school_id as string, req.userId, id);
+        archived = await archiveSchool(request.school_id as string, req.userId, id);
       } catch (err) {
         // Not approved without its archive: that is what a restore works from.
         await supabaseAdmin.from("school_deletion_requests").update({ status: "pending", reviewed_by: null, reviewed_at: null }).eq("id", id).eq("status", "approved");
         throw err;
+      }
+      // Approving again finishes a half-done approval; pressed while the first
+      // was still at work, only the one that wrote the archive says "done".
+      if (archived.byAnotherTry) {
+        res.status(409).json({ error: "This request has already been decided.", code: "already_decided" });
+        return;
       }
 
       await auditLog({

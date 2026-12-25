@@ -372,7 +372,13 @@
   "A switch that means \"the other way round\"": null,
   "A way to resume a stuck job that lets two in": null,
   "A safety switch that compares with \"production\"": null,
-  "Money that fits nothing, only in the log": null
+  "Money that fits nothing, only in the log": null,
+  "A silent server that takes the page away": null,
+  "A form that refills because something else in the same record changed": null,
+  "Sent twice because the answer was lost": null,
+  "An autosave that waits, on a page that closes": null,
+  "A how-to that names a button that isn't there": null,
+  "A test label shown to real people": null
  },
  "runs": [],
  "lastFull": {

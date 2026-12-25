@@ -1,3 +1,5 @@
+import { must } from "../lib/must";
+import { rowIdFor } from "../lib/namedUuid";
 import { admissionDepositsInRange } from "../lib/admissionPayments";
 import { donationsInRange } from "../lib/donations";
 import { Router, type IRouter } from "express";
@@ -142,13 +144,16 @@ router.post(
       return;
     }
 
-    const { data, error } = await supabaseAdmin
+    const id = rowIdFor(`expense:${req.schoolId}:${req.userId}`, (req.body as { requestId?: unknown }).requestId);
+    const { data: written, error } = await supabaseAdmin
       .from("expenses")
-      .insert({ ...v.value, school_id: req.schoolId, created_by: req.userId })
+      .insert({ ...v.value, id, school_id: req.schoolId, created_by: req.userId })
       .select()
       .single();
+    // Written before, and only the answer lost?
+    const data = written ?? must(await supabaseAdmin.from("expenses").select("*").eq("id", id).eq("school_id", req.schoolId ?? "").maybeSingle());
 
-    if (error || !data) {
+    if (!data) {
       logger.error({ err: error }, "expenses: insert failed");
       res.status(400).json({ error: "Failed to create expense" });
       return;
