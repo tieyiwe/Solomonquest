@@ -1,5 +1,6 @@
 import { Router, type IRouter } from "express";
 import { featuresFor } from "../lib/roleFeatures";
+import { must } from "../lib/must";
 import { supabaseAdmin } from "../lib/supabase";
 import { seesStudentContact } from "../lib/studentContact";
 import { checkNewVideoLink } from "../lib/videoLinks";
@@ -487,12 +488,12 @@ router.post("/modules/:id/items", requireAuth, async (req: AuthenticatedRequest,
     res.status(400).json({ error: `That ${itemType} is not in this course` });
     return;
   }
-  const { data: dup } = await supabaseAdmin
+  const dup = must(await supabaseAdmin
     .from("course_module_items")
     .select("id")
     .eq("module_id", moduleId)
     .eq(itemType === "assignment" ? "assignment_id" : "quiz_id", targetId)
-    .maybeSingle();
+    .maybeSingle());
   if (dup) {
     res.status(409).json({ error: `That ${itemType} is already in this module` });
     return;

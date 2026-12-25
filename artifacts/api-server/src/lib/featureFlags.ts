@@ -1,4 +1,5 @@
 import type { Response, NextFunction } from "express";
+import { readRecovered } from "./dbFailures";
 import { supabaseAdmin } from "./supabase";
 import type { AuthenticatedRequest } from "../middlewares/auth";
 
@@ -26,7 +27,17 @@ async function getEnabledFeatures(schoolId: string): Promise<Record<string, bool
   if (cached && cached.expiresAt > Date.now()) return cached.features;
   const mark = invalidations;
 
-  const { data } = await supabaseAdmin.from("schools").select("enabled_features").eq("id", schoolId).single();
+  const { data, error } = await supabaseAdmin.from("schools").select("enabled_features").eq("id", schoolId).single();
+  // Can't be read: what they were, never "all on" (it switched tuition, chat
+  // and the rest back on for a school that had turned them off). No such
+  // school, or no such column yet, still means nothing is turned off.
+  if (error && !["PGRST116", "42703", "PGRST204"].includes(error.code ?? "")) {
+    if (cached) {
+      readRecovered();
+      return cached.features;
+    }
+    throw new Error(`school features lookup failed: ${error.message}`);
+  }
   const features = (data?.enabled_features as Record<string, boolean>) ?? {};
   if (mark === invalidations) cache.set(schoolId, { features, expiresAt: Date.now() + TTL_MS });
   return features;

@@ -1,0 +1,106 @@
+import { AsyncLocalStorage } from "node:async_hooks";
+import type { NextFunction, Request, Response } from "express";
+import { logger } from "./logger";
+
+/**
+ * "The database didn't answer" is never the person's mistake.
+ *
+ * Most routes read `if (error || !row) -> 404` and `if (error) -> 400`: while
+ * the database was down people were told that their course doesn't exist, that
+ * they are not a member, or that what they typed was refused. A refusal of the
+ * database itself (a duplicate, a missing reference, a bad value) comes back
+ * as 4xx and stays what the route makes of it. When a database, sign-in or
+ * storage request FAILED (5xx, or no answer at all) while a request was being
+ * handled, a 4xx answer to it becomes a plain 500: try again.
+ *
+ * A page that READS (GET) is held to the same: hundreds of lookups ignore
+ * their error, and a course whose roster couldn't be read was shown as a
+ * course without students. A 2xx answer to a GET during which a table read
+ * failed becomes the same 500 (the pages offer Retry). What a write answers
+ * when it succeeded is left alone: its routes decide what must not be lost.
+ *
+ * restFetch() (every Supabase client's fetch) notes the failures; the
+ * middleware is mounted in app.ts after the body parsers, which would lose
+ * the request's context.
+ */
+type Response_ = globalThis.Response;
+interface Failures {
+  what: string | null;
+  messages: string[];
+  /** Table reads that failed and weren't made up for. */
+  reads: number;
+}
+const requests = new AsyncLocalStorage<Failures>();
+
+export const PLAIN_FAILURE = "Something went wrong. Please try again.";
+
+function note(what: string, message: string): void {
+  const f = requests.getStore();
+  if (!f) return;
+  f.what ??= what;
+  if (message.length > 3) f.messages.push(message);
+}
+
+/** Runs one call to Supabase, remembering for this request that it failed. */
+export async function noteFailure(path: string, method: string, run: () => Promise<Response_>): Promise<Response_> {
+  const read = () => {
+    const f = requests.getStore();
+    if (f && (method === "GET" || method === "HEAD") && path.startsWith("/rest/v1/") && !path.startsWith("/rest/v1/rpc/")) f.reads++;
+  };
+  let r: Response_;
+  try {
+    r = await run();
+  } catch (err) {
+    note(path, String((err as Error)?.message ?? err));
+    read();
+    throw err;
+  }
+  if (r.status >= 500 && requests.getStore()) {
+    const text = await r.clone().text().catch(() => "");
+    let message = text;
+    // One slow optional lookup (a statement timeout) must not close a whole page for good.
+    if (!text.includes('"57014"')) read();
+    try {
+      message = String((JSON.parse(text) as { message?: unknown }).message ?? text);
+    } catch {
+      /* not JSON */
+    }
+    note(`${path} ${r.status}`, message);
+  }
+  return r;
+}
+
+/** A failed read that was made up for (the last known value was used): it doesn't spoil the answer. */
+export function readRecovered(): void {
+  const f = requests.getStore();
+  if (f && f.reads > 0) f.reads--;
+}
+
+export function honestFailures(req: Request, res: Response, next: NextFunction): void {
+  const f: Failures = { what: null, messages: [], reads: 0 };
+  const json = res.json.bind(res);
+  const send = res.send.bind(res);
+  const incomplete = () => {
+    if (req.method !== "GET" || !f.reads || res.statusCode >= 300 || res.headersSent) return false;
+    logger.error({ path: req.path, failed: f.what }, "A read failed: answered 500 instead of a page with something missing");
+    res.status(500);
+    res.removeHeader("Content-Disposition");
+    return true;
+  };
+  // Files made from what was read (CSV exports, calendars). res.json() ends here too, already decided.
+  res.send = (body: unknown) => (incomplete() ? res.type("json") && send(JSON.stringify({ error: PLAIN_FAILURE })) : send(body));
+  res.json = (body: unknown) => {
+    if (incomplete()) return json({ error: PLAIN_FAILURE });
+    if (!f.what || res.statusCode < 400 || res.statusCode === 429) return json(body);
+    if (res.statusCode < 500) {
+      logger.error({ path: req.path, status: res.statusCode, failed: f.what }, "A database failure would have been answered as the person's mistake");
+      res.status(500);
+      return json({ error: PLAIN_FAILURE });
+    }
+    // Already a server error: the route's own words stay, the database's don't.
+    const said = (body as { error?: unknown } | null)?.error;
+    if (typeof said === "string" && f.messages.some((m) => said.includes(m))) return json({ ...(body as object), error: PLAIN_FAILURE });
+    return json(body);
+  };
+  requests.run(f, next);
+}

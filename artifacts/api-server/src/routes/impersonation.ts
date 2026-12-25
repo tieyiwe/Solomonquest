@@ -1,4 +1,5 @@
 import { Router, type IRouter } from "express";
+import { must } from "../lib/must";
 import { supabaseAdmin } from "../lib/supabase";
 import { insertAuditRow } from "../lib/auditLog";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
@@ -151,7 +152,7 @@ router.post(
       // account any admin can set up) would otherwise get the owner's real
       // session, with the powers only the owner has (handing over or
       // deleting the school).
-      const { data: school } = await supabaseAdmin.from("schools").select("owner_id").eq("id", req.schoolId ?? "").maybeSingle();
+      const school = must(await supabaseAdmin.from("schools").select("owner_id").eq("id", req.schoolId ?? "").maybeSingle());
       if (school?.owner_id && school.owner_id === userId) {
         res.status(403).json({ error: "Only a platform administrator can view as the school owner.", code: "school_owner" });
         return;

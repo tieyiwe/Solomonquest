@@ -27,6 +27,7 @@
  */
 
 import { logger } from "./logger";
+import { noteFailure } from "./dbFailures";
 
 const MAX_ROWS = Number(process.env.SUPABASE_MAX_ROWS ?? 1000) || 1000;
 const MAX_URL = 6000;
@@ -199,8 +200,14 @@ async function fetchAllPages(url: URL, init: RequestInit): Promise<{ res: Respon
   return { res: first, rows: all, total: totalFrom(first) };
 }
 
-export async function restFetch(input: string | URL | Request, init: RequestInit = {}): Promise<Response> {
+/** Every request of the Supabase clients; one that fails is noted (lib/dbFailures.ts). */
+export function restFetch(input: string | URL | Request, init: RequestInit = {}): Promise<Response> {
   const href = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
+  const method = (init.method ?? (typeof input === "object" && "method" in input ? input.method : "GET")).toUpperCase();
+  return noteFailure(href.split("?")[0].replace(/^https?:\/\/[^/]+/, ""), method, () => send(input, init, href));
+}
+
+async function send(input: string | URL | Request, init: RequestInit, href: string): Promise<Response> {
   const method = (init.method ?? (typeof input === "object" && "method" in input ? input.method : "GET")).toUpperCase();
   if (!href.includes("/rest/v1/") || href.includes("/rest/v1/rpc/") || !["GET", "HEAD", "PATCH", "DELETE"].includes(method)) {
     return fetch(input, init);

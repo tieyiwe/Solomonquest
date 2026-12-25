@@ -5,6 +5,7 @@ import rateLimit from "express-rate-limit";
 import pinoHttp from "pino-http";
 import compression from "compression";
 import { createHash } from "node:crypto";
+import { honestFailures } from "./lib/dbFailures";
 import router from "./routes";
 import stripeWebhookRouter from "./routes/stripe-webhook";
 import { logger } from "./lib/logger";
@@ -357,6 +358,9 @@ app.use("/api", (req, res, next) => {
   };
   next();
 });
+
+// A database that didn't answer is a 500, never "not found" or "refused" (lib/dbFailures.ts).
+app.use("/api", honestFailures);
 
 // Programs in "Deleted programs" (10-day bin): their courses and everything
 // in them are refused and scrubbed from lists for everyone, in one place

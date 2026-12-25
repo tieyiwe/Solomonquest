@@ -1,4 +1,5 @@
 import type { IRouter, NextFunction, Response } from "express";
+import { honestFailures } from "./dbFailures";
 import { requireAuth, requireAuthAnySchool, type AuthenticatedRequest } from "../middlewares/auth";
 
 /**
@@ -105,7 +106,7 @@ export async function invokeRoute(
     once() { return this; },
   };
 
-  try {
+  const run = async () => {
     for (const handler of handlers) {
       let calledNext = false;
       await new Promise<void>((resolve, reject) => {
@@ -121,6 +122,10 @@ export async function invokeRoute(
       });
       if (finished || !calledNext) break;
     }
+  };
+  try {
+    // Each item on its own: a database failure isn't this person's fault, nor the next one's.
+    await new Promise<void>((resolve, reject) => honestFailures(req, res as unknown as Response, () => void run().then(resolve, reject)));
   } catch (err) {
     base.log?.warn?.({ err: (err as Error)?.message }, "bulk item handler threw");
     return { status: 500, body: { error: "Something went wrong with this item." } };
