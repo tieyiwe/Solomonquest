@@ -3,7 +3,8 @@ import { logger } from "./logger";
 import { isFeatureEnabled } from "./featureFlags";
 import { buildInstallmentRows, ensureCourseTuitionPayment, ensureProgramTuitionPayment, isFlexiblePlan, type EnsureTuitionResult, type PlanRow } from "./programTuition";
 import { loadProgramPlan, supabaseTuitionRepo } from "./admissionApproval";
-import { hasChargeKind } from "./tuitionLedger";
+import { must } from "./must";
+import { hasChargeKind, isMissingRelation } from "./tuitionLedger";
 import { syncStudentStatuses } from "./tuitionLedger";
 
 /**
@@ -36,13 +37,20 @@ export type RegistrationResult =
   | { outcome: "existing" | "created"; paymentId: string; amountCents: number; currency: string }
   | { outcome: "error"; message: string };
 
-/** The school's registration fee rows, or null when fees-and-tuition.sql hasn't run. */
+/**
+ * The school's registration fee rows, or null when fees-and-tuition.sql
+ * hasn't run. Throws when they can't be read: taken for "no fee", the student
+ * was never asked for it.
+ */
 export async function loadRegistrationFees(schoolId: string): Promise<RegistrationFeeRow[] | null> {
   const { data, error } = await supabaseAdmin
     .from("registration_fees")
     .select("id, school_id, program_id, course_id, amount_cents, currency, updated_at")
     .eq("school_id", schoolId);
-  if (error) return null;
+  if (error) {
+    if (isMissingRelation(error)) return null;
+    throw new Error(`registration fee lookup failed: ${error.message}`);
+  }
   return (data ?? []) as RegistrationFeeRow[];
 }
 
@@ -145,14 +153,14 @@ export async function ensureRegistrationCharge(args: {
   const rows = await loadRegistrationFees(args.schoolId);
   if (!rows) return { outcome: "unavailable" };
 
-  const { data: existing } = await supabaseAdmin
+  const existing = must(await supabaseAdmin
     .from("tuition_payments")
     .select("id, amount_cents, currency")
     .eq("school_id", args.schoolId)
     .eq("student_id", args.studentId)
     .eq("charge_kind", "registration")
     .limit(1)
-    .maybeSingle();
+    .maybeSingle());
   if (existing) {
     return { outcome: "existing", paymentId: existing.id as string, amountCents: existing.amount_cents as number, currency: (existing.currency as string) || "usd" };
   }
@@ -228,7 +236,8 @@ export interface EnrollmentChargesResult {
 /**
  * Charges for a student who just joined a program or a stand-alone course.
  * `registration: false` skips the registration fee (the student already
- * studied at this school before it existed).
+ * studied at this school before it existed). Throws when a charge could not
+ * be made (safe to call again): "nothing owed" is only ever a fact.
  */
 export async function ensureEnrollmentCharges(args: {
   schoolId: string;
@@ -237,24 +246,20 @@ export async function ensureEnrollmentCharges(args: {
   courseId?: string | null;
   registration?: boolean;
 }): Promise<EnrollmentChargesResult> {
-  const none: EnrollmentChargesResult = { tuition: { outcome: "free" }, registration: { outcome: "free" } };
-  try {
-    if (!(await isFeatureEnabled(args.schoolId, "tuition"))) return none;
-    // First: when the fee is part of the program's price, the tuition is the rest of it.
-    const registration: RegistrationResult =
-      args.registration === false
-        ? { outcome: "free" }
-        : await ensureRegistrationCharge({ schoolId: args.schoolId, studentId: args.studentId, programId: args.programId, courseId: args.programId ? null : args.courseId });
-    const tuition = args.programId
-      ? await ensureProgramTuitionPayment(supabaseTuitionRepo, { schoolId: args.schoolId, studentId: args.studentId, programId: args.programId })
-      : await ensureCourseTuitionPayment(supabaseTuitionRepo, { schoolId: args.schoolId, studentId: args.studentId, courseId: args.courseId });
-    // A student with credit on file (e.g. a deposit) has it applied at once.
-    if (tuition.outcome === "created" || registration.outcome === "created") {
-      await syncStudentStatuses(args.schoolId, args.studentId);
-    }
-    return { tuition, registration };
-  } catch (err) {
-    logger.error({ err, studentId: args.studentId }, "[fees] enrolment charges failed");
-    return none;
+  if (!(await isFeatureEnabled(args.schoolId, "tuition"))) return { tuition: { outcome: "free" }, registration: { outcome: "free" } };
+  // First: when the fee is part of the program's price, the tuition is the rest of it.
+  const registration: RegistrationResult =
+    args.registration === false
+      ? { outcome: "free" }
+      : await ensureRegistrationCharge({ schoolId: args.schoolId, studentId: args.studentId, programId: args.programId, courseId: args.programId ? null : args.courseId });
+  if (registration.outcome === "error") throw new Error(registration.message);
+  const tuition = args.programId
+    ? await ensureProgramTuitionPayment(supabaseTuitionRepo, { schoolId: args.schoolId, studentId: args.studentId, programId: args.programId })
+    : await ensureCourseTuitionPayment(supabaseTuitionRepo, { schoolId: args.schoolId, studentId: args.studentId, courseId: args.courseId });
+  if (tuition.outcome === "error") throw new Error(tuition.message);
+  // A student with credit on file (e.g. a deposit) has it applied at once.
+  if (tuition.outcome === "created" || registration.outcome === "created") {
+    await syncStudentStatuses(args.schoolId, args.studentId);
   }
+  return { tuition, registration };
 }

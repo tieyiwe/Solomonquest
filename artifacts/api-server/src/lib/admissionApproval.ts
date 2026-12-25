@@ -281,17 +281,18 @@ interface BuiltEmail {
 
 /** The courses an application is about: the ones picked, else the program's. */
 async function applicationCourseIds(app: Record<string, unknown>): Promise<string[]> {
-  const { data: selections } = await supabaseAdmin
+  // Can't be read is not "chose none": the student was approved into no course.
+  const selections = must(await supabaseAdmin
     .from("application_course_selections")
     .select("course_id")
-    .eq("application_id", app.id as string);
+    .eq("application_id", app.id as string));
   const ids = (selections ?? []).map((s) => s.course_id as string);
   if (ids.length === 0 && app.program_id) {
-    const { data: programCourses } = await supabaseAdmin
+    const programCourses = must(await supabaseAdmin
       .from("courses")
       .select("id")
       .eq("program_id", app.program_id as string)
-      .eq("school_id", app.school_id as string);
+      .eq("school_id", app.school_id as string));
     return (programCourses ?? []).map((c) => c.id as string);
   }
   return ids;
@@ -411,7 +412,8 @@ export async function sendCongratulationsEmail(app: Record<string, unknown>): Pr
     await sendEmailOrThrow(built.to, built.rendered.subject, built.rendered.html, built.rendered.text);
     result = { status: "sent", sentAt: new Date().toISOString() };
   } catch (err: any) {
-    const message = String(err?.message ?? err ?? "Unknown error").slice(0, 500);
+    // Not written yet: the database, whose words say nothing to an admin. Else the mail service's own.
+    const message = built ? String(err?.message ?? err ?? "Unknown error").slice(0, 500) : "The email could not be prepared. Send it again in a moment.";
     logger.error({ err, applicationId: app.id }, "[admissions] congratulations email could not be sent");
     result = { status: "failed", error: message };
   }
@@ -576,11 +578,19 @@ export async function describeAdmission(app: Record<string, unknown>): Promise<A
   };
 }
 
+/** The words an admin reads: never the database's. */
+const NOT_BILLED: EnsureTuitionResult = { outcome: "error", message: "The tuition could not be created. Try again in a moment." };
+
 /**
  * Runs once per approval (the caller makes sure the status actually changed
  * and has already checked the profile plan): enrols the student, makes them
  * a student of the school (never demoting staff), creates the program's
  * tuition record, notifies them in-app and emails them.
+ *
+ * Throws when any of the first three couldn't be done (the caller takes the
+ * approval back, and approving again is safe): the admin was told "approved"
+ * and the student stood outside the school, in no course or without a bill,
+ * with nothing left that would put it right.
  */
 export async function runApprovalSideEffects(app: Record<string, unknown>, plan: AdmissionProfilePlan, opts: { newAccount?: boolean } = {}): Promise<ApprovalOutcome> {
   const applicationId = app.id as string;
@@ -593,7 +603,7 @@ export async function runApprovalSideEffects(app: Record<string, unknown>, plan:
   if (plan.action === "make_student") {
     // Guarded: only an account that is a student or has no role is changed,
     // whatever happened since the plan was made.
-    const { data: changed, error: profileError } = await supabaseAdmin
+    const changed = must(await supabaseAdmin
       .from("profiles")
       .update({ role: "student", school_id: schoolId })
       .eq("id", applicantId)
@@ -601,14 +611,13 @@ export async function runApprovalSideEffects(app: Record<string, unknown>, plan:
       // PostgREST re-applies an or=() filter to the RETURNING rows, so the
       // column it tests must be selected (or the update fails with 42703).
       .select("id, role")
-      .maybeSingle();
-    if (profileError) logger.error({ err: profileError }, "[applications] Failed to update student profile");
+      .maybeSingle());
     // A student of another school keeps that membership too (they can
     // switch back); this school becomes their active one. A role they have
     // HERE other than student (an admin, the owner, a teacher) is never
     // overwritten: upsertMembership replaces the role.
-    const roleHere = changed ? await schoolRoleOf(applicantId, schoolId).catch(() => null) : null;
-    if (changed && (!roleHere || roleHere === "student")) await upsertMembership(applicantId, schoolId, "student");
+    const roleHere = changed ? await schoolRoleOf(applicantId, schoolId) : null;
+    if (changed && (!roleHere || roleHere === "student")) await upsertMembership(applicantId, schoolId, "student", { orThrow: true });
     invalidateCachedProfile(applicantId);
     profileOutcome = { action: changed ? "make_student" : "keep_role", role: changed ? "student" : null, movedFromOtherSchool: !!changed && plan.movedFromOtherSchool };
     if (changed && plan.movedFromOtherSchool) {
@@ -627,15 +636,15 @@ export async function runApprovalSideEffects(app: Record<string, unknown>, plan:
     // here (never replacing a role they may have been given here meanwhile),
     // and their active school and roles elsewhere stay as they are. A role
     // with no school at all starts working here as a student.
-    await supabaseAdmin
+    must(await supabaseAdmin
       .from("profiles")
       .update({ role: "student", school_id: schoolId })
       .eq("id", applicantId)
       .is("school_id", null)
       .or("role.is.null,role.not.in.(super_admin,platform_supervisor)")
       .select("id, role")
-      .maybeSingle();
-    await ensureMembership(applicantId, schoolId, "student");
+      .maybeSingle());
+    await ensureMembership(applicantId, schoolId, "student", { orThrow: true });
     invalidateCachedProfile(applicantId);
     profileOutcome = { action: "add_student", role: "student", movedFromOtherSchool: false };
   }
@@ -643,6 +652,7 @@ export async function runApprovalSideEffects(app: Record<string, unknown>, plan:
   // 2. Tuition for a priced program + the registration fee (idempotent).
   // Before enrolment, so the enrolment step finds these charges in place.
   const tuition = await ensureTuitionForApplication(app);
+  if (tuition.outcome === "error") throw new Error("the tuition could not be billed");
   // What was already paid to complete the admission comes off that bill.
   const { data: billed } = await supabaseAdmin.from("student_applications").select("*").eq("id", applicationId).maybeSingle();
   await creditAdmissionPayment((billed as Record<string, unknown> | null) ?? app);
@@ -650,13 +660,7 @@ export async function runApprovalSideEffects(app: Record<string, unknown>, plan:
   // 3. Enrol in the selected courses (each cascades to its program's other
   // courses; a stand-alone course's own price is charged there).
   const courseIds = await applicationCourseIds(app);
-  for (const courseId of courseIds) {
-    try {
-      await enrollStudentInCourse(courseId, applicantId);
-    } catch (err: any) {
-      logger.error({ err }, "[applications] Failed to enroll student in course");
-    }
-  }
+  for (const courseId of courseIds) await enrollStudentInCourse(courseId, applicantId);
 
   // 4. In-app notification.
   const { data: school } = await supabaseAdmin.from("schools").select("name").eq("id", schoolId).maybeSingle();
@@ -700,20 +704,25 @@ export async function ensureTuitionForApplication(app: Record<string, unknown>):
     schoolId,
     studentId: app.applicant_id as string,
     programId: (app.program_id as string | null) ?? null,
-  }).catch((err) => {
-    logger.error({ err, applicationId: app.id }, "[applications] registration fee not created");
-    return null;
-  });
+  }).catch((err) => ({ outcome: "error" as const, message: String((err as Error)?.message ?? err) }));
+  if (registration.outcome === "error") {
+    logger.error({ err: registration.message, applicationId: app.id }, "[applications] registration fee not created");
+    return NOT_BILLED;
+  }
   const result = await ensureProgramTuitionPayment(supabaseTuitionRepo, {
     schoolId,
     studentId: app.applicant_id as string,
     programId: (app.program_id as string | null) ?? null,
   }).catch((err): EnsureTuitionResult => ({ outcome: "error", message: String((err as Error)?.message ?? err) }));
   if ((result.outcome === "created" || result.outcome === "existing") && app.tuition_payment_id !== result.paymentId) {
-    await supabaseAdmin.from("student_applications").update({ tuition_payment_id: result.paymentId }).eq("id", app.id as string);
+    const { error } = await supabaseAdmin.from("student_applications").update({ tuition_payment_id: result.paymentId }).eq("id", app.id as string);
+    if (error) return NOT_BILLED;
   }
-  if (result.outcome === "error") logger.error({ applicationId: app.id, message: result.message }, "[applications] tuition not created");
-  if (result.outcome === "created" || registration?.outcome === "created") {
+  if (result.outcome === "error") {
+    logger.error({ applicationId: app.id, message: result.message }, "[applications] tuition not created");
+    return NOT_BILLED;
+  }
+  if (result.outcome === "created" || registration.outcome === "created") {
     await syncStudentStatuses(schoolId, app.applicant_id as string);
   }
   return result;

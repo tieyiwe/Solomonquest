@@ -812,8 +812,9 @@ router.post("/courses/:id/enroll", requireAuth, async (req: AuthenticatedRequest
 
   try {
     await enrollStudentInCourse(id, studentId);
-  } catch (err: any) {
-    res.status(400).json({ error: err.message || "Failed to enroll student" });
+  } catch (err) {
+    req.log?.error?.({ err: (err as Error)?.message, courseId: id, studentId }, "enrolment failed");
+    res.status(500).json({ error: "The student could not be enrolled. Try again in a moment." });
     return;
   }
 

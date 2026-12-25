@@ -4,6 +4,7 @@ import { RECORDED_ROLES, recordPresence } from "../lib/schoolChangeLog";
 import { describePurgeError } from "../lib/purgeErrors";
 import { Router, type IRouter } from "express";
 import { attendancePercentOf, tallyAttendance } from "../lib/attendanceStats";
+import { must } from "../lib/must";
 import { supabaseAdmin } from "../lib/supabase";
 import { seesStudentContact } from "../lib/studentContact";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
@@ -320,7 +321,7 @@ router.delete("/users/:id", requireAuth, async (req: AuthenticatedRequest, res):
         res.status(409).json({ code: "owns_school", error: "This person owns a school. Transfer ownership first." });
         return;
       }
-      res.status(500).json({ error: "Could not remove this user from your school. Nothing was changed." });
+      res.status(500).json({ error: "This user could not be removed from your school. Try again in a moment." });
       return;
     }
     logPlatformAction({
@@ -1025,7 +1026,7 @@ router.patch("/users/:id/role", requireAuth, async (req: AuthenticatedRequest, r
     // The school owner keeps their admin role: another admin demoting them
     // would take the school over without the owner's consent (ownership is
     // only ever handed over by the owner, routes/ownership-transfer.ts).
-    const { data: school } = await supabaseAdmin.from("schools").select("owner_id").eq("id", req.schoolId ?? "").maybeSingle();
+    const school = must(await supabaseAdmin.from("schools").select("owner_id").eq("id", req.schoolId ?? "").maybeSingle());
     if (school?.owner_id && school.owner_id === id) {
       res.status(403).json({ error: "The school owner's role can't be changed. The owner can transfer ownership first.", code: "owner_role" });
       return;
@@ -1060,7 +1061,7 @@ router.patch("/users/:id/role", requireAuth, async (req: AuthenticatedRequest, r
         return;
       }
       req.log?.warn?.({ err: (err as Error).message }, "role change failed");
-      res.status(500).json({ error: "Could not change the role. Nothing was changed." });
+      res.status(500).json({ error: "The role could not be changed. Try again in a moment." });
       return;
     }
     if (changedFrom === null) {
@@ -1105,7 +1106,7 @@ router.patch("/users/:id/role", requireAuth, async (req: AuthenticatedRequest, r
         res.status(409).json(OWNS_SCHOOL);
         return;
       }
-      res.status(500).json({ error: "Could not change the role. Nothing was changed." });
+      res.status(500).json({ error: "The role could not be changed. Try again in a moment." });
       return;
     }
     if (role === "student" || role === "staff") await unassignFromSchoolCourses(id, before.school_id as string);

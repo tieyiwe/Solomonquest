@@ -249,6 +249,8 @@ export async function recomputeSubmissionLateness(assignmentId: string, studentI
     return;
   }
   if (updates.grade !== undefined) {
-    await supabaseAdmin.from("transcripts").update({ grade: String(updates.grade) }).eq("submission_id", sub.id as string);
+    const onTranscript = async () => (await supabaseAdmin.from("transcripts").update({ grade: String(updates.grade) }).eq("submission_id", sub.id as string)).error;
+    const failed = (await onTranscript()) && (await onTranscript());
+    if (failed) logger.error({ err: failed.message, submissionId: sub.id }, "recomputeSubmissionLateness: the transcript keeps the old grade");
   }
 }

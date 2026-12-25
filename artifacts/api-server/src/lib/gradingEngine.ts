@@ -147,27 +147,22 @@ export async function gradeSubmission(params: GradeSubmissionParams): Promise<Gr
     return { ok: false, status: 409, error: "The student handed in this work again just now. Reload to see it, then grade it." };
   }
 
-  // Fire-and-forget: transcript row + notification. Never block the grade
-  // response on these — a transcript/notification failure shouldn't make
-  // the grade itself appear to have failed to save.
-  supabaseAdmin
-    .from("transcripts")
-    .upsert(
-      {
-        student_id: existing.student_id,
-        school_id: assignment?.courses?.school_id ?? null,
-        course_id: assignment?.course_id ?? null,
-        assignment_id: existing.assignment_id,
-        submission_id: existing.id,
-        grade: String(finalGrade),
-        feedback: feedback ?? null,
-        graded_at: updates.graded_at,
-      },
-      { onConflict: "submission_id" }
-    )
-    .then(({ error }) => {
-      if (error) console.warn("[gradingEngine] transcript upsert failed:", error.message);
-    });
+  // The transcript's row, tried twice: left behind, the student's transcript
+  // kept the old grade (or none) and nothing ever put it right. Said below,
+  // after the notice: saving the same grade again writes it, but doesn't notify.
+  const transcript = {
+    student_id: existing.student_id,
+    school_id: assignment?.courses?.school_id ?? null,
+    course_id: assignment?.course_id ?? null,
+    assignment_id: existing.assignment_id,
+    submission_id: existing.id,
+    grade: String(finalGrade),
+    feedback: feedback ?? null,
+    graded_at: updates.graded_at,
+  };
+  const recordTranscript = async () => (await supabaseAdmin.from("transcripts").upsert(transcript, { onConflict: "submission_id" })).error;
+  const transcriptError = (await recordTranscript()) && (await recordTranscript());
+  if (transcriptError) console.error("[gradingEngine] transcript upsert failed:", transcriptError.message);
 
   // Re-saving the same mark (e.g. reopening the grading panel and pressing
   // Save) must not notify the student and parents again.
@@ -224,6 +219,8 @@ export async function gradeSubmission(params: GradeSubmissionParams): Promise<Gr
       .catch((e) => console.warn("[gradingEngine] certificate check failed:", e));
   }
 
+  // A database without the table, or a row it refuses, never blocks the grade.
+  if (transcriptError && !/^(23|42|PGRST)/.test(transcriptError.code ?? "")) return { ok: false, status: 500, error: "The grade is not on the student's transcript yet. Save it again in a moment." };
   return { ok: true, submission: updated };
 }
 
