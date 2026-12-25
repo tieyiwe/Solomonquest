@@ -36,7 +36,8 @@ export async function recordInstallmentPayment(input: {
   schoolId: string;
   studentId: string;
   paymentId: string;
-  installmentId: string;
+  /** Null only with an amount: a charge whose installments were never written. */
+  installmentId: string | null;
   currency?: string | null;
   amountCents?: number | null;
   source: "manual" | "stripe" | "simulated";

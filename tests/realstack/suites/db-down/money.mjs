@@ -58,6 +58,7 @@ const BOOKS = {
   "a refund": ["adminA", "POST", LEDGER, { kind: "refund", amountCents: 5000, method: "cash" }],
   "a payment voided": ["adminA", "POST", "/accounting/ledger/le1/void", { reason: "typed twice" }, undefined, { modes: all, done: [409] }],
   "marked paid": ["adminA", "POST", "/tuition-payments/ch1/simulate-pay", {}, undefined, { modes: all }],
+  "marked paid: a charge without installments": ["adminA", "POST", "/tuition-payments/ch1/simulate-pay", {}, () => sql(`delete from tuition_ledger_entries; delete from tuition_installments; update tuition_payments set status = 'pending'`), { done: [400] }],
   "a charge started in installments": ["s2", "POST", "/tuition-payments", { tuitionPlanId: "tp1", paymentMethod: "installments" }, undefined, { modes: all }],
   "zelle: reported payment confirmed": ["adminA", "POST", "/accounting/zelle/reports/SQZEL1/confirm", {}, undefined, { modes: all, done: [409] }],
   "zelle: application fee confirmed": ["adminA", "POST", "/accounting/zelle/reports/SQZEL2/confirm", {}, undefined, { modes: all, done: [409] }],
@@ -114,7 +115,7 @@ const READS = {
 };
 await writes(BOOKS, ["blip", "lost"]);
 await writes(MORE);
-await twiceWhileSlow({ "zelle: reported payment confirmed": BOOKS["zelle: reported payment confirmed"], "zelle: application fee confirmed": BOOKS["zelle: application fee confirmed"], "a charge started in installments": BOOKS["a charge started in installments"], "marked paid": BOOKS["marked paid"], "a payment voided": BOOKS["a payment voided"], "donation: received": BOOKS["donation: received"] });
+await twiceWhileSlow({ "zelle: reported payment confirmed": BOOKS["zelle: reported payment confirmed"], "zelle: application fee confirmed": BOOKS["zelle: application fee confirmed"], "a charge started in installments": BOOKS["a charge started in installments"], "marked paid": BOOKS["marked paid"], "marked paid: a charge without installments": BOOKS["marked paid: a charge without installments"], "a payment voided": BOOKS["a payment voided"], "donation: received": BOOKS["donation: received"] });
 await guards(GUARDS);
 await reads(READS);
 process.exit(ctx.finish() ? 1 : 0);

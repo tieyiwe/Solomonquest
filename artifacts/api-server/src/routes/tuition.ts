@@ -692,14 +692,16 @@ router.post(
             await syncStudentStatuses(payment.school_id as string, payment.student_id as string);
             return { status: 400, error: "Already fully paid" };
           }
-          const nth = ledger.entries.filter((e) => e.installment_id === next.item.id).length;
+          // A charge whose installments were never written is one item, with no installment to name.
+          const installmentId = next.item.id.startsWith("payment:") ? null : next.item.id;
+          const nth = ledger.entries.filter((e) => (installmentId ? e.installment_id === installmentId : e.payment_id === id && !e.installment_id)).length;
           try {
             await recordInstallmentPayment({
               id: namedUuid(`mark-paid:${next.item.id}:${nth}`),
               schoolId: payment.school_id as string,
               studentId: payment.student_id as string,
               paymentId: payment.id as string,
-              installmentId: next.item.id,
+              installmentId,
               amountCents: next.remainingCents,
               currency: payment.currency as string,
               source: isSchoolStaff && !isOwnPayment ? "manual" : "simulated",
