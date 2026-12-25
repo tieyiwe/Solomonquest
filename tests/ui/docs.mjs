@@ -35,6 +35,8 @@ export async function docsJourneys(env) {
   const press = async (root, name) => { const x = named(root, name).filter({ visible: true }).first(); await x.waitFor().catch(() => { throw new Error(`there is no "${name}"`); }); await x.click(); };
   const says = async (root, ...texts) => { for (const text of texts) await root.getByText(text, { exact: false }).filter({ visible: true }).first().waitFor().catch(() => { throw new Error(`"${text}" isn't on the page`); }); };
   const until = async (page, q, want, what) => { let got; for (let i = 0; i < 40; i++) { got = sql(q).trim(); if (got === want) return; await page.waitForTimeout(150); } throw new Error(`${what}: "${got}", not "${want}"`); };
+  /** "Before you start: confirm your email." */
+  const confirmed = () => sql(`update profiles p set email_verified_at = now(), email_verified_address = lower(au.email) from auth.users au where au.id = p.id and p.id = '${u("own")}'`);
   const inAlpha = () => ctx.call("POST", "/me/active-school", "own", { schoolId: A });
   const live = () => sql(`update schools set applications_open = true, stripe_connect_account_id = 'acct_alpha', stripe_connect_charges_enabled = true, payment_instructions = 'Bring it to the office' where id = '${A}';
     delete from registration_fees where school_id = '${A}'; insert into registration_fees (school_id, amount_cents, currency) values ('${A}', 20000, 'usd');`);
@@ -99,16 +101,16 @@ export async function docsJourneys(env) {
     await inAlpha(); live();
     const { c, page } = await open("own", sop.steps[0].link);
     await step("1-3 the rules", async () => {
-      await says(page, "Payments to complete an admission", "refundable", "Different for one program");
-      const card = page.getByTestId("admission-payment-settings").or(page.locator("main")).first();
-      await card.getByText(/After you approve/i).first().click();
-      await press(card, "Save").catch(async () => { await card.getByRole("button", { name: /^save/i }).last().click(); });
-      await until(page, `select applicant_when from admission_payment_settings where school_id = '${A}' and program_id is null`, "after_approval", "when an applicant pays");
+      await says(page, "Payments to complete an admission", "Different for one program");
+      const card = page.getByTestId("admission-payment-settings");
+      await card.getByRole("radio", { name: /After you approve/i }).first().click();
+      await press(card, "Save");
+      await until(page, `select applicant_when from admission_payment_settings where school_id = '${A}' and program_id is null`, "approval", "when an applicant pays");
     });
     const one = await applies(false);
     await page.goto(`${BASE}/dashboard/admin/admissions?review=${one.id}`, { waitUntil: "load" });
     await settle(page, 900);
-    await step("5 Approve and ask for payment", async () => { await press(page, "Approve and ask for payment"); await until(page, `select status from student_applications where id = '${one.id}'`, "awaiting_payment", "the application after asking"); });
+    await step("5 Approve and ask for payment", async () => { await press(page, "Approve and ask for payment"); await until(page, `select status from admission_payments where application_id = '${one.id}'`, "due", "what the applicant is asked for"); });
     await page.goto(`${BASE}/dashboard/admin/admissions?review=${one.id}`, { waitUntil: "load" });
     await settle(page, 900);
     await step("4 Mark as received enrols", async () => {
@@ -118,7 +120,7 @@ export async function docsJourneys(env) {
       await until(page, `select status from student_applications where id = '${one.id}'`, "approved", "the application once paid");
     });
     await step("6 declining someone who paid", async () => {
-      await ctx.call("PUT", "/admissions/payment-settings", "own", { school: { applicantWhen: "with_application", sponsorWhen: "billed", sponsorRegistration: true, sponsorTuition: false, registrationRefundable: true }, programs: [] });
+      await ctx.call("PUT", "/admissions/payment-settings", "own", { school: { applicantWhen: "application", sponsorWhen: "billed", sponsorRegistration: true, sponsorTuition: false, registrationRefundable: true }, programs: [] });
       const two = await applies(false);
       await page.goto(`${BASE}/dashboard/admin/admissions?review=${two.id}`, { waitUntil: "load" });
       await settle(page, 900);
@@ -130,7 +132,7 @@ export async function docsJourneys(env) {
       await page.goto(`${BASE}/dashboard/admin/admissions`, { waitUntil: "load" });
       await says(page, "Refunds to send");
       await press(page, "I sent it back");
-      await page.getByRole("dialog").or(page.getByRole("alertdialog")).last().getByRole("button", { name: /sent it back|confirm/i }).last().click({ timeout: 2500 }).catch(() => {});
+      await page.getByTestId("refund-sent-confirm").click();
       await until(page, `select count(*) from admission_payments where application_id = '${two.id}' and status = 'refunded'`, "1", "the refund sent");
       await settle(page, 700);
       if (await page.getByText("Refunds to send").filter({ visible: true }).count()) throw new Error("Refunds to send isn't empty");
@@ -183,7 +185,7 @@ export async function docsJourneys(env) {
   });
 
   await dcheck("admin-donations", "Allow donations, Copy link, Mark as received with thanks, It didn't arrive, the total in Accounting", async ({ step, sop }) => {
-    await inAlpha();
+    await inAlpha(); confirmed();
     sql(`delete from donations where school_id = '${A}'; update schools set stripe_connect_charges_enabled = false where id = '${A}'; delete from school_giving_settings where school_id = '${A}'`);
     const { c, page } = await open("own", sop.steps[0].link);
     await step("1 Allow donations", async () => {
@@ -235,10 +237,9 @@ export async function docsJourneys(env) {
   await dcheck("owner-transfer-ownership", "Danger Zone, the request, the Transfer code card with Reveal and Make a new code", async ({ step, sop }) => {
     process.env.TRANSFER_CODE_KEY ??= randomBytes(32).toString("base64");
     await inAlpha();
-    // "Before you start: confirm your email."
-    sql(`update profiles p set email_verified_at = now(), email_verified_address = lower(au.email) from auth.users au where au.id = p.id and p.id = '${u("own")}'`);
+    confirmed();
     const { c, page } = await open("own", sop.steps[0].link);
-    await step("1 Transfer Ownership", () => says(page, "Transfer Ownership"));
+    await step("1-2 the card and its request", async () => { await says(page, "Transfer school ownership", "Future owner"); await named(page, "Send transfer request").first().waitFor(); });
     await page.goto(BASE + sop.steps[2].link, { waitUntil: "load" });
     await step("3 Transfer code", async () => { await says(page, "Transfer code"); await named(page.getByTestId("transfer-code-card"), "Reveal").first().waitFor(); await named(page.getByTestId("transfer-code-card"), "Make a new code").first().waitFor(); });
     await c.close();
