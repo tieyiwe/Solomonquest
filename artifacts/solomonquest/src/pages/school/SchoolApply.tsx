@@ -1,3 +1,6 @@
+import { pressable } from "@/lib/pressable";
+import { okJson } from "@/lib/okJson";
+import { LoadFailed } from "@/components/common/States";
 import { useState, useEffect } from "react";
 import { paymentCodeMessage } from "@/lib/paymentErrors";
 import { SafeImage } from "@/components/common/SafeImage";
@@ -440,25 +443,25 @@ export default function SchoolApply() {
 
   // The school's published courses (public: the applicant isn't a member of
   // the school yet, so its own course list is the wrong one to read).
-  const { data: courses, isLoading: isCoursesLoading } = useQuery<Course[]>({
+  const { data: courses, isLoading: isCoursesLoading, isError: coursesFailed, refetch: refetchCourses } = useQuery<Course[]>({
     queryKey: ["public-courses", school?.id],
     queryFn: async () => {
       const res = await publicFetch(`/api/courses/public?school_id=${encodeURIComponent(school!.id)}`);
-      if (!res.ok) return [];
-      const rows = await res.json();
+      const rows = await okJson(res);
       return Array.isArray(rows) ? (rows as Course[]) : [];
     },
     enabled: !!school?.id,
   });
 
   // The school's application questions (public: visitors answer them too).
-  const { data: formConfig, isLoading: isFormLoading } = useQuery<ApplicationFormConfig | null>({
+  const { data: formConfig, isLoading: isFormLoading, isError: formFailed, refetch: refetchForm } = useQuery<ApplicationFormConfig | null>({
     queryKey: ["application-form", school?.id],
     queryFn: async () => {
       if (!school?.id) return null;
       const res = await publicFetch(`/api/schools/${school.id}/application-form`);
       if (res.status === 404) return null;
-      if (!res.ok) return null;
+      // A failure is shown (with Try again): taken for "no questions", the
+      // application went out without the answers the school requires.
       // The backend returns a bare array of { id, label, fieldType,
       // isRequired, options }. Map it to the { fields: [...] } shape this
       // page renders, otherwise formConfig.fields is always undefined and
@@ -469,7 +472,7 @@ export default function SchoolApply() {
         fieldType: ApplicationFormField["type"];
         isRequired?: boolean;
         options?: string[] | null;
-      }> = await res.json();
+      }> = await okJson(res);
       if (!Array.isArray(rows)) return null;
       return {
         fields: rows.map((f) => ({
@@ -581,6 +584,7 @@ export default function SchoolApply() {
   const canProceedStep1 = selectedCourseIds.length > 0 || !!selectedProgramId;
 
   const canProceedStep2 = () => {
+    if (isFormLoading || formFailed) return false;
     if (!formConfig?.fields) return true;
     return formConfig.fields
       .filter((f) => f.required)
@@ -975,7 +979,9 @@ export default function SchoolApply() {
             </div>
             )}
 
-            {isProgramsLoading || programsFailed || (hasPrograms && shownCourses.length === 0) ? null : isCoursesLoading ? (
+            {isProgramsLoading || programsFailed || (hasPrograms && shownCourses.length === 0) ? null : coursesFailed ? (
+              <LoadFailed onRetry={() => void refetchCourses()} />
+            ) : isCoursesLoading ? (
               <div className="space-y-3">
                 {[1, 2, 3].map((i) => (
                   <Skeleton key={i} className="h-20 w-full rounded-xl" />
@@ -999,10 +1005,13 @@ export default function SchoolApply() {
                     <Card
                       key={course.id}
                       className={cn(
-                        "cursor-pointer transition-all border-2",
+                        "cursor-pointer transition-all border-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                         isSelected ? "border-primary bg-primary/5" : "border-border hover:border-primary/50",
                       )}
                       onClick={() => toggleCourse(course.id)}
+                      {...pressable(() => toggleCourse(course.id), "checkbox")}
+                      aria-checked={isSelected}
+                      aria-label={course.title}
                     >
                       <CardContent className="flex items-center gap-4 p-4">
                         <div
@@ -1087,6 +1096,8 @@ export default function SchoolApply() {
                   <Skeleton key={i} className="h-16 w-full rounded-lg" />
                 ))}
               </div>
+            ) : formFailed ? (
+              <LoadFailed onRetry={() => void refetchForm()} />
             ) : formConfig?.fields && formConfig.fields.length > 0 ? (
               <div className="space-y-5">
                 {formConfig.fields.map((field) => (

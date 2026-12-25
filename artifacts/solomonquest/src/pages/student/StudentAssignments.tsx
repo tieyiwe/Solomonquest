@@ -56,7 +56,7 @@ import { formatDate, formatDateTime, formatTime } from "@/i18n/format";
 import { toast } from "sonner";
 import { useQueryClient } from "@tanstack/react-query";
 import { cn } from "@/lib/utils";
-import { EmptyState } from "@/components/common/States";
+import { EmptyState, LoadFailed } from "@/components/common/States";
 import PageHeader from "@/components/layout/PageHeader";
 import { Progress } from "@/components/ui/progress";
 import { DesktopSuggestion } from "@/components/common/DesktopSuggestion";
@@ -938,8 +938,8 @@ export function CourseAssignmentsList({ courseId, courseName }: { courseId: stri
 }
 
 export default function StudentAssignments() {
-  const { data: pendingAssignments, isLoading: isPendingLoading } = useListPendingAssignments();
-  const { data: courses, isLoading: isCoursesLoading } = useGetMyCourses();
+  const { data: pendingAssignments, isLoading: isPendingLoading, isError: pendingFailed, refetch: refetchPending } = useListPendingAssignments();
+  const { data: courses, isLoading: isCoursesLoading, isError: coursesFailed, refetch: refetchCourses } = useGetMyCourses();
   const [submitTarget, setSubmitTarget] = useState<Assignment | null>(null);
   const queryClient = useQueryClient();
 
@@ -972,21 +972,21 @@ export default function StudentAssignments() {
         <div className="grid grid-cols-3 gap-4">
           <Card className="border-destructive/30 bg-destructive/5">
             <CardContent className="p-4 text-center">
-              <p className="text-2xl font-bold text-destructive">{overdueAssignments.length}</p>
+              <p className="text-2xl font-bold text-destructive">{pendingFailed ? "—" : overdueAssignments.length}</p>
               <p className="text-xs text-muted-foreground mt-0.5">{t("student.assignments.overdue")}</p>
             </CardContent>
           </Card>
           <Card className="border-warning/30 bg-warning/10  ">
             <CardContent className="p-4 text-center">
               <p className="text-2xl font-bold text-warning ">
-                {upcomingAssignments.length}
+                {pendingFailed ? "—" : upcomingAssignments.length}
               </p>
               <p className="text-xs text-muted-foreground mt-0.5">{t("student.assignments.dueThisWeek")}</p>
             </CardContent>
           </Card>
           <Card>
             <CardContent className="p-4 text-center">
-              <p className="text-2xl font-bold text-foreground">{pendingAssignments?.length ?? 0}</p>
+              <p className="text-2xl font-bold text-foreground">{pendingFailed ? "—" : pendingAssignments?.length ?? 0}</p>
               <p className="text-xs text-muted-foreground mt-0.5">{t("student.assignments.totalPending")}</p>
             </CardContent>
           </Card>
@@ -1062,6 +1062,8 @@ export default function StudentAssignments() {
               ) : null;
             })()}
           </div>
+        ) : pendingFailed ? (
+          <LoadFailed onRetry={() => void refetchPending()} />
         ) : (
           <Card className="border-dashed bg-muted/20">
             <CardContent className="flex flex-col items-center justify-center p-16 text-center">
@@ -1103,6 +1105,8 @@ export default function StudentAssignments() {
                 </div>
               ))}
             </div>
+          ) : coursesFailed ? (
+            <LoadFailed onRetry={() => void refetchCourses()} />
           ) : (
             <Card className="border-dashed">
               <CardContent className="text-center py-10">

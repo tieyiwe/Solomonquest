@@ -1,5 +1,6 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { RoleLayout } from "@/components/layout/RoleLayout";
+import { LoadFailed } from "@/components/common/States";
 import { SafeImage } from "@/components/common/SafeImage";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/lib/supabase";
@@ -588,6 +589,9 @@ function ForumPageContent() {
   const [courses, setCourses] = useState<Course[]>([]);
   const [programs, setPrograms] = useState<Program[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
+  // The names behind the course and program badges, for a refresh after posting too.
+  const names = useRef<{ courses: Course[]; programs: Program[] }>({ courses: [], programs: [] });
   const [activeFilter, setActiveFilter] = useState<string>("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [modalOpen, setModalOpen] = useState(false);
@@ -628,22 +632,26 @@ function ForumPageContent() {
 
   const fetchTopics = useCallback(
     async (courseList?: Course[], programList?: Program[]) => {
-      if (!schoolId) return;
+      // Someone in no school (platform staff, a new account) has no forum: say so, don't wait forever.
+      if (!schoolId) { setIsLoading(false); return; }
+      if (courseList) names.current.courses = courseList;
+      if (programList) names.current.programs = programList;
       setIsLoading(true);
+      setFailed(false);
       try {
         const res = await apiFetch("/api/forum/topics");
         if (!res.ok) throw new Error(t("forum.loadFailed"));
         const data = await res.json();
-        const courseById = new Map((courseList ?? courses).map((c) => [c.id, c.name]));
-        const programById = new Map((programList ?? programs).map((p) => [p.id, p.name]));
+        const courseById = new Map(names.current.courses.map((c) => [c.id, c.name]));
+        const programById = new Map(names.current.programs.map((p) => [p.id, p.name]));
         setTopics((data ?? []).map((raw: any) => normalizeTopic(raw, courseById, programById)));
       } catch (err: any) {
         toast.error(err?.message ?? t("forum.loadError"));
+        setFailed(true);
       } finally {
         setIsLoading(false);
       }
     },
-    // eslint-disable-next-line react-hooks/exhaustive-deps
     [schoolId]
   );
 
@@ -699,7 +707,7 @@ function ForumPageContent() {
             {t("forum.subtitle")}
           </p>
         </div>
-        {isTeacherOrAdmin && (
+        {isTeacherOrAdmin && schoolId && (
           <Button onClick={() => setModalOpen(true)} className="gap-2 shrink-0">
             <Plus size={16} />
             {t("forum.newTopic")}
@@ -714,6 +722,7 @@ function ForumPageContent() {
           <input
             type="search"
             placeholder={t("forum.searchPlaceholder")}
+            aria-label={t("forum.searchPlaceholder")}
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             className="w-full pl-9 pr-4 py-2 min-h-10 text-base sm:text-sm rounded-lg border bg-background focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-0"
@@ -764,13 +773,15 @@ function ForumPageContent() {
             </div>
           ))}
         </div>
+      ) : failed ? (
+        <LoadFailed onRetry={() => void fetchTopics()} />
       ) : displayedTopics.length === 0 ? (
         <div className="rounded-xl border bg-card py-20 flex flex-col items-center gap-3 text-muted-foreground">
           <MessageSquare size={40} className="opacity-30" />
           <p className="font-semibold text-base">
             {searchQuery ? t("forum.noMatch") : t("forum.noTopics")}
           </p>
-          {!searchQuery && isTeacherOrAdmin && (
+          {!searchQuery && isTeacherOrAdmin && schoolId && (
             <Button variant="outline" size="sm" onClick={() => setModalOpen(true)}>
               <Plus size={14} className="mr-1.5" />
               {t("forum.createFirst")}
@@ -807,7 +818,7 @@ function ForumPageContent() {
       )}
 
       {/* ── Stats footer ── */}
-      {!isLoading && displayedTopics.length > 0 && (
+      {!isLoading && !failed && displayedTopics.length > 0 && (
         <p className="text-xs text-muted-foreground text-center">
           {t("forum.showing", { shown: displayedTopics.length, count: topics.length })}
         </p>

@@ -1,3 +1,4 @@
+import { LoadFailed } from "@/components/common/States";
 import { useState, useEffect, useRef } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/lib/supabase";
@@ -146,6 +147,8 @@ export default function MessagesPage() {
   const isMobile = useIsMobile();
 
   const [folder, setFolder] = useState<Folder>("inbox");
+  // Which read failed ("" = none): the list then says so, not "No messages yet".
+  const [failed, setFailed] = useState<"" | "folder" | "search">("");
   const [messages, setMessages] = useState<Message[]>([]);
   const [loading, setLoading] = useState(false);
   const [selectedMessage, setSelectedMessage] = useState<Message | null>(null);
@@ -203,6 +206,7 @@ export default function MessagesPage() {
   async function fetchMessages() {
     // There is no /api/messages/search route (it was caught by
     // GET /messages/:id); the search folder is populated by searchMessages.
+    setFailed("");
     if (folder === "search") {
       setMessages([]);
       return;
@@ -212,7 +216,8 @@ export default function MessagesPage() {
       const endpoint =
         folder === "inbox" ? "/api/messages/inbox" : "/api/messages/sent";
       const res = await apiFetch(endpoint);
-      if (res.ok) {
+      if (!res.ok) setFailed("folder");
+      else {
         const data = await res.json();
         const rows: Message[] = (Array.isArray(data) ? data : data.messages ?? []).map(normalizeMessage);
         setMessages(rows);
@@ -240,7 +245,7 @@ export default function MessagesPage() {
         setRecentContacts(contacts.slice(0, 5));
       }
     } catch {
-      // silently fail
+      setFailed("folder");
     } finally {
       setLoading(false);
     }
@@ -249,6 +254,7 @@ export default function MessagesPage() {
   async function searchMessages() {
     if (!searchQuery.trim()) return;
     setLoading(true);
+    setFailed("");
     try {
       // No server-side search endpoint exists; search the caller's own
       // inbox + sent folders client-side.
@@ -258,7 +264,7 @@ export default function MessagesPage() {
       ]);
       const rows: Message[] = [];
       for (const res of [inboxRes, sentRes]) {
-        if (!res.ok) continue;
+        if (!res.ok) throw new Error(String(res.status));
         const data = await res.json();
         rows.push(...(Array.isArray(data) ? data : data.messages ?? []).map(normalizeMessage));
       }
@@ -275,7 +281,7 @@ export default function MessagesPage() {
           .sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)))
       );
     } catch {
-      // silently fail
+      setFailed("search");
     } finally {
       setLoading(false);
     }
@@ -411,6 +417,7 @@ export default function MessagesPage() {
     <div className="flex h-[100dvh] flex-col">
     {/* The school (and the account), as at the top of every page. */}
     <SchoolTopBar title={t("nav.messages")} />
+    <h1 className="sr-only">{t("nav.messages")}</h1>
     <div
       style={{
         display: "flex",
@@ -714,6 +721,8 @@ export default function MessagesPage() {
             >
               {t("common.loading")}
             </div>
+          ) : failed ? (
+            <LoadFailed onRetry={() => void (failed === "search" ? searchMessages() : fetchMessages())} />
           ) : displayMessages.length === 0 ? (
             <div
               style={{

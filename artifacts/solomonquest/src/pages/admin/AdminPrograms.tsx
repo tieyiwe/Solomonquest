@@ -1,3 +1,5 @@
+import { LoadFailed } from "@/components/common/States";
+import { okJson } from "@/lib/okJson";
 import { useState, useEffect } from "react";
 import { installmentProblem, paymentCodeMessage } from "@/lib/paymentErrors";
 import { Link } from "wouter";
@@ -86,16 +88,21 @@ function ProgramRosterTab({ programId }: { programId: string }) {
   const [students, setStudents] = useState<ProgramRosterStudent[]>([]);
   const [loading, setLoading] = useState(true);
   const [viewStudentId, setViewStudentId] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
+    setLoading(true);
+    setFailed(false);
     apiFetch(`/api/programs/${programId}/students`)
-      .then((r) => r.json())
+      .then(okJson)
       .then((data) => setStudents(Array.isArray(data) ? data : []))
-      .catch(() => {})
+      .catch(() => setFailed(true))
       .finally(() => setLoading(false));
-  }, [programId]);
+  }, [programId, attempt]);
 
   if (loading) return <LoadingRows rows={3} />;
+  if (failed) return <LoadFailed onRetry={() => setAttempt((n) => n + 1)} />;
 
   return (
     <div>
@@ -189,9 +196,15 @@ function ProgramTuitionTab({ programId, onSaved }: { programId: string; onSaved?
   const [regHasOwn, setRegHasOwn] = useState(false);
   const [reg, setReg] = useState<RegistrationFeeValue | null>(null);
 
+  // A price that couldn't be read is not "Free": Save would tell the admin so, or replace the real price.
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+
   useEffect(() => {
+    setLoading(true);
+    setFailed(false);
     const plansLoaded = apiFetch(`/api/tuition-plans?programId=${programId}`)
-      .then((r) => r.json())
+      .then(okJson)
       .then((plans: TuitionPlan[]) => {
         const plan = Array.isArray(plans) ? plans[0] : undefined;
         if (plan) {
@@ -207,7 +220,7 @@ function ProgramTuitionTab({ programId, onSaved }: { programId: string; onSaved?
           setDueDate(plan.balanceDueDate ?? "");
         }
       })
-      .catch(() => {});
+      .catch(() => setFailed(true));
     const feesLoaded = apiJson<PricingResponse>("/api/tuition/pricing")
       .then((d) => {
         const p = d.programs.find((x) => x.id === programId);
@@ -224,7 +237,7 @@ function ProgramTuitionTab({ programId, onSaved }: { programId: string; onSaved?
       })
       .catch(() => {});
     Promise.all([plansLoaded, feesLoaded]).finally(() => setLoading(false));
-  }, [programId]);
+  }, [programId, attempt]);
 
   const typedCents = Number.isFinite(parseFloat(amount)) ? Math.round(parseFloat(amount) * 100) : 0;
 
@@ -304,6 +317,7 @@ function ProgramTuitionTab({ programId, onSaved }: { programId: string; onSaved?
   };
 
   if (loading) return <LoadingRows rows={3} />;
+  if (failed) return <LoadFailed onRetry={() => setAttempt((n) => n + 1)} />;
 
   return (
     <div className="space-y-4" data-testid="program-price-form">
@@ -395,8 +409,9 @@ function ProgramTuitionTab({ programId, onSaved }: { programId: string; onSaved?
 }
 
 /** Price shown in the Programs list; opens the price editor. */
-function ProgramPriceCell({ plan, onClick }: { plan: TuitionPlan | undefined; onClick: () => void }) {
-  const label = plan && plan.amountCents > 0 ? formatMoney(plan.amountCents, plan.currency) : t("admin.programs.free");
+function ProgramPriceCell({ plan, unknown, onClick }: { plan: TuitionPlan | undefined; unknown?: boolean; onClick: () => void }) {
+  // Prices that could not be read are not "Free".
+  const label = unknown ? "—" : plan && plan.amountCents > 0 ? formatMoney(plan.amountCents, plan.currency) : t("admin.programs.free");
   return (
     <button
       type="button"
@@ -404,7 +419,7 @@ function ProgramPriceCell({ plan, onClick }: { plan: TuitionPlan | undefined; on
       className="inline-flex flex-col items-start rounded-md px-2 py-1 -mx-2 text-left hover:bg-muted"
       aria-label={t("admin.programs.priceAria", { label })}
     >
-      <span className={`text-sm font-medium ${plan && plan.amountCents > 0 ? "text-foreground" : "text-success"}`}>{label}</span>
+      <span className={`text-sm font-medium ${plan && plan.amountCents > 0 ? "text-foreground" : unknown ? "text-muted-foreground" : "text-success"}`}>{label}</span>
       {plan && plan.amountCents > 0 && plan.allowInstallments && (
         <span className="text-[11px] text-muted-foreground">
           {plan.installmentMode === "flexible"
@@ -574,7 +589,7 @@ function ProgramFormDialog({
                 {t("admin.programs.activeHint")}
               </p>
             </div>
-            <Switch checked={form.isActive} onCheckedChange={(v) => set("isActive", v)} />
+            <Switch aria-label={t("admin.programs.active")} checked={form.isActive} onCheckedChange={(v) => set("isActive", v)} />
           </div>
 
           {mode === "edit" && program && (
@@ -612,18 +627,17 @@ export default function AdminPrograms() {
   const [priceProgram, setPriceProgram] = useState<Program | null>(null);
 
   // Every program plan for the school, to show each program's price in the list.
-  const { data: plans, refetch: refetchPlans } = useQuery<TuitionPlan[]>({
+  const { data: plans, isError: plansFailed, refetch: refetchPlans } = useQuery<TuitionPlan[]>({
     queryKey: ["program-tuition-plans"],
     queryFn: async () => {
       const res = await apiFetch("/api/tuition-plans");
-      if (!res.ok) return [];
-      const rows = await res.json();
+      const rows = await okJson(res);
       return Array.isArray(rows) ? rows : [];
     },
   });
   const planByProgram = new Map((plans ?? []).filter((p) => p.programId).map((p) => [p.programId as string, p]));
 
-  const { data: programs, isLoading } = useListPrograms();
+  const { data: programs, isLoading, isError: listFailed, refetch: refetchList } = useListPrograms();
   const { data: courses } = useListCourses();
   const updateArchive = useUpdateProgram();
 
@@ -727,6 +741,7 @@ export default function AdminPrograms() {
           <Input
             className="pl-9"
             placeholder={t("admin.programs.search")}
+            aria-label={t("admin.programs.search")}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
@@ -747,6 +762,8 @@ export default function AdminPrograms() {
                   </div>
                 ))}
               </div>
+            ) : listFailed ? (
+              <LoadFailed onRetry={() => void refetchList()} />
             ) : filtered.length === 0 ? (
               <div className="text-center py-20 text-muted-foreground">
                 <Layers className="h-10 w-10 mx-auto mb-3 opacity-30" />
@@ -836,7 +853,7 @@ export default function AdminPrograms() {
                         </div>
                       </TableCell>
                       <TableCell>
-                        <ProgramPriceCell plan={planByProgram.get(program.id)} onClick={() => setPriceProgram(program)} />
+                        <ProgramPriceCell plan={planByProgram.get(program.id)} unknown={plansFailed} onClick={() => setPriceProgram(program)} />
                       </TableCell>
                       <TableCell>
                         <Badge

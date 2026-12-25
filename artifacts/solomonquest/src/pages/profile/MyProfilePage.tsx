@@ -1,3 +1,5 @@
+import { LoadFailed } from "@/components/common/States";
+import { okJson } from "@/lib/okJson";
 import { useEffect, useRef, useState } from "react";
 import { isStrongPassword } from "@/lib/passwordRules";
 import { PasswordChecklist } from "@/components/forms/PasswordChecklist";
@@ -346,11 +348,16 @@ function ProfileForm() {
   const [uploading, setUploading] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
+  // A failed read left the form blank, and Save then wiped the person's name.
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     if (!user?.id) return;
     let cancelled = false;
+    setFailed(false);
+    setLoading(true);
     authedFetch(`/api/users/${user.id}`)
-      .then((r) => r.json())
+      .then((r) => okJson(r))
       .then((data) => {
         if (cancelled) return;
         setFirstName(data.firstName ?? data.first_name ?? "");
@@ -360,10 +367,10 @@ function ProfileForm() {
         setAvatarUrl(data.avatarUrl ?? data.avatar_url ?? "");
         setEmail(data.email ?? "");
       })
-      .catch(() => toast.error(t("profile.loadFailed")))
+      .catch(() => { if (!cancelled) setFailed(true); })
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
-  }, [user?.id]);
+  }, [user?.id, attempt]);
 
   const handleAvatarFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -434,10 +441,12 @@ function ProfileForm() {
     );
   }
 
+  if (failed) return <LoadFailed onRetry={() => setAttempt((n) => n + 1)} />;
+
   const fullName = [firstName, lastName].filter(Boolean).join(" ") || t("profile.user");
 
   return (
-    <div className="max-w-2xl mx-auto space-y-6">
+    <div className="max-w-2xl mx-auto space-y-6 sq-wrap-buttons">
       <div>
         <h1 className="text-2xl font-bold tracking-tight text-foreground">{t("profile.title")}</h1>
         <p className="text-muted-foreground mt-0.5">{t("profile.subtitle")}</p>
@@ -476,11 +485,11 @@ function ProfileForm() {
               onChange={handleAvatarFile}
             />
           </div>
-          <div>
+          <div className="min-w-0 break-words">
             <p className="font-semibold text-foreground">{fullName}</p>
             <p className="text-sm text-muted-foreground">{email}</p>
             {user?.role && (
-              <Badge variant="outline" className="mt-1 capitalize">{roleLabel(user.role)}</Badge>
+              <Badge variant="outline" className="mt-1">{roleLabel(user.role)}</Badge>
             )}
           </div>
         </CardContent>

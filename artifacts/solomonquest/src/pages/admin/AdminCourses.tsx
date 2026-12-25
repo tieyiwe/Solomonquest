@@ -1,3 +1,5 @@
+import { LoadFailed } from "@/components/common/States";
+import { okJson } from "@/lib/okJson";
 import { useState, useEffect } from "react";
 import { installmentProblem, paymentCodeMessage } from "@/lib/paymentErrors";
 import { Link } from "wouter";
@@ -182,9 +184,14 @@ function TuitionTab({ courseId, programId, programName }: { courseId: string; pr
   const [saving, setSaving] = useState(false);
   const flexible = allowInstallments && installmentMode === "flexible";
 
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+
   useEffect(() => {
+    setLoading(true);
+    setFailed(false);
     apiFetch(`/api/tuition-plans?courseId=${courseId}`)
-      .then((r) => r.json())
+      .then(okJson)
       .then((plans: TuitionPlan[]) => {
         const plan = plans?.[0];
         if (plan) {
@@ -198,9 +205,9 @@ function TuitionTab({ courseId, programId, programName }: { courseId: string; pr
           setDueDate(plan.balanceDueDate ?? "");
         }
       })
-      .catch(() => {})
+      .catch(() => setFailed(true))
       .finally(() => setLoading(false));
-  }, [courseId]);
+  }, [courseId, attempt]);
 
   const handleSave = async () => {
     if (!amount.trim() || parseFloat(amount) < 0) {
@@ -247,6 +254,7 @@ function TuitionTab({ courseId, programId, programName }: { courseId: string; pr
   };
 
   if (loading) return <LoadingRows rows={3} />;
+  if (failed) return <LoadFailed onRetry={() => setAttempt((n) => n + 1)} />;
 
   if (programId) {
     return (
@@ -341,17 +349,19 @@ function describeAuditEntry(entry: CourseAuditLogEntry): string {
 function CourseHistoryDialog({ course }: { course: Course }) {
   const [open, setOpen] = useState(false);
   const [entries, setEntries] = useState<CourseAuditLogEntry[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
     if (!open) return;
     setLoading(true);
     apiFetch(`/api/courses/${course.id}/audit-log`)
-      .then((res) => (res.ok ? res.json() : []))
-      .then((data) => setEntries(data))
-      .catch(() => setEntries([]))
+      .then(okJson)
+      .then((data) => { setEntries(data); setFailed(false); })
+      .catch(() => setFailed(true))
       .finally(() => setLoading(false));
-  }, [open, course.id]);
+  }, [open, course.id, attempt]);
 
   const createdAt = (course as any).createdAt as string | null | undefined;
   const createdByName = (course as any).createdByName as string | null | undefined;
@@ -382,6 +392,8 @@ function CourseHistoryDialog({ course }: { course: Course }) {
                 <Skeleton className="h-4 w-full" />
                 <Skeleton className="h-4 w-3/4" />
               </div>
+            ) : failed ? (
+              <LoadFailed onRetry={() => setAttempt((n) => n + 1)} />
             ) : !entries || entries.length === 0 ? (
               <p className="p-4 text-sm text-muted-foreground">{t("admin.courses.noLog")}</p>
             ) : (
@@ -406,15 +418,21 @@ function CourseRosterTab({ courseId }: { courseId: string }) {
   const [loading, setLoading] = useState(true);
   const [viewStudentId, setViewStudentId] = useState<string | null>(null);
 
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+
   useEffect(() => {
+    setLoading(true);
+    setFailed(false);
     apiFetch(`/api/courses/${courseId}/students`)
-      .then((r) => r.json())
+      .then(okJson)
       .then((data) => setStudents(Array.isArray(data) ? data : []))
-      .catch(() => {})
+      .catch(() => setFailed(true))
       .finally(() => setLoading(false));
-  }, [courseId]);
+  }, [courseId, attempt]);
 
   if (loading) return <LoadingRows rows={3} />;
+  if (failed) return <LoadFailed onRetry={() => setAttempt((n) => n + 1)} />;
 
   return (
     <div>
@@ -579,7 +597,7 @@ function EnrollPricingChooser({ value, onChange, currency }: { value: EnrollPric
       )}
       {value.mode === "fee" && (
         <div className="space-y-3">
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div className="space-y-1.5">
               <Label htmlFor="enroll-pricing-fee">{t("admin.courses.enrollPricing.feeLabel", { currency: currency.toUpperCase() })}</Label>
               <Input id="enroll-pricing-fee" type="number" min="0" step="0.01" inputMode="decimal" placeholder="0.00" value={value.fee} onChange={(e) => set({ fee: e.target.value })} />
@@ -654,14 +672,18 @@ function CourseFormDialog({
   const { user } = useAuth();
   const canPrice = user?.role === "admin" || user?.role === "super_admin";
   const [pricing, setPricing] = useState<EnrollPricingDraft>(defaultPricing);
-  const [currency, setCurrency] = useState("usd");
+  // null until the school's currency is known: a price is never saved in a guessed one.
+  const [currency, setCurrency] = useState<string | null>(null);
+  const [currencyFailed, setCurrencyFailed] = useState(false);
+  const [currencyTry, setCurrencyTry] = useState(0);
   useEffect(() => {
     if (!open || mode !== "create" || !canPrice) return;
+    setCurrencyFailed(false);
     apiFetch("/api/tuition/pricing")
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d) => d?.currency && setCurrency(String(d.currency)))
-      .catch(() => {});
-  }, [open, mode, canPrice]);
+      .then(okJson)
+      .then((d) => setCurrency(String(d?.currency || "usd")))
+      .catch(() => setCurrencyFailed(true));
+  }, [open, mode, canPrice, currencyTry]);
   // School > program > course: every new course is either part of a program
   // (tuition comes from the program) or a standalone course (its own tuition).
   // The admin picks one explicitly; nothing is preselected on create.
@@ -737,7 +759,7 @@ function CourseFormDialog({
 
     const pricingFor = mode === "create" && kind === "standalone" && canPrice;
     if (pricingFor) {
-      const problem = pricingProblem(pricing, currency);
+      const problem = currency ? pricingProblem(pricing, currency) : pricing.mode === "free" ? null : t("common.loadFailed");
       if (problem) {
         toast.error(problem);
         return;
@@ -755,7 +777,7 @@ function CourseFormDialog({
             if (pricingFor && created?.id) {
               let priced = false;
               try {
-                await saveEnrollPricing(String(created.id), pricing, currency);
+                await saveEnrollPricing(String(created.id), pricing, currency ?? "usd");
                 priced = true;
               } catch (err) {
                 toast.warning(t(publishAfterPricing ? "admin.courses.enrollPricing.saveFailedDraft" : "admin.courses.enrollPricing.saveFailed"), { description: (err as Error).message });
@@ -814,7 +836,7 @@ function CourseFormDialog({
         <div className="space-y-4 py-2">
           <fieldset className="space-y-2" data-testid="course-kind">
             <legend className="text-sm font-medium mb-1.5">{t("admin.courses.kindQuestion")}</legend>
-            <div role="radiogroup" aria-label={t("admin.courses.kindQuestion")} className="grid gap-2 sm:grid-cols-2">
+            <div role="radiogroup" aria-label={t("admin.courses.kindQuestion")} className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               {(["program", "standalone"] as const).map((k) => (
                 <button
                   key={k}
@@ -866,7 +888,11 @@ function CourseFormDialog({
               </p>
             )}
             {kind === "standalone" && mode === "create" && (canPrice ? (
-              <EnrollPricingChooser value={pricing} onChange={setPricing} currency={currency} />
+              currency || !currencyFailed ? (
+                <EnrollPricingChooser value={pricing} onChange={setPricing} currency={currency ?? ""} />
+              ) : (
+                <LoadFailed onRetry={() => setCurrencyTry((n) => n + 1)} />
+              )
             ) : (
               <p className="text-xs text-muted-foreground" data-testid="enroll-pricing-admin-only">{t("admin.courses.enrollPricing.adminOnly")}</p>
             ))}
@@ -1159,7 +1185,7 @@ export default function AdminCourses() {
   const [createOpen, setCreateOpen] = useState(false);
   const [editCourse, setEditCourse] = useState<Course | null>(null);
 
-  const { data: courses, isLoading } = useListCourses();
+  const { data: courses, isLoading, isError: listFailed, refetch: refetchList } = useListCourses();
   const { data: programs } = useListPrograms();
   const deleteCourse = useDeleteCourse();
   const [recordsInfo, setRecordsInfo] = useState<CourseRecordsInfo | null>(null);
@@ -1245,6 +1271,8 @@ export default function AdminCourses() {
                   </div>
                 ))}
               </div>
+            ) : listFailed ? (
+              <LoadFailed onRetry={() => void refetchList()} />
             ) : filtered.length === 0 ? (
               <div className="text-center py-20 text-muted-foreground">
                 <BookOpen className="h-10 w-10 mx-auto mb-3 opacity-30" />

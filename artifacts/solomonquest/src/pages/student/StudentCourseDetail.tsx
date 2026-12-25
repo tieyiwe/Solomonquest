@@ -1,3 +1,5 @@
+import { LoadFailed } from "@/components/common/States";
+import { loadFailed } from "@/lib/okJson";
 import { reportLiveSessionJoin } from "@/lib/attendance";
 import { useMyFeatures } from "@/lib/roleFeatures";
 import { useState } from "react";
@@ -272,11 +274,11 @@ function QuizzesTab({ courseId }: { courseId: string }) {
     <div className="space-y-3">
       {quizzes.filter((q) => q.is_published).map((quiz) => (
         <Card key={quiz.id} className="hover:border-primary/40 transition-colors">
-          <CardContent className="flex items-center gap-4 p-4">
+          <CardContent className="flex flex-wrap items-center gap-x-4 gap-y-2 p-4">
             <div className="h-10 w-10 rounded-lg bg-chart-5/10 flex items-center justify-center shrink-0">
               <FileQuestion className="h-5 w-5 text-chart-5 " />
             </div>
-            <div className="flex-1 min-w-0">
+            <div className="min-w-40 flex-1">
               <p className="font-medium text-foreground">{quiz.title}</p>
               <div className="flex items-center gap-3 mt-1 flex-wrap">
                 {quiz.questions_count != null && (
@@ -305,7 +307,7 @@ function QuizzesTab({ courseId }: { courseId: string }) {
                 {t("assignment.schedule.opens", { date: formatScheduleDate(quiz.opens_at) })}
               </span>
             ) : (
-              <Button size="sm" asChild className="shrink-0">
+              <Button size="sm" asChild className="ml-auto">
                 <Link href={`/dashboard/student/quiz/${quiz.id}`}>
                   {t("student.course.takeQuiz")}
                   <ArrowLeft className="ml-1.5 h-3 w-3 rotate-180" />
@@ -382,9 +384,9 @@ function VideoTab({ courseId }: { courseId: string }) {
   return (
     <div className="space-y-4">
       <Card className="border-success/30 bg-success/10  ">
-        <CardContent className="flex items-center gap-4 p-4">
+        <CardContent className="flex flex-wrap items-center gap-x-4 gap-y-2 p-4">
           <div className="h-3 w-3 rounded-full bg-success animate-pulse shrink-0" />
-          <div className="flex-1">
+          <div className="min-w-40 flex-1">
             <p className="font-semibold text-success ">{t("student.course.liveInProgress")}</p>
             {safeFormat(videoSession.started_at, "time") && (
               <p className="text-xs text-success ">
@@ -394,7 +396,7 @@ function VideoTab({ courseId }: { courseId: string }) {
           </div>
           <Button
             size="sm"
-            className="bg-success hover:bg-success/90 text-success-foreground shrink-0"
+            className="bg-success hover:bg-success/90 text-success-foreground ml-auto"
             onClick={() => {
               setJoining(true);
               // Opening the class records attendance for an enrolled student.
@@ -427,7 +429,7 @@ export default function StudentCourseDetail() {
   const [activeTab, setActiveTab] = useState("overview");
   const features = useMyFeatures();
 
-  const { data: course, isLoading: isCourseLoading } = useGetCourse(courseId, {
+  const { data: course, isLoading: isCourseLoading, error: courseError, refetch: refetchCourse } = useGetCourse(courseId, {
     query: { enabled: !!courseId },
   });
 
@@ -439,6 +441,14 @@ export default function StudentCourseDetail() {
           <Skeleton className="h-48 w-full rounded-xl" />
           <Skeleton className="h-10 w-full rounded-lg" />
         </div>
+      </StudentLayout>
+    );
+  }
+
+  if (!course && loadFailed(courseError)) {
+    return (
+      <StudentLayout>
+        <LoadFailed onRetry={() => void refetchCourse()} />
       </StudentLayout>
     );
   }
@@ -459,7 +469,7 @@ export default function StudentCourseDetail() {
 
   return (
     <StudentLayout>
-      <div className="space-y-6 max-w-5xl mx-auto">
+      <div className="space-y-6 sq-wrap-buttons max-w-5xl mx-auto">
         <Button
           variant="ghost"
           size="sm"
@@ -539,7 +549,7 @@ export default function StudentCourseDetail() {
               </Card>
             )}
 
-            <div className="grid sm:grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <Card
                 className="cursor-pointer hover:border-primary/50 transition-colors"
                 onClick={() => setActiveTab("assignments")}

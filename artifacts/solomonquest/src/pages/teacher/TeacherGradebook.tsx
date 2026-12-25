@@ -1,3 +1,4 @@
+import { pressable } from "@/lib/pressable";
 import { downloadCsv } from "@/lib/csv";
 import { useState, useCallback, useEffect, useRef } from "react";
 import { Link } from "wouter";
@@ -59,7 +60,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
-import { EmptyState } from "@/components/common/States";
+import { EmptyState, LoadFailed } from "@/components/common/States";
 import { HelpLink } from "@/help/components/HelpLink";
 import { isScheduled, formatScheduleDate } from "@/components/assignments/Schedule";
 import { refreshGraded } from "@/lib/gradesChanged";
@@ -690,18 +691,15 @@ function CourseGradebook({ courseId, courseTitle }: { courseId: string; courseTi
                             ? Math.round((sub.grade! / a.pointsPossible) * 100)
                             : null;
 
+                        const name = `${student.firstName || ""} ${student.lastName || ""}`.trim();
+                        const openCell = () => handleCellClick(student.id, name, a);
                         return (
                           <TableCell
                             key={a.id}
                             className="text-center cursor-pointer hover:bg-primary/5 transition-colors"
-                            onClick={() =>
-                              handleCellClick(
-                                student.id,
-                                `${student.firstName || ""} ${student.lastName || ""}`.trim(),
-                                a
-                              )
-                            }
+                            onClick={openCell}
                           >
+                            <div {...pressable(openCell)} aria-label={`${name}: ${a.title}, ${graded ? `${sub!.grade}/${a.pointsPossible ?? "?"}` : sub ? t("teacher.reminders.pending") : "—"}`} className="inline-block min-w-8 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
                             {graded ? (
                               <div className="inline-flex flex-col items-center gap-0.5">
                                 <span className={cn("text-sm", gradeColor(pct))}>
@@ -728,6 +726,7 @@ function CourseGradebook({ courseId, courseTitle }: { courseId: string; courseTi
                             ) : (
                               <span className="text-xs text-muted-foreground">—</span>
                             )}
+                            </div>
                           </TableCell>
                         );
                       })}
@@ -794,7 +793,7 @@ function SubmissionFetcher({
 // ── Main Page ─────────────────────────────────────────────────────────────────
 
 export default function TeacherGradebook() {
-  const { data: courses, isLoading: isCoursesLoading } = useGetMyCourses();
+  const { data: courses, isLoading: isCoursesLoading, isError: coursesFailed, refetch: refetchCourses } = useGetMyCourses();
   const [selectedCourseId, setSelectedCourseId] = useState<string | null>(null);
 
   const selectedCourse = courses?.find((c) => c.id === selectedCourseId);
@@ -832,13 +831,13 @@ export default function TeacherGradebook() {
         ) : courses && courses.length > 0 ? (
           <div className="space-y-6">
             {/* Course selector */}
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center gap-3">
               <label className="text-sm font-medium whitespace-nowrap">{t("teacher.gradebook.courseLabel")}</label>
               <Select
                 value={selectedCourseId || ""}
                 onValueChange={(v) => setSelectedCourseId(v || null)}
               >
-                <SelectTrigger className="w-72">
+                <SelectTrigger className="w-72 max-w-full">
                   <SelectValue placeholder={t("teacher.attendance.selectCoursePlaceholder")} />
                 </SelectTrigger>
                 <SelectContent>
@@ -941,6 +940,8 @@ export default function TeacherGradebook() {
               </Card>
             )}
           </div>
+        ) : coursesFailed ? (
+          <LoadFailed onRetry={() => void refetchCourses()} />
         ) : (
           <Card className="border-dashed">
             <CardContent className="text-center py-16">

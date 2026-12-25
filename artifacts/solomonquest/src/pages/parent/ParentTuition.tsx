@@ -9,6 +9,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { ArrowLeft, Wallet } from "lucide-react";
 import { apiJson, itemLabel, type StatementPayload } from "@/components/accounting/shared";
 import { formatMoneyCents, formatPattern } from "@/i18n/format";
+import { LoadFailed } from "@/components/common/States";
 import { t } from "@/i18n";
 import { SponsorshipNote } from "@/components/giving/SponsorshipNote";
 import { BalanceSummary, FlexibleBalanceNote, PaymentHistory, PaymentInstructions } from "@/components/accounting/TuitionStatementView";
@@ -38,14 +39,17 @@ export default function ParentTuition() {
   const [children, setChildren] = useState<Child[] | null>(null);
   const [childId, setChildId] = useState<string | null>(new URLSearchParams(search).get("student"));
 
+  const [childrenFailed, setChildrenFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
+    setChildrenFailed(false);
     apiJson<Child[]>("/api/parents/my-children")
       .then((kids) => {
         setChildren(kids);
         setChildId((cur) => (cur && kids.some((k) => k.id === cur) ? cur : kids[0]?.id ?? null));
       })
-      .catch(() => setChildren([]));
-  }, []);
+      .catch(() => setChildrenFailed(true));
+  }, [attempt]);
 
   // Always fresh (staleTime 0): a payment the school records or a Zelle
   // report it confirms shows as soon as the parent comes back to the page.
@@ -64,7 +68,7 @@ export default function ParentTuition() {
 
   return (
     <ParentLayout>
-      <div className="space-y-5">
+      <div className="space-y-5 sq-wrap-buttons">
         <Link href="/dashboard/parent" className="max-md:hidden inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
           <ArrowLeft className="h-4 w-4" /> {t("parent.tuition.back")}
         </Link>
@@ -81,10 +85,12 @@ export default function ParentTuition() {
             ))}
           </div>
         )}
-        {children && children.length === 0 ? (
+        {childrenFailed ? (
+          <LoadFailed onRetry={() => setAttempt((n) => n + 1)} />
+        ) : children && children.length === 0 ? (
           <Card><CardContent className="py-10 text-center text-muted-foreground">{t("parent.tuition.noChildren")}</CardContent></Card>
         ) : error ? (
-          <Card><CardContent className="py-10 text-center text-muted-foreground">{error}</CardContent></Card>
+          <LoadFailed onRetry={() => void statementQuery.refetch()} />
         ) : !data ? (
           <div className="space-y-3"><Skeleton className="h-24" /><Skeleton className="h-48" /></div>
         ) : data.statement.items.length === 0 && data.sponsorships?.length ? (
@@ -109,7 +115,7 @@ export default function ParentTuition() {
                         {i.flexible && <p className="text-xs text-primary">{t("parent.tuition.flexibleItem")}</p>}
                         <p className={`text-xs ${i.overdue ? "text-destructive" : "text-muted-foreground"}`}>{i.dueDate ? t(i.flexible ? "parent.tuition.dueBy" : "parent.tuition.due", { date: day(i.dueDate) }) : ""}{i.overdue ? t("parent.tuition.overdueSuffix") : ""}</p>
                       </div>
-                      <div className="flex items-center gap-2">
+                      <div className="flex min-w-0 flex-wrap items-center gap-2">
                         <span className="tabular-nums">{money(i.amountCents, i.currency)}</span>
                         <Badge variant={i.status === "paid" ? "default" : "outline"}>
                           {ITEM_STATUS[i.status] ? t(ITEM_STATUS[i.status]) : undefined}{i.status === "partial" ? t("parent.tuition.leftSuffix", { amount: money(i.remainingCents, i.currency) }) : ""}

@@ -1,3 +1,5 @@
+import { LoadFailed } from "@/components/common/States";
+import { okJson } from "@/lib/okJson";
 import { useState, useEffect, useRef } from "react";
 import { RoleLayout } from "@/components/layout/RoleLayout";
 import { useAuth } from "@/contexts/AuthContext";
@@ -137,16 +139,16 @@ function PreferenceRow({
 }: PreferenceRowProps) {
   return (
     <div className="flex items-center justify-between gap-4">
-      <div className="flex items-start gap-3">
+      <div className="flex min-w-0 items-start gap-3">
         <span className="mt-0.5 text-muted-foreground shrink-0">{icon}</span>
-        <div>
+        <div className="min-w-0 break-words">
           <Label htmlFor={id} className="text-sm font-medium cursor-pointer">
             {label}
           </Label>
           <p className="text-xs text-muted-foreground mt-0.5">{description}</p>
         </div>
       </div>
-      <Switch id={id} checked={checked} onCheckedChange={onToggle} disabled={disabled} />
+      <Switch id={id} checked={checked} onCheckedChange={onToggle} disabled={disabled} className="shrink-0" />
     </div>
   );
 }
@@ -186,19 +188,23 @@ function NotificationPreferencesContent() {
   const [prefs, setPrefs] = useState<NotificationPrefs>(defaultPrefs);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  // Every save sends all the switches: never offer the defaults after a failed read, or one tap would overwrite the person's choices.
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const saveTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
+    setLoading(true);
+    setFailed(false);
     apiFetch("/api/users/me/notification-prefs")
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        if (data) setPrefs(fromApi(data.notification_prefs));
-      })
+      .then(okJson)
+      .then((data) => setPrefs(fromApi(data.notification_prefs)))
       .catch(() => {
+        setFailed(true);
         toast.error(t("settings.loadFailed"));
       })
       .finally(() => setLoading(false));
-  }, []);
+  }, [attempt]);
 
   const savePrefs = async (updated: NotificationPrefs) => {
     setSaving(true);
@@ -340,6 +346,7 @@ function NotificationPreferencesContent() {
         </p>
       </div>
 
+      {failed ? <LoadFailed onRetry={() => setAttempt((n) => n + 1)} /> : (<>
       {/* Delivery Section */}
       <Card>
         <CardHeader className="pb-3">
@@ -416,6 +423,7 @@ function NotificationPreferencesContent() {
           )}
         </CardContent>
       </Card>
+      </>)}
     </div>
   );
 }

@@ -1,3 +1,5 @@
+import { LoadFailed } from "@/components/common/States";
+import { okJson } from "@/lib/okJson";
 import { useEffect, useState, useCallback } from "react";
 import { AdminLayout } from "@/components/layout/AdminLayout";
 import {
@@ -117,12 +119,16 @@ function PermissionsTab({ schoolId }: { schoolId: string | undefined }) {
   const [loading, setLoading] = useState(false);
   const [toggling, setToggling] = useState<string | null>(null);
   const [activeRole, setActiveRole] = useState<RoleKey>("teacher");
+  // Never the default switches when the saved ones couldn't be read: they'd show as on what the school turned off.
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     if (!schoolId) return;
     setLoading(true);
+    setFailed(false);
     apiFetch(`/api/permissions?school_id=${schoolId}`)
-      .then((r) => r.json())
+      .then(okJson)
       .then((data) => {
         // The API answers { permissions: { teacher: { chat: false, ... } } }:
         // merging the reply itself kept every switch at its default, so a
@@ -136,9 +142,9 @@ function PermissionsTab({ schoolId }: { schoolId: string | undefined }) {
           });
         }
       })
-      .catch(() => {})
+      .catch(() => setFailed(true))
       .finally(() => setLoading(false));
-  }, [schoolId]);
+  }, [schoolId, attempt]);
 
   const toggle = useCallback(async (role: RoleKey, feature: string) => {
     const newValue = !perms[role]?.[feature];
@@ -158,6 +164,8 @@ function PermissionsTab({ schoolId }: { schoolId: string | undefined }) {
       setToggling(null);
     }
   }, [perms, schoolId]);
+
+  if (failed) return <LoadFailed onRetry={() => setAttempt((n) => n + 1)} className="max-w-3xl" />;
 
   return (
     <div className="max-w-3xl space-y-4">
@@ -283,13 +291,15 @@ function ApplicationFormTab({ schoolId }: { schoolId: string | undefined }) {
   // There is no /api/form-builder/schema route — the backend exposes the
   // form as per-field CRUD under /schools/:schoolId/application-form (the
   // same table SchoolApply reads), so load and save against that.
+  // The starter questions are only for a school that has no form yet: shown
+  // after a failed read, Save would add them to the school's real form.
+  const [failed, setFailed] = useState(false);
   const loadFields = useCallback(async () => {
     if (!schoolId) return;
     setLoading(true);
+    setFailed(false);
     try {
-      const r = await apiFetch(`/api/schools/${schoolId}/application-form`);
-      if (!r.ok) return;
-      const data = await r.json();
+      const data = await okJson(await apiFetch(`/api/schools/${schoolId}/application-form`));
       if (Array.isArray(data) && data.length > 0) {
         setFields(
           data.map((f: { id: string; label: string; fieldType: FieldType; isRequired: boolean; options?: string[] | null }) => ({
@@ -303,7 +313,7 @@ function ApplicationFormTab({ schoolId }: { schoolId: string | undefined }) {
         setServerIds(data.map((f: { id: string }) => f.id));
       }
     } catch {
-      /* keep defaults */
+      setFailed(true);
     } finally {
       setLoading(false);
     }
@@ -389,19 +399,20 @@ function ApplicationFormTab({ schoolId }: { schoolId: string | undefined }) {
       </div>
     );
   }
+  if (failed) return <LoadFailed onRetry={() => void loadFields()} className="max-w-2xl" />;
 
   return (
-    <div className="max-w-2xl space-y-6">
+    <div className="sq-wrap-buttons max-w-2xl space-y-6">
       <Card className="border-0 shadow-sm">
         <CardHeader>
-          <div className="flex items-center justify-between">
-            <div>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="min-w-0">
               <CardTitle className="text-base">{t("admin.settings.formBuilder")}</CardTitle>
               <CardDescription>{t("admin.settings.formBuilderDesc")}</CardDescription>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex max-w-full flex-wrap items-center gap-2">
               <select
-                className="h-9 rounded-md border border-input bg-card px-3 text-sm"
+                className="h-9 max-w-full rounded-md border border-input bg-card px-3 text-sm"
                 defaultValue="text"
                 id="add-field-type"
                 aria-label={t("admin.settings.fieldType")}
@@ -433,9 +444,9 @@ function ApplicationFormTab({ schoolId }: { schoolId: string | undefined }) {
               {fields.map((field, index) => (
                 <div
                   key={field.id}
-                  className="flex items-start gap-3 p-4 rounded-xl border bg-muted/30"
+                  className="flex flex-wrap items-start justify-between gap-2 p-3 sm:flex-nowrap sm:gap-3 sm:p-4 rounded-xl border bg-muted/30"
                 >
-                  <div className="flex flex-col gap-0.5 mt-1 shrink-0">
+                  <div className="flex gap-0.5 mt-1 shrink-0 sm:flex-col">
                     <Button aria-label={t("admin.settings.moveUp")}
                       variant="ghost"
                       size="icon"
@@ -456,19 +467,19 @@ function ApplicationFormTab({ schoolId }: { schoolId: string | undefined }) {
                     </Button>
                   </div>
 
-                  <div className="flex-1 space-y-3">
-                    <div className="grid grid-cols-2 gap-3">
+                  <div className="order-last min-w-0 basis-full space-y-3 sm:order-none sm:flex-1 sm:basis-0">
+                    <div className="grid grid-cols-1 gap-3 min-[400px]:grid-cols-2">
                       <div className="space-y-1">
-                        <Label htmlFor="adminsettings-field-label" className="text-xs">{t("admin.settings.fieldLabel")}</Label>
-                        <Input id="adminsettings-field-label"
+                        <Label htmlFor={`adminsettings-field-label-${field.id}`} className="text-xs">{t("admin.settings.fieldLabel")}</Label>
+                        <Input id={`adminsettings-field-label-${field.id}`}
                           value={field.label}
                           onChange={(e) => updateField(field.id, "label", e.target.value)}
                           className="h-8 text-sm"
                         />
                       </div>
                       <div className="space-y-1">
-                        <Label htmlFor="adminsettings-field-type" className="text-xs">{t("admin.settings.fieldType")}</Label>
-                        <select id="adminsettings-field-type"
+                        <Label htmlFor={`adminsettings-field-type-${field.id}`} className="text-xs">{t("admin.settings.fieldType")}</Label>
+                        <select id={`adminsettings-field-type-${field.id}`}
                           value={field.type}
                           onChange={(e) => updateField(field.id, "type", e.target.value as FieldType)}
                           className="w-full h-8 rounded-md border border-input bg-card px-2 text-sm"
@@ -482,8 +493,8 @@ function ApplicationFormTab({ schoolId }: { schoolId: string | undefined }) {
 
                     {(field.type === "dropdown" || field.type === "checkbox") && (
                       <div className="space-y-1">
-                        <Label htmlFor="adminsettings-options-one-per-line" className="text-xs">{t("admin.settings.options")}</Label>
-                        <Textarea id="adminsettings-options-one-per-line"
+                        <Label htmlFor={`adminsettings-options-one-per-line-${field.id}`} className="text-xs">{t("admin.settings.options")}</Label>
+                        <Textarea id={`adminsettings-options-one-per-line-${field.id}`}
                           value={(field.options || []).join("\n")}
                           onChange={(e) => updateOptions(field.id, e.target.value)}
                           placeholder={t("admin.settings.optionsPlaceholder")}
@@ -493,7 +504,7 @@ function ApplicationFormTab({ schoolId }: { schoolId: string | undefined }) {
                       </div>
                     )}
 
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                       <Switch
                         checked={field.required}
                         onCheckedChange={(v) => updateField(field.id, "required", v)}
@@ -540,20 +551,24 @@ function AgentTab() {
   const [name, setName] = useState("");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
+    setFailed(false);
+    setLoading(true);
     supabase.auth.getSession().then(({ data: { session } }) => {
       fetch("/api/agent/settings", {
         headers: { Authorization: `Bearer ${session?.access_token}` },
       })
-        .then((r) => r.json())
+        .then(okJson)
         .then((data) => { if (!cancelled && data.name) setName(data.name); })
-        .catch(() => {})
+        .catch(() => { if (!cancelled) setFailed(true); })
         .finally(() => { if (!cancelled) setLoading(false); });
     });
     return () => { cancelled = true; };
-  }, []);
+  }, [attempt]);
 
   const handleSave = async () => {
     const trimmed = name.trim();
@@ -586,6 +601,7 @@ function AgentTab() {
   if (loading) {
     return <Skeleton className="h-32 w-full max-w-md" />;
   }
+  if (failed) return <LoadFailed onRetry={() => setAttempt((n) => n + 1)} className="max-w-md" />;
 
   return (
     <Card className="max-w-md">
@@ -778,7 +794,7 @@ function SchoolSettingsTab() {
               rows={3}
             />
           </div>
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="space-y-1.5">
               <Label htmlFor="adminsettings-website">{t("admin.settings.website")}</Label>
               <Input id="adminsettings-website" type="url" inputMode="url" maxLength={300}

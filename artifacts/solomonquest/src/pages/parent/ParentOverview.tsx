@@ -9,6 +9,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { GraduationCap, CalendarCheck, Receipt, FileBarChart } from "lucide-react";
 import { Link } from "wouter";
 import { Button } from "@/components/ui/button";
+import { LoadFailed } from "@/components/common/States";
 import { t, hasKey } from "@/i18n";
 import { formatMoneyCents } from "@/i18n/format";
 
@@ -55,6 +56,10 @@ export default function ParentOverview() {
   const [children, setChildren] = useState<Child[] | null>(null);
   const [overviews, setOverviews] = useState<Record<string, ChildOverview>>({});
   const [isLoading, setIsLoading] = useState(true);
+  // "No children linked" and "no grades yet" are only said when the school answered.
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const retry = () => { setIsLoading(true); setFailed(false); setAttempt((n) => n + 1); };
 
   useEffect(() => {
     let cancelled = false;
@@ -72,6 +77,8 @@ export default function ParentOverview() {
           if (results[i]) map[c.id] = results[i];
         });
         setOverviews(map);
+      } catch {
+        if (!cancelled) setFailed(true);
       } finally {
         if (!cancelled) setIsLoading(false);
       }
@@ -79,7 +86,7 @@ export default function ParentOverview() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [attempt]);
 
   const getInitials = (first?: string | null, last?: string | null) =>
     `${first?.[0] || ""}${last?.[0] || ""}`.toUpperCase() || "S";
@@ -98,6 +105,8 @@ export default function ParentOverview() {
               <Skeleton key={i} className="h-40 w-full rounded-xl" />
             ))}
           </div>
+        ) : failed ? (
+          <LoadFailed onRetry={retry} />
         ) : !children || children.length === 0 ? (
           <Card>
             <CardContent className="py-10 text-center text-muted-foreground">
@@ -130,7 +139,8 @@ export default function ParentOverview() {
                     </Link>
                   </Button>
                 </CardHeader>
-                <CardContent className="grid gap-6 sm:grid-cols-3">
+                {!overview ? <CardContent><LoadFailed onRetry={retry} /></CardContent> : (
+                <CardContent className="grid grid-cols-1 gap-6 sm:grid-cols-3">
                   <div>
                     <div className="flex items-center gap-1.5 text-sm font-medium mb-2">
                       <GraduationCap className="h-4 w-4" /> {t("parent.overview.recentGrades")}
@@ -204,6 +214,7 @@ export default function ParentOverview() {
                     )}
                   </div>
                 </CardContent>
+                )}
               </Card>
             );
           })

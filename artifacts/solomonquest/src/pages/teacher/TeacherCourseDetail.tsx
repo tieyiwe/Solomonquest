@@ -1,3 +1,5 @@
+import { pressable } from "@/lib/pressable";
+import { loadFailed } from "@/lib/okJson";
 import { useState, useRef } from "react";
 import { useMyFeatures } from "@/lib/roleFeatures";
 import { isVideoOrAudio, videoUploadHint, COURSE_RESOURCE_ACCEPT } from "@/lib/uploadPolicy";
@@ -65,7 +67,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/lib/supabase";
-import { EmptyState } from "@/components/common/States";
+import { EmptyState, LoadFailed } from "@/components/common/States";
 import { CourseModulesManager } from "@/components/modules/CourseModulesManager";
 import { CourseProgressTable } from "@/components/modules/CourseProgressTable";
 import { refreshGraded } from "@/lib/gradesChanged";
@@ -122,7 +124,7 @@ export default function TeacherCourseDetail() {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const features = useMyFeatures();
-  const { data: course, isLoading: isCourseLoading } = useGetCourse(courseId, {
+  const { data: course, isLoading: isCourseLoading, error: courseError, refetch: refetchCourse } = useGetCourse(courseId, {
     query: { enabled: !!courseId, queryKey: getGetCourseQueryKey(courseId) },
   });
 
@@ -440,11 +442,23 @@ export default function TeacherCourseDetail() {
     );
   }
 
+  // Without the course the page offered an empty description to edit, and
+  // saving it replaced the real one.
+  if (!course) {
+    return (
+      <TeacherLayout>
+        {loadFailed(courseError)
+          ? <LoadFailed onRetry={() => void refetchCourse()} />
+          : <EmptyState icon={BookOpen} title={t("student.course.notFound")} />}
+      </TeacherLayout>
+    );
+  }
+
   const selectedAssignment = assignments?.find((a) => a.id === selectedAssignmentId);
 
   return (
     <TeacherLayout>
-      <div className="space-y-6">
+      <div className="space-y-6 sq-wrap-buttons">
         {/* Back + Header */}
         <div>
           <Button variant="ghost" size="sm" asChild className="max-md:hidden mb-4 -ml-2 text-muted-foreground">
@@ -705,14 +719,14 @@ export default function TeacherCourseDetail() {
                                 {getInitials(student.firstName, student.lastName)}
                               </AvatarFallback>
                             </Avatar>
-                            <div>
+                            <div className="min-w-0 break-words">
                               <p className="font-medium text-sm">
                                 {student.firstName} {student.lastName}
                               </p>
                               {student.email && <p className="text-xs text-muted-foreground">{student.email}</p>}
                             </div>
                           </div>
-                          <div className="flex items-center gap-3">
+                          <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-1">
                             {att.total > 0 && (
                               <div className="text-right">
                                 <div className="text-sm font-medium">
@@ -797,8 +811,9 @@ export default function TeacherCourseDetail() {
                     <div className="space-y-1.5">
                       <Label>{t("course.detail.file")}</Label>
                       <div
-                        className="border-2 border-dashed border-border rounded-lg p-6 text-center cursor-pointer hover:border-primary/50 transition-colors"
+                        className="border-2 border-dashed border-border rounded-lg p-6 text-center cursor-pointer hover:border-primary/50 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                         onClick={() => fileInputRef.current?.click()}
+                        {...pressable(() => fileInputRef.current?.click())}
                       >
                         <Upload className="h-8 w-8 mx-auto text-muted-foreground mb-2" />
                         <p className="text-sm text-muted-foreground">
@@ -868,12 +883,12 @@ export default function TeacherCourseDetail() {
                   <div className="space-y-3">
                     {resources.map((resource) => (
                       <Card key={resource.id} className="hover:border-primary/40 transition-colors">
-                        <CardContent className="flex items-center gap-4 p-4">
+                        <CardContent className="flex flex-wrap items-center gap-x-4 gap-y-2 p-4">
                           <div className="h-10 w-10 rounded-lg bg-primary/10 flex items-center justify-center shrink-0">
                             <FileText className="h-5 w-5 text-primary" />
                           </div>
-                          <div className="flex-1 min-w-0">
-                            <div className="flex items-center gap-2">
+                          <div className="min-w-40 flex-1">
+                            <div className="flex flex-wrap items-center gap-x-2">
                               <p className="font-medium truncate">{resource.title}</p>
                               {resource.is_published ? (
                                 <Badge className="bg-success hover:bg-success/90 text-success-foreground text-xs">
@@ -891,7 +906,7 @@ export default function TeacherCourseDetail() {
                               </p>
                             )}
                           </div>
-                          <div className="flex gap-2 shrink-0">
+                          <div className="ml-auto flex max-w-full flex-wrap justify-end gap-2">
                             <Button
                               size="sm"
                               variant="outline"

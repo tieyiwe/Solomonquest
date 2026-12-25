@@ -1,3 +1,5 @@
+import { loadFailed } from "@/lib/okJson";
+import { LoadFailed } from "@/components/common/States";
 import { useMemo, useState, type ReactNode } from "react";
 import { Link } from "wouter";
 import { useQuery } from "@tanstack/react-query";
@@ -344,6 +346,10 @@ export default function AdminOverview() {
     (finishedPrograms > 0 ? 1 : 0) +
     (zelleRows.length > 0 ? 1 : 0) +
     toReview.length + (overdueRows.length > 0 ? 1 : 0) + (riskStudents.length > 0 ? 1 : 0) + (courseIssues.length > 0 ? 1 : 0);
+  // What the page is about could not be read: say so, never "nothing needs you".
+  const needsReads = [apps, overdue, atRisk, courses, stats, zelle];
+  const readFailed = needsReads.some((q) => q.isError && (q.data === undefined || q.data === null) && loadFailed(q.error));
+  const retryReads = () => { for (const q of needsReads) if (q.isError) void q.refetch(); };
   const loadingNeeds = apps.isLoading || overdue.isLoading || atRisk.isLoading;
 
   const keyNumbers = [
@@ -385,6 +391,8 @@ export default function AdminOverview() {
             <p className="mt-2 text-[0.98rem] text-muted-foreground">
               {loadingNeeds
                 ? t("admin.dash.checking")
+                : readFailed
+                  ? null
                 : needsCount > 0
                   ? t("admin.dash.needsYou")
                   : showSetup
@@ -408,13 +416,15 @@ export default function AdminOverview() {
           </div>
         </header>
 
+        {readFailed && <LoadFailed onRetry={retryReads} />}
+
         {/* A program past its finish date: close it or move the date */}
         <FinishedProgramsPrompt />
 
         {/* Setup: first thing a new school sees, until every step is done */}
         {showSetup && (
           <section className="sq-card overflow-hidden" aria-labelledby="setup-heading" data-testid="dash-setup">
-            <div className="grid gap-6 p-5 sm:p-6 lg:grid-cols-[minmax(0,18rem)_1fr] lg:gap-10">
+            <div className="grid grid-cols-1 gap-6 p-5 sm:p-6 lg:grid-cols-[minmax(0,18rem)_1fr] lg:gap-10">
               <div>
                 <p className="sq-label text-muted-foreground">{t("admin.dash.setupEyebrow")}</p>
                 <h2 id="setup-heading" className="mt-2 font-serif text-2xl font-semibold leading-tight text-foreground">
@@ -425,7 +435,7 @@ export default function AdminOverview() {
                   <div className="h-full rounded-full bg-gold transition-[width] duration-500" style={{ width: `${(setupDone / setup.length) * 100}%` }} />
                 </div>
               </div>
-              <ol className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+              <ol className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3">
                 {setup.map((s) => (
                   <li key={s.key}>
                     <Link
@@ -465,13 +475,13 @@ export default function AdminOverview() {
             <h2 id="needs-heading" className="sq-section-title text-foreground">{t("admin.dash.needsTitle")}</h2>
           </div>
 
-          <div className="grid gap-5 lg:grid-cols-2 [&>*]:min-w-0">
+          <div className="grid grid-cols-1 gap-5 lg:grid-cols-2 [&>*]:min-w-0">
             {/* Applications */}
             <Panel
               testId="dash-applications"
               icon={ClipboardList}
               eyebrow={t("admin.dash.appsEyebrow")}
-              title={toReview.length > 0 ? t("admin.dash.appsTitle", { count: toReview.length }) : t("admin.dash.appsNoneTitle")}
+              title={toReview.length > 0 ? t("admin.dash.appsTitle", { count: toReview.length }) : apps.isError ? t("common.loadFailed") : t("admin.dash.appsNoneTitle")}
               count={apps.isLoading ? undefined : formatNumber(toReview.length)}
               tone={toReview.length > 0 ? "default" : "calm"}
               footer={<FooterLink href="/dashboard/admin/admissions">{t("admin.overview.manageApplications")}</FooterLink>}
@@ -698,7 +708,7 @@ export default function AdminOverview() {
               >
                 <dt className="text-xs font-medium text-muted-foreground">{n.label}</dt>
                 <dd className="sq-numeral mt-2 text-[2.4rem] text-foreground">
-                  {stats.isLoading ? <Skeleton className="h-9 w-16" /> : n.value === null ? "—" : formatNumber(n.value ?? 0)}
+                  {stats.isLoading ? <Skeleton className="h-9 w-16" /> : n.value === null || stats.isError ? "—" : formatNumber(n.value ?? 0)}
                 </dd>
               </Link>
             ))}
@@ -706,7 +716,7 @@ export default function AdminOverview() {
         </section>
 
         {/* ── Activity + announcements ── */}
-        <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] lg:items-start [&>*]:min-w-0">
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] lg:items-start [&>*]:min-w-0">
           <section className="sq-card p-5 sm:p-6" aria-labelledby="activity-heading">
             <h2 id="activity-heading" className="sq-section-title text-foreground">{t("admin.dash.activityTitle")}</h2>
             {activity.isLoading && apps.isLoading ? (
@@ -739,7 +749,7 @@ export default function AdminOverview() {
         </div>
 
         {/* ── People + transcripts ── */}
-        <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-4 [&>*]:min-w-0">
+        <div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-4 [&>*]:min-w-0">
           <OnlineNowCard />
           <PeopleList
             title={t("admin.overview.recentStudents")}

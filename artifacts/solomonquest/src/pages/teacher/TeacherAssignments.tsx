@@ -1,3 +1,4 @@
+import { LoadFailed } from "@/components/common/States";
 import { useEffect, useState } from "react";
 import { Link, useParams } from "wouter";
 import { fetchSubmissionFileUrl, openFreshLink } from "@/lib/privateFiles";
@@ -1109,7 +1110,7 @@ export default function TeacherAssignments() {
   const [editAssignment, setEditAssignment] = useState<Assignment | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Assignment | null>(null);
 
-  const { data: courses, isLoading: isCoursesLoading } = useGetMyCourses();
+  const { data: courses, isLoading: isCoursesLoading, isError: coursesFailed, refetch: refetchCourses } = useGetMyCourses();
   // The two summary tiles (they were a fixed "—"): every assignment of the
   // teacher's courses (the same lists the course panels load) and the
   // handed-in work still waiting for a mark.
@@ -1193,7 +1194,7 @@ export default function TeacherAssignments() {
 
         {/* Course Selector */}
         {!isCoursesLoading && courses && courses.length > 0 && (
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3">
             <label className="text-sm font-medium text-muted-foreground whitespace-nowrap">
               {t("assignment.list.filterByCourse")}
             </label>
@@ -1201,7 +1202,7 @@ export default function TeacherAssignments() {
               value={selectedCourseId || "__all__"}
               onValueChange={(v) => setSelectedCourseId(v === "__all__" ? "" : v)}
             >
-              <SelectTrigger className="w-64">
+              <SelectTrigger className="w-64 max-w-full">
                 <SelectValue placeholder={t("assignment.list.allCourses")} />
               </SelectTrigger>
               <SelectContent>
@@ -1278,6 +1279,8 @@ export default function TeacherAssignments() {
               />
             ))}
           </div>
+        ) : coursesFailed ? (
+          <LoadFailed onRetry={() => void refetchCourses()} />
         ) : (
           <Card className="border-dashed">
             <CardContent className="text-center py-16">

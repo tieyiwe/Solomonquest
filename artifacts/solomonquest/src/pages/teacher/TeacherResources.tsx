@@ -1,3 +1,5 @@
+import { pressable } from "@/lib/pressable";
+import { LoadFailed } from "@/components/common/States";
 import { useState, useRef, useEffect, useCallback } from "react";
 import { isVideoOrAudio, videoUploadHint, COURSE_RESOURCE_ACCEPT } from "@/lib/uploadPolicy";
 import { Link } from "wouter";
@@ -74,7 +76,7 @@ function mapResource(r: RawResource, courseId: string, courseName: string): Reso
 
 export default function TeacherResources() {
   const { session } = useAuth();
-  const { data: courses, isLoading: isCoursesLoading } = useGetMyCourses();
+  const { data: courses, isLoading: isCoursesLoading, isError: coursesFailed, refetch: refetchCourses } = useGetMyCourses();
   const queryClient = useQueryClient();
   // The course pages cache their resource lists; refresh them after a change here.
   const invalidateCourseResources = (courseId: string) => {
@@ -93,6 +95,7 @@ export default function TeacherResources() {
   const [isDragging, setIsDragging] = useState(false);
   const [resources, setResources] = useState<Resource[]>([]);
   const [isLoadingResources, setIsLoadingResources] = useState(false);
+  const [resourcesFailed, setResourcesFailed] = useState(false);
 
   // Aggregates resources across every course the teacher owns — there's no
   // single "all my resources" endpoint, so fetch each course's resources in
@@ -102,13 +105,15 @@ export default function TeacherResources() {
   const loadResources = useCallback(async () => {
     if (!courses || courses.length === 0) return;
     setIsLoadingResources(true);
+    setResourcesFailed(false);
     try {
       const results = await Promise.all(
         courses.map(async (course) => {
           const res = await fetch(`/api/courses/${course.id}/resources`, {
             headers: { Authorization: `Bearer ${session?.access_token}` },
           });
-          if (!res.ok) return [];
+          // One course that fails must not look like a course without files.
+          if (!res.ok) throw new Error(String(res.status));
           const data: RawResource[] = await res.json();
           return data.map((r) => mapResource(r, course.id, course.title));
         })
@@ -117,7 +122,7 @@ export default function TeacherResources() {
         results.flat().sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
       );
     } catch {
-      toast.error(t("teacher.resources.loadError"));
+      setResourcesFailed(true);
     } finally {
       setIsLoadingResources(false);
     }
@@ -266,7 +271,7 @@ export default function TeacherResources() {
           </button>
         </Link>
       </div>
-      <div className="space-y-6">
+      <div className="space-y-6 sq-wrap-buttons">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-foreground">{t("teacher.resources.title")}</h1>
           <p className="text-muted-foreground mt-1">
@@ -274,7 +279,7 @@ export default function TeacherResources() {
           </p>
         </div>
 
-        <div className="grid lg:grid-cols-5 gap-6">
+        <div className="grid grid-cols-1 lg:grid-cols-5 gap-6">
           {/* Add Resource Panel */}
           <div className="lg:col-span-2 space-y-4">
             <Card>
@@ -361,12 +366,13 @@ export default function TeacherResources() {
                 ) : (
                   <div
                     className={cn(
-                      "border-2 border-dashed rounded-lg p-6 text-center cursor-pointer transition-colors",
+                      "border-2 border-dashed rounded-lg p-6 text-center cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                       isDragging
                         ? "border-primary bg-primary/5"
                         : "border-border hover:border-primary/50 hover:bg-muted/30"
                     )}
                     onClick={() => fileInputRef.current?.click()}
+                    {...pressable(() => fileInputRef.current?.click())}
                     onDragOver={(e) => { e.preventDefault(); setIsDragging(true); }}
                     onDragLeave={() => setIsDragging(false)}
                     onDrop={handleDrop}
@@ -391,6 +397,7 @@ export default function TeacherResources() {
                       ref={fileInputRef}
                       type="file"
                       className="hidden"
+                      onClick={(e) => e.stopPropagation()}
                       accept={COURSE_RESOURCE_ACCEPT}
                       onChange={(e) => {
                         const file = e.target.files?.[0];
@@ -465,7 +472,13 @@ export default function TeacherResources() {
               )}
             </div>
 
-            {filteredResources.length > 0 ? (
+            {coursesFailed || resourcesFailed ? (
+              <LoadFailed onRetry={() => void (coursesFailed ? refetchCourses() : loadResources())} />
+            ) : isCoursesLoading || (isLoadingResources && resources.length === 0) ? (
+              <div className="space-y-2" aria-busy="true">
+                {[1, 2, 3].map((i) => <Skeleton key={i} className="h-14 w-full rounded-lg" />)}
+              </div>
+            ) : filteredResources.length > 0 ? (
               <div className="space-y-4">
                 {Object.entries(groupedResources).map(([section, sectionResources]) => (
                   <div key={section}>
@@ -542,13 +555,6 @@ export default function TeacherResources() {
                       ? t("teacher.resources.emptyAll")
                       : t("teacher.resources.emptyCourse")}
                   </p>
-                  {(isCoursesLoading || isLoadingResources) && (
-                    <div className="mt-4 space-y-2">
-                      {[1, 2, 3].map((i) => (
-                        <Skeleton key={i} className="h-14 w-full rounded-lg" />
-                      ))}
-                    </div>
-                  )}
                   {!isCoursesLoading && courses && courses.length === 0 && (
                     <div className="mt-4 flex items-center gap-2 justify-center text-sm text-muted-foreground">
                       <AlertCircle className="h-4 w-4" />

@@ -1,3 +1,4 @@
+import { LoadFailed } from "@/components/common/States";
 import { useState, useEffect, useRef } from "react";
 import { featureOfHref, useMyFeatures } from "@/lib/roleFeatures";
 import { AnnouncementsPanel } from "@/components/AnnouncementsPanel";
@@ -335,6 +336,10 @@ export default function StudentOverview() {
   const [grades, setGrades] = useState<Grade[]>([]);
   const [gradesLoading, setGradesLoading] = useState(true);
 
+  // Reads that failed: the page said "0 pending" and "no courses" instead.
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+
   // Active Jitsi sessions keyed by course id
   const [activeSessions, setActiveSessions] = useState<Record<string, string>>({});
   // Courses that meet today by their weekly schedule or a session started today.
@@ -350,26 +355,29 @@ export default function StudentOverview() {
   const liveSessionIds = useRef<Record<string, string>>({});
 
   useEffect(() => {
+    setFailed(false);
+    setStatsLoading(true);
+    setCoursesLoading(true);
     apiFetch<StudentStats>("/api/dashboard/student/stats")
       .then(setStats)
-      .catch(() => {})
+      .catch(() => setFailed(true))
       .finally(() => setStatsLoading(false));
 
     apiFetch<Course[]>("/api/courses/my")
       .then(setCourses)
-      .catch(() => {})
+      .catch(() => setFailed(true))
       .finally(() => setCoursesLoading(false));
 
     if (features.grades) {
       apiFetch<Grade[]>("/api/grades/recent")
         .then((data) => setGrades(data.slice(0, 5)))
-        .catch(() => {})
+        .catch(() => setFailed(true))
         .finally(() => setGradesLoading(false));
     } else {
       setGrades([]);
       setGradesLoading(false);
     }
-  }, [features.grades]);
+  }, [features.grades, attempt]);
 
   // Active video sessions for every enrolled course, in one batched request
   // (previously one request per course).
@@ -427,7 +435,7 @@ export default function StudentOverview() {
 
   return (
     <StudentLayout>
-      <div className="max-w-7xl mx-auto space-y-6 sm:space-y-8">
+      <div className="max-w-7xl mx-auto sq-wrap-buttons space-y-6 sm:space-y-8">
 
         {/* Welcome — compact on phones so "Up next" is on the first screen */}
         <div className="rounded-xl bg-gradient-to-r from-primary/10 via-primary/5 to-gold/10 border p-4 sm:p-6 flex items-center gap-3 sm:gap-4">
@@ -472,6 +480,8 @@ export default function StudentOverview() {
         />}
 
         <UpNext />
+
+        {failed && <LoadFailed onRetry={() => setAttempt((n) => n + 1)} />}
 
         {features.certificates && <MyCertificatesCard />}
 
@@ -537,11 +547,11 @@ export default function StudentOverview() {
               </h2>
 
               {coursesLoading ? (
-                <div className="grid gap-3 sm:gap-4 sm:grid-cols-2">
+                <div className="grid grid-cols-1 gap-3 sm:gap-4 sm:grid-cols-2">
                   {[1, 2].map((i) => <Skeleton key={i} className="h-36 w-full rounded-xl" />)}
                 </div>
               ) : courses.length > 0 ? (
-                <div className="grid gap-3 sm:gap-4 sm:grid-cols-2">
+                <div className="grid grid-cols-1 gap-3 sm:gap-4 sm:grid-cols-2">
                   {courses.map((course) => {
                     const activeRoom = activeSessions[course.id];
                     const classDisplay = course.isLive ? liveClassLabel(course.classDate, course.classEndTime) : null;
@@ -612,7 +622,7 @@ export default function StudentOverview() {
                     );
                   })}
                 </div>
-              ) : (
+              ) : failed ? null : (
                 <Card className="bg-muted/30 border-dashed">
                   <CardContent className="flex flex-col items-center justify-center p-8 sm:p-10 text-center">
                     <Star className="h-10 w-10 text-muted-foreground mb-3 opacity-40" aria-hidden="true" />
@@ -756,8 +766,8 @@ export default function StudentOverview() {
               </Card>
             </section>}
 
-            {/* Quick Links */}
-            <section aria-labelledby="quick-links-title" className="space-y-3">
+            {/* Quick Links (none of them on: no heading over nothing) */}
+            {(features.assignments || features.quizzes || features.grades || features.forum) && <section aria-labelledby="quick-links-title" className="space-y-3">
               <h2 id="quick-links-title" className="text-base font-semibold text-foreground">{t("student.overview.quickLinks")}</h2>
               <div className="grid grid-cols-2 gap-2">
                 {[
@@ -779,7 +789,7 @@ export default function StudentOverview() {
                   </Button>
                 ))}
               </div>
-            </section>
+            </section>}
 
           </div>
         </div>

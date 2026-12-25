@@ -1,3 +1,5 @@
+import { okJson } from "@/lib/okJson";
+import { LoadFailed } from "@/components/common/States";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { parseISO } from "date-fns";
@@ -67,13 +69,13 @@ export function AnnouncementsPanel({
   const [posting, setPosting] = useState(false);
   const [composerOpen, setComposerOpen] = useState(!collapsibleComposer);
 
-  const { data, isLoading } = useQuery<Announcement[]>({
+  const { data, isLoading, isError, refetch } = useQuery<Announcement[]>({
     queryKey: key,
     queryFn: async () => {
       const qs = courseId ? `?courseId=${encodeURIComponent(courseId)}` : "";
       const res = await fetch(`/api/announcements${qs}`, { headers: await authHeaders() });
-      if (!res.ok) return [];
-      return res.json();
+      if (res.status === 403) return []; // not for this person: nothing to show
+      return okJson<Announcement[]>(res);
     },
   });
 
@@ -171,6 +173,8 @@ export function AnnouncementsPanel({
             <Skeleton className="h-14 w-full" />
             <Skeleton className="h-14 w-full" />
           </div>
+        ) : isError ? (
+          <LoadFailed onRetry={() => void refetch()} />
         ) : items.length === 0 ? (
           <p className="text-sm text-muted-foreground text-center py-6">{canPost ? t("people.announcements.emptyCanPost") : t("people.announcements.empty")}</p>
         ) : (

@@ -38,7 +38,8 @@ import {
 } from "lucide-react";
 import { SchoolTopBar } from "@/components/schools/SchoolTopBar";
 import { Link } from "wouter";
-import { LoadingRows } from "@/components/common/States";
+import { LoadFailed, LoadingRows } from "@/components/common/States";
+import { okJson } from "@/lib/okJson";
 import { useQueryClient } from "@tanstack/react-query";
 import { getGetMySchoolQueryKey } from "@workspace/api-client-react";
 import { buildSchoolTheme, contrast, hslHex, type Hsl, type ModeTokens } from "@/lib/schoolTheme";
@@ -519,17 +520,19 @@ function DomainTab({ schoolId }: { schoolId: string }) {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [verifying, setVerifying] = useState(false);
+  const [failed, setFailed] = useState(false);
 
   const load = useCallback(() => {
     if (!schoolId) return;
+    setFailed(false);
     apiFetch(`/api/schools/${schoolId}/custom-domain`)
-      .then((r) => r.json())
+      .then(okJson)
       .then((data) => {
         setDomain(data.domain ?? "");
         setStatus((data.status as DomainStatus) ?? "unset");
         setDnsRecords(data.dnsRecords ?? []);
       })
-      .catch(() => {})
+      .catch(() => setFailed(true))
       .finally(() => setLoading(false));
   }, [schoolId]);
 
@@ -594,6 +597,7 @@ function DomainTab({ schoolId }: { schoolId: string }) {
   if (loading) {
     return <LoadingRows rows={2} />;
   }
+  if (failed) return <LoadFailed onRetry={load} />;
 
   const statusBadge = {
     unset: null,
@@ -917,14 +921,14 @@ export default function AdminSchoolBranding() {
     <SchoolTopBar title={t("admin.branding.title")} />
     <div className="flex flex-col md:flex-row md:flex-1 md:min-h-0 md:overflow-hidden bg-muted/50">
       {/* ── LEFT PANEL (60%) ── */}
-      <div className="w-full md:w-[60%] flex flex-col md:h-full border-r border-border bg-card">
+      <div className="sq-wrap-buttons w-full md:w-[60%] flex flex-col md:h-full border-r border-border bg-card">
         <div className="flex flex-wrap items-center justify-between gap-3 px-4 sm:px-6 py-4 border-b border-border">
           <div className="flex min-w-0 items-center gap-3">
-            <Link href="/dashboard/admin" className="shrink-0">
-              <Button aria-label={t("admin.branding.back")} variant="ghost" size="icon" className="h-8 w-8">
+            <Button asChild variant="ghost" size="icon" className="h-8 w-8 shrink-0">
+              <Link href="/dashboard/admin" aria-label={t("admin.branding.back")}>
                 <ArrowLeft className="h-4 w-4" />
-              </Button>
-            </Link>
+              </Link>
+            </Button>
             {/* Long words (Swahili "Utambulisho") at large text wrap instead of running off a phone. */}
             <div className="min-w-0">
               <p className="sq-label text-muted-foreground">{t("nav.groups.school")}</p>
@@ -1106,7 +1110,7 @@ export default function AdminSchoolBranding() {
                       <div className="mt-4 rounded-lg border border-border p-3" data-testid="home-card-preview">
                         <p className="text-sm font-semibold text-foreground/80">{t("admin.branding.homeCardTitle")}</p>
                         <p className="mb-3 text-xs text-muted-foreground">{t("admin.branding.homeCardHint")}</p>
-                        <div className="grid gap-3 sm:grid-cols-[350px_1fr] sm:items-start">
+                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-[350px_1fr] sm:items-start">
                           <div className="w-full max-w-[350px] overflow-hidden rounded-xl border border-border bg-card">
                             <div className="relative h-28 overflow-hidden" style={{ background: `linear-gradient(135deg, ${color}, ${color}cc)` }}>
                               {img && <SafeImage src={sizedImageUrl(img, 720)} alt="" className="h-full w-full object-cover opacity-80" />}

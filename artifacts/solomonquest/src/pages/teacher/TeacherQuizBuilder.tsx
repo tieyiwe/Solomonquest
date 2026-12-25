@@ -1,3 +1,5 @@
+import { LoadFailed } from "@/components/common/States";
+import { okJson } from "@/lib/okJson";
 import { useState, useEffect } from "react";
 import { latestFeatures } from "@/lib/roleFeatures";
 import { Link } from "wouter";
@@ -524,7 +526,7 @@ function CreateQuizForm({ courses, defaultCourseId, onCreated, onCancel }: Creat
               </SelectContent>
             </Select>
           </div>
-          <div className="grid sm:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-1.5">
               <Label htmlFor="time-limit">{t("quiz.builder.timeLimit")}</Label>
               <Input
@@ -589,15 +591,17 @@ function CreateQuizForm({ courses, defaultCourseId, onCreated, onCancel }: Creat
 function AnalyticsPanel({ quizId }: { quizId: string }) {
   const [analytics, setAnalytics] = useState<Analytics | null>(null);
   const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     setLoading(true);
     apiFetch(`/api/quizzes/${quizId}/analytics`)
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => setAnalytics(data))
-      .catch(() => setAnalytics(null))
+      .then(okJson)
+      .then((data) => { setAnalytics(data); setFailed(false); })
+      .catch(() => setFailed(true))
       .finally(() => setLoading(false));
-  }, [quizId]);
+  }, [quizId, attempt]);
 
   if (loading) {
     return (
@@ -609,6 +613,8 @@ function AnalyticsPanel({ quizId }: { quizId: string }) {
     );
   }
 
+  if (failed) return <LoadFailed onRetry={() => setAttempt((n) => n + 1)} />;
+
   if (!analytics) {
     return (
       <div className="text-center py-12 text-muted-foreground text-sm">
@@ -619,7 +625,7 @@ function AnalyticsPanel({ quizId }: { quizId: string }) {
 
   return (
     <div className="space-y-4 p-1">
-      <div className="grid sm:grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <Card>
           <CardContent className="pt-6">
             <div className="text-3xl font-bold text-primary">
@@ -672,6 +678,7 @@ interface TeacherAttempt {
  *  answers could never be marked and held scores could never be released. */
 function AttemptsPanel({ quiz, onReleased }: { quiz: Quiz; onReleased: () => void }) {
   const [attempts, setAttempts] = useState<TeacherAttempt[] | null>(null);
+  const [failed, setFailed] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
   const [marks, setMarks] = useState<Record<string, string>>({});
   const queryClient = useQueryClient();
@@ -680,9 +687,9 @@ function AttemptsPanel({ quiz, onReleased }: { quiz: Quiz; onReleased: () => voi
 
   const load = () =>
     apiFetch(`/api/quizzes/${quiz.id}/attempts`)
-      .then((res) => (res.ok ? res.json() : []))
-      .then((data) => setAttempts(Array.isArray(data) ? data : []))
-      .catch(() => setAttempts([]));
+      .then(okJson)
+      .then((data) => { setFailed(false); setAttempts(Array.isArray(data) ? data : []); })
+      .catch(() => setFailed(true));
 
   useEffect(() => {
     setAttempts(null);
@@ -747,6 +754,7 @@ function AttemptsPanel({ quiz, onReleased }: { quiz: Quiz; onReleased: () => voi
     }
   };
 
+  if (failed) return <LoadFailed onRetry={() => { setFailed(false); setAttempts(null); void load(); }} />;
   if (attempts === null) {
     return (
       <div className="space-y-2 p-1">
@@ -919,14 +927,18 @@ function QuizDetail({ quiz, onPublished, onDeleted }: QuizDetailProps) {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+
   useEffect(() => {
     setLoadingQuestions(true);
+    setFailed(false);
     apiFetch(`/api/quizzes/${quiz.id}`)
-      .then((res) => (res.ok ? res.json() : []))
+      .then(okJson)
       .then((data) => setQuestions((Array.isArray(data) ? data : data?.questions ?? []).map(fromApiQuestion)))
-      .catch(() => setQuestions([]))
+      .catch(() => setFailed(true))
       .finally(() => setLoadingQuestions(false));
-  }, [quiz.id]);
+  }, [quiz.id, attempt]);
 
   const handlePublish = async () => {
     setPublishing(true);
@@ -1206,6 +1218,8 @@ function QuizDetail({ quiz, onPublished, onDeleted }: QuizDetailProps) {
                 </Card>
               ))}
             </div>
+          ) : failed ? (
+            <LoadFailed onRetry={() => setAttempt((n) => n + 1)} />
           ) : questions.length > 0 ? (
             <div className="space-y-3">
               {questions.map((q, i) => (
@@ -1254,30 +1268,38 @@ export default function TeacherQuizBuilder() {
   const [loadingQuizzes, setLoadingQuizzes] = useState(false);
   const [showCreateForm, setShowCreateForm] = useState(false);
 
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+
   // Fetch courses
   useEffect(() => {
+    setFailed(false);
     apiFetch("/api/courses/my")
-      .then((res) => (res.ok ? res.json() : []))
+      .then(okJson)
       .then((data) => {
         const list: Course[] = Array.isArray(data) ? data : data?.courses ?? [];
         setCourses(list);
-        if (list.length > 0) setSelectedCourseId(list[0].id);
+        if (list.length > 0) setSelectedCourseId((cur) => cur || list[0].id);
       })
-      .catch(() => setCourses([]))
+      .catch(() => setFailed(true))
       .finally(() => setLoadingCourses(false));
-  }, []);
+  }, [attempt]);
 
   // Fetch quizzes when course changes
   useEffect(() => {
     if (!selectedCourseId) return;
+    // Another course chosen meanwhile: its list is not replaced by this one's late answer.
+    let alive = true;
     setLoadingQuizzes(true);
     setSelectedQuiz(null);
+    setQuizzes([]);
     apiFetch(`/api/quizzes?course_id=${selectedCourseId}`)
-      .then((res) => (res.ok ? res.json() : []))
-      .then((data) => setQuizzes(Array.isArray(data) ? data : data?.quizzes ?? []))
-      .catch(() => setQuizzes([]))
-      .finally(() => setLoadingQuizzes(false));
-  }, [selectedCourseId]);
+      .then(okJson)
+      .then((data) => { if (alive) setQuizzes(Array.isArray(data) ? data : data?.quizzes ?? []); })
+      .catch(() => { if (alive) setFailed(true); })
+      .finally(() => { if (alive) setLoadingQuizzes(false); });
+    return () => { alive = false; };
+  }, [selectedCourseId, attempt]);
 
   const handleQuizCreated = (quiz: Quiz) => {
     setQuizzes((prev) => [quiz, ...prev]);
@@ -1314,7 +1336,7 @@ export default function TeacherQuizBuilder() {
           </p>
         </div>
 
-        <div className="grid lg:grid-cols-[300px_1fr] gap-6">
+        <div className="grid grid-cols-1 lg:grid-cols-[300px_1fr] gap-6">
           {/* Left: quiz list */}
           <div className="space-y-3">
             <div className="space-y-1.5">
@@ -1351,11 +1373,13 @@ export default function TeacherQuizBuilder() {
             </Button>
 
             <div className="space-y-1">
-              {loadingQuizzes ? (
+              {loadingQuizzes || loadingCourses ? (
                 <>
                   <Skeleton className="h-14 w-full rounded-lg" />
                   <Skeleton className="h-14 w-full rounded-lg" />
                 </>
+              ) : failed ? (
+                <LoadFailed onRetry={() => setAttempt((n) => n + 1)} />
               ) : quizzes.length === 0 ? (
                 <div className="text-center py-8 text-muted-foreground text-sm border border-dashed rounded-lg">
                   <BookOpen className="h-8 w-8 mx-auto mb-2 opacity-40" />

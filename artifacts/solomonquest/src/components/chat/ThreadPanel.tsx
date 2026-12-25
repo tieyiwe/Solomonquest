@@ -1,3 +1,5 @@
+import { okJson } from "@/lib/okJson";
+import { LoadFailed } from "@/components/common/States";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, Loader2, X } from "lucide-react";
 import { toast } from "sonner";
@@ -63,18 +65,21 @@ export function ThreadPanel({
   const filesRef = useRef(new Map<string, File>());
   const textsRef = useRef(new Map<string, string>());
 
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let alive = true;
     setLoading(true);
+    setFailed(false);
     apiFetch(`/api/chat/channels/${channelId}/messages/${parent.id}/thread`)
-      .then((r) => (r.ok ? r.json() : []))
-      .then((data) => alive && setReplies((data as any[]).map(normalizeMessage)))
-      .catch(() => {})
+      .then((r) => okJson<any[]>(r))
+      .then((data) => alive && setReplies(data.map(normalizeMessage)))
+      .catch(() => alive && setFailed(true))
       .finally(() => alive && setLoading(false));
     return () => {
       alive = false;
     };
-  }, [channelId, parent.id]);
+  }, [channelId, parent.id, attempt]);
 
   // Focus: the composer on desktop, the heading on phones (no surprise keyboard).
   useEffect(() => {
@@ -279,6 +284,7 @@ export function ThreadPanel({
           </div>
         ) : (
           <ul className="list-none m-0 p-0" aria-live="polite" aria-relevant="additions">
+            {failed && <li><LoadFailed onRetry={() => setAttempt((n) => n + 1)} /></li>}
             {replies.map((r, i) => {
               const prev = replies[i - 1];
               const next = replies[i + 1];
