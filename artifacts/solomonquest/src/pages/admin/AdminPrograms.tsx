@@ -762,7 +762,7 @@ export default function AdminPrograms() {
                   </div>
                 ))}
               </div>
-            ) : listFailed ? (
+            ) : listFailed && !programs ? (
               <LoadFailed onRetry={() => void refetchList()} />
             ) : filtered.length === 0 ? (
               <div className="text-center py-20 text-muted-foreground">
@@ -853,7 +853,7 @@ export default function AdminPrograms() {
                         </div>
                       </TableCell>
                       <TableCell>
-                        <ProgramPriceCell plan={planByProgram.get(program.id)} unknown={plansFailed} onClick={() => setPriceProgram(program)} />
+                        <ProgramPriceCell plan={planByProgram.get(program.id)} unknown={plansFailed && !plans} onClick={() => setPriceProgram(program)} />
                       </TableCell>
                       <TableCell>
                         <Badge

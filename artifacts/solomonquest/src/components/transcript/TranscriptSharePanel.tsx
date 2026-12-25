@@ -188,7 +188,7 @@ export function TranscriptSharePanel({
           <h3 className="text-sm font-semibold mb-2">{t("student.transcript.share.activeTitle")}</h3>
           {isLoading ? (
             <Skeleton className="h-14 w-full" />
-          ) : isError ? (
+          ) : isError && !data ? (
             <p className="text-sm text-destructive">{t("student.transcript.share.loadFailed")}</p>
           ) : shares.length === 0 ? (
             <p className="text-sm text-muted-foreground">{t("student.transcript.share.none")}</p>

@@ -61,7 +61,8 @@ export default function ParentTuition() {
     retry: false,
   });
   const data = statementQuery.data ?? null;
-  const error = statementQuery.error ? (statementQuery.error as Error).message : null;
+  // A statement that is on screen stays when reading it again fails (the Zelle form under it may be half filled in).
+  const failed = statementQuery.isError && !data;
 
   const child = children?.find((c) => c.id === childId);
   const name = child ? `${child.firstName ?? ""} ${child.lastName ?? ""}`.trim() : "";
@@ -89,7 +90,7 @@ export default function ParentTuition() {
           <LoadFailed onRetry={() => setAttempt((n) => n + 1)} />
         ) : children && children.length === 0 ? (
           <Card><CardContent className="py-10 text-center text-muted-foreground">{t("parent.tuition.noChildren")}</CardContent></Card>
-        ) : error ? (
+        ) : failed ? (
           <LoadFailed onRetry={() => void statementQuery.refetch()} />
         ) : !data ? (
           <div className="space-y-3"><Skeleton className="h-24" /><Skeleton className="h-48" /></div>

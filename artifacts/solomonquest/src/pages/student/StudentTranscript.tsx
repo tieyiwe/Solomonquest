@@ -409,7 +409,7 @@ export function TranscriptDocument({ studentId: studentIdProp, bare }: StudentTr
               <Skeleton key={i} className="h-48 w-full rounded-xl" />
             ))}
           </div>
-        ) : isError ? (
+        ) : isError && !transcript ? (
           <Card className="border-destructive/30">
             <CardContent className="text-center py-12">
               <AlertCircle className="h-10 w-10 mx-auto text-destructive/60 mb-3" />

@@ -341,6 +341,7 @@
     "reference": "Namba ya kumbukumbu",
     "referencePlaceholder": "Kumb. ya benki, namba ya hundi, msimbo wa M-Pesa…",
     "refundRecorded": "Marejesho yameandikwa",
+    "unsure": "Muunganisho ulikatika na hatujui kama hii ilirekodiwa. Bonyeza Rekodi tena: tunaangalia kwanza, kwa hiyo hakuna kinachorekodiwa mara mbili.",
     "cardRefundAsk": "Mwanafunzi huyu alilipa kwa kadi. Ili kurudisha pesa za kadi, zirejeshe ndani ya Stripe: hurekodiwa hapa zenyewe, na kuzirekodi hapa pia kungezihesabu mara mbili. Ikiwa ulirudisha pesa kwa njia nyingine (taslimu, Zelle, benki), bonyeza Rekodi tena.",
     "cardRefundInStripe": "Rejesha malipo ya kadi ndani ya Stripe: marejesho hurekodiwa hapa yenyewe. Kuyarekodi hapa pia kungeyahesabu mara mbili.",
     "saveFailed": "Imeshindwa kuhifadhi",

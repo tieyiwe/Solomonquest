@@ -362,7 +362,7 @@ function Start({ canOffer, reload, staff, draft }: { canOffer: boolean; reload: 
             ))}
           </div>
         ) : null}
-        {isError ? <p role="alert" className="text-sm text-destructive">{t("helpSessions.loadFailed")} <button type="button" className="underline" onClick={() => void refetch()}>{t("helpSessions.tryAgain")}</button></p>
+        {isError && !people ? <p role="alert" className="text-sm text-destructive">{t("helpSessions.loadFailed")} <button type="button" className="underline" onClick={() => void refetch()}>{t("helpSessions.tryAgain")}</button></p>
           : !people ? <Skeleton className="h-32 w-full" />
           : !people.length ? <p className="text-sm text-muted-foreground">{t("helpSessions.start.nobody")}</p>
           : (

@@ -1,6 +1,6 @@
 import { LoadFailed } from "@/components/common/States";
 import { okJson } from "@/lib/okJson";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { latestFeatures } from "@/lib/roleFeatures";
 import { Link } from "wouter";
 import { TeacherLayout } from "@/components/layout/TeacherLayout";
@@ -439,6 +439,9 @@ function CreateQuizForm({ courses, defaultCourseId, onCreated, onCancel }: Creat
   const [startsAt, setStartsAt] = useState("");
   const [dueAt, setDueAt] = useState("");
   const [saving, setSaving] = useState(false);
+  /** The quizzes there were before the first press, and whether an answer got lost since. */
+  const before = useRef<{ courseId: string; ids: Set<string> } | null>(null);
+  const lost = useRef(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -448,7 +451,27 @@ function CreateQuizForm({ courses, defaultCourseId, onCreated, onCancel }: Creat
     if (schedule.error) { toast.error(schedule.error); return; }
 
     setSaving(true);
+    /** This quiz, when the server made it but its answer was lost: made once, not again by the next press. */
+    const quizzesNow = async (): Promise<Quiz[] | null> => {
+      const res = await apiFetch(`/api/quizzes?course_id=${courseId}`).catch(() => null);
+      if (!res?.ok) return null;
+      const list = await res.json().catch(() => null);
+      return Array.isArray(list) ? list : list?.quizzes ?? null;
+    };
+    const madeAlready = async () => {
+      const was = before.current;
+      const mine = was?.courseId === courseId ? (await quizzesNow())?.find((q) => q.title === title.trim() && !was.ids.has(q.id)) : undefined;
+      if (!mine) return false;
+      toast.success(t("quiz.builder.created"));
+      onCreated(mine);
+      return true;
+    };
     try {
+      if (lost.current && (await madeAlready())) return;
+      if (before.current?.courseId !== courseId) {
+        const list = await quizzesNow();
+        before.current = list && { courseId, ids: new Set(list.map((q) => q.id)) };
+      }
       const payload = {
         title: title.trim(),
         description: description.trim() || undefined,
@@ -476,6 +499,8 @@ function CreateQuizForm({ courses, defaultCourseId, onCreated, onCancel }: Creat
       toast.success(t("quiz.builder.created"));
       onCreated(quiz);
     } catch {
+      lost.current = true;
+      if (await madeAlready()) return;
       toast.error(t("quiz.builder.createError"));
     } finally {
       setSaving(false);

@@ -341,6 +341,7 @@
     "reference": "Reference number",
     "referencePlaceholder": "Bank ref, cheque no., M-Pesa code…",
     "refundRecorded": "Refund recorded",
+    "unsure": "We lost the connection and can't tell whether this was recorded. Press Record again: we check first, so nothing is recorded twice.",
     "cardRefundAsk": "This student paid by card. To give card money back, refund it in Stripe: it is recorded here by itself, and recording it here too would count it twice. If you gave the money back another way (cash, Zelle, bank), press Record again.",
     "cardRefundInStripe": "Refund a card payment in Stripe: the refund is recorded here by itself. Recording it here too would count it twice.",
     "saveFailed": "Couldn't save",

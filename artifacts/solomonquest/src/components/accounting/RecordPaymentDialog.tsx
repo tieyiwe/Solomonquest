@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -11,6 +11,7 @@ import { toast } from "sonner";
 import { Loader2 } from "lucide-react";
 import { apiJson, itemLabel, paymentMethods, planName, money, toCents, todayLocal, type LedgerEntry, type Statement, type StatementPayload } from "./shared";
 import { t } from "@/i18n";
+import { loadFailed } from "@/lib/okJson";
 
 export type EntryMode = "payment" | "discount" | "waiver" | "refund";
 
@@ -66,6 +67,8 @@ export function RecordPaymentDialog({
   const [outsideStripe, setOutsideStripe] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** An answer got lost: the books are read before anything is sent again, so nothing is recorded twice. */
+  const unsure = useRef(false);
 
   useEffect(() => {
     if (!open || !studentId) return;
@@ -80,6 +83,7 @@ export function RecordPaymentDialog({
     setAllowCredit(false);
     setOutsideStripe(false);
     setError(null);
+    unsure.current = false;
     setLoading(true);
     apiJson<StatementPayload>(`/api/accounting/students/${studentId}/statement`)
       .then(setData)
@@ -118,6 +122,13 @@ export function RecordPaymentDialog({
     }
     setSaving(true);
     setError(null);
+    /** The entry sent before its answer was lost, when the books have it now. */
+    const alreadyThere = async (): Promise<RecordResult | null> => {
+      const now = await apiJson<StatementPayload>(`/api/accounting/students/${studentId}/statement`);
+      const known = new Set(data?.entries.map((e) => e.id));
+      const entry = now.entries.find((e) => !known.has(e.id) && !e.voidedAt && e.source === "manual" && e.kind === mode && Math.abs(e.amountCents) === cents && e.currency.toLowerCase() === currency.toLowerCase() && e.paidOn === date && (e.reference ?? "") === reference.trim() && (e.note ?? "") === note.trim());
+      return entry ? { entry, appliedTo: [], creditCents: 0, statement: now.statement, receiptPath: entry.receiptNumber ? `/receipts/${entry.id}` : null } : null;
+    };
     try {
       const body: Record<string, unknown> = {
         kind: mode,
@@ -135,7 +146,19 @@ export function RecordPaymentDialog({
         body.installmentId = target.item.installmentId ?? undefined;
         body.paymentId = target.item.paymentId;
       } else if (target?.kind === "plan") body.paymentId = target.paymentId;
-      const res = await apiJson<RecordResult>(`/api/accounting/students/${studentId}/ledger`, { method: "POST", body: JSON.stringify(body) });
+      const send = async (): Promise<RecordResult> => {
+        try {
+          return await apiJson<RecordResult>(`/api/accounting/students/${studentId}/ledger`, { method: "POST", body: JSON.stringify(body) });
+        } catch (e) {
+          if (!loadFailed(e)) throw e;
+          unsure.current = true;
+          const there = await alreadyThere().catch(() => { throw new Error(t("accounting.record.unsure")); });
+          if (!there) throw e;
+          return there;
+        }
+      };
+      const before = unsure.current ? await alreadyThere().catch(() => { throw new Error(t("accounting.record.unsure")); }) : null;
+      const res = before ?? (await send());
       const verb =
         mode === "payment"
           ? t("accounting.record.paymentRecorded")

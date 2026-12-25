@@ -339,7 +339,7 @@ export function PublicLayout({
       >
         <Container className="grid grid-cols-1 gap-12 py-16 md:grid-cols-12 md:py-20">
           <div className="space-y-4 md:col-span-5">
-            <p className="flex items-center gap-2.5 font-serif text-2xl font-semibold text-[#f4efe3]">
+            <p className="flex flex-wrap items-center gap-2.5 font-serif text-2xl font-semibold text-[#f4efe3]">
               <BrandSymbol className="h-9 w-9 text-[#f4efe3]" />
               <span translate="no">SolomonQuest</span>
             </p>

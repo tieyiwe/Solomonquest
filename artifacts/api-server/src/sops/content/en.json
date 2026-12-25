@@ -726,7 +726,7 @@
       "title": "Take donations and thank donors",
       "summary": "Show a donation form on your school page, confirm the gifts that arrive and let the thank-you emails go out.",
       "before": [
-        "Donors have a way to give: card or Zelle turned on in Accounting, or another way you can describe."
+        "Donors have a way to give: card or Zelle turned on in Accounting, or another way you can describe.", "To describe another way to give, confirm your email first (the Confirm your email banner)."
       ],
       "steps": [
         { "action": "Switch on Allow donations. Add another way to give if you need it, suggested amounts and a short message, then tap Save.", "where": "Giving > Settings", "link": "/dashboard/admin/giving?tab=settings", "warning": "Anyone who fills in the donation form sees these instructions. Never write a password, a PIN or an online banking login there." },
@@ -928,7 +928,7 @@
       ],
       "steps": [
         { "action": "Open Danger Zone.", "where": "Settings > Danger Zone", "link": "/dashboard/admin/danger-zone" },
-        { "action": "To hand over the school, open Transfer Ownership: choose the new owner and confirm with your password. They accept with their own password and your school's transfer code (see Transfer school ownership safely).", "warning": "Only the school's owner can do this, and both of you must have confirmed your email. You keep admin access." },
+        { "action": "To hand over the school, go to Transfer school ownership: choose the new owner and confirm with your password. They accept with their own password and your school's transfer code (see Transfer school ownership safely).", "warning": "Only the school's owner can do this, and both of you must have confirmed your email. You keep admin access." },
         { "action": "To close the school, resolve every item listed under School Deletion (active students, teachers, courses)." },
         { "action": "Tap Request Deletion, add a reason and Submit Request.", "warning": "If the platform team approves, the school is archived and nobody can use it. It can be restored for 30 days; after that the school and all its data are deleted permanently and automatically." },
         { "action": "Wait for the platform team. They contact you within 1–2 business days to confirm." }
@@ -985,7 +985,7 @@
         "The future owner is already an admin or teacher of this school."
       ],
       "steps": [
-        { "action": "Open Danger Zone and tap Transfer Ownership.", "where": "Settings > Danger Zone", "link": "/dashboard/admin/danger-zone" },
+        { "action": "Open Danger Zone and go to Transfer school ownership.", "where": "Settings > Danger Zone", "link": "/dashboard/admin/danger-zone" },
         { "action": "Choose the future owner, enter your password and send the transfer request.", "tip": "They get an email and a notification with a link. The request waits 72 hours, and you can cancel it at any time in Danger Zone." },
         { "action": "Open the Transfer code card and tap Reveal. Enter your password: the code shows for 60 seconds.", "where": "Settings > School > Transfer code", "link": "/dashboard/admin/settings?tab=school", "warning": "Never share this code with anyone except the person you're handing the school to. Give it in person or by phone, never in a chat or an email others can read." },
         { "action": "The future owner opens the link, enters their own password and the transfer code, and accepts.", "tip": "After five wrong codes the request is cancelled and you are told." },

@@ -173,7 +173,7 @@ export function AnnouncementsPanel({
             <Skeleton className="h-14 w-full" />
             <Skeleton className="h-14 w-full" />
           </div>
-        ) : isError ? (
+        ) : isError && !data ? (
           <LoadFailed onRetry={() => void refetch()} />
         ) : items.length === 0 ? (
           <p className="text-sm text-muted-foreground text-center py-6">{canPost ? t("people.announcements.emptyCanPost") : t("people.announcements.empty")}</p>

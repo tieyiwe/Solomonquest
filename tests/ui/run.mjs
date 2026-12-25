@@ -13,6 +13,8 @@ import { seedObject as coreSeed } from "../realstack/suites/seed-core.mjs";
 import { tokenFor, sql } from "../realstack/harness.mjs";
 import { seedObject as multiSeed } from "../realstack/suites/multi-owner/world.mjs";
 import { journeys } from "./journeys.mjs";
+import { againJourneys } from "./again.mjs";
+import { docsJourneys } from "./docs.mjs";
 import { quizJourneys, attendanceJourneys, viewAsJourneys, quizSeed } from "./nothing-lost.mjs";
 
 const HERE = path.dirname(new URL(import.meta.url).pathname);
@@ -974,6 +976,8 @@ await quizJourneys(env);
 await attendanceJourneys(env);
 await viewAsJourneys(env);
 await journeys(env);
+await againJourneys(env);
+await docsJourneys(env);
 
 await browser.close();
 preview.kill();

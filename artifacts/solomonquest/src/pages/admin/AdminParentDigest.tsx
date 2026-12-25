@@ -391,7 +391,7 @@ export default function AdminParentDigest() {
                 </CardHeader>
                 <CardContent className="space-y-4">
                   <div className="flex items-center justify-between gap-4 rounded-lg border p-3">
-                    <div>
+                    <div className="min-w-0 break-words">
                       <Label htmlFor="digest-enabled" className="font-medium">
                         {form.enabled ? t("admin.digest.isOn") : t("admin.digest.isOff")}
                       </Label>
@@ -473,7 +473,7 @@ export default function AdminParentDigest() {
                 <CardContent className="space-y-3">
                   {INCLUDE_ITEMS.map((item) => (
                     <div key={item.key} className="flex items-start justify-between gap-4">
-                      <div className="min-w-0">
+                      <div className="min-w-0 break-words">
                         <Label htmlFor={`inc-${item.key}`} className="text-sm font-medium">{t(`admin.digest.include.${item.key}Label`)}</Label>
                         <p className="text-xs text-muted-foreground mt-0.5">{t(`admin.digest.include.${item.key}Hint`)}</p>
                       </div>

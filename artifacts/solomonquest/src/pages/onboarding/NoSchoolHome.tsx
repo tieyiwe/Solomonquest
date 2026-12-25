@@ -6,6 +6,7 @@ import { ArrowRight, Building2, Clock, LogOut, Mail, Search, XCircle } from "luc
 import { PublicLayout } from "@/components/layout/PublicLayout";
 import { Container, Eyebrow, PaperBackdrop, PaperCard, inlineLink } from "@/components/public/Primitives";
 import { useAuth } from "@/contexts/AuthContext";
+import { LoadFailed } from "@/components/common/States";
 import { apiJson } from "@/lib/apiClient";
 import { PENDING_INVITE_KEY } from "@/lib/joinSchool";
 import { formatDate } from "@/i18n/format";
@@ -44,6 +45,8 @@ export function NoSchoolHome() {
     if (typeof pendingInvite === "string" && pendingInvite) setLocation("/onboarding/setup");
   }, [pendingInvite, setLocation]);
 
+  const requestUnknown = request.isError && request.data === undefined;
+  const appsUnknown = applications.isError && applications.data === undefined;
   const mine = request.data ?? null;
   // An approved one is history here: they have since left that school.
   const asked = mine && mine.status !== "approved" ? REQUEST[mine.status] : null;
@@ -61,6 +64,11 @@ export function NoSchoolHome() {
             <p className="sq-lead mt-4 text-ink-soft">
               {user?.firstName ? t("auth.noSchool.lead", { name: user.firstName }) : t("auth.noSchool.leadNoName")}
             </p>
+
+            {/* Not known is said: a request on its way or an application missing here looks like it was lost. */}
+            {(requestUnknown || appsUnknown) && (
+              <LoadFailed className="mt-8" onRetry={() => { if (requestUnknown) void request.refetch(); if (appsUnknown) void applications.refetch(); }} />
+            )}
 
             {mine && asked && (
               <PaperCard className="mt-8 p-5">
@@ -86,7 +94,7 @@ export function NoSchoolHome() {
                 <ArrowRight className="mt-1.5 h-4 w-4 shrink-0 text-ink-soft" aria-hidden="true" />
               </Link>
               {/* One request at a time: while it is reviewed, the card above leads to it. */}
-              {!request.isLoading && mine?.status !== "pending" && (
+              {request.data !== undefined && mine?.status !== "pending" && (
                 <Link href="/onboarding/setup?new=1" className={tile} data-testid="no-school-create">
                   <Building2 className="mt-1 h-5 w-5 shrink-0 text-gold-ink" aria-hidden="true" />
                   <span className="min-w-0 flex-1">

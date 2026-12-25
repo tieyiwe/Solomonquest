@@ -38,7 +38,7 @@ export function OnlineNowCard() {
     retry: false,
     staleTime: 60_000, // no polling: refreshes when the admin comes back to the tab
   });
-  if (isError) return null;
+  if (isError && !data) return null;
   const online = data?.onlineNow;
   const people: ActivityPerson[] = online?.people ?? [];
   const roles = (["student", "teacher", "admin", "parent", "staff"] as const).filter((r) => (online?.byRole[r] ?? 0) > 0);

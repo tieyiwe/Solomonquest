@@ -938,7 +938,8 @@ export function CourseAssignmentsList({ courseId, courseName }: { courseId: stri
 }
 
 export default function StudentAssignments() {
-  const { data: pendingAssignments, isLoading: isPendingLoading, isError: pendingFailed, refetch: refetchPending } = useListPendingAssignments();
+  const { data: pendingAssignments, isLoading: isPendingLoading, isError, refetch: refetchPending } = useListPendingAssignments();
+  const pendingFailed = isError && !pendingAssignments;
   const { data: courses, isLoading: isCoursesLoading, isError: coursesFailed, refetch: refetchCourses } = useGetMyCourses();
   const [submitTarget, setSubmitTarget] = useState<Assignment | null>(null);
   const queryClient = useQueryClient();

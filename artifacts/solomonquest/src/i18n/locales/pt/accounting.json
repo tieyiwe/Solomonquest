@@ -341,6 +341,7 @@
     "reference": "Número de referência",
     "referencePlaceholder": "Ref. bancária, nº do cheque, código Pix…",
     "refundRecorded": "Reembolso registrado",
+    "unsure": "A ligação caiu e não sabemos se isto ficou registado. Prima Registar novamente: verificamos primeiro, por isso nada é registado duas vezes.",
     "cardRefundAsk": "Este aluno pagou com cartão. Para devolver dinheiro do cartão, reembolse-o no Stripe: fica registado aqui automaticamente, e registá-lo aqui também iria contá-lo duas vezes. Se devolveu o dinheiro de outra forma (numerário, Zelle, banco), prima Registar novamente.",
     "cardRefundInStripe": "Reembolse um pagamento com cartão no Stripe: o reembolso fica registado aqui automaticamente. Registá-lo aqui também iria contá-lo duas vezes.",
     "saveFailed": "Não foi possível salvar",

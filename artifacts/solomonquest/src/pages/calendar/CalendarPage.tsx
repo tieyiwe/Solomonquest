@@ -98,7 +98,7 @@ function CalendarContent() {
             <Skeleton key={i} className="h-16 w-full rounded-xl" />
           ))}
         </div>
-      ) : isError ? (
+      ) : isError && !events ? (
         <Card className="border-0 shadow-sm">
           <CardContent className="py-12 text-center space-y-3">
             <p className="text-sm text-muted-foreground">{t("calendar.loadFailed")}</p>

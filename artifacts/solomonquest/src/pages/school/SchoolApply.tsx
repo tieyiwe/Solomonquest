@@ -458,7 +458,7 @@ export default function SchoolApply() {
 
   // The school's application questions (public: visitors answer them too).
   // Questions that can't be loaded are said so (with Try again), never taken for "no questions".
-  const { data: formConfig, isLoading: isFormLoading, isError: formFailed, refetch: refetchForm } = useQuery<ApplicationFormConfig | null>({
+  const { data: formConfig, isLoading: isFormLoading, isError: formError, refetch: refetchForm } = useQuery<ApplicationFormConfig | null>({
     queryKey: ["application-form", school?.id],
     queryFn: async () => {
       if (!school?.id) return null;
@@ -497,7 +497,7 @@ export default function SchoolApply() {
   const {
     data: admissions,
     isLoading: isProgramsLoading,
-    isError: programsFailed,
+    isError: programsError,
     refetch: refetchPrograms,
   } = useQuery({
     queryKey: ["public-admissions", school?.id],
@@ -521,12 +521,16 @@ export default function SchoolApply() {
     return only ? (programs.find((p) => p.id === only) ?? null) : null;
   })();
   // Whether (and for how much) people may sponsor a student here.
-  const { data: giving, isError: givingFailed, refetch: refetchGiving } = useQuery({
+  const { data: giving, isError: givingError, refetch: refetchGiving } = useQuery({
     queryKey: ["public-giving", school?.id],
     queryFn: () => fetchPublicGiving(school!.id),
     enabled: !!school?.id,
     retry: 1,
   });
+  // What was read once stays on the page when reading it again fails (the applicant is filling it in).
+  const formFailed = formError && formConfig === undefined;
+  const programsFailed = programsError && !admissions;
+  const givingFailed = givingError && !giving;
   const sponsorOffer = giving?.sponsorship ?? null;
   const programOffer = sponsorOffer?.programs.find((p) => p.id === impliedProgram?.id) ?? null;
   const minPercent = programOffer?.minPercent ?? sponsorOffer?.minPercent ?? 5;
@@ -993,7 +997,7 @@ export default function SchoolApply() {
             </div>
             )}
 
-            {isProgramsLoading || programsFailed || (hasPrograms && shownCourses.length === 0) ? null : coursesFailed ? (
+            {isProgramsLoading || programsFailed || (hasPrograms && shownCourses.length === 0) ? null : coursesFailed && !courses ? (
               <LoadFailed onRetry={() => void refetchCourses()} />
             ) : isCoursesLoading ? (
               <div className="space-y-3">

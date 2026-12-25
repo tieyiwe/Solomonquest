@@ -293,7 +293,7 @@ function Hub() {
         )}
       </div>
 
-      {isError ? (
+      {isError && !data ? (
         <ErrorBox onRetry={() => void refetch()} />
       ) : isLoading ? (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -414,7 +414,7 @@ function SopView({ id }: { id: string }) {
       </div>
     );
   }
-  if (isError || !sop) return <ErrorBox onRetry={() => void refetch()} />;
+  if (!sop) return <ErrorBox onRetry={() => void refetch()} />;
 
   const total = sop.steps.length;
   const doneSteps = progress.steps.filter((i) => i < total).length;

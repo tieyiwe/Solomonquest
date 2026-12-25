@@ -176,7 +176,7 @@ function EnrollmentsChart({ data, loading }: { data: EnrollmentPoint[]; loading:
         {data.map((d) => {
           const pct = Math.round((d.count / max) * 100);
           return (
-            <div key={d.month} className="flex-1 flex flex-col items-center gap-1 group relative">
+            <div key={d.month} className="min-w-0 flex-1 flex flex-col items-center gap-1 group relative">
               <div
                 className="w-full bg-primary/80 hover:bg-primary rounded-t transition-all cursor-default"
                 style={{ height: `${Math.max(pct, 2)}%` }}
@@ -191,8 +191,9 @@ function EnrollmentsChart({ data, loading }: { data: EnrollmentPoint[]; loading:
         })}
       </div>
       <div className="flex gap-1.5">
+        {/* On a small phone every other month: twelve don't fit side by side in large text. */}
         {data.map((d) => (
-          <div key={d.month} className="flex-1 text-center text-[11px] text-muted-foreground">
+          <div key={d.month} className="flex min-w-0 flex-1 justify-center text-[11px] max-[400px]:odd:invisible text-muted-foreground">
             {d.month.slice(5)}
           </div>
         ))}
@@ -207,8 +208,8 @@ function FunnelBar({ label, value, total, color }: { label: string; value: numbe
   const pct = total > 0 ? Math.round((value / total) * 100) : 0;
   return (
     <div className="space-y-1">
-      <div className="flex justify-between text-sm">
-        <span className="text-muted-foreground capitalize">{label.replace("_", " ")}</span>
+      <div className="flex justify-between gap-2 text-sm">
+        <span className="min-w-0 break-words text-muted-foreground capitalize">{label.replace("_", " ")}</span>
         <span className="font-semibold text-foreground">{value}</span>
       </div>
       <div className="h-2.5 bg-muted rounded-full overflow-hidden">

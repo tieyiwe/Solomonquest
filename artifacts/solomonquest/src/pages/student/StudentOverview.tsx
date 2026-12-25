@@ -234,7 +234,7 @@ function UpNext() {
         <div className="space-y-2">
           {[1, 2].map((i) => <Skeleton key={i} className="h-[72px] w-full rounded-xl" />)}
         </div>
-      ) : isError ? (
+      ) : isError && !pending ? (
         <Card>
           <CardContent className="p-4 text-sm text-muted-foreground flex flex-wrap items-center justify-between gap-2">
             <span>{t("student.overview.upNextError")}</span>
