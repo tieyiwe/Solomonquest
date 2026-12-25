@@ -351,7 +351,13 @@
   "A failure ignored before an overwrite": null,
   "Ids compared as text": null,
   "An account found by e-mail taken as proof of who is asking": null,
-  "A fallback address that isn't live": null
+  "A fallback address that isn't live": null,
+  "An action that is half done and says \"done\"": null,
+  "A failed lookup taken as \"yes\", \"none\" or \"all on\"": null,
+  "A page that shows nothing where it couldn't read": null,
+  "Payment events that arrive late or in the wrong order": null,
+  "An \"in progress\" status without a way out": null,
+  "A payment kind forgotten by a new rule": null
  },
  "runs": [],
  "lastFull": {
