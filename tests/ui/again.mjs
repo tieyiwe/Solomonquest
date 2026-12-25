@@ -106,7 +106,7 @@ export async function againJourneys(env) {
     }
   });
 
-  await acheck("one page, two cards: saving who gets copies of submissions keeps the school description being typed; the certificates and Giving forms keep theirs when something else of the school changes meanwhile", async () => {
+  await acheck("one page, two cards: saving who gets copies of submissions keeps the school description being typed; the Giving form keeps its text when something else of the school changes meanwhile", async () => {
     await ctx.call("POST", "/me/active-school", "own", { schoolId: u("sA") });
     const { c, page } = await open("own", "/dashboard/admin/settings?tab=school");
     await page.locator("#adminsettings-description").fill("QX typed description");
