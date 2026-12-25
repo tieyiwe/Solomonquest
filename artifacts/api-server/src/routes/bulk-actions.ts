@@ -1,6 +1,7 @@
 import { Router, type IRouter, type Response } from "express";
 import rateLimit from "express-rate-limit";
 import { must } from "../lib/must";
+import { isDevelopment } from "../lib/runMode";
 import { supabaseAdmin } from "../lib/supabase";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { schoolRoleOf, schoolRolesOf } from "../lib/tenant";
@@ -71,7 +72,7 @@ const RAW_DB_ERROR =
   /relation "|column "|violates (unique|foreign key|check|not-null)|duplicate key value|syntax error at or near|invalid input (syntax|value) for|PGRST\d|schema cache|permission denied for|could not find the .* (column|table|relation)|JSON object requested|Results contain \d+ rows/i;
 function safeError(msg: unknown): string | undefined {
   if (typeof msg !== "string" || !msg) return undefined;
-  if (process.env.NODE_ENV === "production" && RAW_DB_ERROR.test(msg)) return "That item could not be updated.";
+  if (!isDevelopment && RAW_DB_ERROR.test(msg)) return "That item could not be updated.";
   return msg.slice(0, 300);
 }
 
