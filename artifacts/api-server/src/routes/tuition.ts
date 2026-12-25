@@ -1,3 +1,4 @@
+import { appUrl } from "../lib/appUrl";
 import { Router, type IRouter } from "express";
 import { supabaseAdmin } from "../lib/supabase";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
@@ -856,7 +857,7 @@ router.post(
       }
     }
 
-    const appUrl = process.env.APP_URL ?? "";
+    const site = appUrl();
     // Checkout starts either from the school's public apply page
     // (SchoolApply) or from the student's own Tuition page
     // (/dashboard/student/tuition, which pays later installments). Only
@@ -913,8 +914,8 @@ router.post(
             tuition_installment_id: nextUnpaid.id as string,
             ...(flexible ? { tuition_flexible: "true" } : {}),
           },
-          success_url: `${appUrl}${returnPath}?checkout=success`,
-          cancel_url: `${appUrl}${returnPath}?checkout=cancelled`,
+          success_url: `${site}${returnPath}?checkout=success`,
+          cancel_url: `${site}${returnPath}?checkout=cancelled`,
         },
         { stripeAccount: school.stripe_connect_account_id as string }
       ),

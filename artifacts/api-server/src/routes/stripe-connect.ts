@@ -1,3 +1,4 @@
+import { appUrl } from "../lib/appUrl";
 import { saveStripeAccountState } from "../lib/stripeAccountState";
 import { Router, type IRouter } from "express";
 import { supabaseAdmin } from "../lib/supabase";
@@ -165,10 +166,10 @@ router.post("/schools/:id/stripe/connect", requireAuth, async (req: Authenticate
       return (winner?.stripe_connect_account_id as string | null | undefined) ?? created;
     });
 
-    const appUrl = process.env.APP_URL ?? "";
+    const site = appUrl();
     // Card payments are set up with the other payment options (Accounting > Settings).
-    const returnUrl = `${appUrl}/dashboard/admin/accounting?tab=settings&stripe_connect=return`;
-    const refreshUrl = `${appUrl}/dashboard/admin/accounting?tab=settings&stripe_connect=refresh`;
+    const returnUrl = `${site}/dashboard/admin/accounting?tab=settings&stripe_connect=return`;
+    const refreshUrl = `${site}/dashboard/admin/accounting?tab=settings&stripe_connect=refresh`;
     const url = await createConnectOnboardingLink(accountId, refreshUrl, returnUrl);
 
     res.json({ url });

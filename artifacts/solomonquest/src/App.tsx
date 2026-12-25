@@ -78,8 +78,11 @@ function useCustomDomainRedirect() {
     const looksLikeOwnDomain =
       hostname === "localhost" ||
       hostname.endsWith(".replit.dev") ||
+      // The live app's own Replit address (solomonquest.replit.app).
+      hostname.endsWith(".replit.app") ||
       hostname.endsWith(".repl.co") ||
-      hostname.endsWith("solomonquest.com");
+      hostname === "solomonquest.com" ||
+      hostname.endsWith(".solomonquest.com");
 
     if (looksLikeOwnDomain || path !== "/") {
       setReady(true);

@@ -1,3 +1,4 @@
+import { appUrl } from "./appUrl";
 import nodemailer, { Transporter } from 'nodemailer';
 import { bcp47, has, t, DEFAULT_LOCALE, type Locale } from '../i18n/core';
 
@@ -27,7 +28,7 @@ function getTransporter(): Transporter | null {
   return transporter;
 }
 
-const FROM = process.env.SMTP_FROM ?? 'SolomonQuest <solomonquest@tilogics.com>';
+const FROM = process.env.SMTP_FROM ?? 'SolomonQuest <solomonquest@tiblogics.com>';
 
 // Brand colors (match the web app theme). PRIMARY = midnight navy hsl(222 44% 14%).
 // ACCENT = the champagne gold, deepened to #84602a so white button text on it
@@ -75,13 +76,12 @@ export function baseLayout(
       ? escapeHtml(options.headerLogoUrl)
       : undefined;
   // Platform emails (no school branding) use the SolomonQuest wordmark image,
-  // served by the web app at /email-header-logo.png. Only when APP_URL is set,
-  // so a missing or wrong domain can't produce a broken image; the alt text
+  // served by the web app at /email-header-logo.png; the alt text
   // keeps the name readable when a mail client blocks images.
-  const appUrl = (process.env.APP_URL ?? process.env.FRONTEND_URL ?? "").replace(/\/+$/, "");
+  const site = appUrl();
   const platformLogo =
-    !headerLogoUrl && !options?.headerTitle && /^https?:\/\//i.test(appUrl)
-      ? `<img src="${escapeHtml(`${appUrl}/email-header-logo.png`)}" alt="SolomonQuest" width="224" height="40" style="width:224px;height:40px;display:inline-block;border:0;" />`
+    !headerLogoUrl && !options?.headerTitle
+      ? `<img src="${escapeHtml(`${site}/email-header-logo.png`)}" alt="SolomonQuest" width="224" height="40" style="width:224px;height:40px;display:inline-block;border:0;" />`
       : null;
   const headerContent = platformLogo
     ? platformLogo
@@ -818,7 +818,7 @@ export interface GenericNotificationEmailParams {
   body: string;
   /** Full URL the button opens (lib/notifications.ts adds the school to it). */
   url?: string;
-  /** Older callers: a path on appUrl. */
+  /** Older callers: a path on the web app. */
   link?: string | null;
   appUrl?: string;
   /** The school the notification is about: its name and logo head the e-mail (lib/notificationSchool.ts). */
@@ -835,13 +835,13 @@ export async function sendGenericNotificationEmail({
   body: message,
   url: fullUrl,
   link,
-  appUrl = process.env.APP_URL ?? process.env.FRONTEND_URL ?? "https://app.solomonquest.com",
+  appUrl: site = appUrl(),
   schoolName,
   schoolLogoUrl,
   prefsUrl,
   locale: l = DEFAULT_LOCALE,
 }: GenericNotificationEmailParams): Promise<void> {
-  const url = fullUrl ?? (link ? `${appUrl}${link}` : appUrl);
+  const url = fullUrl ?? (link ? `${site}${link}` : site);
   const school = schoolName ? escapeHtml(schoolName) : null;
   const body = `
     ${heading(escapeHtml(title))}

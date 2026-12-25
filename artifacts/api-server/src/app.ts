@@ -1,3 +1,4 @@
+import { OWN_ORIGINS } from "./lib/appUrl";
 import express, { type Express, type Request, type Response, type NextFunction } from "express";
 import cors from "cors";
 import helmet from "helmet";
@@ -34,7 +35,7 @@ app.set("trust proxy", 1);
 app.use(helmet());
 app.use(plainUrl);
 
-const allowedOrigins = (process.env.ALLOWED_ORIGINS ?? "http://localhost:3000").split(",");
+const allowedOrigins = [...OWN_ORIGINS, ...(process.env.ALLOWED_ORIGINS ?? "http://localhost:3000").split(",").map((o) => o.trim().replace(/\/+$/, "")).filter(Boolean)];
 const corsRefused = () => Object.assign(new Error("CORS not allowed"), { status: 403 });
 app.use(
   cors({

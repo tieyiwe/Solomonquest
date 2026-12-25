@@ -350,7 +350,8 @@
   "The old thing deleted before the new one is saved": null,
   "A failure ignored before an overwrite": null,
   "Ids compared as text": null,
-  "An account found by e-mail taken as proof of who is asking": null
+  "An account found by e-mail taken as proof of who is asking": null,
+  "A fallback address that isn't live": null
  },
  "runs": [],
  "lastFull": {

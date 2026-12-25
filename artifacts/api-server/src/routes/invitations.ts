@@ -1,3 +1,4 @@
+import { appUrl } from "../lib/appUrl";
 import { Router, type IRouter, type Response } from "express";
 import { supabaseAdmin } from "../lib/supabase";
 import { requireAuth, requireAuthAnySchool, type AuthenticatedRequest } from "../middlewares/auth";
@@ -185,7 +186,7 @@ export async function sendInvitationEmail(invitation: Record<string, unknown>, i
     ? `${profileResult.data.first_name ?? ""} ${profileResult.data.last_name ?? ""}`.trim() || "An administrator"
     : "An administrator";
 
-  const inviteUrl = `${process.env.APP_URL ?? ""}/invite/${invitation.token}`;
+  const inviteUrl = `${appUrl()}/invite/${invitation.token}`;
 
   try {
     // The invitee may not have an account yet: their profile's language if
@@ -910,10 +911,9 @@ router.post(
         const firstName = (profileRes.data as any)?.first_name ?? "";
         const schoolName = (schoolRes.data as any)?.name;
         const email = invitation.email;
-        const appUrl = process.env.APP_URL ?? "https://solomonquest.com";
         if (email) {
           recipientLocale(userId!)
-            .then((locale) => sendWelcomeEmail({ to: email, firstName, schoolName, role: invitation.role, loginUrl: `${appUrl}/auth/login`, locale }))
+            .then((locale) => sendWelcomeEmail({ to: email, firstName, schoolName, role: invitation.role, loginUrl: `${appUrl()}/auth/login`, locale }))
             .catch((e) => console.warn("[invitations] welcome email error:", e));
         }
       } catch (e) {

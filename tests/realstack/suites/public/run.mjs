@@ -113,6 +113,14 @@ await check("CORS: ALLOWED_ORIGINS and a school's verified custom domain are all
   expect(own.status !== 403, `the app's own origin is refused: ${own.status} ${own.text.slice(0, 120)}`);
   // The same app served on Alpha's verified custom domain: the browser sends
   // that Origin on every write, even to its own address.
+  // The live site and its Replit address: allowed although ALLOWED_ORIGINS doesn't name them.
+  for (const site of ["https://solomonquest.com", "https://solomonquest.replit.app"]) {
+    const r = await raw("POST", "/guest-applications/verify-code", { headers: { Origin: site }, body });
+    expect(r.status !== 403 && r.headers.get("access-control-allow-origin") === site, `${site}: ${r.status} ${r.headers.get("access-control-allow-origin")}`);
+  }
+  for (const near of ["https://evilsolomonquest.com", "https://solomonquest.com.evil.test", "https://other.replit.app", "http://solomonquest.com"]) {
+    expect((await raw("POST", "/guest-applications/verify-code", { headers: { Origin: near }, body })).status === 403, `${near} is accepted`);
+  }
   const custom = await raw("POST", "/guest-applications/verify-code", { headers: { Origin: "https://alpha-school.test" }, body });
   expect(custom.status !== 403 && custom.headers.get("access-control-allow-origin") === "https://alpha-school.test",
     `a verified custom domain's writes are refused: ${custom.status} ${custom.text.slice(0, 120)}`);
@@ -123,6 +131,14 @@ await check("CORS: ALLOWED_ORIGINS and a school's verified custom domain are all
     const r = await raw("POST", "/guest-applications/verify-code", { headers: { Origin: origin }, body: { email: "visitor@x.test", code: "000000" } });
     expect(r.status === 403 && r.headers.get("access-control-allow-origin") !== origin, `${origin}: ${r.status} acao=${r.headers.get("access-control-allow-origin")}`);
     expect(!/at .*:\d+:\d+/.test(r.text), "no stack in the refusal");
+  }
+});
+
+await check("custom domain: a school can't ask for the platform's own address", async () => {
+  sql(`update schools set owner_id = '${u("adminA")}' where id = '${u("sA")}'`);
+  for (const domain of ["solomonquest.com", "www.solomonquest.com", "SolomonQuest.replit.app"]) {
+    const r = await call("POST", `/schools/${u("sA")}/custom-domain/request`, "adminA", { domain });
+    expect(r.status === 400, `${domain}: ${r.status} ${JSON.stringify(r.json)?.slice(0, 160)}`);
   }
 });
 

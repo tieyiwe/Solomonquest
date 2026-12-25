@@ -1,3 +1,4 @@
+import { appUrl } from "./appUrl";
 import { supabaseAdmin } from "./supabase";
 import { logger } from "./logger";
 import { sendApplicationCodeEmail } from "./email";
@@ -38,7 +39,7 @@ import {
 
 export const ACCOUNT_CODE_PURPOSE = "account_email";
 
-const APP_URL = (process.env.APP_URL ?? process.env.FRONTEND_URL ?? "https://app.solomonquest.com").replace(/\/+$/, "");
+const APP_URL = appUrl();
 /** The page where a signed-in person types a code they were emailed. */
 export const VERIFY_EMAIL_PATH = "/verify-email";
 

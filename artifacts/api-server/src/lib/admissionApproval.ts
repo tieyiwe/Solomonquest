@@ -1,3 +1,4 @@
+import { appUrl } from "./appUrl";
 import { linkWithSchool } from "./notificationSchool";
 import type Stripe from "stripe";
 import { supabaseAdmin } from "./supabase";
@@ -38,7 +39,7 @@ import { loadSponsor, onSponsoredApproval, sponsorName } from "./sponsorship";
  * themselves live in ./admissions.ts and ./programTuition.ts.
  */
 
-export const APP_URL = (process.env.APP_URL ?? process.env.FRONTEND_URL ?? "https://app.solomonquest.com").replace(/\/+$/, "");
+export const APP_URL = appUrl();
 
 // ─── Settings loaders ────────────────────────────────────────────────────────
 

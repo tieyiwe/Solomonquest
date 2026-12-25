@@ -1,3 +1,4 @@
+import { appUrl } from "./appUrl";
 import { baseLayout, escapeHtml } from "./email";
 import {
   cleanNote,
@@ -21,9 +22,7 @@ import { formatDayL, formatListL, formatMoneyL } from "../i18n/format";
 
 const PRIMARY = "#141d33";
 
-export function appUrl(): string {
-  return (process.env.APP_URL ?? process.env.FRONTEND_URL ?? "https://app.solomonquest.com").replace(/\/+$/, "");
-}
+export { appUrl };
 
 function p(html: string, style = ""): string {
   return `<p style="margin:0 0 12px;color:#444444;font-size:15px;line-height:1.6;${style}">${html}</p>`;

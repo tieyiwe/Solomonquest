@@ -1,3 +1,4 @@
+import { appUrl } from "./appUrl";
 import { supabaseAdmin } from "./supabase";
 import { isSmtpConfigured, sendGenericNotificationEmail } from "./email";
 import { logger } from "./logger";
@@ -98,7 +99,7 @@ export interface DeliveryResult {
   recipients: number;
 }
 
-const APP_URL = (process.env.APP_URL ?? process.env.FRONTEND_URL ?? "https://app.solomonquest.com").replace(/\/+$/, "");
+const APP_URL = appUrl();
 const ID_CHUNK = 200;
 const INSERT_CHUNK = 500;
 const EMAIL_CONCURRENCY = 5;

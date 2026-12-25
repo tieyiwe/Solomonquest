@@ -553,3 +553,4 @@ Each entry is a kind of bug that was missed before. Check every one on every swe
 - **A failure ignored before an overwrite:** `|| true` in a backup script let an empty file replace a good one. In scripts and workflows, check each ignored error against what the next line destroys.
 - **Ids compared as text:** the same id in capitals or with spaces passed a "not yourself" or "not this school" check. Normalize ids before comparing.
 - **An account found by e-mail taken as proof of who is asking:** knowing an address isn't owning it. Anything joined, paid or shown by e-mail needs a confirmed address or a signed link.
+- **A fallback address that isn't live:** when a setting is missing, links in emails pointed at a subdomain that doesn't exist, others had no address at all, and mail had a misspelled sender domain. Run once with every optional setting removed, read each default, and confirm with the owner that each address in the code is theirs and live.

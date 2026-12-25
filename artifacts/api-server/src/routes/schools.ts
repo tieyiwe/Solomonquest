@@ -1,3 +1,4 @@
+import { appUrl, OWN_ORIGINS } from "../lib/appUrl";
 import { Router, type IRouter } from "express";
 import { randomBytes } from "crypto";
 import { resolveTxt } from "dns/promises";
@@ -438,13 +439,7 @@ router.put("/schools/:id/branding", requireAuth, async (req: AuthenticatedReques
 });
 
 function platformHostname(): string {
-  const url = process.env.APP_URL ?? process.env.FRONTEND_URL;
-  if (!url) return "your-app-url.example.com";
-  try {
-    return new URL(url).hostname;
-  } catch {
-    return url.replace(/^https?:\/\//, "").replace(/\/$/, "");
-  }
+  return new URL(appUrl()).hostname;
 }
 
 function canManageDomain(req: AuthenticatedRequest, schoolId: string): boolean {
@@ -484,6 +479,11 @@ router.post(
     }
 
     const normalizedDomain = domain.trim().toLowerCase();
+    // The platform's own address can't become one school's.
+    if ([appUrl(), ...OWN_ORIGINS].some((o) => { const h = new URL(o).hostname; return normalizedDomain === h || normalizedDomain.endsWith(`.${h}`); })) {
+      res.status(400).json({ error: "Enter a valid domain, e.g. school.edu" });
+      return;
+    }
 
     const { data: conflict } = await supabaseAdmin
       .from("schools")

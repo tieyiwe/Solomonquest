@@ -1,3 +1,4 @@
+import { appUrl } from "./appUrl";
 import { hiddenIndex } from "./deletedPrograms";
 import { supabaseAdmin } from "./supabase";
 import { suspendedInSchool } from "./memberSuspensions";
@@ -35,7 +36,7 @@ import { recipientLocales, type Locale } from "../i18n";
  * scoped to one school id the caller has already authorised.
  */
 
-export const APP_URL = (process.env.APP_URL ?? process.env.FRONTEND_URL ?? "https://app.solomonquest.com").replace(/\/+$/, "");
+export const APP_URL = appUrl();
 
 export type Audience = "all" | "programs" | "courses";
 

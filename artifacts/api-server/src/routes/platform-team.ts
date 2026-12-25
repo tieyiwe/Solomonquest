@@ -1,3 +1,4 @@
+import { appUrl } from "../lib/appUrl";
 import { Router, type IRouter, type Response } from "express";
 import { supabaseAdmin } from "../lib/supabase";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
@@ -34,7 +35,7 @@ import {
  */
 
 const router: IRouter = Router();
-const APP_URL = (process.env.APP_URL ?? "").replace(/\/$/, "");
+const APP_URL = appUrl();
 const CONSOLE = "/super_admin";
 const EMAIL_RX = /^[^\s@,;<>%]+@[^\s@,;<>%]+\.[^\s@,;<>%]+$/;
 const SETUP_ERROR = { error: "Run platform-supervisor.sql in the Supabase SQL editor first.", code: "setup_required" };

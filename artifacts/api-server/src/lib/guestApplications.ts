@@ -1,3 +1,4 @@
+import { appUrl } from "./appUrl";
 import { createHash, createHmac, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
 import { supabaseAdmin } from "./supabase";
 import { logger } from "./logger";
@@ -30,7 +31,7 @@ export const GUEST_CODE_MAX_FOREIGN_ATTEMPTS = 3;
 export const GUEST_TICKET_TTL_MINUTES = 60;
 export const GUEST_NAME_MAX = 100;
 
-const APP_URL = (process.env.APP_URL ?? process.env.FRONTEND_URL ?? "https://app.solomonquest.com").replace(/\/+$/, "");
+const APP_URL = appUrl();
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
