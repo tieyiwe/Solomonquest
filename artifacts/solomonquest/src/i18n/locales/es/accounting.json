@@ -341,6 +341,7 @@
     "reference": "Número de referencia",
     "referencePlaceholder": "Ref. bancaria, n.º de cheque, código M-Pesa…",
     "refundRecorded": "Reembolso registrado",
+    "unsure": "Se perdió la conexión y no sabemos si esto se registró. Pulse Registrar de nuevo: primero lo comprobamos, así que nada se registra dos veces.",
     "cardRefundAsk": "Este estudiante pagó con tarjeta. Para devolver dinero de la tarjeta, reembólselo en Stripe: se registra aquí solo, y registrarlo aquí también lo contaría dos veces. Si devolvió el dinero de otra forma (efectivo, Zelle, banco), pulse Registrar de nuevo.",
     "cardRefundInStripe": "Reembolse un pago con tarjeta en Stripe: el reembolso se registra aquí solo. Registrarlo aquí también lo contaría dos veces.",
     "saveFailed": "No se pudo guardar",

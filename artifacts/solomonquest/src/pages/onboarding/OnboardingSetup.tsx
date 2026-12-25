@@ -280,7 +280,13 @@ export default function OnboardingSetup() {
       setCodeStep(null);
       toast.success(t("auth.setup.submittedToast"));
     } catch (error: any) {
-      if (error?.field === "requestedSlug" || error?.field === "suggestedSchoolName") {
+      // The request may have arrived although its answer didn't (or was refused as a second one): then it is under review.
+      const mine = error?.field ? null : await apiFetch<SchoolRequest | null>("/api/school-requests/mine").catch(() => null);
+      if (mine?.status === "pending") {
+        setExistingRequest(mine);
+        setCodeStep(null);
+        toast.success(t("auth.setup.submittedToast"));
+      } else if (error?.field === "requestedSlug" || error?.field === "suggestedSchoolName") {
         // A detail to fix: back to the form (the code still works).
         setCodeStep(null);
         form.setError(error.field, { message: error.message });
