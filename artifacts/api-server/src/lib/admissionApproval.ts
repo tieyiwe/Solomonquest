@@ -27,6 +27,7 @@ import { isMissingRelation, syncStudentStatuses } from "./tuitionLedger";
 import { alertAdmissions } from "./admissionsAlerts";
 import { getStripe, isStripeConfigured } from "./stripe";
 import { closeOpenCheckout } from "./checkoutGuard";
+import { finishCharge } from "./chargeInstallments";
 import { deliver } from "./notifications";
 import { schoolRoleOf } from "./tenant";
 import { creditAdmissionPayment } from "./admissionPayments";
@@ -127,6 +128,7 @@ export const supabaseTuitionRepo: TuitionRepo = {
       .maybeSingle();
     // "Not billed yet" would bill them a second time: stop instead.
     if (error) throw new Error(`tuition lookup failed: ${error.message}`);
+    if (data) await finishCharge(data.id as string);
     return (data as { id: string; amount_cents: number; currency: string | null } | null) ?? null;
   },
   async findIncludedRegistration(studentId, programId) {
@@ -149,8 +151,10 @@ export const supabaseTuitionRepo: TuitionRepo = {
   },
   async insertInstallments(rows) {
     const { error } = await supabaseAdmin.from("tuition_installments").insert(rows);
-    if (error) logger.error({ err: error }, "[admissions] failed to create tuition installments");
-    return !error;
+    // 23505: another request found the charge without them and wrote them (finishCharge).
+    if (!error || error.code === "23505") return true;
+    logger.error({ err: error }, "[admissions] failed to create tuition installments");
+    return false;
   },
   async deletePayment(id) {
     await supabaseAdmin.from("tuition_payments").delete().eq("id", id);
@@ -845,7 +849,14 @@ export async function markApplicationFeePaid(
   if (error && /fee_payment_(method|reference)/.test(error.message ?? "") && opts.method === "stripe") {
     ({ data: updated, error } = await run(patch));
   }
-  if (error) throw error;
+  if (error) {
+    // Marked, and only the answer lost? Known by its own reference; the admin
+    // was told "no longer awaiting payment: mark it not received or refund it".
+    const now = must(await supabaseAdmin.from("student_applications").select("id, applicant_id, school_id, fee_status, fee_payment_reference, fee_stripe_payment_intent_id").eq("id", applicationId).maybeSingle());
+    const mine = now?.fee_status === "paid" && (opts.method === "stripe" ? !!opts.stripePaymentIntentId && now.fee_stripe_payment_intent_id === opts.stripePaymentIntentId : !!opts.reference && now.fee_payment_reference === opts.reference);
+    if (!mine) throw error;
+    updated = { id: now.id, applicant_id: now.applicant_id, school_id: now.school_id };
+  }
   if (!updated) return null;
 
   if (opts.notifyAdmins !== false) {

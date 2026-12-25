@@ -3,12 +3,14 @@ import rateLimit from "express-rate-limit";
 import { supabaseAdmin } from "../lib/supabase";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { logger } from "../lib/logger";
+import { must } from "../lib/must";
+import { namedUuid } from "../lib/namedUuid";
 import { isSmtpConfigured } from "../lib/email";
 import { requireConfirmedEmail } from "../lib/emailGate";
 import { logPlatformAction } from "../lib/auditLog";
 import { requireOwnerPower } from "../lib/ownerPowers";
 import { tellOwnerPayoutChanged } from "../lib/payoutNotice";
-import { LedgerUnavailableError, getSchoolPaymentInfo, loadStudentLedger, profileNames, recordLedgerEntry, voidLedgerEntry } from "../lib/tuitionLedger";
+import { EntryExistsError, LedgerUnavailableError, getSchoolPaymentInfo, loadStudentLedger, profileNames, recordLedgerEntry, voidLedgerEntry } from "../lib/tuitionLedger";
 import { isCalendarDate, MAX_MONEY_CENTS, normCurrency, todayUtc, toCsvCell } from "../lib/tuitionLedgerCore";
 import { sendPaymentConfirmation } from "../lib/paymentConfirmation";
 import { markApplicationFeePaid } from "../lib/admissionApproval";
@@ -499,8 +501,10 @@ async function pendingCount(schoolId: string): Promise<number> {
     .select("id", { count: "exact", head: true })
     .eq("school_id", schoolId)
     .eq("status", "pending");
-  if (error) return 0;
-  return count ?? 0;
+  // Unknown isn't none: the recipient was changed without the warning that
+  // payments sent to the old one are still waiting to be checked.
+  if (error && !isMissingRelation(error)) throw new Error(error.message);
+  return error ? 0 : count ?? 0;
 }
 
 function settingsView(s: Awaited<ReturnType<typeof loadZelleSettings>>) {
@@ -599,7 +603,7 @@ router.put("/accounting/zelle/settings", requireAuth, async (req: AuthenticatedR
     const wentTo = before.enabled && before.handle ? [before.recipientName, before.handle].filter(Boolean).join(", ") : null;
     if (goesTo !== wentTo) tellOwnerPayoutChanged({ schoolId, actorId: req.userId, kind: "zelle", recipient: goesTo });
     const after = await loadZelleSettings(schoolId);
-    res.json({ ...settingsView(after), pendingCount: await pendingCount(schoolId) });
+    res.json({ ...settingsView(after), pendingCount: await pendingCount(schoolId).catch(() => 0) });
   } catch (err) {
     fail(res, err, "Failed to save Zelle settings");
   }
@@ -652,6 +656,23 @@ async function loadOwnReport(req: AuthenticatedRequest, res: Response, schoolId:
 const alreadyReviewed = (res: Response, status: string) =>
   res.status(409).json({ code: "not_pending", status, error: status === "cancelled" ? "The payer cancelled this report." : "This payment was already reviewed. Refresh to see it." });
 
+/** A confirmed report whose money is in no book: no payment under its code, or an application still waiting for its fee. */
+async function stillUnpaid(report: ReportRow): Promise<boolean> {
+  if (report.purpose !== "tuition") {
+    const app = must(await supabaseAdmin.from("student_applications").select("fee_status").eq("id", report.application_id as string).maybeSingle());
+    return app?.fee_status === "awaiting_payment";
+  }
+  return !must(await supabaseAdmin
+    .from("tuition_ledger_entries")
+    .select("id")
+    .eq("school_id", report.school_id as string)
+    .eq("student_id", report.student_id)
+    .eq("kind", "payment")
+    .eq("method", "zelle")
+    .eq("reference", ledgerReference(report.memo_code, report.confirmation_ref as string | null))
+    .limit(1))?.length;
+}
+
 router.post("/accounting/zelle/reports/:id/confirm", requireAuth, async (req: AuthenticatedRequest, res): Promise<void> => {
   const schoolId = requireSchoolAdmin(req, res);
   if (!schoolId) return;
@@ -659,7 +680,12 @@ router.post("/accounting/zelle/reports/:id/confirm", requireAuth, async (req: Au
   try {
     const report = await loadOwnReport(req, res, schoolId);
     if (!report) return;
-    if (report.status !== "pending") {
+    // Claimed by an earlier try that couldn't write the payment, nor put the
+    // report back (the database was gone): this one finishes it, as it was
+    // confirmed then. The entry's id is the claim's own, so should that try
+    // still be running, the two write one payment.
+    const unfinished = report.status === "confirmed" && !report.ledger_entry_id && !!report.reviewed_at && (await stillUnpaid(report));
+    if (report.status !== "pending" && !unfinished) {
       alreadyReviewed(res, report.status);
       return;
     }
@@ -697,8 +723,9 @@ router.post("/accounting/zelle/reports/:id/confirm", requireAuth, async (req: Au
     }
 
     // Claim it: only one request (double click, two admins) gets past here.
-    const now = new Date().toISOString();
-    const { data: claimed, error: claimErr } = await supabaseAdmin
+    const now = (unfinished ? new Date(String(report.reviewed_at)) : new Date()).toISOString();
+    if (unfinished) received = Number(report.received_amount_cents ?? received);
+    const { data: claimed, error: claimErr } = unfinished ? { data: report, error: null } : await supabaseAdmin
       .from("manual_payment_reports")
       .update({
         status: "confirmed",
@@ -714,20 +741,32 @@ router.post("/accounting/zelle/reports/:id/confirm", requireAuth, async (req: Au
       .eq("status", "pending")
       .select()
       .maybeSingle();
-    if (claimErr) throw new Error(claimErr.message);
+    // Back to waiting when what comes after the claim fails: only this
+    // request's own claim. What two tries can't put back, the scheduled work
+    // does (repairConfirmedWithoutEntry).
+    const release = async () => {
+      for (let attempt = 0; attempt < 2; attempt++) {
+        const { error } = await supabaseAdmin
+          .from("manual_payment_reports")
+          .update({ status: "pending", reviewed_by: null, reviewed_at: null, review_note: null, received_amount_cents: null, received_on: null, updated_at: new Date().toISOString() })
+          .eq("id", report.id)
+          .eq("status", "confirmed")
+          .eq("reviewed_at", now)
+          .is("ledger_entry_id", null);
+        if (!error) return;
+        if (attempt) logger.error({ err: error.message, reportId: report.id }, "[zelle] a confirmation that failed could not be put back");
+      }
+    };
+    if (claimErr) {
+      // It can be done, and only the answer lost.
+      await release();
+      throw new Error(claimErr.message);
+    }
     if (!claimed) {
       const { data: cur } = await supabaseAdmin.from("manual_payment_reports").select("status").eq("id", report.id).maybeSingle();
       alreadyReviewed(res, (cur?.status as string) ?? "confirmed");
       return;
     }
-    const release = async () => {
-      await supabaseAdmin
-        .from("manual_payment_reports")
-        .update({ status: "pending", reviewed_by: null, reviewed_at: null, review_note: null, received_amount_cents: null, received_on: null, updated_at: new Date().toISOString() })
-        .eq("id", report.id)
-        .eq("status", "confirmed")
-        .is("ledger_entry_id", null);
-    };
 
     const reference = ledgerReference(report.memo_code, report.confirmation_ref as string | null);
     const names = await profileNames([report.payer_id, report.student_id]);
@@ -737,7 +776,10 @@ router.post("/accounting/zelle/reports/:id/confirm", requireAuth, async (req: Au
       try {
         const ledger = await loadStudentLedger(schoolId, report.student_id);
         if (ledger.legacy) throw new LedgerUnavailableError();
-        entry = await recordLedgerEntry({
+        // Recorded by an earlier try that failed after it (the code is this
+        // report's alone): never a second time.
+        entry = ledger.entries.find((e) => e.kind === "payment" && e.method === "zelle" && !e.voided_at && e.reference === reference) ?? await recordLedgerEntry({
+          id: namedUuid(`zelle:${report.id}:${now}`),
           schoolId,
           studentId: report.student_id,
           kind: "payment",
@@ -748,11 +790,15 @@ router.post("/accounting/zelle/reports/:id/confirm", requireAuth, async (req: Au
           // Anything beyond what's owed (e.g. another payment was recorded
           // meanwhile) stays as credit: the money did arrive.
           note: report.payer_id !== report.student_id ? `Zelle from ${names.get(report.payer_id) ?? "parent"}` : null,
-          paidOn: receivedOn,
+          paidOn: unfinished ? String(report.received_on ?? receivedOn) : receivedOn,
           source: "manual",
           recordedBy: req.userId ?? null,
         });
       } catch (err) {
+        if (err instanceof EntryExistsError) {
+          alreadyReviewed(res, "confirmed");
+          return;
+        }
         await release();
         throw err;
       }
@@ -802,6 +848,10 @@ router.post("/accounting/zelle/reports/:id/confirm", requireAuth, async (req: Au
       throw err;
     }
     if (!paid) {
+      if (unfinished && !(await stillUnpaid(report))) {
+        alreadyReviewed(res, "confirmed");
+        return;
+      }
       await release();
       res.status(409).json({ code: "fee_not_due", error: "This application fee is no longer awaiting payment (it was paid or waived). Mark this report not received if the money didn't arrive, or refund it from your bank." });
       return;
@@ -945,14 +995,17 @@ router.post("/accounting/zelle/reports/:id/reopen", requireAuth, async (req: Aut
         .order("recorded_at", { ascending: false })
         .limit(2);
       if (findErr) throw new Error(findErr.message);
-      if ((found ?? []).length !== 1) {
+      // None at all: the confirmation stopped before its payment was written,
+      // so there is nothing to void (one still being confirmed gets a minute).
+      const settled = Date.now() - new Date(String(report.reviewed_at ?? 0)).getTime() > 60_000;
+      if ((found ?? []).length > 1 || ((found ?? []).length === 0 && !settled)) {
         res.status(409).json({
           code: "payment_record_not_found",
           error: "This payment's entry in Accounting couldn't be matched from here. Void it in Accounting first, then try again.",
         });
         return;
       }
-      ledgerEntryId = found![0].id as string;
+      ledgerEntryId = (found![0]?.id as string | undefined) ?? null;
     }
 
     if (wasConfirmed && report.purpose === "application_fee") {
@@ -977,9 +1030,14 @@ router.post("/accounting/zelle/reports/:id/reopen", requireAuth, async (req: Aut
       }
     }
 
-    // Claim it first so a double click can't void twice.
+    // The payment goes out of the books first (voiding twice does nothing):
+    // when the report can't be put back after that, undoing again finishes
+    // it. The other way round left a waiting report with its payment still
+    // counted, and nothing to undo any more.
+    if (wasConfirmed && ledgerEntryId) await voidLedgerEntry(schoolId, ledgerEntryId, `Zelle confirmation undone: ${reason}`, req.userId ?? null);
+
     const now = new Date().toISOString();
-    const { data: reopened, error } = await supabaseAdmin
+    let claim = supabaseAdmin
       .from("manual_payment_reports")
       .update({
         status: "pending",
@@ -993,36 +1051,14 @@ router.post("/accounting/zelle/reports/:id/reopen", requireAuth, async (req: Aut
       })
       .eq("id", report.id)
       .eq("school_id", schoolId)
-      .eq("status", report.status)
-      .select()
-      .maybeSingle();
+      .eq("status", report.status);
+    // Not a newer review of the same report.
+    if (report.reviewed_at) claim = claim.eq("reviewed_at", report.reviewed_at as string);
+    const { data: reopened, error } = await claim.select().maybeSingle();
     if (error) throw new Error(error.message);
     if (!reopened) {
       res.status(409).json({ code: "changed", error: "This payment was just changed by someone else. Refresh to see it." });
       return;
-    }
-
-    if (wasConfirmed && ledgerEntryId) {
-      try {
-        await voidLedgerEntry(schoolId, ledgerEntryId, `Zelle confirmation undone: ${reason}`, req.userId ?? null);
-      } catch (err) {
-        // Put the confirmation back rather than leave a pending report with a live payment.
-        await supabaseAdmin
-          .from("manual_payment_reports")
-          .update({
-            status: "confirmed",
-            reviewed_by: report.reviewed_by ?? null,
-            reviewed_at: report.reviewed_at ?? now,
-            review_note: report.review_note ?? null,
-            received_amount_cents: report.received_amount_cents ?? null,
-            received_on: report.received_on ?? null,
-            ledger_entry_id: ledgerEntryId,
-            updated_at: new Date().toISOString(),
-          })
-          .eq("id", report.id)
-          .eq("status", "pending");
-        throw err;
-      }
     }
 
     const school = await getSchoolPaymentInfo(schoolId);

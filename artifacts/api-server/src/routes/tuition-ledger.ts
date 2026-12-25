@@ -383,7 +383,14 @@ router.post(
         source: "manual",
         recordedBy: req.userId ?? null,
       });
-      const after = await loadStudentLedger(schoolId, studentId);
+      // The entry is in the books from here on: a balance that can't be read
+      // again is worked out from what was read before. Answering "failed" had
+      // the admin record the same payment a second time.
+      const after = await loadStudentLedger(schoolId, studentId).catch((err) => {
+        logger.warn({ err: String((err as Error)?.message ?? err), entryId: entry.id }, "[ledger] recorded, but the balance could not be read again");
+        const entries = [...ledger.entries, entry];
+        return { ...ledger, entries, statement: computeStatement(ledger.items, entries.map(toLite)) };
+      });
       // Two requests for the same student at once (a double-click, two
       // admins) both passed the check above against the same balance. Check
       // this entry again against only the entries recorded before it, and
@@ -392,8 +399,7 @@ router.post(
         e.recorded_at < entry.recorded_at || (e.recorded_at === entry.recorded_at && e.id < entry.id);
       const earlier = after.entries.filter((e) => e.id !== entry.id && recordedBefore(e));
       const recheck = checkAgainst(computeStatement(after.items, earlier.map(toLite)));
-      if (recheck.body) {
-        await withdrawLedgerEntry(schoolId, studentId, entry.id);
+      if (recheck.body && (await withdrawLedgerEntry(schoolId, studentId, entry.id))) {
         res.status(409).json({ ...recheck.body, code: recheck.body.code ?? "conflict" });
         return;
       }
@@ -457,8 +463,9 @@ router.post("/accounting/ledger/:entryId/void", requireAuth, async (req: Authent
       res.status(409).json({ error: "This entry is already void." });
       return;
     }
-    const after = await loadStudentLedger(req.schoolId as string, row.student_id);
-    res.json({ entry: mapLedgerRow(row), statement: mapStatement(after.statement) });
+    // Voided: a balance that can't be read again doesn't make it "failed".
+    const after = await loadStudentLedger(req.schoolId as string, row.student_id).catch(() => null);
+    res.json({ entry: mapLedgerRow(row), statement: after ? mapStatement(after.statement) : null });
   } catch (err) {
     fail(res, err, "Failed to void the entry");
   }

@@ -8,12 +8,16 @@ import { schoolRoleOf, tenantLookupFailed } from "../lib/tenant";
 import { buildFlexibleInstallmentRow, buildInstallmentRows, isFlexiblePlan } from "../lib/programTuition";
 import { isSupportedCurrency } from "../lib/admissions";
 import { recordInstallmentPayment, remainingForInstallment } from "../lib/tuitionLedgerHooks";
-import { hasChargeKind, hasFlexibleInstallments, loadStudentLedgers } from "../lib/tuitionLedger";
+import { EntryExistsError, hasChargeKind, hasFlexibleInstallments, loadStudentLedger, loadStudentLedgers, syncStudentStatuses } from "../lib/tuitionLedger";
+import { must } from "../lib/must";
+import { namedUuid } from "../lib/namedUuid";
 import { formatMoney, MAX_MONEY_CENTS } from "../lib/tuitionLedgerCore";
 import { includedFeeProblem, loadRegistrationFees, MIN_FEE_CENTS, resolveRegistrationFee, saveRegistrationFee } from "../lib/enrollmentCharges";
 import { supabaseTuitionRepo } from "../lib/admissionApproval";
 import { logger } from "../lib/logger";
 import { inTurn, withSingleCheckout } from "../lib/checkoutGuard";
+import { isDevelopment } from "../lib/runMode";
+import { finishCharge } from "../lib/chargeInstallments";
 
 const router: IRouter = Router();
 
@@ -522,6 +526,7 @@ router.post("/tuition-payments", requireAuth, async (req: AuthenticatedRequest, 
       .limit(1)
       .maybeSingle();
     if (!existingPayment) return null;
+    await finishCharge(existingPayment.id as string);
     const { data: existingInstallments } = await supabaseAdmin
       .from("tuition_installments")
       .select("*")
@@ -584,6 +589,11 @@ router.post("/tuition-payments", requireAuth, async (req: AuthenticatedRequest, 
       .insert(installmentRows)
       .select();
 
+    if (installmentsError?.code === "23505") {
+      // Another request found the charge without them and wrote them (finishCharge).
+      const theirs = await existingCharge();
+      if (theirs) return { status: 200, body: theirs };
+    }
     if (installmentsError) {
       // No transaction spans the two inserts, so a failed installments insert
       // left an orphan tuition_payments row with zero installments — which
@@ -599,6 +609,18 @@ router.post("/tuition-payments", requireAuth, async (req: AuthenticatedRequest, 
   });
   res.status(result.status).json(result.body);
 });
+
+/** "Mark paid" before tuition-ledger.sql has run: the next installment's own status is all there is. */
+async function markPaidWithoutLedger(payment: Record<string, unknown>): Promise<{ status: number; error: string } | { updatedPayment: Record<string, unknown> }> {
+  const installments = must(await supabaseAdmin.from("tuition_installments").select("id, status").eq("payment_id", payment.id as string).order("installment_number", { ascending: true })) ?? [];
+  const next = installments.find((i) => i.status !== "paid");
+  if (!next) return { status: 400, error: "Already fully paid" };
+  const now = new Date().toISOString();
+  must(await supabaseAdmin.from("tuition_installments").update({ status: "paid", paid_at: now }).eq("id", next.id as string));
+  const allPaid = installments.every((i) => i === next || i.status === "paid");
+  const updated = must(await supabaseAdmin.from("tuition_payments").update({ status: allPaid ? "paid" : "partial", updated_at: now }).eq("id", payment.id as string).select().single());
+  return { updatedPayment: updated as Record<string, unknown> };
+}
 
 // ─── POST /tuition-payments/:id/simulate-pay — test-only stub ───────────────
 // Marks the next unpaid installment (or the whole payment, for "full") as
@@ -643,7 +665,7 @@ router.post(
     // received ("Mark paid") stay allowed there; the test path needs
     // ALLOW_SIMULATED_PAYMENTS=true.
     const simulationAllowed =
-      process.env.NODE_ENV !== "production" || process.env.ALLOW_SIMULATED_PAYMENTS === "true";
+      isDevelopment || process.env.ALLOW_SIMULATED_PAYMENTS === "true";
     if (!(isSchoolStaff && !isOwnPayment) && !simulationAllowed) {
       res.status(503).json({ error: "Online payment isn't available yet. Contact your school to pay." });
       return;
@@ -653,72 +675,51 @@ router.post(
     // each found the same unpaid installment and each recorded it, so the
     // student was credited the installment several times over.
     const outcome = await inTurn(`tuition:${id}`, async (): Promise<{ status: number; error: string } | { updatedPayment: Record<string, unknown> }> => {
-      // Claim the installment in the database (a conditional update), so two
-      // clicks on two server instances can't both record it: the loser
-      // looks again and takes the next one, or finds nothing left.
-      let installments: Record<string, unknown>[] = [];
-      let nextUnpaid: Record<string, unknown> | undefined;
-      for (let attempt = 0; attempt < 5 && !nextUnpaid; attempt++) {
-        const { data, error: instError } = await supabaseAdmin
-          .from("tuition_installments")
-          .select("*")
-          .eq("payment_id", id)
-          .order("installment_number", { ascending: true });
-        if (instError) {
-          logger.error({ err: instError }, "simulate-pay: installments lookup failed");
-          return { status: 500, error: "Could not load this payment." };
-        }
-        installments = (data ?? []) as Record<string, unknown>[];
-        const candidate = installments.find((i) => i.status !== "paid");
-        if (!candidate) return { status: 400, error: "Already fully paid" };
-        const { data: claimed } = await supabaseAdmin
-          .from("tuition_installments")
-          .update({ status: "paid", paid_at: new Date().toISOString() })
-          .eq("id", candidate.id as string)
-          .neq("status", "paid")
-          .select("id")
-          .maybeSingle();
-        if (claimed) nextUnpaid = candidate;
-      }
-      if (!nextUnpaid) return { status: 409, error: "This payment was just changed by someone else. Refresh to see it." };
-      const claimedInst = nextUnpaid;
-
-      const allPaid = (installments ?? []).every((i) => i.id === claimedInst.id || i.status === "paid");
-      const { data: updatedPayment, error: updateError } = await supabaseAdmin
-        .from("tuition_payments")
-        .update({ status: allPaid ? "paid" : "partial", updated_at: new Date().toISOString() })
-        .eq("id", id)
-        .select()
-        .single();
-      if (updateError || !updatedPayment) {
-        logger.error({ err: updateError }, "simulate-pay: payment update failed");
-        return { status: 500, error: "Failed to update payment" };
-      }
-
-      // Balances are computed from the tuition ledger, so the amount this
-      // marks as received must be in it too (what was still owed on the
-      // installment). Staff use this as "Mark paid" for offline money.
+      // The ledger says what is still owed, and the entry comes first: its id
+      // is made of the installment and of how many entries it has had, so two
+      // clicks on two servers write one row and the loser looks again. The
+      // installment used to be marked first, and when what followed failed it
+      // stayed "paid" with no money in the books, and could not be marked again.
       try {
-        await recordInstallmentPayment({
-          schoolId: payment.school_id as string,
-          studentId: payment.student_id as string,
-          paymentId: payment.id as string,
-          installmentId: claimedInst.id as string,
-          currency: payment.currency as string,
-          source: isSchoolStaff && !isOwnPayment ? "manual" : "simulated",
-          method: "other",
-          note: isSchoolStaff && !isOwnPayment ? "Marked paid from the Tuition page" : "Test payment (simulated, no money moved)",
-          recordedBy: req.userId ?? null,
-        });
+        for (let attempt = 0; attempt < 5; attempt++) {
+          const ledger = await loadStudentLedger(payment.school_id as string, payment.student_id as string);
+          if (ledger.legacy) return await markPaidWithoutLedger(payment);
+          const next = ledger.statement.items
+            .filter((x) => x.item.paymentId === id && x.remainingCents > 0)
+            .sort((a, b) => a.item.installmentNumber - b.item.installmentNumber)[0];
+          if (!next) {
+            // Paid in the books; the installments may not say so yet.
+            await syncStudentStatuses(payment.school_id as string, payment.student_id as string);
+            return { status: 400, error: "Already fully paid" };
+          }
+          const nth = ledger.entries.filter((e) => e.installment_id === next.item.id).length;
+          try {
+            await recordInstallmentPayment({
+              id: namedUuid(`mark-paid:${next.item.id}:${nth}`),
+              schoolId: payment.school_id as string,
+              studentId: payment.student_id as string,
+              paymentId: payment.id as string,
+              installmentId: next.item.id,
+              amountCents: next.remainingCents,
+              currency: payment.currency as string,
+              source: isSchoolStaff && !isOwnPayment ? "manual" : "simulated",
+              method: "other",
+              note: isSchoolStaff && !isOwnPayment ? "Marked paid from the Tuition page" : "Test payment (simulated, no money moved)",
+              recordedBy: req.userId ?? null,
+            });
+          } catch (err) {
+            if (err instanceof EntryExistsError) continue;
+            throw err;
+          }
+          // The charge as the ledger left it; as it was read before when it can't be read again.
+          const { data: now } = await supabaseAdmin.from("tuition_payments").select("*").eq("id", id).maybeSingle();
+          return { updatedPayment: (now as Record<string, unknown> | null) ?? payment };
+        }
       } catch (err) {
-        // Not in the books: not "paid" either. Put back as it was, and say so
-        // (it used to answer "paid" while the balance still showed it owed).
-        logger.error({ err, installmentId: claimedInst.id }, "simulate-pay: the ledger entry could not be written");
-        await supabaseAdmin.from("tuition_installments").update({ status: claimedInst.status, paid_at: claimedInst.paid_at ?? null }).eq("id", claimedInst.id as string);
-        await supabaseAdmin.from("tuition_payments").update({ status: payment.status, updated_at: new Date().toISOString() }).eq("id", id);
+        logger.error({ err, paymentId: id }, "simulate-pay: the payment could not be recorded");
         return { status: 500, error: "The payment could not be recorded. Nothing was changed. Try again in a moment." };
       }
-      return { updatedPayment: updatedPayment as Record<string, unknown> };
+      return { status: 409, error: "This payment was just changed by someone else. Refresh to see it." };
     });
     if ("error" in outcome) {
       res.status(outcome.status).json({ error: outcome.error });
@@ -788,12 +789,23 @@ router.post(
       return;
     }
 
-    // A flexible charge has one installment row for the whole amount; its
-    // stored status is only a hint (the ledger decides what's left below).
+    // Which installment is next comes from the ledger; the stored status is
+    // only a hint. One that lagged behind (its update failed) was picked
+    // although it was covered, and the student was refused for the next ones.
     const flexible = payment.payment_method === "flexible";
-    const nextUnpaid = flexible ? (installments ?? [])[0] : (installments ?? []).find((i) => i.status !== "paid");
+    let left: (i: Record<string, unknown>) => number;
+    try {
+      const ledger = await loadStudentLedger(payment.school_id as string, payment.student_id as string);
+      left = (i) => (ledger.legacy ? undefined : ledger.statement.items.find((x) => x.item.id === i.id)?.remainingCents) ?? (i.status === "paid" ? 0 : (i.amount_cents as number));
+    } catch (err) {
+      // Not known: never charged as if nothing had been paid.
+      logger.error({ err }, "tuition checkout: the balance could not be read");
+      res.status(500).json({ error: "Could not load the figures. Try again in a moment." });
+      return;
+    }
+    const nextUnpaid = (installments ?? []).find((i) => left(i) > 0);
     if (!nextUnpaid) {
-      res.status(400).json({ error: "Already fully paid" });
+      res.status(400).json({ error: flexible ? "This balance is already paid." : "Already fully paid" });
       return;
     }
 
@@ -816,24 +828,7 @@ router.post(
 
     // Charge what's still owed on the installment: an admin may already have
     // recorded part of it (cash, bank transfer) in the ledger.
-    let amountDue: number;
-    try {
-      amountDue = await remainingForInstallment(
-        payment.school_id as string,
-        payment.student_id as string,
-        nextUnpaid.id as string,
-        nextUnpaid.amount_cents as number
-      );
-    } catch (err) {
-      // Not known: never charged as if nothing had been paid.
-      logger.error({ err }, "tuition checkout: the balance could not be read");
-      res.status(500).json({ error: "Could not load the figures. Try again in a moment." });
-      return;
-    }
-    if (amountDue <= 0) {
-      res.status(400).json({ error: flexible ? "This balance is already paid." : "This installment is already covered." });
-      return;
-    }
+    const amountDue = left(nextUnpaid);
     let chargeCents = amountDue;
     if (flexible) {
       const raw = (req.body as { amountCents?: unknown } | undefined)?.amountCents;
@@ -878,17 +873,17 @@ router.post(
         lockKey,
         stripeAccount: school.stripe_connect_account_id as string,
         currentSessionId: async () => {
-          const { data } = await supabaseAdmin.from("tuition_installments").select("stripe_checkout_session_id").eq("id", nextUnpaid.id).maybeSingle();
+          // Not known isn't "none open": two open checkouts can both be paid.
+          const data = must(await supabaseAdmin.from("tuition_installments").select("stripe_checkout_session_id").eq("id", nextUnpaid.id).maybeSingle());
           return (data?.stripe_checkout_session_id as string | null) ?? null;
         },
         isRecorded: async (pi) => {
-          const { data } = await supabaseAdmin.from("tuition_ledger_entries").select("id").eq("source", "stripe").eq("reference", pi).maybeSingle();
-          return !!data;
+          return !!must(await supabaseAdmin.from("tuition_ledger_entries").select("id").eq("source", "stripe").eq("reference", pi).maybeSingle());
         },
         // Re-read inside the turn: the payment before this one may have just been recorded.
         stillDue: async () => (await remainingForInstallment(payment.school_id as string, payment.student_id as string, nextUnpaid.id as string, nextUnpaid.amount_cents as number)) >= chargeCents,
         store: async (created) => {
-          await supabaseAdmin.from("tuition_installments").update({ stripe_checkout_session_id: created.id }).eq("id", nextUnpaid.id);
+          must(await supabaseAdmin.from("tuition_installments").update({ stripe_checkout_session_id: created.id }).eq("id", nextUnpaid.id));
         },
         create: () => stripe.checkout.sessions.create(
         {

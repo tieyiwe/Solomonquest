@@ -44,6 +44,8 @@ export async function recordInstallmentPayment(input: {
   reference?: string | null;
   note?: string | null;
   recordedBy?: string | null;
+  /** See RecordLedgerInput.id. */
+  id?: string;
 }): Promise<LedgerRow | null> {
   try {
     let amount = input.amountCents ?? null;
@@ -54,6 +56,7 @@ export async function recordInstallmentPayment(input: {
     }
     if (!amount || amount <= 0) return null;
     const entry = await recordLedgerEntry({
+      id: input.id,
       schoolId: input.schoolId,
       studentId: input.studentId,
       kind: "payment",
