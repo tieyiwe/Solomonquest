@@ -1,6 +1,8 @@
 import { Router, type IRouter } from "express";
 import { ATTACHMENT_MAX_BYTES, singleAttachment } from "../lib/uploadLimits";
+import { randomUUID } from "node:crypto";
 import { supabaseAdmin } from "../lib/supabase";
+import { must } from "../lib/must";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { isViewOnly } from "../lib/viewSession";
 import { isFeatureEnabled, requireSchoolFeature } from "../lib/featureFlags";
@@ -801,9 +803,13 @@ router.post(
     }
 
     // Insert channel
+    const channelId = randomUUID();
+    // What a failure leaves behind goes again: a group with nobody in it, and a second one when they tried again.
+    const undo = async () => { await supabaseAdmin.from("chat_channels").delete().eq("id", channelId); };
     const { data: channel, error: channelError } = await supabaseAdmin
       .from("chat_channels")
       .insert({
+        id: channelId,
         name,
         type,
         school_id: channelSchoolId,
@@ -813,7 +819,9 @@ router.post(
       .single();
 
     if (channelError) {
-      res.status(400).json({ error: channelError.message });
+      await undo();
+      logger.error({ err: channelError.message }, "[chat] Could not make a group");
+      res.status(500).json({ error: "Could not open the conversation. Please try again." });
       return;
     }
 
@@ -829,7 +837,9 @@ router.post(
       .insert(memberRows);
 
     if (membersError) {
-      res.status(400).json({ error: membersError.message });
+      await undo();
+      logger.error({ err: membersError.message }, "[chat] Could not add a group's members");
+      res.status(500).json({ error: "Could not open the conversation. Please try again." });
       return;
     }
 
@@ -1493,20 +1503,22 @@ router.post(
       return;
     }
 
-    const { data: existing } = await supabaseAdmin
+    const existing = must(await supabaseAdmin
       .from("chat_message_reactions")
       .select("id")
       .eq("message_id", messageId)
       .eq("user_id", req.userId!)
       .eq("emoji", emoji)
-      .maybeSingle();
+      .maybeSingle());
 
     if (existing) {
-      await supabaseAdmin.from("chat_message_reactions").delete().eq("id", existing.id);
+      must(await supabaseAdmin.from("chat_message_reactions").delete().eq("id", existing.id));
     } else {
-      await supabaseAdmin
+      // Two taps at once: the first one's row is there already.
+      const { error } = await supabaseAdmin
         .from("chat_message_reactions")
         .insert({ message_id: messageId, user_id: req.userId!, emoji });
+      if (error && error.code !== "23505") throw new Error(error.message);
     }
 
     const reactionsByMessage = await fetchReactions([messageId as string]);

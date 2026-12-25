@@ -258,7 +258,9 @@ async function issueCertificateInner(params: IssueParams): Promise<IssueResult> 
     supabaseAdmin.from("profiles").select("id, first_name, last_name, role, school_id").eq("id", studentId).maybeSingle(),
     supabaseAdmin.from("schools").select("name").eq("id", schoolId).maybeSingle(),
   ]);
-  const student = studentRes.data;
+  const student = must(studentRes);
+  // Printed on it for good: "at , awarded on" when it couldn't be read.
+  const school = must(schoolRes);
   // Their role in THIS school (they may be working in another of their schools right now).
   const roleHere = student ? await schoolRoleOf(studentId, schoolId) : null;
   if (!student || (roleHere !== "student" && roleHere !== "staff")) {
@@ -268,11 +270,11 @@ async function issueCertificateInner(params: IssueParams): Promise<IssueResult> 
   let courseName = "";
   let programName = "";
   if (courseId) {
-    const { data: course } = await supabaseAdmin
+    const course = must(await supabaseAdmin
       .from("courses")
       .select("id, title, school_id, program_id, programs:program_id (name)")
       .eq("id", courseId)
-      .maybeSingle();
+      .maybeSingle());
     if (!course || course.school_id !== schoolId) return { ok: false, status: 404, error: "Course not found in this school" };
     courseName = (course.title as string) ?? "";
     const prog = course.programs as unknown as { name: string | null } | { name: string | null }[] | null;
@@ -300,7 +302,7 @@ async function issueCertificateInner(params: IssueParams): Promise<IssueResult> 
   if (existing) return { ok: false, status: 409, error: "This student already has a valid certificate for it" };
 
   const studentName = `${student.first_name ?? ""} ${student.last_name ?? ""}`.trim() || "Student";
-  const schoolName = (schoolRes.data?.name as string | null) ?? "";
+  const schoolName = (school?.name as string | null) ?? "";
   const now = new Date();
   const body = renderCertificateBody(settings.bodyTemplate, {
     studentName,
