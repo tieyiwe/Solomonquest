@@ -1,8 +1,29 @@
 import { Router, type IRouter } from "express";
 import { supabaseAdmin } from "../lib/supabase";
+import { msg as localized } from "../i18n";
+import { dispatch } from "../lib/notifications";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
+import { schoolRoleOf, tenantLookupFailed } from "../lib/tenant";
+import { isViewOnly } from "../lib/viewSession";
+
+const MAX_SUBJECT_CHARS = 300;
+const MAX_BODY_CHARS = 20000;
 
 const router: IRouter = Router();
+
+/**
+ * Messages belong to the school they were sent in (school_id, the sender's
+ * active school). Someone in several schools reads, answers and deletes each
+ * school's messages while working in it; messages from the platform team
+ * (no school) show in every school. A super admin isn't tied to a school.
+ */
+export function inSchool<Q extends { or: (filter: string) => Q }>(query: Q, req: AuthenticatedRequest): Q {
+  if (req.userRole === "super_admin") return query;
+  const sid = req.schoolId && /^[0-9a-f-]{36}$/i.test(req.schoolId) ? req.schoolId : "00000000-0000-0000-0000-000000000000";
+  return query.or(`school_id.eq.${sid},school_id.is.null`);
+}
+const messageInSchool = (msg: { school_id?: unknown }, req: AuthenticatedRequest) =>
+  req.userRole === "super_admin" || msg.school_id == null || msg.school_id === req.schoolId;
 
 // ─── GET /messages/unread-count ───────────────────────────────────────────────
 // Must be defined before /messages/:id to avoid "unread-count" being caught as an id
@@ -11,12 +32,15 @@ router.get(
   "/messages/unread-count",
   requireAuth,
   async (req: AuthenticatedRequest, res): Promise<void> => {
-    const { count, error } = await supabaseAdmin
-      .from("internal_messages")
-      .select("id", { count: "exact", head: true })
-      .eq("to_user_id", req.userId ?? "")
-      .eq("is_read", false)
-      .not("deleted_by", "cs", `["${req.userId}"]`);
+    const { count, error } = await inSchool(
+      supabaseAdmin
+        .from("internal_messages")
+        .select("id", { count: "exact", head: true })
+        .eq("to_user_id", req.userId ?? "")
+        .eq("is_read", false)
+        .not("deleted_by", "cs", `["${req.userId}"]`),
+      req,
+    );
 
     if (error) {
       res.status(500).json({ error: error.message });
@@ -35,7 +59,8 @@ router.get(
   async (req: AuthenticatedRequest, res): Promise<void> => {
     const userId = req.userId ?? "";
 
-    const { data, error } = await supabaseAdmin
+    const { data, error } = await inSchool(
+      supabaseAdmin
       .from("internal_messages")
       .select(
         `
@@ -58,8 +83,11 @@ router.get(
       )
       .eq("from_user_id", userId)
       .is("parent_id", null)
-      .not("deleted_by", "cs", `["${userId}"]`)
-      .order("created_at", { ascending: false });
+      .not("deleted_by", "cs", `["${userId}"]`),
+      req,
+    )
+      .order("created_at", { ascending: false })
+      .limit(200);
 
     if (error) {
       res.status(500).json({ error: error.message });
@@ -136,7 +164,7 @@ router.get(
       query = query.eq("to_user_id", userId);
     }
 
-    const { data, error } = await query;
+    const { data, error } = await inSchool(query, req).limit(200);
 
     if (error) {
       res.status(500).json({ error: error.message });
@@ -194,6 +222,7 @@ router.get(
         from_user_id,
         to_user_id,
         deleted_by,
+        school_id,
         from_profile:profiles!internal_messages_from_user_id_fkey (
           id,
           first_name,
@@ -218,7 +247,7 @@ router.get(
       return;
     }
 
-    if (!message) {
+    if (!message || !messageInSchool(message as { school_id?: unknown }, req)) {
       res.status(404).json({ error: "Message not found" });
       return;
     }
@@ -238,12 +267,24 @@ router.get(
       return;
     }
 
-    // Mark as read if recipient
-    if (msg.to_user_id === userId && !msg.is_read) {
+    // Mark as read if recipient (not from a read-only "View school" tab, which changes nothing).
+    if (msg.to_user_id === userId && !msg.is_read && !isViewOnly(req) && !req.helpSession) {
       await supabaseAdmin
         .from("internal_messages")
         .update({ is_read: true, read_at: new Date().toISOString() })
         .eq("id", messageId);
+    }
+    // Reading a message from someone reads the notification about their
+    // messages too (it stayed unread in the bell and the student badge after
+    // the message was opened).
+    if (msg.to_user_id === userId) {
+      await supabaseAdmin
+        .from("notifications")
+        .update({ is_read: true })
+        .eq("user_id", userId)
+        .eq("type", "new_message")
+        .eq("is_read", false)
+        .eq("metadata->>collapseKey", `messages_from:${msg.from_user_id as string}`);
     }
 
     // Fetch thread replies (direct children of this message)
@@ -340,6 +381,15 @@ router.post(
       res.status(400).json({ error: "to_user_id, subject, and body are required" });
       return;
     }
+    // Sizes and types: a 2 MB body was stored whole, and then e-mailed as the notice's text.
+    if (typeof to_user_id !== "string" || typeof subject !== "string" || typeof body !== "string" || (parent_id !== undefined && parent_id !== null && typeof parent_id !== "string")) {
+      res.status(400).json({ error: "to_user_id, subject, and body must be text" });
+      return;
+    }
+    if (!subject.trim() || !body.trim() || subject.length > MAX_SUBJECT_CHARS || body.length > MAX_BODY_CHARS) {
+      res.status(400).json({ error: `The subject can have at most ${MAX_SUBJECT_CHARS} characters and the message ${MAX_BODY_CHARS}.`, code: "message_too_long" });
+      return;
+    }
 
     // Validate recipient exists and is in same school
     const { data: recipient, error: recipientError } = await supabaseAdmin
@@ -354,7 +404,24 @@ router.post(
     }
 
     const senderSchoolId = req.schoolId ?? null;
-    if (senderSchoolId && recipient.school_id !== senderSchoolId) {
+    // Messages stay inside one school. The check used to be skipped when
+    // the sender had no school, so any freshly signed-up account (no school
+    // yet) could message any user on the platform. super_admin is
+    // platform-wide; a reply to the other party of an existing conversation
+    // (e.g. answering a super admin) is checked against the parent below.
+    const crossSchoolOk = req.userRole === "super_admin";
+    // A member of the sender's school (who may be working in another of
+    // their schools right now).
+    let recipientInSchool = false;
+    if (!crossSchoolOk && senderSchoolId) {
+      try {
+        recipientInSchool = (await schoolRoleOf(recipient.id as string, senderSchoolId)) !== null;
+      } catch {
+        tenantLookupFailed(res);
+        return;
+      }
+    }
+    if (!crossSchoolOk && !parent_id && !recipientInSchool) {
       res.status(400).json({ error: "Recipient is not in the same school" });
       return;
     }
@@ -364,16 +431,48 @@ router.post(
     if (parent_id) {
       const { data: parentMsg } = await supabaseAdmin
         .from("internal_messages")
-        .select("id, thread_id")
+        .select("id, thread_id, from_user_id, to_user_id, school_id")
         .eq("id", parent_id)
         .maybeSingle();
 
-      if (!parentMsg) {
+      // parent_id is client input: without this check anyone could attach a
+      // reply under any conversation on the platform, and GET /messages/:id
+      // would show it to that conversation's two participants.
+      if (
+        !parentMsg ||
+        (parentMsg.from_user_id !== userId && parentMsg.to_user_id !== userId) ||
+        !messageInSchool(parentMsg as { school_id?: unknown }, req)
+      ) {
         res.status(400).json({ error: "Parent message not found" });
         return;
       }
 
+      // A reply goes to the other participant of that conversation, or (as
+      // for a new message) to someone in the sender's own school.
+      const otherParty = parentMsg.from_user_id === userId ? parentMsg.to_user_id : parentMsg.from_user_id;
+      // A reply goes to the other person of that conversation and nobody
+      // else: addressed to a third person it was still filed under the
+      // conversation, where the other party read a message never sent to them
+      // (and the third person got a reply to a conversation they can't open).
+      if (to_user_id !== otherParty) {
+        res.status(400).json({ error: "A reply goes to the other person in the conversation. Start a new message to write to someone else.", code: "reply_recipient" });
+        return;
+      }
+
       threadId = (parentMsg as Record<string, unknown>).thread_id as string | null ?? parent_id;
+    }
+
+    // A message from the platform team belongs to no school, unless the person
+    // is a member of the super admin's own: stamped with that school, someone
+    // of another one was notified of a message they could never open.
+    let messageSchoolId = senderSchoolId;
+    if (crossSchoolOk && senderSchoolId) {
+      try {
+        if ((await schoolRoleOf(recipient.id as string, senderSchoolId)) === null) messageSchoolId = null;
+      } catch {
+        tenantLookupFailed(res);
+        return;
+      }
     }
 
     // Get sender name for notification
@@ -397,7 +496,7 @@ router.post(
         body: body.trim(),
         parent_id: parent_id ?? null,
         thread_id: threadId,
-        school_id: senderSchoolId ?? null,
+        school_id: messageSchoolId,
       })
       .select()
       .single();
@@ -407,12 +506,23 @@ router.post(
       return;
     }
 
-    // Create notification for recipient
-    await supabaseAdmin.from("notifications").insert({
-      user_id: to_user_id,
+    // The recipient's notification: in-app (the bell counts it once, under
+    // Messages) and an e-mail per their preferences ("chat"). One unread
+    // notification per sender: further messages from them (in this or a new
+    // conversation) update that one instead of adding rows and e-mails until
+    // the person has read them, so nobody can flood someone's inbox by
+    // starting new conversations.
+    const conversation = threadId ?? (newMessage as Record<string, unknown>).id as string;
+    dispatch({
+      recipients: [{ userId: to_user_id }],
       type: "new_message",
-      message: `New message from ${senderName}: ${subject.trim()}`,
-      metadata: { message_id: (newMessage as Record<string, unknown>).id },
+      category: "chat",
+      title: localized("notifications.chat_message.title", { name: senderName }),
+      body: subject.trim(),
+      link: `/messages?id=${(newMessage as Record<string, unknown>).id as string}`,
+      schoolId: messageSchoolId,
+      metadata: { message_id: (newMessage as Record<string, unknown>).id, thread_id: conversation },
+      collapseKey: `messages_from:${userId}`,
     });
 
     res.status(201).json(newMessage);
@@ -431,11 +541,11 @@ router.delete(
     // Fetch message to verify access and get current deleted_by
     const { data: message, error: fetchError } = await supabaseAdmin
       .from("internal_messages")
-      .select("id, from_user_id, to_user_id, deleted_by")
+      .select("id, from_user_id, to_user_id, deleted_by, school_id")
       .eq("id", messageId)
       .maybeSingle();
 
-    if (fetchError || !message) {
+    if (fetchError || !message || !messageInSchool(message as { school_id?: unknown }, req)) {
       res.status(404).json({ error: "Message not found" });
       return;
     }

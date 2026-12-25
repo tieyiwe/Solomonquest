@@ -1,25 +1,162 @@
+import { isHelping } from "@/lib/helpSession";
+import { HelpBar } from "@/components/help/HelpBar";
+import { useEffect, useState } from "react";
 import { Router as WouterRouter } from "wouter";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { AuthProvider } from "@/contexts/AuthContext";
+import { AuthProvider, useAuth } from "@/contexts/AuthContext";
 import { Router } from "@/Router";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { NotesProvider } from "@/components/notes/NotesContext";
+import { ImpersonationBanner } from "@/components/ImpersonationBanner";
+import { ViewOnlyBanner } from "@/components/ViewOnlyBanner";
+import { TestModeSwitcher } from "@/components/TestModeSwitcher";
+// Loaded first so a `beforeinstallprompt` fired before React renders is kept.
+import "@/lib/install";
+import { InstallPrompt } from "@/components/pwa/InstallPrompt";
+import { ThemeColorSync } from "@/components/pwa/ThemeColorSync";
+import { ResponsiveTables } from "@/components/layout/ResponsiveTables";
+import { DeepLinks } from "@/components/search/DeepLinks";
+import { registerServiceWorker } from "@/lib/pwa";
+import { SchoolThemeSync } from "@/hooks/useSchoolTheme";
+import { I18nProvider, LocaleFromProfile } from "@/i18n/I18nProvider";
+import { LanguageWelcome } from "@/components/onboarding/LanguageWelcome";
+import { PresenceHeartbeat } from "@/components/PresenceHeartbeat";
+import { OtherSchoolNotice, SchoolChangeWatcher, SchoolFromLink, SchoolSwitchCover } from "@/components/schools/SchoolChangeWatcher";
 
-export const queryClient = new QueryClient();
+/** HTTP status carried by a failed query's error, if any (ApiError from the
+ *  generated client, or the ad-hoc `{ status }` errors some pages throw). */
+function errorStatus(error: unknown): number | undefined {
+  const s = (error as { status?: unknown } | null | undefined)?.status;
+  return typeof s === "number" ? s : undefined;
+}
+
+/**
+ * Defaults tuned for cost: the API runs on a usage-billed autoscale
+ * deployment, so every refetch is paid compute + a request.
+ * - staleTime 60s: data fetched in the last minute is reused on remount and
+ *   on tab focus instead of being refetched (focus refetch still happens for
+ *   stale data, so returning to a tab after a while shows fresh data).
+ * - Mutations invalidate the keys they change, and chat/notifications use
+ *   Supabase realtime, so a minute of staleness elsewhere is safe.
+ * - retry once, and never for 4xx (auth/validation/not-found won't succeed
+ *   on a retry, it would only cost more requests).
+ */
+export const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      staleTime: 60_000,
+      gcTime: 10 * 60_000,
+      refetchOnWindowFocus: true,
+      refetchOnReconnect: true,
+      retry: (failureCount, error) => {
+        const status = errorStatus(error);
+        if (status !== undefined && status >= 400 && status < 500) return false;
+        return failureCount < 1;
+      },
+    },
+    mutations: {
+      retry: false,
+    },
+  },
+});
+
+/**
+ * If a request comes in on a school's connected custom domain (not the
+ * platform's own domain/preview URL) and hasn't already navigated somewhere
+ * specific, silently rewrite the path to that school's public page. Skips
+ * the check entirely once we've already resolved (or ruled out) a custom
+ * domain for this page load.
+ */
+function useCustomDomainRedirect() {
+  const [ready, setReady] = useState(false);
+
+  useEffect(() => {
+    const hostname = window.location.hostname;
+    const path = window.location.pathname;
+    const looksLikeOwnDomain =
+      hostname === "localhost" ||
+      hostname.endsWith(".replit.dev") ||
+      // The live app's own Replit address (solomonquest.replit.app).
+      hostname.endsWith(".replit.app") ||
+      hostname.endsWith(".repl.co") ||
+      hostname === "solomonquest.com" ||
+      hostname.endsWith(".solomonquest.com");
+
+    if (looksLikeOwnDomain || path !== "/") {
+      setReady(true);
+      return;
+    }
+
+    // The page is blank until this answers: a slow or hanging server must not keep it blank.
+    const giveUp = new AbortController();
+    const timer = window.setTimeout(() => giveUp.abort(), 6000);
+    fetch(`/api/schools/by-domain/${encodeURIComponent(hostname)}`, { signal: giveUp.signal })
+      // A suspended school answers 403 with its slug: open its page, which says it's unavailable.
+      .then((res) => (res.ok || res.status === 403 ? res.json() : null))
+      .then((school) => {
+        if (school?.slug) {
+          window.history.replaceState(null, "", `/schools/${school.slug}`);
+        }
+      })
+      .catch(() => {})
+      .finally(() => { window.clearTimeout(timer); setReady(true); });
+  }, []);
+
+  return ready;
+}
+
+/**
+ * The pages, started afresh for each school (and account): a switch drops
+ * everything they hold outside the query cache too (lists a page fetched for
+ * itself, an open assistant conversation, a half-filled form), so nothing of
+ * the previous school stays on screen under the new one's name.
+ */
+function SchoolScopedRouter() {
+  const { user } = useAuth();
+  return <Router key={`${user?.id ?? "-"}:${user?.schoolId ?? "-"}`} />;
+}
 
 function App() {
+  const ready = useCustomDomainRedirect();
+
+  useEffect(() => {
+    registerServiceWorker();
+  }, []);
+
+  if (!ready) return null;
+  // In a helper's tab nothing asks the other person's questions for them.
+  const helping = isHelping();
+
   return (
     <ErrorBoundary>
       <QueryClientProvider client={queryClient}>
         <TooltipProvider>
           <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, "")}>
             <AuthProvider>
-              <NotesProvider>
-                <Router />
-                <Toaster />
-              </NotesProvider>
+              <SchoolThemeSync />
+              <ThemeColorSync />
+              <ResponsiveTables />
+              <PresenceHeartbeat />
+              <LocaleFromProfile />
+              <I18nProvider>
+                <NotesProvider>
+                  <ImpersonationBanner />
+                  <ViewOnlyBanner />
+                  <HelpBar />
+                  <SchoolScopedRouter />
+                  <DeepLinks />
+                  {!helping && <LanguageWelcome />}
+                  {!helping && <TestModeSwitcher />}
+                  <SchoolChangeWatcher />
+                  {!helping && <SchoolFromLink />}
+                  {!helping && <OtherSchoolNotice />}
+                  <SchoolSwitchCover />
+                  {!helping && <InstallPrompt />}
+                  <Toaster />
+                </NotesProvider>
+              </I18nProvider>
             </AuthProvider>
           </WouterRouter>
         </TooltipProvider>

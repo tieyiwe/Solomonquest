@@ -1,0 +1,110 @@
+{
+  "adminPanel": "Painel do administrador",
+  "adminNavigation": "Navegação do administrador",
+  "mainNavigation": "Navegação principal",
+  "navigation": "Navegação",
+  "openNavigation": "Abrir menu de navegação",
+  "openMenu": "Abrir menu",
+  "primary": "Principal",
+  "more": "Mais",
+  "moreNavigation": "Mais opções de navegação",
+  "signOut": "Sair",
+  "signOutAria": "Sair",
+  "poweredBy": "Desenvolvido por TIBLOGICS",
+  "help": "Ajuda",
+  "dashboard": "Painel",
+  "teacherDashboard": "Painel do professor",
+  "studentDashboard": "Painel do aluno",
+  "noCoursesAssigned": "Nenhum curso atribuído",
+  "noCoursesEnrolled": "Nenhum curso matriculado",
+  "notifications": "Notificações",
+  "notificationsUnread_one": "Notificações, {{count}} não lida",
+  "notificationsUnread_other": "Notificações, {{count}} não lidas",
+  "user": "Usuário",
+  "userMenu": "Menu do usuário",
+  "openAccountMenu": "Abrir menu da conta",
+  "openAccountMenuFor": "Menu da conta de {{name}}",
+  "myProfile": "Meu perfil",
+  "editProfile": "Editar perfil",
+  "idLabel": "ID:",
+  "notificationSettings": "Configurações de notificação",
+  "notificationPreferences": "Preferências de notificação",
+  "schoolSettings": "Configurações da escola",
+  "switchSchool": "Trocar de escola",
+  "theme": {
+    "appearance": "Aparência",
+    "light": "Claro",
+    "dark": "Escuro",
+    "system": "Sistema"
+  },
+  "roles": {
+    "super_admin": "Superadministrador",
+    "admin": "Administrador",
+    "teacher": "Professor",
+    "student": "Aluno",
+    "parent": "Responsável",
+    "staff": "Equipe",
+    "platform_supervisor": "Supervisor da plataforma"
+  },
+  "impersonation": {
+    "viewingAs": "Visualizando como {{name}} ({{role}})",
+    "returnFailed": "Não foi possível voltar à sua conta. Verifique a ligação e tente de novo.",
+    "otherTab": "Abriu esta vista noutro separador. Volte a esse separador para regressar à sua conta.",
+    "returning": "Voltando…",
+    "return": "Voltar para minha conta"
+  },
+  "switcher": {
+    "description": "Alterne entre as escolas em que você tem conta.",
+    "switchFailed": "Não foi possível trocar de escola",
+    "enterCredentials": "Informe seu e-mail e senha",
+    "loginFailed": "Não foi possível entrar",
+    "forget": "Esquecer esta escola neste dispositivo",
+    "noneLinked": "Nenhuma outra escola vinculada neste dispositivo ainda.",
+    "loginAnother": "Entrar em outra escola",
+    "email": "E-mail",
+    "password": "Senha",
+    "remember": "Lembrar desta escola neste dispositivo — troque na hora da próxima vez",
+    "loginSwitch": "Entrar e trocar"
+  },
+  "testMode": {
+    "switchFailed": "Não foi possível trocar de perfil",
+    "tooltip": "Modo de teste: entre em outra conta para testar",
+    "switchProfile": "Trocar perfil",
+    "title": "Trocar perfil (modo de teste)",
+    "searchPlaceholder": "Buscar por nome...",
+    "noUsers": "Nenhum usuário encontrado."
+  },
+  "bell": {
+    "newNotification": "Nova notificação",
+    "newMessage": "Nova mensagem: {{subject}}",
+    "loadNotificationsFailed": "Não foi possível carregar as notificações",
+    "loadMessagesFailed": "Não foi possível carregar as mensagens",
+    "markReadFailed": "Não foi possível marcar como lida",
+    "markAllRead": "Marcar todas como lidas",
+    "messages": "Mensagens",
+    "noNotifications": "Nenhuma notificação",
+    "viewAll": "Ver todas as notificações",
+    "noUnreadMessages": "Nenhuma mensagem não lida",
+    "openInbox": "Abrir caixa de entrada",
+    "preferences": "Preferências de notificação"
+  },
+  "time": {
+    "justNow": "Agora mesmo",
+    "minAgo_one": "há {{count}} min",
+    "minAgo_other": "há {{count}} min",
+    "hoursAgo_one": "há {{count}} h",
+    "hoursAgo_other": "há {{count}} h",
+    "daysAgo_one": "há {{count}} dia",
+    "daysAgo_other": "há {{count}} dias"
+  },
+  "dock": {
+    "label": "Ferramentas rápidas",
+    "hide": "Recolher as ferramentas rápidas",
+    "show": "Mostrar Notas e Sol"
+  },
+  "featureOff": {
+    "title": "Este recurso está desativado",
+    "body": "Sua escola o desativou para a sua função. Peça ao administrador da escola se precisar dele.",
+    "back": "Voltar ao meu painel"
+  }
+}

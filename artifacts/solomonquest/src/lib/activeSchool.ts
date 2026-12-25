@@ -1,0 +1,134 @@
+/**
+ * Which school this tab is showing, kept in step with the server.
+ *
+ * The active school is the account's (profiles.school_id): switching in one
+ * tab, or on the phone, moves every tab and device. A tab still showing the
+ * previous school would otherwise act in the new one under the old one's name
+ * (a course created "in Alpha" landing in Beta). So:
+ *
+ *  - every API request carries the school this tab shows (X-SQ-School), and
+ *    the API refuses one for another school (409 `school_changed`, nothing
+ *    done: api-server lib/activeSchoolGuard.ts);
+ *  - on that answer, or when another tab of this browser switches
+ *    (BroadcastChannel), the tab drops everything it holds and starts again
+ *    in the active school (components/schools/SchoolChangeWatcher.tsx).
+ *
+ * Only requests made with the token of the person this tab shows get the
+ * header (View-as and "log in to another account" swap the session first).
+ */
+import { t } from "@/i18n";
+export const SCHOOL_HEADER = "X-SQ-School";
+export const SCHOOL_CHANGED_EVENT = "sq:school-changed";
+export const SCHOOL_SWITCHING_EVENT = "sq:school-switching";
+
+interface Expected {
+  userId: string;
+  schoolId: string | null;
+}
+let expected: Expected | null = null;
+
+/** Set by AuthContext from the profile it shows (null when signed out). */
+export function setExpectedSchool(userId: string | null | undefined, schoolId: string | null | undefined): void {
+  expected = userId ? { userId, schoolId: schoolId ?? null } : null;
+}
+export function getExpectedSchool(): Expected | null {
+  return expected;
+}
+
+// Requests the app needs to find out where it is, or to move: never refused.
+const EXEMPT = /^\/api\/(auth\/me|me\/schools|me\/active-school)(\/|\?|$)/;
+
+function tokenSubject(authorization: string | null): string | null {
+  if (!authorization?.startsWith("Bearer ")) return null;
+  const part = authorization.slice(7).split(".")[1];
+  if (!part) return null;
+  try {
+    const json = atob(part.replace(/-/g, "+").replace(/_/g, "/").padEnd(Math.ceil(part.length / 4) * 4, "="));
+    return (JSON.parse(json) as { sub?: string }).sub ?? null;
+  } catch {
+    return null;
+  }
+}
+
+function apiPath(url: string): string | null {
+  try {
+    const u = new URL(url, window.location.href);
+    if (u.origin !== window.location.origin || !/^\/api\//.test(u.pathname)) return null;
+    return u.pathname + u.search;
+  } catch {
+    return null;
+  }
+}
+
+let lastNotice = 0;
+/** Tells the app the server's active school isn't the one this tab shows. */
+export function announceSchoolChanged(activeSchoolId: string | null, reason: "server" | "other-tab"): void {
+  const now = Date.now();
+  if (now - lastNotice < 1500) return; // one reload for a burst of refused requests
+  lastNotice = now;
+  window.dispatchEvent(new CustomEvent(SCHOOL_CHANGED_EVENT, { detail: { activeSchoolId, reason } }));
+}
+
+let installed = false;
+/** Wraps window.fetch once: adds X-SQ-School to this tab's API requests and spots a 409 school_changed. */
+export function installSchoolHeader(): void {
+  if (installed || typeof window === "undefined" || typeof window.fetch !== "function") return;
+  installed = true;
+  const plain = window.fetch.bind(window);
+  // No connection: the browser's own words ("Failed to fetch", "Load failed")
+  // were shown to people as they are, in English. Say it in their language.
+  const original: typeof plain = async (input, init) => {
+    try {
+      return await plain(input, init);
+    } catch (e) {
+      const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
+      if (e instanceof TypeError && apiPath(url)) throw new TypeError(t("common.errors.network"), { cause: e });
+      throw e;
+    }
+  };
+  window.fetch = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+    const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
+    const path = apiPath(url);
+    const want = expected;
+    if (!path || EXEMPT.test(path) || !want?.schoolId) return original(input, init);
+    const headers = new Headers(init?.headers ?? (input instanceof Request ? input.headers : undefined));
+    if (tokenSubject(headers.get("Authorization")) !== want.userId) return original(input, init);
+    headers.set(SCHOOL_HEADER, want.schoolId);
+    const res = input instanceof Request && !init ? await original(new Request(input, { headers })) : await original(input, { ...init, headers });
+    if (res.status === 409) {
+      res
+        .clone()
+        .json()
+        .then((b: { code?: string; activeSchoolId?: string | null }) => {
+          if (b?.code === "school_changed") announceSchoolChanged(b.activeSchoolId ?? null, "server");
+        })
+        .catch(() => {});
+    }
+    return res;
+  };
+}
+
+// ── other tabs of this browser ───────────────────────────────────────────────
+const channel: BroadcastChannel | null = typeof BroadcastChannel !== "undefined" ? new BroadcastChannel("sq-active-school") : null;
+
+/** Tells this browser's other tabs that the account moved to another school. */
+export function broadcastSchoolSwitch(userId: string, schoolId: string): void {
+  try {
+    channel?.postMessage({ type: "switched", userId, schoolId });
+  } catch {
+    /* closed channel: the server check still catches the other tabs */
+  }
+}
+
+if (channel) {
+  channel.onmessage = (e: MessageEvent<{ type?: string; userId?: string; schoolId?: string }>) => {
+    const m = e.data;
+    if (m?.type !== "switched" || !expected || m.userId !== expected.userId || m.schoolId === expected.schoolId) return;
+    announceSchoolChanged(m.schoolId ?? null, "other-tab");
+  };
+}
+
+/** Shows (or hides) the full-screen "Switching to …" cover while a switch is under way. */
+export function setSwitching(schoolName: string | null): void {
+  window.dispatchEvent(new CustomEvent(SCHOOL_SWITCHING_EVENT, { detail: { schoolName } }));
+}

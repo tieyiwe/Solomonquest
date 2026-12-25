@@ -11,4 +11,6 @@ export interface ProgramInput {
   code?: string;
   description?: string;
   level?: string;
+  startDate: string;
+  endDate: string;
 }

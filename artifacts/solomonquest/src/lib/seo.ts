@@ -1,6 +1,8 @@
+import { t } from "@/i18n";
+
 export function setPageMeta({ title, description, image, url }: { title: string; description?: string; image?: string; url?: string }) {
   document.title = title + " | SolomonQuest";
-  setMeta("description", description ?? "SolomonQuest — The modern LMS for schools. Courses, quizzes, chat, and more.");
+  setMeta("description", description ?? t("public.seo.defaultDescription"));
   setMeta("og:title", title + " | SolomonQuest");
   setMeta("og:description", description ?? "");
   if (image) setMeta("og:image", image);

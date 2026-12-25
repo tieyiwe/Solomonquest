@@ -1,0 +1,99 @@
+{
+  "noEmailToVerify": "Sua conta não tem e-mail para confirmar a identidade",
+  "currentPassword": "Senha atual",
+  "password": {
+    "tooShort": "A nova senha deve ter pelo menos 8 caracteres",
+    "mismatch": "As novas senhas não coincidem",
+    "currentIncorrect": "A senha atual está incorreta",
+    "changed": "Senha alterada",
+    "failed": "Não foi possível alterar a senha",
+    "title": "Alterar senha",
+    "hint": "Use pelo menos 8 caracteres.",
+    "new": "Nova senha",
+    "confirm": "Confirme a nova senha"
+  },
+  "email": {
+    "invalid": "Digite um e-mail válido",
+    "same": "Esse já é o seu e-mail",
+    "passwordIncorrect": "Senha incorreta",
+    "checkInbox": "Verifique sua caixa de entrada para confirmar a alteração",
+    "failed": "Não foi possível alterar o e-mail",
+    "title": "Alterar e-mail",
+    "description": "Você entra com este endereço. Enviaremos links de confirmação antes de qualquer alteração.",
+    "pending": "A alteração para {{pending}} aguarda confirmação. Abra os links enviados para {{current}} e {{pending}}. Até lá, continue entrando com seu e-mail atual.",
+    "new": "Novo e-mail"
+  },
+  "loadFailed": "Não foi possível carregar seu perfil",
+  "picture": {
+    "tooBig": "A imagem deve ter menos de 2 MB",
+    "saveFailed": "Não foi possível salvar a foto",
+    "updated": "Foto de perfil atualizada",
+    "uploadFailed": "Não foi possível enviar a foto",
+    "title": "Foto de perfil",
+    "hint": "Mostra suas iniciais até você enviar uma foto (máx. 2 MB).",
+    "change": "Alterar foto de perfil"
+  },
+  "saveFailedShort": "Não foi possível salvar",
+  "updated": "Perfil atualizado",
+  "saveFailed": "Não foi possível salvar o perfil",
+  "user": "Usuário",
+  "title": "Meu perfil",
+  "subtitle": "Gerencie suas informações pessoais e sua foto de perfil.",
+  "personal": "Informações pessoais",
+  "firstName": "Nome",
+  "lastName": "Sobrenome",
+  "emailLabel": "E-mail",
+  "phone": "Telefone",
+  "bio": "Sobre mim",
+  "bioPlaceholder": "Conte um pouco sobre você...",
+  "saveChanges": "Salvar alterações",
+  "language": {
+    "title": "Idioma",
+    "description": "Escolha o idioma em que você usa o SolomonQuest. Os e-mails que enviamos também seguirão essa escolha.",
+    "saveFailed": "Não foi possível salvar o idioma na sua conta. Ele continua valendo neste navegador."
+  },
+  "student": {
+    "requestFailed": "Falha na solicitação: {{status}}",
+    "loadFailed": "Não foi possível carregar o perfil",
+    "idCopied": "ID único copiado!",
+    "notFound": "Perfil não encontrado.",
+    "uniqueId": "ID único do aluno",
+    "enrolledCourses": "Cursos matriculados",
+    "noCourses": "Nenhum curso matriculado ainda.",
+    "applicationStatuses": "Status das inscrições",
+    "application": "Inscrição",
+    "courseStatus": {
+      "active": "ativo",
+      "completed": "concluído",
+      "draft": "rascunho",
+      "archived": "arquivado",
+      "published": "publicado",
+      "enrolled": "matriculado",
+      "dropped": "trancado"
+    }
+  },
+  "avatar": {
+    "alt": "Avatar",
+    "selectOne": "Escolha um avatar padrão ou informe a URL de uma imagem.",
+    "error": "Ocorreu um erro",
+    "title": "Alterar foto de perfil",
+    "chooseDefault": "Escolha um avatar padrão",
+    "defaultN": "Avatar padrão {{n}}",
+    "customUrl": "URL de imagem personalizada",
+    "customHint": "Envie sua imagem para o Supabase Storage e cole a URL pública aqui.",
+    "preview": "Visualizar",
+    "saving": "Salvando..."
+  },
+  "languageWelcome": {
+    "title": "Escolha seu idioma",
+    "body": "O SolomonQuest, suas notificações e seus e-mails usarão este idioma.",
+    "later": "Você pode mudar quando quiser no menu da sua conta.",
+    "continue": "Continuar"
+  },
+  "schools": {
+    "title": "As suas escolas",
+    "description": "Uma conta e um único início de sessão para todas as suas escolas. Cada escola dá-lhe o seu próprio número, e uma escola só vê o seu.",
+    "numberLabel": "O seu número aqui",
+    "noNumber": "Ainda não atribuído"
+  }
+}

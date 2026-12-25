@@ -1,0 +1,132 @@
+{
+  "status": { "present": "Present", "late": "Late", "absent": "Absent", "excused": "Excused", "unmarked": "Not marked" },
+  "source": { "teacher": "Marked by teacher", "self": "Self check-in", "call": "Joined call", "video": "Joined live class" },
+  "hint": {
+    "checkedIn": "Checked in {{time}}",
+    "joinedCall": "Joined call {{time}}",
+    "joinedLive": "Joined live class {{time}}",
+    "rejoined_one": "Joined {{count}} time, last {{time}}",
+    "rejoined_other": "Joined {{count}} times, last {{time}}",
+    "markedBy": "Marked by {{name}} {{time}}",
+    "marked": "Marked {{time}}"
+  },
+  "page": {
+    "title": "Attendance",
+    "description": "Take the roll for a class session. Every tap saves itself.",
+    "course": "Course",
+    "selectCourse": "Select a course",
+    "date": "Session date",
+    "today": "Today",
+    "prevDay": "Previous day",
+    "nextDay": "Next day",
+    "loadError": "Couldn't load the roll",
+    "noCourses": "No courses to take attendance for",
+    "noCoursesDesc": "Courses you teach (or, for admins, your school's courses) appear here.",
+    "noStudents": "No students enrolled",
+    "noStudentsDesc": "Students appear here once they are enrolled in the course.",
+    "rollLabel": "Students",
+    "definition": "Present and late count as attended. Excused days are left out of the rate, and days nobody marked don't count at all."
+  },
+  "tabs": { "roll": "Roll call", "summary": "Summary", "changes": "Changes" },
+  "markAll": "Mark all present",
+  "markRest_one": "Mark the other {{count}} present",
+  "markRest_other": "Mark the other {{count}} present",
+  "clearMark": "Clear mark",
+  "note": {
+    "toggle": "Note for {{name}}",
+    "label": "Note for {{name}}",
+    "placeholder": "Add a note (e.g. left early, parent called)",
+    "needsStatus": "Mark the student first, then add a note"
+  },
+  "save": {
+    "autosave": "Changes save automatically",
+    "saving": "Saving…",
+    "saved": "All changes saved",
+    "savedAt": "All changes saved at {{time}}",
+    "error_one": "Couldn't save {{count}} change yet. It is kept on this device and will retry.",
+    "error_other": "Couldn't save {{count}} changes yet. They are kept on this device and will retry.",
+    "retry": "Retry now",
+    "waitingElsewhere_one": "{{count}} mark you made for another class or day hasn't reached the school yet. It is kept on this device and will be sent when the connection is back.",
+    "waitingElsewhere_other": "{{count}} marks you made for another class or day haven't reached the school yet. They are kept on this device and will be sent when the connection is back.",
+    "waitingSent_one": "{{count}} mark you made earlier for another class or day has now been saved.",
+    "waitingSent_other": "{{count}} marks you made earlier for another class or day have now been saved.",
+    "superseded_one": "{{count}} mark was changed by someone after you made it, so the newer one was kept.",
+    "superseded_other": "{{count}} marks were changed by someone after you made them, so the newer ones were kept.",
+    "pendingRow": "(saving)"
+  },
+  "session": {
+    "todayTitle": "Today's session",
+    "onDate": "Session on {{date}}",
+    "startsAt": "starts {{time}}",
+    "inSession": "in session",
+    "notScheduled": "no session scheduled",
+    "lateAfter": "Students who join after {{time}} ({{minutes}} min grace) are marked late automatically.",
+    "autoCapture": "Students who check in, join the live class or join the course chat call are marked present automatically. Your mark always wins.",
+    "start": "Start today's session",
+    "started": "Session started. Students can now check in."
+  },
+  "schedule": {
+    "button": "Weekly schedule",
+    "title": "Weekly class schedule",
+    "desc": "On these days you'll be reminded to take attendance, and students can check in.",
+    "days": "Meets on",
+    "time": "Start time",
+    "tz": "Time zone: {{tz}}",
+    "saved": "Schedule saved",
+    "failed": "Couldn't save the schedule"
+  },
+  "summary": {
+    "title": "Attendance by student",
+    "definition": "Rate = (present + late) ÷ marked sessions, excused left out. Flagged below {{target}}% or after {{streak}} absences in a row.",
+    "export": "Export CSV",
+    "exportFailed": "Couldn't export attendance",
+    "noneYet": "No attendance recorded yet.",
+    "overall": "Class attendance {{percent}}% over {{sessions}} sessions.",
+    "counts": "{{present}} present · {{late}} late · {{absent}} absent · {{excused}} excused",
+    "streak_one": "{{count}} absence in a row",
+    "streak_other": "{{count}} absences in a row",
+    "sessions": "Sessions",
+    "sessionCounts": "{{marked}}/{{total}} marked · {{present}} attended · {{absent}} absent"
+  },
+  "changes": {
+    "title": "Changes on {{date}}",
+    "none": "No changes recorded for this day yet.",
+    "by": "{{name}} · {{time}}",
+    "auto": "{{source}} · {{time}}"
+  },
+  "card": {
+    "title": "Take attendance",
+    "subtitle_one": "{{count}} class meets today",
+    "subtitle_other": "{{count}} classes meet today",
+    "take": "Take attendance",
+    "review": "Review",
+    "progress": "{{marked}} of {{total}} marked",
+    "done": "Done · {{present}} of {{total}} attended",
+    "noStudents": "No students enrolled",
+    "live": "Live now",
+    "none": "No classes scheduled today.",
+    "noneCourse": "This course has no session today.",
+    "anyway": "Take attendance anyway"
+  },
+  "history": {
+    "title": "Attendance",
+    "none": "No attendance recorded yet.",
+    "overall": "{{percent}}% attended · {{present}} present, {{late}} late, {{absent}} absent, {{excused}} excused",
+    "empty": "No sessions marked yet.",
+    "showAll": "Show all {{count}}",
+    "showLess": "Show less"
+  },
+  "risk": {
+    "ruleAbsences": "Absences in a row",
+    "ruleAbsencesText_one": "{{count}}+ absence in a row in a course",
+    "ruleAbsencesText_other": "{{count}}+ absences in a row in a course",
+    "maxAbsences": "Absences in a row",
+    "graceMinutes": "Late after (minutes)",
+    "graceHint": "Joining this long after a session starts counts as late. Default 10.",
+    "flagAbsences_one": "{{count}} absence in a row",
+    "flagAbsences_other": "{{count}} absences in a row",
+    "flagAbsencesCourse_one": "{{count}} absence in a row ({{course}})",
+    "flagAbsencesCourse_other": "{{count}} absences in a row ({{course}})"
+  },
+  "parent": { "rate": "{{percent}}% attended" }
+}

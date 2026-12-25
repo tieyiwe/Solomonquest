@@ -1,0 +1,41 @@
+import type { Response } from "express";
+import { supabaseAdmin } from "./supabase";
+
+/**
+ * The owner of a live school stays its admin. Nobody takes that role away
+ * directly, not even a super admin (owner's decision, 2026-12-23): a demoted
+ * owner is left owning the school with no admin page to hand it over from,
+ * and nothing says why. Ownership moves first: the owner's own transfer, or
+ * the super admin's recorded override (routes/ownership-transfer.ts). The
+ * database refuses the same (sq_set_member_role, "owns_school").
+ */
+export const OWNS_SCHOOL = {
+  code: "owns_school",
+  error: "This person owns the school. Transfer the ownership first, then change their role.",
+} as const;
+
+/** The database refused: they became the owner between the check and the write. */
+export const becameOwner = (err: unknown): boolean => /owns_school/.test((err as Error | undefined)?.message ?? "");
+
+/**
+ * Answers 409 (and returns true) when `role` would take the owner of a live
+ * school off admin there (`schoolId`: where the change applies). An archived
+ * school doesn't hold its owner back. (Platform supervisors are only made in
+ * Platform team, which refuses anyone who owns or belongs to a school.)
+ */
+export async function refuseOwnerDemotion(res: Response, userId: string, role: string, schoolId: string | null): Promise<boolean> {
+  if (role === "admin" || role === "super_admin" || !schoolId) return false;
+  const { data, error } = await supabaseAdmin
+    .from("schools")
+    .select("id, name")
+    .eq("id", schoolId)
+    .eq("owner_id", userId)
+    .is("deleted_at", null);
+  if (error) {
+    res.status(503).json({ error: "Service temporarily unavailable. Please try again." });
+    return true;
+  }
+  if (!data?.length) return false;
+  res.status(409).json({ ...OWNS_SCHOOL, schools: data });
+  return true;
+}

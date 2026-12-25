@@ -1,0 +1,110 @@
+{
+  "adminPanel": "Panneau d'administration",
+  "adminNavigation": "Navigation administrateur",
+  "mainNavigation": "Navigation principale",
+  "navigation": "Navigation",
+  "openNavigation": "Ouvrir le menu de navigation",
+  "openMenu": "Ouvrir le menu",
+  "primary": "Principal",
+  "more": "Plus",
+  "moreNavigation": "Plus d'options de navigation",
+  "signOut": "Se déconnecter",
+  "signOutAria": "Se déconnecter",
+  "poweredBy": "Propulsé par TIBLOGICS",
+  "help": "Aide",
+  "dashboard": "Tableau de bord",
+  "teacherDashboard": "Tableau de bord enseignant",
+  "studentDashboard": "Tableau de bord élève",
+  "noCoursesAssigned": "Aucun cours attribué",
+  "noCoursesEnrolled": "Aucun cours suivi",
+  "notifications": "Notifications",
+  "notificationsUnread_one": "Notifications, {{count}} non lue",
+  "notificationsUnread_other": "Notifications, {{count}} non lues",
+  "user": "Utilisateur",
+  "userMenu": "Menu utilisateur",
+  "openAccountMenu": "Ouvrir le menu du compte",
+  "openAccountMenuFor": "Menu du compte de {{name}}",
+  "myProfile": "Mon profil",
+  "editProfile": "Modifier le profil",
+  "idLabel": "ID :",
+  "notificationSettings": "Paramètres de notification",
+  "notificationPreferences": "Préférences de notification",
+  "schoolSettings": "Paramètres de l'école",
+  "switchSchool": "Changer d'école",
+  "theme": {
+    "appearance": "Apparence",
+    "light": "Clair",
+    "dark": "Sombre",
+    "system": "Système"
+  },
+  "roles": {
+    "super_admin": "Super admin",
+    "admin": "Admin",
+    "teacher": "Enseignant",
+    "student": "Élève",
+    "parent": "Parent",
+    "staff": "Personnel",
+    "platform_supervisor": "Superviseur de la plateforme"
+  },
+  "impersonation": {
+    "viewingAs": "Affichage en tant que {{name}} ({{role}})",
+    "returnFailed": "Impossible de revenir à votre compte. Vérifiez la connexion et réessayez.",
+    "otherTab": "Vous avez ouvert cette vue dans un autre onglet. Retournez-y pour revenir à votre compte.",
+    "returning": "Retour…",
+    "return": "Revenir à mon compte"
+  },
+  "switcher": {
+    "description": "Passez d'une école à l'autre parmi celles où vous avez un compte.",
+    "switchFailed": "Impossible de changer d'école",
+    "enterCredentials": "Saisissez votre e-mail et votre mot de passe",
+    "loginFailed": "Échec de la connexion",
+    "forget": "Oublier cette école sur cet appareil",
+    "noneLinked": "Aucune autre école liée sur cet appareil pour l'instant.",
+    "loginAnother": "Se connecter à une autre école",
+    "email": "E-mail",
+    "password": "Mot de passe",
+    "remember": "Mémoriser cette école sur cet appareil — changez instantanément la prochaine fois",
+    "loginSwitch": "Se connecter et changer"
+  },
+  "testMode": {
+    "switchFailed": "Impossible de changer de profil",
+    "tooltip": "Mode test : passez sur un autre compte pour tester",
+    "switchProfile": "Changer de profil",
+    "title": "Changer de profil (mode test)",
+    "searchPlaceholder": "Rechercher par nom...",
+    "noUsers": "Aucun utilisateur trouvé."
+  },
+  "bell": {
+    "newNotification": "Nouvelle notification",
+    "newMessage": "Nouveau message : {{subject}}",
+    "loadNotificationsFailed": "Impossible de charger les notifications",
+    "loadMessagesFailed": "Impossible de charger les messages",
+    "markReadFailed": "Impossible de marquer comme lu",
+    "markAllRead": "Tout marquer comme lu",
+    "messages": "Messages",
+    "noNotifications": "Aucune notification",
+    "viewAll": "Voir toutes les notifications",
+    "noUnreadMessages": "Aucun message non lu",
+    "openInbox": "Ouvrir la boîte de réception",
+    "preferences": "Préférences de notification"
+  },
+  "time": {
+    "justNow": "À l'instant",
+    "minAgo_one": "il y a {{count}} min",
+    "minAgo_other": "il y a {{count}} min",
+    "hoursAgo_one": "il y a {{count}} h",
+    "hoursAgo_other": "il y a {{count}} h",
+    "daysAgo_one": "il y a {{count}} jour",
+    "daysAgo_other": "il y a {{count}} jours"
+  },
+  "dock": {
+    "label": "Outils rapides",
+    "hide": "Ranger les outils rapides",
+    "show": "Afficher Notes et Sol"
+  },
+  "featureOff": {
+    "title": "Cette fonctionnalité est désactivée",
+    "body": "Votre école l'a désactivée pour votre rôle. Demandez à l'administrateur de l'école si vous en avez besoin.",
+    "back": "Retour à mon tableau de bord"
+  }
+}

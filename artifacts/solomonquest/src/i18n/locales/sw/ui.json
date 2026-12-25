@@ -1,0 +1,34 @@
+{
+  "sidebar": "Upau wa pembeni",
+  "sidebarDescription": "Inaonyesha upau wa pembeni wa simu.",
+  "toggleSidebar": "Onyesha/ficha upau wa pembeni",
+  "loading": "Inapakia",
+  "previousSlide": "Slaidi iliyotangulia",
+  "nextSlide": "Slaidi inayofuata",
+  "breadcrumb": "njia ya urambazaji",
+  "more": "Zaidi",
+  "pagination": "kurasa",
+  "previousPage": "Nenda ukurasa uliotangulia",
+  "nextPage": "Nenda ukurasa unaofuata",
+  "morePages": "Kurasa zaidi",
+  "lib": {
+    "notSignedIn": "Hujaingia",
+    "schoolNotLinked": "Shule hii bado haijaunganishwa",
+    "savedLoginExpired": "Kuingia kulikohifadhiwa kwa shule hii kumeisha muda. Tafadhali ingia tena.",
+    "invalidCredentials": "Barua pepe au nenosiri si sahihi",
+    "accountDetailsFailed": "Imeshindwa kupakia taarifa za akaunti",
+    "joinFailed": "Imeshindwa kujiunga na shule ({{status}})",
+    "acceptInviteFailed": "Imeshindwa kukubali mwaliko ({{status}})",
+    "requestFailed": "Ombi limeshindwa ({{status}})"
+  },
+  "pwa": {
+    "updatesAvailable": "Masasisho mapya yanapatikana",
+    "refresh": "Onyesha upya",
+    "updated": "Imesasishwa"
+  },
+  "branding": {
+    "primaryLightened": "Rangi kuu imefanywa angavu kuwa {{color}} katika hali ya giza ili vitufe na viungo visomeke.",
+    "primaryDarkened": "Rangi kuu imefanywa nzito kuwa {{color}} katika hali ya mwanga ili vitufe na viungo visomeke.",
+    "accentAdjusted": "Rangi ya msisitizo imerekebishwa kuwa {{color}} ili maandishi juu yake yasomeke."
+  }
+}

@@ -1,12 +1,22 @@
+import { LoadFailed } from "@/components/common/States";
+import { loadFailed } from "@/lib/okJson";
+import { reportLiveSessionJoin } from "@/lib/attendance";
+import { useMyFeatures } from "@/lib/roleFeatures";
 import { useState } from "react";
+import { AnnouncementsPanel } from "@/components/AnnouncementsPanel";
 import { useParams, Link } from "wouter";
+import { CourseAssignmentsList } from "@/pages/student/StudentAssignments";
+import { formatScheduleDate } from "@/components/assignments/Schedule";
 import { StudentLayout } from "@/components/layout/StudentLayout";
 import { useAuth } from "@/contexts/AuthContext";
 import {
   useGetCourse,
   useListAssignments,
   useSubmitAssignment,
+  useGetCourseStudents,
   getListAssignmentsQueryKey,
+  getGetStudentStatsQueryKey,
+  getListPendingAssignmentsQueryKey,
 } from "@workspace/api-client-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -38,11 +48,28 @@ import {
   Loader2,
   FileQuestion,
   AlertCircle,
+  CheckCircle2,
+  Lock,
 } from "lucide-react";
-import { format } from "date-fns";
+import { isValid } from "date-fns";
+import { t } from "@/i18n";
+import { formatDate, formatTime } from "@/i18n/format";
+
+type DateStyle = "date" | "dayLong" | "monthDay" | "time";
+function safeFormat(value: string | null | undefined, style: DateStyle): string | null {
+  if (!value) return null;
+  const date = new Date(value);
+  if (!isValid(date)) return null;
+  if (style === "time") return formatTime(date);
+  if (style === "dayLong") return formatDate(date, { weekday: "long", month: "long", day: "numeric", year: "numeric" });
+  if (style === "monthDay") return formatDate(date, { month: "short", day: "numeric" });
+  return formatDate(date);
+}
 import { toast } from "sonner";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useUserActive } from "@/lib/userActivity";
 import { cn } from "@/lib/utils";
+import { StudentModulesView } from "@/components/modules/StudentModulesView";
 
 interface Resource {
   id: string;
@@ -63,6 +90,9 @@ interface Quiz {
   questions_count?: number;
   is_published: boolean;
   due_date?: string;
+  /** Set by the API before the quiz's start date (title and dates only). */
+  not_open_yet?: boolean;
+  opens_at?: string | null;
 }
 
 interface VideoSession {
@@ -103,9 +133,9 @@ function ResourcesTab({ courseId }: { courseId: string }) {
       <Card className="border-dashed bg-muted/20">
         <CardContent className="flex flex-col items-center justify-center p-12 text-center">
           <FolderOpen className="h-10 w-10 text-muted-foreground/40 mb-3" />
-          <p className="font-medium text-foreground">No Resources Yet</p>
+          <p className="font-medium text-foreground">{t("student.course.noResources")}</p>
           <p className="text-sm text-muted-foreground mt-1">
-            Your instructor has not uploaded any resources for this course yet.
+            {t("student.course.noResourcesHint")}
           </p>
         </CardContent>
       </Card>
@@ -125,9 +155,9 @@ function ResourcesTab({ courseId }: { courseId: string }) {
               {resource.description && (
                 <p className="text-sm text-muted-foreground truncate">{resource.description}</p>
               )}
-              {resource.uploadedAt && (
+              {safeFormat(resource.uploadedAt, "date") && (
                 <p className="text-xs text-muted-foreground mt-0.5">
-                  Uploaded {format(new Date(resource.uploadedAt), "MMM d, yyyy")}
+                  {t("student.course.uploaded", { date: safeFormat(resource.uploadedAt, "date") })}
                 </p>
               )}
             </div>
@@ -139,7 +169,7 @@ function ResourcesTab({ courseId }: { courseId: string }) {
                   rel="noopener noreferrer"
                 >
                   <Download className="h-4 w-4 mr-1.5" />
-                  View
+                  {t("common.view")}
                 </a>
               </Button>
             )}
@@ -150,161 +180,55 @@ function ResourcesTab({ courseId }: { courseId: string }) {
   );
 }
 
-function AssignmentsTab({ courseId }: { courseId: string }) {
-  const queryClient = useQueryClient();
-  const [selectedAssignmentId, setSelectedAssignmentId] = useState<string | null>(null);
-  const [submissionContent, setSubmissionContent] = useState("");
-
-  const { data: assignments, isLoading } = useListAssignments(courseId, {
+function ClassmatesTab({ courseId }: { courseId: string }) {
+  const { user } = useAuth();
+  const { data: students, isLoading } = useGetCourseStudents(courseId, {
     query: { enabled: !!courseId },
   });
-
-  const submitAssignment = useSubmitAssignment();
-
-  const selectedAssignment = assignments?.find((a) => a.id === selectedAssignmentId);
-
-  const handleSubmit = () => {
-    if (!selectedAssignmentId || !submissionContent.trim()) {
-      toast.error("Please enter your submission content");
-      return;
-    }
-    submitAssignment.mutate(
-      { assignmentId: selectedAssignmentId, data: { content: submissionContent } },
-      {
-        onSuccess: () => {
-          toast.success("Assignment submitted successfully!");
-          setSelectedAssignmentId(null);
-          setSubmissionContent("");
-          queryClient.invalidateQueries({ queryKey: getListAssignmentsQueryKey(courseId) });
-        },
-        onError: (err: any) => {
-          toast.error(err.message || "Failed to submit assignment");
-        },
-      }
-    );
-  };
 
   if (isLoading) {
     return (
       <div className="space-y-3">
-        {[1, 2].map((i) => (
-          <Skeleton key={i} className="h-24 w-full rounded-lg" />
+        {[1, 2, 3].map((i) => (
+          <Skeleton key={i} className="h-14 w-full rounded-lg" />
         ))}
       </div>
     );
   }
 
-  if (!assignments || assignments.length === 0) {
+  const classmates = (students ?? []).filter((s) => s.id !== user?.id);
+
+  if (classmates.length === 0) {
     return (
-      <Card className="border-dashed bg-muted/20">
-        <CardContent className="flex flex-col items-center justify-center p-12 text-center">
-          <FileText className="h-10 w-10 text-muted-foreground/40 mb-3" />
-          <p className="font-medium text-foreground">No Assignments Yet</p>
-          <p className="text-sm text-muted-foreground mt-1">
-            Your instructor has not posted any assignments for this course.
-          </p>
-        </CardContent>
-      </Card>
+      <div className="text-center py-12 border border-dashed rounded-lg">
+        <Users className="h-10 w-10 mx-auto text-muted-foreground/50 mb-3" />
+        <p className="text-muted-foreground">{t("student.course.noClassmates")}</p>
+      </div>
     );
   }
 
   return (
-    <>
-      <div className="space-y-3">
-        {assignments.map((assignment) => (
-          <Card
-            key={assignment.id}
-            className="hover:border-primary/40 transition-colors cursor-pointer"
-            onClick={() => {
-              setSelectedAssignmentId(assignment.id);
-              setSubmissionContent("");
-            }}
-          >
-            <CardContent className="flex items-start gap-4 p-4">
-              <div className="h-10 w-10 rounded-lg bg-orange-100 dark:bg-orange-900/30 flex items-center justify-center shrink-0">
-                <CheckSquare className="h-5 w-5 text-orange-600 dark:text-orange-400" />
-              </div>
-              <div className="flex-1 min-w-0">
-                <div className="flex items-start justify-between gap-2 flex-wrap">
-                  <p className="font-medium text-foreground">{assignment.title}</p>
-                  {assignment.pointsPossible != null && (
-                    <Badge variant="secondary" className="shrink-0">
-                      {assignment.pointsPossible} pts
-                    </Badge>
-                  )}
-                </div>
-                {assignment.description && (
-                  <p className="text-sm text-muted-foreground mt-1 line-clamp-2">
-                    {assignment.description}
-                  </p>
-                )}
-                {assignment.dueDate && (
-                  <p className="text-xs text-orange-600 dark:text-orange-400 flex items-center gap-1 mt-1.5 font-medium">
-                    <Calendar className="h-3 w-3" />
-                    Due {format(new Date(assignment.dueDate), "MMM d, yyyy")}
-                  </p>
-                )}
-              </div>
-              <Button size="sm" variant="outline" className="shrink-0">
-                Submit
-              </Button>
-            </CardContent>
-          </Card>
-        ))}
-      </div>
-
-      <Dialog
-        open={!!selectedAssignmentId}
-        onOpenChange={(open) => !open && setSelectedAssignmentId(null)}
-      >
-        <DialogContent className="max-w-2xl">
-          <DialogHeader>
-            <DialogTitle>{selectedAssignment?.title}</DialogTitle>
-            {selectedAssignment?.dueDate && (
-              <p className="text-sm text-orange-600 dark:text-orange-400 flex items-center gap-1 font-medium mt-1">
-                <Calendar className="h-3.5 w-3.5" />
-                Due {format(new Date(selectedAssignment.dueDate), "EEEE, MMMM d, yyyy")}
-              </p>
-            )}
-          </DialogHeader>
-          {selectedAssignment?.description && (
-            <div className="bg-muted/40 rounded-lg p-4">
-              <p className="text-sm font-semibold text-muted-foreground uppercase tracking-wide mb-1">
-                Instructions
-              </p>
-              <p className="text-sm text-foreground leading-relaxed">
-                {selectedAssignment.description}
-              </p>
-            </div>
-          )}
-          <div className="space-y-2">
-            <label className="text-sm font-semibold text-foreground">Your Submission</label>
-            <Textarea
-              placeholder="Type your answer or paste a link to your work..."
-              className="min-h-[150px] resize-none"
-              value={submissionContent}
-              onChange={(e) => setSubmissionContent(e.target.value)}
-            />
+    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+      {classmates.map((s) => (
+        <div key={s.id} className="flex items-center gap-3 rounded-lg border p-3">
+          <div className="h-9 w-9 rounded-full bg-primary/10 text-primary text-xs font-semibold flex items-center justify-center shrink-0">
+            {`${s.firstName?.[0] ?? ""}${s.lastName?.[0] ?? ""}`.toUpperCase() || "S"}
           </div>
-          <DialogFooter>
-            <Button
-              variant="outline"
-              onClick={() => setSelectedAssignmentId(null)}
-            >
-              Cancel
-            </Button>
-            <Button
-              onClick={handleSubmit}
-              disabled={submitAssignment.isPending || !submissionContent.trim()}
-            >
-              {submitAssignment.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-              Submit Assignment
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-    </>
+          <span className="text-sm font-medium">
+            {s.firstName} {s.lastName}
+          </span>
+        </div>
+      ))}
+    </div>
   );
+}
+
+// The same list + hand-in dialog as the Assignments page: file upload,
+// video watch, late rules, grades and feedback. The text-only box this tab
+// had could not hand in a video or file assignment, and showed "Completed"
+// for work that was only submitted.
+function AssignmentsTab({ courseId }: { courseId: string }) {
+  return <CourseAssignmentsList courseId={courseId} courseName="" />;
 }
 
 function QuizzesTab({ courseId }: { courseId: string }) {
@@ -313,7 +237,7 @@ function QuizzesTab({ courseId }: { courseId: string }) {
   const { data: quizzes, isLoading } = useQuery<Quiz[]>({
     queryKey: ["course-quizzes", courseId],
     queryFn: async () => {
-      const res = await fetch(`/api/courses/${courseId}/quizzes`, {
+      const res = await fetch(`/api/quizzes?course_id=${courseId}`, {
         headers: { Authorization: `Bearer ${session?.access_token}` },
       });
       if (!res.ok) throw new Error("Failed to fetch quizzes");
@@ -337,9 +261,9 @@ function QuizzesTab({ courseId }: { courseId: string }) {
       <Card className="border-dashed bg-muted/20">
         <CardContent className="flex flex-col items-center justify-center p-12 text-center">
           <FileQuestion className="h-10 w-10 text-muted-foreground/40 mb-3" />
-          <p className="font-medium text-foreground">No Quizzes Available</p>
+          <p className="font-medium text-foreground">{t("student.course.noQuizzes")}</p>
           <p className="text-sm text-muted-foreground mt-1">
-            There are no published quizzes for this course yet.
+            {t("student.course.noQuizzesHint")}
           </p>
         </CardContent>
       </Card>
@@ -350,39 +274,46 @@ function QuizzesTab({ courseId }: { courseId: string }) {
     <div className="space-y-3">
       {quizzes.filter((q) => q.is_published).map((quiz) => (
         <Card key={quiz.id} className="hover:border-primary/40 transition-colors">
-          <CardContent className="flex items-center gap-4 p-4">
-            <div className="h-10 w-10 rounded-lg bg-purple-100 dark:bg-purple-900/30 flex items-center justify-center shrink-0">
-              <FileQuestion className="h-5 w-5 text-purple-600 dark:text-purple-400" />
+          <CardContent className="flex flex-wrap items-center gap-x-4 gap-y-2 p-4">
+            <div className="h-10 w-10 rounded-lg bg-chart-5/10 flex items-center justify-center shrink-0">
+              <FileQuestion className="h-5 w-5 text-chart-5 " />
             </div>
-            <div className="flex-1 min-w-0">
+            <div className="min-w-40 flex-1">
               <p className="font-medium text-foreground">{quiz.title}</p>
               <div className="flex items-center gap-3 mt-1 flex-wrap">
                 {quiz.questions_count != null && (
                   <span className="text-xs text-muted-foreground flex items-center gap-1">
                     <FileText className="h-3 w-3" />
-                    {quiz.questions_count} questions
+                    {t("student.course.questions", { count: quiz.questions_count })}
                   </span>
                 )}
                 {quiz.time_limit_minutes && (
                   <span className="text-xs text-muted-foreground flex items-center gap-1">
                     <Clock className="h-3 w-3" />
-                    {quiz.time_limit_minutes} min
+                    {t("student.minutes", { count: quiz.time_limit_minutes })}
                   </span>
                 )}
-                {quiz.due_date && (
-                  <span className="text-xs text-orange-600 dark:text-orange-400 flex items-center gap-1 font-medium">
+                {safeFormat(quiz.due_date, "monthDay") && (
+                  <span className="text-xs text-warning flex items-center gap-1 font-medium">
                     <Calendar className="h-3 w-3" />
-                    Due {format(new Date(quiz.due_date), "MMM d")}
+                    {t("student.course.due", { date: safeFormat(quiz.due_date, "monthDay") })}
                   </span>
                 )}
               </div>
             </div>
-            <Button size="sm" asChild className="shrink-0">
-              <Link href={`/dashboard/student/quiz/${quiz.id}`}>
-                Take Quiz
-                <ArrowLeft className="ml-1.5 h-3 w-3 rotate-180" />
-              </Link>
-            </Button>
+            {quiz.not_open_yet ? (
+              <span className="shrink-0 text-xs font-medium text-muted-foreground inline-flex items-center gap-1" data-testid="opens-label">
+                <Lock className="h-3 w-3 shrink-0" />
+                {t("assignment.schedule.opens", { date: formatScheduleDate(quiz.opens_at) })}
+              </span>
+            ) : (
+              <Button size="sm" asChild className="ml-auto">
+                <Link href={`/dashboard/student/quiz/${quiz.id}`}>
+                  {t("student.course.takeQuiz")}
+                  <ArrowLeft className="ml-1.5 h-3 w-3 rotate-180" />
+                </Link>
+              </Button>
+            )}
           </CardContent>
         </Card>
       ))}
@@ -391,13 +322,16 @@ function QuizzesTab({ courseId }: { courseId: string }) {
 }
 
 function VideoTab({ courseId }: { courseId: string }) {
+  const userActive = useUserActive();
   const { session } = useAuth();
   const [joining, setJoining] = useState(false);
 
   const { data: videoSession, isLoading, refetch } = useQuery<VideoSession | null>({
     queryKey: ["course-video", courseId],
     queryFn: async () => {
-      const res = await fetch(`/api/courses/${courseId}/video/active`, {
+      // GET /video/sessions?course_id= returns the active session or null;
+      // /courses/:id/video/active never existed, so this always 404'd.
+      const res = await fetch(`/api/video/sessions?course_id=${encodeURIComponent(courseId)}`, {
         headers: { Authorization: `Bearer ${session?.access_token}` },
       });
       if (res.status === 404) return null;
@@ -405,7 +339,16 @@ function VideoTab({ courseId }: { courseId: string }) {
       return res.json();
     },
     enabled: !!courseId && !!session,
-    refetchInterval: 30000,
+    // A live class starting is a rare, teacher-initiated event, not
+    // something that needs near-real-time detection — this polls every
+    // open student course page, so the interval directly multiplies
+    // sustained query volume. Starting a class also sends every enrolled
+    // student a notification with a join link, so this is only a fallback:
+    // every 10 min, never in a hidden tab (each poll wakes the paid API),
+    // plus the usual refetch when the tab regains focus with stale data.
+    // Also paused while nobody has touched the page for 15 minutes.
+    refetchInterval: userActive ? 10 * 60 * 1000 : false,
+    refetchIntervalInBackground: false,
   });
 
   if (isLoading) {
@@ -417,10 +360,9 @@ function VideoTab({ courseId }: { courseId: string }) {
       <Card className="border-dashed bg-muted/20">
         <CardContent className="flex flex-col items-center justify-center p-12 text-center">
           <Video className="h-10 w-10 text-muted-foreground/40 mb-3" />
-          <p className="font-medium text-foreground">No Active Session</p>
+          <p className="font-medium text-foreground">{t("student.course.noSession")}</p>
           <p className="text-sm text-muted-foreground mt-1">
-            There is no live class session running right now. Check back when your instructor starts
-            one.
+            {t("student.course.noSessionHint")}
           </p>
           <Button
             variant="outline"
@@ -428,7 +370,7 @@ function VideoTab({ courseId }: { courseId: string }) {
             className="mt-4"
             onClick={() => refetch()}
           >
-            Check Again
+            {t("student.course.checkAgain")}
           </Button>
         </CardContent>
       </Card>
@@ -441,24 +383,28 @@ function VideoTab({ courseId }: { courseId: string }) {
 
   return (
     <div className="space-y-4">
-      <Card className="border-green-200 bg-green-50 dark:border-green-900/40 dark:bg-green-900/10">
-        <CardContent className="flex items-center gap-4 p-4">
-          <div className="h-3 w-3 rounded-full bg-green-500 animate-pulse shrink-0" />
-          <div className="flex-1">
-            <p className="font-semibold text-green-700 dark:text-green-400">Live Class in Progress</p>
-            {videoSession.started_at && (
-              <p className="text-xs text-green-600/70 dark:text-green-400/70">
-                Started {format(new Date(videoSession.started_at), "h:mm a")}
+      <Card className="border-success/30 bg-success/10  ">
+        <CardContent className="flex flex-wrap items-center gap-x-4 gap-y-2 p-4">
+          <div className="h-3 w-3 rounded-full bg-success animate-pulse shrink-0" />
+          <div className="min-w-40 flex-1">
+            <p className="font-semibold text-success ">{t("student.course.liveInProgress")}</p>
+            {safeFormat(videoSession.started_at, "time") && (
+              <p className="text-xs text-success ">
+                {t("student.course.started", { time: safeFormat(videoSession.started_at, "time") })}
               </p>
             )}
           </div>
           <Button
             size="sm"
-            className="bg-green-600 hover:bg-green-700 text-white shrink-0"
-            onClick={() => setJoining(true)}
+            className="bg-success hover:bg-success/90 text-success-foreground ml-auto"
+            onClick={() => {
+              setJoining(true);
+              // Opening the class records attendance for an enrolled student.
+              void reportLiveSessionJoin(videoSession.id);
+            }}
           >
             <PlayCircle className="mr-1.5 h-4 w-4" />
-            Join Class
+            {t("student.course.joinClass")}
           </Button>
         </CardContent>
       </Card>
@@ -469,7 +415,7 @@ function VideoTab({ courseId }: { courseId: string }) {
             src={jitsiUrl}
             className="w-full h-full"
             allow="camera; microphone; fullscreen; display-capture; autoplay"
-            title="Live Class Session"
+            title={t("student.course.liveSessionTitle")}
           />
         </div>
       )}
@@ -481,8 +427,9 @@ export default function StudentCourseDetail() {
   const params = useParams();
   const courseId = params.id || "";
   const [activeTab, setActiveTab] = useState("overview");
+  const features = useMyFeatures();
 
-  const { data: course, isLoading: isCourseLoading } = useGetCourse(courseId, {
+  const { data: course, isLoading: isCourseLoading, error: courseError, refetch: refetchCourse } = useGetCourse(courseId, {
     query: { enabled: !!courseId },
   });
 
@@ -498,14 +445,22 @@ export default function StudentCourseDetail() {
     );
   }
 
+  if (!course && loadFailed(courseError)) {
+    return (
+      <StudentLayout>
+        <LoadFailed onRetry={() => void refetchCourse()} />
+      </StudentLayout>
+    );
+  }
+
   if (!course) {
     return (
       <StudentLayout>
         <div className="max-w-5xl mx-auto text-center py-20">
           <AlertCircle className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
-          <h2 className="text-xl font-semibold">Course not found</h2>
+          <h2 className="text-xl font-semibold">{t("student.course.notFound")}</h2>
           <Button variant="outline" asChild className="mt-4">
-            <Link href="/dashboard/student">Back to Dashboard</Link>
+            <Link href="/dashboard/student">{t("student.backToDashboard")}</Link>
           </Button>
         </div>
       </StudentLayout>
@@ -514,16 +469,16 @@ export default function StudentCourseDetail() {
 
   return (
     <StudentLayout>
-      <div className="space-y-6 max-w-5xl mx-auto">
+      <div className="space-y-6 sq-wrap-buttons max-w-5xl mx-auto">
         <Button
           variant="ghost"
           size="sm"
           asChild
-          className="-ml-2 text-muted-foreground hover:text-foreground"
+          className="max-md:hidden -ml-2 text-muted-foreground hover:text-foreground"
         >
           <Link href="/dashboard/student">
             <ArrowLeft className="mr-2 h-4 w-4" />
-            Back to Dashboard
+            {t("student.backToDashboard")}
           </Link>
         </Button>
 
@@ -547,14 +502,14 @@ export default function StudentCourseDetail() {
                 <div className="flex items-center gap-2 mt-1 text-muted-foreground">
                   <GraduationCap className="h-4 w-4" />
                   <span className="text-sm">
-                    Instructor:{" "}
+                    {t("student.course.instructor")}{" "}
                     <span className="font-medium text-foreground">{course.teacherName}</span>
                   </span>
                 </div>
                 {course.studentCount != null && (
                   <div className="flex items-center gap-1.5 text-xs text-muted-foreground mt-1">
                     <Users className="h-3.5 w-3.5" />
-                    {course.studentCount} students enrolled
+                    {t("student.course.studentsEnrolled", { count: course.studentCount })}
                   </div>
                 )}
               </div>
@@ -563,19 +518,21 @@ export default function StudentCourseDetail() {
         </div>
 
         <Tabs value={activeTab} onValueChange={setActiveTab}>
-          <TabsList className="w-full grid grid-cols-5 h-auto p-1">
-            <TabsTrigger value="overview" className="text-xs sm:text-sm">Overview</TabsTrigger>
-            <TabsTrigger value="resources" className="text-xs sm:text-sm">Resources</TabsTrigger>
-            <TabsTrigger value="assignments" className="text-xs sm:text-sm">Assignments</TabsTrigger>
-            <TabsTrigger value="quizzes" className="text-xs sm:text-sm">Quizzes</TabsTrigger>
-            <TabsTrigger value="video" className="text-xs sm:text-sm">Live</TabsTrigger>
+          <TabsList className="w-full grid grid-cols-4 sm:grid-cols-7 h-auto p-1 gap-y-1">
+            <TabsTrigger value="overview" className="text-xs sm:text-sm">{t("student.course.tabs.overview")}</TabsTrigger>
+            <TabsTrigger value="modules" className="text-xs sm:text-sm">{t("student.course.tabs.modules")}</TabsTrigger>
+            {features.resources && <TabsTrigger value="resources" className="text-xs sm:text-sm">{t("student.course.tabs.resources")}</TabsTrigger>}
+            {features.assignments && <TabsTrigger value="assignments" className="text-xs sm:text-sm">{t("student.course.tabs.assignments")}</TabsTrigger>}
+            {features.quizzes && <TabsTrigger value="quizzes" className="text-xs sm:text-sm">{t("student.course.tabs.quizzes")}</TabsTrigger>}
+            {features.classmates && <TabsTrigger value="classmates" className="text-xs sm:text-sm">{t("student.course.tabs.classmates")}</TabsTrigger>}
+            {features.video && <TabsTrigger value="video" className="text-xs sm:text-sm">{t("student.course.tabs.live")}</TabsTrigger>}
           </TabsList>
 
           <TabsContent value="overview" className="mt-6 space-y-4">
             {course.description ? (
               <Card>
                 <CardHeader>
-                  <CardTitle className="text-base">Course Description</CardTitle>
+                  <CardTitle className="text-base">{t("student.course.description")}</CardTitle>
                 </CardHeader>
                 <CardContent>
                   <p className="text-foreground leading-relaxed whitespace-pre-wrap">
@@ -587,21 +544,21 @@ export default function StudentCourseDetail() {
               <Card className="border-dashed bg-muted/20">
                 <CardContent className="p-8 text-center text-muted-foreground">
                   <BookOpen className="h-8 w-8 mx-auto mb-2 opacity-40" />
-                  <p>No course description available yet.</p>
+                  <p>{t("student.course.noDescription")}</p>
                 </CardContent>
               </Card>
             )}
 
-            <div className="grid sm:grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <Card
                 className="cursor-pointer hover:border-primary/50 transition-colors"
                 onClick={() => setActiveTab("assignments")}
               >
                 <CardContent className="flex items-center gap-3 p-4">
-                  <CheckSquare className="h-8 w-8 text-orange-500 shrink-0" />
+                  <CheckSquare className="h-8 w-8 text-warning shrink-0" />
                   <div>
-                    <p className="font-semibold text-foreground">Assignments</p>
-                    <p className="text-xs text-muted-foreground">View and submit work</p>
+                    <p className="font-semibold text-foreground">{t("student.course.tabs.assignments")}</p>
+                    <p className="text-xs text-muted-foreground">{t("student.course.assignmentsCard")}</p>
                   </div>
                 </CardContent>
               </Card>
@@ -610,10 +567,10 @@ export default function StudentCourseDetail() {
                 onClick={() => setActiveTab("quizzes")}
               >
                 <CardContent className="flex items-center gap-3 p-4">
-                  <FileQuestion className="h-8 w-8 text-purple-500 shrink-0" />
+                  <FileQuestion className="h-8 w-8 text-chart-5 shrink-0" />
                   <div>
-                    <p className="font-semibold text-foreground">Quizzes</p>
-                    <p className="text-xs text-muted-foreground">Take tests and quizzes</p>
+                    <p className="font-semibold text-foreground">{t("student.course.tabs.quizzes")}</p>
+                    <p className="text-xs text-muted-foreground">{t("student.course.quizzesCard")}</p>
                   </div>
                 </CardContent>
               </Card>
@@ -622,14 +579,20 @@ export default function StudentCourseDetail() {
                 onClick={() => setActiveTab("video")}
               >
                 <CardContent className="flex items-center gap-3 p-4">
-                  <Video className="h-8 w-8 text-green-500 shrink-0" />
+                  <Video className="h-8 w-8 text-success shrink-0" />
                   <div>
-                    <p className="font-semibold text-foreground">Live Class</p>
-                    <p className="text-xs text-muted-foreground">Join video session</p>
+                    <p className="font-semibold text-foreground">{t("student.course.liveClass")}</p>
+                    <p className="text-xs text-muted-foreground">{t("student.course.liveCard")}</p>
                   </div>
                 </CardContent>
               </Card>
             </div>
+
+            {features.announcements && <AnnouncementsPanel courseId={courseId} title={t("student.course.announcements")} />}
+          </TabsContent>
+
+          <TabsContent value="modules" className="mt-6">
+            <StudentModulesView courseId={courseId} onOpenAssignment={() => setActiveTab(features.assignments ? "assignments" : "modules")} />
           </TabsContent>
 
           <TabsContent value="resources" className="mt-6">
@@ -642,6 +605,10 @@ export default function StudentCourseDetail() {
 
           <TabsContent value="quizzes" className="mt-6">
             <QuizzesTab courseId={courseId} />
+          </TabsContent>
+
+          <TabsContent value="classmates" className="mt-6">
+            <ClassmatesTab courseId={courseId} />
           </TabsContent>
 
           <TabsContent value="video" className="mt-6">

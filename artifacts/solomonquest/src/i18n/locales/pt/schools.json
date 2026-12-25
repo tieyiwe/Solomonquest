@@ -1,0 +1,57 @@
+{
+  "nav": {
+    "group": "Suas escolas"
+  },
+  "switcher": {
+    "switched": "Agora você está em {{school}}.",
+    "failed": "Não foi possível trocar de escola. Tente novamente.",
+    "owner": "Proprietário(a)",
+    "suspended": "Suspensa",
+    "current": "Atual",
+    "open": "Trocar de escola (atual: {{school}})",
+    "yourSchools": "Suas escolas",
+    "overviewHint": "Números das suas {{count}} escolas",
+    "addSchool": "Adicionar outra escola",
+    "otherAccounts": "Outras contas neste dispositivo",
+    "workingIn": "Você está trabalhando em {{school}}",
+    "switchingTo": "Mudando para {{school}}…",
+    "switching": "Mudando de escola…",
+    "followed": "Agora você está trabalhando em {{school}}: a escola foi trocada em outra aba ou em outro dispositivo.",
+    "followedNoName": "A escola foi trocada em outra aba ou em outro dispositivo. Esta página agora mostra a escola em que você está trabalhando.",
+    "belongsTo": "Esta página pertence a {{school}}. Você está trabalhando em {{current}}.",
+    "switchHere": "Mudar para {{school}}",
+    "memberSuspended": "O seu acesso a esta escola foi suspenso. Entre em contato com a escola para resolver.",
+    "movedFromClosed": "{{closed}} não está disponível no momento, então você está trabalhando em {{school}}.",
+    "movedFromClosedNoName": "A escola em que você estava trabalhando não está disponível no momento, então você está trabalhando em {{school}}."
+  },
+  "overview": {
+    "title": "Todas as minhas escolas",
+    "acrossSchools": "Em todas as suas {{count}} escolas",
+    "currencyNote": "Valores em moedas diferentes aparecem separados e nunca são somados.",
+    "transferOwnership": "Transferir a propriedade",
+    "goToDashboard": "Ir para o painel",
+    "open": "Abrir {{school}}",
+    "description": "Principais números das {{count}} escolas que você administra, atualizados às {{time}}. A Análise, a Atividade e a Contabilidade de cada escola continuam separadas.",
+    "descriptionShort": "Principais números de cada escola que você administra.",
+    "notEligibleTitle": "Esta página é para quem administra várias escolas",
+    "notEligibleBody": "Quando você for administrador(a) de duas ou mais escolas, os números delas aparecerão aqui lado a lado. Você pode pedir outra escola a qualquer momento.",
+    "loadFailed": "Não foi possível carregar a visão geral.",
+    "retry": "Tentar novamente",
+    "activityUnavailable": "Os números de usuários ativos aparecem depois que o registro de atividade for configurado na plataforma.",
+    "perSchool": "Escola por escola"
+  },
+  "figures": {
+    "students": "Alunos",
+    "teachers": "Professores",
+    "activeCourses": "Cursos ativos",
+    "active7d": "Ativos nos últimos 7 dias",
+    "activeSub": "Hoje {{today}} · 30 dias {{month}}",
+    "onlineNow": "Online agora",
+    "pendingApplications": "Inscrições a analisar",
+    "atRisk": "Alunos em risco",
+    "newEnrolments": "Novas matrículas neste mês",
+    "collectedThisMonth": "Mensalidades recebidas neste mês",
+    "outstanding": "Saldo em aberto",
+    "newEnrolmentsShort": "Novas no mês"
+  }
+}

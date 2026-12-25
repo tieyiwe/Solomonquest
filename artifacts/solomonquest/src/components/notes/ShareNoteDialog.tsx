@@ -11,6 +11,8 @@ import { Badge } from "@/components/ui/badge";
 import { Loader2, X, Search } from "lucide-react";
 import { toast } from "sonner";
 import { notesAuthedFetch } from "./NotesContext";
+import { t } from "@/i18n";
+import { roleLabel } from "@/lib/roleHome";
 
 interface ShareEntry {
   id: string;
@@ -78,7 +80,7 @@ export function ShareNoteDialog({
         method: "POST",
         body: JSON.stringify({ user_id: userId, permission: "view" }),
       });
-      if (!res.ok) throw new Error("Failed to share");
+      if (!res.ok) throw new Error(t("notes.shareFailed"));
       const target = results.find((r) => r.id === userId);
       if (target) {
         setShares((prev) => [
@@ -95,22 +97,30 @@ export function ShareNoteDialog({
       }
       setQuery("");
       setResults([]);
-      toast.success("Note shared");
+      toast.success(t("notes.shared"));
     } catch {
-      toast.error("Failed to share note");
+      toast.error(t("notes.shareFailed"));
     }
   };
 
   const handleUnshare = async (userId: string) => {
+    const before = shares;
     setShares((prev) => prev.filter((s) => s.userId !== userId));
-    await notesAuthedFetch(`/api/notes/${noteId}/share/${userId}`, { method: "DELETE" });
+    try {
+      const res = await notesAuthedFetch(`/api/notes/${noteId}/share/${userId}`, { method: "DELETE" });
+      if (!res.ok && res.status !== 404) throw new Error(String(res.status));
+    } catch {
+      // Still shared: show it again instead of pretending it stopped.
+      setShares(before);
+      toast.error(t("notes.unshareFailed"));
+    }
   };
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Share Note</DialogTitle>
+          <DialogTitle>{t("notes.shareTitle")}</DialogTitle>
         </DialogHeader>
 
         <div className="space-y-1.5">
@@ -118,12 +128,12 @@ export function ShareNoteDialog({
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
             <Input
               className="pl-9"
-              placeholder="Search by name or email..."
+              placeholder={t("notes.searchPeople")}
               value={query}
               onChange={(e) => setQuery(e.target.value)}
             />
           </div>
-          {searching && <p className="text-xs text-muted-foreground">Searching...</p>}
+          {searching && <p className="text-xs text-muted-foreground">{t("notes.searching")}</p>}
           {results.length > 0 && (
             <div className="border rounded-md divide-y max-h-40 overflow-y-auto">
               {results
@@ -132,13 +142,13 @@ export function ShareNoteDialog({
                   <button
                     key={r.id}
                     onClick={() => handleShare(r.id)}
-                    className="w-full text-left px-3 py-2 text-sm hover:bg-gray-50 flex items-center justify-between"
+                    className="w-full text-left px-3 py-2 text-sm hover:bg-muted/50 flex items-center justify-between"
                   >
                     <span>
                       {r.first_name} {r.last_name}{" "}
-                      <span className="text-muted-foreground">({r.role})</span>
+                      <span className="text-muted-foreground">({roleLabel(r.role)})</span>
                     </span>
-                    <span className="text-xs text-primary">Share</span>
+                    <span className="text-xs text-primary">{t("common.share")}</span>
                   </button>
                 ))}
             </div>
@@ -147,25 +157,26 @@ export function ShareNoteDialog({
 
         <div className="space-y-2 pt-2">
           <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
-            Shared with
+            {t("notes.sharedWith")}
           </p>
           {loading ? (
             <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
           ) : shares.length === 0 ? (
-            <p className="text-sm text-muted-foreground">Not shared with anyone yet.</p>
+            <p className="text-sm text-muted-foreground">{t("notes.notShared")}</p>
           ) : (
             <div className="space-y-1.5">
               {shares.map((s) => (
                 <div key={s.userId} className="flex items-center justify-between text-sm">
                   <span>
                     {s.firstName} {s.lastName}
-                    <Badge variant="outline" className="ml-2 text-[10px] capitalize">
-                      {s.permission}
+                    <Badge variant="outline" className="ml-2 text-[11px] capitalize">
+                      {t(`notes.permission.${s.permission}`)}
                     </Badge>
                   </span>
                   <button
                     onClick={() => handleUnshare(s.userId)}
-                    className="text-muted-foreground hover:text-red-600"
+                    className="text-muted-foreground hover:text-destructive"
+                    aria-label={t("notes.unshare")}
                   >
                     <X className="h-3.5 w-3.5" />
                   </button>

@@ -1,0 +1,24 @@
+{
+  "notFound": {
+    "docTitle": "Page introuvable | SolomonQuest",
+    "eyebrow": "Page introuvable",
+    "title": "Cette page n'existe pas.",
+    "body": "Le lien est peut-être ancien ou mal saisi. Si vous cherchiez une école, vérifiez son adresse auprès d'elle."
+  },
+  "error": {
+    "title": "Une erreur s'est produite",
+    "body": "Cette page n'a pas pu se charger. Cela peut arriver après une mise à jour de l'application — actualisez la page pour continuer.",
+    "refresh": "Actualiser la page"
+  },
+  "install": {
+    "title": "Installer SolomonQuest",
+    "body": "Un accès rapide depuis votre écran d'accueil.",
+    "install": "Installer",
+    "dismiss": "Fermer",
+    "iosBody": "Ajoutez-la à votre écran d’accueil pour l’ouvrir comme une app.",
+    "iosStep1": "Touchez le bouton Partager dans la barre de Safari.",
+    "iosStep2": "Choisissez « Sur l’écran d’accueil », puis Ajouter.",
+    "menuItem": "Installer l’app",
+    "continueWeb": "ou Continuer sur le web"
+  }
+}

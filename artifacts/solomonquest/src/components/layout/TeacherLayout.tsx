@@ -1,20 +1,25 @@
 import { useState } from "react";
+import { EmailVerifyBanner } from "@/components/account/EmailVerification";
+import { useMyFeatures, withFeatures } from "@/lib/roleFeatures";
+import { HeaderBack } from "@/components/layout/HeaderBack";
 import { useAuth } from "@/contexts/AuthContext";
-import { TourOverlay, useTour } from "@/components/tour/TourOverlay";
-import { HelpCenter, HelpButton } from "@/components/help/HelpCenter";
+import { TourOverlay, useTour } from "@/components/lazyOverlays";
+import { HelpCenter, HelpButton } from "@/components/lazyOverlays";
 import { BottomNav } from "@/components/layout/BottomNav";
+import { MoreSheetAccount, type MoreSection } from "@/components/layout/MoreSheet";
+import { getTeacherLinks, pickTabs, TEACHER_TAB_HREFS } from "@/components/layout/navConfig";
+import { APP_BAR_CLASS, MobileAppBarTitle, usePageTitle } from "@/components/layout/MobileAppBar";
+import { NotificationBell } from "@/components/NotificationBell";
 import { ProfileMenu } from "@/components/layout/ProfileMenu";
-import { AgentWidget } from "@/components/agent/AgentWidget";
-import { NotesWidget } from "@/components/notes/NotesWidget";
+import { GlobalSearch } from "@/components/search/GlobalSearch";
+import { FloatingDock, HeaderDock } from "@/components/layout/FloatingDock";
 import { StickyNotesLayer } from "@/components/notes/StickyNotesLayer";
 import { Link, useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
-  Bell,
-  Menu,
+  HelpCircle,
   LogOut,
   LayoutDashboard,
   ClipboardList,
@@ -22,17 +27,25 @@ import {
   BookOpen,
   ChevronDown,
   ChevronRight,
-  GraduationCap,
   FolderOpen,
-  X,
   BarChart2,
   CalendarCheck,
+  CalendarDays,
   AlarmClock,
+  MessageSquare,
+  AlertTriangle,
+  Library,
+  BookOpenCheck,
 } from "lucide-react";
-import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import { useGetMySchool, useGetMyCourses } from "@workspace/api-client-react";
 import { cn } from "@/lib/utils";
+import { navIconActive, navIconIdle, navItemActive, navItemBase, navItemIdle, navSectionLabel } from "@/components/layout/navStyles";
 
+import { SchoolLogoTile } from "@/components/brand/SchoolLogo";
+import { SchoolSwitcher, useSchoolsMoreSection } from "@/components/schools/SchoolSwitcher";
+import { PersonAvatar } from "@/components/common/PersonAvatar";
+import { personName } from "@/lib/initials";
+import { t } from "@/i18n";
 interface TeacherLayoutProps {
   children: React.ReactNode;
 }
@@ -40,7 +53,6 @@ interface TeacherLayoutProps {
 export function TeacherLayout({ children }: TeacherLayoutProps) {
   const { user, signOut } = useAuth();
   const [location] = useLocation();
-  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [coursesExpanded, setCoursesExpanded] = useState(true);
   const [helpOpen, setHelpOpen] = useState(false);
   const { showTour, launchTour, closeTour } = useTour("teacher");
@@ -48,22 +60,10 @@ export function TeacherLayout({ children }: TeacherLayoutProps) {
   const { data: school } = useGetMySchool({ query: { enabled: !!user?.schoolId } });
   const { data: courses, isLoading: isCoursesLoading } = useGetMyCourses();
 
-  const getInitials = (firstName?: string | null, lastName?: string | null) => {
-    return `${firstName?.[0] || ""}${lastName?.[0] || ""}`.toUpperCase() || "T";
-  };
+  const myFeatures = useMyFeatures();
+  const navLinks = withFeatures(getTeacherLinks(), myFeatures);
 
-  const navLinks = [
-    { href: "/dashboard/teacher", label: "Overview", icon: LayoutDashboard, exact: true },
-    { href: "/dashboard/teacher/assignments", label: "Assignments", icon: FileText, exact: false },
-    { href: "/dashboard/teacher/gradebook", label: "Gradebook", icon: ClipboardList, exact: false },
-    { href: "/dashboard/teacher/attendance", label: "Attendance", icon: CalendarCheck, exact: false },
-    { href: "/dashboard/teacher/resources", label: "Resources", icon: FolderOpen, exact: false },
-    { href: "/dashboard/teacher/analytics", label: "Analytics", icon: BarChart2, exact: false },
-    { href: "/dashboard/teacher/reminders", label: "Reminders", icon: AlarmClock, exact: false },
-    { href: "/chat", label: "Chat", icon: MessageSquare, exact: false },
-  ];
-
-  const isActive = (href: string, exact: boolean) => {
+  const isActive = (href: string, exact?: boolean) => {
     if (exact) return location === href;
     return location === href || location.startsWith(href + "/");
   };
@@ -74,19 +74,17 @@ export function TeacherLayout({ children }: TeacherLayoutProps) {
   const SidebarContent = () => (
     <div className="flex flex-col h-full">
       {/* Logo */}
-      <div className="p-5 border-b border-white/10 flex items-center gap-2 h-16">
-        <div className="h-7 w-7 rounded-lg bg-white/20 flex items-center justify-center shrink-0">
-          <GraduationCap className="h-4 w-4 text-white" />
-        </div>
-        <Link href="/">
-          <span className="text-base font-bold text-white tracking-tight truncate">
+      <div className="px-4 border-b border-sidebar-border flex items-center gap-2.5 h-16">
+        <SchoolLogoTile school={school} />
+        <Link href="/" className="min-w-0">
+          <span className="block text-sm font-semibold text-sidebar-accent-foreground tracking-tight truncate">
             {school?.name || "SolomonQuest"}
           </span>
         </Link>
       </div>
 
       {/* Main Nav */}
-      <nav className="flex-1 overflow-y-auto p-3 space-y-1">
+      <nav aria-label={t("layout.mainNavigation")} className="flex-1 overflow-y-auto p-3 space-y-0.5">
         {navLinks.map((link) => {
           const Icon = link.icon;
           const active = isActive(link.href, link.exact);
@@ -94,17 +92,11 @@ export function TeacherLayout({ children }: TeacherLayoutProps) {
             <Button
               key={link.href}
               variant="ghost"
-              className={cn(
-                "w-full justify-start h-9 px-3 text-sm font-medium",
-                active
-                  ? "bg-white/15 text-white font-semibold border-l-2 border-white rounded-l-none"
-                  : "text-slate-300 hover:text-white hover:bg-white/8"
-              )}
+              className={cn(navItemBase, "justify-start h-auto", active ? navItemActive : navItemIdle)}
               asChild
-              onClick={() => setIsMobileMenuOpen(false)}
             >
-              <Link href={link.href}>
-                <Icon className="mr-2.5 h-4 w-4 shrink-0" />
+              <Link href={link.href} aria-current={active ? "page" : undefined}>
+                <Icon className={active ? navIconActive : navIconIdle} aria-hidden="true" />
                 {link.label}
               </Link>
             </Button>
@@ -112,12 +104,13 @@ export function TeacherLayout({ children }: TeacherLayoutProps) {
         })}
 
         {/* My Courses Section */}
-        <div className="pt-3">
+        <div className="pt-2">
           <button
             onClick={() => setCoursesExpanded(!coursesExpanded)}
-            className="w-full flex items-center justify-between px-3 py-1.5 text-xs font-semibold uppercase tracking-wider text-white/40 hover:text-white/70 transition-colors"
+            aria-expanded={coursesExpanded}
+            className={cn(navSectionLabel, "w-full flex items-center justify-between rounded-md hover:text-sidebar-foreground/80 transition-colors")}
           >
-            <span>My Courses</span>
+            <span>{t("nav.myCourses")}</span>
             {coursesExpanded ? (
               <ChevronDown className="h-3 w-3" />
             ) : (
@@ -140,24 +133,18 @@ export function TeacherLayout({ children }: TeacherLayoutProps) {
                     <Button
                       key={course.id}
                       variant="ghost"
-                      className={cn(
-                        "w-full justify-start h-auto px-3 py-2 text-sm",
-                        active
-                          ? "bg-white/15 text-white font-semibold border-l-2 border-white rounded-l-none"
-                          : "text-slate-400 hover:text-white hover:bg-white/8"
-                      )}
+                      className={cn(navItemBase, "justify-start h-auto py-1.5", active ? navItemActive : navItemIdle)}
                       asChild
-                      onClick={() => setIsMobileMenuOpen(false)}
-                    >
+                            >
                       <Link href={`/dashboard/teacher/courses/${course.id}`}>
                         <div className="flex items-center gap-2 w-full min-w-0">
-                          <div className="h-5 w-5 rounded bg-primary/20 flex items-center justify-center shrink-0">
-                            <BookOpen className="h-3 w-3 text-primary" />
+                          <div className="h-6 w-6 rounded-md bg-sidebar-primary/15 flex items-center justify-center shrink-0" aria-hidden="true">
+                            <BookOpen className="h-3.5 w-3.5 text-sidebar-primary" />
                           </div>
                           <div className="min-w-0 text-left">
                             <div className="text-xs font-medium truncate">{course.title}</div>
                             {course.code && (
-                              <div className="text-xs text-sidebar-foreground/50 truncate">
+                              <div className="text-[11px] text-sidebar-foreground/55 truncate font-normal">
                                 {course.code}
                               </div>
                             )}
@@ -168,8 +155,8 @@ export function TeacherLayout({ children }: TeacherLayoutProps) {
                   );
                 })
               ) : (
-                <div className="px-3 py-2 text-xs text-white/40">
-                  No courses assigned
+                <div className="px-3 py-2 text-xs text-sidebar-foreground/55">
+                  {t("layout.noCoursesAssigned")}
                 </div>
               )}
             </div>
@@ -178,93 +165,127 @@ export function TeacherLayout({ children }: TeacherLayoutProps) {
       </nav>
 
       {/* User Footer */}
-      <div className="p-3 border-t border-white/10">
-        <div className="flex items-center gap-3 mb-3 px-2 py-2 rounded-lg">
-          <Avatar className="h-8 w-8 border border-white/20 shrink-0">
-            <AvatarImage src={user?.avatarUrl || ""} />
-            <AvatarFallback className="bg-white/20 text-white text-xs">
-              {getInitials(user?.firstName, user?.lastName)}
-            </AvatarFallback>
-          </Avatar>
+      <div className="p-3 border-t border-sidebar-border">
+        <div className="flex items-center gap-3 mb-2 px-2 py-2 rounded-lg">
+          <PersonAvatar person={user} className="h-8 w-8" />
           <div className="flex flex-col overflow-hidden flex-1 min-w-0">
-            <span className="text-sm font-medium text-white truncate">
+            <span className="text-sm font-medium text-sidebar-accent-foreground truncate">
               {user?.firstName} {user?.lastName}
             </span>
-            <Badge variant="outline" className="w-fit text-xs py-0 border-white/30 text-white/60">
-              Teacher
+            <Badge variant="outline" className="w-fit text-[11px] py-0 border-sidebar-border text-sidebar-foreground/70">
+              {t("common.roles.teacher")}
             </Badge>
           </div>
         </div>
         <Button
           variant="ghost"
-          className="w-full justify-start text-white/60 hover:text-red-400 hover:bg-red-500/10 h-9 text-sm"
+          className="w-full justify-start text-sidebar-foreground/70 hover:text-destructive hover:bg-destructive/15 h-9 text-sm"
           onClick={signOut}
         >
           <LogOut className="mr-2.5 h-4 w-4" />
-          Sign Out
+          {t("layout.signOut")}
         </Button>
-        <p className="text-center text-[10px] text-muted-foreground/50 tracking-widest uppercase mt-2">Powered by TIBLOGICS</p>
+        <p className="text-center text-[8px] text-sidebar-foreground/40 tracking-[0.2em] uppercase mt-2">{t("layout.poweredBy")}</p>
       </div>
     </div>
   );
 
+  const pageTitle = usePageTitle([
+    ...navLinks,
+    ...(courses ?? []).map((c: { id: string; title: string }) => ({ href: `/dashboard/teacher/courses/${c.id}`, label: c.title })),
+  ]);
+
   return (
     <div className="min-h-screen bg-background flex">
       {/* Desktop Sidebar */}
-      <aside className="hidden md:flex w-64 flex-col border-r bg-slate-900 h-screen sticky top-0 shrink-0">
+      <aside className="hidden md:flex w-64 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground h-screen sticky top-0 shrink-0">
         <SidebarContent />
       </aside>
 
       {/* Main Content */}
       <div className="flex-1 flex flex-col min-w-0">
-        {/* Top Header */}
-        <header className="h-16 border-b bg-card flex items-center justify-between px-4 sticky top-0 z-10">
-          <div className="flex items-center gap-3">
-            {/* Mobile Menu Trigger */}
-            <Sheet open={isMobileMenuOpen} onOpenChange={setIsMobileMenuOpen}>
-              <SheetTrigger asChild>
-                <Button variant="ghost" size="icon" className="md:hidden shrink-0">
-                  <Menu className="h-5 w-5" />
-                </Button>
-              </SheetTrigger>
-              <SheetContent side="left" className="w-72 p-0 bg-slate-900 border-slate-700">
-                <SidebarContent />
-              </SheetContent>
-            </Sheet>
+        {/* Top bar (phones: a compact app bar with the page's name) */}
+        <header className={`${APP_BAR_CLASS} h-[calc(3.5rem+env(safe-area-inset-top,0px))] md:h-16 md:px-6 md:gap-3`}>
+          <HeaderBack home="/dashboard/teacher" className="md:-ml-1" />
+          <SchoolSwitcher className="hidden md:flex" />
+          <MobileAppBarTitle home="/dashboard/teacher" title={pageTitle} school={school} />
 
-            <span className="font-semibold text-foreground hidden md:block">
-              Teacher Dashboard
-            </span>
-            <span className="font-bold text-primary md:hidden">
-              {school?.name || "SolomonQuest"}
-            </span>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <Button variant="ghost" size="icon" className="rounded-full relative">
-              <Bell className="h-5 w-5 text-muted-foreground" />
-            </Button>
+          <div className="flex items-center gap-0.5 md:gap-2 ml-auto shrink-0">
+            <HeaderDock />
+            <GlobalSearch />
+            <NotificationBell />
             <ProfileMenu />
           </div>
         </header>
 
         {/* Page Content */}
-        <main className="flex-1 p-4 md:p-6 lg:p-8 overflow-y-auto bg-background has-bottom-nav md:pb-6">
+        <main className="sq-page flex-1 px-4 py-5 md:p-6 lg:p-8 overflow-y-auto bg-background has-bottom-nav md:pb-8 sq-dock-pad">
+          <EmailVerifyBanner />
           {children}
         </main>
       </div>
 
-      {/* Mobile Bottom Nav */}
-      <BottomNav links={navLinks} />
+      {/* Phone tab bar + "More" sheet */}
+      <TeacherBottomNav />
 
-      <HelpButton onClick={() => setHelpOpen(true)} />
-      <AgentWidget />
-      <NotesWidget />
+      <HelpButton onClick={() => setHelpOpen(true)} besideSidebar />
+      <FloatingDock />
       <StickyNotesLayer />
       {helpOpen && (
         <HelpCenter role="teacher" onClose={() => setHelpOpen(false)} onStartTour={launchTour} />
       )}
       {showTour && <TourOverlay role="teacher" onClose={closeTour} />}
     </div>
+  );
+}
+
+/**
+ * Teacher phone tab bar (Overview, Assignments, Gradebook, Attendance) and
+ * the "More" sheet with everything else plus the teacher's courses. Also
+ * used by teacher pages that draw their own shell (the overview, analytics).
+ */
+export function TeacherBottomNav() {
+  const { user, signOut } = useAuth();
+  const { data: school } = useGetMySchool({ query: { enabled: !!user?.schoolId } as never });
+  const { data: courses } = useGetMyCourses();
+  const myFeatures = useMyFeatures();
+  const navLinks = withFeatures(getTeacherLinks(), myFeatures);
+  const primary = pickTabs(navLinks, TEACHER_TAB_HREFS);
+  const primaryHrefs = new Set(primary.map((l) => l.href));
+  const overflow = navLinks.filter((l) => !primaryHrefs.has(l.href) && l.href !== "/help");
+  const schoolsSection = useSchoolsMoreSection();
+  const sections: MoreSection[] = [
+    ...(schoolsSection ? [schoolsSection] : []),
+    { items: overflow.map((l) => ({ href: l.href, label: l.label, icon: l.icon, exact: l.exact })) },
+    {
+      label: t("nav.myCourses"),
+      items: (courses ?? []).map((c: { id: string; title: string; code?: string | null }) => ({
+        href: `/dashboard/teacher/courses/${c.id}`,
+        label: c.title,
+        hint: c.code ?? undefined,
+        icon: BookOpen,
+      })),
+    },
+    {
+      items: [
+        { href: "/help", label: t("nav.helpCenter"), icon: HelpCircle },
+        { onSelect: signOut, label: t("layout.signOut"), icon: LogOut, tone: "destructive" as const, testId: "more-sign-out" },
+      ],
+    },
+  ];
+  return (
+    <BottomNav
+      links={primary}
+      more={{
+        header: (
+          <MoreSheetAccount
+            avatar={<PersonAvatar person={user} className="h-10 w-10" textClassName="text-sm" />}
+            name={personName(user) || t("common.roles.teacher")}
+            detail={`${t("common.roles.teacher")} · ${school?.name || "SolomonQuest"}`}
+          />
+        ),
+        sections,
+      }}
+    />
   );
 }

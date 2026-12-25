@@ -1,12 +1,43 @@
 import { Router, type IRouter } from "express";
 import { supabaseAdmin } from "../lib/supabase";
+import { computeCourseGrade } from "../lib/gradingEngine";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
+import { hiddenIndex } from "../lib/deletedPrograms";
+import { activeCourseIdsOf } from "../lib/courseAccess";
+import { memberIdsWithRole, type MembershipRole } from "../lib/memberships";
+import { callerMayUse } from "../lib/roleFeatures";
+import { helperMaySee } from "../lib/helpSessions";
+
+// A school id no school has: "no school" matches nothing (an empty string is not a uuid and errors).
+const NO_SCHOOL = "00000000-0000-0000-0000-000000000000";
+
+/**
+ * People with a role in the school, by membership (lib/memberships.ts
+ * schoolMemberRoles): someone who belongs to several schools counts in each,
+ * whichever one they are working in right now (counting profiles.school_id
+ * missed them, and disagreed with "All my schools").
+ */
+async function membersWithRole(schoolId: string, role: MembershipRole): Promise<{ count: number | null }> {
+  try {
+    return { count: (await memberIdsWithRole(schoolId, role)).length };
+  } catch {
+    return { count: null };
+  }
+}
 
 const router: IRouter = Router();
 
 // Admin stats
 router.get("/dashboard/admin/stats", requireAuth, async (req: AuthenticatedRequest, res): Promise<void> => {
+  // Had no role check: any signed-in student/parent/teacher could read the
+  // school's admin dashboard figures and recent admissions activity.
+  if (req.userRole !== "admin" && req.userRole !== "super_admin") {
+    res.status(403).json({ error: "Forbidden" });
+    return;
+  }
   const schoolId = req.schoolId ?? "";
+  // A helper sees no figures about people before the admin allowed that area (null: the tile shows a dash).
+  const peopleShown = await helperMaySee(req, "people");
 
   const [
     { count: totalStudents },
@@ -15,8 +46,8 @@ router.get("/dashboard/admin/stats", requireAuth, async (req: AuthenticatedReque
     { count: pendingApplications },
     { count: activePrograms },
   ] = await Promise.all([
-    supabaseAdmin.from("profiles").select("*", { count: "exact", head: true }).eq("school_id", schoolId).eq("role", "student"),
-    supabaseAdmin.from("profiles").select("*", { count: "exact", head: true }).eq("school_id", schoolId).eq("role", "teacher"),
+    membersWithRole(schoolId, "student"),
+    membersWithRole(schoolId, "teacher"),
     supabaseAdmin.from("courses").select("*", { count: "exact", head: true }).eq("school_id", schoolId),
     supabaseAdmin.from("student_applications").select("*", { count: "exact", head: true }).eq("school_id", schoolId).eq("status", "submitted"),
     supabaseAdmin.from("programs").select("*", { count: "exact", head: true }).eq("school_id", schoolId).eq("is_active", true),
@@ -44,7 +75,7 @@ router.get("/dashboard/admin/stats", requireAuth, async (req: AuthenticatedReque
       description: `Announcement: ${a.title}`,
       createdAt: a.created_at as string,
     })),
-    ...(recentApplications ?? []).map((a: Record<string, unknown>) => ({
+    ...(peopleShown ? recentApplications ?? [] : []).map((a: Record<string, unknown>) => ({
       id: a.id as string,
       type: "application",
       description: `New application (${a.status})`,
@@ -52,12 +83,26 @@ router.get("/dashboard/admin/stats", requireAuth, async (req: AuthenticatedReque
     })),
   ].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()).slice(0, 5);
 
+  // Programs in "Deleted programs" and their courses don't count.
+  let hiddenCourses = 0;
+  let hiddenPrograms = 0;
+  const hidden = await hiddenIndex();
+  if (hidden.programIds.size > 0) {
+    const ids = Array.from(hidden.programIds);
+    const [{ count: hc }, { count: hp }] = await Promise.all([
+      supabaseAdmin.from("courses").select("id", { count: "exact", head: true }).eq("school_id", schoolId).in("program_id", ids),
+      supabaseAdmin.from("programs").select("id", { count: "exact", head: true }).eq("school_id", schoolId).eq("is_active", true).in("id", ids),
+    ]);
+    hiddenCourses = hc ?? 0;
+    hiddenPrograms = hp ?? 0;
+  }
+
   res.json({
-    totalStudents: totalStudents ?? 0,
-    totalTeachers: totalTeachers ?? 0,
-    totalCourses: totalCourses ?? 0,
-    pendingApplications: pendingApplications ?? 0,
-    activePrograms: activePrograms ?? 0,
+    totalStudents: peopleShown ? totalStudents ?? 0 : null,
+    totalTeachers: peopleShown ? totalTeachers ?? 0 : null,
+    totalCourses: Math.max(0, (totalCourses ?? 0) - hiddenCourses),
+    pendingApplications: peopleShown ? pendingApplications ?? 0 : null,
+    activePrograms: Math.max(0, (activePrograms ?? 0) - hiddenPrograms),
     recentActivity,
   });
 });
@@ -66,16 +111,24 @@ router.get("/dashboard/admin/stats", requireAuth, async (req: AuthenticatedReque
 router.get("/dashboard/teacher/stats", requireAuth, async (req: AuthenticatedRequest, res): Promise<void> => {
   const userId = req.userId ?? "";
 
+  // The school they are working in (a teacher of two schools: one at a time).
   const { data: myCourses } = await supabaseAdmin
     .from("courses")
     .select("id")
-    .eq("teacher_id", userId);
+    .eq("teacher_id", userId)
+    .eq("school_id", req.schoolId ?? NO_SCHOOL);
 
   const courseIds = (myCourses ?? []).map((c: Record<string, unknown>) => c.id as string);
   const totalCourses = courseIds.length;
 
   let totalStudents = 0;
   let pendingGrading = 0;
+  let dueThisWeek = 0;
+  // Role Permissions: with Assignments switched off for the caller's role
+  // the tiles say nothing about assignments (the pages are refused; these
+  // figures were a way round).
+  const assignmentsOn = await callerMayUse(req, "assignments");
+  const recordsShown = await helperMaySee(req, "records");
 
   if (courseIds.length > 0) {
     const { count: studentCount } = await supabaseAdmin
@@ -85,7 +138,9 @@ router.get("/dashboard/teacher/stats", requireAuth, async (req: AuthenticatedReq
       .eq("status", "active");
 
     totalStudents = studentCount ?? 0;
+  }
 
+  if (courseIds.length > 0 && assignmentsOn) {
     const { data: assignmentData } = await supabaseAdmin
       .from("assignments")
       .select("id")
@@ -102,33 +157,45 @@ router.get("/dashboard/teacher/stats", requireAuth, async (req: AuthenticatedReq
 
       pendingGrading = pendingCount ?? 0;
     }
+
+    const now = new Date();
+    const weekAhead = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
+    const { count: dueCount } = await supabaseAdmin
+      .from("assignments")
+      .select("id", { count: "exact", head: true })
+      .in("course_id", courseIds)
+      .gte("due_date", now.toISOString())
+      .lte("due_date", weekAhead.toISOString());
+
+    dueThisWeek = dueCount ?? 0;
   }
 
   // Recent activity
-  const recentActivity = courseIds.length > 0 ? await (async () => {
+  const recentActivity = courseIds.length > 0 && assignmentsOn && recordsShown ? await (async () => {
     const { data: subs } = await supabaseAdmin
       .from("submissions")
-      .select("id, status, created_at")
+      .select("id, status, submitted_at")
       .in("assignment_id",
         courseIds.length > 0
           ? ((await supabaseAdmin.from("assignments").select("id").in("course_id", courseIds)).data ?? []).map((a: Record<string, unknown>) => a.id as string)
           : ["__none__"]
       )
-      .order("created_at", { ascending: false })
+      .order("submitted_at", { ascending: false })
       .limit(5);
 
     return (subs ?? []).map((s: Record<string, unknown>) => ({
       id: s.id as string,
       type: "submission",
       description: `New submission (${s.status})`,
-      createdAt: s.created_at as string,
+      createdAt: s.submitted_at as string,
     }));
   })() : [];
 
   res.json({
     totalCourses,
     totalStudents,
-    pendingGrading,
+    pendingGrading: recordsShown ? pendingGrading : null,
+    dueThisWeek,
     recentActivity,
   });
 });
@@ -137,19 +204,24 @@ router.get("/dashboard/teacher/stats", requireAuth, async (req: AuthenticatedReq
 router.get("/dashboard/student/stats", requireAuth, async (req: AuthenticatedRequest, res): Promise<void> => {
   const userId = req.userId ?? "";
 
-  const { data: enrollments } = await supabaseAdmin
-    .from("course_enrollments")
-    .select("course_id")
-    .eq("student_id", userId)
-    .eq("status", "active");
-
-  const courseIds = (enrollments ?? []).map((e: Record<string, unknown>) => e.course_id as string);
+  // The school they are working in (a student of two schools: one at a time).
+  let courseIds: string[];
+  try {
+    courseIds = [...(await activeCourseIdsOf([userId], req.schoolId ?? null))];
+  } catch {
+    res.status(503).json({ error: "Service temporarily unavailable. Please try again." });
+    return;
+  }
   const enrolledCourses = courseIds.length;
 
   let pendingAssignments = 0;
   let averageGrade: number | null = null;
+  // Role Permissions: no mark with Grades off, no assignment figures with
+  // Assignments off (for the caller's role in this school).
+  // Nor on a helper's screen before the student allowed "Grades and records".
+  const [assignmentsOn, gradesOn] = await Promise.all([callerMayUse(req, "assignments"), Promise.all([callerMayUse(req, "grades"), helperMaySee(req, "records")]).then((x) => x.every(Boolean))]);
 
-  if (courseIds.length > 0) {
+  if (courseIds.length > 0 && assignmentsOn) {
     const { data: assignments } = await supabaseAdmin
       .from("assignments")
       .select("id")
@@ -168,29 +240,38 @@ router.get("/dashboard/student/stats", requireAuth, async (req: AuthenticatedReq
       const submittedIds = new Set((submitted ?? []).map((s: Record<string, unknown>) => s.assignment_id as string));
       pendingAssignments = assignmentIds.filter((id) => !submittedIds.has(id)).length;
 
-      const grades = (submitted ?? [])
-        .map((s: Record<string, unknown>) => s.grade as number | null)
-        .filter((g): g is number => g !== null);
+    }
+  }
 
-      if (grades.length > 0) {
-        averageGrade = grades.reduce((sum, g) => sum + g, 0) / grades.length;
-      }
+  if (courseIds.length > 0 && gradesOn) {
+    // The mean of the courses' grades from the shared engine — the same
+    // overall figure as the transcript. This used to average raw scores
+    // (9/10 and 20/30 showed as "14.5%").
+    // Held quiz scores don't count until the teacher releases them.
+    const perCourse = await Promise.all(courseIds.map((cid) => computeCourseGrade(cid, userId, { heldQuizScores: "exclude" })));
+    const pcts = perCourse.map((g) => g.overallPercent).filter((p): p is number => p !== null);
+    if (pcts.length > 0) {
+      averageGrade = Math.round((pcts.reduce((sum, p) => sum + p, 0) / pcts.length) * 10) / 10;
     }
   }
 
   // Recent activity
-  const { data: mySubmissions } = await supabaseAdmin
-    .from("submissions")
-    .select("id, status, created_at")
-    .eq("student_id", userId)
-    .order("created_at", { ascending: false })
-    .limit(5);
+  const { data: mySubmissions } = courseIds.length && assignmentsOn
+    ? await supabaseAdmin
+        .from("submissions")
+        .select("id, status, submitted_at, assignments:assignment_id!inner(course_id)")
+        .eq("student_id", userId)
+        .in("assignments.course_id", courseIds)
+        .order("submitted_at", { ascending: false })
+        .limit(5)
+    : { data: [] as Record<string, unknown>[] };
 
   const recentActivity = (mySubmissions ?? []).map((s: Record<string, unknown>) => ({
     id: s.id as string,
     type: "submission",
-    description: `Assignment ${s.status}`,
-    createdAt: s.created_at as string,
+    // "graded" tells them a mark exists: with Grades off it reads as handed in.
+    description: `Assignment ${!gradesOn && s.status === "graded" ? "submitted" : s.status}`,
+    createdAt: s.submitted_at as string,
   }));
 
   res.json({

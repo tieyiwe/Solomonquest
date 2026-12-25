@@ -1,0 +1,56 @@
+name: Supabase backup
+
+# Daily encrypted database backup, stored on this repo's "backups" branch.
+# THIS REPO MUST BE PRIVATE. Logs never print database contents.
+on:
+  schedule:
+    - cron: "41 2 * * *" # every day at 02:41 UTC
+  workflow_dispatch: {} # "Run workflow" button for a manual backup
+
+permissions:
+  contents: write
+
+concurrency:
+  group: supabase-backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out workflow files
+        uses: actions/checkout@v4
+
+      - name: Install PostgreSQL 17 client
+        # pg_dump must be at least the server's major version (Supabase runs
+        # 15 or 17); 17 dumps both.
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-common
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y >/dev/null
+          sudo apt-get install -y -qq postgresql-client-17
+          echo "/usr/lib/postgresql/17/bin" >> "$GITHUB_PATH"
+
+      # The three steps live in scripts/backup.sh. Each stops the run rather
+      # than leave the "backups" branch with fewer backups than it had: a
+      # failed fetch, a dump that doesn't decrypt again, or a set that lost
+      # files is never saved.
+      - name: Fetch existing backups
+        env:
+          BACKUP_DIR: backups
+        run: bash scripts/backup.sh fetch
+
+      - name: Dump, encrypt, verify, rotate
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+          BACKUP_DIR: backups
+          KEEP: "30"
+        run: bash scripts/backup.sh dump
+
+      - name: Save to the backups branch
+        env:
+          BACKUP_DIR: backups
+          KEEP: "30"
+        run: bash scripts/backup.sh save

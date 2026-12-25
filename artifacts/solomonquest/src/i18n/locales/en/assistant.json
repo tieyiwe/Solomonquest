@@ -1,0 +1,28 @@
+{
+  "chatWith": "Chat with {{name}}",
+  "aiAssistant": "AI Assistant",
+  "close": "Close assistant",
+  "intro": "Hi, I'm {{name}}. Ask me anything about your school, or ask me to draft a reminder, announcement, or forum note — or just say \"open analytics\" to jump straight to a page.",
+  "confirmAction": "Confirm this action",
+  "placeholder": "Message {{name}}...",
+  "requestFailed": "Agent request failed",
+  "somethingWrong": "Something went wrong talking to the agent",
+  "actionFailed": "Failed to perform action",
+  "action": {
+    "recipients": "recipients",
+    "reminder": "Schedule a reminder for {{target}}: \"{{message}}\"",
+    "announcement": "Post announcement: \"{{title}}\"",
+    "viaEmail": "email",
+    "viaChat": "in-app chat",
+    "broadcast": "Send via {{via}} to all {{target}} — \"{{subject}}\": {{message}}",
+    "forumNote": "Post to the forum: \"{{title}}\" — {{content}}",
+    "generic": "Perform action: {{name}}"
+  },
+  "targets": {
+    "teacher": "teachers",
+    "student": "students",
+    "parent": "parents",
+    "staff": "staffs",
+    "admin": "admins"
+  }
+}

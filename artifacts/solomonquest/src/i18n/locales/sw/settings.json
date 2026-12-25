@@ -1,0 +1,66 @@
+{
+  "loadFailed": "Imeshindwa kupakia mapendeleo ya arifa.",
+  "saved": "Mapendeleo yamehifadhiwa",
+  "saveFailed": "Imeshindwa kuhifadhi mapendeleo.",
+  "title": "Mapendeleo ya arifa",
+  "subtitle": "Dhibiti jinsi na wakati unapopokea arifa.",
+  "saving": "Inahifadhi...",
+  "delivery": "Upokeaji",
+  "deliveryDesc": "Chagua jinsi unavyotaka kupokea arifa.",
+  "notifyAbout": "Nijulishe kuhusu",
+  "notifyAboutDesc": "Chagua aina za shughuli zitakazoleta arifa.",
+  "items": {
+    "inApp": {
+      "label": "Arifa ndani ya programu",
+      "description": "Pokea arifa ndani ya programu."
+    },
+    "email": {
+      "label": "Arifa kwa barua pepe",
+      "description": "Pokea arifa kupitia barua pepe."
+    },
+    "chatMessages": {
+      "label": "Ujumbe wa gumzo",
+      "description": "Arifa za ujumbe mpya wa moja kwa moja na wa vikundi."
+    },
+    "forumActivity": {
+      "label": "Shughuli za jukwaa",
+      "description": "Maoni na hisia kwenye machapisho ya jukwaa."
+    },
+    "assignmentUpdates": {
+      "label": "Kazi",
+      "description": "Arifa kuhusu mabadiliko ya kazi na tarehe za mwisho."
+    },
+    "announcements": {
+      "label": "Matangazo",
+      "description": "Matangazo ya shule nzima na ya kozi."
+    },
+    "gradeNotifications": {
+      "label": "Alama",
+      "description": "Arifa alama au maoni yanapochapishwa, au matokeo ya majaribio yanapotolewa (wazazi: kwa watoto wenu)."
+    },
+    "newResources": {
+      "label": "Nyenzo",
+      "description": "Arifa nyenzo mpya za kujifunzia zinapoongezwa."
+    },
+    "applicationStatusUpdates": {
+      "label": "Maombi",
+      "description": "Taarifa kuhusu hali ya maombi yako."
+    },
+    "progressDigest": {
+      "label": "Muhtasari wa maendeleo",
+      "description": "Muhtasari wa mara kwa mara wa shule kuhusu maendeleo ya watoto wako: alama, mahudhurio na kazi zinazodaiwa."
+    },
+    "tuition": {
+      "label": "Ada na salio",
+      "description": "Vikumbusho vya salio kutoka shuleni (wazazi: kwa watoto wenu). Risiti za malipo hutumwa kila mara."
+    },
+    "attendance": {
+      "label": "Tahadhari za mahudhurio",
+      "description": "Mwanafunzi wa kozi yako anaposhuka chini ya lengo la mahudhurio au kukosa vipindi mfululizo."
+    },
+    "accountUpdates": {
+      "label": "Taarifa za shule na akaunti",
+      "description": "Mialiko iliyokubaliwa, programu ulizoongezwa, vikumbusho kutoka shule yako. Mabadiliko ya jukumu au ruhusa yako hutumwa kila mara."
+    }
+  }
+}

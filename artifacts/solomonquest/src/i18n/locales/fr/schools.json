@@ -1,0 +1,57 @@
+{
+  "nav": {
+    "group": "Vos écoles"
+  },
+  "switcher": {
+    "switched": "Vous êtes maintenant dans {{school}}.",
+    "failed": "Impossible de changer d'école. Veuillez réessayer.",
+    "owner": "Propriétaire",
+    "suspended": "Suspendue",
+    "current": "Actuelle",
+    "open": "Changer d'école (actuelle : {{school}})",
+    "yourSchools": "Vos écoles",
+    "overviewHint": "Chiffres de vos {{count}} écoles",
+    "addSchool": "Ajouter une autre école",
+    "otherAccounts": "Autres comptes sur cet appareil",
+    "workingIn": "Vous travaillez dans {{school}}",
+    "switchingTo": "Passage à {{school}}…",
+    "switching": "Changement d'école…",
+    "followed": "Vous travaillez maintenant dans {{school}} : l'école a été changée dans un autre onglet ou sur un autre appareil.",
+    "followedNoName": "L'école a été changée dans un autre onglet ou sur un autre appareil. Cette page affiche maintenant l'école dans laquelle vous travaillez.",
+    "belongsTo": "Cette page appartient à {{school}}. Vous travaillez dans {{current}}.",
+    "switchHere": "Passer à {{school}}",
+    "memberSuspended": "Votre accès à cette école a été suspendu. Contactez l'école pour régler la situation.",
+    "movedFromClosed": "{{closed}} n'est pas disponible pour le moment : vous travaillez donc dans {{school}}.",
+    "movedFromClosedNoName": "L'école dans laquelle vous travailliez n'est pas disponible pour le moment : vous travaillez donc dans {{school}}."
+  },
+  "overview": {
+    "title": "Toutes mes écoles",
+    "acrossSchools": "Sur l'ensemble de vos {{count}} écoles",
+    "currencyNote": "Les montants dans des devises différentes sont affichés séparément et jamais additionnés.",
+    "transferOwnership": "Transférer la propriété",
+    "goToDashboard": "Aller au tableau de bord",
+    "open": "Ouvrir {{school}}",
+    "description": "Chiffres clés des {{count}} écoles que vous dirigez, mis à jour à {{time}}. Les pages Statistiques, Activité et Comptabilité de chaque école restent séparées.",
+    "descriptionShort": "Chiffres clés de chaque école que vous dirigez.",
+    "notEligibleTitle": "Cette page est destinée à ceux qui dirigent plusieurs écoles",
+    "notEligibleBody": "Dès que vous administrez au moins deux écoles, leurs chiffres apparaissent ici côte à côte. Vous pouvez demander une autre école à tout moment.",
+    "loadFailed": "Impossible de charger la vue d'ensemble.",
+    "retry": "Réessayer",
+    "activityUnavailable": "Les chiffres d'utilisateurs actifs apparaîtront une fois le suivi d'activité configuré sur la plateforme.",
+    "perSchool": "École par école"
+  },
+  "figures": {
+    "students": "Élèves",
+    "teachers": "Enseignants",
+    "activeCourses": "Cours actifs",
+    "active7d": "Actifs sur 7 jours",
+    "activeSub": "Aujourd'hui {{today}} · 30 jours {{month}}",
+    "onlineNow": "En ligne",
+    "pendingApplications": "Candidatures à examiner",
+    "atRisk": "Élèves en difficulté",
+    "newEnrolments": "Nouvelles inscriptions ce mois-ci",
+    "collectedThisMonth": "Frais de scolarité encaissés ce mois-ci",
+    "outstanding": "Solde restant dû",
+    "newEnrolmentsShort": "Nouvelles ce mois"
+  }
+}

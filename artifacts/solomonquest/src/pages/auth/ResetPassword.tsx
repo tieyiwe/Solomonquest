@@ -1,38 +1,62 @@
 import { useState, useEffect } from "react";
-import { Link, useLocation } from "wouter";
+import { Link, useLocation, useSearch } from "wouter";
+import { useQueryClient } from "@tanstack/react-query";
+import { getGetMeQueryKey } from "@workspace/api-client-react";
+import { safeRedirectPath } from "@/lib/roleHome";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
-import { supabase } from "@/lib/supabase";
-import { Button } from "@/components/ui/button";
+import { openedFromRecoveryLink, supabase } from "@/lib/supabase";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
-import { Loader2 } from "lucide-react";
+import { Loader2, Link2Off as LinkIcon } from "lucide-react";
+import { AuthShell, AuthHeading, authInput, authLabel, authSubmit } from "@/components/public/AuthShell";
+import { inlineLink } from "@/components/public/Primitives";
+import { rich } from "@/components/public/RichText";
+import { t } from "@/i18n";
+import { authErrorMessage } from "./authErrors";
+import { isStrongPassword } from "@/lib/passwordRules";
+import { PasswordChecklist } from "@/components/forms/PasswordChecklist";
 
-const resetPasswordSchema = z
-  .object({
-    password: z.string().min(8, "Password must be at least 8 characters"),
-    confirmPassword: z.string().min(8, "Password must be at least 8 characters"),
-  })
-  .refine((data) => data.password === data.confirmPassword, {
-    message: "Passwords do not match",
-    path: ["confirmPassword"],
-  });
+// Built at render so validation messages are in the current language.
+const makeResetPasswordSchema = () =>
+  z
+    .object({
+      password: z.string().refine(isStrongPassword, t("auth.validation.passwordWeak")),
+      confirmPassword: z.string().min(1, t("auth.validation.passwordsMatch")),
+    })
+    .refine((data) => data.password === data.confirmPassword, {
+      message: t("auth.validation.passwordsMatch"),
+      path: ["confirmPassword"],
+    });
 
-type ResetPasswordFormValues = z.infer<typeof resetPasswordSchema>;
+type ResetPasswordFormValues = z.infer<ReturnType<typeof makeResetPasswordSchema>>;
 
 export default function ResetPassword() {
   const [isLoading, setIsLoading] = useState(false);
   const [isValidSession, setIsValidSession] = useState<boolean | null>(null);
   const [_, setLocation] = useLocation();
+  const queryClient = useQueryClient();
+  // Where to go once the password is set (e.g. an admitted student's set-up
+  // link carries ?next=/dashboard/student). Same site only.
+  const next = safeRedirectPath(new URLSearchParams(useSearch()).get("next"));
 
   useEffect(() => {
     async function checkSession() {
       const { data } = await supabase.auth.getSession();
       const session = data.session;
+      // The set-up / reset link signed them in (its fragment is gone by now).
+      if (session && openedFromRecoveryLink) {
+        setIsValidSession(true);
+        return;
+      }
       // Supabase sets the session type to "recovery" when the user arrives via a reset link
-      if (session && (session as unknown as { user?: { aud?: string } & { recovery?: boolean } } & { type?: string }).type === "recovery") {
+      if (
+        session &&
+        (session as unknown as { user?: { aud?: string } & { recovery?: boolean } } & { type?: string }).type ===
+          "recovery"
+      ) {
         setIsValidSession(true);
       } else if (session) {
         // There is a session but not a recovery one — still allow if it's a fresh recovery token
@@ -75,7 +99,7 @@ export default function ResetPassword() {
   }, []);
 
   const form = useForm<ResetPasswordFormValues>({
-    resolver: zodResolver(resetPasswordSchema),
+    resolver: zodResolver(makeResetPasswordSchema()),
     defaultValues: { password: "", confirmPassword: "" },
   });
 
@@ -84,129 +108,120 @@ export default function ResetPassword() {
     try {
       const { error } = await supabase.auth.updateUser({ password: data.password });
       if (error) throw error;
-      toast.success("Password updated!");
+      toast.success(t("auth.reset.updatedToast"));
+      if (next) {
+        // Still signed in from the link: straight on, with a fresh profile
+        // (an admitted student's role changed since it was last loaded).
+        await queryClient.invalidateQueries({ queryKey: getGetMeQueryKey() });
+        setLocation(next);
+        return;
+      }
       setTimeout(() => setLocation("/auth/login"), 2000);
     } catch (error: unknown) {
-      const msg =
-        error instanceof Error && error.message
-          ? error.message
-          : "Failed to update password. Please try again.";
-      toast.error(msg);
+      toast.error(authErrorMessage(error, t("auth.reset.failed")));
     } finally {
       setIsLoading(false);
     }
   }
 
   return (
-    <div className="min-h-screen flex flex-col md:grid md:grid-cols-2">
-      {/* Left: form panel */}
-      <div className="flex items-center justify-center p-8 bg-background flex-1">
-        <div className="w-full max-w-md space-y-8">
-          <div className="space-y-2 text-center md:text-left">
-            <Link href="/">
-              <a className="inline-block text-xl font-bold text-primary mb-6">SolomonQuest</a>
-            </Link>
-            <h1 className="text-3xl font-bold tracking-tight text-foreground">Set new password</h1>
-            <p className="text-muted-foreground">
-              Choose a strong password for your account.
-            </p>
-          </div>
+    <AuthShell>
+      <AuthHeading eyebrow={t("auth.accountHelp")} title={t("auth.reset.title")}>
+        {t("auth.reset.lead")}
+      </AuthHeading>
 
-          {/* Loading state while we determine session validity */}
-          {isValidSession === null && (
-            <div className="flex items-center justify-center py-8">
-              <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-            </div>
-          )}
-
-          {/* Invalid / expired link */}
-          {isValidSession === false && (
-            <div className="rounded-lg border border-destructive/40 bg-destructive/10 p-5 space-y-3">
-              <p className="font-semibold text-destructive">Link expired or invalid</p>
-              <p className="text-sm text-muted-foreground">
-                This password reset link has expired or is invalid. Please request a new one.
-              </p>
-              <Link href="/auth/login">
-                <a className="text-sm font-semibold text-primary hover:underline">
-                  Back to sign in
-                </a>
-              </Link>
-            </div>
-          )}
-
-          {/* Valid recovery session — show the form */}
-          {isValidSession === true && (
-            <Form {...form}>
-              <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
-                <FormField
-                  control={form.control}
-                  name="password"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>New password</FormLabel>
-                      <FormControl>
-                        <Input
-                          placeholder="••••••••"
-                          type="password"
-                          autoComplete="new-password"
-                          className="min-h-[44px]"
-                          {...field}
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                <FormField
-                  control={form.control}
-                  name="confirmPassword"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Confirm password</FormLabel>
-                      <FormControl>
-                        <Input
-                          placeholder="••••••••"
-                          type="password"
-                          autoComplete="new-password"
-                          className="min-h-[44px]"
-                          {...field}
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                <Button type="submit" className="w-full min-h-[48px] text-base" disabled={isLoading}>
-                  {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                  Update password
-                </Button>
-              </form>
-            </Form>
-          )}
-
-          <div className="text-center md:text-left text-sm text-muted-foreground">
-            Remember your password?{" "}
-            <Link href="/auth/login">
-              <a className="font-semibold text-primary hover:underline">Sign in</a>
-            </Link>
-          </div>
+      {/* Loading state while we determine session validity */}
+      {isValidSession === null && (
+        <div className="flex items-center justify-center py-8" role="status" aria-label={t("auth.reset.checking")}>
+          <Loader2 className="h-6 w-6 animate-spin text-ink-soft" />
         </div>
-      </div>
+      )}
 
-      {/* Right: decorative panel */}
-      <div className="hidden md:block bg-primary relative overflow-hidden">
-        <div className="absolute inset-0 bg-[url('https://images.unsplash.com/photo-1497633762265-9d179a990aa6?q=80&w=2073&auto=format&fit=crop')] bg-cover bg-center opacity-20 mix-blend-overlay"></div>
-        <div className="absolute inset-0 flex flex-col justify-end p-12 text-primary-foreground z-10 bg-gradient-to-t from-primary/90 to-transparent">
-          <blockquote className="space-y-2 max-w-lg">
-            <p className="text-2xl font-medium leading-snug">
-              "The platform has completely transformed how our faculty manages coursework and communicates with students."
-            </p>
-            <footer className="text-sm font-semibold opacity-80">
-              Sarah Jenkins, Dean of Academics
-            </footer>
-          </blockquote>
+      {/* Invalid / expired link */}
+      {isValidSession === false && (
+        <div className="rounded-2xl border border-hairline bg-paper-card p-6">
+          <span className="flex h-10 w-10 items-center justify-center rounded-full bg-destructive/10 text-destructive">
+            <LinkIcon className="h-5 w-5" aria-hidden="true" />
+          </span>
+          <p className="mt-4 font-serif text-2xl font-semibold text-ink">{t("auth.reset.expiredTitle")}</p>
+          <p className="mt-2 text-sm leading-relaxed text-ink-soft">
+            {t("auth.reset.expiredBody")}
+          </p>
+          <Link
+            href={`/auth/login?reset=1${next ? `&redirect=${encodeURIComponent(next)}` : ""}`}
+            className={`${authSubmit} mt-6`}
+          >
+            {t("auth.reset.getNewLink")}
+          </Link>
+          <Link href={next ? `/auth/login?redirect=${encodeURIComponent(next)}` : "/auth/login"} className={`${inlineLink} mt-4 inline-block text-sm`}>
+            {t("auth.backToSignIn")}
+          </Link>
         </div>
-      </div>
-    </div>
+      )}
+
+      {/* Valid recovery session — show the form */}
+      {isValidSession === true && (
+        <Form {...form}>
+          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-5" noValidate>
+            <FormField
+              control={form.control}
+              name="password"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel className={authLabel}>{t("auth.reset.newPassword")}</FormLabel>
+                  <FormControl>
+                    <Input
+                      placeholder={t("auth.fields.atLeastChars", { count: 8 })}
+                      type="password"
+                      autoComplete="new-password"
+                      aria-describedby="reset-password-rules"
+                      className={authInput}
+                      {...field}
+                    />
+                  </FormControl>
+                  <PasswordChecklist id="reset-password-rules" password={field.value} />
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name="confirmPassword"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel className={authLabel}>{t("auth.reset.confirmPassword")}</FormLabel>
+                  <FormControl>
+                    <Input
+                      placeholder={t("auth.reset.typeAgain")}
+                      type="password"
+                      autoComplete="new-password"
+                      className={authInput}
+                      {...field}
+                    />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <div className="pt-2">
+              <button type="submit" className={authSubmit} disabled={isLoading}>
+                {isLoading && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
+                {t("auth.reset.submit")}
+              </button>
+            </div>
+          </form>
+        </Form>
+      )}
+
+      <p className="mt-8 border-t border-hairline pt-6 text-sm text-ink-soft">
+        {rich(t("auth.reset.remember"), {
+          link: (s) => (
+            <Link href="/auth/login" className={inlineLink}>
+              {s}
+            </Link>
+          ),
+        })}
+      </p>
+    </AuthShell>
   );
 }

@@ -1,0 +1,1005 @@
+{
+  "common": {
+    "and": "e",
+    "role": {
+      "teacher": "Professor",
+      "student": "Aluno",
+      "parent": "Responsável",
+      "admin": "Administrador",
+      "platform_supervisor": "Supervisor da plataforma",
+      "staff": "Funcionário"
+    }
+  },
+  "email": {
+    "footer": {
+      "rights": "Todos os direitos reservados.",
+      "reason": "Você está recebendo este e-mail por causa de atividades na sua conta SolomonQuest."
+    },
+    "hi": "Olá, {{name}},",
+    "hi_anon": "Olá,",
+    "label": {
+      "course": "Curso",
+      "school": "Escola",
+      "resource": "Recurso",
+      "type": "Tipo"
+    },
+    "smtp_test": {
+      "subject": "SolomonQuest: e-mail de teste SMTP",
+      "heading": "E-mail de teste",
+      "body": "Este é um e-mail de teste enviado pela página Super Admin → Configurações da plataforma do SolomonQuest para confirmar que sua configuração SMTP está funcionando."
+    },
+    "teacher_invite": {
+      "subject": "Você foi convidado(a) para entrar em {{school}} no SolomonQuest",
+      "intro": "{{inviter}} convidou você para entrar em {{school}} como {{role}} no SolomonQuest.",
+      "about": "O SolomonQuest é um sistema moderno de gestão de aprendizagem que facilita gerenciar cursos, envolver os alunos e acompanhar o progresso.",
+      "cta_intro": "Clique no botão abaixo para aceitar o convite e criar sua conta:",
+      "ignore": "Se você não esperava este convite, pode ignorar este e-mail — nenhuma conta será criada sem sua ação."
+    },
+    "invite": {
+      "subject": "Você foi convidado(a) para entrar em {{school}} no SolomonQuest",
+      "heading": "Você foi convidado(a) para entrar em {{school}}!",
+      "intro": "{{inviter}} convidou você para entrar em {{school}} no SolomonQuest como {{role}}.",
+      "about": "O SolomonQuest é um sistema moderno de gestão de aprendizagem para gerenciar cursos, tarefas e o engajamento dos alunos.",
+      "steps_title": "Comece em 3 passos:",
+      "step1": {
+        "title": "Clique no botão abaixo",
+        "desc": "Você será levado(a) ao SolomonQuest para configurar sua conta."
+      },
+      "step2": {
+        "title": "Crie sua senha",
+        "desc": "Escolha uma senha segura para sua nova conta."
+      },
+      "step3": {
+        "title": "Acesse seu painel",
+        "desc": "Você chegará direto ao seu painel de {{role}}, pronto para usar."
+      },
+      "accept": "Aceitar convite",
+      "expires_one": "Este convite expira em {{count}} dia.",
+      "expires_other": "Este convite expira em {{count}} dias.",
+      "expires_after": "Depois disso, será preciso pedir um novo convite ao seu administrador.",
+      "ignore": "Se você não esperava este convite, pode ignorar este e-mail com segurança. Nenhuma conta será criada sem sua ação."
+    },
+    "course_assignment": {
+      "subject": "Você foi designado(a) para lecionar {{course}}",
+      "heading": "Nova designação de curso",
+      "body": "Você foi designado(a) para lecionar {{course}} em {{school}} no SolomonQuest.",
+      "body2": "Agora você pode acessar o painel do curso para enviar recursos, gerenciar tarefas e interagir com seus alunos.",
+      "outro": "Entre na sua conta SolomonQuest para começar."
+    },
+    "application": {
+      "subject": "Sua inscrição em {{school}} foi atualizada",
+      "heading": "Atualização da inscrição: {{school}}",
+      "body": "Sua inscrição em {{school}} no SolomonQuest foi analisada e atualizada.",
+      "status_label": "Situação:",
+      "reason": "Motivo informado:",
+      "welcome": "Boas-vindas! Agora você pode entrar no SolomonQuest e acessar seus cursos.",
+      "questions": "Se tiver dúvidas, entre em contato com o administrador da sua escola.",
+      "status": {
+        "submitted": "Enviada",
+        "received": "Recebida",
+        "under_review": "Em análise",
+        "finalizing": "Em finalização",
+        "approved": "Aprovada",
+        "rejected": "Recusada"
+      },
+      "status_link_intro": "Você pode acompanhar sua inscrição a qualquer momento na página dela:",
+      "view_status": "Ver minha inscrição"
+    },
+    "password_reset": {
+      "subject": "Redefina sua senha do SolomonQuest",
+      "heading": "Pedido de redefinição de senha",
+      "body": "Recebemos um pedido para redefinir a senha da sua conta SolomonQuest.",
+      "cta_intro": "Clique no botão abaixo para escolher uma nova senha:",
+      "button": "Redefinir senha",
+      "note_label": "Observação:",
+      "note": "Este link expira em {{duration}}. Se você não pediu a redefinição de senha, ignore este e-mail &mdash; sua senha não será alterada.",
+      "one_hour": "1 hora"
+    },
+    "resource": {
+      "subject": "Novo recurso adicionado a {{course}}",
+      "heading": "Novo recurso disponível no curso",
+      "body": "Um novo recurso foi adicionado ao seu curso {{course}}:",
+      "outro": "Entre no SolomonQuest para ver este recurso.",
+      "type": {
+        "document": "Documento",
+        "video": "Vídeo",
+        "link": "Link",
+        "file": "Arquivo",
+        "pdf": "PDF",
+        "image": "Imagem",
+        "audio": "Áudio",
+        "presentation": "Apresentação",
+        "worksheet": "Folha de exercícios"
+      }
+    },
+    "forum": {
+      "subject_comment": "Alguém comentou no seu tópico: {{topic}}",
+      "subject_reaction": "Alguém reagiu ao seu tópico: {{topic}}",
+      "heading": "Atividade no seu tópico do fórum",
+      "body_comment": "Alguém deixou um comentário no seu tópico do fórum: {{topic}}.",
+      "body_reaction": "Alguém reagiu ao seu tópico do fórum: {{topic}}.",
+      "outro": "Entre no SolomonQuest para ver a atividade mais recente no seu tópico e continuar a conversa.",
+      "why": "Você está recebendo esta notificação porque publicou este tópico. Você pode gerenciar suas preferências de notificação nas configurações da sua conta."
+    },
+    "welcome": {
+      "subject": "Boas-vindas ao SolomonQuest! 🎉",
+      "subject_school": "Boas-vindas ao SolomonQuest — {{school}}! 🎉",
+      "heading": "Boas-vindas ao SolomonQuest, {{name}}! 🎉",
+      "heading_anon": "Boas-vindas ao SolomonQuest! 🎉",
+      "joined": "Você entrou em {{school}} como {{role}}. Estamos muito felizes em ter você conosco.",
+      "ready": "Sua conta SolomonQuest está pronta. Boas-vindas!",
+      "what_you_can_do": "Veja o que você pode fazer no SolomonQuest:",
+      "feature": {
+        "courses": {
+          "title": "Cursos",
+          "desc": "Acesse todos os seus cursos e materiais de estudo em um só lugar."
+        },
+        "assignments": {
+          "title": "Tarefas",
+          "desc": "Envie tarefas e acompanhe seu progresso com facilidade."
+        },
+        "forum": {
+          "title": "Fórum",
+          "desc": "Converse com colegas e professores no fórum da comunidade escolar."
+        },
+        "notifications": {
+          "title": "Notificações",
+          "desc": "Fique por dentro com alertas em tempo real sobre notas e avisos."
+        }
+      },
+      "button": "Ir para o meu painel",
+      "help_title": "Precisa de ajuda?",
+      "help": "Visite a Central de Ajuda dentro do SolomonQuest ou fale com o administrador da sua escola.",
+      "not_you": "Se você não criou esta conta, entre em contato conosco imediatamente."
+    },
+    "broadcast": {
+      "sent_by": "Enviado por {{sender}} via {{school}} no SolomonQuest."
+    },
+    "notification": {
+      "button": "Ver no SolomonQuest",
+      "from_school": "Esta notificação é de {{school}}.",
+      "prefs_intro": "Escolha quais e-mails você recebe nas suas",
+      "prefs_link": "configurações de notificação"
+    },
+    "platform_invite": {
+      "subject": "Você foi convidado para ajudar a gerir a SolomonQuest",
+      "heading": "Você é supervisor da plataforma",
+      "intro": "{{inviter}} convidou você para a equipe da plataforma SolomonQuest como {{role}}: um administrador da plataforma com as permissões que um super administrador conceder a você.",
+      "set_up_intro": "Escolha sua senha para abrir o console da plataforma:",
+      "set_up_button": "Definir sua senha",
+      "sign_in_intro": "Entre com sua conta existente para abrir o console da plataforma:",
+      "sign_in_button": "Abrir o console da plataforma",
+      "expires": "Por segurança, este link funciona uma única vez e expira em {{hours}} horas. Se expirar, use \"Esqueceu a senha?\" na página de entrada.",
+      "ignore": "Se você não esperava este e-mail, pode ignorá-lo.",
+      "role": "Supervisor da plataforma"
+    },
+    "apply_code": {
+      "subject": "{{code}} é o seu código para se inscrever em {{school}}",
+      "heading": "Confirme seu endereço de e-mail",
+      "body": "Digite este código na página de inscrição para confirmar seu e-mail e continuar sua inscrição em {{school}}.",
+      "expires": "O código vale por {{minutes}} minutos.",
+      "ignore": "Não pediu este código? Pode ignorar este e-mail: nada acontece sem ele."
+    },
+    "application_received": {
+      "subject": "Recebemos sua inscrição em {{school}}",
+      "heading": "Inscrição recebida",
+      "body": "Obrigado por se inscrever em {{school}}. A escola vai analisar sua inscrição e enviar um e-mail quando houver novidades.",
+      "fee": "Esta escola cobra uma taxa de inscrição de {{amount}}. A página da sua inscrição mostra como pagá-la.",
+      "status_intro": "Confira a situação da sua inscrição a qualquer momento:",
+      "button": "Ver minha inscrição",
+      "no_account": "Você ainda não precisa de uma conta. Se for aceito, enviaremos por e-mail um link para criar sua senha e entrar.",
+      "private": "Este link é pessoal: quem o tiver pode ver a situação da sua inscrição. Não o compartilhe."
+    },
+    "school_code": {
+      "subject": "{{code}} é o seu código para confirmar o pedido de {{school}}",
+      "body": "Digite este código na página Criar sua escola para confirmar seu e-mail e enviar o pedido de {{school}}."
+    },
+    "account_code": {
+      "subject": "{{code}} é o seu código para confirmar seu e-mail",
+      "body": "Digite este código no SolomonQuest para confirmar o e-mail da sua conta. Pedimos a proprietários e administradores de escolas, e a quem pede uma nova escola, que confirmem o e-mail.",
+      "button": "Digitar meu código"
+    },
+    "enroll_code": {
+      "subject": "{{code}} é o seu código para se matricular em {{school}}",
+      "body": "Digite este código na página de matrícula para confirmar seu e-mail e se matricular em {{school}}."
+    },
+    "enrollment_pending": {
+      "subject": "Conclua sua matrícula em {{course}}",
+      "heading": "Quase lá",
+      "body": "Obrigado por se matricular em {{course}} na {{school}}. Pague {{amount}} para garantir sua vaga: você fica matriculado assim que o pagamento chegar.",
+      "status_intro": "A página da sua matrícula mostra como pagar e em que pé está:",
+      "button": "Ver minha matrícula",
+      "private": "Este link é pessoal: quem o tiver pode ver sua matrícula. Não o compartilhe."
+    },
+    "course_enrolled": {
+      "subject": "Você está matriculado em {{course}}",
+      "heading": "Boas-vindas a {{course}}",
+      "body": "Agora você está matriculado em {{course}} na {{school}}.",
+      "set_up": "Crie sua senha para entrar e começar a estudar:",
+      "set_up_button": "Criar minha senha",
+      "sign_in": "Entre com sua conta para começar a estudar:",
+      "sign_in_button": "Ir para meu curso",
+      "expires_one": "Este link vale por {{count}} hora.",
+      "expires_other": "Este link vale por {{count}} horas.",
+      "new_link": "Pedir um novo link",
+      "tuition": "Ainda há valores a pagar por este curso: veja {{link}} para os valores e como pagar.",
+      "tuition_link": "sua página de Mensalidades"
+    },
+    "enrollment_declined": {
+      "subject": "Sua matrícula em {{course}}",
+      "heading": "Matrícula não concluída",
+      "body": "{{school}} não pôde concluir sua matrícula em {{course}}.",
+      "paid": "Você já tinha pago: a escola vai reembolsar você."
+    },
+    "sponsor_thanks": {
+      "subject": "Obrigado por patrocinar {{student}} na {{school}}",
+      "heading": "Obrigado pela sua generosidade",
+      "body": "Em nome de todos na {{school}}, obrigado por fazer a inscrição de {{student}} em {{programme}} e se oferecer para patrocinar seus estudos.",
+      "body_general": "Em nome de todos na {{school}}, obrigado por fazer a inscrição de {{student}} e se oferecer para patrocinar seus estudos.",
+      "encourage": "Alguém que acredita em um estudante pode mudar o rumo da vida dele. O que você está fazendo por {{student}} vai durar muito além da formatura.",
+      "pledge": "Você se ofereceu para pagar {{percent}}% das mensalidades se a inscrição for aprovada. A taxa de matrícula não está incluída.",
+      "next": "A {{school}} vai analisar a inscrição como qualquer outra e pode ligar ou escrever para confirmar os dados e agradecer pessoalmente. Avisaremos você por e-mail a cada etapa.",
+      "button": "Acompanhar a inscrição",
+      "surprise": "Ainda não escrevemos para {{student}}. Se a inscrição for aprovada, enviaremos uma carta de parabéns com o seu nome como patrocinador e um link para criar a conta. Até lá, contar ou não é com você.",
+      "private": "Este link é particular: quem o tiver pode ver a inscrição. Não compartilhe."
+    },
+    "sponsor_status": {
+      "subject": "Novidades sobre a inscrição de {{student}} na {{school}}",
+      "heading": "Uma atualização da inscrição",
+      "body": "A inscrição que você fez para {{student}} na {{school}} avançou. A situação agora é: {{status}}.",
+      "declined": "A {{school}} analisou a inscrição que você fez para {{student}} e não pode oferecer uma vaga desta vez.",
+      "declined_note": "Você não deve nada das mensalidades, e não escrevemos para {{student}}. Obrigado por querer ajudar: fale com a escola se quiser conversar sobre outra forma."
+    },
+    "sponsor_approved": {
+      "subject": "{{student}} foi admitido(a) na {{school}}",
+      "heading": "Ótima notícia: {{student}} foi admitido(a)",
+      "body": "A {{school}} aprovou a sua inscrição de {{student}} em {{programme}}. Estamos enviando agora uma carta de parabéns com o seu nome como patrocinador.",
+      "body_general": "A {{school}} aprovou a sua inscrição de {{student}}. Estamos enviando agora uma carta de parabéns com o seu nome como patrocinador.",
+      "pledge": "Você concordou em pagar {{percent}}% das mensalidades. A taxa de matrícula não está incluída.",
+      "pledge_amount": "Você concordou em pagar {{percent}}% das mensalidades, ou seja, {{amount}}. A taxa de matrícula não está incluída.",
+      "access": "Você tem uma conta na escola, como um responsável. Use-a para acompanhar {{student}} e pagar a sua parte.",
+      "no_access": "Você tem uma conta na escola. A escola vai entrar em contato sobre como acompanhar {{student}} e pagar a sua parte.",
+      "set_up": "Configurar minha conta",
+      "sign_in": "Ir para minha conta",
+      "thanks": "Obrigado por abrir esta porta para {{student}}."
+    },
+    "sponsor_share": {
+      "subject": "O seu patrocínio de {{student}} na {{school}} foi atualizado",
+      "heading": "O seu patrocínio foi atualizado",
+      "body": "A {{school}} alterou a parte das mensalidades que você paga por {{student}}. Agora é de {{percent}}%, sem a taxa de matrícula.",
+      "question": "Se não foi isso que você combinou com a escola, entre em contato com ela."
+    },
+    "donation_thanks": {
+      "subject": "Obrigado pela sua doação à {{school}}",
+      "heading": "Obrigado pela sua doação",
+      "body": "A {{school}} recebeu a sua doação de {{amount}}. Em nome dos nossos estudantes e da equipe: obrigado.",
+      "encourage": "Doações como a sua ajudam os estudantes a aprender, crescer e terminar o que começaram.",
+      "record": "Para o seu registro: referência {{reference}}, recebida em {{date}}."
+    },
+    "admission_payment": {
+      "registration": "Taxa de matrícula",
+      "tuition": "Parte das mensalidades ({{percent}}%)",
+      "apply_line": "É preciso pagar {{amount}} para completar esta inscrição. Sua página de inscrição mostra o que o valor cobre e como pagar.",
+      "not_refundable": "A taxa de matrícula não é reembolsável, mesmo que a escola recuse a inscrição. Você precisará confirmar isso antes de pagar.",
+      "pay_button": "Ver e pagar",
+      "question": "Dúvidas sobre este pagamento? Fale com {{school}}.",
+      "approved_applicant": {
+        "subject": "{{school}} aprovou sua inscrição: falta um passo",
+        "heading": "Inscrição aprovada: falta um passo",
+        "body": "Boa notícia: {{school}} aprovou sua inscrição em {{programme}}. Pague {{amount}} para concluir sua matrícula. Assim que o pagamento chegar, você será matriculado e receberá sua carta de admissão."
+      },
+      "approved_sponsor": {
+        "subject": "A inscrição de {{student}} em {{school}} foi aprovada: garanta a vaga",
+        "heading": "Aprovada: garanta a vaga",
+        "body": "{{school}} aprovou a inscrição que você fez para {{student}} em {{programme}}. Pague {{amount}} para garantir a vaga. Daremos a boa notícia a {{student}} assim que o pagamento chegar."
+      },
+      "apply_applicant": {
+        "subject": "Complete sua inscrição em {{school}}",
+        "heading": "Sua inscrição aguarda pagamento",
+        "body": "{{school}} poderá decidir sobre sua inscrição em {{programme}} quando tiver recebido {{amount}}."
+      },
+      "apply_sponsor": {
+        "subject": "Complete a inscrição de {{student}} em {{school}}",
+        "heading": "A inscrição aguarda pagamento",
+        "body": "{{school}} poderá decidir sobre a inscrição que você fez para {{student}} em {{programme}} quando tiver recebido {{amount}}."
+      },
+      "received": {
+        "subject": "{{school}} recebeu seu pagamento",
+        "heading": "Pagamento recebido",
+        "body": "Obrigado. {{school}} recebeu seu pagamento de {{amount}}.",
+        "held": "O valor será descontado da taxa de matrícula e das mensalidades quando o aluno for matriculado.",
+        "enrolled": "A matrícula de {{student}} está concluída. Obrigado por tornar isso possível."
+      },
+      "returned": {
+        "subject": "Sobre seu pagamento a {{school}}",
+        "heading": "Sobre seu pagamento",
+        "card": "A inscrição foi recusada, por isso estamos devolvendo {{amount}} ao cartão usado no pagamento. Costuma chegar em 5 a 10 dias úteis.",
+        "other": "A inscrição foi recusada, por isso {{school}} vai devolver {{amount}} a você. A escola enviará o valor diretamente.",
+        "kept": "A taxa de matrícula de {{kept}} não é devolvida: ela não era reembolsável, como você confirmou antes de pagar."
+      }
+    }
+  },
+  "tuition": {
+    "plan_installment": "{{plan}}, parcela {{n}} de {{total}}",
+    "installment_of": "parcela {{n}} de {{total}}",
+    "overdue": "Em atraso",
+    "was_due_date": "venceu em {{date}}",
+    "due_date": "Vence em {{date}}",
+    "total_due": "Total devido",
+    "note_from": "Um recado de {{school}}",
+    "how_to_pay": "Como pagar",
+    "line": {
+      "item": "{{item}}: {{amount}}",
+      "due": "(vence em {{date}})",
+      "was_due": "(venceu em {{date}})",
+      "was_due_overdue": "(venceu em {{date}}, em atraso)"
+    },
+    "reminder": {
+      "heading": "Lembrete de saldo da mensalidade",
+      "subject_own": "{{school}}: seu saldo da mensalidade é {{amount}}",
+      "subject_child": "{{school}}: o saldo da mensalidade de {{child}} é {{amount}}",
+      "hi": "Olá, {{name}},",
+      "hi_anon": "Olá,",
+      "balance_own": "seu saldo é {{amount}}.",
+      "balance_own_plans": "seu saldo de {{plans}} é {{amount}}.",
+      "balance_child": "o saldo de {{child}} é {{amount}}.",
+      "balance_child_plans": "o saldo de {{child}} referente a {{plans}} é {{amount}}.",
+      "installment_count_one": "({{count}} parcela)",
+      "installment_count_other": "({{count}} parcelas)",
+      "next_due": "O próximo pagamento, de {{amount}}, vence em {{date}}.",
+      "next_was_due": "O próximo pagamento, de {{amount}}, venceu em {{date}}.",
+      "next_no_date": "Próximo pagamento: {{amount}}.",
+      "overdue_one": "{{amounts}} está em atraso.",
+      "overdue_other": "{{amounts}} estão em atraso.",
+      "view_and_pay": "Ver e pagar",
+      "view_balance": "Ver saldo",
+      "outstanding": "Em aberto:",
+      "total_due_line": "Total devido: {{amount}}",
+      "note_line": "Um recado de {{school}}: {{note}}",
+      "how_to_pay_colon": "Como pagar:",
+      "already_paid": "Se você já pagou, obrigado, e por favor desconsidere este lembrete; pode levar algum tempo até o pagamento aparecer.",
+      "your_student": "seu(sua) aluno(a)",
+      "flexible_any_time": "Você pode pagar qualquer valor, a qualquer momento, até quitar o saldo.",
+      "flexible_due": "Você pode pagar qualquer valor, a qualquer momento; o saldo total de {{amount}} vence em {{date}}.",
+      "flexible_was_due": "Você pode pagar qualquer valor, a qualquer momento; o saldo total de {{amount}} venceu em {{date}}."
+    },
+    "receipt": {
+      "title_payment": "Recibo de pagamento {{number}}",
+      "title_refund": "Recibo de reembolso {{number}}",
+      "heading_payment": "Recibo de pagamento",
+      "heading_refund": "Recibo de reembolso",
+      "voided": "Este recibo foi anulado.",
+      "thanks_payment": "Obrigado. Confirmamos que {{school}} recebeu o pagamento abaixo.",
+      "thanks_refund": "Obrigado. Confirmamos que {{school}} reembolsou o pagamento abaixo.",
+      "number": "Número do recibo",
+      "date_received": "Data de recebimento",
+      "student": "Aluno",
+      "amount": "Valor",
+      "method": "Forma de pagamento",
+      "reference": "Referência",
+      "for": "Referente a",
+      "applied_to": "Aplicado a",
+      "remaining": "Saldo restante",
+      "credit": "(crédito de {{amount}})",
+      "view": "Ver ou imprimir recibo",
+      "subject": "{{school}}: recibo {{number}} de {{amount}}",
+      "subject_received": "{{school}}: pagamento recebido ({{amount}})",
+      "subject_received_numbered": "{{school}}: pagamento recebido ({{amount}}), recibo {{number}}"
+    },
+    "method": {
+      "cash": "Dinheiro",
+      "bank_transfer": "Transferência bancária",
+      "cheque": "Cheque",
+      "mobile_money": "Dinheiro móvel",
+      "card_in_person": "Cartão (presencial)",
+      "online": "On-line (cartão)",
+      "other": "Outro",
+      "zelle": "Zelle"
+    },
+    "flexible_line": "Pague qualquer valor, a qualquer momento"
+  },
+  "admission": {
+    "subject": "Parabéns! Você foi admitido(a) em {{school}}",
+    "fallback": {
+      "student": "estudante",
+      "programme": "seu programa",
+      "start_date": "sua data de início"
+    },
+    "account": {
+      "sign_in": "Ir para o seu painel de aluno",
+      "set_up": "Criar sua senha e começar",
+      "sign_in_hint": "Entre com {{email}}. Esqueceu a senha? Escolha \"Esqueceu a senha?\" na página de entrada.",
+      "sign_in_hint_generic": "Entre com o e-mail para o qual esta mensagem foi enviada. Esqueceu a senha? Escolha \"Esqueceu a senha?\" na página de entrada.",
+      "set_up_hint_one": "Para sua segurança, este botão funciona uma única vez e expira {{count}} hora após o envio deste e-mail.",
+      "set_up_hint_other": "Para sua segurança, este botão funciona uma única vez e expira {{count}} horas após o envio deste e-mail.",
+      "fallback": "Se o botão não funcionar, copie este link no seu navegador:",
+      "expired": "O link expirou?",
+      "new_link": "Receber um novo link"
+    },
+    "label": {
+      "programme": "Programa",
+      "start": "Início / acolhimento",
+      "tuition": "Mensalidade",
+      "term": "Período letivo"
+    },
+    "installments_one": "({{count}} parcela)",
+    "installments_other": "({{count}} parcelas)",
+    "tuition_is": "A mensalidade de {{programme}} é {{amount}}.",
+    "view_tuition": "Ver mensalidade",
+    "open_link": "Abrir link",
+    "section": {
+      "next_steps": "Seus próximos passos",
+      "documents": "Documentos para trazer ou enviar",
+      "links": "Links úteis",
+      "contact": "Dúvidas? Fale com a gente"
+    },
+    "text": {
+      "documents": "Documentos",
+      "contact": "Contato"
+    },
+    "default": {
+      "headline": "Parabéns, {studentName}!",
+      "message": "Temos a alegria de informar que sua inscrição em {schoolName} foi aprovada. Boas-vindas a {programName}! Mal podemos esperar para ver você crescer conosco.",
+      "step1": {
+        "title": "Entre no seu painel de aluno",
+        "description": "Seus cursos estão prontos. Entre para ver seus horários, materiais e avisos."
+      },
+      "step2": {
+        "title": "Complete seu perfil",
+        "description": "Adicione uma foto de perfil e confira seus dados de contato para que seus professores possam falar com você."
+      },
+      "step1_setup": {
+        "title": "Crie sua senha",
+        "description": "Use o botão deste e-mail para escolher sua senha. Depois você verá seus cursos, horários e avisos."
+      }
+    },
+    "term_value": "{{term}}, com início em {{date}}",
+    "flexible": "(pague qualquer valor, a qualquer momento, até quitar)",
+    "sponsor": {
+      "title": "{{sponsor}} está patrocinando a sua vaga",
+      "body": "{{sponsor}} acredita em você: fez a inscrição em {{programme}} na {{school}} em seu nome, e a escola disse sim.",
+      "body_general": "{{sponsor}} acredita em você: fez a inscrição na {{school}} em seu nome, e a escola disse sim.",
+      "share": "O compromisso é pagar {{percent}}% das suas mensalidades. O restante e a taxa de matrícula, se houver, ficam por sua conta.",
+      "share_all": "O compromisso é pagar todas as suas mensalidades. A taxa de matrícula, se houver, é à parte.",
+      "access": "Assim como um responsável, {{sponsor}} pode ver suas notas, sua frequência e suas mensalidades nesta escola e fazer pagamentos por você."
+    }
+  },
+  "digest": {
+    "period": {
+      "weekly": "nesta semana",
+      "biweekly": "nas últimas duas semanas",
+      "monthly": "neste mês"
+    },
+    "your_child": "seu filho ou sua filha",
+    "your_child_cap": "Seu filho ou sua filha",
+    "no_due_date": "sem prazo",
+    "headline_empty": "Sua atualização de progresso de {{school}}",
+    "headline_one": "Veja como {{names}} está indo {{period}}",
+    "headline_other": "Veja como {{names}} estão indo {{period}}",
+    "tone": {
+      "green": "No caminho certo",
+      "amber": "Vale a pena olhar",
+      "red": "Precisa de atenção",
+      "below_target": "Abaixo da meta",
+      "close_to_target": "Perto da meta",
+      "doing_well": "Indo bem",
+      "few_absences": "Algumas faltas",
+      "great_attendance": "Ótima frequência"
+    },
+    "flag_label": {
+      "grade": "Média {{percent}}% (abaixo de {{target}}%)",
+      "attendance": "Frequência {{percent}}% (abaixo de {{target}}%)",
+      "missing_late_one": "{{missing}} pendente(s), {{late}} atrasada(s) no último {{count}} dia",
+      "missing_late_other": "{{missing}} pendente(s), {{late}} atrasada(s) nos últimos {{count}} dias",
+      "inactive_one": "Sem acesso há mais de {{count}} dia",
+      "inactive_other": "Sem acesso há mais de {{count}} dias",
+      "absences_one": "{{count}} falta seguida",
+      "absences_many": "{{count}} faltas seguidas",
+      "absences_other": "{{count}} faltas seguidas",
+      "absences_course_one": "{{count}} falta seguida ({{course}})",
+      "absences_course_many": "{{count}} faltas seguidas ({{course}})",
+      "absences_course_other": "{{count}} faltas seguidas ({{course}})"
+    },
+    "reason": {
+      "grade": "A média de {{name}} está abaixo da meta da escola. {{label}}.",
+      "attendance": "{{name}} faltou a algumas aulas. {{label}}.",
+      "missing_late": "{{name}} tem tarefas pendentes ou entregues com atraso. {{label}}.",
+      "inactive": "{{name}} não entra na plataforma há algum tempo. {{label}}.",
+      "absences": "{{name}} faltou a várias aulas seguidas. {{label}}."
+    },
+    "inapp": {
+      "average_grade": "média {{percent}}",
+      "attendance": "frequência {{percent}}",
+      "missing": "{{count}} pendente(s)",
+      "upcoming": "{{count}} para os próximos 7 dias",
+      "message": "Recado de {{school}}: {{message}}",
+      "empty": "Sua atualização de {{school}}."
+    },
+    "email": {
+      "hi": "Olá, {{name}}! Esta é sua atualização de progresso de {{school}}.",
+      "hi_anon": "Olá! Esta é sua atualização de progresso de {{school}}.",
+      "message_from": "Um recado de {{school}}",
+      "nothing_to_report": "Não há nada para informar no momento.",
+      "on_track": "{{name}} está no caminho certo. Muito bem!",
+      "courses": "Cursos",
+      "no_courses": "{{name}} ainda não está matriculado(a) em nenhum curso.",
+      "col_course": "Curso",
+      "col_grade": "Nota",
+      "col_completed": "Concluído",
+      "no_grades": "Ainda sem notas",
+      "grades_by_course": "Notas por curso",
+      "course_progress": "Progresso nos cursos",
+      "average": "Média entre os cursos: {{percent}}",
+      "attendance": "Frequência",
+      "no_attendance": "Ainda não houve registro de frequência.",
+      "attendance_counts_one": "{{present}} presenças · {{late}} atrasos · {{absent}} faltas ({{count}} aula)",
+      "attendance_counts_other": "{{present}} presenças · {{late}} atrasos · {{absent}} faltas ({{count}} aulas)",
+      "missing_late": "Tarefas pendentes e atrasadas",
+      "nothing_missing": "Nada pendente ou atrasado. Muito bem!",
+      "missing_count": "Pendentes ({{count}})",
+      "late_count": "Entregues com atraso ({{count}})",
+      "was_due_date": "venceu em {{date}}",
+      "due_date": "vence em {{date}}",
+      "upcoming": "Nos próximos 7 dias",
+      "nothing_upcoming": "Nada para entregar nos próximos 7 dias.",
+      "view_report": "Ver o relatório completo de {{name}}",
+      "announcements": "Avisos recentes",
+      "school_wide": "Toda a escola",
+      "no_announcements": "Nenhum aviso novo.",
+      "why": "Você recebe este resumo porque {{school}} envia atualizações de progresso aos responsáveis. Para deixar de recebê-lo, desative \"Resumo de progresso\" nas suas {{settings}}.",
+      "settings_link": "configurações de notificação"
+    }
+  },
+  "notifications": {
+    "common": {
+      "your_school": "sua escola"
+    },
+    "payment_received": {
+      "title": "Pagamento recebido: {{amount}}",
+      "body": "{{school}} recebeu seu pagamento de {{amount}}. {{remaining}}",
+      "remaining": "Saldo restante: {{amounts}}.",
+      "paid_in_full": "Sua mensalidade agora está totalmente paga."
+    },
+    "tuition_reminder": {
+      "title": "Saldo da mensalidade em aberto",
+      "title_parent": "Saldo da mensalidade em aberto do(a) seu(sua) aluno(a)"
+    },
+    "application_approved": {
+      "title": "Parabéns! Você foi admitido(a) em {{school}}",
+      "body": "Sua inscrição foi aprovada. Confira seu e-mail para ver os próximos passos.",
+      "body_tuition": "Sua inscrição foi aprovada. Confira seu e-mail para ver os próximos passos e a página Mensalidade para ver o que está a pagar."
+    },
+    "application_fee_paid": {
+      "title": "Taxa de inscrição paga",
+      "body": "Um candidato pagou a taxa de inscrição. A inscrição está pronta para análise."
+    },
+    "application_received": {
+      "title": "Nova inscrição recebida",
+      "body": "{{name}} se inscreveu na sua escola"
+    },
+    "application_status": {
+      "title": "Situação da inscrição atualizada",
+      "body": "A situação da sua inscrição foi atualizada para: {{status}}"
+    },
+    "certificate": {
+      "title": "Você conquistou um certificado",
+      "body": "Seu certificado \"{{certificate}}\" de {{name}} está pronto para ver e baixar."
+    },
+    "reminder": {
+      "title": "Lembrete"
+    },
+    "school_created": {
+      "title": "Nova escola criada",
+      "body": "{{school}} acaba de ser criada por {{creator}}.",
+      "body_unknown": "{{school}} acaba de ser criada por um usuário desconhecido."
+    },
+    "domain_request": {
+      "title": "Novo pedido de domínio personalizado",
+      "body": "{{school}} pediu para conectar {{domain}}"
+    },
+    "domain_approved": {
+      "title": "Seu domínio personalizado está pronto para verificação",
+      "body": "{{domain}} foi aprovado. Vá em Configurações -> Marca -> Domínio personalizado para adicionar os registros DNS e concluir a conexão."
+    },
+    "ownership": {
+      "title": "Propriedade da escola transferida",
+      "body_new": "Agora você é o(a) proprietário(a) de {{school}}.",
+      "body_old": "A propriedade de {{school}} passou para {{name}}. Você continua com acesso de administrador.",
+      "body_new_support": "Um administrador da plataforma tornou você proprietário(a) de {{school}}, para suporte. Se não esperava isso, contate a equipe da plataforma.",
+      "body_old_support": "Um administrador da plataforma entregou {{school}} a {{name}}, para suporte. Você continua com acesso de administrador. Se não esperava isso, contate a equipe da plataforma imediatamente.",
+      "code_viewed_title": "O código de transferência da sua escola foi visualizado",
+      "code_viewed_body": "{{name}} visualizou o código de transferência de {{school}}. Se não foi você, altere sua senha e gere um novo código em Configurações.",
+      "code_changed_title": "O código de transferência da sua escola foi alterado",
+      "code_changed_body": "{{name}} gerou um novo código de transferência para {{school}}. O código antigo não funciona mais. Se não foi você, altere sua senha imediatamente.",
+      "request_title": "Pediram que você assuma {{school}}",
+      "request_body": "{{name}} quer tornar você proprietário(a) de {{school}}. Abra este link e confirme com sua própria senha e o código de transferência que {{name}} lhe entregar pessoalmente. Expira em {{hours}} horas.",
+      "cancelled_title": "Transferência da escola cancelada",
+      "cancelled_body": "A transferência de {{school}} para você foi cancelada. Nada mudou.",
+      "wrong_codes_title": "Transferência da escola cancelada: códigos errados",
+      "wrong_codes_body": "{{name}} digitou um código de transferência errado {{count}} vezes, então a transferência de {{school}} foi cancelada. Se você não compartilhou o código com essa pessoa, gere um novo código em Configurações."
+    },
+    "payout_changed": {
+      "title": "Dados de pagamento alterados em {{school}}",
+      "body_zelle": "{{name}} alterou o destino dos pagamentos por Zelle de {{school}}. Agora vão para: {{recipient}}. Se não esperava esta alteração, abra Contabilidade, Definições e verifique de imediato.",
+      "body_zelle_off": "{{name}} desativou os pagamentos por Zelle em {{school}}. Se não esperava esta alteração, abra Contabilidade, Definições e verifique.",
+      "body_stripe": "{{name}} começou a ligar uma conta Stripe que vai receber os pagamentos por cartão de {{school}}. Se não esperava esta alteração, abra Contabilidade, Definições e verifique de imediato.",
+      "body_instructions": "{{name}} alterou as instruções de pagamento que as famílias veem em {{school}}. Se você não esperava isso, abra Contabilidade, Configurações e verifique imediatamente.",
+      "body_donations": "{{name}} alterou as instruções para quem quer doar a {{school}}. Se você não esperava isso, abra Apoio, Configurações e verifique imediatamente."
+    },
+    "school_deletion": {
+      "title": "Pedido de exclusão de escola",
+      "body": "A escola \"{{school}}\" enviou um pedido de exclusão."
+    },
+    "test_mode": {
+      "title": "Modo de teste ativado na sua conta",
+      "body": "Um administrador ativou o Modo de teste para você — procure \"Trocar perfil\" para experimentar outras visões de conta durante os testes."
+    },
+    "chat_message": {
+      "title": "Nova mensagem de {{name}}"
+    },
+    "school_request": {
+      "title": "Novo pedido de escola",
+      "body": "{{name}} ({{email}}) pediu uma nova escola: \"{{school}}\".",
+      "body_no_email": "{{name}} (sem e-mail cadastrado) pediu uma nova escola: \"{{school}}\"."
+    },
+    "school_request_approved": {
+      "title": "Sua escola foi aprovada!",
+      "body": "\"{{school}}\" está pronta. Agora você é o(a) administrador(a) — entre para começar.",
+      "body_setup": "\"{{school}}\" está pronta e você é o(a) administrador(a). Entre para configurá-la: logotipo e cores, idioma, programas, períodos, admissões e, depois, convide professores, alunos e responsáveis."
+    },
+    "school_request_rejected": {
+      "title": "Seu pedido de escola não foi aprovado",
+      "body": "Seu pedido para \"{{school}}\" foi recusado.",
+      "body_notes": "Seu pedido para \"{{school}}\" foi recusado: {{notes}}"
+    },
+    "program_enrolled": {
+      "title": "Você foi adicionado(a) a um programa",
+      "body": "Você foi adicionado(a) ao programa {{program}} e matriculado(a) nos cursos dele.",
+      "body_unnamed": "Você foi adicionado(a) a um programa e matriculado(a) nos cursos dele."
+    },
+    "program_deleted": {
+      "title": "Um programa foi excluído",
+      "body": "{{actor}} excluiu o programa {{program}}. Ele está em Programas excluídos e será excluído permanentemente em {{date}}, a menos que um administrador o restaure."
+    },
+    "program_finished": {
+      "title_single": "Um programa terminou: {{program}}",
+      "title_many_one": "{{count}} programa terminou",
+      "title_many_other": "{{count}} programas terminaram",
+      "line": "{{program}} terminou em {{date}} e continua aberto.",
+      "what": "Feche-o para não receber novas inscrições. Se as aulas foram adiadas, altere a data de término."
+    },
+    "program_next_dates": {
+      "title_single": "Próximas datas de {{program}}?",
+      "title_many_one": "{{count}} programa fechado precisa de novas datas",
+      "title_many_other": "{{count}} programas fechados precisam de novas datas",
+      "line": "{{program}} terminou em {{date}} e está fechado.",
+      "what": "Defina as datas de início e término da próxima temporada ou ano. Se ele não vai acontecer de novo, ignore este aviso."
+    },
+    "program_restored": {
+      "title": "Um programa foi restaurado",
+      "body": "{{actor}} restaurou o programa {{program}}. Os alunos e professores dele voltaram a ter acesso."
+    },
+    "resource": {
+      "title": "Novo recurso em {{course}}",
+      "body": "{{resource}} foi adicionado"
+    },
+    "forum": {
+      "new_comment": "Novo comentário em: {{topic}}",
+      "mentioned_topic": "Você foi mencionado(a) em: {{topic}}",
+      "mentioned_comment": "Você foi mencionado(a) em um comentário em: {{topic}}",
+      "reacted_topic": "Alguém reagiu ao seu tópico: {{topic}}",
+      "reacted_comment": "Alguém reagiu ao seu comentário"
+    },
+    "assignment_published": {
+      "title": "Nova tarefa",
+      "body": "Uma nova tarefa, \"{{title}}\", foi publicada."
+    },
+    "quiz_published": {
+      "title": "Novo questionário",
+      "body": "O questionário \"{{title}}\" já está aberto."
+    },
+    "live_class_started": {
+      "title": "Aula ao vivo começou",
+      "body": "A aula ao vivo de {{course}} começou. Clique para entrar."
+    },
+    "live_class_scheduled": {
+      "title": "Aula ao vivo agendada",
+      "body": "Aula ao vivo agendada para {{date}}"
+    },
+    "transcript": {
+      "title": "Histórico escolar disponível",
+      "title_semester": "Histórico escolar disponível - {{semester}}",
+      "body": "Seu histórico escolar do semestre já está disponível."
+    },
+    "extension": {
+      "title": "Prazo prorrogado: {{title}}",
+      "body": "Seu novo prazo é {{date}}.",
+      "body_waived": "Seu novo prazo é {{date}}. A penalidade por atraso foi dispensada."
+    },
+    "quiz_scores_released": {
+      "title": "Notas do quiz divulgadas: {{title}}",
+      "body": "As notas deste quiz já estão disponíveis."
+    },
+    "quiz_completed": {
+      "title": "Quiz concluído: {{title}}",
+      "title_untitled": "Quiz concluído",
+      "body": "Pontuação: {{earned}} / {{total}} ({{percent}})."
+    },
+    "announcement": {
+      "title": "Novo aviso: {{title}}",
+      "title_course": "Novo aviso em {{course}}: {{title}}"
+    },
+    "grade": {
+      "title": "Avaliado: {{title}}",
+      "title_untitled": "Tarefa avaliada",
+      "score": "Nota: {{score}}",
+      "score_points": "Nota: {{score}} / {{points}}",
+      "penalty": "(inclui penalidade de {{percent}}% por atraso)",
+      "feedback": "Seu professor deixou um comentário."
+    },
+    "attendance_alert": {
+      "below_threshold": {
+        "title": "Alerta de frequência: {{name}}",
+        "body": "A frequência de {{name}} em {{course}} é de {{value}}%, abaixo da meta de {{target}}% da escola."
+      },
+      "consecutive_absences": {
+        "title": "Alerta de frequência: {{name}}",
+        "body": "{{name}} faltou a {{value}} aulas seguidas em {{course}}."
+      }
+    },
+    "role_changed": {
+      "title": "Sua função em {{school}} mudou",
+      "body": "Agora você é {{role}} em {{school}}. O que você pode ver e fazer lá segue a sua nova função."
+    },
+    "removed_from_school": {
+      "title": "Você foi removido(a) de {{school}}",
+      "body": "Um administrador de {{school}} removeu a sua conta da escola. Sua conta e suas outras escolas não são afetadas."
+    },
+    "invitation_accepted": {
+      "title": "{{name}} entrou em {{school}}",
+      "body": "{{name}} aceitou o seu convite e entrou como {{role}}."
+    },
+    "due_soon": {
+      "title_single": "Prazo próximo: {{title}}",
+      "title_many_one": "{{count}} tarefa com prazo próximo",
+      "title_many_other": "{{count}} tarefas com prazo próximo",
+      "line": "{{title}} ({{course}}) tem prazo em {{date}}."
+    },
+    "course_assigned": {
+      "title": "Você vai lecionar {{course}}",
+      "body": "Agora você é o professor de {{course}}: a lista de alunos, o diário de notas e a frequência estão no seu painel."
+    },
+    "submission_copy": {
+      "title": "Nova entrega: {{student}} – {{title}}",
+      "body": "{{student}} entregou \"{{title}}\" ({{course}}) em {{when}}.",
+      "late": "Entregue com atraso.",
+      "file": "Arquivo anexado: {{file}}",
+      "answer": "Resposta: {{answer}}"
+    },
+    "course_enrolled": {
+      "title": "Você está matriculado em {{course}}",
+      "body": "Boas-vindas à {{school}}. Seu curso está no seu painel.",
+      "body_tuition": "Boas-vindas à {{school}}. Veja na página de Mensalidades o que falta pagar."
+    },
+    "enrollment_pending": {
+      "title": "Pedido de matrícula: {{course}}",
+      "body": "{{name}} pediu matrícula em {{course}} na {{school}} e deve {{amount}} para se matricular. Um pagamento com cartão matricula automaticamente; pagou por Zelle? Abra a matrícula em Admissões e marque o pagamento como recebido."
+    },
+    "enrollment_done": {
+      "title": "Nova matrícula: {{course}}",
+      "body": "{{name}} agora está matriculado em {{course}} na {{school}}.",
+      "body_paid": "{{name}} pagou {{amount}} e agora está matriculado em {{course}} na {{school}}."
+    },
+    "enrollment_extra_payment": {
+      "title": "Chegou um segundo pagamento",
+      "body_credit": "Chegou um segundo pagamento com cartão de {{amount}} para a matrícula de {{name}} em {{course}}, que já estava paga. Ele fica como crédito na conta: reembolse pelo painel do Stripe (referência {{reference}}) se a pessoa não quis pagar duas vezes.",
+      "body_refund": "Chegou um pagamento com cartão de {{amount}} para a matrícula de {{name}} em {{course}}, que não está mais aberta. Reembolse pelo painel do Stripe (referência {{reference}})."
+    },
+    "enrollment_stuck": {
+      "title": "Matrícula paga precisa de você",
+      "body": "{{name}} pagou {{amount}} para se matricular em {{course}}, mas não foi possível matricular: {{reason}} Abra Admissões para matricular ou recusar e reembolsar."
+    },
+    "stray_card_payment": {
+      "title": "Pagamento com cartão a verificar: {{amount}}",
+      "body": "{{payer}} pagou {{amount}} com cartão, mas aquilo a que se destinava já não existe aqui ou já não tem esse valor (por exemplo, uma conta ou inscrição excluída enquanto a pessoa pagava). O valor não está em nenhum dos seus registros. Reembolse pelo painel do Stripe (referência {{reference}}) ou entre em contato se quiser ficar com ele.",
+      "body_no_payer": "Alguém pagou {{amount}} com cartão, mas aquilo a que se destinava já não existe aqui ou já não tem esse valor (por exemplo, uma conta ou inscrição excluída enquanto a pessoa pagava). O valor não está em nenhum dos seus registros. Reembolse pelo painel do Stripe (referência {{reference}})."
+    },
+    "tuition_overpaid": {
+      "title": "Mensalidade paga duas vezes: {{amount}} de crédito",
+      "body": "{{name}} pagou {{amount}} com cartão por algo que já estava pago (dois pagamentos ao mesmo tempo). O valor foi registrado e fica como crédito para a próxima cobrança; reembolse pelo painel do Stripe (referência {{reference}}) se preferir."
+    },
+    "application_fee_paid_twice": {
+      "title": "Taxa de inscrição paga duas vezes",
+      "body": "Chegou um segundo pagamento com cartão de {{amount}} para uma taxa de inscrição que já estava paga ou dispensada. Reembolse pelo painel do Stripe (referência {{reference}})."
+    },
+    "admissions_fee_paid": {
+      "title": "Taxa de inscrição paga: {{name}} ({{school}})",
+      "body": "{{name}} pagou a taxa de inscrição ({{amount}}) à {{school}}. A inscrição está pronta para análise em Admissões."
+    },
+    "admissions_application": {
+      "title": "Nova inscrição em {{school}}",
+      "body": "{{name}} se inscreveu em {{what}} na {{school}}. Abra a inscrição em Admissões para analisá-la.",
+      "body_general": "{{name}} se inscreveu na {{school}}. Abra a inscrição em Admissões para analisá-la."
+    },
+    "tuition_refunded": {
+      "title": "Reembolso feito no Stripe: {{amount}}",
+      "body": "Um reembolso de {{amount}} para {{name}} foi feito no Stripe (referência {{reference}}). Ele agora está nos registros de mensalidades como reembolso, e o saldo volta a incluí-lo."
+    },
+    "tuition_refund_failed": {
+      "title": "Reembolso no Stripe falhou: {{amount}}",
+      "body": "O reembolso de {{amount}} para {{name}} falhou no Stripe (referência {{reference}}). Ele foi retirado novamente dos registros de mensalidades."
+    },
+    "owner_power": {
+      "granted_title": "Nova permissão em {{school}}",
+      "revoked_title": "Permissão retirada em {{school}}",
+      "granted_payouts": "O proprietário de {{school}} agora permite que você altere os dados de pagamento da escola: o destinatário do Zelle, a conta Stripe e as instruções de pagamento.",
+      "granted_web_address": "O proprietário de {{school}} agora permite que você altere o endereço web da escola e o domínio próprio dela.",
+      "granted_deletion": "O proprietário de {{school}} agora permite que você solicite a exclusão da escola.",
+      "revoked_payouts": "O proprietário de {{school}} não permite mais que você altere os dados de pagamento da escola.",
+      "revoked_web_address": "O proprietário de {{school}} não permite mais que você altere o endereço web ou o domínio da escola.",
+      "revoked_deletion": "O proprietário de {{school}} não permite mais que você solicite a exclusão da escola.",
+      "granted_admission_payments": "O proprietário de {{school}} agora permite que você altere o que candidatos e patrocinadores pagam para concluir uma admissão, e as configurações de patrocínio.",
+      "revoked_admission_payments": "O proprietário de {{school}} não permite mais que você altere os pagamentos de admissão nem as configurações de patrocínio."
+    },
+    "owner_power_used": {
+      "title_web_address": "Endereço web alterado em {{school}}",
+      "title_deletion": "Exclusão solicitada para {{school}}",
+      "body_web_address": "{{name}} alterou o endereço web de {{school}} para: {{detail}}. Os links com o endereço antigo deixam de funcionar. Se você não esperava isso, abra Identidade visual e verifique imediatamente.",
+      "body_custom_domain": "{{name}} pediu para conectar o domínio {{detail}} a {{school}}. Se você não esperava isso, abra Identidade visual e verifique imediatamente.",
+      "body_custom_domain_removed": "{{name}} desconectou o domínio próprio de {{school}}. Se você não esperava isso, abra Identidade visual e verifique.",
+      "body_deletion": "{{name}} pediu à plataforma que exclua {{school}}. Se você não esperava isso, entre em contato com a equipe da plataforma imediatamente.",
+      "title_admission_payments": "Pagamentos de admissão ou patrocínio alterados em {{school}}",
+      "body_admission_payments": "{{name}} alterou o que candidatos ou patrocinadores pagam para concluir uma admissão em {{school}}, ou suas configurações de patrocínio."
+    },
+    "assist_completed": {
+      "title": "Assistência concluída",
+      "body": "O suporte da SolomonQuest terminou de ajudar {{school}}."
+    },
+    "admissions_sponsored": {
+      "title": "Nova inscrição patrocinada na {{school}}",
+      "body": "{{sponsor}} fez a inscrição de {{name}} em {{what}} e se oferece para pagar {{percent}}% das mensalidades. Entre em contato com {{sponsor}} para confirmar e agradecer e depois analise a inscrição em Admissões.",
+      "body_general": "{{sponsor}} fez a inscrição de {{name}} e se oferece para pagar {{percent}}% das mensalidades. Entre em contato com {{sponsor}} para confirmar e agradecer e depois analise a inscrição em Admissões."
+    },
+    "donation_promised": {
+      "title": "{{name}} gostaria de doar {{amount}}",
+      "body": "Quando o dinheiro chegar (referência {{reference}}), marque como recebido em Apoio e agradeceremos por e-mail."
+    },
+    "donation_received": {
+      "title": "{{name}} doou {{amount}}",
+      "body": "O pagamento com cartão foi concluído (referência {{reference}}). Já agradecemos por e-mail."
+    },
+    "admission_payment_received": {
+      "title": "Pagamento recebido com uma inscrição",
+      "body": "{{payer}} pagou {{amount}} por {{name}}. A inscrição está pronta para análise."
+    },
+    "admission_payment_stuck": {
+      "title": "Pago, mas ainda sem matrícula",
+      "body": "Chegaram {{amount}} por {{name}}, com a inscrição aprovada, mas a matrícula não pôde ser concluída: {{reason}} Abra a inscrição e aprove-a novamente."
+    },
+    "admission_payment_twice": {
+      "title": "Pago duas vezes",
+      "body": "Chegou um segundo pagamento com cartão de {{amount}} por {{name}}. Reembolse-o no seu painel do Stripe (referência {{reference}})."
+    },
+    "admission_payment_not_credited": {
+      "title": "Pagamento fora da conta de mensalidades",
+      "body": "{{name}} já está com a matrícula feita, mas os {{amount}} já pagos não puderam ser lançados na conta de mensalidades. Registre-os em Contabilidade."
+    },
+    "admission_refund_check": {
+      "title": "Verifique um reembolso",
+      "body": "Uma inscrição foi recusada, mas o reembolso não pôde ser iniciado. Abra a inscrição e verifique se há dinheiro a devolver."
+    },
+    "admission_refund_owed": {
+      "title": "Reembolso pendente",
+      "body": "{{payer}} pagou {{amount}} por {{name}}, cuja inscrição foi recusada. Devolva o valor e marque-o como enviado em Admissões.",
+      "body_card": "O reembolso no cartão de {{amount}} a {{payer}} por {{name}} não foi concluído. Tente de novo, ou devolva de outra forma, em Admissões."
+    },
+    "admission_payment_due": {
+      "title": "{{school}} aprovou sua inscrição: falta um passo",
+      "body": "Pague {{amount}} para concluir sua matrícula.",
+      "title_apply": "Sua inscrição em {{school}} aguarda pagamento",
+      "body_apply": "Pague {{amount}} para que a escola possa decidir."
+    },
+    "payment_dispute_opened": {
+      "title": "Pagamento contestado: {{amount}}",
+      "body": "{{name}} contestou no banco um pagamento com cartão de {{amount}}. Motivo: {{reason}}. O Stripe retirou o dinheiro, por isso está fora das suas contas por agora. Você pode responder no Stripe. Em Contabilidade, em Contestações, você também pode suspender o aluno até que se resolva.",
+      "body_by": "{{name}} contestou no banco um pagamento com cartão de {{amount}}. Motivo: {{reason}}. O Stripe retirou o dinheiro, por isso está fora das suas contas por agora. Responda no Stripe até {{date}}, ou a escola perde-o. Em Contabilidade, em Contestações, você também pode suspender o aluno até que se resolva."
+    },
+    "payment_dispute_question": {
+      "title": "O banco pergunta sobre um pagamento: {{amount}}",
+      "body": "O banco de {{name}} está perguntando sobre um pagamento com cartão de {{amount}}. Motivo: {{reason}}. Nenhum dinheiro foi retirado, mas pode tornar-se uma contestação.",
+      "body_by": "O banco de {{name}} está perguntando sobre um pagamento com cartão de {{amount}}. Motivo: {{reason}}. Nenhum dinheiro foi retirado, mas pode tornar-se uma contestação. Responda no Stripe até {{date}}."
+    },
+    "payment_dispute_won": {
+      "title": "Contestação ganha: {{amount}}",
+      "body": "A escola ganhou a contestação sobre o pagamento de {{amount}} de {{name}}. O dinheiro voltou às suas contas. Se você suspendeu a pessoa por esse motivo, levante a suspensão em Contabilidade, em Contestações."
+    },
+    "payment_dispute_lost": {
+      "title": "Contestação perdida: {{amount}}",
+      "body": "O banco decidiu a contestação sobre o pagamento de {{amount}} de {{name}} a favor do titular do cartão. O dinheiro continua fora das suas contas. Se eram mensalidades, o aluno volta a devê-las."
+    },
+    "stripe_account_off": {
+      "title": "Os pagamentos com cartão estão desativados",
+      "body": "O Stripe indica que a conta da sua escola não pode aceitar pagamentos com cartão neste momento (precisa de atenção no Stripe, ou foi desligada desta plataforma). As páginas de pagamento deixaram de oferecer o cartão. Abra Contabilidade, Definições para ver o que o Stripe precisa."
+    },
+    "help_requested": {
+      "title": "{{name}} pede sua ajuda",
+      "body": "Abra Sessões de ajuda para aceitar ou recusar."
+    },
+    "help_offered": {
+      "title": "{{name}} oferece ajuda a você",
+      "body": "Abra Sessões de ajuda para aceitar ou recusar. Nada é compartilhado até você passar o seu código."
+    },
+    "help_accepted": {
+      "title": "{{name}} aceitou",
+      "body": "Abra Sessões de ajuda para continuar com o código."
+    },
+    "help_declined": {
+      "title": "{{name}} não pode ajudar agora",
+      "body": "Você pode pedir a outra pessoa em Sessões de ajuda."
+    },
+    "help_started": {
+      "title": "{{name}} está ajudando você na sua conta",
+      "body": "Veja o que a pessoa faz, ou encerre a qualquer momento, em Sessões de ajuda."
+    },
+    "help_ended": {
+      "title": "Sua sessão de ajuda terminou",
+      "body": "{{name}} encerrou a sessão."
+    },
+    "help_solved": {
+      "title": "Marcada como resolvida",
+      "body": "{{name}} diz que a ajuda resolveu."
+    },
+    "help_still_open": {
+      "title": "Ainda por resolver",
+      "body": "{{name}} diz que isto ainda não foi resolvido."
+    }
+  },
+  "zelle": {
+    "admin_reported": {
+      "title": "Pagamento Zelle a confirmar: {{amount}}",
+      "body": "{{payer}} informou que enviou {{amount}} por Zelle para a mensalidade, com o código {{memo}} na mensagem. Verifique seu banco e depois confirme ou marque como não recebido em Contabilidade.",
+      "body_parent": "{{payer}} informou que enviou {{amount}} por Zelle para a mensalidade de {{student}}, com o código {{memo}} na mensagem. Verifique seu banco e depois confirme ou marque como não recebido em Contabilidade.",
+      "body_fee": "{{payer}} informou que enviou a taxa de inscrição de {{amount}} por Zelle, com o código {{memo}} na mensagem. Verifique seu banco e depois confirme ou marque como não recebido em Contabilidade."
+    },
+    "payer_confirmed": {
+      "title": "Pagamento Zelle confirmado: {{amount}}",
+      "body_child": "A escola confirmou seu pagamento Zelle de {{amount}} para {{student}} (código {{memo}}). O recibo está pronto.",
+      "body_fee": "A escola confirmou seu pagamento Zelle de {{amount}} da taxa de inscrição (código {{memo}}). Sua inscrição já pode ser analisada."
+    },
+    "payer_rejected": {
+      "title": "Pagamento Zelle não recebido",
+      "body": "{{school}} não encontrou seu pagamento Zelle de {{amount}} (código {{memo}}). Motivo: {{reason}} Se você enviou, verifique o app do seu banco e fale com a escola."
+    },
+    "payer_reopened": {
+      "title": "Pagamento Zelle voltou para análise: {{amount}}",
+      "body": "{{school}} voltou seu pagamento Zelle de {{amount}} (código {{memo}}) para \"aguardando confirmação da escola\". Motivo: {{reason}} Você não precisa enviar novamente."
+    },
+    "confirm_again": {
+      "title": "Confirme novamente este pagamento Zelle: {{amount}}",
+      "body": "Um pagamento Zelle de {{amount}} (nota {{memo}}) foi marcado como recebido, mas nunca foi lançado na conta do aluno (o servidor parou nesse momento). Voltou a estar \"em espera\": confirme-o novamente."
+    }
+  },
+  "errors": {
+    "email_unverified": "Confirme seu e-mail primeiro. Abra o aviso \"Confirme seu e-mail\" (ou a página Confirmar e-mail) e digite o código de 6 dígitos que enviamos. Dados de recebimento e transferências da escola aguardam essa confirmação."
+  },
+  "disputes": {
+    "someone": "Um pagador",
+    "reason": {
+      "bank_cannot_process": "O banco não conseguiu processar o pagamento",
+      "check_returned": "O cheque foi devolvido",
+      "credit_not_processed": "A pessoa diz que lhe prometeram um reembolso que não recebeu",
+      "customer_initiated": "O titular do cartão pediu o dinheiro de volta ao banco",
+      "debit_not_authorized": "O titular do cartão diz que não autorizou o pagamento",
+      "duplicate": "A pessoa diz que foi cobrada duas vezes",
+      "fraudulent": "O titular do cartão diz que o pagamento foi uma fraude (não foi feito por ele)",
+      "general": "Não foi indicado um motivo específico",
+      "incorrect_account_details": "Os dados da conta estavam errados",
+      "insufficient_funds": "Não havia saldo suficiente na conta",
+      "noncompliant": "O banco diz que o pagamento não cumpriu as regras da rede do cartão",
+      "product_not_received": "A pessoa diz que não recebeu aquilo que pagou",
+      "product_unacceptable": "A pessoa diz que aquilo que pagou não era como descrito",
+      "subscription_canceled": "A pessoa diz que já tinha cancelado",
+      "unrecognized": "O titular do cartão não reconhece o pagamento"
+    }
+  }
+}

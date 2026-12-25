@@ -1,0 +1,472 @@
+import { supabaseAdmin } from "./supabase";
+import { attendancePercentOf, tallyAttendance } from "./attendanceStats";
+import {
+  hasLateColumns,
+  getExtension,
+  effectiveDueDate,
+  minutesLate,
+  penaltyPercent,
+  latePolicyOf,
+  applyPenalty,
+} from "./lateWork";
+import { dispatchNotifications, studentAndParentRecipients } from "./notifyAudience";
+import { msg, t, type Locale } from "../i18n";
+
+// ---------------------------------------------------------------------------
+// gradeSubmission — the one correct path for setting a submission's grade.
+//
+// Previously two separate routes did this (submissions.ts's PATCH, which
+// the gradebook UI actually calls but never wrote to `transcripts`, and
+// grading.ts's PUT, which did write transcripts but referenced columns
+// that don't exist — assignments.school_id, assignments.max_grade — and
+// was effectively dead/broken). This is now the single implementation
+// both routes call, so a grade always: updates the submission, upserts
+// the corresponding transcript row, and notifies the student.
+// ---------------------------------------------------------------------------
+
+export interface GradeSubmissionParams {
+  submissionId: string;
+  grade?: number;
+  rubricScores?: Record<string, number>;
+  feedback?: string | null;
+  gradedBy: string | undefined;
+  /** Default true: notify the student + linked parents. */
+  notify?: boolean;
+}
+
+export type GradeSubmissionResult =
+  | { ok: true; submission: Record<string, unknown> }
+  | { ok: false; status: number; error: string };
+
+export async function gradeSubmission(params: GradeSubmissionParams): Promise<GradeSubmissionResult> {
+  const { submissionId, grade, rubricScores, feedback, gradedBy } = params;
+
+  if ((grade === undefined || grade === null) && !rubricScores) {
+    return { ok: false, status: 400, error: "grade (or rubricScores) is required" };
+  }
+
+  const { data: existing, error: fetchError } = await supabaseAdmin
+    .from("submissions")
+    // "*" on both so the late-work columns are picked up when
+    // late-work-and-alerts.sql has been applied, and ignored when not.
+    .select("*, assignments:assignment_id (*, courses:course_id (id, school_id))")
+    .eq("id", submissionId)
+    .single();
+
+  if (fetchError || !existing) {
+    return { ok: false, status: 404, error: "Submission not found" };
+  }
+
+  const assignment = existing.assignments as unknown as Record<string, unknown> & {
+    id: string;
+    title: string;
+    course_id: string | null;
+    points_possible: number | null;
+    rubric: { id: string; name: string; maxPoints: number }[] | null;
+    courses: { id: string; school_id: string | null } | null;
+  } | null;
+
+  const updates: Record<string, unknown> = {
+    status: "graded",
+    graded_by: gradedBy ?? null,
+    graded_at: new Date().toISOString(),
+  };
+  if (feedback !== undefined) updates.feedback = feedback;
+
+  let finalGrade: number;
+
+  if (rubricScores) {
+    const rubric = assignment?.rubric ?? null;
+    if (!rubric || rubric.length === 0) {
+      return { ok: false, status: 400, error: "This assignment has no rubric to grade against" };
+    }
+
+    let total = 0;
+    const validatedScores: Record<string, { score: number }> = {};
+    for (const criterion of rubric) {
+      const raw = rubricScores[criterion.id];
+      if (typeof raw !== "number" || !Number.isFinite(raw) || raw < 0 || raw > criterion.maxPoints) {
+        return {
+          ok: false,
+          status: 400,
+          error: `Score for "${criterion.name}" must be between 0 and ${criterion.maxPoints}`,
+        };
+      }
+      validatedScores[criterion.id] = { score: raw };
+      total += raw;
+    }
+
+    updates.rubric_scores = validatedScores;
+    updates.grade = total;
+    finalGrade = total;
+  } else {
+    const pointsPossible = assignment?.points_possible;
+    if (
+      typeof grade !== "number" ||
+      !Number.isFinite(grade) ||
+      grade < 0 ||
+      (typeof pointsPossible === "number" && grade > pointsPossible)
+    ) {
+      const bound = typeof pointsPossible === "number" ? ` and ${pointsPossible}` : "";
+      return { ok: false, status: 400, error: `Grade must be a number between 0${bound}` };
+    }
+    updates.grade = grade;
+    updates.rubric_scores = null;
+    finalGrade = grade;
+  }
+
+  // Late penalty: the teacher's score is the raw grade; `grade` stores the
+  // score after the penalty so every gradebook/transcript reader stays
+  // consistent. Lateness is re-measured now against the student's effective
+  // due date (an extension may have been granted after they handed in).
+  if (assignment && hasLateColumns(assignment) && "raw_grade" in existing) {
+    const ext = existing.student_id ? await getExtension(existing.assignment_id as string, existing.student_id as string) : null;
+    const due = effectiveDueDate(assignment.due_date as string | null, ext);
+    const mins = minutesLate(existing.submitted_at as string | null, due);
+    const pct = penaltyPercent(latePolicyOf(assignment), mins, ext?.waivePenalty === true);
+    updates.raw_grade = finalGrade;
+    updates.late_penalty_percent = pct;
+    updates.submitted_late = mins > 0;
+    updates.minutes_late = mins;
+    finalGrade = applyPenalty(finalGrade, pct);
+    updates.grade = finalGrade;
+  }
+
+  // The mark is for the work read above: if the student handed in again
+  // between that read and this write, nothing is written (the teacher reloads
+  // and grades what is there now).
+  let write = supabaseAdmin.from("submissions").update(updates).eq("id", submissionId);
+  write = existing.submitted_at ? write.eq("submitted_at", existing.submitted_at as string) : write.is("submitted_at", null);
+  const { data: updated, error: updateError } = await write.select().maybeSingle();
+
+  if (updateError) {
+    console.warn("[gradingEngine] grade update failed:", updateError.message);
+    return { ok: false, status: 500, error: "The grade could not be saved. Please try again." };
+  }
+  if (!updated) {
+    return { ok: false, status: 409, error: "The student handed in this work again just now. Reload to see it, then grade it." };
+  }
+
+  // The transcript's row, tried twice: left behind, the student's transcript
+  // kept the old grade (or none) and nothing ever put it right. Said below,
+  // after the notice: saving the same grade again writes it, but doesn't notify.
+  const transcript = {
+    student_id: existing.student_id,
+    school_id: assignment?.courses?.school_id ?? null,
+    course_id: assignment?.course_id ?? null,
+    assignment_id: existing.assignment_id,
+    submission_id: existing.id,
+    grade: String(finalGrade),
+    feedback: feedback ?? null,
+    graded_at: updates.graded_at,
+  };
+  const recordTranscript = async () => (await supabaseAdmin.from("transcripts").upsert(transcript, { onConflict: "submission_id" })).error;
+  const transcriptError = (await recordTranscript()) && (await recordTranscript());
+  if (transcriptError) console.error("[gradingEngine] transcript upsert failed:", transcriptError.message);
+
+  // Re-saving the same mark (e.g. reopening the grading panel and pressing
+  // Save) must not notify the student and parents again.
+  const prevScore = (existing as Record<string, unknown>).raw_grade ?? existing.grade;
+  const unchanged =
+    existing.status === "graded" &&
+    prevScore !== null && prevScore !== undefined &&
+    Number(prevScore) === Number(updates.raw_grade ?? updates.grade) &&
+    (feedback === undefined || (feedback ?? null) === (existing.feedback ?? null));
+
+  if (existing.student_id && params.notify !== false && !unchanged) {
+    const studentId = existing.student_id as string;
+    const points = typeof assignment?.points_possible === "number" ? (assignment.points_possible as number) : null;
+    const penalty =
+      typeof updates.late_penalty_percent === "number" && updates.late_penalty_percent > 0 ? (updates.late_penalty_percent as number) : null;
+    const gradeBody = (l: Locale) => {
+      const score = points === null ? t(l, "notifications.grade.score", { score: String(finalGrade) }) : t(l, "notifications.grade.score_points", { score: String(finalGrade), points });
+      const parts = [penalty === null ? `${score}.` : `${score} ${t(l, "notifications.grade.penalty", { percent: penalty })}.`];
+      if (feedback) parts.push(t(l, "notifications.grade.feedback"));
+      return parts.join(" ");
+    };
+    studentAndParentRecipients([studentId], () => "/dashboard/student/assignments")
+      .then((recipients) =>
+        dispatchNotifications({
+          recipients,
+          type: "grade",
+          category: "grades",
+          title: assignment?.title
+            ? msg("notifications.grade.title", { title: assignment.title as string })
+            : msg("notifications.grade.title_untitled"),
+          body: gradeBody,
+          excludeUserId: gradedBy ?? null,
+          metadata: { submissionId: existing.id, assignmentId: existing.assignment_id, studentId, courseId: assignment?.course_id ?? null },
+          schoolId: assignment?.courses?.school_id ?? null,
+          courseId: assignment?.course_id ?? null,
+          // Only a student still in the school (and their parents while they are).
+          membersOnly: true,
+          // The same mark saved twice at once (double click, two tabs) notifies once.
+          dedupeKey: `grade:${existing.id}:${String(finalGrade)}:${feedback ? String(feedback).length : 0}`,
+          dedupeWindowSeconds: 600,
+        })
+      )
+      .catch((error) => console.warn("[gradingEngine] grade notification failed:", error?.message ?? error));
+  }
+
+  // Certificates in "issue automatically" mode: a grade may complete the
+  // course. Fire-and-forget; a no-op unless the school opted into auto mode.
+  // (Dynamic import: lib/certificates imports this module.)
+  if (existing.student_id && assignment?.course_id) {
+    const sid = existing.student_id as string;
+    const cid = assignment.course_id;
+    import("./certificates")
+      .then((m) => m.maybeIssueCertificate(sid, cid))
+      .catch((e) => console.warn("[gradingEngine] certificate check failed:", e));
+  }
+
+  // A database without the table, or a row it refuses, never blocks the grade.
+  if (transcriptError && !/^(23|42|PGRST)/.test(transcriptError.code ?? "")) return { ok: false, status: 500, error: "The grade is not on the student's transcript yet. Save it again in a moment." };
+  return { ok: true, submission: updated };
+}
+
+// ---------------------------------------------------------------------------
+// computeCourseGrade — the one correct formula for "what's this student's
+// grade in this course," blending assignments, quizzes, and (optionally,
+// per the course's own attendance_weight_percent setting) attendance.
+// Every aggregate-grade call site in the app should go through this rather
+// than recomputing its own average — previously ten different places each
+// had a slightly different, sometimes-disagreeing formula.
+// ---------------------------------------------------------------------------
+
+export interface CourseGradeBreakdown {
+  academicPercent: number | null;
+  attendancePercent: number | null;
+  attendanceWeightPercent: number;
+  overallPercent: number | null;
+  assignmentPointsEarned: number;
+  assignmentPointsPossible: number;
+  quizPointsEarned: number;
+  quizPointsPossible: number;
+}
+
+/**
+ * `heldQuizScores: "exclude"` leaves out quizzes whose scores the teacher is
+ * holding back (release_scores_immediately is not true, the same rule the
+ * quiz pages use). Pass it wherever the grade is shown to the STUDENT, a
+ * parent or anyone outside the school: otherwise the course grade moves the
+ * moment a held quiz is submitted and gives its score away. Teachers and
+ * admins (gradebook) see every quiz.
+ */
+export interface CourseGradeOptions {
+  heldQuizScores?: "include" | "exclude";
+}
+
+/** Quiz ids of a course that count, given the options (quizzes rows: select "*"). */
+function countedQuizIds(rows: Record<string, unknown>[] | null | undefined, opts: CourseGradeOptions): string[] {
+  return (rows ?? [])
+    .filter((q) => opts.heldQuizScores !== "exclude" || q.release_scores_immediately === true)
+    .map((q) => q.id as string);
+}
+
+export async function computeCourseGrade(courseId: string, studentId: string, opts: CourseGradeOptions = {}): Promise<CourseGradeBreakdown> {
+  const [courseRes, assignmentsRes, quizzesRes, attendanceRes] = await Promise.all([
+    supabaseAdmin.from("courses").select("attendance_weight_percent").eq("id", courseId).maybeSingle(),
+    supabaseAdmin
+      .from("assignments")
+      .select("id, points_possible, submissions:submissions(grade, student_id)")
+      .eq("course_id", courseId)
+      .eq("is_published", true),
+    // "*": tolerates a database without release_scores_immediately.
+    supabaseAdmin.from("quizzes").select("*").eq("course_id", courseId),
+    supabaseAdmin.from("attendance").select("status").eq("course_id", courseId).eq("student_id", studentId),
+  ]);
+
+  // A failed lookup is not "no grades": a mark worked out from half the data
+  // would go onto transcripts and certificates. The callers answer an error.
+  const failed = courseRes.error ?? assignmentsRes.error ?? quizzesRes.error ?? attendanceRes.error;
+  if (failed) throw new Error(`course grade lookup failed: ${failed.message}`);
+
+  const assignments = ((assignmentsRes.data ?? []) as unknown as { id: string; points_possible: number | null; submissions: { grade: number | null; student_id: string }[] | null }[]).map((a) => {
+    const mine = (a.submissions ?? []).find((s) => s.student_id === studentId);
+    return { points_possible: a.points_possible, grade: mine ? mine.grade : null };
+  });
+
+  const quizIds = countedQuizIds(quizzesRes.data as Record<string, unknown>[] | null, opts);
+  let attempts: AttemptRow[] = [];
+  if (quizIds.length > 0) {
+    const { data, error } = await supabaseAdmin
+      .from("quiz_attempts")
+      .select("quiz_id, earned_points, total_points, submitted_at")
+      .in("quiz_id", quizIds)
+      .eq("student_id", studentId)
+      // "graded" = every question marked (auto-only quizzes, or essays marked
+      // by the teacher); "submitted" = still waiting on essay marks.
+      .in("status", ["submitted", "graded"])
+      .order("submitted_at", { ascending: false });
+    if (error) throw new Error(`course grade lookup failed: ${error.message}`);
+    attempts = (data ?? []) as AttemptRow[];
+  }
+
+  return breakdownOf(
+    assignments,
+    attempts,
+    (attendanceRes.data ?? []) as { status?: unknown }[],
+    (courseRes.data?.attendance_weight_percent as number | null) ?? 0
+  );
+}
+
+interface AttemptRow { quiz_id: string; earned_points: number | null; total_points: number | null; submitted_at?: string | null }
+
+/**
+ * The formula itself, from one student's rows: each published assignment's
+ * points and that student's grade on it (null = not graded), their quiz
+ * attempts newest first, their attendance rows and the course's weighting.
+ * computeCourseGrade() and computeCourseGrades() both use it, so the
+ * gradebook (many students at once) and every single-student view agree.
+ */
+function breakdownOf(
+  assignments: { points_possible: number | null; grade: number | null }[],
+  attemptsNewestFirst: AttemptRow[],
+  attendanceRows: { status?: unknown }[],
+  attendanceWeightPercent: number
+): CourseGradeBreakdown {
+  let assignmentPointsEarned = 0;
+  let assignmentPointsPossible = 0;
+  for (const a of assignments) {
+    const possible = a.points_possible ?? 0;
+    if (possible <= 0) continue;
+    if (a.grade === null || a.grade === undefined) continue;
+    assignmentPointsEarned += a.grade;
+    assignmentPointsPossible += possible;
+  }
+
+  let quizPointsEarned = 0;
+  let quizPointsPossible = 0;
+  // Best (most recent, since the rows are newest first) attempt per quiz.
+  const seenQuiz = new Set<string>();
+  for (const attempt of attemptsNewestFirst) {
+    const qid = attempt.quiz_id;
+    if (seenQuiz.has(qid)) continue;
+    seenQuiz.add(qid);
+    const earned = attempt.earned_points ?? 0;
+    const total = attempt.total_points ?? 0;
+    if (total <= 0) continue;
+    quizPointsEarned += earned;
+    quizPointsPossible += total;
+  }
+
+  const academicPointsEarned = assignmentPointsEarned + quizPointsEarned;
+  const academicPointsPossible = assignmentPointsPossible + quizPointsPossible;
+  const academicPercent = academicPointsPossible > 0 ? (academicPointsEarned / academicPointsPossible) * 100 : null;
+
+  // Shared definition (lib/attendance.ts): present + late attended, excused
+  // and unmarked sessions not counted.
+  const attendancePercent = attendancePercentOf(tallyAttendance(attendanceRows));
+
+  let overallPercent: number | null;
+  if (attendanceWeightPercent > 0 && attendancePercent !== null && academicPercent !== null) {
+    const w = attendanceWeightPercent / 100;
+    overallPercent = academicPercent * (1 - w) + attendancePercent * w;
+  } else {
+    overallPercent = academicPercent;
+  }
+
+  return {
+    academicPercent: academicPercent !== null ? Math.round(academicPercent * 10) / 10 : null,
+    attendancePercent: attendancePercent !== null ? Math.round(attendancePercent * 10) / 10 : null,
+    attendanceWeightPercent,
+    overallPercent: overallPercent !== null ? Math.round(overallPercent * 10) / 10 : null,
+    assignmentPointsEarned,
+    assignmentPointsPossible,
+    quizPointsEarned,
+    quizPointsPossible,
+  };
+}
+
+/**
+ * computeCourseGrade() for many students of one course in a handful of
+ * queries. The gradebook used to call computeCourseGrade() once per student:
+ * each call re-read every submission of every student in the course, so a
+ * 1,500-student course meant ~6,000 requests and ~8 s per page load.
+ */
+export async function computeCourseGrades(courseId: string, studentIds: string[], opts: CourseGradeOptions = {}): Promise<Map<string, CourseGradeBreakdown>> {
+  const out = new Map<string, CourseGradeBreakdown>();
+  const ids = Array.from(new Set(studentIds));
+  if (ids.length === 0) return out;
+  const [courseRes, assignmentsRes, quizzesRes] = await Promise.all([
+    supabaseAdmin.from("courses").select("attendance_weight_percent").eq("id", courseId).maybeSingle(),
+    supabaseAdmin.from("assignments").select("id, points_possible").eq("course_id", courseId).eq("is_published", true),
+    supabaseAdmin.from("quizzes").select("*").eq("course_id", courseId),
+  ]);
+  // As in computeCourseGrade(): a failed lookup is not "no grades".
+  const failed = courseRes.error ?? assignmentsRes.error ?? quizzesRes.error;
+  if (failed) throw new Error(`course grades lookup failed: ${failed.message}`);
+  const assignments = (assignmentsRes.data ?? []) as { id: string; points_possible: number | null }[];
+  const assignmentIds = assignments.map((a) => a.id);
+  const quizIds = countedQuizIds(quizzesRes.data as Record<string, unknown>[] | null, opts);
+  const wanted = new Set(ids);
+
+  const [subsRes, attemptsRes, attendanceRes] = await Promise.all([
+    assignmentIds.length
+      ? supabaseAdmin.from("submissions").select("assignment_id, student_id, grade").in("assignment_id", assignmentIds)
+      : Promise.resolve({ data: [] as { assignment_id: string; student_id: string; grade: number | null }[] }),
+    quizIds.length
+      ? supabaseAdmin
+          .from("quiz_attempts")
+          .select("quiz_id, student_id, earned_points, total_points, submitted_at")
+          .in("quiz_id", quizIds)
+          .in("status", ["submitted", "graded"])
+          .order("submitted_at", { ascending: false })
+      : Promise.resolve({ data: [] as (AttemptRow & { student_id: string })[] }),
+    supabaseAdmin.from("attendance").select("student_id, status").eq("course_id", courseId),
+  ]);
+
+  for (const r of [subsRes, attemptsRes, attendanceRes] as { error?: { message: string } | null }[]) {
+    if (r.error) throw new Error(`course grades lookup failed: ${r.error.message}`);
+  }
+
+  const gradeBy = new Map<string, number | null>();
+  for (const s of (subsRes.data ?? []) as { assignment_id: string; student_id: string; grade: number | null }[]) {
+    if (!wanted.has(s.student_id)) continue;
+    const key = `${s.student_id}:${s.assignment_id}`;
+    if (!gradeBy.has(key)) gradeBy.set(key, s.grade);
+  }
+  const attemptsBy = new Map<string, AttemptRow[]>();
+  for (const a of (attemptsRes.data ?? []) as (AttemptRow & { student_id: string })[]) {
+    if (!wanted.has(a.student_id)) continue;
+    (attemptsBy.get(a.student_id) ?? attemptsBy.set(a.student_id, []).get(a.student_id)!).push(a);
+  }
+  const attendanceBy = new Map<string, { status?: unknown }[]>();
+  for (const r of (attendanceRes.data ?? []) as { student_id: string; status: unknown }[]) {
+    if (!wanted.has(r.student_id)) continue;
+    (attendanceBy.get(r.student_id) ?? attendanceBy.set(r.student_id, []).get(r.student_id)!).push(r);
+  }
+  const weight = (courseRes.data?.attendance_weight_percent as number | null) ?? 0;
+  for (const id of ids) {
+    out.set(
+      id,
+      breakdownOf(
+        assignments.map((a) => ({ points_possible: a.points_possible, grade: gradeBy.has(`${id}:${a.id}`) ? gradeBy.get(`${id}:${a.id}`)! : null })),
+        attemptsBy.get(id) ?? [],
+        attendanceBy.get(id) ?? [],
+        weight
+      )
+    );
+  }
+  return out;
+}
+
+/** A-F letter grade from a 0-100 percentage, matching the thresholds already used client-side. */
+export function percentToLetterGrade(percent: number | null): string | null {
+  if (percent === null) return null;
+  if (percent >= 90) return "A";
+  if (percent >= 80) return "B";
+  if (percent >= 70) return "C";
+  if (percent >= 60) return "D";
+  return "F";
+}
+
+/** 0-4 GPA points from a 0-100 percentage, matching StudentTranscript's existing mapping. */
+export function percentToGpaPoints(percent: number | null): number | null {
+  if (percent === null) return null;
+  if (percent >= 90) return 4;
+  if (percent >= 80) return 3;
+  if (percent >= 70) return 2;
+  if (percent >= 60) return 1;
+  return 0;
+}

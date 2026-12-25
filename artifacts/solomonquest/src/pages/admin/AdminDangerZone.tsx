@@ -1,6 +1,12 @@
+import { LoadFailed } from "@/components/common/States";
+import { okJson } from "@/lib/okJson";
 import { useEffect, useState } from "react";
+import { OwnerOnlyNote, useOwnerPowers } from "@/components/ownerPowers/ownerPowers";
+import { Rich } from "@/components/accounting/Rich";
+import { t } from "@/i18n";
+import { formatDate } from "@/i18n/format";
+import { statusText } from "./i18nHelpers";
 import { AdminLayout } from "@/components/layout/AdminLayout";
-import { useAuth } from "@/contexts/AuthContext";
 import { useGetMySchool } from "@workspace/api-client-react";
 import { supabase } from "@/lib/supabase";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -19,6 +25,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { AlertTriangle, ArrowLeft, CheckCircle2, XCircle, Loader2, Trash2 } from "lucide-react";
 import { Link } from "wouter";
 import { toast } from "sonner";
+import { BackLink } from "@/components/layout/BackLink";
+import { TransferOwnershipCard } from "@/components/ownership/TransferOwnershipCard";
 
 // ─── helpers ─────────────────────────────────────────────────────────────────
 
@@ -54,12 +62,18 @@ interface DeletionRequest {
 
 // ─── CheckRow ─────────────────────────────────────────────────────────────────
 
+const CHECK_KEYS = {
+  students: { none: "admin.danger.noStudents", some: "admin.danger.hasStudents" },
+  teachers: { none: "admin.danger.noTeachers", some: "admin.danger.hasTeachers" },
+  courses: { none: "admin.danger.noCourses", some: "admin.danger.hasCourses" },
+} as const;
+
 function CheckRow({
-  label,
+  kind,
   count,
   loading,
 }: {
-  label: string;
+  kind: keyof typeof CHECK_KEYS;
   count: number;
   loading: boolean;
 }) {
@@ -69,17 +83,17 @@ function CheckRow({
       {loading ? (
         <Skeleton className="h-5 w-5 rounded-full shrink-0" />
       ) : pass ? (
-        <CheckCircle2 className="h-5 w-5 text-green-500 shrink-0" />
+        <CheckCircle2 className="h-5 w-5 text-success shrink-0" />
       ) : (
-        <XCircle className="h-5 w-5 text-red-500 shrink-0" />
+        <XCircle className="h-5 w-5 text-destructive shrink-0" />
       )}
-      <span className={`text-sm ${pass ? "text-gray-700" : "text-red-600 font-medium"}`}>
+      <span className={`text-sm ${pass ? "text-foreground/80" : "text-destructive font-medium"}`}>
         {loading ? (
           <Skeleton className="h-4 w-48 inline-block" />
         ) : pass ? (
-          `No ${label}`
+          t(CHECK_KEYS[kind].none)
         ) : (
-          `${count} ${label} — must be removed first`
+          t(CHECK_KEYS[kind].some, { count })
         )}
       </span>
     </div>
@@ -91,9 +105,10 @@ function CheckRow({
 type Step = "info" | "confirm" | "reason" | "success";
 
 export default function AdminDangerZone() {
-  const { user } = useAuth();
-  const { data: school, isLoading: schoolLoading } = useGetMySchool();
+  const { data: school, isLoading: schoolLoading, isError: schoolFailed, refetch: refetchSchool } = useGetMySchool();
   const schoolId = school?.id as string | undefined;
+  // Asking for the school to be deleted is the owner's (or an admin they allow).
+  const deletionLocked = useOwnerPowers(schoolId).locked("deletion");
 
   // counts
   const [counts, setCounts] = useState<Counts>({ students: 0, teachers: 0, courses: 0 });
@@ -114,15 +129,20 @@ export default function AdminDangerZone() {
   const [reason, setReason] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
+  // "0 students, 0 courses, ready to delete" is only said when the school answered.
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+
   // fetch counts
   useEffect(() => {
     if (!schoolId) return;
+    setFailed(false);
     setCountsLoading(true);
 
     Promise.all([
-      apiFetch(`/api/users?school_id=${schoolId}&role=student`).then((r) => r.json()),
-      apiFetch(`/api/users?school_id=${schoolId}&role=teacher`).then((r) => r.json()),
-      apiFetch(`/api/courses?school_id=${schoolId}`).then((r) => r.json()),
+      apiFetch(`/api/users?school_id=${schoolId}&role=student`).then(okJson),
+      apiFetch(`/api/users?school_id=${schoolId}&role=teacher`).then(okJson),
+      apiFetch(`/api/courses?school_id=${schoolId}`).then(okJson),
     ])
       .then(([students, teachers, courses]) => {
         const studentCount = Array.isArray(students)
@@ -148,23 +168,23 @@ export default function AdminDangerZone() {
           : 0;
         setCounts({ students: studentCount, teachers: teacherCount, courses: courseCount });
       })
-      .catch(() => {})
+      .catch(() => setFailed(true))
       .finally(() => setCountsLoading(false));
-  }, [schoolId]);
+  }, [schoolId, attempt]);
 
   // fetch deletion request status
   useEffect(() => {
     if (!schoolId) return;
     setStatusLoading(true);
     apiFetch(`/api/schools/${schoolId}/deletion-status`)
-      .then((r) => r.json())
+      .then(okJson)
       .then((data) => {
         setExistingRequest(data?.request ?? null);
         if (data?.request) setStep("success");
       })
-      .catch(() => {})
+      .catch(() => setFailed(true))
       .finally(() => setStatusLoading(false));
-  }, [schoolId]);
+  }, [schoolId, attempt]);
 
   const allClear =
     !countsLoading &&
@@ -195,7 +215,7 @@ export default function AdminDangerZone() {
       });
       const data = await res.json();
       if (!res.ok) {
-        toast.error(data?.error ?? "Failed to submit deletion request.");
+        toast.error(data?.error ?? t("admin.danger.deletionFailed"));
         return;
       }
       setExistingRequest({
@@ -206,9 +226,9 @@ export default function AdminDangerZone() {
       });
       setStep("success");
       setDialogOpen(false);
-      toast.success("Deletion request submitted.");
+      toast.success(t("admin.danger.deletionSubmitted"));
     } catch {
-      toast.error("Failed to submit deletion request.");
+      toast.error(t("admin.danger.deletionFailed"));
     } finally {
       setSubmitting(false);
     }
@@ -224,17 +244,19 @@ export default function AdminDangerZone() {
     }
   };
 
+  if (schoolFailed && !school) {
+    return (
+      <AdminLayout>
+        <BackLink href="/dashboard/admin" label={t("admin.danger.backToDashboard")} />
+        <LoadFailed onRetry={() => void refetchSchool()} />
+      </AdminLayout>
+    );
+  }
+
   if (schoolLoading || statusLoading) {
     return (
       <AdminLayout>
-        <div className="px-6 pt-4 pb-0">
-          <Link href="/dashboard/admin">
-            <button className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors">
-              <ArrowLeft className="h-4 w-4" />
-              Back to Dashboard
-            </button>
-          </Link>
-        </div>
+        <BackLink href="/dashboard/admin" label={t("admin.danger.backToDashboard")} />
         <div className="space-y-4 max-w-2xl">
           <Skeleton className="h-8 w-48" />
           <Skeleton className="h-64 w-full rounded-xl" />
@@ -245,97 +267,91 @@ export default function AdminDangerZone() {
 
   return (
     <AdminLayout>
-      <div className="px-6 pt-4 pb-0">
-        <Link href="/dashboard/admin">
-          <button className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors">
-            <ArrowLeft className="h-4 w-4" />
-            Back to Dashboard
-          </button>
-        </Link>
-      </div>
+      <BackLink href="/dashboard/admin" label={t("admin.danger.backToDashboard")} />
       <div className="space-y-6 max-w-2xl">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-gray-900">Danger Zone</h1>
+          <h1>{t("admin.danger.title")}</h1>
           <p className="text-muted-foreground mt-0.5">
-            Irreversible actions for your school. Proceed with caution.
+            {t("admin.danger.subtitle")}
           </p>
         </div>
 
         {/* Success / existing request banner */}
         {step === "success" && existingRequest && (
-          <div className="flex items-start gap-3 p-4 rounded-xl border border-green-200 bg-green-50 text-green-800">
-            <CheckCircle2 className="h-5 w-5 mt-0.5 shrink-0 text-green-600" />
+          <div className="flex items-start gap-3 p-4 rounded-xl border border-success/30 bg-success/10 text-success">
+            <CheckCircle2 className="h-5 w-5 mt-0.5 shrink-0 text-success" />
             <div className="space-y-1">
-              <p className="font-semibold text-green-900">Deletion Request Submitted</p>
+              <p className="font-semibold text-success">{t("admin.danger.requestSubmitted")}</p>
               <p className="text-sm">
-                Our team has been notified and will reach out to confirm your request within
-                1-2 business days. If you change your mind, contact{" "}
-                <a
-                  href="mailto:support@solomonquest.com"
-                  className="underline font-medium"
-                >
-                  support@solomonquest.com
-                </a>
+                <Rich
+                  text={t("admin.danger.teamNotified", { email: "support@solomonquest.com" })}
+                  tags={{
+                    link: (s) => (
+                      <a href="mailto:support@solomonquest.com" className="underline font-medium">
+                        {s}
+                      </a>
+                    ),
+                  }}
+                />
               </p>
-              <div className="mt-2 flex items-center gap-4 text-xs text-green-700">
+              <div className="mt-2 flex items-center gap-4 text-xs text-success">
                 <span>
-                  Status:{" "}
-                  <span className="capitalize font-semibold">{existingRequest.status}</span>
+                  {t("admin.danger.status")}
+                  <span className="capitalize font-semibold">{statusText(existingRequest.status)}</span>
                 </span>
                 <span>
-                  Submitted:{" "}
-                  {new Date(existingRequest.created_at).toLocaleDateString("en-US", {
-                    month: "short",
-                    day: "numeric",
-                    year: "numeric",
-                  })}
+                  {t("admin.danger.submitted", { date: formatDate(existingRequest.created_at) })}
                 </span>
               </div>
             </div>
           </div>
         )}
 
+        {/* Transfer ownership: the owner only (the API decides; components/ownership). */}
+        <TransferOwnershipCard schoolId={schoolId} />
+
         {/* Main deletion card */}
-        {step !== "success" && (
-          <Card className="border border-red-200 shadow-sm">
+        {step !== "success" && failed && <LoadFailed onRetry={() => setAttempt((n) => n + 1)} />}
+        {step !== "success" && !failed && (
+          <Card className="border border-destructive/30 shadow-sm">
             <CardHeader className="pb-3">
               <div className="flex items-center gap-2">
-                <div className="flex items-center justify-center h-9 w-9 rounded-lg bg-red-100">
-                  <Trash2 className="h-5 w-5 text-red-600" />
+                <div className="flex items-center justify-center h-9 w-9 rounded-lg bg-destructive/10">
+                  <Trash2 className="h-5 w-5 text-destructive" />
                 </div>
                 <div>
-                  <CardTitle className="text-base text-gray-900">School Deletion</CardTitle>
+                  <CardTitle className="text-base text-foreground">{t("admin.danger.schoolDeletion")}</CardTitle>
                   <CardDescription>
-                    Permanent and cannot be undone after 30 days.
+                    {t("admin.danger.schoolDeletionDesc")}
                   </CardDescription>
                 </div>
               </div>
             </CardHeader>
 
             <CardContent className="space-y-5">
+              {deletionLocked && <OwnerOnlyNote />}
               {/* Warning */}
-              <div className="flex items-start gap-3 p-3 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-sm">
+              <div className="flex items-start gap-3 p-3 rounded-lg bg-warning/10 border border-warning/30 text-warning text-sm">
                 <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
                 <p>
-                  Deleting your school is <strong>permanent</strong> and cannot be undone after
-                  30 days. Before you can request deletion, all of the following must be true:
+                  <Rich text={t("admin.danger.deletionWarning")} tags={{ b: (s) => <strong>{s}</strong> }} />
                 </p>
               </div>
 
               {/* Checklist */}
               <div className="divide-y rounded-lg border px-4">
                 <CheckRow
-                  label="active students"
+                  kind="students"
                   count={counts.students}
                   loading={countsLoading}
                 />
                 <CheckRow
-                  label="active teachers"
+                  kind="teachers"
                   count={counts.teachers}
                   loading={countsLoading}
                 />
                 <CheckRow
-                  label="active courses"
+                  kind="courses"
                   count={counts.courses}
                   loading={countsLoading}
                 />
@@ -343,17 +359,17 @@ export default function AdminDangerZone() {
 
               <Button
                 variant="destructive"
-                disabled={!allClear}
+                disabled={!allClear || deletionLocked}
                 onClick={handleRequestDeletion}
                 className="w-full sm:w-auto"
               >
                 <Trash2 className="mr-2 h-4 w-4" />
-                Request Deletion
+                {t("admin.danger.requestDeletion")}
               </Button>
 
               {!allClear && !countsLoading && (
                 <p className="text-xs text-muted-foreground">
-                  Resolve all issues above before you can request deletion.
+                  {t("admin.danger.resolveFirst")}
                 </p>
               )}
             </CardContent>
@@ -367,21 +383,19 @@ export default function AdminDangerZone() {
             {step === "confirm" && (
               <>
                 <DialogHeader>
-                  <DialogTitle className="text-red-700">Are you absolutely sure?</DialogTitle>
+                  <DialogTitle className="text-destructive">{t("admin.danger.areYouSure")}</DialogTitle>
                   <DialogDescription>
-                    This will submit a deletion request to the SolomonQuest team. They will
-                    contact you to confirm before proceeding.
+                    {t("admin.danger.confirmDesc")}
                   </DialogDescription>
                 </DialogHeader>
 
                 <div className="space-y-4 pt-2">
                   <div className="space-y-1.5">
                     <Label>
-                      Type{" "}
-                      <span className="font-semibold text-gray-800">
-                        {school?.name ?? "your school name"}
-                      </span>{" "}
-                      to confirm:
+                      <Rich
+                        text={t("admin.danger.typeToConfirm", { name: school?.name ?? t("admin.danger.yourSchoolName") })}
+                        tags={{ b: (s) => <span className="font-semibold text-foreground">{s}</span> }}
+                      />
                     </Label>
                     <Input
                       value={nameInput}
@@ -393,14 +407,14 @@ export default function AdminDangerZone() {
 
                   <div className="flex gap-2 justify-end">
                     <Button variant="outline" onClick={() => handleDialogClose(false)}>
-                      Cancel
+                      {t("common.cancel")}
                     </Button>
                     <Button
                       variant="destructive"
                       disabled={!nameMatches}
                       onClick={handleConfirmName}
                     >
-                      Yes, request deletion
+                      {t("admin.danger.yesRequest")}
                     </Button>
                   </div>
                 </div>
@@ -411,9 +425,9 @@ export default function AdminDangerZone() {
             {step === "reason" && (
               <>
                 <DialogHeader>
-                  <DialogTitle>Why do you want to delete this school?</DialogTitle>
+                  <DialogTitle>{t("admin.danger.whyTitle")}</DialogTitle>
                   <DialogDescription>
-                    This is optional, but helps our team understand your needs.
+                    {t("admin.danger.whyDesc")}
                   </DialogDescription>
                 </DialogHeader>
 
@@ -421,7 +435,7 @@ export default function AdminDangerZone() {
                   <Textarea
                     value={reason}
                     onChange={(e) => setReason(e.target.value)}
-                    placeholder="e.g. We are migrating to another platform, closing operations..."
+                    placeholder={t("admin.danger.reasonPlaceholder")}
                     rows={4}
                     autoFocus
                   />
@@ -433,7 +447,7 @@ export default function AdminDangerZone() {
                         setStep("confirm");
                       }}
                     >
-                      Back
+                      {t("common.back")}
                     </Button>
                     <Button
                       variant="destructive"
@@ -445,7 +459,7 @@ export default function AdminDangerZone() {
                       ) : (
                         <Trash2 className="mr-2 h-4 w-4" />
                       )}
-                      Submit Request
+                      {t("admin.danger.submitRequest")}
                     </Button>
                   </div>
                 </div>

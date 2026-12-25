@@ -1,0 +1,1193 @@
+{
+ "areas": {
+  "admission-payments.sql": {
+   "date": "2026-12-25",
+   "how": "attacked",
+   "hash": "00af7d873ad0",
+   "evidence": "docs/sweeps/2026-12-24.md: as the wrong people, or request by request with the database failing"
+  },
+  "artifacts/api-server/src/app.ts": {
+   "date": "2026-12-25",
+   "how": "read",
+   "hash": "004bc69c15b9",
+   "evidence": "docs/sweeps/2026-12-24.md, section 6"
+  },
+  "artifacts/api-server/src/lib/activeSchoolGuard.ts": {
+   "date": "2026-12-25",
+   "how": "read",
+   "hash": "8209601fc711",
+   "evidence": "docs/sweeps/2026-12-24.md, section 6"
+  },
+  "artifacts/api-server/src/lib/admissionApproval.ts": {
+   "date": "2026-12-25",
+   "how": "attacked",
+   "hash": "d5f2bf97f478",
+   "evidence": "docs/sweeps/2026-12-24.md: as the wrong people, or request by request with the database failing"
+  },
+  "artifacts/api-server/src/lib/admissionPayments.ts": {
+   "date": "2026-12-25",
+   "how": "attacked",
+   "hash": "10a5ef0edbfe",
+   "evidence": "docs/sweeps/2026-12-24.md: as the wrong people, or request by request with the database failing"
+  },
+  "artifacts/api-server/src/lib/appUrl.ts": {
+   "date": "2026-12-25",
+   "how": "tested",
+   "hash": "08bc67705025",
+   "evidence": "docs/sweeps/2026-12-24.md: suites db-down, records, public"
+  },
+  "artifacts/api-server/src/lib/assistContext.ts": {
+   "date": "2026-12-25",
+   "how": "read",
+   "hash": "8d21183930c7",
+   "evidence": "docs/sweeps/2026-12-24.md, section 6"
+  },
+  "artifacts/api-server/src/lib/attendance.ts": {
+   "date": "2026-12-25",
+   "how": "attacked",
+   "hash": "6c65f584f92b",
+   "evidence": "docs/sweeps/2026-12-24.md: as the wrong people, or request by request with the database failing"
+  },
+  "artifacts/api-server/src/lib/certificates.ts": {
+   "date": "2026-12-25",
+   "how": "tested",
+   "hash": "f437ad3922d8",
+   "evidence": "docs/sweeps/2026-12-24.md: suites db-down, records, public"
+  },
+  "artifacts/api-server/src/lib/checkoutGuard.ts": {
+   "date": "2026-12-25",
+   "how": "attacked",
+   "hash": "e099cd5a155c",
+   "evidence": "docs/sweeps/2026-12-24.md: as the wrong people, or request by request with the database failing"
+  },
+  "artifacts/api-server/src/lib/coverLibrary.ts": {
+   "date": "2026-12-25",
+   "how": "read",
+   "hash": "0a78b61c1c68",
+   "evidence": "docs/sweeps/2026-12-24.md, section 6"
+  },
+  "artifacts/api-server/src/lib/dbFailures.ts": {
+   "date": "2026-12-25",
+   "how": "attacked",
+   "hash": "49fa8666c0ed",
+   "evidence": "docs/sweeps/2026-12-24.md: as the wrong people, or request by request with the database failing"
+  },
+  "artifacts/api-server/src/lib/deletedPrograms.ts": {
+   "date": "2026-12-25",
+   "how": "attacked",
+   "hash": "85983de23c03",
+   "evidence": "docs/sweeps/2026-12-24.md: as the wrong people, or request by request with the database failing"
+  },
+  "artifacts/api-server/src/lib/digestDispatcher.ts": {
+   "date": "2026-12-25",
+   "how": "read",
+   "hash": "9f51028688e5",
+   "evidence": "docs/sweeps/2026-12-24.md, section 6"
+  },
+  "artifacts/api-server/src/lib/digestSchedule.ts": {
+   "date": "2026-12-25",
+   "how": "read",
+   "hash": "38bee561d188",
+   "evidence": "docs/sweeps/2026-12-24.md, section 6"
+  },
+  "artifacts/api-server/src/lib/donations.ts": {
+   "date": "2026-12-25",
+   "how": "attacked",
+   "hash": "03a5a4070bc6",
+   "evidence": "docs/sweeps/2026-12-24.md: as the wrong people, or request by request with the database failing"
+  },
+  "artifacts/api-server/src/lib/dueSoon.ts": {
+   "date": "2026-12-25",
+   "how": "attacked",
+   "hash": "19d4058d6b9d",
+   "evidence": "docs/sweeps/2026-12-24.md: as the wrong people, or request by request with the database failing"
+  },
+  "artifacts/api-server/src/lib/enrollment.ts": {
+   "date": "2026-12-25",
+   "how": "attacked",
+   "hash": "651b1c5310be",
+   "evidence": "docs/sweeps/2026-12-24.md: as the wrong people, or request by request with the database failing"
+  },
+  "artifacts/api-server/src/lib/enrollmentCharges.ts": {
+   "date": "2026-12-25",
+   "how": "attacked",
+   "hash": "5906b61832f2",
+   "evidence": "docs/sweeps/2026-12-24.md: as the wrong people, or request by request with the database failing"
+  },
+  "artifacts/api-server/src/lib/featureFlags.ts": {
+   "date": "2026-12-25",
+   "how": "tested",
+   "hash": "aaed3d96317b",
+   "evidence": "docs/sweeps/2026-12-24.md: suites db-down, records, public"
+  },
+  "artifacts/api-server/src/lib/givingEmails.ts": {
+   "date": "2026-12-25",
+   "how": "read",
+   "hash": "19c19da106d2",
+   "evidence": "docs/sweeps/2026-12-24.md, section 6"
+  },
+  "artifacts/api-server/src/lib/gradingEngine.ts": {
+   "date": "2026-12-25",
+   "how": "tested",
+   "hash": "460da87fa558",
+   "evidence": "docs/sweeps/2026-12-24.md: suites db-down, records, public"
+  },
+  "artifacts/api-server/src/lib/guestApplications.ts": {
+   "date": "2026-12-25",
+   "how": "read",
+   "hash": "7de426c2b81d",
+   "evidence": "docs/sweeps/2026-12-24.md, section 6"
+  },
+  "artifacts/api-server/src/lib/lateWork.ts": {
+   "date": "2026-12-25",
+   "how": "tested",
+   "hash": "5fa50173796a",
+   "evidence": "docs/sweeps/2026-12-24.md: suites db-down, records, public"
+  },
+  "artifacts/api-server/src/lib/memberships.ts": {
+   "date": "2026-12-25",
+   "how": "attacked",
+   "hash": "02467c4fea5d",
+   "evidence": "docs/sweeps/2026-12-24.md: as the wrong people, or request by request with the database failing"
+  },
+  "artifacts/api-server/src/lib/namedUuid.ts": {
+   "date": "2026-12-25",
+   "how": "attacked",
+   "hash": "c793db2712b8",
+   "evidence": "docs/sweeps/2026-12-24.md: as the wrong people, or request by request with the database failing"
+  },
+  "artifacts/api-server/src/lib/notifications.ts": {
+   "date": "2026-12-25",
+   "how": "tested",
+   "hash": "980bb72581a9",
+   "evidence": "docs/sweeps/2026-12-24.md: suites db-down, records, public"
+  },
+  "artifacts/api-server/src/lib/priorGrades.ts": {
+   "date": "2026-12-25",
+   "how": "read",
+   "hash": "4f1a8e3e0d10",
+   "evidence": "docs/sweeps/2026-12-24.md, section 6"
+  },
+  "artifacts/api-server/src/lib/programDates.ts": {
+   "date": "2026-12-25",
+   "how": "tested",
+   "hash": "30bf7586b348",
+   "evidence": "docs/sweeps/2026-12-24.md: suites db-down, records, public"
+  },
+  "artifacts/api-server/src/lib/programReminders.ts": {
+   "date": "2026-12-25",
+   "how": "attacked",
+   "hash": "ce2de57d0b1d",
+   "evidence": "docs/sweeps/2026-12-24.md: as the wrong people, or request by request with the database failing"
+  },
+  "artifacts/api-server/src/lib/programTuition.ts": {
+   "date": "2026-12-25",
+   "how": "read",
+   "hash": "2e432f367584",
+   "evidence": "docs/sweeps/2026-12-24.md, section 6"
+  },
+  "artifacts/api-server/src/lib/purgeErrors.ts": {
+   "date": "2026-12-25",
+   "how": "tested",
+   "hash": "8b09d73d1a23",
+   "evidence": "docs/sweeps/2026-12-24.md: suites db-down, records, public"
+  },
+  "artifacts/api-server/src/lib/reauth.ts": {
+   "date": "2026-12-25",
+   "how": "tested",
+   "hash": "00e879ffc019",
+   "evidence": "docs/sweeps/2026-12-24.md: suites db-down, records, public"
+  },
+  "artifacts/api-server/src/lib/reminderDispatcher.ts": {
+   "date": "2026-12-25",
+   "how": "attacked",
+   "hash": "c30e75fc13da",
+   "evidence": "docs/sweeps/2026-12-24.md: as the wrong people, or request by request with the database failing"
+  },
+  "artifacts/api-server/src/lib/restFetch.ts": {
+   "date": "2026-12-25",
+   "how": "attacked",
+   "hash": "c3881f69737c",
+   "evidence": "docs/sweeps/2026-12-24.md: as the wrong people, or request by request with the database failing"
+  },
+  "artifacts/api-server/src/lib/roleFeatures.ts": {
+   "date": "2026-12-25",
+   "how": "read",
+   "hash": "56254b10657b",
+   "evidence": "docs/sweeps/2026-12-24.md, section 6"
+  },
+  "artifacts/api-server/src/lib/scheduledJobs.ts": {
+   "date": "2026-12-25",
+   "how": "attacked",
+   "hash": "b4be9300e6b6",
+   "evidence": "docs/sweeps/2026-12-24.md: as the wrong people, or request by request with the database failing"
+  },
+  "artifacts/api-server/src/lib/schoolChangeLog.ts": {
+   "date": "2026-12-25",
+   "how": "read",
+   "hash": "c014f036d1c8",
+   "evidence": "docs/sweeps/2026-12-24.md, section 6"
+  },
+  "artifacts/api-server/src/lib/sponsorship.ts": {
+   "date": "2026-12-25",
+   "how": "attacked",
+   "hash": "8ea1a8e8b375",
+   "evidence": "docs/sweeps/2026-12-24.md: as the wrong people, or request by request with the database failing"
+  },
+  "artifacts/api-server/src/lib/standaloneEnrollment.ts": {
+   "date": "2026-12-25",
+   "how": "attacked",
+   "hash": "aaba06512f7c",
+   "evidence": "docs/sweeps/2026-12-24.md: as the wrong people, or request by request with the database failing"
+  },
+  "artifacts/api-server/src/lib/stripeDisputes.ts": {
+   "date": "2026-12-25",
+   "how": "attacked",
+   "hash": "f67cbcf52bba",
+   "evidence": "docs/sweeps/2026-12-24.md: as the wrong people, or request by request with the database failing"
+  },
+  "artifacts/api-server/src/lib/stripeRefunds.ts": {
+   "date": "2026-12-25",
+   "how": "attacked",
+   "hash": "50527aeb1443",
+   "evidence": "docs/sweeps/2026-12-24.md: as the wrong people, or request by request with the database failing"
+  },
+  "artifacts/api-server/src/lib/tenant.ts": {
+   "date": "2026-12-25",
+   "how": "attacked",
+   "hash": "e3ae4877b0c8",
+   "evidence": "docs/sweeps/2026-12-24.md: as the wrong people, or request by request with the database failing"
+  },
+  "artifacts/api-server/src/lib/viewAs.ts": {
+   "date": "2026-12-25",
+   "how": "attacked",
+   "hash": "ebdf72875105",
+   "evidence": "docs/sweeps/2026-12-24.md: as the wrong people, or request by request with the database failing"
+  },
+  "artifacts/api-server/src/lib/viewSession.ts": {
+   "date": "2026-12-25",
+   "how": "read",
+   "hash": "8657705ca6a2",
+   "evidence": "docs/sweeps/2026-12-24.md, section 6"
+  },
+  "artifacts/api-server/src/middlewares/auth.ts": {
+   "date": "2026-12-25",
+   "how": "read",
+   "hash": "5ee9f62fd3a9",
+   "evidence": "docs/sweeps/2026-12-24.md, section 6"
+  },
+  "artifacts/api-server/src/routes/accounting.ts": {
+   "date": "2026-12-25",
+   "how": "attacked",
+   "hash": "d367c4d5c111",
+   "evidence": "docs/sweeps/2026-12-24.md: as the wrong people, or request by request with the database failing"
+  },
+  "artifacts/api-server/src/routes/admission-payments.ts": {
+   "date": "2026-12-25",
+   "how": "attacked",
+   "hash": "dedf4d4e9509",
+   "evidence": "docs/sweeps/2026-12-24.md: as the wrong people, or request by request with the database failing"
+  },
+  "artifacts/api-server/src/routes/admissions.ts": {
+   "date": "2026-12-25",
+   "how": "tested",
+   "hash": "c72f4323530f",
+   "evidence": "docs/sweeps/2026-12-24.md: suites db-down, records, public"
+  },
+  "artifacts/api-server/src/routes/agent.ts": {
+   "date": "2026-12-25",
+   "how": "read",
+   "hash": "cfdab29df23e",
+   "evidence": "docs/sweeps/2026-12-24.md, section 6"
+  },
+  "artifacts/api-server/src/routes/analytics.ts": {
+   "date": "2026-12-25",
+   "how": "read",
+   "hash": "dd5341f4b7a7",
+   "evidence": "docs/sweeps/2026-12-24.md, section 6"
+  },
+  "artifacts/api-server/src/routes/applications.ts": {
+   "date": "2026-12-25",
+   "how": "attacked",
+   "hash": "fb9ba1ad8040",
+   "evidence": "docs/sweeps/2026-12-24.md: as the wrong people, or request by request with the database failing"
+  },
+  "artifacts/api-server/src/routes/assist-live.ts": {
+   "date": "2026-12-25",
+   "how": "read",
+   "hash": "5ca827455393",
+   "evidence": "docs/sweeps/2026-12-24.md, section 6"
+  },
+  "artifacts/api-server/src/routes/attendance.ts": {
+   "date": "2026-12-25",
+   "how": "attacked",
+   "hash": "f05e8251619b",
+   "evidence": "docs/sweeps/2026-12-24.md: as the wrong people, or request by request with the database failing"
+  },
+  "artifacts/api-server/src/routes/bulk-actions.ts": {
+   "date": "2026-12-25",
+   "how": "attacked",
+   "hash": "bba7aca513e0",
+   "evidence": "docs/sweeps/2026-12-24.md: as the wrong people, or request by request with the database failing"
+  },
+  "artifacts/api-server/src/routes/calendar.ts": {
+   "date": "2026-12-25",
+   "how": "read",
+   "hash": "6b291b06c95f",
+   "evidence": "docs/sweeps/2026-12-24.md, section 6"
+  },
+  "artifacts/api-server/src/routes/certificates.ts": {
+   "date": "2026-12-25",
+   "how": "attacked",
+   "hash": "a506022f7d22",
+   "evidence": "docs/sweeps/2026-12-24.md: as the wrong people, or request by request with the database failing"
+  },
+  "artifacts/api-server/src/routes/chat.ts": {
+   "date": "2026-12-25",
+   "how": "attacked",
+   "hash": "874d920564df",
+   "evidence": "docs/sweeps/2026-12-24.md: as the wrong people, or request by request with the database failing"
+  },
+  "artifacts/api-server/src/routes/course-modules.ts": {
+   "date": "2026-12-25",
+   "how": "tested",
+   "hash": "dee562dd6c8d",
+   "evidence": "docs/sweeps/2026-12-24.md: suites db-down, records, public"
+  },
+  "artifacts/api-server/src/routes/courses.ts": {
+   "date": "2026-12-25",
+   "how": "attacked",
+   "hash": "f490746dbffa",
+   "evidence": "docs/sweeps/2026-12-24.md: as the wrong people, or request by request with the database failing"
+  },
+  "artifacts/api-server/src/routes/form-builder.ts": {
+   "date": "2026-12-25",
+   "how": "read",
+   "hash": "c908270943d2",
+   "evidence": "docs/sweeps/2026-12-24.md, section 6"
+  },
+  "artifacts/api-server/src/routes/forum.ts": {
+   "date": "2026-12-25",
+   "how": "attacked",
+   "hash": "56d8d122f090",
+   "evidence": "docs/sweeps/2026-12-24.md: as the wrong people, or request by request with the database failing"
+  },
+  "artifacts/api-server/src/routes/giving.ts": {
+   "date": "2026-12-25",
+   "how": "attacked",
+   "hash": "4f58868247e6",
+   "evidence": "docs/sweeps/2026-12-24.md: as the wrong people, or request by request with the database failing"
+  },
+  "artifacts/api-server/src/routes/grading.ts": {
+   "date": "2026-12-25",
+   "how": "tested",
+   "hash": "d6509096b953",
+   "evidence": "docs/sweeps/2026-12-24.md: suites db-down, records, public"
+  },
+  "artifacts/api-server/src/routes/help-sessions.ts": {
+   "date": "2026-12-25",
+   "how": "attacked",
+   "hash": "e2fd4a429e79",
+   "evidence": "docs/sweeps/2026-12-24.md: as the wrong people, or request by request with the database failing"
+  },
+  "artifacts/api-server/src/routes/impersonation.ts": {
+   "date": "2026-12-25",
+   "how": "attacked",
+   "hash": "761455931106",
+   "evidence": "docs/sweeps/2026-12-24.md: as the wrong people, or request by request with the database failing"
+  },
+  "artifacts/api-server/src/routes/internal.ts": {
+   "date": "2026-12-25",
+   "how": "attacked",
+   "hash": "a01cfc09da62",
+   "evidence": "docs/sweeps/2026-12-24.md: as the wrong people, or request by request with the database failing"
+  },
+  "artifacts/api-server/src/routes/invitations.ts": {
+   "date": "2026-12-25",
+   "how": "attacked",
+   "hash": "5c0befe49a63",
+   "evidence": "docs/sweeps/2026-12-24.md: as the wrong people, or request by request with the database failing"
+  },
+  "artifacts/api-server/src/routes/ownership-transfer.ts": {
+   "date": "2026-12-25",
+   "how": "attacked",
+   "hash": "a67dc2bd7779",
+   "evidence": "docs/sweeps/2026-12-24.md: as the wrong people, or request by request with the database failing"
+  },
+  "artifacts/api-server/src/routes/platform-view.ts": {
+   "date": "2026-12-25",
+   "how": "read",
+   "hash": "08fa66c7329e",
+   "evidence": "docs/sweeps/2026-12-24.md, section 6"
+  },
+  "artifacts/api-server/src/routes/programs.ts": {
+   "date": "2026-12-25",
+   "how": "attacked",
+   "hash": "ce29d4d354c7",
+   "evidence": "docs/sweeps/2026-12-24.md: as the wrong people, or request by request with the database failing"
+  },
+  "artifacts/api-server/src/routes/quizzes.ts": {
+   "date": "2026-12-25",
+   "how": "attacked",
+   "hash": "deee11256d2c",
+   "evidence": "docs/sweeps/2026-12-24.md: as the wrong people, or request by request with the database failing"
+  },
+  "artifacts/api-server/src/routes/reminders.ts": {
+   "date": "2026-12-25",
+   "how": "attacked",
+   "hash": "9bfa02882a6a",
+   "evidence": "docs/sweeps/2026-12-24.md: as the wrong people, or request by request with the database failing"
+  },
+  "artifacts/api-server/src/routes/school-requests.ts": {
+   "date": "2026-12-25",
+   "how": "attacked",
+   "hash": "5fd8c62a3d61",
+   "evidence": "docs/sweeps/2026-12-24.md: as the wrong people, or request by request with the database failing"
+  },
+  "artifacts/api-server/src/routes/schools.ts": {
+   "date": "2026-12-25",
+   "how": "tested",
+   "hash": "a1a506299c48",
+   "evidence": "docs/sweeps/2026-12-24.md: suites db-down, records, public"
+  },
+  "artifacts/api-server/src/routes/stripe-connect.ts": {
+   "date": "2026-12-25",
+   "how": "tested",
+   "hash": "8a022a9354ee",
+   "evidence": "docs/sweeps/2026-12-24.md: suites db-down, records, public"
+  },
+  "artifacts/api-server/src/routes/stripe-webhook.ts": {
+   "date": "2026-12-25",
+   "how": "attacked",
+   "hash": "a51fb8424fe5",
+   "evidence": "docs/sweeps/2026-12-24.md: as the wrong people, or request by request with the database failing"
+  },
+  "artifacts/api-server/src/routes/submissions.ts": {
+   "date": "2026-12-25",
+   "how": "tested",
+   "hash": "d45244255589",
+   "evidence": "docs/sweeps/2026-12-24.md: suites db-down, records, public"
+  },
+  "artifacts/api-server/src/routes/super-admin.ts": {
+   "date": "2026-12-25",
+   "how": "attacked",
+   "hash": "a9400db3181c",
+   "evidence": "docs/sweeps/2026-12-24.md: as the wrong people, or request by request with the database failing"
+  },
+  "artifacts/api-server/src/routes/terms.ts": {
+   "date": "2026-12-25",
+   "how": "attacked",
+   "hash": "28262ca933ac",
+   "evidence": "docs/sweeps/2026-12-24.md: as the wrong people, or request by request with the database failing"
+  },
+  "artifacts/api-server/src/routes/transcript-shares.ts": {
+   "date": "2026-12-25",
+   "how": "attacked",
+   "hash": "428ac6f3a00a",
+   "evidence": "docs/sweeps/2026-12-24.md: as the wrong people, or request by request with the database failing"
+  },
+  "artifacts/api-server/src/routes/tuition-ledger.ts": {
+   "date": "2026-12-25",
+   "how": "attacked",
+   "hash": "1bef9f3aa0b0",
+   "evidence": "docs/sweeps/2026-12-24.md: as the wrong people, or request by request with the database failing"
+  },
+  "artifacts/api-server/src/routes/tuition-pricing.ts": {
+   "date": "2026-12-25",
+   "how": "tested",
+   "hash": "afedeaf772be",
+   "evidence": "docs/sweeps/2026-12-24.md: suites db-down, records, public"
+  },
+  "artifacts/api-server/src/routes/tuition.ts": {
+   "date": "2026-12-25",
+   "how": "attacked",
+   "hash": "b11d9d0a40f9",
+   "evidence": "docs/sweeps/2026-12-24.md: as the wrong people, or request by request with the database failing"
+  },
+  "artifacts/api-server/src/routes/users.ts": {
+   "date": "2026-12-25",
+   "how": "attacked",
+   "hash": "b5f2be5097ca",
+   "evidence": "docs/sweeps/2026-12-24.md: as the wrong people, or request by request with the database failing"
+  },
+  "artifacts/api-server/src/routes/zelle.ts": {
+   "date": "2026-12-25",
+   "how": "attacked",
+   "hash": "9ee3ac4abc5c",
+   "evidence": "docs/sweeps/2026-12-24.md: as the wrong people, or request by request with the database failing"
+  },
+  "artifacts/solomonquest/src/components/ImpersonationBanner.tsx": {
+   "date": "2026-12-25",
+   "how": "tested",
+   "hash": "138480158104",
+   "evidence": "docs/sweeps/2026-12-24.md: browser journeys (tests/ui)"
+  },
+  "artifacts/solomonquest/src/components/accounting/RecordPaymentDialog.tsx": {
+   "date": "2026-12-25",
+   "how": "tested",
+   "hash": "328b73f3f067",
+   "evidence": "docs/sweeps/2026-12-24.md: browser journeys (tests/ui)"
+  },
+  "artifacts/solomonquest/src/components/admissions/AdmissionPaymentPanel.tsx": {
+   "date": "2026-12-25",
+   "how": "tested",
+   "hash": "a512bbb142eb",
+   "evidence": "docs/sweeps/2026-12-24.md: browser journeys (tests/ui)"
+  },
+  "artifacts/solomonquest/src/components/admissions/AdmissionPaymentSettings.tsx": {
+   "date": "2026-12-25",
+   "how": "tested",
+   "hash": "fb5e4b45183b",
+   "evidence": "docs/sweeps/2026-12-24.md: browser journeys (tests/ui)"
+  },
+  "artifacts/solomonquest/src/components/chat/Composer.tsx": {
+   "date": "2026-12-25",
+   "how": "tested",
+   "hash": "4fa24f094eef",
+   "evidence": "docs/sweeps/2026-12-24.md: browser journeys (tests/ui)"
+  },
+  "artifacts/solomonquest/src/components/help/HelpBar.tsx": {
+   "date": "2026-12-25",
+   "how": "tested",
+   "hash": "068dd8d4ed7f",
+   "evidence": "docs/sweeps/2026-12-24.md: browser journeys (tests/ui)"
+  },
+  "artifacts/solomonquest/src/components/help/LiveScreen.tsx": {
+   "date": "2026-12-25",
+   "how": "tested",
+   "hash": "2ca0236f2bb3",
+   "evidence": "docs/sweeps/2026-12-24.md: browser journeys (tests/ui)"
+  },
+  "artifacts/solomonquest/src/components/help/safePicture.ts": {
+   "date": "2026-12-25",
+   "how": "tested",
+   "hash": "a837efca2794",
+   "evidence": "docs/sweeps/2026-12-24.md: browser journeys (tests/ui)"
+  },
+  "artifacts/solomonquest/src/components/help/screenShare.ts": {
+   "date": "2026-12-25",
+   "how": "tested",
+   "hash": "85d52fb56b28",
+   "evidence": "docs/sweeps/2026-12-24.md: browser journeys (tests/ui)"
+  },
+  "artifacts/solomonquest/src/lib/submissionId.ts": {
+   "date": "2026-12-25",
+   "how": "tested",
+   "hash": "6e0720015251",
+   "evidence": "docs/sweeps/2026-12-24.md: browser journeys (tests/ui)"
+  },
+  "artifacts/solomonquest/src/pages/admin/AdminAccounting.tsx": {
+   "date": "2026-12-25",
+   "how": "tested",
+   "hash": "58d45dfd1a74",
+   "evidence": "docs/sweeps/2026-12-24.md: browser journeys (tests/ui)"
+  },
+  "artifacts/solomonquest/src/pages/admin/AdminAdmissionSettings.tsx": {
+   "date": "2026-12-25",
+   "how": "tested",
+   "hash": "507ef8d5775d",
+   "evidence": "docs/sweeps/2026-12-24.md: browser journeys (tests/ui)"
+  },
+  "artifacts/solomonquest/src/pages/admin/AdminAdmissions.tsx": {
+   "date": "2026-12-25",
+   "how": "tested",
+   "hash": "13cdc9640f54",
+   "evidence": "docs/sweeps/2026-12-24.md: browser journeys (tests/ui)"
+  },
+  "artifacts/solomonquest/src/pages/admin/AdminGiving.tsx": {
+   "date": "2026-12-25",
+   "how": "tested",
+   "hash": "e9ba47e81f3a",
+   "evidence": "docs/sweeps/2026-12-24.md: browser journeys (tests/ui)"
+  },
+  "artifacts/solomonquest/src/pages/admin/AdminOverview.tsx": {
+   "date": "2026-12-25",
+   "how": "tested",
+   "hash": "661d35a96767",
+   "evidence": "docs/sweeps/2026-12-24.md: browser journeys (tests/ui)"
+  },
+  "artifacts/solomonquest/src/pages/admin/AdminSchoolBranding.tsx": {
+   "date": "2026-12-25",
+   "how": "tested",
+   "hash": "b2e5ff11d166",
+   "evidence": "docs/sweeps/2026-12-24.md: browser journeys (tests/ui)"
+  },
+  "artifacts/solomonquest/src/pages/admin/AdminSettings.tsx": {
+   "date": "2026-12-25",
+   "how": "tested",
+   "hash": "d74bf1a548fa",
+   "evidence": "docs/sweeps/2026-12-24.md: browser journeys (tests/ui)"
+  },
+  "artifacts/solomonquest/src/pages/admin/AdminTuition.tsx": {
+   "date": "2026-12-25",
+   "how": "tested",
+   "hash": "c8e138e61e13",
+   "evidence": "docs/sweeps/2026-12-24.md: browser journeys (tests/ui)"
+  },
+  "artifacts/solomonquest/src/pages/onboarding/OnboardingSetup.tsx": {
+   "date": "2026-12-25",
+   "how": "tested",
+   "hash": "945ff00fb9aa",
+   "evidence": "docs/sweeps/2026-12-24.md: browser journeys (tests/ui)"
+  },
+  "artifacts/solomonquest/src/pages/profile/MyProfilePage.tsx": {
+   "date": "2026-12-25",
+   "how": "tested",
+   "hash": "ecbf1d133959",
+   "evidence": "docs/sweeps/2026-12-24.md: browser journeys (tests/ui)"
+  },
+  "artifacts/solomonquest/src/pages/school/ApplicationStatus.tsx": {
+   "date": "2026-12-25",
+   "how": "tested",
+   "hash": "a5a78cdb664b",
+   "evidence": "docs/sweeps/2026-12-24.md: browser journeys (tests/ui)"
+  },
+  "artifacts/solomonquest/src/pages/school/GuestApplicationStatus.tsx": {
+   "date": "2026-12-25",
+   "how": "tested",
+   "hash": "de347525d276",
+   "evidence": "docs/sweeps/2026-12-24.md: browser journeys (tests/ui)"
+  },
+  "artifacts/solomonquest/src/pages/school/SchoolApply.tsx": {
+   "date": "2026-12-25",
+   "how": "tested",
+   "hash": "396c2aefd759",
+   "evidence": "docs/sweeps/2026-12-24.md: browser journeys (tests/ui)"
+  },
+  "artifacts/solomonquest/src/pages/school/SchoolDonate.tsx": {
+   "date": "2026-12-25",
+   "how": "tested",
+   "hash": "98252a4b08ba",
+   "evidence": "docs/sweeps/2026-12-24.md: browser journeys (tests/ui)"
+  },
+  "artifacts/solomonquest/src/pages/school/SchoolEnroll.tsx": {
+   "date": "2026-12-25",
+   "how": "tested",
+   "hash": "4d597b2c61f2",
+   "evidence": "docs/sweeps/2026-12-24.md: browser journeys (tests/ui)"
+  },
+  "artifacts/solomonquest/src/pages/school/SchoolPublicPage.tsx": {
+   "date": "2026-12-25",
+   "how": "tested",
+   "hash": "1dc564d17659",
+   "evidence": "docs/sweeps/2026-12-24.md: browser journeys (tests/ui)"
+  },
+  "artifacts/solomonquest/src/pages/student/StudentQuizTake.tsx": {
+   "date": "2026-12-25",
+   "how": "tested",
+   "hash": "a0a2c4a557d6",
+   "evidence": "docs/sweeps/2026-12-24.md: browser journeys (tests/ui)"
+  },
+  "artifacts/solomonquest/src/pages/student/StudentTuition.tsx": {
+   "date": "2026-12-25",
+   "how": "tested",
+   "hash": "d5a6ac5b0b72",
+   "evidence": "docs/sweeps/2026-12-24.md: browser journeys (tests/ui)"
+  },
+  "artifacts/solomonquest/src/pages/teacher/TeacherAttendance.tsx": {
+   "date": "2026-12-25",
+   "how": "tested",
+   "hash": "c063478c2cb8",
+   "evidence": "docs/sweeps/2026-12-24.md: browser journeys (tests/ui)"
+  },
+  "artifacts/solomonquest/src/pages/teacher/TeacherQuizBuilder.tsx": {
+   "date": "2026-12-25",
+   "how": "tested",
+   "hash": "c4695e570425",
+   "evidence": "docs/sweeps/2026-12-24.md: browser journeys (tests/ui)"
+  },
+  "assignment-start-dates.sql": {
+   "date": "2026-12-25",
+   "how": "read",
+   "hash": "a7177f2404ee",
+   "evidence": "docs/sweeps/2026-12-24.md, section 6"
+  },
+  "course-delete.sql": {
+   "date": "2026-12-25",
+   "how": "attacked",
+   "hash": "74329636f08f",
+   "evidence": "docs/sweeps/2026-12-24.md: as the wrong people, or request by request with the database failing"
+  },
+  "help-sessions-safety.sql": {
+   "date": "2026-12-25",
+   "how": "attacked",
+   "hash": "4ad0a959f3df",
+   "evidence": "docs/sweeps/2026-12-24.md: as the wrong people, or request by request with the database failing"
+  },
+  "help-sessions.sql": {
+   "date": "2026-12-25",
+   "how": "attacked",
+   "hash": "e67a89a532b2",
+   "evidence": "docs/sweeps/2026-12-24.md: as the wrong people, or request by request with the database failing"
+  },
+  "membership-lifecycle.sql": {
+   "date": "2026-12-25",
+   "how": "attacked",
+   "hash": "1a1f75777444",
+   "evidence": "docs/sweeps/2026-12-24.md: as the wrong people, or request by request with the database failing"
+  },
+  "program-dates.sql": {
+   "date": "2026-12-25",
+   "how": "attacked",
+   "hash": "06d77f50afb3",
+   "evidence": "docs/sweeps/2026-12-24.md: as the wrong people, or request by request with the database failing"
+  },
+  "purge-tools.sql": {
+   "date": "2026-12-25",
+   "how": "attacked",
+   "hash": "c41b1fbb0af0",
+   "evidence": "docs/sweeps/2026-12-24.md: as the wrong people, or request by request with the database failing"
+  },
+  "registration-in-tuition.sql": {
+   "date": "2026-12-25",
+   "how": "attacked",
+   "hash": "d5c25a1925e2",
+   "evidence": "docs/sweeps/2026-12-24.md: as the wrong people, or request by request with the database failing"
+  },
+  "scheduled-work.sql": {
+   "date": "2026-12-25",
+   "how": "attacked",
+   "hash": "cb571106552f",
+   "evidence": "docs/sweeps/2026-12-24.md: as the wrong people, or request by request with the database failing"
+  },
+  "school-assist.sql": {
+   "date": "2026-12-25",
+   "how": "read",
+   "hash": "5b8dba9593cb",
+   "evidence": "docs/sweeps/2026-12-24.md, section 6"
+  },
+  "school-live-view.sql": {
+   "date": "2026-12-25",
+   "how": "read",
+   "hash": "e4c3bc50c266",
+   "evidence": "docs/sweeps/2026-12-24.md, section 6"
+  },
+  "sponsorship-donations.sql": {
+   "date": "2026-12-25",
+   "how": "attacked",
+   "hash": "70a338f46139",
+   "evidence": "docs/sweeps/2026-12-24.md: as the wrong people, or request by request with the database failing"
+  },
+  "storage-buckets.sql": {
+   "date": "2026-12-25",
+   "how": "attacked",
+   "hash": "31fe4703e46b",
+   "evidence": "docs/sweeps/2026-12-24.md: as the wrong people, or request by request with the database failing"
+  }
+ },
+ "angles": {
+  "abuse-cost": {
+   "what": "What a hostile member can make the school or the platform pay for or be blamed for",
+   "last": null,
+   "result": null
+  },
+  "blind-review": {
+   "what": "A helper reads code with no checklist and no hints, and says what looks wrong",
+   "last": "2026-12-25",
+   "result": "docs/sweeps/2026-12-24.md: the most serious findings of the first two rounds: rules bypassed in help sessions, accounts of another school deleted"
+  },
+  "browser-journeys": {
+   "what": "Walk the main journeys as each role in a real browser, phone and desktop",
+   "last": "2026-12-25",
+   "result": "docs/sweeps/2026-12-24.md: every role's menu pages, phones and desktop, five languages"
+  },
+  "concurrency": {
+   "what": "The same action many times at once",
+   "last": "2026-12-25",
+   "result": "docs/sweeps/2026-12-24.md: twenty at once on each limit and money action: quiz starts, approvals, confirmations"
+  },
+  "cross-school-sweep": {
+   "what": "Every route called with another school's and another person's ids",
+   "last": "2026-12-23",
+   "result": "docs/sweeps/2026-12-23.md, section 3"
+  },
+  "docs-vs-app": {
+   "what": "Do literally what each SOP and help page says and see if it happens",
+   "last": "2026-12-25",
+   "result": "docs/sweeps/2026-12-24.md: 12 how-tos done word for word: a button that doesn't exist, and a missing condition"
+  },
+  "failure-injection": {
+   "what": "Database, e-mail, storage, Stripe or translation slow, down or answering nonsense mid-action",
+   "last": "2026-12-25",
+   "result": "docs/sweeps/2026-12-24.md: most findings of the last two rounds: payments booked twice, half-done enrolments, notices lost; suites db-down*"
+  },
+  "fallback-fonts": {
+   "what": "Lay out every page with only a wide fallback font, as on a phone that can't load ours",
+   "last": "2026-12-25",
+   "result": "docs/sweeps/2026-12-24.md: buttons and tables off a 320px screen"
+  },
+  "fuzzing": {
+   "what": "Random and malformed input on every write route; no 500, no odd write",
+   "last": null,
+   "result": null
+  },
+  "load": {
+   "what": "Hundreds of people at once, and years of data",
+   "last": null,
+   "result": null
+  },
+  "lost-answers": {
+   "what": "The server did it and its answer is lost: every action is sent again",
+   "last": "2026-12-25",
+   "result": "docs/sweeps/2026-12-24.md: payments, quizzes, gifts and expenses made twice"
+  },
+  "missing-settings": {
+   "what": "Run with each optional setting removed or misspelled, and read every default",
+   "last": "2026-12-25",
+   "result": "docs/sweeps/2026-12-24.md: links to an address that isn't live, a misspelled sender, test payments open when NODE_ENV is missing"
+  },
+  "old-client": {
+   "what": "Yesterday's open tab or installed app against today's server, and the reverse during a deploy",
+   "last": "2026-12-25",
+   "result": "docs/sweeps/2026-12-24.md: app of 5c68856 against today's server and back: nothing broken"
+  },
+  "outside-catalogue": {
+   "what": "Compare the platform with public lists of weaknesses (OWASP, CWE) and recent incidents at other school platforms; pick kinds this file never mentions",
+   "last": null,
+   "result": null
+  },
+  "planted-bugs": {
+   "what": "Break checks on purpose in a throwaway copy and count how many the tests catch",
+   "last": "2026-12-25",
+   "result": "docs/sweeps/2026-12-24.md: 14 planted, 10 of them harmful, 8 caught; the two gaps closed (calendar day tests, phone-columns-check)"
+  },
+  "privacy-trace": {
+   "what": "Follow one child's data everywhere it is stored, logged, mailed, exported and cached, then delete the child",
+   "last": null,
+   "result": null
+  },
+  "random-walk": {
+   "what": "Random valid actions by many people for a long time, checking after each that totals, memberships and access still hold",
+   "last": "2026-12-25",
+   "result": "docs/sweeps/2026-12-24.md: random sequences of payments, refunds and disputes, books compared with Stripe's stand-in"
+  },
+  "real-safari": {
+   "what": "WebKit (iPhone) and Firefox instead of Chromium only",
+   "last": null,
+   "result": null
+  },
+  "restore-drill": {
+   "what": "Rebuild the platform from a backup and check nothing is missing or resurrected",
+   "last": null,
+   "result": null
+  },
+  "role-differential": {
+   "what": "The same request as every role, answers compared side by side, every difference explained",
+   "last": null,
+   "result": null
+  },
+  "screen-reader": {
+   "what": "Use the app with keyboard and screen reader only",
+   "last": null,
+   "result": null
+  },
+  "supply-chain": {
+   "what": "What each dependency, build step and workflow can reach; pinned versions; install scripts",
+   "last": null,
+   "result": null
+  },
+  "time-travel": {
+   "what": "Clock moved across month end, year end, daylight saving, expiry and a new school year",
+   "last": "2026-12-25",
+   "result": "docs/sweeps/2026-12-24.md: month and year ends, 30 February, daylight saving: dates a day early on several pages"
+  },
+  "upgrade-rehearsal": {
+   "what": "Run the new SQL on a database at the previous version with messy data in it",
+   "last": "2026-12-25",
+   "result": "docs/sweeps/2026-12-24.md: the 12 SQL files on a database at the owner's version, twice: same schema as a fresh one"
+  }
+ },
+ "lessons": {
+  "One account in several schools": null,
+  "View-as and Test Mode": null,
+  "Unused routes left reachable": null,
+  "Two SQL files defining the same function": null,
+  "A verify row that only checks what a SQL file first created": null,
+  "Error messages that guess the cause": null,
+  "Stats, counts and billing that include archived or deleted rows": null,
+  "Fields the API reads but never returns": null,
+  "Edit forms that send nothing for a cleared field": null,
+  "Deploys that rebuild old code": null,
+  "Package firewall": null,
+  "Mocked tests that hide real failures": null,
+  "Test harness flakes": null,
+  "Pauses that never resume on phones": null,
+  "Money actions open to the wrong role": null,
+  "A parent's view following the child's active school instead of the parent's": null,
+  "Charges where the hierarchy says none should apply": null,
+  "Payment webhooks treating a real second payment as a replay": null,
+  "Counts a user sets that create one row each, with no upper limit": null,
+  "Test copies drifting": null,
+  "A deleted school still acting as someone's school": null,
+  "Archived things treated as live in other checks": null,
+  "Access kept in a row written once and never removed": null,
+  "Lists and cards built for staff, answered to everyone": null,
+  "A gate that lists ids by table, or routes that start from a child id": null,
+  "Side-effect routes that skip the list's visibility rule": null,
+  "A security fix that silently breaks a page": null,
+  "Removing someone from a school without ending every link they had there": null,
+  "Refusals that don't say what's in the way": null,
+  "Flags stored on the device that never expire": null,
+  "Status values that drifted": null,
+  "Caller checks that re-read the caller's own profile row": null,
+  "GET routes that write": null,
+  "Path lists compared case-sensitively": null,
+  "Ties that follow the person, not the school": null,
+  "People counted or told by `profiles.school_id`": null,
+  "One account, two tabs or two devices": null,
+  "Grants on the account given by one school": null,
+  "Documents that name \"the school\" from the subject's active school": null,
+  "A realtime subscriber mounted twice with a fixed channel name": null,
+  "A half-switched screen": null,
+  "Notifications that bypass the shared delivery": null,
+  "Recipient lists from the profile row": null,
+  "Fan-out from rows written once": null,
+  "Side effects of a state change fired twice": null,
+  "One event counted twice": null,
+  "Links to pages that don't exist": null,
+  "A switch on the settings page that nothing reads, or a sender no switch controls": null,
+  "Read state that isn't cleared where the person actually reads": null,
+  "E-mail sent only to `profiles.email`": null,
+  "Form fields the server drops": null,
+  "Settings nothing reads": null,
+  "Response fields the page doesn't use": null,
+  "Details collected once and asked again": null,
+  "Several open checkouts for one balance": null,
+  "\"My\" lists not scoped to the active school": null,
+  "Staff alerts sent to one person, in someone else's words": null,
+  "A new flow reusing an existing money column": null,
+  "\"Join\" for something the person already has": null,
+  "Two-step creates that are live before the second step": null,
+  "A `?school=` link that loses the race or its own address": null,
+  "Notice links that land on a generic page": null,
+  "Swipe gestures that ignore direction": null,
+  "\"Equal\" buttons sized by `flex-1` with different padding": null,
+  "Paired labels that wrap differently": null,
+  "Page-wide `overscroll-behavior: none`": null,
+  "\"Make them a student\" overwriting a role they have here": null,
+  "Refused, but still payable": null,
+  "A once-per-person fee charged per request": null,
+  "Links that outlive the place they lead to": null,
+  "A payment that finishes under another event name": null,
+  "A second path to the same state that skips the shared function": null,
+  "Create-if-missing of something outside the database": null,
+  "\"The next unpaid one\" picked outside a lock": null,
+  "Limits looser than the column, and dates Date.parse accepts": null,
+  "A parent link used for things reached by id or sent by e-mail": null,
+  "A table created by two SQL files with different CHECK lists": null,
+  "A guard read before the write, on a row someone else changes": null,
+  "Things a lower role can repeat cheaply that cost others": null,
+  "A privacy switch one route honours and others ignore": null,
+  "Placeholders that were never wired": null,
+  "Public endpoints that reuse the admin mapping": null,
+  "Totals that add different currencies": null,
+  "Money that moves outside the app": null,
+  "Guards that only hold in one process": null,
+  "Payments between \"checked out\" and \"settled\"": null,
+  "Prices that can't be paid": null,
+  "\"Start a charge on yourself\" open to every role": null,
+  "Code that waits for an event that already happened": null,
+  "A fallback that reads a cache nothing writes": null,
+  "Device storage keyed by the object, not the person": null,
+  "Floating cards that only know one fixed bar": null,
+  "Public routes reusing the staff mapper": null,
+  "An origin allow-list that forgets a feature": null,
+  "Errors that tell a caller how the server is set up": null,
+  "Per-account values that are really per-school": null,
+  "Constraints an older file declares but a database never got": null,
+  "A trigger an older file re-creates": null,
+  "Screens that make up a value when the real one is missing": null,
+  "A settings page whose defaults differ from the server's": null,
+  "Several copies of one menu": null,
+  "Outside resources in school-provided CSS": null,
+  "\"Admin\" treated as \"super admin\" in visibility rules": null,
+  "A lock that only covers the people inside": null,
+  "Device data that outlives the session without a sign-out click": null,
+  "\"Find it, else insert it\" with no database key": null,
+  "\"Reuse the existing one\" that ignores the school": null,
+  "A shared object named from its creator's side": null,
+  "A gate keyed on the route's path, and routes that reach the feature another way": null,
+  "A switch the API enforces and the database door doesn't": null,
+  "A rule on one branch of a route": null,
+  "The owner's account open through the routes that don't touch the role": null,
+  "A role the API lets in that no screen offers": null,
+  "The members' read of their own school reusing the admin mapping": null,
+  "Console routes without a permission": null,
+  "A platform feature flag checked on one route of a feature": null,
+  "Settings that move money or the school's address, changed in silence": null,
+  "A power every admin had that belongs to the owner": null,
+  "A grant that outlives the role it was given to": null,
+  "A check that passes when a school has no owner": null,
+  "`msg()` in a JSON answer": null,
+  "A mirror written from a value read earlier": null,
+  "A fix made on one branch of an if": null,
+  "A per-server memory used to refuse": null,
+  "\"Which of their schools next\" that ignores the school's state": null,
+  "A grant cleaned up by the API route but not by the database path": null,
+  "\"Is it empty?\" asked of `profiles.school_id`": null,
+  "A request approved for who the person was when they asked": null,
+  "A lookup that breaks once there are two (`maybeSingle`), feeding a create": null,
+  "The app's answer to a closed school is \"sign out\"": null,
+  "Saved sessions of other accounts on the device": null,
+  "Caches not dropped by the action that reopens": null,
+  "A role lowered by a path that isn't \"change role\"": null,
+  "A per-day (or per-person) row, or an in-memory throttle, keyed by the person alone": null,
+  "A notice to \"the school's admins\" from a platform action": null,
+  "\"Belongs to no other school\" checked in the API, then an irreversible act": null,
+  "A picker, validator or report that asks the profile \"is this a teacher / student of our school?\"": null,
+  "A log or history scoped by the actor's profile row": null,
+  "A per-person figure joined only by the person's id": null,
+  "A public copy wider than the page it was made from": null,
+  "Storage rules that read the profile row themselves": null,
+  "Sweeps that only send someone else's ids": null,
+  "Prerequisites counted from the profile row": null,
+  "A per-process cache of who someone is, with several instances running": null,
+  "A second door to a switched-off feature": null,
+  "A parent link that outlives the membership": null,
+  "E-mail buttons with no school in the link": null,
+  "A lock on the door, while the post still arrives": null,
+  "\"Yours\" is not \"here\"": null,
+  "A refusal for the wrong reason hides the missing check": null,
+  "A floating card that looks for the page's bar once": null,
+  "A second list of the same labels": null,
+  "A full-page state without the app's header": null,
+  "A browser test that can't do what people do": null,
+  "Device data keyed by the page, not the person": null,
+  "\"No signal\" treated as \"signed out\"": null,
+  "Sign Out that needs the server": null,
+  "A link written for the role the feature usually has": null,
+  "An offer that only survives without a redirect": null,
+  "A library fallback language inside a translated page": null,
+  "A floating button over another menu's last item": null,
+  "A field that saves only when you leave it": null,
+  "Text bigger than the designer's": null,
+  "A test that passes for the wrong reason": null,
+  "Giving away control on the current session alone": null,
+  "An empty answer counted as a wrong guess": null,
+  "Clean-up that drops before it normalizes": null,
+  "A test marker that random data can contain": null,
+  "Two rules built apart that meet on the same row": null,
+  "A \"waiting\" state decided by \"something is stored\"": null,
+  "Browser tests opening the live project's sockets": null,
+  "A visibility switch that only one screen obeys": null,
+  "A sweep refused by the rate limiter passes": null,
+  "A signed-in person who belongs nowhere": null,
+  "A cut-off before the school filter": null,
+  "A limit with no order, or the wrong one": null,
+  "A fake clock doesn't speed up fade-outs": null,
+  "A wrapped row inside a fixed height": null,
+  "\"Couldn't count\" read as \"empty\"": null,
+  "A button on one item that opens a page for all of them": null,
+  "A card grid with no column size on phones": null,
+  "A link to a tall section scrolled to its middle": null,
+  "A header that fits in English only": null,
+  "A layout that fits by a few pixels": null,
+  "A fixed bar with a guessed height": null,
+  "Guides that describe an older app": null,
+  "Saved in one place, read from another": null,
+  "A log that only has what somebody chose to log": null,
+  "A cache filled by a read that started before the change": null,
+  "A style written for the previous version of the CSS tool": null,
+  "A new route that answers 500 before its SQL file is run": null,
+  "A status change that overwrites a newer one": null,
+  "Money left behind when its record goes": null,
+  "A record stamped with the sender's own school": null,
+  "A setting that saves but nothing reads": null,
+  "A log that disappears with the account it is about": null,
+  "A log written under the wrong name": null,
+  "A calendar day read as a moment": null,
+  "A decimal comma read as thousands": null,
+  "\"Not found\" said when nobody could answer": null,
+  "A form restarted by something around it": null,
+  "Memory that outlives a sign-out without a reload": null,
+  "A consent that outlives its terms": null,
+  "A return marker used twice": null,
+  "A first screen that waits without limit": null,
+  "Large text checked only for running off the screen": null,
+  "A shared git stash": null,
+  "A text range that depends on the database's language": null,
+  "An automatic action that undoes a person's decision": null,
+  "An old way in after someone was removed or demoted": null,
+  "A failed lookup shown as an empty record": null,
+  "A new rule that emails and public pages never learned": null,
+  "Prerequisites that form a loop": null,
+  "A limit applied before the filter": null,
+  "A rule checked against a different path than the router uses": null,
+  "A change that leaves no trace when the caller hangs up": null,
+  "A log with a silent row limit": null,
+  "Requests that go around the wrapper": null,
+  "Something from another person unpacked without a limit": null,
+  "A page that only fits in our own font": null,
+  "A new choice added to a list that a test counts": null,
+  "A \"nothing leaks out\" test that can't notice a leak": null,
+  "Summary figures that give away a closed area": null,
+  "A session acting as someone else that the server can't recognise": null,
+  "A payment confirmed to Stripe but not written down": null,
+  "A default owner made by whoever came first": null,
+  "An owner's power with a second door": null,
+  "Raw points averaged as percentages": null,
+  "A thing that never ends unless someone ends it": null,
+  "An edit that skips what creating checks": null,
+  "A database failure answered 400": null,
+  "A generic clean-up that follows links between tables": null,
+  "An older SQL file run again undoing a newer one": null,
+  "Months subtracted from the 31st": null,
+  "A timer that counts ticks or trusts the device's clock": null,
+  "An effect that starts again when the session renews": null,
+  "A retry with no pause or end": null,
+  "A limit checked by reading, then inserting": null,
+  "One bad entry refusing the whole batch": null,
+  "The old thing deleted before the new one is saved": null,
+  "A failure ignored before an overwrite": null,
+  "Ids compared as text": null,
+  "An account found by e-mail taken as proof of who is asking": null,
+  "A fallback address that isn't live": null,
+  "An action that is half done and says \"done\"": null,
+  "A failed lookup taken as \"yes\", \"none\" or \"all on\"": null,
+  "A page that shows nothing where it couldn't read": null,
+  "Payment events that arrive late or in the wrong order": null,
+  "An \"in progress\" status without a way out": null,
+  "A payment kind forgotten by a new rule": null,
+  "A form filled from a kept copy": null,
+  "A failed lookup shown as a default in a form with Save": null,
+  "A dialog that loses the keyboard": null,
+  "A card, cell or drop area that only a mouse can use": null,
+  "The browser's own words shown to people": null,
+  "A list that reads a field the API doesn't send": null,
+  "A shared page that assumes who is looking": null,
+  "A live view that shows a change only when it is finished": null,
+  "A write that ignores a failed read and says \"done\"": null,
+  "The answer lost after the work was done": null,
+  "\"Paid\", \"approved\" or \"sent\" marked before the thing itself": null,
+  "A switch that means \"the other way round\"": null,
+  "A way to resume a stuck job that lets two in": null,
+  "A safety switch that compares with \"production\"": null,
+  "Money that fits nothing, only in the log": null,
+  "A silent server that takes the page away": null,
+  "A form that refills because something else in the same record changed": null,
+  "Sent twice because the answer was lost": null,
+  "An autosave that waits, on a page that closes": null,
+  "A how-to that names a button that isn't there": null,
+  "A test label shown to real people": null,
+  "A test that reads the clock twice": null,
+  "A fix that opens a door another refusal kept shut": null
+ },
+ "runs": [
+  {
+   "kind": "full",
+   "date": "2026-12-25",
+   "report": "docs/sweeps/2026-12-24.md",
+   "findings": 185,
+   "newKinds": 78,
+   "outsideChecklist": 78,
+   "escaped": 2,
+   "planted": 10,
+   "plantedCaught": 8
+  }
+ ],
+ "lastFull": {
+  "date": "2026-12-25",
+  "at": "2026-12-25T09:04:10.222Z",
+  "commit": "c1163053983cc782f3e706b1d1f3ee878b543b8f"
+ }
+}

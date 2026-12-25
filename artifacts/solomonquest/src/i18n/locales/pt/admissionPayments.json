@@ -1,0 +1,210 @@
+{
+  "registration": "Taxa de matrícula",
+  "tuitionShare": "{{percent}}% das mensalidades",
+  "total": "Total",
+  "refundable": "Se a escola recusar a inscrição, você recebe tudo de volta.",
+  "cancelled": "Pagamento cancelado. Você pode pagar nesta página quando quiser.",
+  "paidToast": "Pagamento recebido. Obrigado!",
+  "payCard": "Pagar {{amount}} com cartão",
+  "confirmedBySchool": "Quando seu pagamento chegar, {{school}} o confirma e você recebe um e-mail.",
+  "notRefundable": {
+    "title": "A taxa de matrícula não é reembolsável",
+    "body": "Você não receberá {{amount}} de volta, mesmo que a escola recuse a inscrição.",
+    "tuitionBack": "A parte das mensalidades é devolvida se a inscrição for recusada.",
+    "agree": "Entendo que a taxa de matrícula não é reembolsável, mesmo que a inscrição seja recusada.",
+    "continue": "Concordar e ver como pagar",
+    "agreed": "Você concordou com isso."
+  },
+  "notice": {
+    "application": {
+      "title": "A pagar com a inscrição",
+      "applicant": "Depois de enviar, você verá como pagar. A escola decide quando isto estiver pago. O valor é descontado da sua conta quando você se matricular.",
+      "sponsor": "Depois de enviar, você verá como pagar. A escola decide quando isto estiver pago. O valor conta para o seu patrocínio e para a conta do aluno."
+    },
+    "approval": {
+      "title": "A pagar se a escola aprovar",
+      "applicant": "Nada a pagar agora. Se for aprovado, este pagamento conclui sua matrícula.",
+      "sponsor": "Nada a pagar agora. Se o aluno for aprovado, este pagamento garante a vaga."
+    }
+  },
+  "later": {
+    "applicant": "Se {{school}} aprovar sua inscrição, você paga isto para concluir a matrícula. Nada a pagar por enquanto.",
+    "sponsor": "Se {{school}} aprovar {{student}}, você paga isto para garantir a vaga. Nada a pagar por enquanto."
+  },
+  "due": {
+    "approvedTitle": "Inscrição aprovada: pague para concluir a matrícula",
+    "sponsorTitle": "{{student}}: inscrição aprovada. Garanta a vaga",
+    "applyTitle": "Pague para completar esta inscrição",
+    "approvedApplicant": "{{school}} aprovou sua inscrição. Assim que o pagamento chegar, sua matrícula será concluída.",
+    "approvedSponsor": "{{school}} aprovou a inscrição. Assim que o pagamento chegar, {{student}} será matriculado e receberá a boa notícia.",
+    "applyApplicant": "{{school}} decide quando isto estiver pago.",
+    "applySponsor": "{{school}} decide sobre {{student}} quando isto estiver pago."
+  },
+  "state": {
+    "paidHeld": {
+      "title": "{{amount}} recebidos",
+      "body": "Seu pagamento está completo. Agora {{school}} vai decidir."
+    },
+    "paidWaiting": {
+      "title": "{{amount}} recebidos",
+      "body": "Seu pagamento está seguro. {{school}} está concluindo a matrícula."
+    },
+    "paidEnrolled": {
+      "title": "{{amount}} recebidos",
+      "body": "O valor foi lançado na conta de mensalidades."
+    },
+    "waived": {
+      "title": "Nenhum pagamento necessário agora",
+      "body": "{{school}} não precisa deste pagamento antecipado. As taxas estarão na conta de mensalidades."
+    },
+    "refunding": {
+      "title": "{{amount}} estão sendo devolvidos a você",
+      "body": "O reembolso no cartão costuma levar de 5 a 10 dias úteis. Nos outros casos, a escola envia o valor diretamente."
+    },
+    "refunded": {
+      "title": "{{amount}} foram devolvidos",
+      "body": "O reembolso no cartão pode levar de 5 a 10 dias úteis para aparecer no extrato."
+    },
+    "kept": {
+      "title": "A taxa de matrícula não é devolvida",
+      "body": "Ela não era reembolsável, como você concordou antes de pagar."
+    },
+    "keptShare": "{{amount}} pagos para as mensalidades foram devolvidos."
+  },
+  "badge": {
+    "accepted": "Aprovada, aguarda pagamento",
+    "due": "Pagamento pendente",
+    "later": "Paga após a aprovação",
+    "paid": "Pago",
+    "waived": "Dispensado",
+    "refunding": "Em reembolso",
+    "refund_owed": "Reembolso pendente",
+    "refunded": "Reembolsado",
+    "kept": "Taxa retida"
+  },
+  "method": {
+    "stripe": "Cartão",
+    "zelle": "Zelle",
+    "other": "Outra forma"
+  },
+  "admin": {
+    "title": "Pagamento para concluir a admissão",
+    "hint": {
+      "accepted": "Você aprovou. {{name}} recebeu o pedido de pagamento; o aluno é matriculado assim que ele chegar.",
+      "due": "Você pode aprovar quando isto estiver pago. Pagamentos com cartão são marcados sozinhos; marque os de Zelle e outros quando chegarem.",
+      "later": "Quando você aprovar, {{name}} receberá o pedido de pagamento. O aluno é matriculado quando ele chegar."
+    },
+    "credited": "Pago {{when}} ({{method}}) e lançado na conta de mensalidades do aluno.",
+    "held": "Pago {{when}} ({{method}}). Vai para a conta de mensalidades quando o aluno for matriculado, ou volta para quem pagou se você recusar.",
+    "waived": "Não é necessário antecipadamente. As taxas continuam na conta de mensalidades do aluno.",
+    "reasonIs": "Motivo: {{reason}}",
+    "refund_owed": "Ainda é preciso devolver {{amount}} a quem pagou. Veja \"Reembolsos a enviar\" na página de admissões.",
+    "refunding": "Um reembolso de {{amount}} no cartão está em andamento.",
+    "refunded": "{{amount}} foram devolvidos.",
+    "kept": "Você mantém a taxa de matrícula de {{amount}}: quem pagou concordou que ela não é reembolsável.",
+    "termsAgreed": "Concordou que a taxa de matrícula não é reembolsável, {{when}}.",
+    "termsNotAgreed": "Ainda não concordou que a taxa de matrícula não é reembolsável. Sem isso, tudo é devolvido se você recusar.",
+    "received": "Marcar como recebido",
+    "receivedConfirm": "Recebi {{amount}}",
+    "remind": "Enviar lembrete",
+    "waive": "Seguir sem ele",
+    "waiveHint": "Não será preciso pagar isto antes. As taxas continuam na conta de mensalidades do aluno.",
+    "reason": "Motivo (opcional)",
+    "how": "Como foi pago",
+    "reference": "Referência (opcional)",
+    "done": {
+      "received": "Pagamento registrado.",
+      "waive": "Pronto. Este pagamento não é necessário antecipadamente.",
+      "remind": "Lembrete enviado."
+    },
+    "enrolledNow": "Pronto. O aluno está matriculado.",
+    "approveAsk": "Aprovar e pedir o pagamento",
+    "approvedWaiting": "Aprovada. O pagamento de {{amount}} foi pedido, e o aluno será matriculado quando ele chegar.",
+    "takeBack": "Retirar a aprovação",
+    "ask": {
+      "payment_unpaid": {
+        "title": "Isto ainda não foi pago",
+        "body": "O pagamento devido com esta inscrição não chegou. Você pode esperar, ou aprovar agora sem ele: as taxas continuam na conta de mensalidades do aluno."
+      },
+      "payment_returned": {
+        "title": "O pagamento foi devolvido",
+        "body": "O que foi pago com esta inscrição foi devolvido. Você pode aprovar sem ele: as taxas estarão na conta de mensalidades do aluno."
+      },
+      "confirm": "Aprovar sem ele"
+    }
+  },
+  "refunds": {
+    "title": "Reembolsos a enviar",
+    "desc": "Estas pessoas pagaram por uma inscrição que foi recusada. Devolva o dinheiro e marque como enviado.",
+    "for": "para {{name}}",
+    "underWay": "O reembolso no cartão está em andamento. Nada a fazer.",
+    "failed": "O reembolso no cartão não foi concluído. Verifique seu saldo no Stripe e tente de novo, ou envie de outra forma.",
+    "retry": "Tentar o cartão de novo",
+    "sent": "Já devolvi",
+    "sentConfirm": "Marcar como enviado",
+    "done": {
+      "sent": "Marcado como enviado.",
+      "retry": "O reembolso no cartão foi iniciado."
+    },
+    "loadFailed": "Não foi possível verificar se há pagamentos a devolver. Tente novamente antes de continuar."
+  },
+  "settings": {
+    "title": "Pagamentos para concluir uma admissão",
+    "desc": "Decida se candidatos e patrocinadores pagam com a inscrição, depois da aprovação, ou mais tarde com as mensalidades.",
+    "wholeSchool": "Toda a escola",
+    "feeIs": "Taxa de matrícula: {{amount}}.",
+    "noFee": "Nenhuma taxa de matrícula definida aqui.",
+    "changeFee": "Alterar a taxa",
+    "noFeeAsked": "Sem taxa de matrícula, ninguém é cobrado. Defina-a acima, nos preços e taxas.",
+    "applicantWhen": "Quando o candidato paga a taxa de matrícula?",
+    "sponsorWhen": "Quando o patrocinador paga?",
+    "sponsorshipOff": "O patrocínio está desativado. Ative-o em",
+    "sponsorPays": "O que o patrocinador paga então",
+    "smallestShare": "A parte mínima das mensalidades",
+    "shareWhere": "Defina a parte mínima em",
+    "when": {
+      "billed": {
+        "label": "Mais tarde, com as mensalidades",
+        "desc": "Nada atrasa a admissão. As taxas ficam na conta do aluno."
+      },
+      "application": {
+        "label": "Com a inscrição",
+        "desc": "Você aprova quando estiver pago."
+      },
+      "approval": {
+        "label": "Depois da aprovação",
+        "desc": "Você aprova, a pessoa paga, e o aluno é matriculado."
+      }
+    },
+    "recommended": "(recomendado)",
+    "refundable": "A taxa de matrícula é reembolsável",
+    "refundableOn": "Se você recusar uma inscrição, a taxa volta automaticamente (cartão) ou aparece nos reembolsos a enviar.",
+    "refundableOff": "Você fica com a taxa se recusar. A página de pagamento avisa claramente, e é preciso marcar uma caixa para concordar antes de pagar. A parte das mensalidades de um patrocinador é devolvida.",
+    "ownFor": "Diferente para um programa",
+    "chooseProgram": "Escolha um programa",
+    "add": "Adicionar",
+    "useSchool": "Igual à escola",
+    "laterOnly": "As alterações valem para novas inscrições. As já feitas mantêm o valor e as condições de quando foram feitas.",
+    "saved": "Salvo.",
+    "loadFailed": "Não foi possível carregar estas configurações.",
+    "chooseWhat": "Escolha o que o patrocinador paga: a taxa de matrícula, a parte mínima das mensalidades, ou ambas.",
+    "setUpWays": "Configurar como você recebe"
+  },
+  "errors": {
+    "unknown": "Não funcionou. Tente de novo.",
+    "terms_required": "Marque a caixa para confirmar que a taxa de matrícula não é reembolsável e depois pague.",
+    "not_yet": "Ainda não há nada a pagar. A escola avisa quando decidir.",
+    "nothing_due": "Não há mais nada a pagar.",
+    "declined": "Esta inscrição foi recusada, por isso não pode ser paga.",
+    "card_unavailable": "Esta escola não pode receber cartões agora. Fale com a escola.",
+    "not_due": "Não há pagamento pendente aqui agora.",
+    "reminded_recently": "O pedido de pagamento foi enviado há poucos minutos. Tente mais tarde.",
+    "email_failed": "O e-mail não pôde ser enviado. Tente daqui a pouco.",
+    "no_way_to_pay": "As pessoas precisam primeiro de uma forma de pagar: Stripe, Zelle ou instruções de pagamento.",
+    "payment_unpaid": "O pagamento devido com esta inscrição ainda não foi recebido.",
+    "payment_returned": "O que foi pago com esta inscrição foi devolvido.",
+    "payment_refund_open": "Um reembolso desta inscrição ainda está em andamento. Conclua-o antes de aprovar.",
+    "paid_by_card": "Isto foi pago com cartão há instantes e já está registado como pago. Se também chegou dinheiro por outra via, devolva-o.",
+    "admission_payments_unavailable": "Estes pagamentos ainda não estão configurados na plataforma."
+  }
+}

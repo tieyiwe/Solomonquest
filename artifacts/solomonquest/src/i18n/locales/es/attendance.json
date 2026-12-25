@@ -1,0 +1,132 @@
+{
+  "status": { "present": "Presente", "late": "Tarde", "absent": "Ausente", "excused": "Justificada", "unmarked": "Sin marcar" },
+  "source": { "teacher": "Marcado por el docente", "self": "Registro del estudiante", "call": "Se unió a la llamada", "video": "Se unió a la clase en vivo" },
+  "hint": {
+    "checkedIn": "Se registró a las {{time}}",
+    "joinedCall": "Se unió a la llamada a las {{time}}",
+    "joinedLive": "Se unió a la clase en vivo a las {{time}}",
+    "rejoined_one": "Entró {{count}} vez, la última a las {{time}}",
+    "rejoined_other": "Entró {{count}} veces, la última a las {{time}}",
+    "markedBy": "Marcado por {{name}} a las {{time}}",
+    "marked": "Marcado a las {{time}}"
+  },
+  "page": {
+    "title": "Asistencia",
+    "description": "Pasa lista de una sesión. Cada toque se guarda solo.",
+    "course": "Curso",
+    "selectCourse": "Selecciona un curso",
+    "date": "Fecha de la sesión",
+    "today": "Hoy",
+    "prevDay": "Día anterior",
+    "nextDay": "Día siguiente",
+    "loadError": "No se pudo cargar la lista",
+    "noCourses": "No hay cursos para tomar asistencia",
+    "noCoursesDesc": "Aquí aparecen los cursos que impartes (o, para administradores, los cursos de la escuela).",
+    "noStudents": "No hay estudiantes inscritos",
+    "noStudentsDesc": "Los estudiantes aparecen aquí cuando se inscriben en el curso.",
+    "rollLabel": "Estudiantes",
+    "definition": "Presente y tarde cuentan como asistencia. Las ausencias justificadas no cuentan en el porcentaje, y los días sin marcar no cuentan."
+  },
+  "tabs": { "roll": "Pasar lista", "summary": "Resumen", "changes": "Cambios" },
+  "markAll": "Marcar a todos presentes",
+  "markRest_one": "Marcar al otro {{count}} como presente",
+  "markRest_other": "Marcar a los otros {{count}} como presentes",
+  "clearMark": "Quitar marca",
+  "note": {
+    "toggle": "Nota sobre {{name}}",
+    "label": "Nota sobre {{name}}",
+    "placeholder": "Añade una nota (p. ej., salió antes, llamó el acudiente)",
+    "needsStatus": "Marca primero al estudiante y luego añade una nota"
+  },
+  "save": {
+    "autosave": "Los cambios se guardan automáticamente",
+    "saving": "Guardando…",
+    "saved": "Todos los cambios guardados",
+    "savedAt": "Todos los cambios guardados a las {{time}}",
+    "error_one": "Aún no se pudo guardar {{count}} cambio. Se conserva en este dispositivo y se volverá a intentar.",
+    "error_other": "Aún no se pudieron guardar {{count}} cambios. Se conservan en este dispositivo y se volverá a intentar.",
+    "retry": "Reintentar ahora",
+    "waitingElsewhere_one": "{{count}} marca que hiciste para otra clase u otro día aún no ha llegado a la escuela. Se conserva en este dispositivo y se enviará cuando vuelva la conexión.",
+    "waitingElsewhere_other": "{{count}} marcas que hiciste para otra clase u otro día aún no han llegado a la escuela. Se conservan en este dispositivo y se enviarán cuando vuelva la conexión.",
+    "waitingSent_one": "{{count}} marca que hiciste antes para otra clase u otro día ya se ha guardado.",
+    "waitingSent_other": "{{count}} marcas que hiciste antes para otra clase u otro día ya se han guardado.",
+    "superseded_one": "Alguien cambió {{count}} marca después de que la hicieras, así que se conservó la más reciente.",
+    "superseded_other": "Alguien cambió {{count}} marcas después de que las hicieras, así que se conservaron las más recientes.",
+    "pendingRow": "(guardando)"
+  },
+  "session": {
+    "todayTitle": "Sesión de hoy",
+    "onDate": "Sesión del {{date}}",
+    "startsAt": "empieza a las {{time}}",
+    "inSession": "en curso",
+    "notScheduled": "no hay sesión programada",
+    "lateAfter": "Quienes entren después de las {{time}} ({{minutes}} min de tolerancia) quedan marcados como tarde automáticamente.",
+    "autoCapture": "Quienes se registran, entran a la clase en vivo o a la llamada del chat del curso quedan presentes automáticamente. Tu marca siempre prevalece.",
+    "start": "Iniciar la sesión de hoy",
+    "started": "Sesión iniciada. Los estudiantes ya pueden registrarse."
+  },
+  "schedule": {
+    "button": "Horario semanal",
+    "title": "Horario semanal de clases",
+    "desc": "Esos días se te recordará pasar lista y los estudiantes podrán registrarse.",
+    "days": "Días de clase",
+    "time": "Hora de inicio",
+    "tz": "Zona horaria: {{tz}}",
+    "saved": "Horario guardado",
+    "failed": "No se pudo guardar el horario"
+  },
+  "summary": {
+    "title": "Asistencia por estudiante",
+    "definition": "Porcentaje = (presentes + tardes) ÷ sesiones marcadas, sin las justificadas. Alerta por debajo del {{target}} % o tras {{streak}} ausencias seguidas.",
+    "export": "Exportar CSV",
+    "exportFailed": "No se pudo exportar la asistencia",
+    "noneYet": "Aún no hay asistencia registrada.",
+    "overall": "Asistencia del grupo: {{percent}} % en {{sessions}} sesiones.",
+    "counts": "{{present}} presentes · {{late}} tardes · {{absent}} ausentes · {{excused}} justificadas",
+    "streak_one": "{{count}} ausencia seguida",
+    "streak_other": "{{count}} ausencias seguidas",
+    "sessions": "Sesiones",
+    "sessionCounts": "{{marked}}/{{total}} marcados · {{present}} asistieron · {{absent}} ausentes"
+  },
+  "changes": {
+    "title": "Cambios del {{date}}",
+    "none": "No hay cambios registrados para este día.",
+    "by": "{{name}} · {{time}}",
+    "auto": "{{source}} · {{time}}"
+  },
+  "card": {
+    "title": "Pasar lista",
+    "subtitle_one": "{{count}} clase tiene sesión hoy",
+    "subtitle_other": "{{count}} clases tienen sesión hoy",
+    "take": "Pasar lista",
+    "review": "Revisar",
+    "progress": "{{marked}} de {{total}} marcados",
+    "done": "Lista completa · {{present}} de {{total}} asistieron",
+    "noStudents": "No hay estudiantes inscritos",
+    "live": "En vivo ahora",
+    "none": "No hay clases programadas hoy.",
+    "noneCourse": "Este curso no tiene sesión hoy.",
+    "anyway": "Pasar lista de todos modos"
+  },
+  "history": {
+    "title": "Asistencia",
+    "none": "Aún no hay asistencia registrada.",
+    "overall": "{{percent}} % de asistencia · {{present}} presentes, {{late}} tardes, {{absent}} ausentes, {{excused}} justificadas",
+    "empty": "Aún no hay sesiones marcadas.",
+    "showAll": "Ver todas ({{count}})",
+    "showLess": "Ver menos"
+  },
+  "risk": {
+    "ruleAbsences": "Ausencias seguidas",
+    "ruleAbsencesText_one": "{{count}}+ ausencia seguida en un curso",
+    "ruleAbsencesText_other": "{{count}}+ ausencias seguidas en un curso",
+    "maxAbsences": "Ausencias seguidas",
+    "graceMinutes": "Tarde después de (minutos)",
+    "graceHint": "Entrar más tarde que esto desde el inicio de la sesión cuenta como tarde. Predeterminado: 10.",
+    "flagAbsences_one": "{{count}} ausencia seguida",
+    "flagAbsences_other": "{{count}} ausencias seguidas",
+    "flagAbsencesCourse_one": "{{count}} ausencia seguida ({{course}})",
+    "flagAbsencesCourse_other": "{{count}} ausencias seguidas ({{course}})"
+  },
+  "parent": { "rate": "{{percent}} % de asistencia" }
+}

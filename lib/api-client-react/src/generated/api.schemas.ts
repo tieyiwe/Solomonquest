@@ -60,7 +60,37 @@ export interface Profile {
   bio?: string | null;
   /** @nullable */
   email?: string | null;
+  /** Platform console permissions (all for super_admin, granted for platform_supervisor, empty otherwise). */
+  platformPermissions?: string[];
+  /** Set while the request comes from a "View school (read only)" tab; the profile is then the viewed school's read-only admin. */
+  viewOnly?: ProfileViewOnly;
+  /** Set while a super admin works in the school through School assist; the profile is then that school's admin, changes allowed. */
+  assist?: ProfileAssist;
 }
+
+/**
+ * Set while the request comes from a "View school (read only)" tab; the profile is then the viewed school's read-only admin.
+ * @nullable
+ */
+export type ProfileViewOnly = {
+  schoolId?: string;
+  schoolName?: string;
+  expiresAt?: string;
+  archived?: boolean;
+  suspended?: boolean;
+} | null;
+
+/**
+ * Set while a super admin works in the school through School assist; the profile is then that school's admin, changes allowed.
+ * @nullable
+ */
+export type ProfileAssist = {
+  schoolId?: string;
+  schoolName?: string;
+  expiresAt?: string;
+  archived?: boolean;
+  suspended?: boolean;
+} | null;
 
 export interface ProfileUpdate {
   firstName?: string;
@@ -84,6 +114,8 @@ export interface Program {
   /** @nullable */
   level?: string | null;
   isActive: boolean;
+  startDate?: string | null;
+  endDate?: string | null;
 }
 
 export interface ProgramInput {
@@ -91,6 +123,8 @@ export interface ProgramInput {
   code?: string;
   description?: string;
   level?: string;
+  startDate: string;
+  endDate: string;
 }
 
 export interface ProgramUpdate {
@@ -99,6 +133,8 @@ export interface ProgramUpdate {
   description?: string;
   level?: string;
   isActive?: boolean;
+  startDate?: string;
+  endDate?: string;
 }
 
 export interface Course {
@@ -114,6 +150,10 @@ export interface Course {
   /** @nullable */
   term?: string | null;
   /** @nullable */
+  termStartDate?: string | null;
+  /** @nullable */
+  termEndDate?: string | null;
+  /** @nullable */
   description?: string | null;
   isPublished: boolean;
   /** @nullable */
@@ -128,6 +168,8 @@ export interface CourseInput {
   teacherId?: string;
   code?: string;
   term?: string;
+  termStartDate?: string;
+  termEndDate?: string;
   description?: string;
 }
 
@@ -137,6 +179,8 @@ export interface CourseUpdate {
   teacherId?: string;
   code?: string;
   term?: string;
+  termStartDate?: string;
+  termEndDate?: string;
   description?: string;
   isPublished?: boolean;
 }

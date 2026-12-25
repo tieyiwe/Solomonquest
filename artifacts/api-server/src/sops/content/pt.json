@@ -1,0 +1,1384 @@
+{
+  "version": 1,
+  "sops": {
+    "admin-launch-checklist": {
+      "title": "Lance sua escola: checklist da primeira configuração",
+      "summary": "Leve uma escola nova do zero até pronta para receber alunos, numa ordem que evita retrabalho.",
+      "before": [
+        "Você está conectado como administrador da escola.",
+        "Tenha em mãos o logotipo (PNG, JPG, WebP ou GIF, até 2 MB), as datas dos períodos letivos e a lista de programas e cursos."
+      ],
+      "steps": [
+        { "action": "Abra a Visão geral. O cartão \"Conclua a configuração da sua escola\" lista sete tarefas e marca cada uma quando você a conclui.", "where": "Visão geral" },
+        { "action": "Envie o logotipo e escolha as cores; depois toque em Salvar identidade visual.", "where": "Identidade visual" },
+        { "action": "Em Idioma da escola, escolha o Idioma padrão e salve. Novas contas e e-mails passam a usá-lo.", "where": "Configurações > Configurações da escola" },
+        { "action": "Crie o primeiro período letivo (por exemplo, 1º semestre 2026) com data de início e de término.", "where": "Períodos e horários > Novo período letivo" },
+        { "action": "Crie os programas e depois os cursos. Dê a cada curso um professor, um programa e o Período de programação.", "where": "Programas > Criar programa", "tip": "Crie os programas primeiro: um curso só pode ser vinculado a um programa que já existe e está Ativo." },
+        { "action": "Explique como as famílias pagam: escreva as instruções de pagamento e conecte o Stripe ou ative o Zelle, se usar.", "where": "Contabilidade > Configurações de pagamento" },
+        { "action": "Abra as admissões para que as famílias se candidatem pela página da escola.", "where": "Admissões > Publicar agora" },
+        { "action": "Convide primeiro professores e funcionários, depois alunos e responsáveis, um a um ou com um arquivo CSV.", "where": "Usuários, ou Importação em massa", "warning": "Convide os professores antes dos alunos, para que cada curso já tenha professor quando os alunos chegarem." }
+      ],
+      "done": [
+        "As sete tarefas de \"Conclua a configuração da sua escola\" estão marcadas.",
+        "A página pública da escola mostra seu logotipo e suas cores.",
+        "Pelo menos um professor aceitou o convite."
+      ],
+      "problems": [
+        { "q": "Uma tarefa continua desmarcada mesmo depois de concluída.", "a": "Recarregue a Visão geral. A identidade visual só é marcada depois que o logotipo é enviado, e as admissões só quando as candidaturas estão abertas." },
+        { "q": "Não consigo escolher um programa ao criar um curso.", "a": "Só aparecem programas Ativos. Abra Programas e confira se o programa está Ativo." },
+        { "q": "Um aviso pede para confirmar meu e-mail.", "a": "Enviamos um código de 6 dígitos para seu e-mail de acesso. Digite-o no aviso ou toque em Reenviar código para receber um novo. Tudo continua funcionando enquanto isso; o aviso some quando seu e-mail é confirmado." }
+      ]
+    },
+    "admin-branding": {
+      "title": "Dê a cara da sua escola ao app e à página pública",
+      "summary": "Adicione logotipo, cores, banner e endereço web para que o app e a página pública tenham a identidade da escola.",
+      "before": [
+        "O arquivo do logotipo: PNG, JPG, WebP ou GIF, até 2 MB."
+      ],
+      "steps": [
+        { "action": "Abra Identidade visual. Ela começa na aba Identidade.", "where": "Identidade visual > Identidade" },
+        { "action": "Envie o logotipo e adicione um slogan curto, como o lema da escola. Depois toque em Escolher uma capa: pegue um modelo pronto ou envie sua imagem.", "tip": "A capa fica no topo da sua página pública e no slide da sua escola na página inicial da SolomonQuest. As imagens enviadas são reduzidas para você." },
+        { "action": "Defina o Endereço (slug) (letras minúsculas, números e hífens) e espere aparecer \"Endereço disponível!\".", "tip": "Sua página pública fica em /seu-slug na plataforma. Mudar o slug depois quebra os links que você já divulgou." },
+        { "action": "Escolha as cores principal e de destaque, as fontes e o estilo dos botões.", "where": "Identidade visual > Cores e fontes" },
+        { "action": "Opcional: adicione slides no Banner principal (por exemplo, com um botão Candidate-se) e preencha Seções, Aviso e Redes e links.", "where": "Identidade visual > Banner principal" },
+        { "action": "Toque em Ver página publicada para conferir a página pública e depois em Salvar identidade visual." },
+        { "action": "Sua escola também ganha um slide próprio na apresentação da página inicial do SolomonQuest. Ele mostra o logotipo, a primeira imagem do seu Banner principal como fundo, o nome da escola, o slogan e a cor principal, com o selo Nova nos primeiros 60 dias; por isso, preencha esses campos.", "tip": "Só escolas ativas aparecem, das mais novas para as mais antigas. Sem logotipo, o slide mostra suas iniciais; sem slogan, uma frase padrão. Até você escolher uma cor principal, o slide fica roxo-escuro." },
+        { "action": "Para usar seu próprio domínio (como escola.edu.br), abra Domínio personalizado, informe o domínio e envie. Depois da aprovação, crie os registros DNS mostrados e aguarde o status Conectado.", "where": "Identidade visual > Domínio personalizado", "warning": "Copie cada registro DNS exatamente como aparece. Mudanças de DNS podem levar algumas horas." }
+      ],
+      "done": [
+        "O menu lateral e a página pública mostram seu logotipo e suas cores.",
+        "A página pública abre no seu slug, e no seu domínio se você conectou um."
+      ],
+      "problems": [
+        { "q": "Aparece \"Este endereço já está em uso.\"", "a": "Outra escola já usa esse endereço. Acrescente a cidade ou uma palavra curta, por exemplo colegio-luz-recife." },
+        { "q": "O domínio personalizado mostra Falha na verificação.", "a": "Compare cada registro (Tipo, Host / Nome, Valor) com o do seu provedor de DNS, caractere por caractere, salve e aguarde algumas horas." },
+        { "q": "Aparece que só o proprietário da escola, ou um administrador autorizado por ele, pode alterar isto.", "a": "O endereço web e o domínio próprio pertencem ao proprietário da escola. Você pode vê-los, mas não alterá-los até que o proprietário permita. Todo o resto da Identidade visual continua salvando." }
+      ]
+    },
+    "admin-school-settings": {
+      "title": "Definir o nome, o idioma e as cópias de entregas da escola",
+      "summary": "Mantenha a identidade e o idioma padrão da escola atualizados e escolha quem recebe uma cópia de cada entrega.",
+      "before": [
+        "Decida qual idioma a maioria das famílias lê. Cada pessoa ainda pode escolher o seu."
+      ],
+      "steps": [
+        { "action": "Abra Configurações e escolha a aba Configurações da escola.", "where": "Configurações > Configurações da escola" },
+        { "action": "Confira o nome, a descrição, o logo, o site e o país em Identidade da escola e toque em Salvar alterações." },
+        { "action": "Em Idioma da escola, escolha o Idioma padrão e salve.", "tip": "Quem ainda não escolheu um idioma vê o idioma da escola. Os e-mails seguem a escolha de cada pessoa." },
+        { "action": "Em Cópias das entregas, escolha quem é avisado de cada entrega: o professor do curso, os administradores da escola e a equipe que você marcar.", "warning": "Se a lista estiver vazia, adicione a equipe primeiro em Usuários." },
+        { "action": "Toque em Salvar cópias." },
+        { "action": "Opcional: na aba Assistente de IA, dê ao assistente um nome que a equipe reconheça.", "where": "Configurações > Assistente de IA" }
+      ],
+      "done": [
+        "Novos convites e e-mails chegam no idioma padrão da escola.",
+        "As pessoas escolhidas recebem um aviso no aplicativo e um e-mail, com os detalhes, a cada nova entrega."
+      ],
+      "problems": [
+        { "q": "Um professor continua vendo inglês depois que mudei o idioma da escola.", "a": "Ele escolheu inglês para si. Cada pessoa pode mudar isso no menu da conta (Meu perfil > Idioma)." }
+      ]
+    },
+    "admin-courses-terms": {
+      "title": "Crie períodos letivos e cursos e designe professores",
+      "summary": "Organize o ano em períodos letivos e crie cada curso no período certo, com seu professor.",
+      "before": [
+        "Os professores foram convidados (dá para criar o curso sem professor e designar depois).",
+        "Os programas já existem, se o curso pertencer a um."
+      ],
+      "steps": [
+        { "action": "Toque em Novo período letivo. Informe o Nome (por exemplo, 1º semestre 2026), a Data de início e a Data de término, escolha a situação e salve.", "where": "Períodos e horários > Novo período letivo", "tip": "Normalmente só um período fica Ativo por vez." },
+        { "action": "Abra Cursos e toque em Criar curso.", "where": "Cursos > Criar curso" },
+        { "action": "Informe o Título do curso e, se quiser, o Código do curso." },
+        { "action": "Escolha Designar professor, o Programa (ou deixe como curso avulso) e o Período de programação." },
+        { "action": "Opcional: ative Aula ao vivo para agendar aulas online e defina o Peso da frequência na nota final (%).", "tip": "0 significa que a frequência não afeta a nota." },
+        { "action": "Ative Publicado quando os alunos puderem ver o curso e toque em Criar curso.", "warning": "Alunos não veem cursos não publicados, mesmo estando matriculados." },
+        { "action": "Confira o período: toque em Ver programação para ver todas as turmas dele.", "where": "Períodos e horários > Ver programação" }
+      ],
+      "done": [
+        "O curso aparece em Cursos com o seu professor.",
+        "O curso aparece na programação do período.",
+        "O professor vê o curso em Meus cursos."
+      ],
+      "problems": [
+        { "q": "O professor não vê o curso.", "a": "Confira Designar professor no curso. O professor precisa ter aceitado o convite antes." },
+        { "q": "Excluí um período letivo por engano.", "a": "Os cursos dele não são excluídos, só desvinculados. Crie o período de novo e defina o Período de programação em cada curso." },
+        { "q": "Não consigo excluir um curso.", "a": "Excluir um curso sempre pede sua senha depois de confirmar, para que um clique errado não exclua nada. Se ainda tiver alunos, tarefas ou frequência, você vê antes o que há nele, e só um administrador da escola pode excluí-lo; para apenas ocultá-lo, despublique-o. Não dá para desfazer: o conteúdo, os avisos e os lembretes são excluídos com ele. As notas finais dos alunos ficam nos históricos, e a exclusão fica no Registro de auditoria." }
+      ]
+    },
+    "admin-programs-pricing": {
+      "title": "Crie um programa e defina o preço",
+      "summary": "Agrupe cursos num programa ao qual as famílias se candidatam e decida quanto custa e como pode ser pago.",
+      "before": [
+        "Saiba o preço, a moeda e se você aceita parcelamento."
+      ],
+      "steps": [
+        { "action": "Toque em Criar programa. Informe o Nome do programa, a Data de início e a Data de término, o Código do programa e o Nível. As duas datas são obrigatórias; os candidatos as veem na página da escola.", "where": "Programas > Criar programa" },
+        { "action": "Deixe-o Ativo para que possa ser escolhido em cursos e convites de alunos e crie o programa.", "tip": "Um chat de todo o programa é criado automaticamente, reunindo todas as turmas dele." },
+        { "action": "Na linha do programa, toque no preço (Gratuito por padrão)." },
+        { "action": "Escolha Pago, digite o valor e selecione a moeda. Se quiser, acrescente uma observação curta; os candidatos a veem ao lado do preço." },
+        { "action": "Permita pagamento integral, parcelas ou ambos. Para parcelas, escolha Um número fixo de parcelas (e quantas) ou Flexível: quantas a família quiser (qualquer valor, a qualquer momento, até quitar o saldo, com uma data opcional Saldo total vence em)." },
+        { "action": "Toque em Salvar preço.", "warning": "O preço é cobrado quando um aluno é aprovado ou matriculado neste programa. Mudá-lo depois não altera o que já foi cobrado. Você também pode definir os preços de todos os programas e cursos avulsos na página Mensalidades." }
+      ],
+      "done": [
+        "O programa mostra o preço (ou Gratuito) na lista de Programas.",
+        "Os candidatos veem o preço na sua página de candidatura."
+      ],
+      "problems": [
+        { "q": "Como deixo um programa gratuito de novo?", "a": "Abra o preço e escolha Gratuito. Os pagamentos já registrados são mantidos." },
+        { "q": "A data de término de um programa passou. Ele fecha sozinho?", "a": "Não: as aulas podem ter sido adiadas, então você decide. Lembramos os administradores da escola no dia seguinte e depois de 1, 2 e 4 semanas, no Início, em Programas e por notificação. Toque em Fechar programa para parar as inscrições (os alunos mantêm tudo) ou em Alterar data de término se ele durar mais. Depois de fechar, pedimos as datas da próxima temporada ou ano; escolha Mais tarde e lembraremos você." },
+        { "q": "Como excluo um programa?", "a": "Toque no ícone de lixeira na linha dele. Confirme e digite sua senha: ela é sempre pedida, para que um clique errado não exclua nada. Se ninguém estiver matriculado e não houver registros, ele é então excluído na hora e os cursos ficam como cursos avulsos. Se tiver alunos, professores ou registros, você vê antes quem perderá o acesso, e ele vai para Programas excluídos por 10 dias. Nada é apagado nesses dias. Cinco senhas erradas bloqueiam isso por 15 minutos. Se sua conta entra sem senha, digite o nome do programa." },
+        { "q": "Excluí um programa por engano.", "a": "Abra Programas > Programas excluídos e toque em Restaurar. Todos que tinham acesso o recuperam, com trabalhos, notas e chat. Quando a contagem termina, o programa e seus cursos são excluídos permanentemente; cobranças de mensalidade, pagamentos, recibos, inscrições e certificados emitidos são mantidos, e a nota final de cada aluno em cada curso continua no seu histórico." }
+      ]
+    },
+    "admin-invite-users": {
+      "title": "Convide professores, funcionários e alunos",
+      "summary": "Envie um convite por e-mail a cada pessoa e acompanhe quem já aceitou.",
+      "before": [
+        "Você tem o e-mail de cada pessoa.",
+        "Para alunos: o programa em que vão entrar existe e está Ativo."
+      ],
+      "steps": [
+        { "action": "Abra Usuários e escolha a aba: Professores, Alunos ou Funcionários. O botão de convite acompanha a aba.", "where": "Usuários" },
+        { "action": "Toque em Convidar professor, Convidar aluno ou Convidar funcionário." },
+        { "action": "Digite o e-mail. Para um aluno, escolha também o Programa; ele será matriculado nos cursos desse programa." },
+        { "action": "Toque em Enviar convite. A pessoa recebe um e-mail com o link para criar a conta." },
+        { "action": "Acompanhe na aba Convites: cada um aparece como Pendente, Aceito ou Expirado.", "where": "Usuários > Convites", "tip": "Novos alunos se candidatam por Admissões: confirmam o e-mail com um código e recebem a conta quando você aprova. Convidar aluno serve para quem não precisa se candidatar, como transferências." }
+      ],
+      "done": [
+        "O convite aparece como Aceito na aba Convites.",
+        "A pessoa aparece na aba certa de Usuários."
+      ],
+      "problems": [
+        { "q": "A pessoa não recebeu o e-mail.", "a": "Peça que confira a caixa de spam. Se aparecer Expirado, exclua o convite e envie outro." },
+        { "q": "Convidei alguém com a função errada.", "a": "Exclua o convite pendente na aba Convites e convide de novo. Depois que a pessoa entrar, use Alterar função." },
+        { "q": "Alguém diz que Entre na sua escola não o tornou membro.", "a": "Agora a entrada é por candidatura: Entre na sua escola abre o seu formulário, e a conta é criada quando você aprova. Se as inscrições estiverem fechadas, a página pede que a pessoa solicite um convite: envie-o aqui." }
+      ]
+    },
+    "admin-bulk-import": {
+      "title": "Importe muitos alunos ou cursos de um arquivo CSV",
+      "summary": "Envie uma planilha, confira cada linha e crie tudo de uma vez.",
+      "before": [
+        "Um arquivo CSV (salve a planilha como CSV) com até 500 linhas.",
+        "Os programas citados no arquivo já existem."
+      ],
+      "steps": [
+        { "action": "Abra Importação em massa e escolha Alunos ou Cursos.", "where": "Importação em massa" },
+        { "action": "Faça a primeira linha do arquivo coincidir com os nomes de coluna mostrados em Formato do CSV." },
+        { "action": "Toque na área de envio (ou arraste o arquivo para ela)." },
+        { "action": "Leia a verificação. Nada foi salvo ainda. Mude para Problemas para ver só as linhas com erro.", "tip": "Corrija os erros na planilha e toque em Recomeçar, ou importe agora as linhas corretas." },
+        { "action": "Toque em Convidar (alunos) ou Criar (cursos). As linhas válidas entram; as com erro são puladas." },
+        { "action": "Leia o resumo. Toque em Baixar CSV de erros para obter as linhas puladas, corrija-as e importe esse arquivo." }
+      ],
+      "done": [
+        "O resumo mostra quantos foram convidados ou criados, sem nada em Falhas.",
+        "Os novos alunos aparecem em Usuários > Convites como Pendentes."
+      ],
+      "problems": [
+        { "q": "Todas as linhas dizem que o programa é desconhecido.", "a": "A coluna program precisa ter o nome exato do programa. Confira a grafia e os espaços." },
+        { "q": "Posso convidar responsáveis em massa?", "a": "Sim, pela opção de envio em massa em Usuários: inclua a coluna role (parent) e a coluna student com o ID ou o nome completo do aluno." }
+      ]
+    },
+    "admin-onboard-existing-students": {
+      "title": "Integrar alunos existentes e suas notas anteriores",
+      "summary": "Traga para o SolomonQuest uma escola que já tem alunos: importe os alunos, traga as notas anteriores, confira os históricos e depois envie os convites.",
+      "before": [
+        "Você entrou como administrador da escola e seus programas e cursos já existem.",
+        "Exporte duas planilhas do sistema antigo em CSV: alunos (nome, e-mail, programa, cursos, e-mails dos responsáveis) e notas anteriores (e-mail do aluno, curso, período, ano letivo, percentual ou conceito, créditos)."
+      ],
+      "steps": [
+        { "action": "Abra Importação em massa, fique em Alunos e baixe o modelo de alunos. Preencha-o, com os e-mails dos responsáveis separados por ;.", "where": "Importação em massa > Alunos" },
+        { "action": "Escolha o arquivo de alunos. Confira a prévia: linhas Novo são convidadas, linhas Atualizar correspondem a um aluno ou convite que você já tem.", "where": "Importação em massa > Alunos", "tip": "Importar o mesmo arquivo de novo nunca convida ninguém duas vezes: só acrescenta o que mudou." },
+        { "action": "Desative \"Enviar os convites por e-mail agora\" e importe. Os alunos são criados como convites ainda não enviados.", "where": "Importação em massa > Alunos", "warning": "Mantenha os convites retidos até as notas anteriores estarem lá, para que os alunos vejam um histórico completo no primeiro acesso." },
+        { "action": "Abra a aba Notas anteriores e baixe o modelo. Uma linha por aluno, curso e período; informe um percentual, um conceito (A a F, + e - permitidos) ou os dois.", "where": "Importação em massa > Notas anteriores" },
+        { "action": "Escolha o arquivo de notas, corrija na planilha as linhas marcadas em vermelho (ou importe já as linhas corretas) e toque em Importar.", "where": "Importação em massa > Notas anteriores", "tip": "Até 10.000 linhas por arquivo. Uma linha do mesmo aluno, curso e período atualiza a nota em vez de criar outra." },
+        { "action": "Para um aluno que chega no meio do ano, abra o histórico dele e use Adicionar nota anterior para digitar as notas da escola anterior.", "where": "Usuários > Alunos > o aluno > Histórico" },
+        { "action": "Confira um ou dois históricos: as notas anteriores aparecem primeiro como \"Registro anterior\" e contam na média.", "where": "Usuários > Alunos > o aluno > Histórico" },
+        { "action": "Envie os convites: toque em \"Enviar convites retidos\" (ou selecione alguns e escolha Enviar).", "where": "Usuários > Convites" }
+      ],
+      "done": [
+        "Cada aluno aparece em Convites (ou em Alunos depois de entrar), nenhum em duplicidade.",
+        "A importação de notas anteriores terminou sem linhas com falha de que você ainda precise.",
+        "Um histórico de exemplo mostra as notas anteriores e a média esperada.",
+        "Os convites retidos foram enviados."
+      ],
+      "problems": [
+        { "q": "Uma linha de notas diz que não há aluno com esse e-mail.", "a": "Importe o aluno primeiro (aba Alunos) ou confira se o e-mail é o mesmo da conta ou do convite." },
+        { "q": "As notas anteriores de um aluno ainda não aparecem no histórico.", "a": "Notas de um aluno convidado são vinculadas quando ele aceita o convite. Envie o convite se ainda estiver retido." },
+        { "q": "Como uma nota só com conceito conta na média?", "a": "Pelo conceito na escala de 4 pontos: A 4, B 3, C 2, D 1, F 0. Um + ou - conta como o conceito simples. Cursos marcados como não concluídos não contam." }
+      ]
+    },
+    "admin-parent-links": {
+      "title": "Convide um responsável e vincule-o ao filho",
+      "summary": "Responsáveis só veem os alunos aos quais você os vincula, por isso todo convite de responsável indica um aluno.",
+      "before": [
+        "O aluno já faz parte da escola.",
+        "Você tem o e-mail do responsável."
+      ],
+      "steps": [
+        { "action": "Abra Usuários e escolha a aba Responsáveis.", "where": "Usuários > Responsáveis" },
+        { "action": "Toque em Convidar responsável." },
+        { "action": "Digite o e-mail do responsável e escolha o aluno. O aluno é obrigatório." },
+        { "action": "Toque em Enviar convite.", "tip": "Um responsável com dois filhos recebe um segundo convite para o outro filho e aceita cada um com o mesmo e-mail." },
+        { "action": "Quando ele aceitar, confira a aba Responsáveis: o responsável aparece junto com o filho.", "tip": "Se o filho também estuda em outra escola, a visão geral e o relatório de progresso do responsável mostram só os cursos, as notas e as mensalidades da sua escola." }
+      ],
+      "done": [
+        "O responsável aparece na aba Responsáveis vinculado ao aluno certo.",
+        "O responsável vê esse filho no próprio painel."
+      ],
+      "problems": [
+        { "q": "O responsável vê \"Nenhum aluno vinculado ainda\".", "a": "Ele se cadastrou sem aceitar o seu convite. Envie um convite de responsável para o mesmo e-mail e peça que abra o link." }
+      ]
+    },
+    "admin-roles-and-removal": {
+      "title": "Altere funções, redefina senhas e remova usuários",
+      "summary": "Mantenha o acesso de cada pessoa correto, ajude quem ficou sem acesso e remova contas com segurança.",
+      "before": [
+        "Exporte o que precisar (notas, pagamentos) antes de excluir uma conta."
+      ],
+      "steps": [
+        { "action": "Abra Usuários e encontre a pessoa pela busca.", "where": "Usuários" },
+        { "action": "Para mudar o que a pessoa pode fazer, escolha uma nova função em Alterar função.", "warning": "As funções definem o que cada um vê. Nunca dê função de equipe a um aluno ou responsável.", "tip": "Ninguém mais pode mudar a função do dono da escola: antes, o dono transfere a propriedade na Zona de perigo. Tornar alguém administrador, ou alterar um administrador, é feito uma pessoa por vez." },
+        { "action": "Sem acesso? Abra o menu de ações da linha, escolha Redefinir senha e depois Enviar e-mail de redefinição.", "tip": "A pessoa recebe um link por e-mail e escolhe sozinha a nova senha. Ninguém na escola a digita ou vê." },
+        { "action": "Para conferir o que um professor, aluno ou funcionário vê, escolha Ver como. Use Voltar para minha conta no aviso do topo para retornar.", "tip": "Ver como não aparece para administradores e é recusado para o dono da escola e para quem também pertence a outra escola: só um administrador da plataforma pode visualizar como eles." },
+        { "action": "Para deixar um testador de confiança alternar sozinho entre contas, ative o Modo de teste na linha dele. Marque Acesso de administrador só se ele também precisar ver as telas de administração.", "warning": "O Modo de teste abre contas reais: o que o testador faz nelas acontece de verdade. Ele só funciona para uma conta que pertence apenas à sua escola, nunca abre a conta do dono e deve ser desativado ao fim dos testes." },
+        { "action": "Para remover alguém, abra o menu de ações da linha, escolha Excluir usuário, digite o nome exatamente como aparece e toque em Excluir definitivamente.", "warning": "Isso apaga para sempre as entregas, notas, mensagens e matrículas da pessoa. Não dá para desfazer.", "tip": "Quem também pertence a outra escola é removido só da sua: a conta e a outra escola continuam." },
+        { "action": "Se o aluno tiver pagamentos registrados na Contabilidade, um aviso vermelho mostra quantos. Excluir o aluno também exclui esses pagamentos dos seus registros (receita, recibos e exportações). Para mantê-los, remova o aluno dos cursos; para continuar, toque em Excluir aluno e pagamentos." },
+        { "action": "Para excluir várias pessoas, marque-as, toque em Excluir na barra que aparece e digite o número de pessoas para confirmar.", "tip": "Administradores, donos de escola e alunos com pagamentos na Contabilidade são ignorados, cada um com o motivo no resumo. Exclua um aluno assim individualmente para confirmar os pagamentos." },
+        { "action": "Decida o que cada função pode usar em Permissões por função: chat, mensagens, tarefas, notas, aulas ao vivo, anotações, o assistente e mais, agrupados por área. Um recurso desligado some do menu dessa função e o servidor o recusa; os administradores nunca são afetados. As alterações valem na hora.", "where": "Configurações > Permissões por função" }
+      ],
+      "done": [
+        "A nova função da pessoa aparece em Usuários.",
+        "Quem foi removido não aparece mais em Usuários."
+      ],
+      "problems": [
+        { "q": "Como suspendo alguém em vez de excluir?", "a": "A suspensão de contas é feita pela equipe da plataforma. Entre em contato com ela; enquanto isso, redefina a senha ou mude a função." },
+        { "q": "Não consigo mudar a minha própria função.", "a": "É de propósito. Outro administrador, ou a equipe da plataforma, pode mudá-la." },
+        { "q": "Excluir usuário não aparece, ou diz que administradores não podem ser excluídos aqui.", "a": "Administradores não podem ser excluídos em Usuários: mude a função deles primeiro. O dono da escola só pode ser excluído depois de transferir a propriedade na Zona de perigo." },
+        { "q": "Diz que a exclusão de pessoas ainda não está configurada neste banco de dados.", "a": "Nada foi excluído. O dono da plataforma precisa executar purge-tools.sql no editor SQL do Supabase; depois tente de novo." },
+        { "q": "Diz que o banco de dados se recusou a excluir esta pessoa.", "a": "Nada foi alterado. Peça ao administrador da plataforma para ver o motivo exato nos registros do servidor." },
+        { "q": "Ver como diz que só um administrador da plataforma pode visualizar como essa pessoa.", "a": "A pessoa também pertence a outra escola, ou é a dona da sua escola. Peça que ela compartilhe a tela, ou fale com a equipe da plataforma." }
+      ]
+    },
+    "admin-admissions-setup": {
+      "title": "Configure as admissões: formulário, taxa e e-mail de admissão",
+      "summary": "Defina o que os candidatos respondem e pagam e o que diz o e-mail de parabéns; depois abra as candidaturas.",
+      "before": [
+        "Os programas existem e têm preço.",
+        "Para cobrar taxa de candidatura: Stripe conectado ou Zelle ativado."
+      ],
+      "steps": [
+        { "action": "Monte o formulário: toque em Adicionar campo, dê um Rótulo do campo e um Tipo de campo, marque Campo obrigatório quando necessário, ordene os campos e toque em Salvar formulário.", "where": "Configurações > Formulário de candidatura", "tip": "Remover ou renomear uma pergunta depois nunca apaga respostas já enviadas: você continua a vê-las em cada candidatura." },
+        { "action": "Abra Configurações de admissão. A página começa em Detalhes de admissão.", "where": "Admissões > Configurações de admissão" },
+        { "action": "Edite o título e a mensagem (marcadores como {programName} são preenchidos), adicione a data de início, os próximos passos, os documentos exigidos e uma pessoa de contato. Toque em Enviar teste para mim e depois em Salvar detalhes de admissão." },
+        { "action": "Para cobrar uma taxa, abra Taxa de candidatura, ative Cobrar taxa de candidatura, informe o valor e toque em Salvar taxa.", "tip": "Sem Stripe, os candidatos pagam a taxa por Zelle (só em dólar) e você confirma em Contabilidade > Zelle." },
+        { "action": "Na aba Programas, dê a um programa taxa ou mensagem próprias, se precisar, e toque em Salvar configurações do programa." },
+        { "action": "Volte a Admissões e toque em Publicar agora. A página mostra Candidaturas ABERTAS.", "where": "Admissões > Publicar agora", "tip": "Com as inscrições abertas, as famílias podem escolher sua escola em Entre na sua escola. Quem não tem conta confirma o e-mail com um código de 6 dígitos e só ganha uma conta quando você aprova." }
+      ],
+      "done": [
+        "Admissões mostra Candidaturas ABERTAS.",
+        "O e-mail de admissão de teste chegou e está correto.",
+        "A página pública tem um botão de candidatura que abre o seu formulário."
+      ],
+      "problems": [
+        { "q": "Não consigo ativar a taxa de candidatura.", "a": "O Stripe não está conectado ou ainda não aceita cartão. Conclua a conexão do Stripe ou ative o Zelle em Contabilidade > Configurações de pagamento." },
+        { "q": "Como paro de receber candidaturas?", "a": "Em Admissões, toque em Encerrar candidaturas. As candidaturas existentes continuam lá, e a página de inscrição orienta novos visitantes a pedir um convite." }
+      ]
+    },
+    "admin-review-applications": {
+      "title": "Analise e aprove candidaturas",
+      "summary": "Leia cada candidatura, decida e deixe a aprovação enviar o e-mail de parabéns, que também é o convite do aluno.",
+      "before": [
+        "As admissões estão configuradas e chegou pelo menos uma candidatura."
+      ],
+      "steps": [
+        { "action": "Abra Admissões e use as abas de situação (Recebida, Em análise…) para achar o que precisa de ação.", "where": "Admissões" },
+        { "action": "Toque em Ver para ler as Respostas da candidatura e a Mensagem do candidato; depois use Adicionar observações para os seus comentários. As observações só aparecem para administradores.", "tip": "E-mail verificado significa que o candidato se inscreveu sem conta e confirmou o e-mail com um código de 6 dígitos. Aprovar cria a conta dele; rejeitar não cria nenhuma." },
+        { "action": "Confira a coluna Taxa. Aguardando pagamento significa que ainda não dá para aprovar, a não ser que você isente a taxa com um motivo.", "tip": "A isenção fica registrada com seu nome e o horário. Pagou por Zelle sem aviso (candidatos sem conta não conseguem enviar um)? Toque em Marcar pagamento Zelle como recebido." },
+        { "action": "Toque em Aprovar candidatura (ou Rejeitar candidatura).", "tip": "Cada mudança de status envia um e-mail ao candidato. Quem se inscreveu sem conta recebe em cada e-mail o link pessoal da sua página de status, e um candidato rejeitado não recebe conta. Uma inscrição recusada não pode ser aprovada diretamente: toque primeiro em Reabrir candidatura e depois aprove-a." },
+        { "action": "Leia o resumo da admissão: cursos matriculados, mensalidade criada e situação do e-mail de parabéns.", "tip": "O e-mail de parabéns é o convite do aluno: traz um link de uso único para criar a senha, ou um link de acesso se ele já tiver conta." },
+        { "action": "Se o e-mail falhar, toque em Tentar de novo ou em Copiar link de acesso e envie por WhatsApp ou SMS." }
+      ],
+      "done": [
+        "A candidatura aparece como Aprovada.",
+        "O resumo diz que o e-mail de parabéns foi enviado.",
+        "O aluno aparece em Usuários > Alunos com seus cursos."
+      ],
+      "problems": [
+        { "q": "O aluno diz que o link expirou.", "a": "Abra a candidatura e toque em Reenviar e-mail de parabéns, ou em Copiar link de acesso para gerar um novo." },
+        { "q": "Aprovei a pessoa errada.", "a": "Fale com o aluno e depois remova a matrícula ou a conta em Usuários. Uma cobrança criada por engano pode ser anulada na Contabilidade." },
+        { "q": "Ao aprovar, aparece que a conta do aluno não pôde ser criada.", "a": "Nada foi aprovado nem enviado. Aguarde um pouco e aprove de novo." },
+        { "q": "Uma resposta aparece marcada como Pergunta que não está mais no formulário.", "a": "Você removeu ou alterou essa pergunta depois que a pessoa se inscreveu. A resposta é guardada exatamente como ela a deu." },
+        { "q": "Um candidato diz que não recebeu o código de 6 dígitos.", "a": "Peça que verifique o spam. Um código vale por 15 minutos. Dá para pedir outro depois de 60 segundos, até 5 vezes por hora, e é preciso um novo após 5 tentativas erradas." },
+        { "q": "Um candidato sem conta perdeu o link da sua candidatura.", "a": "Ele está no e-mail de \"inscrição recebida\" e em todo e-mail de status que você enviar. Mudar o status (por exemplo, para Em análise) envia um novo e-mail com o link." },
+        { "q": "Alguém precisa de uma vaga mas não se inscreveu on-line, ou as inscrições estão fechadas.", "a": "Envie um convite de aluno em vez disso: Admissões tem o link em \"Vai admitir alguém que não se inscreveu on-line?\"." },
+        { "q": "A inscrição tem o selo Patrocínio.", "a": "Alguém fez a inscrição por este estudante e prometeu pagar parte das mensalidades. Ligue para o patrocinador antes de aprovar: veja Acolher um patrocinador e aprovar o estudante." },
+        { "q": "Ao aprovar, aparece que o pagamento não foi recebido, ou é pedido o pagamento antes.", "a": "Sua escola pede um pagamento para concluir a admissão. Veja Pedir um pagamento para concluir uma admissão." }
+      ]
+    },
+    "admin-admission-payments": {
+      "title": "Pedir um pagamento para concluir uma admissão",
+      "summary": "Decida se candidatos e patrocinadores pagam com a inscrição, depois da aprovação ou mais tarde com as mensalidades, e acompanhe cada pagamento até a matrícula ou o reembolso.",
+      "before": [
+        "Você é o proprietário da escola, ou o proprietário permitiu a você Pagamentos de admissão e patrocínio.",
+        "A taxa de matrícula está definida e as pessoas podem pagar: Stripe, Zelle ou instruções de pagamento."
+      ],
+      "steps": [
+        { "action": "Abra Mensalidades e vá até Pagamentos para concluir uma admissão. Escolha quando o candidato paga a taxa de matrícula: mais tarde com as mensalidades, com a inscrição ou depois da aprovação.", "where": "Mensalidades > Pagamentos para concluir uma admissão", "tip": "Depois da aprovação é o recomendado: ninguém paga por uma vaga que não recebe, então não há nada a reembolsar." },
+        { "action": "Escolha quando o patrocinador paga, e o quê: a taxa de matrícula, a parte mínima das mensalidades ou ambas. A parte mínima é definida em Apoio > Configurações." },
+        { "action": "Se as pessoas pagam com a inscrição, decida se a taxa de matrícula é reembolsável. Se um programa precisa de regras próprias, adicione-o em Diferente para um programa. Toque em Salvar.", "warning": "Se não for reembolsável, a página de pagamento avisa claramente e é preciso marcar uma caixa para concordar antes de pagar. Você só fica com a taxa de quem concordou." },
+        { "action": "Abra uma inscrição. O cartão de pagamento mostra o que é devido e se foi pago. Pagamentos com cartão são marcados sozinhos. Quando chegar dinheiro por Zelle ou de outra forma, toque em Marcar como recebido.", "where": "Admissões" },
+        { "action": "Aprove. Com Depois da aprovação, toque em Aprovar e pedir o pagamento: o candidato ou patrocinador recebe um e-mail, e o aluno é matriculado assim que o dinheiro chega. Só então o aluno patrocinado recebe a boa notícia.", "tip": "O que foi pago é descontado da conta de mensalidades do aluno: nada é cobrado duas vezes." },
+        { "action": "Se você recusar alguém que já pagou, o pagamento com cartão é reembolsado sozinho. Os outros aparecem em Reembolsos a enviar, no topo de Admissões: devolva o dinheiro e toque em Já devolvi.", "where": "Admissões" }
+      ],
+      "done": [
+        "As novas inscrições mostram o que é devido e quando.",
+        "Reembolsos a enviar está vazio."
+      ],
+      "problems": [
+        { "q": "Posso admitir alguém que não pode pagar agora?", "a": "Sim. No cartão de pagamento, toque em Seguir sem ele e dê um motivo. Fica registrado com seu nome. As taxas continuam na conta de mensalidades; para perdoá-las, use uma isenção em Contabilidade." },
+        { "q": "Um reembolso no cartão não foi concluído.", "a": "Seu saldo no Stripe pode estar baixo. Em Reembolsos a enviar, toque em Tentar o cartão de novo mais tarde, ou envie o dinheiro de outra forma e toque em Já devolvi." },
+        { "q": "Alterei a taxa. O que acontece com as inscrições já feitas?", "a": "Elas mantêm o valor e as condições de reembolso de quando foram feitas. Só as novas inscrições recebem os novos." },
+        { "q": "Alguém pagou, mas ainda não está matriculado.", "a": "Você recebe uma notificação com o motivo. Resolva, abra a inscrição e aprove de novo. O pagamento está seguro e conta uma só vez." },
+        { "q": "As configurações estão desativadas.", "a": "Elas pertencem ao proprietário da escola. Ele pode permitir a você Pagamentos de admissão e patrocínio em Usuários." }
+      ]
+    },
+    "admin-standalone-enrollment": {
+      "title": "Permita matrículas em um curso avulso pela página da escola",
+      "summary": "Defina um curso avulso como Gratuito, Preço único ou uma taxa de matrícula com o restante depois. As pessoas se matriculam sozinhas; você confirma pagamentos por Zelle e cuida das recusas em Admissões.",
+      "before": [
+        "Você está conectado como administrador da escola.",
+        "Para receber pagamentos: Stripe conectado ou Zelle ativado."
+      ],
+      "steps": [
+        { "action": "Toque em Criar curso, escolha Curso avulso e preencha o título, o professor e o período.", "where": "Cursos > Criar curso" },
+        { "action": "Em Como as pessoas pagam para se matricular?, escolha Gratuito, Preço único (informe o preço) ou Taxa de matrícula + o restante depois (informe a taxa e o restante da mensalidade, depois um número fixo de parcelas ou flexível).", "tip": "A taxa de matrícula é a taxa de inscrição do curso: o aluno paga uma vez por escola. A taxa deve ser de pelo menos 0,50, o menor pagamento com cartão." },
+        { "action": "Ative Publicado e toque em Criar curso. O curso aparece na página da escola em Cursos em que você pode se matricular, com o preço e um botão Matricular-se." },
+        { "action": "Sempre que alguém se matricula ou pede matrícula, você e o dono da escola recebem um e-mail e uma notificação. Abra para ver a matrícula em Admissões, marcada como Matrícula em curso.", "where": "Admissões" },
+        { "action": "Para um pagamento por Zelle: quando chegar ao banco, abra a matrícula, toque em Marcar pagamento Zelle como recebido, confira a referência e toque em Pagamento recebido. O aluno é matriculado e recebe um e-mail.", "warning": "Confira o banco antes: marcar como recebido matricula o aluno e registra o pagamento." },
+        { "action": "Para deixar alguém entrar sem pagar, toque em Matricular sem pagamento. Para recusar um pedido, toque em Recusar: a pessoa recebe um e-mail.", "tip": "Recusar não reembolsa o que já foi pago: reembolse pelo painel do Stripe ou pelo banco." }
+      ],
+      "done": [
+        "A página da escola lista o curso em Cursos em que você pode se matricular, com o preço certo.",
+        "Uma matrícula de teste aparece em Admissões com o selo Matrícula em curso, e o aluno vê só esse curso."
+      ],
+      "problems": [
+        { "q": "O curso não aparece na página da escola.", "a": "Só cursos avulsos publicados são listados. Cursos de um programa aparecem com Candidatar-se." },
+        { "q": "Todos os cursos aparecem como Gratuito.", "a": "As mensalidades não estão ativadas na sua escola (peça ao administrador da plataforma) ou o curso ainda não tem preço: defina-o em Mensalidades > Preços." },
+        { "q": "Alguém pagou duas vezes.", "a": "O segundo pagamento fica como crédito na página de Mensalidades da pessoa e você recebe uma notificação. Reembolse pelo painel do Stripe se ela quiser o dinheiro de volta." }
+      ]
+    },
+    "admin-tuition-fees": {
+      "title": "Defina a mensalidade e a taxa de matrícula",
+      "summary": "Decida quanto custa cada programa e curso avulso e se os novos alunos pagam uma taxa de matrícula única. As cobranças passam a ser criadas automaticamente.",
+      "before": [
+        "Os seus programas e cursos avulsos já existem.",
+        "Saiba cada preço, a moeda e se permite parcelas (um número fixo ou flexível: qualquer valor, a qualquer momento)."
+      ],
+      "steps": [
+        { "action": "Abra Mensalidades. Em Preços você vê a taxa de matrícula e uma lista única dos seus programas e cursos avulsos.", "where": "Mensalidades > Preços" },
+        { "action": "Em Taxa de matrícula (única), informe o valor e a moeda e toque em Salvar. Deixe vazio ou 0 para não cobrar. Qualquer outro valor deve ser de pelo menos 0,50, o menor pagamento com cartão.", "tip": "Não é a taxa do processo seletivo. Os candidatos pagam essa taxa para se candidatar (Admissões > Configurações de admissão); a taxa de matrícula é cobrada uma vez, quando o aluno é admitido ou se matricula pela primeira vez." },
+        { "action": "Na linha de um programa ou curso, toque em Definir preço (ou Editar). Escolha Pago, informe o valor e a moeda e permita pagamento integral, parcelado ou ambos." },
+        { "action": "Se permitir parcelas, escolha como funcionam: Um número fixo de parcelas (parcelas mensais iguais) ou Flexível: quantas a família quiser. No flexível, o valor total é cobrado uma vez; a família paga qualquer valor, a qualquer momento (cartão, Zelle ou pagamentos que você registra) até o saldo chegar a 0. Você pode definir Saldo total vence em.", "tip": "Deixe essa data em branco para não ter prazo: um saldo flexível sem data nunca fica em atraso. As famílias sempre podem pagar o saldo inteiro de uma vez." },
+        { "action": "Se esse programa ou curso precisar de outra taxa de matrícula, escolha Um valor diferente (0 = nenhuma aqui). Toque em Salvar." },
+        { "action": "Confira a lista Cobranças dos alunos logo abaixo: os novos alunos recebem as cobranças assim que são admitidos ou matriculados.", "warning": "Alunos já matriculados não são cobrados quando você define ou muda um preço. Adicione ou ajuste as cobranças deles em Contabilidade, se precisar." }
+      ],
+      "done": [
+        "Cada programa e curso avulso mostra a sua mensalidade (ou Gratuito).",
+        "Um aluno recém-matriculado vê as cobranças na página Mensalidades e em Contabilidade > Saldos dos alunos."
+      ],
+      "problems": [
+        { "q": "A taxa de matrícula pode fazer parte da mensalidade?", "a": "Sim. No preço do programa (Programas, ou Mensalidades > Preços), ligue Parte da mensalidade abaixo da taxa de matrícula. Com preço de 1.000 e taxa de 100, um novo aluno recebe a cobrança de 100 de matrícula + 900 de mensalidade. Desligado, os 100 são somados. Um aluno que já pagou a matrícula na sua escola é cobrado pelo preço inteiro como mensalidade. Quem já foi cobrado não muda." },
+        { "q": "A taxa de matrícula pode ser paga antes da matrícula do aluno?", "a": "Sim. Mais abaixo na página Mensalidades, o proprietário escolhe se ela é paga com a inscrição ou depois da aprovação, e se é reembolsável. Veja Pedir um pagamento para concluir uma admissão." },
+        { "q": "Um curso dentro de um programa tem preço próprio.", "a": "Os alunos de um programa pagam apenas a mensalidade do programa, nunca os preços dos cursos. Um curso dentro de um programa não pode mais receber preço próprio (a página do curso explica isso); um preço antigo continua salvo mas nunca é cobrado, e a página Mensalidades o lista." },
+        { "q": "Troquei um preço entre fixo e flexível. O que acontece com os alunos já cobrados?", "a": "Nada: eles mantêm a cobrança e o calendário com que foram cobrados e nunca são cobrados duas vezes. Só os alunos admitidos ou matriculados depois recebem as novas condições. Ajuste a cobrança de um aluno existente em Contabilidade, se necessário." },
+        { "q": "A seção da taxa de matrícula diz que ainda não está ativada.", "a": "Peça ao administrador da plataforma para executar fees-and-tuition.sql. Os preços de mensalidade já funcionam." }
+      ]
+    },
+    "admin-record-payment": {
+      "title": "Registre um pagamento e emita o recibo",
+      "summary": "Registre dinheiro recebido fora do app (dinheiro, transferência, cheque, carteira móvel) para manter saldos e recibos corretos.",
+      "before": [
+        "O aluno tem mensalidade cobrada (programa ou curso com preço).",
+        "Você tem o valor, a data e o número de referência, se houver."
+      ],
+      "steps": [
+        { "action": "Abra a aba Saldos dos alunos e encontre o aluno.", "where": "Contabilidade > Saldos dos alunos" },
+        { "action": "Na linha dele, toque em Pagamento." },
+        { "action": "Informe o valor e a data do recebimento. Pagamento parcial também vale." },
+        { "action": "Escolha a forma de pagamento e digite a referência (código da transferência, número do cheque, código Pix…)." },
+        { "action": "Deixe Aplicar a em Vencimento mais antigo primeiro (recomendado), ou escolha um plano ou uma parcela.", "tip": "Se for mais do que o devido, diminua o valor ou escolha Manter o excedente como crédito." },
+        { "action": "Toque em Registrar pagamento. O saldo é atualizado e o recibo é criado." },
+        { "action": "Toque em Ver recibo para imprimir ou salvar em PDF. O aluno já o recebe por e-mail; toque em Enviar recibo ao aluno para reenviar e marque Enviar também aos responsáveis para incluí-los." }
+      ],
+      "done": [
+        "O saldo do aluno diminuiu no valor pago.",
+        "O pagamento aparece nos lançamentos do aluno com o link do recibo."
+      ],
+      "problems": [
+        { "q": "Registrei o valor errado.", "a": "Não apague: anule o lançamento com um motivo e registre de novo." },
+        { "q": "A família pagou online com cartão.", "a": "Pagamentos com cartão pelo Stripe são registrados automaticamente. Não registre de novo." },
+        { "q": "O aluno está num plano flexível (qualquer valor, a qualquer momento).", "a": "Registre o que chegou, sempre que chegar. Cada pagamento reduz o saldo restante e gera um recibo; em 0 o plano aparece como Quitado. Um valor maior do que o que falta é recusado, a não ser que você guarde o excedente como crédito." }
+      ]
+    },
+    "admin-adjust-ledger": {
+      "title": "Aplique descontos, registre reembolsos e anule erros",
+      "summary": "Mude o que um aluno deve sem perder o histórico do que aconteceu.",
+      "before": [
+        "Saiba o motivo da mudança; ele fica registrado."
+      ],
+      "steps": [
+        { "action": "Abra Saldos dos alunos e toque no nome do aluno para ver os lançamentos dele.", "where": "Contabilidade > Saldos dos alunos > aluno" },
+        { "action": "Para bolsa ou desconto de irmãos, toque em Desconto / isenção, escolha Desconto ou bolsa, dê um nome (por exemplo, \"Bolsa\"), informe o valor e toque em Aplicar." },
+        { "action": "Para perdoar parte do saldo sem chamar de desconto, escolha Isenção na mesma janela." },
+        { "action": "Para dinheiro devolvido, toque em Reembolso, informe valor, forma e referência e toque em Registrar reembolso.", "warning": "Taxas de candidatura pagas com cartão são reembolsadas pelo painel do Stripe, não aqui." },
+        { "action": "Para corrigir um lançamento errado, toque em Anular nele, escreva um motivo curto e confirme. Ele continua visível, marcado como anulado, e o saldo é recalculado.", "warning": "A anulação não pode ser desfeita. Se anulou o lançamento errado, registre-o de novo." }
+      ],
+      "done": [
+        "Os lançamentos mostram a nova entrada (ou a anulação) com o seu motivo.",
+        "O saldo em Saldos dos alunos corresponde ao que a família deve."
+      ],
+      "problems": [
+        { "q": "Descontos contam como receita?", "a": "Não. Descontos e isenções reduzem o valor devido e aparecem separados na DRE." }
+      ]
+    },
+    "admin-balance-reminders": {
+      "title": "Envie lembretes de saldo",
+      "summary": "Lembre os alunos (e os responsáveis) exatamente do que devem, item por item, por e-mail e no app.",
+      "before": [
+        "As instruções de pagamento estão definidas, para que os lembretes digam como pagar."
+      ],
+      "steps": [
+        { "action": "Abra Saldos dos alunos e filtre por situação (Atrasado, Em aberto…), programa, curso ou valor.", "where": "Contabilidade > Saldos dos alunos" },
+        { "action": "Marque alunos e toque em Lembrar selecionados, ou use Lembrar todos em aberto / Lembrar todos atrasados para todos da lista." },
+        { "action": "Confira quantos serão lembrados e leia a mensagem de exemplo." },
+        { "action": "Opcional: acrescente uma observação (até 500 caracteres) e marque Notificar também os responsáveis." },
+        { "action": "Toque em Enviar e leia o resumo do que foi enviado, mandado por e-mail e do que falhou.", "tip": "Quem foi lembrado nas últimas 24 horas é pulado, a menos que você marque a opção para incluí-lo." }
+      ],
+      "done": [
+        "O resumo mostra os lembretes enviados.",
+        "Cada aluno lembrado mostra \"Lembrado\" com o horário na própria linha."
+      ],
+      "problems": [
+        { "q": "Os lembretes foram só pelo app.", "a": "O e-mail ainda não está configurado na plataforma. Fale com a equipe da plataforma; os lembretes no app chegam a todos mesmo assim." },
+        { "q": "O que um lembrete diz num plano flexível?", "a": "O saldo restante, que a família pode pagar qualquer valor, a qualquer momento, e a data de vencimento do saldo total, se o preço tiver uma. Nunca lista números de parcelas. Sem data, um saldo flexível nunca fica em atraso." }
+      ]
+    },
+    "admin-payment-instructions": {
+      "title": "Diga às famílias como pagar: instruções, Zelle e cartão",
+      "summary": "Escreva instruções de pagamento claras e, se quiser receber por cartão, conecte a conta Stripe da própria escola.",
+      "before": [
+        "Dados bancários, números de carteira móvel e onde se paga em dinheiro.",
+        "Para o Stripe: os dados bancários e empresariais da escola."
+      ],
+      "steps": [
+        { "action": "Abra a aba Configurações de pagamento.", "where": "Contabilidade > Configurações de pagamento" },
+        { "action": "Em Instruções de pagamento, explique como pagar e peça às famílias que usem o nome do aluno como referência. Salve.", "tip": "Os alunos veem isso na página de Mensalidades, e todo lembrete de saldo inclui essas instruções." },
+        { "action": "Para pagamentos com cartão (opcional), encontre Pagamentos com cartão (Stripe) na mesma aba e toque em Conectar Stripe. Se aparecer Em breve, o cartão ainda não está disponível na plataforma: as famílias pagam por Zelle ou pelas suas instruções.", "where": "Contabilidade > Configurações de pagamento > Pagamentos com cartão" },
+        { "action": "Preencha o formulário do Stripe. Se parar no meio, o botão vira Concluir conexão com o Stripe." },
+        { "action": "Quando aparecer Conectado, as famílias podem pagar com cartão. Abrir painel do Stripe mostra os repasses.", "tip": "O dinheiro vai direto para a conta Stripe da escola; a plataforma nunca fica com ele." }
+      ],
+      "done": [
+        "A página de Mensalidades de um aluno mostra suas instruções.",
+        "Configurações de pagamento mostra Pagamentos com cartão como Conectado (se você usa)."
+      ],
+      "problems": [
+        { "q": "Famílias fora dos EUA perguntam sobre o Zelle.", "a": "O Zelle só funciona entre contas bancárias dos EUA. Quem está em outro país segue as suas instruções de pagamento." },
+        { "q": "Aparece que só o proprietário da escola, ou um administrador autorizado por ele, pode alterar isto.", "a": "As instruções de pagamento, o Zelle e o Stripe decidem para onde vai o dinheiro da escola, por isso pertencem ao proprietário. Peça ao proprietário que libere os dados de pagamento para você." }
+      ]
+    },
+    "admin-zelle-setup": {
+      "title": "Ative pagamentos por Zelle",
+      "summary": "Permita que famílias dos EUA paguem mensalidades e taxas de candidatura pelo app do banco com Zelle, e confirme cada pagamento você mesmo.",
+      "before": [
+        "A escola tem uma conta bancária nos EUA com Zelle.",
+        "O nome exato do destinatário e o e-mail ou celular dos EUA cadastrado no Zelle do banco."
+      ],
+      "steps": [
+        { "action": "Abra Configurações de pagamento e encontre o cartão do Zelle.", "where": "Contabilidade > Configurações de pagamento > Zelle" },
+        { "action": "Ative o Zelle." },
+        { "action": "Informe o Nome do destinatário exatamente como aparece no Zelle e o e-mail ou celular dos EUA do Zelle." },
+        { "action": "Opcional: escreva uma observação para quem paga (por exemplo, \"inclua o nome completo do aluno\") e envie o QR code do seu Zelle." },
+        { "action": "Confira O que quem paga vê e toque em Salvar configurações do Zelle.", "warning": "Se ainda houver pagamentos aguardando sua confirmação, procure-os no banco antes de mudar o destinatário ou desativar o Zelle." }
+      ],
+      "done": [
+        "O cartão do Zelle aparece Ativado e a prévia mostra seus dados.",
+        "Alunos e responsáveis veem Pagar com Zelle na página de Mensalidades."
+      ],
+      "problems": [
+        { "q": "Aparece que o Zelle ainda não está configurado na plataforma.", "a": "O responsável pela plataforma precisa concluir a configuração do Zelle antes. Fale com a equipe da plataforma." },
+        { "q": "Aparece que só o proprietário da escola, ou um administrador autorizado por ele, pode alterar isto.", "a": "O destinatário do Zelle decide para onde vai o dinheiro da escola, por isso pertence ao proprietário. Peça ao proprietário que libere os dados de pagamento para você." }
+      ]
+    },
+    "admin-zelle-confirm": {
+      "title": "Confirme pagamentos por Zelle (e desfaça um engano)",
+      "summary": "Compare cada pagamento por Zelle informado com o seu banco e confirme-o ou marque como não recebido.",
+      "before": [
+        "O app ou extrato do banco está aberto, para ver os Zelle recebidos e seus memos."
+      ],
+      "steps": [
+        { "action": "Abra a aba Zelle. Mostrar: A confirmar lista o que as pessoas dizem ter enviado.", "where": "Contabilidade > Zelle" },
+        { "action": "Encontre o pagamento no banco pelo código do memo e pelo valor." },
+        { "action": "Se chegou, toque em Confirmar recebimento, corrija o valor se o banco mostrar outro, defina a Data do recebimento e confirme.", "tip": "Para mensalidade, isso registra o pagamento e envia o recibo por e-mail; para taxa de candidatura, marca a taxa como paga." },
+        { "action": "Se não chegou, toque em Não recebido, escreva um motivo objetivo (ele é enviado a quem pagou) e toque em Marcar como não recebido." },
+        { "action": "Errou? Mude Mostrar para Confirmados ou Não recebidos, toque em Desfazer confirmação (ou Desfazer “não recebido”), informe o motivo e toque em Voltar para aguardando.", "warning": "Desfazer uma confirmação anula o pagamento registrado e o recibo. Uma taxa de candidatura não pode ser desfeita depois que a candidatura é aprovada ou recusada." }
+      ],
+      "done": [
+        "A confirmar está vazio, ou só tem pagamentos que ainda não chegaram ao banco.",
+        "Os pagamentos confirmados aparecem nos lançamentos do aluno com recibo."
+      ],
+      "problems": [
+        { "q": "O valor no banco é diferente do informado.", "a": "Ao confirmar, informe o valor que realmente chegou. É esse valor que fica registrado." },
+        { "q": "Preciso da lista para o contador.", "a": "Toque em Exportar CSV na aba Zelle." },
+        { "q": "Um candidato pagou a taxa de inscrição pelo Zelle, mas não há nada aguardando em A confirmar.", "a": "Candidatos sem conta não conseguem informar um pagamento Zelle. Abra a candidatura em Admissões, procure no memorando do banco a referência que ela mostra e toque em Marcar pagamento Zelle como recebido e em Pagamento recebido." }
+      ]
+    },
+    "admin-accounting-reports": {
+      "title": "Leia a DRE, registre despesas e exporte para o contador",
+      "summary": "Veja receitas e despesas em qualquer período e entregue arquivos CSV organizados ao contador.",
+      "before": [
+        "Os comprovantes ou notas das despesas que você quer registrar."
+      ],
+      "steps": [
+        { "action": "Abra Visão geral (DRE) e defina as datas De e Até.", "where": "Contabilidade > Visão geral (DRE)" },
+        { "action": "Leia receitas, despesas e resultado, a tendência mensal e as despesas por categoria." },
+        { "action": "Em Despesas, toque em Adicionar despesa. Escolha a data e a categoria, descreva, informe o valor e salve.", "where": "Contabilidade > Despesas" },
+        { "action": "Toque em Exportar pagamentos (lançamentos) e Exportar despesas para baixar os CSV do período escolhido." },
+        { "action": "Para saldos, abra Saldos dos alunos e toque em Exportar saldos.", "where": "Contabilidade > Saldos dos alunos" }
+      ],
+      "done": [
+        "Todas as despesas do período estão em Despesas.",
+        "Você tem os CSV de pagamentos, despesas e saldos."
+      ],
+      "problems": [
+        { "q": "O resultado parece baixo demais.", "a": "Confira o período e se os reembolsos foram registrados como reembolso, não como despesa." }
+      ]
+    },
+    "admin-insights": {
+      "title": "Acompanhe análises, atividade e alunos em risco",
+      "summary": "Saiba quem usa a plataforma, como vão as matrículas e quais alunos precisam de ajuda.",
+      "before": [
+        "Alguns alunos e professores estão ativos (escolas vazias mostram gráficos vazios)."
+      ],
+      "steps": [
+        { "action": "Abra Análises para ver a evolução das matrículas, o funil de candidaturas, os cursos mais procurados e a atividade dos professores.", "where": "Análises" },
+        { "action": "Abra Atividade para ver quem está online agora e quantas pessoas usaram o app por Dia, Semana ou Mês.", "where": "Atividade", "tip": "Só os administradores da escola veem esta página. Os dias são contados em UTC." },
+        { "action": "Em Quem esteve ativo, busque pelo nome ou filtre por função para conferir uma pessoa específica." },
+        { "action": "Abra Alunos em risco para ver quem está sinalizado e por quê.", "where": "Alunos em risco" },
+        { "action": "Toque em Limites para definir as regras de nota, frequência, tarefas pendentes e falta de acesso, e salve. Elas valem para toda a escola, inclusive para os professores." },
+        { "action": "Consulte o Registro de auditoria quando precisar saber quem mudou o quê e quando.", "where": "Registro de auditoria", "tip": "Ele também registra exclusões de pessoas, programas, cursos, tarefas e questionários, com o que foi junto. As ações aparecem no seu idioma. Quando o suporte da SolomonQuest ajuda sua escola à distância, ele registra a chegada e a saída, e seu painel mostra depois \"Assistência concluída\". Durante a ajuda, o suporte vê quais administradores e funcionários estão online, em que página, e as alterações dos últimos 90 dias, nunca o que foi digitado." }
+      ],
+      "done": [
+        "Os limites refletem o que a escola espera.",
+        "Cada aluno em risco tem alguém acompanhando."
+      ],
+      "problems": [
+        { "q": "Atividade diz que o histórico não está ativado.", "a": "A equipe da plataforma precisa concluir a configuração. Online agora já funciona." }
+      ]
+    },
+    "admin-notifications-digest": {
+      "title": "Avisos, lembretes aos professores e resumo para os responsáveis",
+      "summary": "Fale com todos no momento certo: avisos da escola, lembretes aos professores e um e-mail regular de progresso aos responsáveis.",
+      "before": [
+        "Os responsáveis estão vinculados aos filhos (para o resumo)."
+      ],
+      "steps": [
+        { "action": "Publique um aviso para toda a escola em Avisos da escola, na Visão geral.", "where": "Visão geral > Avisos da escola" },
+        { "action": "Para lembrar os professores, abra Lembretes, escolha Todos os professores ou um professor, escreva a mensagem, escolha o horário e agende.", "where": "Configurações > Lembretes" },
+        { "action": "Abra Resumo para pais e escolha a frequência (Semanal, A cada duas semanas, Mensal ou Somente manual), o dia, o horário e o fuso.", "where": "Resumo para pais" },
+        { "action": "Escolha as seções (notas, frequência, tarefas pendentes, o que vence na semana, avisos), escreva uma mensagem curta e escolha quais responsáveis recebem." },
+        { "action": "Veja a prévia de um aluno, toque em Enviar teste para mim, depois ative o resumo e toque em Salvar configurações." },
+        { "action": "Opcional: Enviar agora manda o resumo na hora, depois da sua confirmação. Veja cada envio no Histórico.", "tip": "Enviar agora funciona uma vez a cada 10 minutos, então um toque duplo não envia duas vezes." }
+      ],
+      "done": [
+        "O resumo de teste chegou e está correto.",
+        "O próximo envio aparece abaixo da programação."
+      ],
+      "problems": [
+        { "q": "Um responsável diz que não recebe o resumo.", "a": "Confira se ele está vinculado a um aluno e se não desativou o Resumo de progresso nas Configurações de notificação." }
+      ]
+    },
+    "admin-chat-settings": {
+      "title": "Controle o chat, o fórum e a tradução de mensagens",
+      "summary": "Decida quem pode usar o chat e o fórum e como as pessoas leem mensagens escritas em outros idiomas.",
+      "before": [
+        "Conheça a política da escola para alunos mais novos e para o contato entre alunos e equipe."
+      ],
+      "steps": [
+        { "action": "Abra Permissões por função e escolha uma função: Professor, Aluno ou Funcionário.", "where": "Configurações > Permissões por função" },
+        { "action": "Desligue o chat, o fórum ou as mensagens para uma função que não deva usá-los (por exemplo, alunos das turmas mais novas). Eles somem do menu na hora, e o aplicativo avisa que a escola os desligou se a pessoa abrir um link antigo." },
+        { "action": "Conheça os canais: cada curso tem o seu canal e cada programa tem um chat geral. As conversas diretas são entre duas pessoas.", "where": "Chat" },
+        { "action": "Para escrever a uma pessoa, toque em Mensagem na linha dela em Usuários (ou no menu ⋯ da linha), ou na ficha de aluno ou professor. Isso abre a sua conversa individual com ela, sempre a mesma, ou a inicia.", "where": "Usuários", "tip": "Mensagem é só para membros da sua escola. O botão não aparece para você mesmo, para uma conta suspensa nem quando você vê uma escola somente para leitura." },
+        { "action": "Explique a tradução à equipe: numa conversa, o botão de tradução (\"Traduzir mensagens para o meu idioma\") mostra as mensagens no idioma de cada um. Cada pessoa ativa para si.", "tip": "As mensagens traduzidas mostram \"Traduzido do…\" e podem voltar ao texto original com Ver original." }
+      ],
+      "done": [
+        "Cada função tem o acesso ao chat e ao fórum que você quer.",
+        "A equipe sabe ativar a tradução."
+      ],
+      "problems": [
+        { "q": "Posso ativar a tradução para todos?", "a": "Não. É uma escolha pessoal no chat de cada um, para ninguém ser surpreendido por texto traduzido automaticamente." }
+      ]
+    },
+    "admin-certificates-transcripts": {
+      "title": "Certificados, históricos e códigos de compartilhamento",
+      "summary": "Emita certificados de curso, libere os históricos e dê a pessoas de fora de confiança um código para conferir um histórico.",
+      "before": [
+        "Os cursos têm trabalhos corrigidos, para que conclusão e notas possam ser calculadas."
+      ],
+      "steps": [
+        { "action": "Abra Certificados. Em Design e configurações, ative Emitir certificados e defina o título, o texto e até dois signatários.", "where": "Certificados > Design e configurações" },
+        { "action": "Escolha Um administrador aprova cada certificado (recomendado) ou Emitir automaticamente na conclusão, defina a Nota mínima (%) e toque em Salvar configurações de certificado." },
+        { "action": "Veja Aguardando aprovação com frequência e toque em Aprovar e emitir. Use Emitir certificado em Emitidos para trabalhos feitos fora da plataforma e Revogar só se um foi emitido por erro.", "where": "Certificados > Aguardando aprovação" },
+        { "action": "Quando as notas forem finais, toque em Liberar históricos na Visão geral para avisar os alunos de que os históricos estão prontos.", "where": "Visão geral > Liberar históricos" },
+        { "action": "Para compartilhar o histórico de um aluno com uma universidade ou empregador, abra Usuários, use o menu de ações do aluno, escolha Abrir histórico e crie um código de compartilhamento.", "where": "Usuários > Alunos > Abrir histórico", "tip": "Quem recebe digita o código em /transcript e vê os cursos e as notas finais, nunca os comentários dos professores. Um código criado por você mostra só os registros da sua escola, mesmo para um aluno que também estuda em outro lugar." }
+      ],
+      "done": [
+        "As configurações de certificado estão salvas e Aguardando aprovação está em dia.",
+        "Os alunos foram avisados de que os históricos estão disponíveis."
+      ],
+      "problems": [
+        { "q": "Um aluno não aparece em Aguardando aprovação.", "a": "Todas as tarefas publicadas precisam estar entregues e corrigidas, e a nota do curso precisa atingir a nota mínima." },
+        { "q": "Um código foi enviado à pessoa errada.", "a": "Revogue-o na página do histórico e crie um novo." },
+        { "q": "As notas que o aluno tirou em outra escola não aparecem no histórico.", "a": "Seus históricos e códigos de compartilhamento mostram só os cursos da sua escola. Para incluir notas de uma escola anterior, abra o histórico do aluno e use Adicionar nota anterior." }
+      ]
+    },
+    "admin-multi-school": {
+      "title": "Administre várias escolas com uma conta",
+      "summary": "Alterne entre suas escolas, veja-as lado a lado e adicione outra.",
+      "before": [
+        "Você é administrador de duas ou mais escolas (ou quer adicionar uma)."
+      ],
+      "steps": [
+        { "action": "Use o seletor de escola no topo da página para passar de uma escola a outra. Tudo o que você vê passa a ser dessa escola.", "tip": "No celular, o seletor fica no lugar do nome da escola, na barra superior." },
+        { "action": "Abra Todas as minhas escolas no menu lateral (em Suas escolas) para ver os principais números de cada escola lado a lado.", "where": "Suas escolas > Todas as minhas escolas" },
+        { "action": "Toque em Ir para o painel numa escola para trabalhar nela." },
+        { "action": "Para abrir uma nova escola, escolha Adicionar outra escola no seletor e siga a configuração.", "tip": "Você confirma seu e-mail de acesso com um código de 6 dígitos antes de o pedido ser enviado. Depois um administrador da plataforma o analisa.", "warning": "Análises, Atividade e Contabilidade de cada escola continuam separadas. Valores em moedas diferentes nunca são somados." },
+        { "action": "Usuários também lista membros desta escola que estão trabalhando agora em outra das suas escolas. Você pode mudar a função deles aqui ou removê-los desta escola; a outra escola não é afetada.", "where": "Usuários" }
+      ],
+      "done": [
+        "O seletor mostra todas as escolas que você administra.",
+        "Você consegue abrir o painel de cada escola."
+      ],
+      "problems": [
+        { "q": "Não vejo Todas as minhas escolas.", "a": "Aparece quando você é administrador de duas ou mais escolas." },
+        { "q": "Um aluno estuda em duas escolas. Quais notas eu vejo?", "a": "Só as da escola em que você está trabalhando: históricos, códigos de compartilhamento, relatórios de progresso e a visão dos responsáveis mostram os cursos e notas dessa escola. O aluno continua vendo todas as suas." },
+        { "q": "Não consigo usar Ver como nem o Modo de teste com alguém que está em duas escolas.", "a": "É de propósito: uma sessão como essa pessoa poderia ser usada na outra escola dela. Só um administrador da plataforma pode visualizar como ela." },
+        { "q": "O ID de uma pessoa aqui é diferente do que ela tem na outra escola.", "a": "É de propósito: cada escola dá aos seus membros um número próprio, formado pelas duas primeiras letras da escola e oito dígitos (T- na frente para um professor, S- para funcionários, por ex. T-AL-12345678). Ele nunca muda quando a pessoa troca de escola; só a parte T-/S- acompanha a função dela aqui. Sua escola nunca vê o número da outra escola. Use o número da sua escola nas importações." }
+      ]
+    },
+    "admin-school-deletion": {
+      "title": "Transfira a propriedade ou peça a exclusão da escola",
+      "summary": "Passe a escola para outra pessoa, ou encerre-a de vez, sem surpresas.",
+      "before": [
+        "Exporte antes tudo o que precisar: notas, históricos e os CSV de pagamentos.",
+        "Para excluir: não pode restar nenhum aluno, professor ou curso ativo."
+      ],
+      "steps": [
+        { "action": "Abra Zona de perigo.", "where": "Configurações > Zona de perigo" },
+        { "action": "Para entregar a escola, vá a Transferir a propriedade da escola: escolha o novo proprietário e confirme com sua senha. Ele aceita com a própria senha e o código de transferência da escola (veja Transferir a propriedade da escola com segurança).", "warning": "Só o proprietário da escola pode fazer isso, e vocês dois precisam ter confirmado o e-mail. Você continua com acesso de administrador." },
+        { "action": "Para encerrar a escola, resolva todos os itens listados em Exclusão da escola (alunos, professores e cursos ativos)." },
+        { "action": "Toque em Solicitar exclusão, informe o motivo e toque em Enviar solicitação.", "warning": "Se a equipe da plataforma aprovar, a escola é arquivada e ninguém pode usá-la. Ela pode ser restaurada por 30 dias; depois disso, a escola e todos os seus dados são excluídos para sempre, automaticamente." },
+        { "action": "Aguarde a equipe da plataforma. Ela entra em contato em 1 a 2 dias úteis para confirmar." }
+      ],
+      "done": [
+        "Aparece o novo proprietário, ou a página diz Solicitação de exclusão enviada."
+      ],
+      "problems": [
+        { "q": "Mudei de ideia depois de pedir a exclusão.", "a": "Fale com a equipe da plataforma imediatamente, pelo e-mail que aparece na Zona de perigo. Uma escola arquivada só pode ser restaurada dentro dos seus 30 dias; depois disso, ela some para sempre." },
+        { "q": "Aparece que só o proprietário da escola, ou um administrador autorizado por ele, pode alterar isto.", "a": "Só o proprietário da escola, ou um administrador autorizado por ele, pode pedir a exclusão da escola. Só o proprietário pode transferir a propriedade." }
+      ]
+    },
+    "owner-transfer-ownership": {
+      "title": "Transferir a propriedade da escola com segurança",
+      "summary": "Entregue sua escola a um novo proprietário com sua senha, um código de transferência e a confirmação dele, para que ninguém a tome com uma sessão roubada.",
+      "before": [
+        "Confirme seu e-mail com o código de 6 dígitos (o aviso Confirme seu e-mail). O futuro proprietário também precisa confirmar o dele.",
+        "O futuro proprietário já é administrador ou professor desta escola."
+      ],
+      "steps": [
+        { "action": "Abra a Zona de perigo e vá a Transferir a propriedade da escola.", "where": "Configurações > Zona de perigo" },
+        { "action": "Escolha o futuro proprietário, digite sua senha e envie o pedido de transferência.", "tip": "Ele recebe um e-mail e uma notificação com um link. O pedido espera 72 horas, e você pode cancelá-lo a qualquer momento na Zona de perigo." },
+        { "action": "Abra o cartão Código de transferência e toque em Mostrar. Digite sua senha: o código aparece por 60 segundos.", "where": "Configurações > Escola > Código de transferência", "warning": "Nunca compartilhe este código com ninguém além da pessoa a quem você está entregando a escola. Entregue pessoalmente ou por telefone, nunca em um chat ou e-mail que outros possam ler." },
+        { "action": "O futuro proprietário abre o link, digita a própria senha e o código de transferência, e aceita.", "tip": "Após cinco códigos errados o pedido é cancelado e você é avisado." },
+        { "action": "Quando terminar, vocês dois recebem um e-mail. Você continua administrador, e um novo código de transferência é criado para o novo proprietário." }
+      ],
+      "done": [
+        "A Zona de perigo mostra o novo proprietário, e você recebeu o e-mail de confirmação."
+      ],
+      "problems": [
+        { "q": "Recebi um e-mail dizendo que meu código de transferência foi visualizado ou alterado, e não fui eu.", "a": "Altere sua senha imediatamente e depois toque em Gerar novo código no cartão Código de transferência. O código antigo para de funcionar na hora." },
+        { "q": "Aparece Confirme seu e-mail primeiro.", "a": "Abra o aviso Confirme seu e-mail, peça o código e digite-o. Depois tente de novo." },
+        { "q": "A pessoa que eu quero não está na lista.", "a": "Só administradores e professores atuais desta escola podem ser escolhidos. Altere o papel dela em Usuários primeiro." },
+        { "q": "Não consigo mais acessar a conta do proprietário.", "a": "Um superadministrador da plataforma pode transferir a escola como suporte, com um motivo por escrito. As duas pessoas recebem e-mail e a ação fica registrada." }
+      ]
+    },
+    "admin-security-basics": {
+      "title": "Segurança básica: senhas, funções e quem vê o quê",
+      "summary": "Uma rotina curta que mantém os dados dos alunos e o dinheiro seguros.",
+      "before": [
+        "Saiba quem na escola precisa de cada função."
+      ],
+      "steps": [
+        { "action": "Use uma senha longa e exclusiva na conta de administrador e troque-a se ela já foi compartilhada.", "where": "Meu perfil > Alterar senha" },
+        { "action": "Revise Usuários uma vez por período: remova quem saiu e confira se ninguém tem função acima do necessário.", "where": "Usuários" },
+        { "action": "Confira Permissões por função: o que professores e funcionários podem ver dos alunos (contato, programa, frequência).", "where": "Configurações > Permissões por função", "tip": "O contato dos alunos fica desligado até você ligar. Enquanto está desligado, os professores não veem e-mail nem telefone de alunos em fichas, listas de turma, relatórios ou arquivos baixados." },
+        { "action": "Use Ver como para confirmar o que uma função realmente vê antes de mudar uma permissão.", "tip": "Por segurança, Ver como e o Modo de teste nunca abrem a conta do dono da escola, nem a de quem também pertence a outra escola." },
+        { "action": "Dê uma olhada no Registro de auditoria em busca de convites, mudanças de função, redefinições de senha ou exclusões de pessoas, programas, cursos, tarefas e questionários inesperados.", "where": "Registro de auditoria" },
+        { "action": "Nunca mande links de acesso ou senhas por e-mail. Use Redefinir senha para que cada pessoa escolha a sua.", "warning": "A equipe nunca pede a senha de ninguém. Trate pedidos assim como golpe." }
+      ],
+      "done": [
+        "Toda conta em Usuários pertence a alguém que ainda precisa dela.",
+        "As Permissões por função seguem a política da escola."
+      ],
+      "problems": [
+        { "q": "Acho que alguém usou uma conta que não é sua.", "a": "Redefina a senha dela em Usuários, confira o Registro de auditoria e avise a equipe da plataforma." },
+        { "q": "Diz Muitas senhas erradas.", "a": "Ações que pedem sua senha, como excluir um programa ou um curso, permitem 5 tentativas erradas e depois bloqueiam por 15 minutos. Aguarde e tente de novo. Esqueceu? Use Esqueceu a senha? na página de entrada." },
+        { "q": "O Modo de teste de um testador parou de funcionar.", "a": "O Modo de teste só funciona para uma conta que pertence a uma única escola. Se o testador entrou em outra escola, use uma conta de teste que pertença só à sua." }
+      ]
+    },
+    "teacher-course-setup": {
+      "title": "Monte seu curso: módulos, lições e pré-requisitos",
+      "summary": "Organize o curso em módulos e lições e bloqueie os módulos seguintes até que o trabalho anterior esteja feito.",
+      "before": [
+        "O administrador designou você para o curso."
+      ],
+      "steps": [
+        { "action": "Abra o curso em Meus cursos, no menu lateral (ou na sua Visão geral).", "where": "Meus cursos > seu curso" },
+        { "action": "Na Visão geral, toque em Editar para escrever a descrição do curso e sua biografia." },
+        { "action": "Abra Módulos e toque em Novo módulo. Dê um nome (pense numa semana ou unidade) e marque Publicado quando os alunos puderem vê-lo.", "where": "Curso > Módulos" },
+        { "action": "Dentro do módulo, toque em Adicionar lição. Escreva, inclua um link de vídeo ou anexos, veja a prévia e salve." },
+        { "action": "Vincule tarefas ou questionários existentes ao módulo para que os alunos os encontrem na ordem certa." },
+        { "action": "Para bloquear um módulo, toque em Editar módulo e defina o Pré-requisito: Concluir o módulo anterior primeiro ou Concluir um módulo escolhido primeiro. Marque Sequencial se os itens tiverem de ser feitos em ordem.", "tip": "Os alunos veem um cadeado e uma mensagem curta dizendo o que concluir antes." },
+        { "action": "Compartilhe arquivos e links em Materiais: escolha Link ou Enviar arquivo, dê um título e publique.", "where": "Curso > Materiais" }
+      ],
+      "done": [
+        "Os alunos veem seus módulos publicados, em ordem.",
+        "Os módulos bloqueados mostram o que precisa ser concluído antes."
+      ],
+      "problems": [
+        { "q": "Os alunos não veem meu módulo.", "a": "Marque Publicado no módulo. Módulos não publicados são rascunhos." }
+      ]
+    },
+    "teacher-assignments": {
+      "title": "Crie uma tarefa com prazo, rubrica e regra de atraso",
+      "summary": "Defina um trabalho claro, entregue como arquivo ou texto, com regras justas para entregas atrasadas.",
+      "before": [
+        "Você está designado para pelo menos um curso.",
+        "Suas instruções (e o link de um documento, se houver) estão prontas."
+      ],
+      "steps": [
+        { "action": "Abra Tarefas, toque em Nova tarefa e escolha o curso.", "where": "Tarefas > Nova tarefa" },
+        { "action": "Deixe o Tipo de tarefa em Padrão. Os alunos entregam um arquivo ou um texto." },
+        { "action": "Preencha Título, Descrição e Instruções. Adicione uma URL do documento / arquivo se os alunos precisarem de uma folha de atividades." },
+        { "action": "Defina o Prazo e os Pontos." },
+        { "action": "Atrasos: deixe Aceitar entregas atrasadas ativado e defina a Penalidade por dia de atraso (%) e a Penalidade máxima (%), ou desative para não aceitar atrasos.", "tip": "A Data-limite final (opcional) recusa tudo depois daquele horário, exceto alunos com prorrogação além dela." },
+        { "action": "Rubrica opcional: toque em Adicionar critério para cada critério (por exemplo, Tese) com seus pontos. Os pontos somam o total." },
+        { "action": "Ative Publicada e toque em Criar tarefa. Os alunos são avisados e a tarefa aparece no calendário deles." },
+        { "action": "Para dar mais tempo a um aluno, abra Entregas na tarefa e adicione uma prorrogação com novo prazo (marque Dispensar penalidade por atraso se precisar).", "where": "Tarefas > Entregas > Prorrogações" }
+      ],
+      "done": [
+        "Os alunos veem a tarefa com o prazo.",
+        "A lista mostra sua regra de atraso (por exemplo, Atraso: −10%/dia)."
+      ],
+      "problems": [
+        { "q": "Um aluno diz que não consegue entregar.", "a": "Confira o prazo e a Data-limite final. Se atrasos não são aceitos, dê uma prorrogação." }
+      ]
+    },
+    "teacher-video-assignment": {
+      "title": "Crie uma tarefa de vídeo de visualização obrigatória",
+      "summary": "Garanta que os alunos assistam ao vídeo inteiro antes de poderem entregar.",
+      "before": [
+        "O vídeo no YouTube (Visibilidade: Não listado) ou no Google Drive (Acesso geral: Qualquer pessoa com o link)."
+      ],
+      "steps": [
+        { "action": "Abra Tarefas, toque em Nova tarefa e escolha o curso.", "where": "Tarefas > Nova tarefa" },
+        { "action": "Em Tipo de tarefa, escolha Assistir a vídeo." },
+        { "action": "Cole o link do YouTube ou do Google Drive. Aparece uma pré-visualização e, no YouTube, a duração do vídeo é preenchida para você." },
+        { "action": "Ative Exigir que assista ao vídeo inteiro. No YouTube, os alunos não conseguem avançar e Entregar fica bloqueado até assistirem. O Google Drive não informa o que foi assistido: os alunos confirmam depois que a duração do vídeo passar." },
+        { "action": "Adicione título, prazo e pontos, ative Publicada e toque em Criar tarefa.", "tip": "Prefira vídeos curtos. Quem assiste pelo celular agradece." }
+      ],
+      "done": [
+        "A tarefa mostra o selo Vídeo na sua lista.",
+        "Num teste como aluno, não é possível entregar antes do fim do vídeo."
+      ],
+      "problems": [
+        { "q": "Os alunos ainda conseguem avançar o vídeo.", "a": "O bloqueio precisa de um link do YouTube. O Google Drive não informa o que foi assistido, então use o YouTube (Não listado) para vídeos obrigatórios." }
+      ]
+    },
+    "teacher-quizzes": {
+      "title": "Monte questionários com bancos de questões e libere as notas",
+      "summary": "Reaproveite questões, dê a cada aluno um conjunto sorteado e escolha quando eles veem a nota.",
+      "before": [
+        "Suas questões, ou um questionário existente para importar."
+      ],
+      "steps": [
+        { "action": "Abra Bancos de questões, toque em Novo banco, dê um nome e escolha o curso. Marque Compartilhado com toda a escola para que colegas também usem.", "where": "Bancos de questões > Novo banco" },
+        { "action": "Adicione questões com Adicionar questão ou use Importar de questionário para copiar as de um questionário existente. Marque-as com etiquetas (por exemplo, \"fatoração\")." },
+        { "action": "Abra o Criador de questionários, escolha o curso e toque em Criar questionário. Dê um nome, defina o limite de tempo e as tentativas.", "where": "Criador de questionários" },
+        { "action": "Decida sobre as notas: deixe Liberar notas imediatamente ativado ou desative para liberar depois.", "tip": "Questões dissertativas sempre precisam da sua correção." },
+        { "action": "No painel de bancos de questões, use Sorteio aleatório (banco, quantidade e etiqueta opcional) para dar a cada aluno um conjunto diferente, ou Adicionar do banco para questões fixas." },
+        { "action": "Coloque as perguntas em ordem com as setas Mover para cima e Mover para baixo. A ordem é salva na hora e é a que os alunos veem; uma pergunta nova entra no final." },
+        { "action": "Toque em Publicar. Os alunos encontram o questionário em Questionários.", "tip": "Se todas as perguntas de um questionário vieram de um banco de questões que depois foi excluído, os alunos não conseguem começá-lo e veem Nenhuma pergunta disponível. Adicione perguntas ou um novo sorteio aleatório." },
+        { "action": "Depois que os alunos terminarem, abra Tentativas e correção, corrija as dissertativas, toque em Salvar correção e depois em Liberar notas.", "where": "Criador de questionários > Tentativas e correção", "warning": "Liberar avisa alunos e responsáveis, então termine a correção antes." },
+        { "action": "Para remover um questionário, toque em Excluir questionário e confirme com Excluir.", "warning": "As perguntas e todas as tentativas e notas dos alunos também são excluídas. Não dá para desfazer, e fica registrado no Registro de auditoria." }
+      ],
+      "done": [
+        "Os alunos conseguem abrir e fazer o questionário.",
+        "As notas foram liberadas e aparecem no boletim."
+      ],
+      "problems": [
+        { "q": "Os alunos dizem que não veem a nota.", "a": "As notas estão retidas. Abra Tentativas e correção e toque em Liberar notas." },
+        { "q": "A média do aluno ou do responsável ainda não inclui o questionário.", "a": "Notas seguradas não contam nas notas do aluno e do responsável até você tocar em Liberar notas. O questionário continua aparecendo como feito." },
+        { "q": "Diz que não foi possível salvar a nova ordem das perguntas.", "a": "As perguntas voltaram à ordem salva. Verifique sua conexão e mova a pergunta de novo." }
+      ]
+    },
+    "teacher-grading": {
+      "title": "Corrija trabalhos e dê comentários no boletim",
+      "summary": "Corrija as entregas (com rubricas e penalidades de atraso) e dê comentários que ajudem o aluno a melhorar.",
+      "before": [
+        "Os alunos já entregaram trabalhos."
+      ],
+      "steps": [
+        { "action": "Abra o Boletim de notas e escolha o curso. Os alunos são as linhas e as tarefas, as colunas.", "where": "Boletim de notas" },
+        { "action": "Toque numa célula pendente para abrir o painel de correção." },
+        { "action": "Abra o trabalho (Ver PDF, ou abra o arquivo entregue). O selo Entregue com atraso significa que a penalidade de atraso se aplica.", "tip": "Digite a nota antes da penalidade; ela é aplicada ao salvar." },
+        { "action": "Pontue cada critério da rubrica, ou digite uma única nota. O total é somado para você." },
+        { "action": "Escreva um comentário: algo bem feito e algo a melhorar." },
+        { "action": "Toque em Salvar nota. O aluno é avisado e a média é atualizada." },
+        { "action": "Toque em Exportar CSV quando precisar de uma cópia do boletim inteiro." }
+      ],
+      "done": [
+        "Não restam células pendentes na tarefa.",
+        "Os alunos veem a nota e o comentário."
+      ],
+      "problems": [
+        { "q": "A nota salva ficou menor do que digitei.", "a": "O trabalho chegou atrasado e a penalidade da tarefa foi aplicada. Dê uma prorrogação com Dispensar penalidade por atraso se não deveria contar." }
+      ]
+    },
+    "teacher-announcements-reminders": {
+      "title": "Publique avisos e agende lembretes",
+      "summary": "Diga à turma o que importa agora e programe lembretes que saem sozinhos.",
+      "before": [
+        "Você sabe para qual curso é a mensagem."
+      ],
+      "steps": [
+        { "action": "Abra o curso e role até Avisos do curso, na aba Visão geral.", "where": "Meus cursos > curso > Visão geral" },
+        { "action": "Escreva um título curto e os detalhes e toque em Publicar. Todos do curso são avisados." },
+        { "action": "Para um lembrete num horário definido, abra Lembretes e toque em Agendar lembrete.", "where": "Lembretes" },
+        { "action": "Escolha para quem é e o curso, escreva a mensagem e escolha quando será enviada. Ela também aparece nos calendários." }
+      ],
+      "done": [
+        "O aviso aparece na Visão geral do curso.",
+        "O lembrete aparece como agendado."
+      ],
+      "problems": [
+        { "q": "Alguns alunos dizem que não receberam.", "a": "Eles podem ter desativado esse tema nas Configurações de notificação. O aviso continua na página do curso." }
+      ]
+    },
+    "teacher-live-class": {
+      "title": "Dê uma aula ao vivo e registre a frequência",
+      "summary": "Inicie uma aula ao vivo por vídeo, deixe os alunos registrarem presença e corrija a frequência depois.",
+      "before": [
+        "Câmera e microfone funcionando.",
+        "Avise os alunos do horário com antecedência (por aviso ou lembrete)."
+      ],
+      "steps": [
+        { "action": "Abra o curso, vá à aba Vídeo e toque em Iniciar aula ao vivo.", "where": "Meus cursos > curso > Vídeo" },
+        { "action": "Os alunos veem o selo Ao vivo e o botão Entrar na aula. Eles tocam em Registrar presença no painel enquanto a aula está ao vivo." },
+        { "action": "Dê a aula. Use Abrir em nova aba para uma janela maior." },
+        { "action": "Toque em Encerrar aula quando terminar." },
+        { "action": "Abra Frequência, escolha o curso e a data e veja quem registrou presença.", "where": "Frequência" },
+        { "action": "Use Marcar presença ou Marcar falta para corrigir quem for preciso.", "tip": "A frequência só conta na nota final se o administrador definiu um peso de frequência no curso." }
+      ],
+      "done": [
+        "A aula foi encerrada.",
+        "A frequência da data está correta para todos os alunos."
+      ],
+      "problems": [
+        { "q": "Um aluno diz que não há aula para registrar presença.", "a": "Registrar presença só funciona com a aula ao vivo. Inicie a aula primeiro ou marque a presença depois." }
+      ]
+    },
+    "teacher-at-risk-reports": {
+      "title": "Encontre alunos em risco e compartilhe relatórios de progresso",
+      "summary": "Perceba cedo quem está ficando para trás e dê aos responsáveis uma visão clara.",
+      "before": [
+        "Notas e frequência estão em dia."
+      ],
+      "steps": [
+        { "action": "Abra Alunos em risco. Cada selo diz por que o aluno foi sinalizado: nota baixa, pouca frequência, tarefas pendentes ou atrasadas, ou sem acessar há dias.", "where": "Alunos em risco" },
+        { "action": "Filtre por um curso se você dá aula em vários." },
+        { "action": "Toque em Relatório para abrir o relatório de progresso completo do aluno." },
+        { "action": "Leia o resumo (média, frequência, conclusão, tarefas pendentes e atrasadas).", "tip": "Para um aluno que também estuda em outra escola, o relatório cobre só os cursos da sua escola." },
+        { "action": "Use Imprimir para uma reunião com responsáveis, ou CSV para seus registros.", "tip": "Os responsáveis veem o relatório do próprio filho no painel deles." },
+        { "action": "Acompanhe o aluno pelo chat ou por mensagem e anote o que foi combinado." }
+      ],
+      "done": [
+        "Cada aluno sinalizado nos seus cursos tem um acompanhamento."
+      ],
+      "problems": [
+        { "q": "Os limites não fazem sentido para a minha turma.", "a": "Os limites são definidos para toda a escola pelo administrador. Peça que ele os ajuste." },
+        { "q": "O relatório do responsável mostra uma média diferente da minha.", "a": "As notas de questionários que você segura não contam na visão do aluno e do responsável até você liberá-las. O questionário continua aparecendo como feito." }
+      ]
+    },
+    "teacher-chat-messaging": {
+      "title": "Converse com turmas e famílias, com tradução",
+      "summary": "Use os canais dos cursos, conversas diretas e mensagens privadas, e leia as mensagens no seu idioma.",
+      "before": [
+        "O administrador manteve o Chat ativado para professores."
+      ],
+      "steps": [
+        { "action": "Abra o Chat. Cada curso tem o seu canal; as conversas diretas são entre duas pessoas.", "where": "Chat" },
+        { "action": "Para começar uma conversa individual, toque em Nova conversa direta e escolha a pessoa." },
+        { "action": "Ou inicie onde você vê a pessoa: toque em Mensagem ao lado de um aluno na aba Alunos de um curso, no diário de notas ou na frequência, ou na ficha do aluno. Você chega à sua conversa com ele, sempre a mesma.", "tip": "Você pode enviar mensagens a qualquer pessoa da escola em que está trabalhando: alunos, responsáveis, colegas e administradores." },
+        { "action": "Escreva embaixo e pressione Enter para enviar (Shift+Enter para nova linha). Você pode anexar arquivos, reagir ou responder em uma conversa encadeada." },
+        { "action": "Numa conversa, toque no botão de tradução (Traduzir mensagens para o meu idioma). As mensagens dos outros passam a aparecer no seu idioma.", "tip": "Toque em Ver original para ler exatamente o que a pessoa escreveu." },
+        { "action": "Para uma mensagem privada mais longa, com assunto, use Mensagens e toque em Escrever.", "where": "Mensagens" }
+      ],
+      "done": [
+        "Você vê os canais dos seus cursos e consegue responder neles."
+      ],
+      "problems": [
+        { "q": "A tradução não está disponível.", "a": "Mensagens curtas e mensagens já no seu idioma não são traduzidas. Se aparecer indisponível, tente mais tarde." }
+      ]
+    },
+    "staff-getting-started": {
+      "title": "Primeiros passos como funcionário",
+      "summary": "Saiba o que a função de funcionário pode fazer e onde encontrar cada coisa.",
+      "before": [
+        "Você aceitou o convite de funcionário e consegue entrar."
+      ],
+      "steps": [
+        { "action": "Entre na plataforma. Você chega à Visão geral, com os cursos em que foi incluído, os avisos e o que vem por aí.", "where": "Visão geral" },
+        { "action": "Seu menu lateral tem Calendário, Tarefas, Questionários, Fórum, Histórico escolar, Chat, Mensalidades, Certificados, Central de ajuda e, para funcionários, Períodos e horários." },
+        { "action": "Use Períodos e horários para manter em dia os períodos letivos e a programação das turmas.", "where": "Períodos e horários" },
+        { "action": "Apoie alunos e professores pelo Fórum, pelo Chat e por Mensagens.", "where": "Chat" },
+        { "action": "Use o Calendário para ver prazos, aulas ao vivo e lembretes num só lugar.", "where": "Calendário", "tip": "O que você pode ver dos alunos (por exemplo, o contato) é definido pelo administrador em Permissões por função." }
+      ],
+      "done": [
+        "Você consegue abrir Períodos e horários e os seus cursos."
+      ],
+      "problems": [
+        { "q": "Preciso fazer algo que não está no meu menu.", "a": "Isso exige um administrador. Peça ao administrador da escola que faça ou que mude sua função." }
+      ]
+    },
+    "staff-terms-scheduling": {
+      "title": "Mantenha os períodos letivos e a programação em dia",
+      "summary": "Crie e mantenha os períodos letivos para que os cursos fiquem programados no período certo.",
+      "before": [
+        "As datas do período, segundo o calendário escolar."
+      ],
+      "steps": [
+        { "action": "Abra Períodos e horários (no fim do menu lateral).", "where": "Períodos e horários" },
+        { "action": "Toque em Novo período letivo. Informe o Nome (por exemplo, 1º bimestre), a Data de início e a Data de término." },
+        { "action": "Defina a situação: Próximo, Ativo, Concluído ou Arquivado, e crie o período.", "tip": "Normalmente só um período fica Ativo." },
+        { "action": "Toque em Ver programação num período para ver todas as turmas dele e seus professores." },
+        { "action": "Quando um período terminar, edite-o e mude para Concluído." },
+        { "action": "Se uma turma estiver no período errado ou sem professor, avise o administrador: ele define o Período de programação e o professor no curso.", "warning": "Excluir um período não exclui as turmas, mas elas deixam de estar vinculadas a qualquer período." }
+      ],
+      "done": [
+        "O período atual está Ativo e a programação mostra todas as turmas."
+      ],
+      "problems": [
+        { "q": "Aparece que a data de término não pode ser anterior à de início.", "a": "Confira a ordem das datas e o ano." }
+      ]
+    },
+    "all-account-profile": {
+      "title": "Seu perfil, e-mail e senha",
+      "summary": "Mantenha nome, foto e dados de acesso atualizados e seguros.",
+      "before": [
+        "Para trocar o e-mail: acesso à caixa atual e à nova."
+      ],
+      "steps": [
+        { "action": "Toque na sua foto ou iniciais no canto superior direito e escolha Meu perfil.", "where": "Menu da conta > Meu perfil" },
+        { "action": "Adicione uma foto (quadrada, até 2 MB, fica melhor), confira nome e telefone e toque em Salvar alterações." },
+        { "action": "Para trocar o e-mail, toque em Alterar e-mail, digite o novo endereço e confirme. Abra os links de confirmação enviados aos dois endereços.", "tip": "Até confirmar, continue entrando com o e-mail atual." },
+        { "action": "Para trocar a senha, toque em Alterar senha, digite a senha atual e depois uma nova com pelo menos 8 caracteres, duas vezes.", "warning": "Use uma senha que você não usa em nenhum outro lugar. Ninguém da escola vai pedi-la." }
+      ],
+      "done": [
+        "Sua foto e seu nome aparecem na barra superior.",
+        "Você consegue entrar com o novo e-mail ou a nova senha."
+      ],
+      "problems": [
+        { "q": "Esqueci minha senha.", "a": "Toque em Esqueceu a senha? na tela de entrada, ou peça ao administrador que envie um e-mail de redefinição." }
+      ]
+    },
+    "all-change-language": {
+      "title": "Mude o seu idioma",
+      "summary": "Veja o SolomonQuest, as notificações e os e-mails em inglês, português, francês, espanhol ou suaíli.",
+      "before": [],
+      "steps": [
+        { "action": "Abra o menu da conta e escolha Meu perfil.", "where": "Menu da conta > Meu perfil" },
+        { "action": "Encontre a seção Idioma e escolha o seu. O app muda na hora." },
+        { "action": "Depois, repare num e-mail ou notificação: eles também passam a usar o seu idioma.", "tip": "Se você nunca escolher um, verá o idioma padrão da escola." }
+      ],
+      "done": [
+        "Menus e botões aparecem no seu idioma."
+      ],
+      "problems": [
+        { "q": "Voltou ao idioma anterior quando entrei em outro dispositivo.", "a": "Escolha o idioma de novo em Meu perfil com a sessão iniciada; assim ele fica salvo na sua conta." }
+      ]
+    },
+    "all-notifications": {
+      "title": "Gerencie suas notificações",
+      "summary": "Receba os alertas de que precisa, por e-mail ou só no app, e limpe o resto.",
+      "before": [],
+      "steps": [
+        { "action": "Toque no sino da barra superior. Um ponto indica novidade; toque numa notificação para abrir o assunto dela." },
+        { "action": "Para ver tudo, toque em Ver todas as notificações no fim do sino, ou abra a página Notificações. Toque em uma para abri-la, ou em Marcar todas como lidas para limpar os pontos.", "where": "Notificações" },
+        { "action": "Abra o menu da conta e escolha Configurações de notificação.", "where": "Menu da conta > Configurações de notificação" },
+        { "action": "Desative Notificações por e-mail se quiser alertas só no app, e ative ou desative cada tema.", "tip": "As mudanças são salvas automaticamente." }
+      ],
+      "done": [
+        "Você só recebe as notificações que escolheu."
+      ],
+      "problems": [
+        { "q": "Não recebo nenhum e-mail.", "a": "Confira se Notificações por e-mail está ativado e olhe a caixa de spam." },
+        { "q": "A página Notificações diz que não foi possível carregar as notificações.", "a": "Atualize a página. Se continuar acontecendo, saia e entre de novo; depois avise o administrador." }
+      ]
+    },
+    "all-help-support": {
+      "title": "Peça ajuda: Central de ajuda, tour, assistente e POPs",
+      "summary": "Procure a resposta sozinho primeiro e saiba a quem perguntar depois.",
+      "before": [],
+      "steps": [
+        { "action": "Abra a Central de ajuda para ver guias curtos de cada tela, com busca pelo que você quer fazer.", "where": "Central de ajuda" },
+        { "action": "Para ir a qualquer lugar, toque em Buscar (a lupa na barra superior, ou Ctrl+K, ⌘K no Mac) e digite o que precisa: páginas e configurações, ações, pessoas e cursos, guias da Central de ajuda e POPs." },
+        { "action": "Refaça o tour guiado pela Central de ajuda (Faça o tour guiado) para uma volta de dois minutos pelo seu painel." },
+        { "action": "Pergunte ao assistente de IA com suas palavras, por exemplo \"Como exporto as notas?\". Ele sempre pergunta antes de fazer qualquer coisa." },
+        { "action": "Use estes POPs para procedimentos completos: marque os passos conforme avança e imprima-os para treinamentos.", "where": "Central de POPs" },
+        { "action": "Ainda com dúvida? Mande uma mensagem ao administrador da escola contando o que tentou, com uma captura de tela.", "where": "Mensagens" }
+      ],
+      "done": [
+        "Sua dúvida foi respondida, ou o administrador tem as informações de que precisa."
+      ],
+      "problems": [
+        { "q": "O assistente me manda usar a Central de ajuda.", "a": "Você enviou muitas mensagens em pouco tempo. A Central de ajuda costuma ter o passo a passo completo." }
+      ]
+    },
+    "all-student-privacy": {
+      "title": "Proteja os dados dos alunos",
+      "summary": "Trate notas, contatos e informações das famílias como os dados privados que são.",
+      "before": [],
+      "steps": [
+        { "action": "Abra só os registros de alunos de que precisa para o seu trabalho. O que você pode ver é definido nas Permissões por função do administrador." },
+        { "action": "Compartilhe notas e relatórios de progresso só com o aluno, os responsáveis vinculados e os colegas que dão aula a ele." },
+        { "action": "Não baixe nem imprima dados de alunos em aparelhos compartilhados ou pessoais sem necessidade; apague as cópias quando terminar." },
+        { "action": "Use códigos de compartilhamento do histórico, nunca capturas de tela, quando alguém de fora da escola precisar conferir notas.", "tip": "Os códigos expiram e podem ser revogados; capturas de tela, não." },
+        { "action": "Bloqueie ou saia de computadores compartilhados (menu da conta > Sair).", "warning": "Comunique na hora ao administrador a perda de um aparelho ou a suspeita de vazamento." }
+      ],
+      "done": [
+        "Você sabe quem pode ver o quê e como relatar um problema."
+      ],
+      "problems": [
+        { "q": "Um responsável pergunta sobre um aluno ao qual não está vinculado.", "a": "Não compartilhe nada. Peça que procure a secretaria da escola, que vincula os responsáveis aos alunos." }
+      ]
+    },
+    "owner-allow-admins": {
+      "title": "Permita a outro administrador um dos poderes do proprietário",
+      "summary": "Quatro coisas são só suas como proprietário da escola. Deixe um administrador de confiança fazer uma delas e retire quando quiser.",
+      "before": [
+        "Você é o proprietário da escola (a conta que criou a escola, ou para a qual a propriedade foi transferida).",
+        "A pessoa já é administradora desta escola."
+      ],
+      "steps": [
+        { "action": "Abra Usuários. O cartão O que os outros administradores podem fazer fica no topo; só você o vê.", "where": "Usuários" },
+        { "action": "Encontre o administrador. Cada um tem quatro chaves: Dados de pagamento, Endereço web, Exclusão da escola, e Pagamentos de admissão e patrocínio.", "tip": "Dados de pagamento inclui o destinatário do Zelle, a conta Stripe, as instruções de pagamento e as instruções para doadores. Endereço web inclui o endereço web da escola e o domínio próprio dela. Pagamentos de admissão e patrocínio inclui o que candidatos e patrocinadores pagam para concluir uma admissão, quando, se é reembolsável, e as configurações de patrocínio." },
+        { "action": "Ative só o que essa pessoa precisa. Vale na hora, e ela recebe uma notificação.", "warning": "Dados de pagamento permite alterar para onde vai o dinheiro da escola. Permita apenas a quem você confiaria a conta bancária da escola." },
+        { "action": "Para retirar, desative a chave. Deixa de valer na hora, e a pessoa é avisada." },
+        { "action": "Fique de olho nas notificações: você é avisado sempre que um administrador autorizado altera os dados de pagamento, o endereço web ou o domínio, os pagamentos de admissão ou o patrocínio, ou pede a exclusão da escola." }
+      ],
+      "done": [
+        "A chave continua ativada para esse administrador, e ele já pode alterar essa configuração.",
+        "Todo administrador que você não autorizou vê essas configurações desativadas."
+      ],
+      "problems": [
+        { "q": "Uma chave se desativou sozinha.", "a": "O que você permitiu termina quando a pessoa deixa de ser administradora da escola, quando a conta dela é suspensa e, para todos, quando a escola ganha um novo proprietário. Não volta sozinho: ative de novo se ela ainda precisar." },
+        { "q": "Não encontro o administrador no cartão.", "a": "Só aparecem os administradores atuais desta escola. Torne a pessoa administradora primeiro e depois volte aqui." },
+        { "q": "Um administrador que eu autorizei pode passar isso para outra pessoa?", "a": "Não. Só o proprietário da escola pode permitir ou retirar essas quatro coisas." }
+      ]
+    },
+    "admin-sponsorships": {
+      "title": "Acolher um patrocinador e aprovar o estudante",
+      "summary": "Permita que as pessoas façam a inscrição de um estudante e paguem parte das mensalidades, ligue para confirmar e aprove para que os dois recebam as cartas.",
+      "before": [
+        "As inscrições estão abertas e os programas têm preços."
+      ],
+      "steps": [
+        { "action": "Ative Permitir patrocínios e escolha a menor parte das mensalidades que um patrocinador deve cobrir, para toda a escola ou por programa. Toque em Salvar.", "where": "Apoio > Configurações", "tip": "A parte nunca inclui a taxa de matrícula. Alterar a parte mínima depois não muda os compromissos já feitos. Só o proprietário, ou um administrador autorizado por ele, pode alterar as configurações de patrocínio." },
+        { "action": "Quando chegar uma inscrição patrocinada, abra-a. O selo Patrocínio mostra a parte; o cartão mostra o telefone, o e-mail e a relação do patrocinador.", "where": "Admissões" },
+        { "action": "Ligue para o patrocinador. Agradeça, confirme a parte e que ele conhece o estudante e toque em Falei com o patrocinador.", "warning": "Ainda não fale com o estudante: o patrocínio pode ser surpresa e você ainda pode recusar." },
+        { "action": "Leia as respostas e aprove ou rejeite como em qualquer inscrição.", "tip": "Ao aprovar, o estudante recebe uma carta de parabéns com o nome do patrocinador e o link da conta, e o patrocinador recebe o link de uma conta como a de um responsável. Ao rejeitar, só o patrocinador é avisado." },
+        { "action": "Confira a aba Patrocínios: o patrocínio aparece como Ativo e mostra o que o patrocinador pode ver.", "where": "Apoio > Patrocínios" }
+      ],
+      "done": [
+        "O patrocinador recebeu a ligação e o agradecimento.",
+        "A inscrição está aprovada e o patrocínio aparece como Ativo."
+      ],
+      "problems": [
+        { "q": "O patrocinador pode pagar antes de o aluno começar?", "a": "Sim. O proprietário pode pedir ao patrocinador a taxa de matrícula, a parte mínima ou ambas, com a inscrição ou depois da aprovação. Veja Pedir um pagamento para concluir uma admissão. Depois da aprovação, a carta do aluno só é enviada quando o patrocinador pagar." },
+        { "q": "O estudante já tem uma conta.", "a": "Confirme com o estudante que essa pessoa é mesmo o patrocinador. Você pode aprovar sem acesso e tocar em Dar acesso de responsável em Apoio quando o estudante concordar." },
+        { "q": "O patrocinador pode pagar menos, ou mais, do que prometeu.", "a": "Em Apoio, toque em Alterar a parte nesse patrocínio. O patrocinador recebe um e-mail com a nova parte." },
+        { "q": "O patrocinador deixa de ajudar.", "a": "Toque em Encerrar patrocínio. Ele perde o acesso que tinha, os pagamentos feitos permanecem e ninguém recebe e-mail: avise o estudante e combine como pagar o restante." }
+      ]
+    },
+    "admin-payment-disputes": {
+      "title": "Tratar um pagamento com cartão contestado",
+      "summary": "Veja por que o banco de um pagador tomou de volta um pagamento com cartão, responda no Stripe e suspenda o aluno se for preciso.",
+      "before": [
+        "Você consegue entrar no painel do Stripe da sua escola.",
+        "Você tem provas à mão: a inscrição, a frequência, as mensagens ou os recibos."
+      ],
+      "steps": [
+        { "action": "Abra a aba Contestações. Cada contestação mostra quem pagou, o valor, o motivo e a data-limite para responder.", "where": "Contabilidade > Contestações" },
+        { "action": "Confira que o pagamento saiu do saldo do aluno. O dinheiro sai das suas contas sozinho e as mensalidades voltam a estar em aberto." },
+        { "action": "Fale com a pessoa. Muitas contestações vêm de um titular que não reconhece o nome no extrato." },
+        { "action": "No painel do Stripe, encontre a contestação pela referência e envie as suas provas, ou aceite-a.", "warning": "Se você não responder até à data indicada, a escola perde a contestação." },
+        { "action": "Se for preciso, toque em Suspender o aluno, escreva uma nota e confirme. Toque em Levantar a suspensão quando estiver resolvido.", "tip": "Só a sua escola fica fechada para a pessoa. Os trabalhos, os registros e as outras escolas não são afetados." }
+      ],
+      "done": [
+        "A contestação mostra Ganha ou Perdida.",
+        "Ninguém continua suspenso por uma contestação já resolvida."
+      ],
+      "problems": [
+        { "q": "Ganhámos. Preciso registrar o pagamento outra vez?", "a": "Não. O dinheiro volta às suas contas sozinho. Levante a suspensão, se tiver feito uma." },
+        { "q": "O banco só tem uma pergunta.", "a": "Nenhum dinheiro foi retirado. Responda no Stripe para que não se torne uma contestação." },
+        { "q": "As contestações não aparecem aqui, mas o Stripe tem uma.", "a": "Entre em contato com o suporte do SolomonQuest: os eventos de contestação podem ainda não estar ativados nos pagamentos." }
+      ]
+    },
+    "admin-donations": {
+      "title": "Receber doações e agradecer aos doadores",
+      "summary": "Mostre um formulário de doação na página da escola, confirme as doações que chegarem e deixe os e-mails de agradecimento saírem.",
+      "before": [
+        "Os doadores têm como doar: cartão ou Zelle ativados em Contabilidade, ou outra forma que você possa descrever.", "Para descrever outra forma de doar, confirme primeiro seu e-mail (o aviso Confirme seu e-mail)."
+      ],
+      "steps": [
+        { "action": "Ative Permitir doações. Acrescente outra forma de doar se precisar, valores sugeridos e uma mensagem curta e toque em Salvar.", "where": "Apoio > Configurações", "warning": "Qualquer pessoa que preencher o formulário vê estas instruções. Nunca escreva ali senha, PIN ou acesso ao banco." },
+        { "action": "Toque em Copiar link e compartilhe a página de doações com a sua comunidade." },
+        { "action": "Quando uma doação mostrar Aguardando o dinheiro, encontre-a no banco pela referência e pelo valor e toque em Marcar como recebida. Corrija o valor se for diferente.", "where": "Apoio > Doações", "tip": "O doador só recebe o agradecimento agora, quando o dinheiro chegou. Doações com cartão são confirmadas automaticamente." },
+        { "action": "Se nunca chegar, toque em Não chegou. Ninguém recebe e-mail." }
+      ],
+      "done": [
+        "Nenhuma doação que já está no banco continua aguardando.",
+        "A Contabilidade mostra o total em Doações."
+      ],
+      "problems": [
+        { "q": "Aparece que só o proprietário da escola, ou um administrador autorizado por ele, pode alterar isto.", "a": "A outra forma de doar decide para onde vai o dinheiro da escola, por isso pertence ao proprietário. Peça ao proprietário que libere os dados de pagamento para você. Você ainda pode alterar o resto das configurações de doação." },
+        { "q": "Marquei a doação errada como recebida.", "a": "Toque em Desfazer. Ela sai da receita e volta a aguardar. O doador já recebeu o agradecimento; escreva a ele se for preciso." },
+        { "q": "Um doador que pagou com cartão quer o dinheiro de volta.", "a": "Reembolse o pagamento no Stripe. A doação passa a aparecer como reembolsada e sai da receita." }
+      ]
+    },
+    "super-approve-school": {
+      "title": "Aprovar uma nova escola",
+      "summary": "Verifique quem está pedindo, confirme o e-mail e crie a escola.",
+      "before": [
+        "Você consegue falar com o solicitante por e-mail ou telefone."
+      ],
+      "steps": [
+        { "action": "Abra a solicitação. Leia quem está pedindo, os contatos, o motivo e o objetivo.", "where": "Admin da plataforma > Solicitações de escola" },
+        { "action": "Confira se o e-mail aparece como verificado. Se não, toque em Enviar código e espere a pessoa digitá-lo.", "warning": "Nunca aprove só pelo nome. Fale com a pessoa se algo parecer estranho." },
+        { "action": "Toque em Aprovar, confira o nome da escola e toque em Aprovar e criar escola. O solicitante passa a ser o proprietário." },
+        { "action": "Escreva ao novo proprietário: os primeiros passos estão na central de POPs, na lista de configuração inicial.", "tip": "A escola ganha um slide na página inicial assim que é criada." }
+      ],
+      "done": [
+        "A escola aparece em Escolas.",
+        "O proprietário já entrou na conta."
+      ],
+      "problems": [
+        { "q": "O pedido não é sério ou está repetido.", "a": "Toque em Recusar e informe o motivo." },
+        { "q": "Um proprietário antigo nunca confirmou o e-mail.", "a": "Em Escolas, toque em Enviar um código a cada proprietário não verificado." }
+      ]
+    },
+    "super-assist-school": {
+      "title": "Ajudar uma escola à distância",
+      "summary": "Entre na escola, resolva o problema e deixe um registro claro.",
+      "before": [
+        "A escola sabe que você vai entrar."
+      ],
+      "steps": [
+        { "action": "Encontre a escola pelo nome dela ou do proprietário e toque em Ajudar esta escola.", "where": "Admin da plataforma > Ajuda à escola" },
+        { "action": "Leia a mensagem e toque em Começar a ajudar. Você tem o menu de administração e os poderes do proprietário.", "warning": "Toda alteração é real e vale na hora." },
+        { "action": "Antes de mudar algo, toque nas fotos redondas da barra para ver quem está online e o que mudou ou falhou há pouco." },
+        { "action": "Faça a alteração, confira na página e saia pela barra.", "tip": "Os administradores da escola veem então que a ajuda terminou. Ela também acaba sozinha depois de 2 horas." }
+      ],
+      "done": [
+        "A escola confirma que o problema foi resolvido.",
+        "A barra sumiu da sua tela."
+      ],
+      "problems": [
+        { "q": "Só quero olhar.", "a": "Em Ações, na linha da escola, abra-a somente para leitura." },
+        { "q": "Não consigo entrar em uma escola arquivada.", "a": "Restaure-a primeiro, em Arquivo." }
+      ]
+    },
+    "super-giving": {
+      "title": "Configurar patrocínios e doações para uma escola",
+      "summary": "Encontre Apoio dentro da escola, ative os recursos e confira o que os visitantes veem.",
+      "before": [
+        "A escola concorda em receber patrocinadores ou doações.",
+        "Os programas têm preço."
+      ],
+      "steps": [
+        { "action": "O apoio pertence a cada escola, por isso não aparece no seu console. Entre primeiro na escola com Ajudar esta escola.", "where": "Admin da plataforma > Ajuda à escola" },
+        { "action": "Abra Apoio e depois Configurações. Ative Permitir patrocínios, Permitir doações ou os dois e salve.", "where": "Apoio > Configurações", "tip": "Os dois ficam desativados em todas as escolas até alguém ativá-los." },
+        { "action": "Abra a página pública da escola em uma janela anônima. Confira se os visitantes já podem se inscrever por outra pessoa ou doar." },
+        { "action": "Mostre ao administrador as duas listas em que chegam os alunos patrocinados e as doações.", "where": "Apoio > Patrocínios, Apoio > Doações" },
+        { "action": "Indique ao administrador os dois POPs abaixo e saia pela barra." }
+      ],
+      "done": [
+        "A página pública mostra as opções que você ativou.",
+        "O administrador sabe onde chegam os patrocínios e as doações."
+      ],
+      "problems": [
+        { "q": "Não há Apoio no menu.", "a": "O site ainda está em uma versão antiga. Veja como colocar uma atualização no ar." },
+        { "q": "Os doadores não conseguem pagar com cartão.", "a": "A escola ainda não conectou o Stripe. Enquanto isso, funciona o Zelle ou outra forma descrita nas configurações." }
+      ]
+    },
+    "super-deletion-requests": {
+      "title": "Decidir sobre o pedido de exclusão de uma escola",
+      "summary": "Analise o pedido, arquive a escola e restaure-a se foi engano.",
+      "before": [
+        "Você já falou com o proprietário da escola."
+      ],
+      "steps": [
+        { "action": "Leia quem pediu, quando e por quê.", "where": "Admin da plataforma > Solicitações de exclusão" },
+        { "action": "Toque em Recusar para manter a escola ou em Aprovar para aceitar o pedido. Nada é excluído ainda." },
+        { "action": "Em um pedido aprovado, toque em Executar exclusão e confirme. A escola fecha e vai para Arquivo.", "warning": "Alunos, professores e pais perdem o acesso na hora. Garanta que foram avisados e que os registros foram exportados." },
+        { "action": "Em Arquivo aparecem os Dias restantes. Toque em Restaurar em até 30 dias para trazer a escola de volta.", "where": "Admin da plataforma > Arquivo", "warning": "Depois de 30 dias, a escola é excluída para sempre." }
+      ],
+      "done": [
+        "O pedido não espera mais resposta.",
+        "O proprietário sabe até quando ela pode ser restaurada."
+      ],
+      "problems": [
+        { "q": "O proprietário mudou de ideia.", "a": "Antes da exclusão, toque em Recusar. Depois, toque em Restaurar em Arquivo." },
+        { "q": "A escola ainda deve reembolsos.", "a": "Resolva-os antes: excluir uma escola para sempre também exclui as contas dela." }
+      ]
+    },
+    "super-platform-team": {
+      "title": "Dar a alguém a função de supervisor da plataforma",
+      "summary": "Convide um ajudante que vê só as partes do console que você permitir.",
+      "before": [
+        "Você sabe exatamente o que essa pessoa precisa fazer."
+      ],
+      "steps": [
+        { "action": "Toque em Convidar supervisor e informe o e-mail e o nome.", "where": "Admin da plataforma > Equipe da plataforma" },
+        { "action": "Marque só as permissões necessárias e toque em Enviar convite.", "warning": "Os supervisores atuam em todas as escolas. Comece com o mínimo de permissões." },
+        { "action": "Quando a pessoa entrar, confira com ela se vê as seções certas." },
+        { "action": "Toque em Permissões para mudar o que ela pode fazer, em Suspender para pausar ou em Remover quando ela sair.", "tip": "Tudo o que ela faz fica em Registro de auditoria." }
+      ],
+      "done": [
+        "A pessoa vê só o que você permitiu."
+      ],
+      "problems": [
+        { "q": "O e-mail do convite não chegou.", "a": "Copie o link na mesma página e envie você mesmo." }
+      ]
+    },
+    "super-release-update": {
+      "title": "Colocar uma atualização da plataforma no ar",
+      "summary": "Execute os arquivos do banco de dados, compile, publique e confira a versão.",
+      "before": [
+        "Você tem a lista de arquivos SQL desta atualização, em ordem.",
+        "É um horário calmo: sem aula ao vivo nem prova com tempo."
+      ],
+      "steps": [
+        { "action": "Abra cada arquivo SQL na ordem indicada, cole e execute. Se uma janela avisar sobre Row Level Security, escolha executar e ativar.", "where": "Supabase > SQL Editor", "warning": "Não execute arquivos antigos de novo, a não ser que a lista da atualização peça." },
+        { "action": "Execute verify-migrations.sql. Todas as linhas devem dizer true.", "where": "Supabase > SQL Editor" },
+        { "action": "Execute os comandos desta atualização, um depois do outro, e espere a compilação terminar sem erros.", "where": "Replit > Shell" },
+        { "action": "Escolha Redeploy e espere até aparecer que a publicação está no ar.", "where": "Replit > Deploy" },
+        { "action": "Abra o site no celular e no computador. Entre, abra uma escola e um curso." },
+        { "action": "No console, em um computador, confira a versão e a data de compilação abaixo do nome do console.", "where": "Admin da plataforma", "tip": "Conte às escolas o que mudou." }
+      ],
+      "done": [
+        "Todas as linhas da verificação dizem true.",
+        "A versão no console é a nova."
+      ],
+      "problems": [
+        { "q": "Uma linha da verificação diz false.", "a": "Execute o arquivo indicado nessa linha e verifique de novo. Não publique antes de dizer true." },
+        { "q": "A compilação para com um erro.", "a": "Não publique. O site no ar continua funcionando: envie o erro ao suporte." }
+      ]
+    },
+    "admin-help-sessions": {
+      "title": "Ajudar uns aos outros com uma sessão de ajuda",
+      "summary": "Permita que um administrador ou professor trabalhe na conta de outra pessoa por alguns minutos, enquanto ela acompanha e pode parar.",
+      "before": [
+        "Você sabe quais áreas da escola quem ajuda pode abrir."
+      ],
+      "steps": [
+        { "action": "Abra a página. Em Pedir ajuda ou Oferecer ajuda, escolha a pessoa, diga do que se trata e toque em Enviar pedido. Um pedido pode levar até 3 capturas de tela, excluídas após 7 dias.", "where": "Sessões de ajuda" },
+        { "action": "Defina as regras: quem pode ajudar, quanto dura uma sessão e o que quem ajuda pode abrir sem pedir, só com permissão ou nunca.", "where": "Sessões de ajuda > Regras desta escola", "tip": "Pagamentos, mensagens e exclusões sempre pedem permissão, seja qual for a sua escolha." },
+        { "action": "A outra pessoa toca em Aceitar. Quem recebe ajuda toca em Mostrar o código e lê os seis dígitos em voz alta.", "warning": "Dê o código só à pessoa que você escolheu, pessoalmente ou em uma ligação que você mesmo fez." },
+        { "action": "Quem ajuda digita o código e trabalha na conta. Quem recebe ajuda vê a página, o mouse e cada alteração, responde aos pedidos de permissão e pode tocar em Parar a qualquer momento." },
+        { "action": "Depois marque Resolvido ou Ainda em aberto. Se ainda estiver em aberto, Pedir de novo preenche o mesmo pedido." },
+        { "action": "Confira o que foi feito: quem iniciou cada sessão, quem ajudou quem, quando e cada alteração.", "where": "Sessões de ajuda > Registro de ajuda", "tip": "O registro de auditoria da escola também mostra o nome de quem ajudou, não só o do dono da conta." }
+      ],
+      "done": [
+        "A sessão está marcada e ninguém continua na conta de outra pessoa."
+      ],
+      "problems": [
+        { "q": "Quem ajuda está em pausa, embora a outra pessoa esteja presente.", "a": "A imagem da tela de quem ajuda não está chegando. Sem ela, nada pode ser aberto nem alterado. Continua sozinho quando a conexão melhorar; se a página for grande demais para mostrar, abra outra." },
+        { "q": "Abri a conta de um aluno com Ver como e não consigo usar as sessões de ajuda nela.", "a": "É de propósito: só o aluno pode pedir ajuda, mostrar o código ou permitir algo. Use a sua própria conta." },
+        { "q": "Quem ajuda vê que algo precisa de permissão.", "a": "A pessoa toca em Pedir permissão. A outra permite ou recusa na própria tela." },
+        { "q": "Quem ajuda não consegue mudar senha, função, ajustes do proprietário nem pagar.", "a": "Isso nunca é possível em uma sessão de ajuda. A própria pessoa faz, com orientação." },
+        { "q": "Quero desativar isso.", "a": "Em Regras desta escola, desative Permitir sessões de ajuda. As sessões em andamento terminam na hora." }
+      ]
+    },
+    "teacher-help-sessions": {
+      "title": "Ajudar um aluno em uma sessão de ajuda",
+      "summary": "O aluno ou responsável pede, você aceita, recebe um código e ajuda enquanto a pessoa acompanha.",
+      "before": [
+        "O aluno está em um dos seus cursos.",
+        "Você pode falar com a pessoa, em aula ou por telefone."
+      ],
+      "steps": [
+        { "action": "Abra o pedido pela notificação. Leia a categoria, a descrição e as capturas de tela.", "where": "Sessões de ajuda" },
+        { "action": "Toque em Aceitar se puder ajudar agora. O pedido espera 30 minutos." },
+        { "action": "Peça que leiam o código da tela, digite-o e toque em Começar a ajudar.", "warning": "Nunca envie o código por chat nem o guarde. Ele vale uma vez, só para esta sessão." },
+        { "action": "Agora você está na conta da pessoa. Mostre onde ficam as coisas. Para notas, perfil ou pagamentos, toque em Pedir permissão e espere a resposta.", "tip": "A pessoa vê seu mouse e tudo o que você digita." },
+        { "action": "Toque em Sair ao terminar e marque Resolvido ou Ainda em aberto." }
+      ],
+      "done": [
+        "A barra amarela sumiu.",
+        "O aluno consegue fazer sozinho da próxima vez."
+      ],
+      "problems": [
+        { "q": "Diz que a outra pessoa não consegue ver minha tela.", "a": "Sua tela não está chegando até ela, então nada abre nem muda até chegar. Espere um momento ou procure uma conexão melhor. Se a página for grande demais para mostrar, abra outra." },
+        { "q": "A sessão terminou sozinha.", "a": "Ela termina quando o tempo acaba, quando um de vocês muda de função e quando o aluno sai do seu curso." },
+        { "q": "Aparece que está em pausa.", "a": "O aluno saiu da página ou perdeu a conexão. Continua quando ele voltar." },
+        { "q": "Não consigo entregar a tarefa nem fazer o questionário por ele.", "a": "É de propósito. Mostre a página e deixe que o aluno faça." }
+      ]
+    },
+    "super-messages": {
+      "title": "Falar com proprietários, administradores e equipe",
+      "summary": "Escreva a quem dirige uma escola, por chat ou mensagem, a partir do seu console.",
+      "before": [],
+      "steps": [
+        { "action": "Nas ações da escola, toque no botão de mensagem para escrever ao proprietário, ou faça isso ao lado de uma pessoa na lista de usuários.", "where": "Admin da plataforma" },
+        { "action": "Abra o chat para uma conversa rápida. Busque um nome: proprietários e administradores de todas as escolas aparecem com a escola.", "where": "Chat" },
+        { "action": "Abra as mensagens para algo mais longo, como um e-mail com assunto.", "where": "Mensagens", "tip": "A pessoa recebe uma notificação no aplicativo e, conforme as preferências dela, um e-mail." }
+      ],
+      "done": [
+        "A pessoa respondeu, ou você anotou quando retomar o contato."
+      ],
+      "problems": [
+        { "q": "Não encontro alguém.", "a": "A pessoa talvez ainda não tenha conta. Veja a lista de usuários ou escreva para o e-mail do pedido da escola." }
+      ]
+    },
+    "super-analytics": {
+      "title": "Ler os números da plataforma",
+      "summary": "Veja como vai uma escola ou todas, incluindo sessões de ajuda, patrocínios, doações e contestações.",
+      "before": [
+        "Os arquivos SQL das análises foram executados."
+      ],
+      "steps": [
+        { "action": "Escolha uma escola ou todas, e as datas.", "where": "Admin da plataforma > Análises" },
+        { "action": "Os primeiros cartões mostram pessoas, cursos, matrículas, inscrições, frequência e mensalidades." },
+        { "action": "Em \"Ajuda, doações e pagamentos\" você vê as sessões de ajuda (realizadas, resolvidas, em aberto e os assuntos), suas visitas de suporte, patrocínios, doações, pagamentos de admissão, reembolsos devidos e contestações de cartão.", "tip": "Muitos pedidos em uma categoria mostram em que a escola precisa de treinamento." },
+        { "action": "Para ver quem ajudou quem e o que foi alterado, entre na escola e abra Sessões de ajuda, depois Registro de ajuda.", "where": "Admin da plataforma > Ajuda à escola" }
+      ],
+      "done": [
+        "Você sabe quais escolas precisam de uma ligação."
+      ],
+      "problems": [
+        { "q": "Um cartão pede um arquivo SQL.", "a": "Execute o arquivo indicado no editor SQL do Supabase e recarregue." },
+        { "q": "Os números não batem com a página da escola.", "a": "Verifique se as datas são iguais e se a escola não está arquivada." }
+      ]
+    }
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "title": "Notas",
+  "new": "Nova",
+  "close": "Fechar notas",
+  "loading": "Carregando notas...",
+  "empty": "Nenhuma nota ainda. Clique em \"Nova\" para criar uma.",
+  "shareHint": "Você também pode compartilhar notas com outros membros da equipe.",
+  "untitled": "Nota sem título",
+  "stickyNote": "Nota adesiva",
+  "writeSomething": "Escreva algo...",
+  "pin": "Fixar na tela",
+  "unpin": "Desafixar da tela",
+  "stickyDesktopOnly": "As notas adesivas só estão disponíveis em tablets e computadores. Abra em uma tela maior para fixá-la na sua área de trabalho.",
+  "permission": {
+    "owner": "Dono",
+    "edit": "Edição",
+    "view": "Leitura"
+  },
+  "shareTitle": "Compartilhar nota",
+  "searchPeople": "Buscar por nome ou e-mail...",
+  "searching": "Buscando...",
+  "sharedWith": "Compartilhada com",
+  "notShared": "Ainda não compartilhada com ninguém.",
+  "unshare": "Parar de compartilhar",
+  "shared": "Nota compartilhada",
+  "shareFailed": "Não foi possível compartilhar a nota",
+  "createFailed": "Não foi possível criar a nota — verifique sua conexão e tente novamente.",
+  "createFailedStatus": "Não foi possível criar a nota ({{status}})",
+  "saveFailed": "Não foi possível salvar sua nota. Tentaremos de novo quando você continuar digitando.",
+  "deleteFailed": "Não foi possível excluir a nota. Tente de novo.",
+  "unshareFailed": "Não foi possível parar de compartilhar a nota. Tente de novo."
+}

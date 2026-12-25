@@ -1,0 +1,24 @@
+{
+  "notFound": {
+    "docTitle": "Ukurasa haukupatikana | SolomonQuest",
+    "eyebrow": "Ukurasa haukupatikana",
+    "title": "Ukurasa huu haupo.",
+    "body": "Huenda kiungo ni cha zamani au kimeandikwa vibaya. Ikiwa ulikuwa unatafuta shule, hakikisha anwani yake kwa shule husika."
+  },
+  "error": {
+    "title": "Hitilafu imetokea",
+    "body": "Ukurasa huu haukuweza kupakia. Hii inaweza kutokea baada ya programu kusasishwa — tafadhali onyesha upya ukurasa ili kuendelea.",
+    "refresh": "Onyesha upya"
+  },
+  "install": {
+    "title": "Sakinisha SolomonQuest",
+    "body": "Ufikiaji wa haraka kutoka skrini yako ya mwanzo.",
+    "install": "Sakinisha",
+    "dismiss": "Funga",
+    "iosBody": "Iongeze kwenye Skrini ya Mwanzo ili uifungue kama programu.",
+    "iosStep1": "Gusa kitufe cha Shiriki kwenye upau wa Safari.",
+    "iosStep2": "Chagua “Ongeza kwenye Skrini ya Mwanzo”, kisha Ongeza.",
+    "menuItem": "Sakinisha programu",
+    "continueWeb": "au Endelea kwenye wavuti"
+  }
+}

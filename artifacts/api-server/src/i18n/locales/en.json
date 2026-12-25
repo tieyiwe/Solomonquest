@@ -1,0 +1,1003 @@
+{
+  "common": {
+    "and": "and",
+    "role": {
+      "teacher": "Teacher",
+      "student": "Student",
+      "parent": "Parent",
+      "admin": "Admin",
+      "platform_supervisor": "Platform supervisor",
+      "staff": "Staff"
+    }
+  },
+  "email": {
+    "footer": {
+      "rights": "All rights reserved.",
+      "reason": "You are receiving this email because of activity on your SolomonQuest account."
+    },
+    "hi": "Hi {{name}},",
+    "hi_anon": "Hi there,",
+    "label": {
+      "course": "Course",
+      "school": "School",
+      "resource": "Resource",
+      "type": "Type"
+    },
+    "smtp_test": {
+      "subject": "SolomonQuest: SMTP test email",
+      "heading": "Test email",
+      "body": "This is a test email sent from SolomonQuest's Super Admin → Platform Settings page to confirm your SMTP configuration is working."
+    },
+    "teacher_invite": {
+      "subject": "You've been invited to join {{school}} on SolomonQuest",
+      "intro": "{{inviter}} has invited you to join {{school}} as a {{role}} on SolomonQuest.",
+      "about": "SolomonQuest is a modern learning management system that makes it easy to manage courses, engage students, and track progress.",
+      "cta_intro": "Click the button below to accept your invitation and create your account:",
+      "ignore": "If you didn't expect this invitation, you can ignore this email — no account will be created without your action."
+    },
+    "invite": {
+      "subject": "You're invited to join {{school}} on SolomonQuest",
+      "heading": "You've been invited to join {{school}}!",
+      "intro": "{{inviter}} has invited you to join {{school}} on SolomonQuest as a {{role}}.",
+      "about": "SolomonQuest is a modern learning management system for managing courses, assignments, and student engagement.",
+      "steps_title": "How to get started in 3 steps:",
+      "step1": {
+        "title": "Click the button below",
+        "desc": "You'll be taken to SolomonQuest to set up your account."
+      },
+      "step2": {
+        "title": "Create your password",
+        "desc": "Choose a secure password for your new account."
+      },
+      "step3": {
+        "title": "Access your dashboard",
+        "desc": "You'll land directly in your {{role}} dashboard, ready to go."
+      },
+      "accept": "Accept Invitation",
+      "expires_one": "This invitation expires in {{count}} day.",
+      "expires_other": "This invitation expires in {{count}} days.",
+      "expires_after": "After that, you'll need to request a new one from your administrator.",
+      "ignore": "If you weren't expecting this invitation, you can safely ignore this email. No account will be created without your action."
+    },
+    "course_assignment": {
+      "subject": "You've been assigned to teach {{course}}",
+      "heading": "New Course Assignment",
+      "body": "You have been assigned to teach {{course}} at {{school}} on SolomonQuest.",
+      "body2": "You can now access the course dashboard to upload resources, manage assignments, and engage with your students.",
+      "outro": "Log in to your SolomonQuest account to get started."
+    },
+    "application": {
+      "subject": "Your application to {{school}} has been updated",
+      "heading": "Application Update: {{school}}",
+      "body": "Your application to {{school}} on SolomonQuest has been reviewed and updated.",
+      "status_label": "Status:",
+      "reason": "Reason provided:",
+      "welcome": "Welcome aboard! You can now log in to SolomonQuest and access your courses.",
+      "questions": "If you have any questions, please contact your school administrator.",
+      "status": {
+        "submitted": "Submitted",
+        "received": "Received",
+        "under_review": "Under review",
+        "finalizing": "Finalizing",
+        "approved": "Approved",
+        "rejected": "Rejected"
+      },
+      "status_link_intro": "You can follow your application at any time on its page:",
+      "view_status": "View my application"
+    },
+    "password_reset": {
+      "subject": "Reset your SolomonQuest password",
+      "heading": "Password Reset Request",
+      "body": "We received a request to reset the password for your SolomonQuest account.",
+      "cta_intro": "Click the button below to choose a new password:",
+      "button": "Reset Password",
+      "note_label": "Note:",
+      "note": "This link will expire in {{duration}}. If you did not request a password reset, please ignore this email &mdash; your password will not change.",
+      "one_hour": "1 hour"
+    },
+    "resource": {
+      "subject": "New resource added to {{course}}",
+      "heading": "New Course Resource Available",
+      "body": "A new resource has been added to your course {{course}}:",
+      "outro": "Log in to SolomonQuest to view this resource.",
+      "type": {
+        "document": "Document",
+        "video": "Video",
+        "link": "Link",
+        "file": "File",
+        "pdf": "PDF",
+        "image": "Image",
+        "audio": "Audio",
+        "presentation": "Presentation",
+        "worksheet": "Worksheet"
+      }
+    },
+    "forum": {
+      "subject_comment": "Someone commented on your topic: {{topic}}",
+      "subject_reaction": "Someone reacted to your topic: {{topic}}",
+      "heading": "Forum Activity on Your Topic",
+      "body_comment": "Someone left a comment on your forum topic: {{topic}}.",
+      "body_reaction": "Someone reacted to your forum topic: {{topic}}.",
+      "outro": "Log in to SolomonQuest to see the latest activity on your topic and continue the conversation.",
+      "why": "You are receiving this notification because you posted this topic. You can manage your notification preferences in your account settings."
+    },
+    "welcome": {
+      "subject": "Welcome to SolomonQuest! 🎉",
+      "subject_school": "Welcome to SolomonQuest — {{school}}! 🎉",
+      "heading": "Welcome to SolomonQuest, {{name}}! 🎉",
+      "heading_anon": "Welcome to SolomonQuest! 🎉",
+      "joined": "You've successfully joined {{school}} as a {{role}}. We're thrilled to have you on board.",
+      "ready": "Your SolomonQuest account is ready. Welcome aboard!",
+      "what_you_can_do": "Here's what you can do on SolomonQuest:",
+      "feature": {
+        "courses": {
+          "title": "Courses",
+          "desc": "Access all your enrolled courses and learning materials in one place."
+        },
+        "assignments": {
+          "title": "Assignments",
+          "desc": "Submit assignments and track your progress effortlessly."
+        },
+        "forum": {
+          "title": "Forum",
+          "desc": "Connect with peers and teachers through the school community forum."
+        },
+        "notifications": {
+          "title": "Notifications",
+          "desc": "Stay updated with real-time alerts for grades and announcements."
+        }
+      },
+      "button": "Go to My Dashboard",
+      "help_title": "Need help?",
+      "help": "Visit the Help Center inside SolomonQuest or reach out to your school administrator.",
+      "not_you": "If you didn't create this account, please contact us immediately."
+    },
+    "broadcast": {
+      "sent_by": "Sent by {{sender}} via {{school}} on SolomonQuest."
+    },
+    "notification": {
+      "button": "View in SolomonQuest",
+      "from_school": "This notification is from {{school}}.",
+      "prefs_intro": "Choose which emails you get in your",
+      "prefs_link": "notification settings"
+    },
+    "platform_invite": {
+      "subject": "You've been invited to help run SolomonQuest",
+      "heading": "You're a platform supervisor",
+      "intro": "{{inviter}} invited you to the SolomonQuest platform team as a {{role}}: a platform admin with the permissions a super admin grants you.",
+      "set_up_intro": "Choose your password to open the platform console:",
+      "set_up_button": "Set your password",
+      "sign_in_intro": "Sign in with your existing account to open the platform console:",
+      "sign_in_button": "Open the platform console",
+      "expires": "For your security this link works once and expires in {{hours}} hours. If it has expired, use \"Forgot password?\" on the sign-in page.",
+      "ignore": "If you weren't expecting this, you can ignore this email.",
+      "role": "Platform supervisor"
+    },
+    "apply_code": {
+      "subject": "{{code}} is your code to apply to {{school}}",
+      "heading": "Confirm your email address",
+      "body": "Enter this code on the application page to confirm your email address and continue your application to {{school}}.",
+      "expires": "The code works for {{minutes}} minutes.",
+      "ignore": "Didn't ask for this code? You can ignore this email: nothing happens without it."
+    },
+    "application_received": {
+      "subject": "We received your application to {{school}}",
+      "heading": "Application received",
+      "body": "Thank you for applying to {{school}}. The school will review your application and email you when there is news.",
+      "fee": "This school charges an application fee of {{amount}}. Your application page shows how to pay it.",
+      "status_intro": "Check the status of your application at any time:",
+      "button": "View my application",
+      "no_account": "You don't need an account yet. If you're accepted, we'll email you a link to set up your password and sign in.",
+      "private": "This link is private: anyone who has it can see the status of your application. Please don't share it."
+    },
+    "school_code": {
+      "subject": "{{code}} is your code to confirm your request for {{school}}",
+      "body": "Enter this code on the Create your school page to confirm your email address and send your request for {{school}}."
+    },
+    "account_code": {
+      "subject": "{{code}} is your code to confirm your email",
+      "body": "Enter this code on SolomonQuest to confirm the email address of your account. We ask school owners, admins and people requesting a new school to confirm their email.",
+      "button": "Enter my code"
+    },
+    "enroll_code": {
+      "subject": "{{code}} is your code to enroll at {{school}}",
+      "body": "Enter this code on the enrollment page to confirm your email address and enroll at {{school}}."
+    },
+    "enrollment_pending": {
+      "subject": "Finish enrolling in {{course}}",
+      "heading": "Almost there",
+      "body": "Thank you for enrolling in {{course}} at {{school}}. Pay {{amount}} to secure your place: you're enrolled as soon as the payment arrives.",
+      "status_intro": "Your enrollment page shows how to pay and where things stand:",
+      "button": "View my enrollment",
+      "private": "This link is private: anyone who has it can see your enrollment. Please don't share it."
+    },
+    "course_enrolled": {
+      "subject": "You're enrolled in {{course}}",
+      "heading": "Welcome to {{course}}",
+      "body": "You're now enrolled in {{course}} at {{school}}.",
+      "set_up": "Choose your password to sign in and start learning:",
+      "set_up_button": "Set up my password",
+      "sign_in": "Sign in with your account to start learning:",
+      "sign_in_button": "Go to my course",
+      "expires_one": "This link works for {{count}} hour.",
+      "expires_other": "This link works for {{count}} hours.",
+      "new_link": "Get a new link",
+      "tuition": "There is still something to pay for this course: see {{link}} for the amounts and how to pay.",
+      "tuition_link": "your Tuition page"
+    },
+    "enrollment_declined": {
+      "subject": "Your enrollment in {{course}}",
+      "heading": "Enrollment not completed",
+      "body": "{{school}} couldn't complete your enrollment in {{course}}.",
+      "paid": "You had already paid: the school will refund you."
+    },
+    "sponsor_thanks": {
+      "subject": "Thank you for sponsoring {{student}} at {{school}}",
+      "heading": "Thank you for your generosity",
+      "body": "On behalf of everyone at {{school}}, thank you for applying to {{programme}} for {{student}} and offering to sponsor their studies.",
+      "body_general": "On behalf of everyone at {{school}}, thank you for applying for {{student}} and offering to sponsor their studies.",
+      "encourage": "Someone who believes in a student can change the course of their life. What you are doing for {{student}} will stay with them long after they graduate.",
+      "pledge": "You offered to pay {{percent}}% of the tuition if the application is approved. The registration fee is not part of it.",
+      "next": "{{school}} will review the application like any other and may call or write to you to confirm the details and thank you in person. We will email you at each step.",
+      "button": "Follow the application",
+      "surprise": "We have not written to {{student}} yet. If the application is approved, they will receive a congratulations letter that names you as their sponsor, with a link to create their account. Until then, telling them is up to you.",
+      "private": "This link is private: anyone who has it can see the application. Please don't share it."
+    },
+    "sponsor_status": {
+      "subject": "News about {{student}}'s application to {{school}}",
+      "heading": "An update on the application",
+      "body": "The application you made for {{student}} at {{school}} has moved forward. Its status is now: {{status}}.",
+      "declined": "{{school}} has reviewed the application you made for {{student}} and is not able to offer them a place this time.",
+      "declined_note": "You owe nothing for the tuition, and we have not written to {{student}}. Thank you for wanting to help them: please contact the school if you would like to talk about another way."
+    },
+    "sponsor_approved": {
+      "subject": "{{student}} has been admitted to {{school}}",
+      "heading": "Wonderful news: {{student}} has been admitted",
+      "body": "{{school}} has approved your application for {{student}} in {{programme}}. We are writing to them now with a congratulations letter that names you as their sponsor.",
+      "body_general": "{{school}} has approved your application for {{student}}. We are writing to them now with a congratulations letter that names you as their sponsor.",
+      "pledge": "You agreed to pay {{percent}}% of the tuition. The registration fee is not part of it.",
+      "pledge_amount": "You agreed to pay {{percent}}% of the tuition, which comes to {{amount}}. The registration fee is not part of it.",
+      "access": "You have an account at the school, like a parent. Use it to follow how {{student}} is doing and to pay your share.",
+      "no_access": "You have an account at the school. The school will contact you about following how {{student}} is doing and paying your share.",
+      "set_up": "Set up my account",
+      "sign_in": "Go to my account",
+      "thanks": "Thank you for opening this door for {{student}}."
+    },
+    "sponsor_share": {
+      "subject": "Your sponsorship of {{student}} at {{school}} was updated",
+      "heading": "Your sponsorship was updated",
+      "body": "{{school}} changed the share of the tuition you pay for {{student}}. It is now {{percent}}%, without the registration fee.",
+      "question": "If this isn't what you agreed with the school, please contact them."
+    },
+    "donation_thanks": {
+      "subject": "Thank you for your gift to {{school}}",
+      "heading": "Thank you for your gift",
+      "body": "{{school}} has received your donation of {{amount}}. On behalf of our students and staff: thank you.",
+      "encourage": "Gifts like yours help students learn, grow and finish what they started.",
+      "record": "For your records: reference {{reference}}, received on {{date}}."
+    },
+    "admission_payment": {
+      "registration": "Registration fee",
+      "tuition": "Share of the tuition ({{percent}}%)",
+      "apply_line": "{{amount}} is due to complete this application. Your application page shows what it covers and how to pay it.",
+      "not_refundable": "The registration fee is not refundable, even if the school declines the application. You will be asked to confirm this before you pay.",
+      "pay_button": "View and pay",
+      "question": "Questions about this payment? Contact {{school}}.",
+      "approved_applicant": {
+        "subject": "{{school}} has approved your application: one step left",
+        "heading": "You are approved: one step left",
+        "body": "Good news: {{school}} has approved your application to {{programme}}. Pay {{amount}} to complete your enrollment. As soon as the payment arrives, you will be enrolled and receive your admission letter."
+      },
+      "approved_sponsor": {
+        "subject": "{{student}} is approved at {{school}}: secure their place",
+        "heading": "Approved: secure their place",
+        "body": "{{school}} has approved the application you made for {{student}} to {{programme}}. Pay {{amount}} to secure their place. We will write to {{student}} with the good news as soon as the payment arrives."
+      },
+      "apply_applicant": {
+        "subject": "Complete your application to {{school}}",
+        "heading": "Your application is waiting for payment",
+        "body": "{{school}} can make its decision on your application to {{programme}} once it has received {{amount}}."
+      },
+      "apply_sponsor": {
+        "subject": "Complete the application for {{student}} at {{school}}",
+        "heading": "The application is waiting for payment",
+        "body": "{{school}} can make its decision on the application you made for {{student}} to {{programme}} once it has received {{amount}}."
+      },
+      "received": {
+        "subject": "{{school}} received your payment",
+        "heading": "Payment received",
+        "body": "Thank you. {{school}} received your payment of {{amount}}.",
+        "held": "It will count toward the registration fee and tuition when the student is enrolled.",
+        "enrolled": "{{student}} is now enrolled. Thank you for making it possible."
+      },
+      "returned": {
+        "subject": "About your payment to {{school}}",
+        "heading": "About your payment",
+        "card": "The application was declined, so we are returning {{amount}} to the card you paid with. It usually arrives within 5 to 10 business days.",
+        "other": "The application was declined, so {{school}} will return {{amount}} to you. The school will send it directly.",
+        "kept": "The registration fee of {{kept}} is not returned: it was not refundable, as you confirmed before paying."
+      }
+    }
+  },
+  "tuition": {
+    "plan_installment": "{{plan}}, installment {{n}} of {{total}}",
+    "installment_of": "installment {{n}} of {{total}}",
+    "overdue": "Overdue",
+    "was_due_date": "was due {{date}}",
+    "due_date": "Due {{date}}",
+    "total_due": "Total due",
+    "note_from": "A note from {{school}}",
+    "how_to_pay": "How to pay",
+    "line": {
+      "item": "{{item}}: {{amount}}",
+      "due": "(due {{date}})",
+      "was_due": "(was due {{date}})",
+      "was_due_overdue": "(was due {{date}}, overdue)"
+    },
+    "reminder": {
+      "heading": "Tuition balance reminder",
+      "subject_own": "{{school}}: your tuition balance is {{amount}}",
+      "subject_child": "{{school}}: {{child}}'s tuition balance is {{amount}}",
+      "hi": "Hi {{name}},",
+      "hi_anon": "Hi there,",
+      "balance_own": "your balance is {{amount}}.",
+      "balance_own_plans": "your balance for {{plans}} is {{amount}}.",
+      "balance_child": "{{child}}'s balance is {{amount}}.",
+      "balance_child_plans": "{{child}}'s balance for {{plans}} is {{amount}}.",
+      "installment_count_one": "({{count}} installment)",
+      "installment_count_other": "({{count}} installments)",
+      "next_due": "Next payment of {{amount}} is due on {{date}}.",
+      "next_was_due": "Next payment of {{amount}} was due on {{date}}.",
+      "next_no_date": "Next payment: {{amount}}.",
+      "overdue_one": "{{amounts}} is overdue.",
+      "overdue_other": "{{amounts}} are overdue.",
+      "view_and_pay": "View and pay",
+      "view_balance": "View balance",
+      "outstanding": "Outstanding:",
+      "total_due_line": "Total due: {{amount}}",
+      "note_line": "A note from {{school}}: {{note}}",
+      "how_to_pay_colon": "How to pay:",
+      "already_paid": "If you've already paid, thank you, and please ignore this reminder; it can take a little while for a payment to show.",
+      "your_student": "your student",
+      "flexible_any_time": "You can pay any amount, any time, until the balance is paid.",
+      "flexible_due": "You can pay any amount, any time; the whole balance of {{amount}} is due by {{date}}.",
+      "flexible_was_due": "You can pay any amount, any time; the whole balance of {{amount}} was due by {{date}}."
+    },
+    "receipt": {
+      "title_payment": "Payment receipt {{number}}",
+      "title_refund": "Refund receipt {{number}}",
+      "heading_payment": "Payment receipt",
+      "heading_refund": "Refund receipt",
+      "voided": "This receipt has been voided.",
+      "thanks_payment": "Thank you. This confirms {{school}} received the payment below.",
+      "thanks_refund": "Thank you. This confirms {{school}} refunded the payment below.",
+      "number": "Receipt number",
+      "date_received": "Date received",
+      "student": "Student",
+      "amount": "Amount",
+      "method": "Method",
+      "reference": "Reference",
+      "for": "For",
+      "applied_to": "Applied to",
+      "remaining": "Remaining balance",
+      "credit": "(credit {{amount}})",
+      "view": "View or print receipt",
+      "subject": "{{school}}: receipt {{number}} for {{amount}}",
+      "subject_received": "{{school}}: payment received ({{amount}})",
+      "subject_received_numbered": "{{school}}: payment received ({{amount}}), receipt {{number}}"
+    },
+    "method": {
+      "cash": "Cash",
+      "bank_transfer": "Bank transfer",
+      "cheque": "Cheque",
+      "mobile_money": "Mobile money",
+      "card_in_person": "Card (in person)",
+      "online": "Online (card)",
+      "other": "Other",
+      "zelle": "Zelle"
+    },
+    "flexible_line": "Pay any amount, any time"
+  },
+  "admission": {
+    "subject": "Congratulations! You've been admitted to {{school}}",
+    "fallback": {
+      "student": "there",
+      "programme": "your programme",
+      "start_date": "your start date"
+    },
+    "account": {
+      "sign_in": "Go to your student dashboard",
+      "set_up": "Set up your password and start",
+      "sign_in_hint": "Sign in with {{email}}. Forgot your password? Choose \"Forgot password?\" on the sign-in page.",
+      "sign_in_hint_generic": "Sign in with the email address this message was sent to. Forgot your password? Choose \"Forgot password?\" on the sign-in page.",
+      "set_up_hint_one": "For your security, this button works once and expires {{count}} hour after this email was sent.",
+      "set_up_hint_other": "For your security, this button works once and expires {{count}} hours after this email was sent.",
+      "fallback": "If the button doesn't work, copy this link into your browser:",
+      "expired": "Has the link expired?",
+      "new_link": "Get a new link"
+    },
+    "label": {
+      "programme": "Programme",
+      "start": "Start / orientation",
+      "tuition": "Tuition",
+      "term": "Term"
+    },
+    "installments_one": "({{count}} installment)",
+    "installments_other": "({{count}} installments)",
+    "tuition_is": "Your tuition for {{programme}} is {{amount}}.",
+    "view_tuition": "View tuition",
+    "open_link": "Open link",
+    "section": {
+      "next_steps": "Your next steps",
+      "documents": "Documents to bring or upload",
+      "links": "Useful links",
+      "contact": "Questions? Contact us"
+    },
+    "text": {
+      "documents": "Documents",
+      "contact": "Contact"
+    },
+    "default": {
+      "headline": "Congratulations, {studentName}!",
+      "message": "We are delighted to let you know that your application to {schoolName} has been approved. Welcome to {programName}! We can't wait to see you grow with us.",
+      "step1": {
+        "title": "Sign in to your student dashboard",
+        "description": "Your courses are ready. Sign in to see your timetable, materials and announcements."
+      },
+      "step2": {
+        "title": "Complete your profile",
+        "description": "Add a profile photo and check your contact details so your teachers can reach you."
+      },
+      "step1_setup": {
+        "title": "Set up your password",
+        "description": "Use the button in this email to choose your password. Then you can see your courses, timetable and announcements."
+      }
+    },
+    "term_value": "{{term}}, starting {{date}}",
+    "flexible": "(pay any amount, any time, until it's paid)",
+    "sponsor": {
+      "title": "{{sponsor}} is sponsoring your place",
+      "body": "{{sponsor}} believes in you: they applied to {{programme}} at {{school}} on your behalf, and the school has said yes.",
+      "body_general": "{{sponsor}} believes in you: they applied to {{school}} on your behalf, and the school has said yes.",
+      "share": "They have promised to pay {{percent}}% of your tuition. The rest of the tuition and any registration fee are yours to pay.",
+      "share_all": "They have promised to pay all of your tuition. Any registration fee is separate.",
+      "access": "Like a parent, {{sponsor}} can see your grades, attendance and tuition at this school, and make payments for you."
+    }
+  },
+  "digest": {
+    "period": {
+      "weekly": "this week",
+      "biweekly": "these past two weeks",
+      "monthly": "this month"
+    },
+    "your_child": "your child",
+    "your_child_cap": "Your child",
+    "no_due_date": "no due date",
+    "headline_empty": "Your progress update from {{school}}",
+    "headline_one": "Here's how {{names}} is doing {{period}}",
+    "headline_other": "Here's how {{names}} are doing {{period}}",
+    "tone": {
+      "green": "On track",
+      "amber": "Worth a look",
+      "red": "Needs attention",
+      "below_target": "Below target",
+      "close_to_target": "Close to target",
+      "doing_well": "Doing well",
+      "few_absences": "A few absences",
+      "great_attendance": "Great attendance"
+    },
+    "flag_label": {
+      "grade": "Average grade {{percent}}% (below {{target}}%)",
+      "attendance": "Attendance {{percent}}% (below {{target}}%)",
+      "missing_late_one": "{{missing}} missing, {{late}} late in the last {{count}} day",
+      "missing_late_other": "{{missing}} missing, {{late}} late in the last {{count}} days",
+      "inactive_one": "No login in {{count}}+ day",
+      "inactive_other": "No login in {{count}}+ days",
+      "absences_one": "{{count}} absence in a row",
+      "absences_other": "{{count}} absences in a row",
+      "absences_course_one": "{{count}} absence in a row ({{course}})",
+      "absences_course_other": "{{count}} absences in a row ({{course}})"
+    },
+    "reason": {
+      "grade": "{{name}}'s average grade is below the school's target. {{label}}.",
+      "attendance": "{{name}} has missed some classes. {{label}}.",
+      "missing_late": "{{name}} has some missing or late work. {{label}}.",
+      "inactive": "{{name}} hasn't signed in for a while. {{label}}.",
+      "absences": "{{name}} has missed several classes in a row. {{label}}."
+    },
+    "inapp": {
+      "average_grade": "average grade {{percent}}",
+      "attendance": "attendance {{percent}}",
+      "missing": "{{count}} missing",
+      "upcoming": "{{count}} due in the next 7 days",
+      "message": "Message from {{school}}: {{message}}",
+      "empty": "Your update from {{school}}."
+    },
+    "email": {
+      "hi": "Hi {{name}}, here's your progress update from {{school}}.",
+      "hi_anon": "Hi there, here's your progress update from {{school}}.",
+      "message_from": "A message from {{school}}",
+      "nothing_to_report": "There's nothing to report right now.",
+      "on_track": "{{name}} is on track. Nice work!",
+      "courses": "Courses",
+      "no_courses": "{{name}} isn't enrolled in any courses yet.",
+      "col_course": "Course",
+      "col_grade": "Grade",
+      "col_completed": "Completed",
+      "no_grades": "No grades yet",
+      "grades_by_course": "Grades by course",
+      "course_progress": "Course progress",
+      "average": "Average across courses: {{percent}}",
+      "attendance": "Attendance",
+      "no_attendance": "No attendance has been taken yet.",
+      "attendance_counts_one": "{{present}} present · {{late}} late · {{absent}} absent ({{count}} session)",
+      "attendance_counts_other": "{{present}} present · {{late}} late · {{absent}} absent ({{count}} sessions)",
+      "missing_late": "Missing and late work",
+      "nothing_missing": "Nothing missing or late. Great job!",
+      "missing_count": "Missing ({{count}})",
+      "late_count": "Handed in late ({{count}})",
+      "was_due_date": "was due {{date}}",
+      "due_date": "due {{date}}",
+      "upcoming": "Coming up in the next 7 days",
+      "nothing_upcoming": "Nothing due in the next 7 days.",
+      "view_report": "View {{name}}'s full progress report",
+      "announcements": "Recent announcements",
+      "school_wide": "School-wide",
+      "no_announcements": "No new announcements.",
+      "why": "You're getting this digest because {{school}} sends progress updates to parents. To stop it, turn off \"Progress digest\" in your {{settings}}.",
+      "settings_link": "notification settings"
+    }
+  },
+  "notifications": {
+    "common": {
+      "your_school": "your school"
+    },
+    "payment_received": {
+      "title": "Payment received: {{amount}}",
+      "body": "{{school}} received your payment of {{amount}}. {{remaining}}",
+      "remaining": "Remaining balance: {{amounts}}.",
+      "paid_in_full": "Your tuition is now paid in full."
+    },
+    "tuition_reminder": {
+      "title": "Tuition balance due",
+      "title_parent": "Tuition balance due for your student"
+    },
+    "application_approved": {
+      "title": "Congratulations! You've been admitted to {{school}}",
+      "body": "Your application was approved. Check your email for next steps.",
+      "body_tuition": "Your application was approved. Check your email for next steps, and see your Tuition page for what's due."
+    },
+    "application_fee_paid": {
+      "title": "Application fee paid",
+      "body": "An applicant paid their application fee. The application is ready to review."
+    },
+    "application_received": {
+      "title": "New application received",
+      "body": "{{name}} has applied to your school"
+    },
+    "application_status": {
+      "title": "Application status updated",
+      "body": "Your application status has been updated to: {{status}}"
+    },
+    "certificate": {
+      "title": "You've earned a certificate",
+      "body": "Your {{certificate}} for {{name}} is ready to view and download."
+    },
+    "reminder": {
+      "title": "Reminder"
+    },
+    "school_created": {
+      "title": "New school created",
+      "body": "{{school}} was just created by {{creator}}.",
+      "body_unknown": "{{school}} was just created by an unknown user."
+    },
+    "domain_request": {
+      "title": "New custom domain request",
+      "body": "{{school}} requested to connect {{domain}}"
+    },
+    "domain_approved": {
+      "title": "Your custom domain is ready to verify",
+      "body": "{{domain}} has been approved. Go to Settings -> Branding -> Custom Domain to add the DNS records and finish connecting it."
+    },
+    "ownership": {
+      "title": "School ownership transferred",
+      "body_new": "You are now the owner of {{school}}.",
+      "body_old": "Ownership of {{school}} has passed to {{name}}. You keep your admin access.",
+      "body_new_support": "A platform administrator made you the owner of {{school}}, for support. If you didn't expect this, contact the platform team.",
+      "body_old_support": "A platform administrator handed {{school}} to {{name}}, for support. You keep your admin access. If you didn't expect this, contact the platform team at once.",
+      "code_viewed_title": "Your school's transfer code was viewed",
+      "code_viewed_body": "{{name}} viewed the transfer code of {{school}}. If this wasn't you, change your password and make a new code in Settings.",
+      "code_changed_title": "Your school's transfer code was changed",
+      "code_changed_body": "{{name}} made a new transfer code for {{school}}. The old code no longer works. If this wasn't you, change your password at once.",
+      "request_title": "You've been asked to take over {{school}}",
+      "request_body": "{{name}} wants to make you the owner of {{school}}. Open this link, then confirm with your own password and the transfer code {{name}} gives you in person. It expires in {{hours}} hours.",
+      "cancelled_title": "School transfer cancelled",
+      "cancelled_body": "The transfer of {{school}} to you was cancelled. Nothing changed.",
+      "wrong_codes_title": "School transfer cancelled: wrong codes",
+      "wrong_codes_body": "{{name}} typed a wrong transfer code {{count}} times, so the transfer of {{school}} was cancelled. If you didn't share the code with them, make a new code in Settings."
+    },
+    "payout_changed": {
+      "title": "Payment details changed at {{school}}",
+      "body_zelle": "{{name}} changed where Zelle payments to {{school}} are sent. They now go to: {{recipient}}. If you did not expect this, open Accounting, Settings and check it right away.",
+      "body_zelle_off": "{{name}} switched Zelle payments off for {{school}}. If you did not expect this, open Accounting, Settings and check it.",
+      "body_stripe": "{{name}} started connecting a Stripe account that will receive the card payments of {{school}}. If you did not expect this, open Accounting, Settings and check it right away.",
+      "body_instructions": "{{name}} changed the payment instructions families see for {{school}}. If you did not expect this, open Accounting, Settings and check them right away.",
+      "body_donations": "{{name}} changed how donors are told to give to {{school}}. If you did not expect this, open Giving, Settings and check it right away."
+    },
+    "school_deletion": {
+      "title": "School Deletion Request",
+      "body": "School \"{{school}}\" has submitted a deletion request."
+    },
+    "test_mode": {
+      "title": "Test Mode enabled for your account",
+      "body": "An admin has enabled Test Mode for you — look for \"Switch Profile\" to try out other account views for testing."
+    },
+    "chat_message": {
+      "title": "New message from {{name}}"
+    },
+    "school_request": {
+      "title": "New school request",
+      "body": "{{name}} ({{email}}) requested a new school: \"{{school}}\".",
+      "body_no_email": "{{name}} (no email on file) requested a new school: \"{{school}}\"."
+    },
+    "school_request_approved": {
+      "title": "Your school was approved!",
+      "body": "\"{{school}}\" is ready. You're now the admin — log in to get started.",
+      "body_setup": "\"{{school}}\" is ready and you're its admin. Sign in to set it up: logo and colours, language, programs, terms, admissions, then invite your teachers, students and parents."
+    },
+    "school_request_rejected": {
+      "title": "Your school request was not approved",
+      "body": "Your request for \"{{school}}\" was declined.",
+      "body_notes": "Your request for \"{{school}}\" was declined: {{notes}}"
+    },
+    "program_enrolled": {
+      "title": "You've been added to a program",
+      "body": "You've been added to the {{program}} program and enrolled in its courses.",
+      "body_unnamed": "You've been added to a program and enrolled in its courses."
+    },
+    "program_deleted": {
+      "title": "A program was deleted",
+      "body": "{{actor}} deleted the {{program}} program. It is in Deleted programs and will be permanently deleted on {{date}} unless an admin restores it."
+    },
+    "program_finished": {
+      "title_single": "A program has finished: {{program}}",
+      "title_many_one": "{{count}} program has finished",
+      "title_many_other": "{{count}} programs have finished",
+      "line": "{{program}} finished on {{date}} and is still open.",
+      "what": "Close it to stop new applications. If classes were postponed, change the finish date instead."
+    },
+    "program_next_dates": {
+      "title_single": "Next dates for {{program}}?",
+      "title_many_one": "{{count}} closed program needs new dates",
+      "title_many_other": "{{count}} closed programs need new dates",
+      "line": "{{program}} finished on {{date}} and is closed.",
+      "what": "Set the start and finish dates for its next season or year. If it won't run again, you can ignore this."
+    },
+    "program_restored": {
+      "title": "A program was restored",
+      "body": "{{actor}} restored the {{program}} program. Its students and teachers have their access back."
+    },
+    "resource": {
+      "title": "New resource in {{course}}",
+      "body": "{{resource}} has been added"
+    },
+    "forum": {
+      "new_comment": "New comment on: {{topic}}",
+      "mentioned_topic": "You were mentioned in: {{topic}}",
+      "mentioned_comment": "You were mentioned in a comment on: {{topic}}",
+      "reacted_topic": "Someone reacted to your topic: {{topic}}",
+      "reacted_comment": "Someone reacted to your comment"
+    },
+    "assignment_published": {
+      "title": "New Assignment",
+      "body": "A new assignment \"{{title}}\" has been posted."
+    },
+    "quiz_published": {
+      "title": "New Quiz",
+      "body": "A new quiz \"{{title}}\" is now open."
+    },
+    "live_class_started": {
+      "title": "Live class started",
+      "body": "Live class started for {{course}}. Click to join."
+    },
+    "live_class_scheduled": {
+      "title": "Live class scheduled",
+      "body": "Live class scheduled for {{date}}"
+    },
+    "transcript": {
+      "title": "Transcript Available",
+      "title_semester": "Transcript Available - {{semester}}",
+      "body": "Your transcript for the semester is now available."
+    },
+    "extension": {
+      "title": "Extension granted: {{title}}",
+      "body": "Your new due date is {{date}}.",
+      "body_waived": "Your new due date is {{date}}. The late penalty is waived."
+    },
+    "quiz_scores_released": {
+      "title": "Quiz scores released: {{title}}",
+      "body": "Scores for this quiz are now available."
+    },
+    "quiz_completed": {
+      "title": "Quiz completed: {{title}}",
+      "title_untitled": "Quiz completed: Quiz",
+      "body": "Score: {{earned}} / {{total}} ({{percent}})."
+    },
+    "announcement": {
+      "title": "New announcement: {{title}}",
+      "title_course": "New announcement in {{course}}: {{title}}"
+    },
+    "grade": {
+      "title": "Graded: {{title}}",
+      "title_untitled": "Graded: Assignment",
+      "score": "Score: {{score}}",
+      "score_points": "Score: {{score}} / {{points}}",
+      "penalty": "(includes a {{percent}}% late penalty)",
+      "feedback": "Your teacher left feedback."
+    },
+    "attendance_alert": {
+      "below_threshold": {
+        "title": "Attendance alert: {{name}}",
+        "body": "{{name}}'s attendance in {{course}} is {{value}}%, below the school's {{target}}% target."
+      },
+      "consecutive_absences": {
+        "title": "Attendance alert: {{name}}",
+        "body": "{{name}} has missed {{value}} sessions in a row in {{course}}."
+      }
+    },
+    "role_changed": {
+      "title": "Your role at {{school}} has changed",
+      "body": "You are now {{role}} at {{school}}. What you can see and do there follows your new role."
+    },
+    "removed_from_school": {
+      "title": "You were removed from {{school}}",
+      "body": "An admin of {{school}} removed your account from the school. Your account and your other schools are not affected."
+    },
+    "invitation_accepted": {
+      "title": "{{name}} joined {{school}}",
+      "body": "{{name}} accepted your invitation and joined as {{role}}."
+    },
+    "due_soon": {
+      "title_single": "Due soon: {{title}}",
+      "title_many_one": "{{count}} assignment due soon",
+      "title_many_other": "{{count}} assignments due soon",
+      "line": "{{title}} ({{course}}) is due {{date}}."
+    },
+    "course_assigned": {
+      "title": "You're teaching {{course}}",
+      "body": "You are now the teacher of {{course}}: its roster, gradebook and attendance are on your dashboard."
+    },
+    "submission_copy": {
+      "title": "New submission: {{student}} – {{title}}",
+      "body": "{{student}} handed in \"{{title}}\" ({{course}}) at {{when}}.",
+      "late": "Handed in late.",
+      "file": "Attached file: {{file}}",
+      "answer": "Answer: {{answer}}"
+    },
+    "course_enrolled": {
+      "title": "You're enrolled in {{course}}",
+      "body": "Welcome to {{school}}. Your course is on your dashboard.",
+      "body_tuition": "Welcome to {{school}}. See your Tuition page for what's left to pay."
+    },
+    "enrollment_pending": {
+      "title": "Enrollment request: {{course}}",
+      "body": "{{name}} asked to enroll in {{course}} at {{school}} and owes {{amount}} to enroll. A card payment enrolls them automatically; paid by Zelle? Open the enrollment in Admissions and mark the payment received."
+    },
+    "enrollment_done": {
+      "title": "New enrollment: {{course}}",
+      "body": "{{name}} is now enrolled in {{course}} at {{school}}.",
+      "body_paid": "{{name}} paid {{amount}} and is now enrolled in {{course}} at {{school}}."
+    },
+    "enrollment_extra_payment": {
+      "title": "A second payment arrived",
+      "body_credit": "A second card payment of {{amount}} arrived for {{name}}'s enrollment in {{course}}, which was already paid. It is kept as credit on their account: refund it from your Stripe dashboard (reference {{reference}}) if they didn't mean to pay twice.",
+      "body_refund": "A card payment of {{amount}} arrived for {{name}}'s enrollment in {{course}}, which is no longer open. Refund it from your Stripe dashboard (reference {{reference}})."
+    },
+    "enrollment_stuck": {
+      "title": "Paid enrollment needs you",
+      "body": "{{name}} paid {{amount}} to enroll in {{course}}, but they couldn't be enrolled: {{reason}} Open Admissions to enroll them or decline and refund."
+    },
+    "stray_card_payment": {
+      "title": "Card payment to check: {{amount}}",
+      "body": "{{payer}} paid {{amount}} by card, but what it was for no longer exists here, or is no longer that amount (for example, an account or application deleted while they were paying). It is in none of your books. Refund it from your Stripe dashboard (reference {{reference}}), or contact them if you want to keep it.",
+      "body_no_payer": "Someone paid {{amount}} by card, but what it was for no longer exists here, or is no longer that amount (for example, an account or application deleted while they were paying). It is in none of your books. Refund it from your Stripe dashboard (reference {{reference}})."
+    },
+    "tuition_overpaid": {
+      "title": "Tuition paid twice: {{amount}} credit",
+      "body": "{{name}} paid {{amount}} by card for something that was already paid (two payments at the same moment). It is recorded and kept as credit for their next charge; refund it from your Stripe dashboard (reference {{reference}}) if you prefer."
+    },
+    "application_fee_paid_twice": {
+      "title": "Application fee paid twice",
+      "body": "A second card payment of {{amount}} arrived for an application fee that was already paid or waived. Refund it from your Stripe dashboard (reference {{reference}})."
+    },
+    "admissions_fee_paid": {
+      "title": "Application fee paid: {{name}} ({{school}})",
+      "body": "{{name}} paid the application fee ({{amount}}) to {{school}}. The application is ready to review in Admissions."
+    },
+    "admissions_application": {
+      "title": "New application to {{school}}",
+      "body": "{{name}} applied to {{what}} at {{school}}. Open the application in Admissions to review it.",
+      "body_general": "{{name}} applied to {{school}}. Open the application in Admissions to review it."
+    },
+    "tuition_refunded": {
+      "title": "Refunded in Stripe: {{amount}}",
+      "body": "A refund of {{amount}} to {{name}} was made in Stripe (reference {{reference}}). It is now in the tuition books as a refund, so their balance includes it again."
+    },
+    "tuition_refund_failed": {
+      "title": "Stripe refund failed: {{amount}}",
+      "body": "The refund of {{amount}} to {{name}} failed in Stripe (reference {{reference}}). It has been taken out of the tuition books again."
+    },
+    "owner_power": {
+      "granted_title": "New permission at {{school}}",
+      "revoked_title": "Permission withdrawn at {{school}}",
+      "granted_payouts": "The owner of {{school}} now allows you to change the school's payment details: the Zelle recipient, the Stripe account and the payment instructions.",
+      "granted_web_address": "The owner of {{school}} now allows you to change the school's web address and its own domain.",
+      "granted_deletion": "The owner of {{school}} now allows you to ask for the school to be deleted.",
+      "revoked_payouts": "The owner of {{school}} no longer allows you to change the school's payment details.",
+      "revoked_web_address": "The owner of {{school}} no longer allows you to change the school's web address or domain.",
+      "revoked_deletion": "The owner of {{school}} no longer allows you to ask for the school to be deleted.",
+      "granted_admission_payments": "The owner of {{school}} now allows you to change what applicants and sponsors pay to complete an admission, and the sponsorship settings.",
+      "revoked_admission_payments": "The owner of {{school}} no longer allows you to change admission payments or sponsorship settings."
+    },
+    "owner_power_used": {
+      "title_web_address": "Web address changed at {{school}}",
+      "title_deletion": "Deletion requested for {{school}}",
+      "body_web_address": "{{name}} changed the web address of {{school}} to: {{detail}}. Links with the old address stop working. If you did not expect this, open School Branding and check it right away.",
+      "body_custom_domain": "{{name}} asked to connect the domain {{detail}} to {{school}}. If you did not expect this, open School Branding and check it right away.",
+      "body_custom_domain_removed": "{{name}} disconnected the school's own domain from {{school}}. If you did not expect this, open School Branding and check it.",
+      "body_deletion": "{{name}} asked the platform to delete {{school}}. If you did not expect this, contact the platform team right away.",
+      "title_admission_payments": "Admission payments or sponsorship settings changed at {{school}}",
+      "body_admission_payments": "{{name}} changed what applicants or sponsors pay to complete an admission at {{school}}, or its sponsorship settings."
+    },
+    "assist_completed": {
+      "title": "Assistance completed",
+      "body": "SolomonQuest support has finished helping {{school}}."
+    },
+    "admissions_sponsored": {
+      "title": "New sponsored application to {{school}}",
+      "body": "{{sponsor}} applied to {{what}} for {{name}} and offers to pay {{percent}}% of the tuition. Contact {{sponsor}} to confirm and thank them, then review the application in Admissions.",
+      "body_general": "{{sponsor}} applied for {{name}} and offers to pay {{percent}}% of the tuition. Contact {{sponsor}} to confirm and thank them, then review the application in Admissions."
+    },
+    "donation_promised": {
+      "title": "{{name}} would like to donate {{amount}}",
+      "body": "When the money arrives (reference {{reference}}), mark it as received in Giving and we will thank them by email."
+    },
+    "donation_received": {
+      "title": "{{name}} donated {{amount}}",
+      "body": "The card payment went through (reference {{reference}}). We have thanked them by email."
+    },
+    "admission_payment_received": {
+      "title": "Payment received with an application",
+      "body": "{{payer}} paid {{amount}} for {{name}}. The application is ready to review."
+    },
+    "admission_payment_stuck": {
+      "title": "Paid, but not enrolled yet",
+      "body": "{{amount}} arrived for {{name}}, who is approved, but the enrollment could not be completed: {{reason}} Open the application and approve it again."
+    },
+    "admission_payment_twice": {
+      "title": "Paid twice",
+      "body": "A second card payment of {{amount}} arrived for {{name}}. Refund it from your Stripe dashboard (reference {{reference}})."
+    },
+    "admission_payment_not_credited": {
+      "title": "Payment not on the tuition account",
+      "body": "{{name}} is enrolled, but the {{amount}} already paid could not be added to their tuition account. Record it in Accounting."
+    },
+    "admission_refund_check": {
+      "title": "Check a refund",
+      "body": "An application was declined, but its refund could not be started. Open the application and check whether money must go back."
+    },
+    "admission_refund_owed": {
+      "title": "Refund owed",
+      "body": "{{payer}} paid {{amount}} for {{name}}, whose application was declined. Send it back, then mark it as sent in Admissions.",
+      "body_card": "The card refund of {{amount}} to {{payer}} for {{name}} did not go through. Try again, or send it back another way, in Admissions."
+    },
+    "admission_payment_due": {
+      "title": "{{school}} approved you: one step left",
+      "body": "Pay {{amount}} to complete your enrollment.",
+      "title_apply": "Your application to {{school}} is waiting for payment",
+      "body_apply": "Pay {{amount}} so the school can make its decision."
+    },
+    "payment_dispute_opened": {
+      "title": "Payment disputed: {{amount}}",
+      "body": "{{name}} disputed a card payment of {{amount}} with their bank. Reason: {{reason}}. Stripe has taken the money back, so it is off your books for now. You can answer in Stripe. In Accounting, under Disputes, you can also suspend the student until it's settled.",
+      "body_by": "{{name}} disputed a card payment of {{amount}} with their bank. Reason: {{reason}}. Stripe has taken the money back, so it is off your books for now. Answer in Stripe by {{date}}, or the school loses it. In Accounting, under Disputes, you can also suspend the student until it's settled."
+    },
+    "payment_dispute_question": {
+      "title": "The bank is asking about a payment: {{amount}}",
+      "body": "{{name}}'s bank is asking about a card payment of {{amount}}. Reason: {{reason}}. No money has been taken, but it can become a dispute.",
+      "body_by": "{{name}}'s bank is asking about a card payment of {{amount}}. Reason: {{reason}}. No money has been taken, but it can become a dispute. Answer in Stripe by {{date}}."
+    },
+    "payment_dispute_won": {
+      "title": "Dispute won: {{amount}}",
+      "body": "The school won the dispute about {{name}}'s payment of {{amount}}. The money is back on your books. If you suspended them because of it, lift the suspension in Accounting, under Disputes."
+    },
+    "payment_dispute_lost": {
+      "title": "Dispute lost: {{amount}}",
+      "body": "The bank decided the dispute about {{name}}'s payment of {{amount}} in favor of the cardholder. The money stays off your books. If it was tuition, the student owes it again."
+    },
+    "stripe_account_off": {
+      "title": "Card payments are off",
+      "body": "Stripe says your school's account can't take card payments right now (it needs attention in Stripe, or it was disconnected from this platform). Pay pages no longer offer the card option. Open Accounting, Settings to see what Stripe needs."
+    },
+    "help_requested": {
+      "title": "{{name}} asks for your help",
+      "body": "Open Help sessions to accept or decline."
+    },
+    "help_offered": {
+      "title": "{{name}} offers to help you",
+      "body": "Open Help sessions to accept or decline. Nothing is shared until you give them your code."
+    },
+    "help_accepted": {
+      "title": "{{name}} accepted",
+      "body": "Open Help sessions to continue with the code."
+    },
+    "help_declined": {
+      "title": "{{name}} can't help right now",
+      "body": "You can ask someone else in Help sessions."
+    },
+    "help_started": {
+      "title": "{{name}} is now helping you in your account",
+      "body": "Watch what they do, or stop it at any moment, in Help sessions."
+    },
+    "help_ended": {
+      "title": "Your help session is over",
+      "body": "{{name}} ended it."
+    },
+    "help_solved": {
+      "title": "Marked as solved",
+      "body": "{{name}} says the help solved it."
+    },
+    "help_still_open": {
+      "title": "Still to be sorted out",
+      "body": "{{name}} says this isn't solved yet."
+    }
+  },
+  "zelle": {
+    "admin_reported": {
+      "title": "Zelle payment to confirm: {{amount}}",
+      "body": "{{payer}} says they sent {{amount}} by Zelle for tuition, with memo code {{memo}}. Check your bank, then confirm it or mark it not received in Accounting.",
+      "body_parent": "{{payer}} says they sent {{amount}} by Zelle for {{student}}'s tuition, with memo code {{memo}}. Check your bank, then confirm it or mark it not received in Accounting.",
+      "body_fee": "{{payer}} says they sent the {{amount}} application fee by Zelle, with memo code {{memo}}. Check your bank, then confirm it or mark it not received in Accounting."
+    },
+    "payer_confirmed": {
+      "title": "Zelle payment confirmed: {{amount}}",
+      "body_child": "The school confirmed your Zelle payment of {{amount}} for {{student}} (memo {{memo}}). The receipt is ready.",
+      "body_fee": "The school confirmed your Zelle payment of {{amount}} for the application fee (memo {{memo}}). Your application can now be reviewed."
+    },
+    "payer_rejected": {
+      "title": "Zelle payment not received",
+      "body": "{{school}} could not find your Zelle payment of {{amount}} (memo {{memo}}). Reason: {{reason}} If you did send it, check your bank app and contact the school."
+    },
+    "payer_reopened": {
+      "title": "Zelle payment back under review: {{amount}}",
+      "body": "{{school}} moved your Zelle payment of {{amount}} (memo {{memo}}) back to \"waiting for the school to confirm\". Reason: {{reason}} You don't need to send it again."
+    },
+    "confirm_again": {
+      "title": "Confirm this Zelle payment again: {{amount}}",
+      "body": "A Zelle payment of {{amount}} (memo {{memo}}) was marked as received, but it was never written to the student's account (the server stopped at that moment). It is back under \"waiting\": please confirm it again."
+    }
+  },
+  "errors": {
+    "email_unverified": "Confirm your email first. Open the \"Confirm your email\" banner (or the Confirm your email page) and type the 6-digit code we send you. Payout details and school transfers wait for it."
+  },
+  "disputes": {
+    "someone": "A payer",
+    "reason": {
+      "bank_cannot_process": "The bank couldn't process the payment",
+      "check_returned": "The check was returned",
+      "credit_not_processed": "They say they were promised a refund they didn't get",
+      "customer_initiated": "The cardholder asked their bank for the money back",
+      "debit_not_authorized": "The cardholder says they didn't authorize the payment",
+      "duplicate": "They say they were charged twice",
+      "fraudulent": "The cardholder says the payment was fraud (they didn't make it)",
+      "general": "No specific reason was given",
+      "incorrect_account_details": "The account details were wrong",
+      "insufficient_funds": "There wasn't enough money in the account",
+      "noncompliant": "The bank says the payment broke the card network's rules",
+      "product_not_received": "They say they didn't receive what they paid for",
+      "product_unacceptable": "They say what they paid for wasn't as described",
+      "subscription_canceled": "They say they had already cancelled",
+      "unrecognized": "The cardholder doesn't recognize the payment"
+    }
+  }
+}

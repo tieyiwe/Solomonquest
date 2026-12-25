@@ -1,0 +1,32 @@
+import { Link } from "wouter";
+import { Ban } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { t } from "@/i18n";
+import { useAuth } from "@/contexts/AuthContext";
+import { useMyFeatures, type RoleFeature } from "@/lib/roleFeatures";
+import { SchoolTopBar } from "@/components/schools/SchoolTopBar";
+
+/** A page of a feature the school switched off for this role: says so instead of failing. */
+export function FeatureGate({ feature, children }: { feature: RoleFeature; children: React.ReactNode }) {
+  const features = useMyFeatures();
+  const { user } = useAuth();
+  if (features[feature]) return <>{children}</>;
+  const home = user?.role === "teacher" ? "/dashboard/teacher" : "/dashboard/student";
+  // The page still says which school it speaks for (someone in two schools may
+  // have it on in the other one), with the switcher and the account menu.
+  return (
+    <div className="flex min-h-screen flex-col bg-background" data-testid="feature-off">
+      <SchoolTopBar title={t("layout.featureOff.title")} />
+      <div className="flex flex-1 items-center justify-center px-4 py-8">
+        <div className="max-w-md w-full rounded-xl border bg-card p-6 text-center space-y-3">
+          <Ban className="h-8 w-8 mx-auto text-muted-foreground" aria-hidden />
+          <h1 className="text-lg font-semibold">{t("layout.featureOff.title")}</h1>
+          <p className="text-sm text-muted-foreground">{t("layout.featureOff.body")}</p>
+          <Button asChild>
+            <Link href={home}>{t("layout.featureOff.back")}</Link>
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
+}

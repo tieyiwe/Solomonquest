@@ -1,0 +1,1744 @@
+{
+  "version": 1,
+  "sops": [
+    {
+      "id": "admin-launch-checklist",
+      "category": "setup",
+      "audience": "admin",
+      "minutes": 30,
+      "updated": "2026-12-18",
+      "title": "Launch your school: first-time setup checklist",
+      "summary": "Take a new school from empty to ready for students, in an order that avoids rework.",
+      "before": [
+        "You are signed in as the school's admin.",
+        "Have your logo (PNG, JPG, WebP or GIF, up to 2 MB), your term dates and your list of programs and courses to hand."
+      ],
+      "steps": [
+        { "action": "Open your Overview. The card \"Finish setting up your school\" lists seven tasks and ticks each one as you finish it.", "where": "Overview", "link": "/dashboard/admin" },
+        { "action": "Upload your logo and pick your colours, then tap Save Branding.", "where": "Branding", "link": "/dashboard/admin/branding" },
+        { "action": "Choose the school's Default language under School language and save. New accounts and emails use it.", "where": "Settings > School Settings", "link": "/dashboard/admin/settings" },
+        { "action": "Create your first term (for example Fall 2026) with a start and end date.", "where": "Terms & Scheduling > New Term", "link": "/dashboard/admin/terms" },
+        { "action": "Create your programs, then your courses. Give each course a teacher, a program and its Scheduling Term.", "where": "Programs > Create Program", "link": "/dashboard/admin/programs", "tip": "Create programs first: a course can only be linked to a program that already exists and is Active." },
+        { "action": "Explain how families pay: write your payment instructions, and connect Stripe or turn on Zelle if you use them.", "where": "Accounting > Payment settings", "link": "/dashboard/admin/accounting?tab=settings" },
+        { "action": "Open admissions so families can apply from your school page.", "where": "Admissions > Publish Now", "link": "/dashboard/admin/admissions" },
+        { "action": "Invite your teachers and staff first, then students and parents, one by one or with a CSV file.", "where": "Users, or Bulk Import", "link": "/dashboard/admin/users", "warning": "Invite teachers before students, so every course already has its teacher when students arrive." }
+      ],
+      "done": [
+        "All seven tasks on \"Finish setting up your school\" are ticked.",
+        "Your public school page shows your logo and colours.",
+        "At least one teacher has accepted their invitation."
+      ],
+      "problems": [
+        { "q": "A task stays unticked after I finished it.", "a": "Reload the Overview. Branding is only ticked once a logo is uploaded, and admissions only once applications are open." },
+        { "q": "I can't pick a program when I create a course.", "a": "Only Active programs are offered. Open Programs and make sure the program is Active." },
+        { "q": "A banner asks me to confirm my email.", "a": "We emailed a 6-digit code to your sign-in email. Type it in the banner, or tap Resend code for a new one. Everything keeps working while you do; the banner goes once your email is confirmed." }
+      ],
+      "related": ["admin-branding", "admin-school-settings", "admin-courses-terms", "admin-programs-pricing", "admin-invite-users", "admin-admissions-setup"]
+    },
+    {
+      "id": "admin-branding",
+      "category": "setup",
+      "audience": "admin",
+      "minutes": 15,
+      "updated": "2026-12-23",
+      "title": "Brand your school and its public page",
+      "summary": "Add your logo, colours, banner and web address so the app and your public page look like your school.",
+      "before": [
+        "Your logo file: PNG, JPG, WebP or GIF, up to 2 MB."
+      ],
+      "steps": [
+        { "action": "Open Branding. It starts on the Identity tab.", "where": "Branding > Identity", "link": "/dashboard/admin/branding" },
+        { "action": "Upload your logo and add a short tagline, such as your motto. Then tap Choose a cover: pick a ready-made design or upload your own picture.", "tip": "The cover is at the top of your public page and on your school's slide on the SolomonQuest home page. Uploaded pictures are made smaller for you." },
+        { "action": "Set the URL Slug (lowercase letters, numbers and hyphens) and wait for \"Slug is available!\".", "tip": "Your public page lives at /your-slug on the platform. Changing the slug later breaks links you have already shared." },
+        { "action": "Choose your primary and accent colours, fonts and button style.", "where": "Branding > Colors & Fonts" },
+        { "action": "Optional: add slides on Hero Banner (for example with an Apply Now button) and fill in Sections, Announcement and Social & Links.", "where": "Branding > Hero Banner" },
+        { "action": "Tap Preview Live to check your public page, then tap Save Branding." },
+        { "action": "Your school also gets its own slide in the slideshow on the SolomonQuest home page. It shows your logo, the first image of your Hero Banner as its background, your school name, tagline and primary colour, with a New badge for its first 60 days, so fill these in.", "tip": "Only active schools are shown, newest first. Without a logo the slide shows your initials, and without a tagline a standard sentence. Until you choose a primary colour, the slide is dark purple." },
+        { "action": "To use your own domain (like school.edu), open Custom Domain, enter it and submit. Once it is approved, add the DNS records shown and wait for Connected.", "where": "Branding > Custom Domain", "warning": "Copy each DNS record exactly. DNS changes can take a few hours to work." }
+      ],
+      "done": [
+        "The sidebar and your public page show your logo and colours.",
+        "Your public page opens at your slug, and at your own domain if you connected one."
+      ],
+      "problems": [
+        { "q": "It says \"This slug is already taken.\"", "a": "Another school uses it. Add your city or a short word, for example westbrook-accra." },
+        { "q": "My custom domain shows Verification failed.", "a": "Compare each record (Type, Host / Name, Value) with your DNS provider character by character, save, and wait a few hours." },
+        { "q": "It says only the school owner, or an admin they allow, can change this.", "a": "The web address and the custom domain belong to the school's owner. You can see them but not change them until the owner allows it for you. Everything else on Branding still saves." }
+      ],
+      "related": ["admin-launch-checklist", "admin-school-settings"]
+    },
+    {
+      "id": "admin-school-settings",
+      "category": "setup",
+      "audience": "admin",
+      "minutes": 10,
+      "updated": "2026-12-18",
+      "title": "Set your school's name, language and submission copies",
+      "summary": "Keep the school's identity and default language up to date, and choose who gets a copy of each submission.",
+      "before": [
+        "Decide which language most of your families read. People can still choose their own."
+      ],
+      "steps": [
+        { "action": "Open Settings and choose the School Settings tab.", "where": "Settings > School Settings", "link": "/dashboard/admin/settings" },
+        { "action": "Check the School Name, description, logo, website and country under School Identity, then tap Save Changes." },
+        { "action": "Under School language, pick the Default language and save.", "tip": "People who haven't chosen a language see the school's language. Emails follow each person's own choice." },
+        { "action": "Under Copies of submissions, choose who is told about each hand-in: the course's teacher, the school's admins, and any staff you tick.", "warning": "Add staff under Users first if the list is empty." },
+        { "action": "Tap Save copy settings." },
+        { "action": "Optional: on the AI Assistant tab, give the assistant a name your staff will recognise.", "where": "Settings > AI Assistant" }
+      ],
+      "done": [
+        "New invitations and emails arrive in the school's default language.",
+        "The people you chose get an in-app notice and an e-mail, with the details, for each new submission."
+      ],
+      "problems": [
+        { "q": "A teacher still sees English after I changed the school language.", "a": "They chose English for themselves. Each person can change it from their account menu (My Profile > Language)." }
+      ],
+      "related": ["admin-launch-checklist", "all-change-language"]
+    },
+    {
+      "id": "admin-courses-terms",
+      "category": "academics",
+      "audience": "admin",
+      "minutes": 15,
+      "updated": "2026-12-19",
+      "title": "Create terms and courses and assign teachers",
+      "summary": "Set up the school year as terms, then create each course in the right term with its teacher.",
+      "before": [
+        "Teachers are invited (a course can be created without one and assigned later).",
+        "Programs exist if the course belongs to one."
+      ],
+      "steps": [
+        { "action": "Tap New Term. Enter a Name (for example Fall 2026), a Start Date and an End Date, choose the status and save.", "where": "Terms & Scheduling > New Term", "link": "/dashboard/admin/terms", "tip": "Usually only one term is Active at a time." },
+        { "action": "Open Courses and tap Create Course.", "where": "Courses > Create Course", "link": "/dashboard/admin/courses" },
+        { "action": "Enter the Course Title and an optional Course Code." },
+        { "action": "Choose Assign Teacher, the Program (or leave it standalone) and the Scheduling Term." },
+        { "action": "Optional: turn on Live Class to schedule live sessions, and set Attendance Weight in Final Grade (%).", "tip": "0 means attendance doesn't affect the grade." },
+        { "action": "Turn on Published when students should see the course, then tap Create Course.", "warning": "Students can't see unpublished courses, even if they are enrolled." },
+        { "action": "Check the term: tap View schedule on it to see every class it holds.", "where": "Terms & Scheduling > View schedule", "link": "/dashboard/admin/terms" }
+      ],
+      "done": [
+        "The course appears in Courses with its teacher.",
+        "The course is listed under its term's schedule.",
+        "The teacher sees the course under My Courses."
+      ],
+      "problems": [
+        { "q": "The teacher can't see the course.", "a": "Check Assign Teacher on the course. The teacher must have accepted their invitation first." },
+        { "q": "I deleted a term by mistake.", "a": "Its courses are not deleted, only unlinked. Create the term again and set Scheduling Term on each course." },
+        { "q": "I can't delete a course.", "a": "Deleting a course always asks for your password after you confirm, so a wrong click can't delete anything. If it still has students, assignments or attendance, you first see what is in it, and only a school admin can delete it; unpublish it instead to just hide it. There is no undo: its content, announcements and reminders are deleted with it. Students' final grades stay on their transcripts, and the deletion is recorded in the Audit Log." }
+      ],
+      "related": ["admin-programs-pricing", "teacher-course-setup", "staff-terms-scheduling"]
+    },
+    {
+      "id": "admin-programs-pricing",
+      "category": "academics",
+      "audience": "admin",
+      "minutes": 10,
+      "updated": "2026-12-20",
+      "title": "Create a program and set its price",
+      "summary": "Group courses into a program families apply for, and decide what it costs and how it can be paid.",
+      "before": [
+        "Know the price, the currency and whether you allow installments."
+      ],
+      "steps": [
+        { "action": "Tap Create Program. Enter the Program Name, its Start date and Finish date, a Program Code and a Level. Both dates are required; applicants see them on your school page.", "where": "Programs > Create Program", "link": "/dashboard/admin/programs" },
+        { "action": "Keep it Active so it can be chosen for courses and student invitations, then create it.", "tip": "A program-wide chat is created for you, covering all of the program's classes." },
+        { "action": "In the program's row, tap its price (Free by default)." },
+        { "action": "Choose Paid, type the amount and pick the currency. Add a short note if you like; applicants see it next to the price." },
+        { "action": "Allow full payment, installments or both. For installments, choose A fixed number of installments (and how many) or Flexible: as many as the family wants (any amount, any time, until the balance is paid, with an optional Whole balance due by date)." },
+        { "action": "Tap Save price.", "warning": "The price is billed when a student is approved into, or enrolled in, this program. Changing it later doesn't change what was already billed. You can also set prices for all programs and stand-alone courses on the Tuition page." }
+      ],
+      "done": [
+        "The program shows its price (or Free) in the Programs list.",
+        "Applicants see the price on your apply page."
+      ],
+      "problems": [
+        { "q": "How do I make a program free again?", "a": "Open its price and choose Free. Payments already recorded are kept." },
+        { "q": "A program's finish date has passed. Does it close by itself?", "a": "No: classes may have been postponed, so you decide. We remind the school's admins the day after, then after 1, 2 and 4 weeks, on Home, on Programs and by notification. Tap Close program to stop applications (students keep everything), or Change finish date if it runs longer. After you close it, we ask for the next season's or year's dates; choose Later and we remind you." },
+        { "q": "How do I delete a program?", "a": "Tap the bin icon in its row. Confirm, then enter your password: it is always asked, so a wrong click can't delete anything. If nobody is enrolled and it has no records, it is then deleted at once and its courses are kept as standalone courses. If it has students, teachers or records, you first see who will lose access, and it moves to Deleted programs for 10 days. Nothing is removed during those days. Five wrong passwords lock this for 15 minutes. If your account signs in without a password, type the program's name instead." },
+        { "q": "I deleted a program by mistake.", "a": "Open Programs > Deleted programs and tap Restore. Everyone who had access gets it back with their work, grades and chat. After the countdown ends, the program and its courses are deleted permanently; tuition charges, payments, receipts, applications and issued certificates are kept, and each student's final course grades stay on their transcript." }
+      ],
+      "related": ["admin-courses-terms", "admin-admissions-setup", "admin-record-payment"]
+    },
+    {
+      "id": "admin-invite-users",
+      "category": "people",
+      "audience": "admin",
+      "minutes": 5,
+      "updated": "2026-12-19",
+      "title": "Invite teachers, staff and students",
+      "summary": "Send each person an email invitation and track who has accepted.",
+      "before": [
+        "You have each person's email address.",
+        "For students: the program they join exists and is Active."
+      ],
+      "steps": [
+        { "action": "Open Users and pick the tab: Teachers, Students or Staff. The invite button matches the tab.", "where": "Users", "link": "/dashboard/admin/users" },
+        { "action": "Tap Invite Teacher, Invite Student or Invite Staff Member." },
+        { "action": "Type their email address. For a student, also choose the Program; they are enrolled in its courses." },
+        { "action": "Tap Send Invitation. They get an email with a link to create their account." },
+        { "action": "Track it on the Invitations tab: each one shows Pending, Accepted or Expired.", "where": "Users > Invitations", "tip": "New students apply through Admissions: they confirm their email with a code and get their account when you approve. Invite Student is for students who don't need to apply, such as transfers." }
+      ],
+      "done": [
+        "The invitation shows as Accepted on the Invitations tab.",
+        "The person appears on the right tab of Users."
+      ],
+      "problems": [
+        { "q": "They never got the email.", "a": "Ask them to check spam. If it shows Expired, delete the invitation and send a new one." },
+        { "q": "I invited someone with the wrong role.", "a": "Delete the pending invitation on the Invitations tab and invite them again. After they join, use Change Role instead." },
+        { "q": "Someone says Join your school didn't make them a member.", "a": "Joining is by application now: Join your school opens your application form, and the account is created when you approve it. If applications are closed, the page asks them to request an invitation: send one here." }
+      ],
+      "related": ["admin-bulk-import", "admin-parent-links", "admin-roles-and-removal"]
+    },
+    {
+      "id": "admin-bulk-import",
+      "category": "people",
+      "audience": "admin",
+      "minutes": 15,
+      "updated": "2026-12-18",
+      "title": "Import many students or courses from a CSV file",
+      "summary": "Upload a spreadsheet, check every row, then create everything in one go.",
+      "before": [
+        "A CSV file (save your spreadsheet as CSV) with up to 500 rows.",
+        "Programs named in the file already exist."
+      ],
+      "steps": [
+        { "action": "Open Bulk Import and choose Students or Courses.", "where": "Bulk Import", "link": "/dashboard/admin/bulk-import" },
+        { "action": "Make the first row of your file match the column names shown under CSV format." },
+        { "action": "Tap the upload box (or drag your file onto it)." },
+        { "action": "Read the check. Nothing is saved yet. Switch to Problems to see only rows with errors.", "tip": "Fix errors in your spreadsheet and tap Start over, or import the good rows now." },
+        { "action": "Tap Invite (students) or Create (courses). Valid rows go in; rows with errors are skipped." },
+        { "action": "Read the summary. Tap Download errors CSV to get the skipped rows, fix them and import that file." }
+      ],
+      "done": [
+        "The summary shows the number invited or created, with nothing left in Failed.",
+        "New students appear on Users > Invitations as Pending."
+      ],
+      "problems": [
+        { "q": "Every row says the program is unknown.", "a": "The program column must match a program's name exactly. Check spelling and spaces." },
+        { "q": "Can I invite parents in bulk?", "a": "Yes, from the bulk option in Users: add a role column (parent) and a student column with the student's ID or full name." }
+      ],
+      "related": ["admin-invite-users", "admin-parent-links"]
+    },
+    {
+      "id": "admin-onboard-existing-students",
+      "category": "people",
+      "audience": "admin",
+      "minutes": 30,
+      "updated": "2026-12-18",
+      "title": "Onboard existing students and their past grades",
+      "summary": "Move a school that already has students onto SolomonQuest: import the students, bring in their past grades, check the transcripts, then send the invitations.",
+      "before": [
+        "You are signed in as the school's admin and your programs and courses exist.",
+        "Export two spreadsheets from your old system as CSV: students (name, email, program, courses, parent emails) and past grades (student email, course, term, school year, percent or letter, credits)."
+      ],
+      "steps": [
+        { "action": "Open Bulk Import, stay on Students and download the students template. Fill it in, with parent emails separated by ;.", "where": "Bulk Import > Students", "link": "/dashboard/admin/bulk-import" },
+        { "action": "Choose your students file. Check the preview: New rows are invited, Update rows match a student or invitation you already have.", "where": "Bulk Import > Students", "link": "/dashboard/admin/bulk-import", "tip": "Importing the same file again never invites anyone twice: it only adds what changed." },
+        { "action": "Turn off \"Email the invitations now\" and import. The students are created as invitations that are not emailed yet.", "where": "Bulk Import > Students", "link": "/dashboard/admin/bulk-import", "warning": "Keep the invitations held until the past grades are in, so students see a complete transcript the first time they sign in." },
+        { "action": "Open the Past grades tab and download its template. One row per student, course and term; give a percent, a letter grade (A to F, + and - allowed) or both.", "where": "Bulk Import > Past grades", "link": "/dashboard/admin/bulk-import" },
+        { "action": "Choose your past grades file, fix the rows marked in red in your spreadsheet (or import the good rows now), then tap Import.", "where": "Bulk Import > Past grades", "link": "/dashboard/admin/bulk-import", "tip": "Up to 10,000 rows per file. A row for the same student, course and term updates the grade instead of adding a second one." },
+        { "action": "For a student who arrives mid-year, open their transcript and use Add past grade to type in the grades from their previous school.", "where": "Users > Students > the student > Transcript", "link": "/dashboard/admin/users?tab=students" },
+        { "action": "Check one or two transcripts: past grades are listed first as \"Prior record\" and count in the GPA.", "where": "Users > Students > the student > Transcript", "link": "/dashboard/admin/users?tab=students" },
+        { "action": "Send the invitations: tap \"Send held invitations\" (or select some and choose Send).", "where": "Users > Invitations", "link": "/dashboard/admin/users?tab=invitations" }
+      ],
+      "done": [
+        "Every student appears under Invitations (or Students once they join), none twice.",
+        "The past grades import finished with no failed rows you still need.",
+        "A sample transcript shows the past grades and the GPA you expect.",
+        "The held invitations have been sent."
+      ],
+      "problems": [
+        { "q": "A past grades row says there is no student with that email.", "a": "Import the student first (Students tab), or check the email matches the one on their account or invitation." },
+        { "q": "A student's past grades are not on their transcript yet.", "a": "Grades for an invited student are attached when they accept the invitation. Send the invitation if it is still held." },
+        { "q": "How does a letter-only grade count in the GPA?", "a": "By its letter on the 4-point scale: A 4, B 3, C 2, D 1, F 0. A + or - counts as the plain letter. Courses marked not completed don't count." }
+      ],
+      "related": ["admin-bulk-import", "admin-parent-links", "admin-certificates-transcripts"]
+    },
+    {
+      "id": "admin-parent-links",
+      "category": "people",
+      "audience": "admin",
+      "minutes": 5,
+      "updated": "2026-12-19",
+      "title": "Invite a parent and link them to their child",
+      "summary": "Parents only ever see children you link them to, so every parent invitation names a student.",
+      "before": [
+        "The student is already in your school.",
+        "You have the parent's email address."
+      ],
+      "steps": [
+        { "action": "Open Users and choose the Parents tab.", "where": "Users > Parents", "link": "/dashboard/admin/users" },
+        { "action": "Tap Invite Parent/Guardian." },
+        { "action": "Type the parent's email and choose the student. The student is required." },
+        { "action": "Tap Send Invitation.", "tip": "A parent with two children gets a second invitation for the other child. They accept each one with the same email." },
+        { "action": "When they accept, check the Parents tab: the parent is listed with their child.", "tip": "If the child also studies at another school, the parent's overview and progress report show only your school's courses, grades and tuition." }
+      ],
+      "done": [
+        "The parent appears on the Parents tab linked to the right student.",
+        "The parent sees that child on their dashboard."
+      ],
+      "problems": [
+        { "q": "The parent sees \"No linked students yet\".", "a": "They signed up without accepting your invitation. Send a parent invitation to the same email and ask them to open the link." }
+      ],
+      "related": ["admin-invite-users", "admin-notifications-digest", "all-student-privacy"]
+    },
+    {
+      "id": "admin-roles-and-removal",
+      "category": "people",
+      "audience": "admin",
+      "minutes": 10,
+      "updated": "2026-12-19",
+      "title": "Change roles, reset passwords and remove users",
+      "summary": "Keep each person's access right, help people who are locked out, and remove accounts safely.",
+      "before": [
+        "Export anything you need (grades, payments) before deleting an account."
+      ],
+      "steps": [
+        { "action": "Open Users and find the person with the search box.", "where": "Users", "link": "/dashboard/admin/users" },
+        { "action": "To change what someone can do, pick a new role under Change Role.", "warning": "Roles decide what people can see. Never give a student or parent a staff role.", "tip": "Nobody else can change the school owner's role: the owner hands over ownership first, in Danger Zone. Making someone an admin, or changing an admin, is done one person at a time." },
+        { "action": "Locked out? Open the row's actions menu and choose Reset Password, then Send Reset Email.", "tip": "They get an email link and choose a new password themselves. Nobody at the school types or sees it." },
+        { "action": "To check what a teacher, student or staff member sees, choose View As. Use Return to My Account in the banner to come back.", "tip": "View As isn't offered for admins, and it's refused for the school owner and for anyone who also belongs to another school: only a platform administrator can view as them." },
+        { "action": "To let a trusted tester switch between accounts on their own, turn on Test Mode in their row. Tick Admin access only if they must also see admin screens.", "warning": "Test Mode opens real accounts: what the tester does there really happens. It only works for an account that belongs to your school alone, never opens the owner's account, and should be turned off when testing is done." },
+        { "action": "To remove someone, open the row's actions menu, choose Delete user, type their name exactly as shown, then tap Delete permanently.", "warning": "This permanently removes their submissions, grades, messages and enrolments. It can't be undone.", "tip": "Someone who also belongs to another school is only removed from yours: their account and their other school stay." },
+        { "action": "If the student has payments recorded in Accounting, a red warning says how many. Deleting the student also deletes those payments from your books (revenue, receipts and exports). To keep them, remove the student from their courses instead; to go ahead, tap Delete student and payments." },
+        { "action": "To delete several people, tick them, tap Delete in the bar that appears and type the number of people to confirm.", "tip": "Admins, school owners and students with payments in Accounting are skipped, each with the reason in the summary. Delete such a student on their own to confirm the payments." },
+        { "action": "Decide what each role may use on Role Permissions: chat, messages, assignments, grades, live classes, notes, the assistant and more, grouped by area. A switched-off feature disappears from that role's menu and the server refuses it; admins are never affected. Changes apply at once.", "where": "Settings > Role Permissions", "link": "/dashboard/admin/settings" }
+      ],
+      "done": [
+        "The person's new role shows in Users.",
+        "A removed person no longer appears in Users."
+      ],
+      "problems": [
+        { "q": "How do I suspend someone instead of deleting them?", "a": "Suspending an account is done by the platform team. Contact them; meanwhile reset the password or change the role." },
+        { "q": "I can't change my own role.", "a": "That's on purpose. Another admin, or the platform team, can change it." },
+        { "q": "Delete user is missing, or it says Admins can't be deleted here.", "a": "Admins can't be deleted from Users: change their role first. The school owner can't be deleted until they transfer ownership in Danger Zone." },
+        { "q": "It says Deleting people isn't set up on this database yet.", "a": "Nothing was deleted. The platform owner must run purge-tools.sql in the Supabase SQL editor; then try again." },
+        { "q": "It says The database refused to delete this person.", "a": "Nothing was changed. Ask your platform administrator to look up the exact reason in the server logs." },
+        { "q": "View As says only a platform administrator can view as them.", "a": "They also belong to another school, or they own your school. Ask them to share their screen, or ask the platform team." }
+      ],
+      "related": ["admin-security-basics", "admin-invite-users", "admin-multi-school", "admin-school-deletion"]
+    },
+    {
+      "id": "admin-admissions-setup",
+      "category": "admissions",
+      "audience": "admin",
+      "minutes": 20,
+      "updated": "2026-12-19",
+      "title": "Set up admissions: form, fee and admission email",
+      "summary": "Decide what applicants answer and pay, what your congratulations email says, then open applications.",
+      "before": [
+        "Your programs exist and have their prices.",
+        "To charge an application fee: Stripe connected, or Zelle turned on."
+      ],
+      "steps": [
+        { "action": "Build the application form: tap Add Field, give it a Field Label and a Field Type, tick Required field where needed, order the fields, then tap Save Form.", "where": "Settings > Application Form", "link": "/dashboard/admin/settings", "tip": "Removing or renaming a question later never loses answers already sent: you still see them on each application." },
+        { "action": "Open Admission settings. It starts on Admission details.", "where": "Admissions > Admission settings", "link": "/dashboard/admin/admissions/settings" },
+        { "action": "Edit the headline and message (placeholders like {programName} are filled in), add the start date, next steps, required documents and a contact person. Tap Send test to me, then Save admission details." },
+        { "action": "To charge a fee, open Application fee, switch on Charge an application fee, enter the amount and tap Save fee.", "tip": "Without Stripe, applicants pay the fee by Zelle (US dollars only) and you confirm it in Accounting > Zelle." },
+        { "action": "On the Programs tab, give a program its own fee or message if it needs one, then Save program settings." },
+        { "action": "Go back to Admissions and tap Publish Now. The page shows Applications are LIVE.", "where": "Admissions > Publish Now", "link": "/dashboard/admin/admissions", "tip": "While applications are live, families can pick your school on Join your school. People without an account confirm their email with a 6-digit code and get an account only when you approve them." }
+      ],
+      "done": [
+        "Admissions shows Applications are LIVE.",
+        "Your test admission email arrived and reads correctly.",
+        "Your public page has an apply button that opens your form."
+      ],
+      "problems": [
+        { "q": "I can't switch on the application fee.", "a": "Stripe isn't connected or can't take card payments yet. Finish connecting Stripe, or turn on Zelle in Accounting > Payment settings." },
+        { "q": "How do I stop taking applications?", "a": "On Admissions, tap Close Applications. Existing applications stay, and the apply page tells new visitors to ask you for an invitation." }
+      ],
+      "related": ["admin-review-applications", "admin-programs-pricing", "admin-tuition-fees", "admin-zelle-setup"]
+    },
+    {
+      "id": "admin-review-applications",
+      "category": "admissions",
+      "audience": "admin",
+      "minutes": 10,
+      "updated": "2026-12-24",
+      "title": "Review and approve applications",
+      "summary": "Read each application, decide, and let approval send the congratulations email that doubles as the student's invitation.",
+      "before": [
+        "Admissions are set up and at least one application has arrived."
+      ],
+      "steps": [
+        { "action": "Open Admissions and use the status tabs (Received, Under Review…) to find what needs action.", "where": "Admissions", "link": "/dashboard/admin/admissions" },
+        { "action": "Tap View to read the Application answers and the Message from the applicant, then use Add Notes for your own comments. Notes are only visible to admins.", "tip": "Email verified means the applicant applied without an account and confirmed their email with a 6-digit code. Approving creates their account; rejecting creates none." },
+        { "action": "Check the Fee column. Awaiting payment means you can't approve yet, unless you waive it with a reason.", "tip": "Waiving is recorded with your name and the time. Paid by Zelle but no report (applicants without an account can't file one)? Tap Mark Zelle payment received." },
+        { "action": "Tap Approve Application (or Reject Application).", "tip": "Each status change emails the applicant. Someone who applied without an account gets the private link to their status page in every email, and a rejected applicant gets no account. A rejected application can't be approved directly: tap Reopen Application first, then approve it." },
+        { "action": "Read the admission summary: courses enrolled, tuition created and the congratulations email status.", "tip": "The congratulations email is the student's invitation: it has a one-time link to set a password, or a sign-in link if they already have an account." },
+        { "action": "If the email failed, tap Retry, or Copy sign-in link and send it by WhatsApp or SMS." }
+      ],
+      "done": [
+        "The application shows Approved.",
+        "The summary says the congratulations email was sent.",
+        "The student appears in Users > Students with their courses."
+      ],
+      "problems": [
+        { "q": "The student says the link expired.", "a": "Open the application and tap Resend congratulations email, or Copy sign-in link for a fresh one." },
+        { "q": "I approved the wrong person.", "a": "Contact the student, then remove the enrolment or account from Users. A tuition record created by mistake can be voided in Accounting." },
+        { "q": "Approving says the student's account couldn't be created.", "a": "Nothing was approved or sent. Wait a moment and approve again." },
+        { "q": "An answer is marked Question no longer on the form.", "a": "You removed or changed that question after they applied. Their answer is kept exactly as they gave it." },
+        { "q": "An applicant says they didn't get the 6-digit code.", "a": "Ask them to check spam. A code works for 15 minutes. They can ask for a new one after 60 seconds, up to 5 times an hour, and need a new one after 5 wrong tries." },
+        { "q": "An applicant without an account lost the link to their application.", "a": "It is in their \"application received\" email, and in every status email you send them. Changing the status (for example to Under Review) sends a new email with the link." },
+        { "q": "Someone needs a place but didn't apply online, or applications are closed.", "a": "Send them a student invitation instead: Admissions links to it under \"Admitting someone who didn't apply online?\"." },
+        { "q": "The application has a Sponsored badge.", "a": "Someone applied for this student and promised to pay a share of the tuition. Call that sponsor before you approve: see Welcome a sponsor and approve the student." },
+        { "q": "Approving says the payment hasn't been received, or asks for payment first.", "a": "Your school asks for a payment to complete an admission. See Ask for payment to complete an admission." }
+      ],
+      "related": ["admin-admissions-setup", "admin-record-payment", "admin-zelle-confirm", "admin-invite-users", "admin-sponsorships", "admin-admission-payments"]
+    },
+    {
+      "id": "admin-admission-payments",
+      "category": "admissions",
+      "audience": "admin",
+      "minutes": 10,
+      "updated": "2026-12-24",
+      "title": "Ask for payment to complete an admission",
+      "summary": "Decide whether applicants and sponsors pay with the application, after you approve, or later with the tuition, then follow each payment to enrollment or refund.",
+      "before": [
+        "You are the school's owner, or the owner allowed you Admission payments and sponsorship.",
+        "The registration fee is set, and people can pay you: Stripe, Zelle or payment instructions."
+      ],
+      "steps": [
+        { "action": "Open Tuition and go to Payments to complete an admission. Choose when an applicant pays the registration fee: later with the tuition, with the application, or after you approve.", "where": "Tuition > Payments to complete an admission", "link": "/dashboard/admin/tuition", "tip": "After you approve is recommended: nobody pays for a place they don't get, so there is nothing to refund." },
+        { "action": "Choose when a sponsor pays, and what: the registration fee, the smallest share of the tuition, or both. The smallest share is set in Giving > Settings." },
+        { "action": "If people pay with the application, decide whether the registration fee is refundable. If one program needs different rules, add it under Different for one program. Tap Save.", "warning": "If it is not refundable, the payment page says so clearly and people must tick a box to agree before they can pay. You keep the fee only from someone who agreed." },
+        { "action": "Open an application. The payment card shows what is due and whether it is paid. Card payments are marked by themselves. When Zelle or other money arrives, tap Mark as received.", "where": "Admissions", "link": "/dashboard/admin/admissions" },
+        { "action": "Approve. With After you approve, tap Approve and ask for payment: the applicant or sponsor is emailed, and the student is enrolled as soon as the money arrives. The sponsored student hears the good news only then.", "tip": "What was paid is taken off the student's tuition bill: nothing is charged twice." },
+        { "action": "If you decline someone who has paid, a card payment is refunded by itself. Other payments appear under Refunds to send at the top of Admissions: send the money back, then tap I sent it back.", "where": "Admissions", "link": "/dashboard/admin/admissions" }
+      ],
+      "done": [
+        "New applications show what is due and when.",
+        "Refunds to send is empty."
+      ],
+      "problems": [
+        { "q": "Can I admit someone who can't pay now?", "a": "Yes. On the payment card tap Go ahead without it and give a reason. It is recorded with your name. The fees stay on the student's tuition bill; to forgive them, use a waiver in Accounting." },
+        { "q": "A card refund didn't go through.", "a": "Your Stripe balance may be too low. Under Refunds to send, tap Try the card again later, or send the money another way and tap I sent it back." },
+        { "q": "I changed the fee. What happens to applications already made?", "a": "They keep the amount and the refund terms they were made with. Only new applications get the new ones." },
+        { "q": "Someone paid but isn't enrolled yet.", "a": "You get a notification with the reason. Fix it, then open the application and approve it again. The payment is safe and counts once." },
+        { "q": "The settings are greyed out.", "a": "They belong to the school's owner. The owner can allow you Admission payments and sponsorship in Users." }
+      ],
+      "related": ["admin-review-applications", "admin-tuition-fees", "admin-sponsorships", "admin-admissions-setup"]
+    },
+    {
+      "id": "admin-sponsorships",
+      "category": "admissions",
+      "audience": "admin",
+      "minutes": 15,
+      "updated": "2026-12-24",
+      "title": "Welcome a sponsor and approve the student",
+      "summary": "Let people apply for a student and pay part of the tuition, call them to confirm, then approve so both receive their letters.",
+      "before": [
+        "Applications are live and your programs have their prices."
+      ],
+      "steps": [
+        { "action": "Switch on Allow sponsorships and choose the smallest share of the tuition a sponsor must cover, for the whole school or by program. Tap Save.", "where": "Giving > Settings", "link": "/dashboard/admin/giving?tab=settings", "tip": "The share never includes the registration fee. Changing the smallest share later doesn't change promises already made. Only the owner, or an admin they allow, can change the sponsorship settings." },
+        { "action": "When a sponsored application arrives, open it. The Sponsored badge shows the share; the card shows the sponsor's phone, email and relationship.", "where": "Admissions", "link": "/dashboard/admin/admissions" },
+        { "action": "Call the sponsor. Thank them, confirm the share and that they know the student, then tap I spoke with the sponsor.", "warning": "Don't contact the student yet: the sponsorship may be a surprise, and you may still decline." },
+        { "action": "Read the answers and approve or reject as for any application.", "tip": "Approving sends the student a congratulations letter that names the sponsor, with their account link, and sends the sponsor a link to an account like a parent's. Rejecting writes to the sponsor only." },
+        { "action": "Check the Sponsorships tab: the sponsorship shows Active and says what the sponsor can see.", "where": "Giving > Sponsorships", "link": "/dashboard/admin/giving" }
+      ],
+      "done": [
+        "The sponsor has been called and thanked.",
+        "The application is approved and the sponsorship shows Active."
+      ],
+      "problems": [
+        { "q": "Can the sponsor pay before the student starts?", "a": "Yes. The owner can ask the sponsor for the registration fee, the smallest share, or both, with the application or after approval. See Ask for payment to complete an admission. After approval, the student's letter goes out once the sponsor has paid." },
+        { "q": "The student already has an account.", "a": "Check with the student that this person really sponsors them. You can approve without access, then tap Give parent access in Giving once the student agrees." },
+        { "q": "The sponsor can pay less, or more, than promised.", "a": "In Giving, tap Change share on that sponsorship. The sponsor gets an email with the new share." },
+        { "q": "The sponsor stops helping.", "a": "Tap End sponsorship. They lose the access it gave, payments already made stay, and nobody is emailed: tell the student yourself and agree how the rest is paid." }
+      ],
+      "related": ["admin-review-applications", "admin-tuition-fees", "admin-donations", "admin-admission-payments"]
+    },
+    {
+      "id": "admin-standalone-enrollment",
+      "category": "admissions",
+      "audience": "admin",
+      "minutes": 10,
+      "updated": "2026-12-20",
+      "title": "Let people enroll in a standalone course from your school page",
+      "summary": "Price a standalone course as Free, One price, or an enrollment fee plus the rest later. People enroll themselves; you confirm Zelle payments and handle declines in Admissions.",
+      "before": [
+        "You are signed in as the school's admin.",
+        "To take payments: Stripe connected, or Zelle turned on."
+      ],
+      "steps": [
+        { "action": "Tap Create Course, choose Standalone course and fill in the title, teacher and term.", "where": "Courses > Create Course", "link": "/dashboard/admin/courses" },
+        { "action": "Under How do people pay to enroll?, choose Free, One price (enter the price) or Enrollment fee + the rest later (enter the fee and the rest of the tuition, then a fixed number of installments or flexible).", "tip": "The enrollment fee is the course's registration fee: a student pays it once per school. The fee must be at least 0.50, the smallest card payment." },
+        { "action": "Switch on Published and tap Create Course. The course appears on your school page under Courses you can join, with its price and an Enroll button." },
+        { "action": "Each time someone enrolls or asks to, you and the school owner get an email and a notification. Open it to see the enrollment in Admissions, marked Course enrollment.", "where": "Admissions", "link": "/dashboard/admin/admissions" },
+        { "action": "For a Zelle payment: once it reaches your bank, open the enrollment, tap Mark Zelle payment received, check the reference and tap Payment received. The student is enrolled and emailed.", "warning": "Check your bank first: marking it received enrolls the student and records the payment." },
+        { "action": "To let someone in without paying, tap Enroll without payment. To turn a request down, tap Decline: they get an email.", "tip": "Declining doesn't refund money already paid: refund it from your Stripe dashboard or your bank." }
+      ],
+      "done": [
+        "Your school page lists the course under Courses you can join, with the right price.",
+        "A test enrollment shows in Admissions with a Course enrollment badge, and the student sees only that course."
+      ],
+      "problems": [
+        { "q": "The course doesn't show on my school page.", "a": "Only published standalone courses are listed. Courses in a program show under Apply instead." },
+        { "q": "Every course shows as Free.", "a": "Tuition isn't switched on for your school (ask your platform administrator), or the course has no price yet: set it in Tuition > Prices." },
+        { "q": "Someone paid twice.", "a": "The second payment is kept as credit on their Tuition page and you get a notification. Refund it from your Stripe dashboard if they want the money back." }
+      ],
+      "related": ["admin-tuition-fees", "admin-zelle-confirm", "admin-review-applications"]
+    },
+    {
+      "id": "admin-tuition-fees",
+      "category": "finance",
+      "audience": "admin",
+      "minutes": 10,
+      "updated": "2026-12-24",
+      "title": "Set tuition and the registration fee",
+      "summary": "Decide what each program and stand-alone course costs and whether new students pay a one-time registration fee. Charges are then created automatically.",
+      "before": [
+        "Your programs and stand-alone courses exist.",
+        "Know each price, the currency and whether you allow installments (a fixed number, or flexible: any amount, any time)."
+      ],
+      "steps": [
+        { "action": "Open Tuition. Under Prices you see the registration fee and one list of your programs and stand-alone courses.", "where": "Tuition > Prices", "link": "/dashboard/admin/tuition" },
+        { "action": "Under Registration fee (one-time), enter the amount and currency and tap Save. Leave it empty or 0 for none. Any other amount must be at least 0.50, the smallest card payment.", "tip": "This is not the application fee. Applicants pay the application fee to apply (Admissions > Admission settings); the registration fee is charged once, when a student is admitted or first enrolled." },
+        { "action": "On a program or course row, tap Set price (or Edit). Choose Paid, enter the amount and currency, and allow full payment, installments or both." },
+        { "action": "If you allow installments, choose how they work: A fixed number of installments (equal monthly payments) or Flexible: as many as the family wants. Flexible bills the whole amount once; the family pays any amount, any time (card, Zelle or money you record) until the balance is 0. You can set Whole balance due by.", "tip": "Leave that date empty for no deadline: a flexible balance with no date is never overdue. Families can always pay the whole balance at once." },
+        { "action": "If this program or course needs a different registration fee, choose A different amount (0 = none here). Tap Save." },
+        { "action": "Check the Student charges list below: new students get their charges as soon as they are admitted or enrolled.", "warning": "Students already enrolled are not billed when you set or change a price. Add or adjust their charges from Accounting if needed." }
+      ],
+      "done": [
+        "Each program and stand-alone course shows its tuition (or Free).",
+        "A newly enrolled student sees the charges on their Tuition page and in Accounting > Student Balances."
+      ],
+      "problems": [
+        { "q": "Can the registration fee be part of the tuition?", "a": "Yes. In a program's price (Programs, or Tuition > Prices), switch on Part of the tuition under its registration fee. With a price of 1,000 and a fee of 100, a new student is billed 100 registration + 900 tuition. Off, the 100 is added on top. A student who already paid registration at your school is billed the full price as tuition. Students already billed don't change." },
+        { "q": "Can the registration fee be paid before the student is enrolled?", "a": "Yes. Further down the Tuition page, the owner chooses whether it is paid with the application or after approval, and whether it is refundable. See Ask for payment to complete an admission." },
+        { "q": "A course inside a program has its own price.", "a": "Students in a program pay the program's tuition only, never its courses' prices. A course inside a program can't get a price of its own any more (its course page says so); an old one stays saved but is never charged, and the Tuition page lists it." },
+        { "q": "I switched a price between fixed and flexible. What happens to students already billed?", "a": "Nothing: they keep the charge and schedule they were billed with and are never billed twice. Only students admitted or enrolled afterwards get the new terms. Adjust an existing student's charge from Accounting if needed." },
+        { "q": "The registration fee section says it isn't switched on.", "a": "Ask your platform administrator to run fees-and-tuition.sql. Tuition prices already work." }
+      ],
+      "related": ["admin-programs-pricing", "admin-record-payment", "admin-admissions-setup", "admin-admission-payments"]
+    },
+    {
+      "id": "admin-record-payment",
+      "category": "finance",
+      "audience": "admin",
+      "minutes": 5,
+      "updated": "2026-12-20",
+      "title": "Record a payment and give a receipt",
+      "summary": "Record money received outside the app (cash, bank transfer, cheque, mobile money) so balances and receipts stay right.",
+      "before": [
+        "The student has tuition billed (a priced program or course).",
+        "You have the amount, the date and any reference number."
+      ],
+      "steps": [
+        { "action": "Open the Student Balances tab and find the student.", "where": "Accounting > Student Balances", "link": "/dashboard/admin/accounting?tab=students" },
+        { "action": "On their row, tap Payment." },
+        { "action": "Enter the amount and the date received. A partial payment is fine." },
+        { "action": "Choose the method and type the reference number (bank ref, cheque no., M-Pesa code…)." },
+        { "action": "Leave Apply to on Oldest due first (recommended), or pick a plan or installment.", "tip": "If it's more than is owed, lower it or choose Keep the extra as credit." },
+        { "action": "Tap Record payment. The balance updates and a receipt is created." },
+        { "action": "Tap View receipt to print it or save it as a PDF. The student already gets it by email; tap Email receipt to student to resend, and tick Also email parents/guardians to copy them." }
+      ],
+      "done": [
+        "The student's balance went down by the amount.",
+        "The payment shows in the student's ledger with a Receipt link."
+      ],
+      "problems": [
+        { "q": "I recorded the wrong amount.", "a": "Don't delete it: Void the entry with a reason and record it again." },
+        { "q": "The family paid online by card.", "a": "Card payments through Stripe are recorded automatically. Don't record them again." },
+        { "q": "The student is on a flexible plan (any amount, any time).", "a": "Record whatever arrived, as often as it arrives. Each payment lowers the remaining balance and gets a receipt; at 0 the plan shows Paid in full. More than what's left is refused unless you keep the extra as credit." }
+      ],
+      "related": ["admin-adjust-ledger", "admin-balance-reminders", "admin-payment-instructions"]
+    },
+    {
+      "id": "admin-adjust-ledger",
+      "category": "finance",
+      "audience": "admin",
+      "minutes": 5,
+      "updated": "2026-12-18",
+      "title": "Apply discounts, record refunds and void mistakes",
+      "summary": "Change what a student owes without losing the trail of what happened.",
+      "before": [
+        "Know the reason for the change; it stays on the record."
+      ],
+      "steps": [
+        { "action": "Open Student Balances and tap the student's name to open their ledger.", "where": "Accounting > Student Balances > student", "link": "/dashboard/admin/accounting?tab=students" },
+        { "action": "For a scholarship or sibling discount, tap Discount / waiver, choose Discount or scholarship, name it (for example \"Scholarship\") and enter the amount, then Apply." },
+        { "action": "To forgive part of a balance without calling it a discount, choose Waiver in the same dialog." },
+        { "action": "For money given back, tap Refund, enter amount, method and reference, then Record refund.", "warning": "Application fees paid by card are refunded from your Stripe dashboard, not here." },
+        { "action": "To fix a wrong entry, tap Void on it, give a short reason and confirm. It stays visible, marked void, and the balance is recalculated.", "warning": "Voiding can't be undone. Record the entry again if you voided the wrong one." }
+      ],
+      "done": [
+        "The ledger shows the new entry (or the void) with your reason.",
+        "The balance on Student Balances matches what the family owes."
+      ],
+      "problems": [
+        { "q": "Do discounts count as revenue?", "a": "No. Discounts and waivers lower what's owed and are shown separately on the P&L." }
+      ],
+      "related": ["admin-record-payment", "admin-accounting-reports"]
+    },
+    {
+      "id": "admin-balance-reminders",
+      "category": "finance",
+      "audience": "admin",
+      "minutes": 5,
+      "updated": "2026-12-20",
+      "title": "Send balance reminders",
+      "summary": "Remind students (and their parents) exactly what they owe, item by item, by email and in the app.",
+      "before": [
+        "Payment instructions are set, so reminders say how to pay."
+      ],
+      "steps": [
+        { "action": "Open Student Balances and filter by status (Overdue, Owing…), program, course or amount.", "where": "Accounting > Student Balances", "link": "/dashboard/admin/accounting?tab=students" },
+        { "action": "Tick students and tap Remind selected, or use Remind all owing / Remind all overdue for everyone in the list." },
+        { "action": "Check how many will be reminded and read the sample message." },
+        { "action": "Optional: add a note (up to 500 characters) and tick Also notify parents/guardians." },
+        { "action": "Tap Send and read the summary of what was sent, emailed and failed.", "tip": "Anyone reminded in the last 24 hours is skipped unless you tick the option to include them." }
+      ],
+      "done": [
+        "The summary shows reminders sent.",
+        "Each reminded student shows \"Reminded\" with the time on their row."
+      ],
+      "problems": [
+        { "q": "Reminders went in-app only.", "a": "Email isn't set up on the platform yet. Ask the platform team; in-app reminders still reach everyone." },
+        { "q": "What does a reminder say for a flexible plan?", "a": "The remaining balance, that the family can pay any amount, any time, and the date the whole balance is due by if the price has one. It never lists installment numbers. Without a date, a flexible balance is never overdue." }
+      ],
+      "related": ["admin-payment-instructions", "admin-record-payment"]
+    },
+    {
+      "id": "admin-payment-instructions",
+      "category": "finance",
+      "audience": "admin",
+      "minutes": 10,
+      "updated": "2026-12-23",
+      "title": "Tell families how to pay: instructions, Zelle and card",
+      "summary": "Write clear payment instructions and, if you want card payments, connect your school's own Stripe account.",
+      "before": [
+        "Your bank details, mobile money numbers and where cash is accepted.",
+        "For Stripe: your school's bank and business details."
+      ],
+      "steps": [
+        { "action": "Open the Payment settings tab.", "where": "Accounting > Payment settings", "link": "/dashboard/admin/accounting?tab=settings" },
+        { "action": "Under Payment instructions, write how to pay, and ask families to use the student's name as the reference. Save.", "tip": "Students see this on their Tuition page and every balance reminder includes it." },
+        { "action": "For card payments (optional), find Card payments (Stripe) on the same tab and tap Connect Stripe. If it says Coming soon, card payments aren't available on the platform yet: families pay by Zelle or your instructions.", "where": "Accounting > Payment settings > Card payments", "link": "/dashboard/admin/accounting?tab=settings" },
+        { "action": "Complete Stripe's form. If you stop halfway, the button becomes Finish Connecting Stripe." },
+        { "action": "When it says Connected, families can pay by card. Open Stripe Dashboard shows your payouts.", "tip": "Money goes straight to your school's Stripe account; the platform never holds it." }
+      ],
+      "done": [
+        "A student's Tuition page shows your instructions.",
+        "Payment settings shows Card payments as Connected (if you use them)."
+      ],
+      "problems": [
+        { "q": "Families outside the US ask about Zelle.", "a": "Zelle only works between US bank accounts. Payers elsewhere follow your payment instructions." },
+        { "q": "It says only the school owner, or an admin they allow, can change this.", "a": "Payment instructions, Zelle and Stripe decide where the school's money goes, so they belong to the school's owner. Ask the owner to allow payment details for you." }
+      ],
+      "related": ["admin-zelle-setup", "admin-balance-reminders"]
+    },
+    {
+      "id": "admin-zelle-setup",
+      "category": "finance",
+      "audience": "admin",
+      "minutes": 10,
+      "updated": "2026-12-23",
+      "title": "Turn on Zelle payments",
+      "summary": "Let US families pay tuition and application fees from their bank app with Zelle, then confirm each payment yourself.",
+      "before": [
+        "Your school has a US bank account with Zelle.",
+        "The exact recipient name and the Zelle email or US mobile number registered at your bank."
+      ],
+      "steps": [
+        { "action": "Open Payment settings and find the Zelle card.", "where": "Accounting > Payment settings > Zelle", "link": "/dashboard/admin/accounting?tab=settings" },
+        { "action": "Switch Zelle On." },
+        { "action": "Enter the Recipient name exactly as it appears in Zelle, and the Zelle email or US mobile number." },
+        { "action": "Optional: add a Note for payers (for example \"include the student's full name\") and upload your Zelle QR code." },
+        { "action": "Check What payers see, then tap Save Zelle settings.", "warning": "If payments are still waiting for you to confirm, check your bank for them before you change the recipient or turn Zelle off." }
+      ],
+      "done": [
+        "The Zelle card says On and the preview shows your details.",
+        "Students and parents see Pay with Zelle on their Tuition page."
+      ],
+      "problems": [
+        { "q": "It says Zelle isn't set up on this platform yet.", "a": "The platform owner must finish the Zelle setup first. Ask the platform team." },
+        { "q": "It says only the school owner, or an admin they allow, can change this.", "a": "The Zelle recipient decides where the school's money goes, so it belongs to the school's owner. Ask the owner to allow payment details for you." }
+      ],
+      "related": ["admin-zelle-confirm", "admin-payment-instructions"]
+    },
+    {
+      "id": "admin-zelle-confirm",
+      "category": "finance",
+      "audience": "admin",
+      "minutes": 5,
+      "updated": "2026-12-19",
+      "title": "Confirm Zelle payments (and undo a mistake)",
+      "summary": "Match each reported Zelle payment against your bank, then confirm it or mark it not received.",
+      "before": [
+        "Your bank app or statement is open, so you can see incoming Zelle payments and their memos."
+      ],
+      "steps": [
+        { "action": "Open the Zelle tab. Show: To confirm lists what people say they sent.", "where": "Accounting > Zelle", "link": "/dashboard/admin/accounting?tab=zelle" },
+        { "action": "Find the payment in your bank by its memo code and amount." },
+        { "action": "If it arrived, tap Confirm received, correct the amount if your bank shows a different one, set the Date received and confirm.", "tip": "For tuition this records the payment and emails a receipt; for an application fee it marks the fee paid." },
+        { "action": "If it didn't arrive, tap Not received, write a factual reason (it's sent to the payer) and tap Mark not received." },
+        { "action": "Made a mistake? Switch Show to Confirmed or Not received, tap Undo confirmation (or Undo \"not received\"), give a reason and tap Move back to waiting.", "warning": "Undoing a confirmation voids the recorded payment and its receipt. An application fee can't be undone once the application is approved or declined." }
+      ],
+      "done": [
+        "To confirm is empty, or only holds payments not yet in your bank.",
+        "Confirmed payments appear in the student's ledger with a receipt."
+      ],
+      "problems": [
+        { "q": "The amount in my bank is different from what was reported.", "a": "Enter the amount that actually arrived when you confirm. That amount is recorded." },
+        { "q": "I need the list for my accountant.", "a": "Tap Export CSV on the Zelle tab." },
+        { "q": "An applicant paid the application fee by Zelle, but nothing is waiting under To confirm.", "a": "Applicants without an account can't report a Zelle payment. Open their application in Admissions, look for the reference it shows in your bank's memo, then tap Mark Zelle payment received and Payment received." }
+      ],
+      "related": ["admin-zelle-setup", "admin-record-payment"]
+    },
+    {
+      "id": "admin-payment-disputes",
+      "category": "finance",
+      "audience": "admin",
+      "minutes": 5,
+      "updated": "2026-12-24",
+      "title": "Handle a disputed card payment",
+      "summary": "See why a payer's bank took a card payment back, answer it in Stripe, and suspend the student if you need to.",
+      "before": [
+        "You can sign in to your school's Stripe dashboard.",
+        "You have proof ready: the application, attendance, messages or receipts."
+      ],
+      "steps": [
+        { "action": "Open the Disputes tab. Each dispute shows who paid, the amount, the reason and the date to answer by.", "where": "Accounting > Disputes", "link": "/dashboard/admin/accounting?tab=disputes" },
+        { "action": "Check that the payment is off the student's balance. The money comes off your books by itself, and tuition is owed again." },
+        { "action": "Talk to the person. Many disputes are a card holder who doesn't recognize the name on their statement." },
+        { "action": "In your Stripe dashboard, find the dispute by its reference and send your proof, or accept it.", "warning": "If you don't answer by the date shown, the school loses the dispute." },
+        { "action": "If you need to, tap Suspend the student, add a note and confirm. Tap Lift the suspension when it's settled.", "tip": "Only your school is closed to them. Their work, their records and their other schools aren't touched." }
+      ],
+      "done": [
+        "The dispute shows Won or Lost.",
+        "Nobody is still suspended for a dispute that is settled."
+      ],
+      "problems": [
+        { "q": "We won. Do I have to record the payment again?", "a": "No. The money goes back on your books by itself. Lift the suspension if you made one." },
+        { "q": "The bank only has a question.", "a": "No money was taken. Answer in Stripe so it doesn't become a dispute." },
+        { "q": "Disputes don't show here, but Stripe has one.", "a": "Contact SolomonQuest support: the dispute events may not be switched on for payments yet." }
+      ],
+      "related": ["admin-record-payment", "admin-accounting-reports"]
+    },
+    {
+      "id": "admin-donations",
+      "category": "finance",
+      "audience": "admin",
+      "minutes": 10,
+      "updated": "2026-12-24",
+      "title": "Take donations and thank donors",
+      "summary": "Show a donation form on your school page, confirm the gifts that arrive and let the thank-you emails go out.",
+      "before": [
+        "Donors have a way to give: card or Zelle turned on in Accounting, or another way you can describe.", "To describe another way to give, confirm your email first (the Confirm your email banner)."
+      ],
+      "steps": [
+        { "action": "Switch on Allow donations. Add another way to give if you need it, suggested amounts and a short message, then tap Save.", "where": "Giving > Settings", "link": "/dashboard/admin/giving?tab=settings", "warning": "Anyone who fills in the donation form sees these instructions. Never write a password, a PIN or an online banking login there." },
+        { "action": "Tap Copy link and share your donation page with your community." },
+        { "action": "When a gift shows Waiting for the money, find it in your bank by its reference and amount, then tap Mark as received. Correct the amount if it differs.", "where": "Giving > Donations", "link": "/dashboard/admin/giving?tab=donations", "tip": "The donor is thanked by email only now, once the money is there. Card gifts are confirmed automatically." },
+        { "action": "If it never arrives, tap It didn't arrive. Nobody is emailed." }
+      ],
+      "done": [
+        "No donation is left waiting that your bank already shows.",
+        "Accounting shows the total under Donations."
+      ],
+      "problems": [
+        { "q": "It says only the school owner, or an admin they allow, can change this.", "a": "The other way to give decides where the school's money goes, so it belongs to the school's owner. Ask the owner to allow payment details for you. You can still change the rest of the donation settings." },
+        { "q": "I marked the wrong gift as received.", "a": "Tap Undo on it. It leaves your income and waits again. The donor was already thanked, so write to them if needed." },
+        { "q": "A donor who paid by card wants the money back.", "a": "Refund the payment in Stripe. The donation then shows as refunded and leaves your income." }
+      ],
+      "related": ["admin-zelle-setup", "admin-accounting-reports", "admin-sponsorships"]
+    },
+    {
+      "id": "admin-accounting-reports",
+      "category": "finance",
+      "audience": "admin",
+      "minutes": 10,
+      "updated": "2026-12-18",
+      "title": "Read the P&L, record expenses and export for your accountant",
+      "summary": "See revenue against costs for any date range and hand clean CSV files to your accountant.",
+      "before": [
+        "Receipts or invoices for the expenses you want to record."
+      ],
+      "steps": [
+        { "action": "Open Overview (P&L) and set the From and To dates.", "where": "Accounting > Overview (P&L)", "link": "/dashboard/admin/accounting" },
+        { "action": "Read revenue, expenses and net, the monthly trend and expenses by category." },
+        { "action": "On Expenses, tap Add expense. Pick the date and category, describe it, enter the amount and save.", "where": "Accounting > Expenses" },
+        { "action": "Tap Export payments (ledger) and Export expenses to download CSV files for the dates you picked." },
+        { "action": "For balances, open Student Balances and tap Export balances.", "where": "Accounting > Student Balances" }
+      ],
+      "done": [
+        "Every expense for the period is listed under Expenses.",
+        "You have the payments, expenses and balances CSV files."
+      ],
+      "problems": [
+        { "q": "Net looks too low.", "a": "Check the date range and that refunds are recorded as refunds, not as expenses." }
+      ],
+      "related": ["admin-adjust-ledger", "admin-zelle-confirm"]
+    },
+    {
+      "id": "admin-insights",
+      "category": "insights",
+      "audience": "admin",
+      "minutes": 10,
+      "updated": "2026-12-19",
+      "title": "Watch analytics, activity and at-risk students",
+      "summary": "Know who is using the platform, how enrollment is going and which students need help.",
+      "before": [
+        "Some students and teachers are active (empty schools show empty charts)."
+      ],
+      "steps": [
+        { "action": "Open Analytics for enrollment trends, the applications funnel, top courses and teacher activity.", "where": "Analytics", "link": "/dashboard/admin/analytics" },
+        { "action": "Open Activity to see who is online now and how many people used the app per Day, Week or Month.", "where": "Activity", "link": "/dashboard/admin/activity", "tip": "Only admins of your school can see this page. Days are counted in UTC." },
+        { "action": "Search Who was active by name or filter by role to check a specific person." },
+        { "action": "Open At-risk students to see who is flagged and why.", "where": "At-risk students", "link": "/dashboard/admin/at-risk" },
+        { "action": "Tap Thresholds to set the grade, attendance, missing-work and no-login rules, then save. They apply school-wide, for teachers too." },
+        { "action": "Check the Audit Log when you need to know who changed what and when.", "where": "Audit Log", "link": "/dashboard/admin/audit-log", "tip": "It also records deletions of people, programs, courses, assignments and quizzes, with what went with them. Actions are named in your language. When SolomonQuest support helps your school from a distance, it records when they came and left, and your dashboard then says \"Assistance completed\". While helping, they can see which of your admins and staff are online, on which page, and the changes made in the last 90 days, never what was typed." }
+      ],
+      "done": [
+        "Thresholds match your school's expectations.",
+        "Each at-risk student has someone following up."
+      ],
+      "problems": [
+        { "q": "Activity says history isn't switched on.", "a": "The platform team must finish setting it up. Online now already works." }
+      ],
+      "related": ["teacher-at-risk-reports", "admin-security-basics"]
+    },
+    {
+      "id": "admin-notifications-digest",
+      "category": "communication",
+      "audience": "admin",
+      "minutes": 15,
+      "updated": "2026-12-18",
+      "title": "Announcements, teacher reminders and the parent digest",
+      "summary": "Reach everyone at the right time: school announcements, reminders to teachers and a regular progress email to parents.",
+      "before": [
+        "Parents are linked to their children (for the digest)."
+      ],
+      "steps": [
+        { "action": "Post a school-wide announcement from School announcements on your Overview.", "where": "Overview > School announcements", "link": "/dashboard/admin" },
+        { "action": "To remind teachers, open Reminders, choose All Teachers or a specific teacher, write the message, pick the time and schedule it.", "where": "Settings > Reminders", "link": "/dashboard/admin/reminders" },
+        { "action": "Open Parent digest and pick a schedule (Weekly, Every two weeks, Monthly or Manual only), the day, time and time zone.", "where": "Parent digest", "link": "/dashboard/admin/parent-digest" },
+        { "action": "Choose the sections (grades, attendance, missing work, due next week, announcements), add a short message and choose which parents get it." },
+        { "action": "Preview it for a student, tap Send test to me, then switch the digest on and tap Save settings." },
+        { "action": "Optional: Send now sends it immediately after you confirm. Check History for every send.", "tip": "Send now works once every 10 minutes, so a double tap can't send twice." }
+      ],
+      "done": [
+        "Your test digest arrived and looks right.",
+        "The next send time shows under the schedule."
+      ],
+      "problems": [
+        { "q": "A parent says they don't get the digest.", "a": "Check they are linked to a student and haven't switched off Progress digest in their Notification Settings." }
+      ],
+      "related": ["admin-parent-links", "admin-chat-settings"]
+    },
+    {
+      "id": "admin-chat-settings",
+      "category": "communication",
+      "audience": "admin",
+      "minutes": 5,
+      "updated": "2026-12-21",
+      "title": "Control chat, the forum and message translation",
+      "summary": "Decide who can use chat and the forum, and how people read messages written in other languages.",
+      "before": [
+        "Know your school's policy for younger learners and for contact between students and staff."
+      ],
+      "steps": [
+        { "action": "Open Role Permissions and choose a role: Teacher, Student or Staff.", "where": "Settings > Role Permissions", "link": "/dashboard/admin/settings" },
+        { "action": "Switch Chat, Forum or Messages off for a role if they shouldn't use it (for example students in younger classes). It disappears from their menu at once, and the app tells them it is turned off by the school if they open an old link." },
+        { "action": "Know the channels: every course has its own channel and each program gets a program-wide chat. Direct messages are between two people.", "where": "Chat", "link": "/chat" },
+        { "action": "To write to one person, tap Message on their row in Users (or in the row's ⋯ menu), or on their student or teacher card. It opens your one-to-one conversation with them, the same one every time, or starts it.", "where": "Users", "link": "/dashboard/admin/users", "tip": "Message is only for members of your school. It isn't shown for yourself, for a suspended account, or while you view a school read-only." },
+        { "action": "Tell staff about translation: in a conversation, the translate button (\"Translate messages into my language\") shows messages in their own language. Each person turns it on for themselves.", "tip": "Translated messages say \"Translated from…\" and can be switched back with See original." }
+      ],
+      "done": [
+        "Each role has the chat and forum access you intend.",
+        "Staff know how to turn translation on."
+      ],
+      "problems": [
+        { "q": "Can I turn translation on for everyone?", "a": "No. It's a personal choice in each person's chat, so nobody is surprised by machine-translated text." }
+      ],
+      "related": ["teacher-chat-messaging", "all-student-privacy"]
+    },
+    {
+      "id": "admin-certificates-transcripts",
+      "category": "academics",
+      "audience": "admin",
+      "minutes": 15,
+      "updated": "2026-12-19",
+      "title": "Certificates, transcripts and share codes",
+      "summary": "Issue course certificates, release transcripts and give trusted outsiders a code to check a transcript.",
+      "before": [
+        "Courses have graded work, so completion and grades can be worked out."
+      ],
+      "steps": [
+        { "action": "Open Certificates. On Design & settings, switch on Issue certificates and set the title, wording and up to two signatories.", "where": "Certificates > Design & settings", "link": "/dashboard/admin/certificates" },
+        { "action": "Choose An admin approves each certificate (recommended) or Issue automatically on completion, set the Pass mark (%) and tap Save certificate settings." },
+        { "action": "Check Pending approval regularly and tap Approve & issue. Use Issue certificate on Issued for work done outside the platform, and Revoke only if one was issued in error.", "where": "Certificates > Pending approval" },
+        { "action": "When grades are final, tap Release Transcripts on your Overview to tell students their transcripts are ready.", "where": "Overview > Release Transcripts", "link": "/dashboard/admin" },
+        { "action": "To share one student's transcript with a university or employer, open Users, use the student's actions menu, choose Open transcript, and create a share code.", "where": "Users > Students > Open transcript", "link": "/dashboard/admin/users", "tip": "The receiver enters the code at /transcript and sees courses and final grades, never teachers' comments. A code you create shows only your school's records, even for a student who also studies elsewhere." }
+      ],
+      "done": [
+        "Certificate settings are saved and Pending approval is handled.",
+        "Students were notified that transcripts are available."
+      ],
+      "problems": [
+        { "q": "A student isn't in Pending approval.", "a": "Every published assignment must be submitted and graded, and the course grade must reach the pass mark." },
+        { "q": "A share code was sent to the wrong person.", "a": "Revoke it on the transcript page and create a new one." },
+        { "q": "Grades the student earned at another school aren't on the transcript.", "a": "Your transcripts and share codes show only your school's courses. To include grades from a previous school, open the student's transcript and use Add past grade." }
+      ],
+      "related": ["teacher-grading", "all-student-privacy", "admin-onboard-existing-students"]
+    },
+    {
+      "id": "admin-multi-school",
+      "category": "setup",
+      "audience": "admin",
+      "minutes": 5,
+      "updated": "2026-12-21",
+      "title": "Run several schools from one account",
+      "summary": "Switch between your schools, see them side by side and add another one.",
+      "before": [
+        "You are an admin of two or more schools (or want to add one)."
+      ],
+      "steps": [
+        { "action": "Use the school switcher at the top of the page to move between your schools. Everything you see then belongs to that school.", "tip": "On a phone, the switcher replaces the school name in the top bar." },
+        { "action": "Open All my schools in the sidebar (under Your schools) for key figures from every school side by side.", "where": "Your schools > All my schools", "link": "/dashboard/admin/schools" },
+        { "action": "Tap Go to dashboard on a school to work in it." },
+        { "action": "To start a new school, choose Add another school in the switcher and follow the setup.", "tip": "You confirm your sign-in email with a 6-digit code before the request is sent. A platform administrator then reviews it.", "warning": "Each school's Analytics, Activity and Accounting stay separate. Amounts in different currencies are never added together." },
+        { "action": "Users also lists members of this school who are working in another of their schools right now. You can change their role here or remove them from this school; their other school isn't affected.", "where": "Users", "link": "/dashboard/admin/users" }
+      ],
+      "done": [
+        "The switcher shows every school you run.",
+        "You can open each school's dashboard."
+      ],
+      "problems": [
+        { "q": "I don't see All my schools.", "a": "It appears once you are an admin of two or more schools." },
+        { "q": "A student studies at two schools. Which grades do I see?", "a": "Only those of the school you're working in: its transcripts, share codes, progress reports and parent overview show that school's courses and grades. The student still sees all of theirs." },
+        { "q": "I can't use View As or Test Mode with someone who is in two schools.", "a": "That's on purpose: a session as them could be used in their other school. Only a platform administrator can view as them." },
+        { "q": "A person's ID here is different from the one they have at their other school.", "a": "That's on purpose: each school gives its members their own number, made of the school's first two letters and eight digits (T- in front for a teacher, S- for staff, e.g. T-AL-12345678). It never changes when they switch school; only the T-/S- part follows their role here. Your school never sees their other school's number. Use your school's number in imports." }
+      ],
+      "related": ["admin-launch-checklist", "admin-school-deletion", "admin-roles-and-removal"]
+    },
+    {
+      "id": "admin-school-deletion",
+      "category": "security",
+      "audience": "admin",
+      "minutes": 10,
+      "updated": "2026-12-23",
+      "title": "Transfer ownership or request school deletion",
+      "summary": "Hand the school to someone else, or close it for good, without surprises.",
+      "before": [
+        "Export everything you need first: grades, transcripts and payment CSVs.",
+        "For deletion: no active students, teachers or courses remain."
+      ],
+      "steps": [
+        { "action": "Open Danger Zone.", "where": "Settings > Danger Zone", "link": "/dashboard/admin/danger-zone" },
+        { "action": "To hand over the school, go to Transfer school ownership: choose the new owner and confirm with your password. They accept with their own password and your school's transfer code (see Transfer school ownership safely).", "warning": "Only the school's owner can do this, and both of you must have confirmed your email. You keep admin access." },
+        { "action": "To close the school, resolve every item listed under School Deletion (active students, teachers, courses)." },
+        { "action": "Tap Request Deletion, add a reason and Submit Request.", "warning": "If the platform team approves, the school is archived and nobody can use it. It can be restored for 30 days; after that the school and all its data are deleted permanently and automatically." },
+        { "action": "Wait for the platform team. They contact you within 1–2 business days to confirm." }
+      ],
+      "done": [
+        "The new owner is shown, or the page says Deletion Request Submitted."
+      ],
+      "problems": [
+        { "q": "I changed my mind after requesting deletion.", "a": "Contact the platform team at once, using the email on the Danger Zone page. An archived school can only be restored within its 30 days; after that it is gone for good." },
+        { "q": "It says only the school owner, or an admin they allow, can change this.", "a": "Only the school's owner, or an admin the owner allows, can ask for the school to be deleted. Only the owner can transfer ownership." }
+      ],
+      "related": ["admin-multi-school", "admin-security-basics"]
+    },
+    {
+      "id": "owner-allow-admins",
+      "category": "security",
+      "audience": "owner",
+      "minutes": 5,
+      "updated": "2026-12-24",
+      "title": "Allow another admin one of the owner's powers",
+      "summary": "Four things are yours alone as the school's owner. Let a trusted admin do one of them, and take it back when you want.",
+      "before": [
+        "You are the school's owner (the account that created the school, or that ownership was transferred to).",
+        "The person is already an admin of this school."
+      ],
+      "steps": [
+        { "action": "Open Users. The card What other admins are allowed is at the top; only you see it.", "where": "Users", "link": "/dashboard/admin/users" },
+        { "action": "Find the admin. Each one has four switches: Payment details, Web address, School deletion, and Admission payments and sponsorship.", "tip": "Payment details covers the Zelle recipient, the Stripe account, the payment instructions and how donors are told to give. Web address covers the school's web address and its own domain. Admission payments and sponsorship covers what applicants and sponsors pay to complete an admission, when, whether it is refundable, and the sponsorship settings." },
+        { "action": "Switch on only what this person needs. It works at once, and they get a notification.", "warning": "Payment details lets them change where the school's money goes. Allow it only to someone you would trust with the school's bank account." },
+        { "action": "To take it back, switch it off. It stops at once, and they are told." },
+        { "action": "Watch your notifications: you are told every time an allowed admin changes the payment details, the web address or the domain, the admission payments or sponsorship settings, or asks for the school to be deleted." }
+      ],
+      "done": [
+        "The switch stays on for that admin, and they can now change that setting.",
+        "Every admin you did not allow sees those settings greyed out."
+      ],
+      "problems": [
+        { "q": "A switch went off by itself.", "a": "What you allowed ends when the person stops being an admin of the school, when their account is suspended, and for everyone when the school gets a new owner. It does not come back: switch it on again if they still need it." },
+        { "q": "I can't find the admin in the card.", "a": "Only current admins of this school are listed. Make the person an admin first, then come back here." },
+        { "q": "Can an admin I allowed pass it on to someone else?", "a": "No. Only the school's owner can allow or take back these four things." }
+      ],
+      "related": ["admin-school-deletion", "admin-payment-instructions", "admin-branding"]
+    },
+    {
+      "id": "owner-transfer-ownership",
+      "category": "security",
+      "audience": "owner",
+      "minutes": 10,
+      "updated": "2026-12-22",
+      "title": "Transfer school ownership safely",
+      "summary": "Hand your school to a new owner with your password, a transfer code and their own confirmation, so nobody can take it over with a stolen session.",
+      "before": [
+        "Confirm your email with the 6-digit code (the Confirm your email banner). The future owner must confirm theirs too.",
+        "The future owner is already an admin or teacher of this school."
+      ],
+      "steps": [
+        { "action": "Open Danger Zone and go to Transfer school ownership.", "where": "Settings > Danger Zone", "link": "/dashboard/admin/danger-zone" },
+        { "action": "Choose the future owner, enter your password and send the transfer request.", "tip": "They get an email and a notification with a link. The request waits 72 hours, and you can cancel it at any time in Danger Zone." },
+        { "action": "Open the Transfer code card and tap Reveal. Enter your password: the code shows for 60 seconds.", "where": "Settings > School > Transfer code", "link": "/dashboard/admin/settings?tab=school", "warning": "Never share this code with anyone except the person you're handing the school to. Give it in person or by phone, never in a chat or an email others can read." },
+        { "action": "The future owner opens the link, enters their own password and the transfer code, and accepts.", "tip": "After five wrong codes the request is cancelled and you are told." },
+        { "action": "When it's done, you both get an email. You stay an admin, and a new transfer code is made for the new owner." }
+      ],
+      "done": [
+        "Danger Zone shows the new owner, and you received the confirmation email."
+      ],
+      "problems": [
+        { "q": "I got an email that my transfer code was viewed or changed, and it wasn't me.", "a": "Change your password at once, then tap Make a new code on the Transfer code card. The old code stops working immediately." },
+        { "q": "It says Confirm your email first.", "a": "Open the Confirm your email banner, ask for the code and type it. Then try again." },
+        { "q": "The person I want isn't in the list.", "a": "Only current admins and teachers of this school can be chosen. Change their role in Users first." },
+        { "q": "I can no longer reach the owner's account.", "a": "A platform super admin can transfer the school for support, with a written reason. Both people are emailed and the action is recorded." }
+      ],
+      "related": ["admin-school-deletion", "admin-security-basics"]
+    },
+    {
+      "id": "admin-security-basics",
+      "category": "security",
+      "audience": "admin",
+      "minutes": 10,
+      "updated": "2026-12-19",
+      "title": "Security basics: passwords, roles and who sees what",
+      "summary": "A short routine that keeps student data and money safe.",
+      "before": [
+        "Know who in your school needs which role."
+      ],
+      "steps": [
+        { "action": "Use a long, unique password for your admin account and change it if it was ever shared.", "where": "My Profile > Change Password", "link": "/profile" },
+        { "action": "Review Users once a term: remove people who left and check nobody has a higher role than they need.", "where": "Users", "link": "/dashboard/admin/users" },
+        { "action": "Check Role Permissions: what teachers and staff can see about students (contact info, program, attendance).", "where": "Settings > Role Permissions", "link": "/dashboard/admin/settings", "tip": "Student Contact Info is off until you turn it on. While it's off, teachers see no student e-mail or phone in cards, class lists, reports or downloaded files." },
+        { "action": "Use View As to confirm what a role really sees before changing a permission.", "tip": "For safety, View As and Test Mode never open the school owner's account, or the account of someone who also belongs to another school." },
+        { "action": "Skim the Audit Log for unexpected invitations, role changes, password resets or deletions of people, programs, courses, assignments and quizzes.", "where": "Audit Log", "link": "/dashboard/admin/audit-log" },
+        { "action": "Never share sign-in links or passwords by email. Use Reset Password so people choose their own.", "warning": "Staff never ask for someone's password. Treat such requests as phishing." }
+      ],
+      "done": [
+        "Every account in Users belongs to someone who still needs it.",
+        "Role Permissions match your school's policy."
+      ],
+      "problems": [
+        { "q": "I think an account was used by someone else.", "a": "Reset its password from Users, check the Audit Log, and tell the platform team." },
+        { "q": "It says Too many wrong passwords.", "a": "Actions that ask for your password, such as deleting a program or a course, allow 5 wrong tries and then lock for 15 minutes. Wait, then try again. Forgot it? Use Forgot password? on the sign-in page." },
+        { "q": "A tester's Test Mode stopped working.", "a": "Test Mode only works for an account that belongs to one school. If the tester joined another school, use a test account that belongs only to yours." }
+      ],
+      "related": ["admin-roles-and-removal", "all-student-privacy", "all-account-profile"]
+    },
+    {
+      "id": "admin-help-sessions",
+      "category": "communication",
+      "audience": "admin",
+      "minutes": 10,
+      "updated": "2026-12-24",
+      "title": "Help each other with a help session",
+      "summary": "Let one admin or teacher work in another person's account for a few minutes, while that person watches and can stop it.",
+      "before": [
+        "You know which areas of the school a helper may open."
+      ],
+      "steps": [
+        { "action": "Open the page. Under Ask for help or Offer help, choose the person, say what it is about and tap Send request. A request can carry up to 3 screenshots; they are deleted after 7 days.", "where": "Help sessions", "link": "/help-sessions" },
+        { "action": "Set the rules: who may help, how long a session lasts, and what a helper may open without asking, only with permission, or never.", "where": "Help sessions > Rules for this school", "tip": "Payments, messages and deleting always ask, whatever you choose." },
+        { "action": "The other person taps Accept. The one being helped taps Show the code and reads the six digits out.", "warning": "Give the code only to the person you chose, in person or on a call you made yourself." },
+        { "action": "The helper types the code and works in the account. The one being helped sees the page, the mouse and every change, answers requests for permission and can tap Stop at any moment." },
+        { "action": "Afterwards mark it Solved or Still open. If it is still open, Ask again fills in the same request." },
+        { "action": "Check what was done: who started each session, who helped whom, when, and every change.", "where": "Help sessions > Help log", "tip": "The school's audit log names the helper too, never only the owner of the account." }
+      ],
+      "done": [
+        "The session is marked, and nobody is still in someone's account."
+      ],
+      "problems": [
+        { "q": "The helper is paused although the other person is there.", "a": "The picture of the helper's screen isn't arriving. Nothing can be opened or changed without it. It goes on by itself when the connection is better; if the page is too large to show, the helper opens another page." },
+        { "q": "I opened a student's account with View as and can't use Help sessions there.", "a": "That is on purpose: only the student can ask for help, show the code or allow something. Use your own account." },
+        { "q": "The helper sees that something needs permission.", "a": "They tap Ask permission. The other person allows or refuses it on their own screen." },
+        { "q": "The helper can't change a password, a role, the owner's settings or make a payment.", "a": "That is never possible in a help session. The person does it themselves, with the helper telling them where." },
+        { "q": "I want to switch this off.", "a": "In Rules for this school, switch off Allow help sessions. Running sessions end at once." }
+      ],
+      "related": ["admin-security-basics", "teacher-help-sessions"]
+    },
+    {
+      "id": "teacher-course-setup",
+      "category": "teaching",
+      "audience": "teacher",
+      "minutes": 20,
+      "updated": "2026-12-18",
+      "title": "Set up your course: modules, lessons and prerequisites",
+      "summary": "Organise a course into modules and lessons, and lock later modules until earlier work is done.",
+      "before": [
+        "Your admin has assigned you to the course."
+      ],
+      "steps": [
+        { "action": "Open the course from My Courses in the sidebar (or your Overview).", "where": "My Courses > your course", "link": "/dashboard/teacher" },
+        { "action": "On Overview, tap Edit to write the course description and your teacher bio." },
+        { "action": "Open Modules and tap New module. Name it (think of a week or a unit) and tick Published when students may see it.", "where": "Course > Modules" },
+        { "action": "Inside the module, tap Add lesson. Write it, add a video link or attachments, preview and save." },
+        { "action": "Link existing assignments or quizzes to the module so students find them in order." },
+        { "action": "To lock a module, tap Edit module and set the Prerequisite: Complete the previous module first, or Complete a chosen module first. Tick Sequential if items must be done in order.", "tip": "Students see a lock and a short message telling them what to finish first." },
+        { "action": "Share files and links on Resources: choose Link or File Upload, give it a title, and publish.", "where": "Course > Resources" }
+      ],
+      "done": [
+        "Students see your published modules in order.",
+        "Locked modules show what must be finished first."
+      ],
+      "problems": [
+        { "q": "Students can't see my module.", "a": "Tick Published on the module. Unpublished modules are drafts." }
+      ],
+      "related": ["teacher-assignments", "teacher-quizzes"]
+    },
+    {
+      "id": "teacher-assignments",
+      "category": "teaching",
+      "audience": "teacher",
+      "minutes": 10,
+      "updated": "2026-12-18",
+      "title": "Create an assignment with due date, rubric and late policy",
+      "summary": "Set clear work students hand in as a file or text, with fair rules for late work.",
+      "before": [
+        "You are assigned to at least one course.",
+        "Your instructions (and a document link, if any) are ready."
+      ],
+      "steps": [
+        { "action": "Open Assignments and tap New Assignment, then pick the course.", "where": "Assignments > New Assignment", "link": "/dashboard/teacher/assignments" },
+        { "action": "Keep Assignment Type on Standard. Students hand in a file or text." },
+        { "action": "Enter the Title, Description and Instructions. Add a Document / File URL if students need a worksheet." },
+        { "action": "Set the Due Date and Points." },
+        { "action": "Late work: leave Accept late submissions on and set Penalty per day late (%) and Maximum penalty (%), or switch it off for no late work.", "tip": "Hard cutoff (optional) refuses everything after that time, except students with an extension past it." },
+        { "action": "Optional rubric: tap Add Criterion for each criterion (for example Thesis) with its points. The points add up to the total." },
+        { "action": "Turn on Published and tap Create Assignment. Students are notified and it appears on their calendar." },
+        { "action": "To give one student more time, open Submissions on the assignment and add an extension with a new due date (tick Waive late penalty if needed).", "where": "Assignments > Submissions > Extensions" }
+      ],
+      "done": [
+        "Students see the assignment with its due date.",
+        "The list shows your late policy (for example Late: −10%/day)."
+      ],
+      "problems": [
+        { "q": "A student says they can't submit.", "a": "Check the due date and Hard cutoff. If late work is off, give them an extension." }
+      ],
+      "related": ["teacher-video-assignment", "teacher-grading", "teacher-quizzes"]
+    },
+    {
+      "id": "teacher-video-assignment",
+      "category": "teaching",
+      "audience": "teacher",
+      "minutes": 5,
+      "updated": "2026-12-18",
+      "title": "Create a must-watch video assignment",
+      "summary": "Make sure students watch a whole video before they can submit.",
+      "before": [
+        "The video on YouTube (Visibility: Unlisted) or Google Drive (General access: Anyone with the link)."
+      ],
+      "steps": [
+        { "action": "Open Assignments, tap New Assignment and pick the course.", "where": "Assignments > New Assignment", "link": "/dashboard/teacher/assignments" },
+        { "action": "Under Assignment Type, choose Video Watch." },
+        { "action": "Paste the YouTube or Google Drive link. A preview appears, and for YouTube the video length is filled in for you." },
+        { "action": "Turn on Require full watch. On YouTube, students can't skip ahead and Submit stays locked until they have watched it. Google Drive can't report watching: students confirm once the video's length has passed." },
+        { "action": "Add the title, due date and points, turn on Published and tap Create Assignment.", "tip": "Keep videos short. Students on phones will thank you." }
+      ],
+      "done": [
+        "The assignment shows a Video badge in your list.",
+        "A test as a student can't submit before the video ends."
+      ],
+      "problems": [
+        { "q": "Students can still skip ahead.", "a": "Skip prevention needs a YouTube link. Google Drive can't report watching, so use YouTube (Unlisted) for required videos." }
+      ],
+      "related": ["teacher-assignments"]
+    },
+    {
+      "id": "teacher-quizzes",
+      "category": "teaching",
+      "audience": "teacher",
+      "minutes": 20,
+      "updated": "2026-12-19",
+      "title": "Build quizzes from question banks and release scores",
+      "summary": "Reuse questions across quizzes, give students random sets, and choose when they see their scores.",
+      "before": [
+        "Your questions, or an existing quiz to import from."
+      ],
+      "steps": [
+        { "action": "Open Question Banks, tap New bank, name it and choose the course it belongs to. Tick Shared with the whole school to let colleagues use it.", "where": "Question Banks > New bank", "link": "/dashboard/teacher/question-banks" },
+        { "action": "Add questions with Add question, or Import from quiz to copy an existing quiz's questions. Tag them (for example \"factoring\")." },
+        { "action": "Open Quiz Builder, choose the course and tap Create Quiz. Name it, set the time limit and attempts.", "where": "Quiz Builder", "link": "/dashboard/teacher/quiz-builder" },
+        { "action": "Decide on scores: leave Release Scores Immediately on, or switch it off to release them later.", "tip": "Essay questions always need you to mark them." },
+        { "action": "In the Question banks panel, use Random draw (bank, how many, optional tag) to give each student a different set, or Add from bank for fixed questions." },
+        { "action": "Put the questions in order with the Move up and Move down arrows. The order is saved straight away and is the order students see; a new question is added at the end." },
+        { "action": "Tap Publish. Students find the quiz under Quizzes.", "tip": "If all of a quiz's questions came from a question bank that was later deleted, students can't start it and see No questions available. Add questions or a new random draw." },
+        { "action": "After students finish, open Attempts & marking, mark essay answers, tap Save marks, then Release scores.", "where": "Quiz Builder > Attempts & marking", "warning": "Releasing notifies students and parents, so finish marking first." },
+        { "action": "To remove a quiz, tap Delete quiz and confirm with Delete.", "warning": "Its questions and every student's attempts and scores are deleted too. This can't be undone, and it is recorded in the Audit Log." }
+      ],
+      "done": [
+        "Students can open and take the quiz.",
+        "Scores are released and the gradebook shows them."
+      ],
+      "problems": [
+        { "q": "Students say they can't see their score.", "a": "Scores are held back. Open Attempts & marking and tap Release scores." },
+        { "q": "A student's or parent's average doesn't include the quiz yet.", "a": "Held-back scores don't count in the student's and parent's grades until you tap Release scores. The quiz still shows as taken." },
+        { "q": "It says Couldn't save the new question order.", "a": "The questions went back to their saved order. Check your connection and move the question again." }
+      ],
+      "related": ["teacher-grading", "teacher-assignments"]
+    },
+    {
+      "id": "teacher-grading",
+      "category": "grading",
+      "audience": "teacher",
+      "minutes": 10,
+      "updated": "2026-12-18",
+      "title": "Grade work and give feedback in the gradebook",
+      "summary": "Grade submissions (with rubrics and late penalties) and give feedback students can act on.",
+      "before": [
+        "Students have submitted work."
+      ],
+      "steps": [
+        { "action": "Open Gradebook and pick the course. Students are rows, assignments are columns.", "where": "Gradebook", "link": "/dashboard/teacher/gradebook" },
+        { "action": "Tap a pending cell to open the grading panel." },
+        { "action": "Open the work (View PDF, or Open the submitted file). A Submitted late badge means the late penalty applies.", "tip": "Enter the score before penalty; the penalty is applied when you save." },
+        { "action": "Score each rubric criterion, or enter one grade. The total adds up for you." },
+        { "action": "Write feedback: one thing done well and one thing to improve." },
+        { "action": "Tap Save Grade. The student is notified and the average updates." },
+        { "action": "Tap Export CSV when you need a copy of the whole gradebook." }
+      ],
+      "done": [
+        "No pending cells remain for the assignment.",
+        "Students see their grade and feedback."
+      ],
+      "problems": [
+        { "q": "The grade saved lower than I typed.", "a": "The work was late and the assignment's late penalty was applied. Give an extension with Waive late penalty if it shouldn't count." }
+      ],
+      "related": ["teacher-assignments", "teacher-quizzes", "teacher-at-risk-reports"]
+    },
+    {
+      "id": "teacher-announcements-reminders",
+      "category": "communication",
+      "audience": "teacher",
+      "minutes": 5,
+      "updated": "2026-12-18",
+      "title": "Post announcements and schedule reminders",
+      "summary": "Tell your class what matters now, and set reminders that go out on their own.",
+      "before": [
+        "You know which course the message is for."
+      ],
+      "steps": [
+        { "action": "Open the course and scroll to Course announcements on its Overview tab.", "where": "My Courses > course > Overview", "link": "/dashboard/teacher" },
+        { "action": "Write a short title and the details, then tap Post. Everyone in the course is notified." },
+        { "action": "For a reminder at a set time, open Reminders and tap Schedule Reminder.", "where": "Reminders", "link": "/dashboard/teacher/reminders" },
+        { "action": "Choose who it's for and the course, write the message and pick when it goes out. It also shows on calendars." }
+      ],
+      "done": [
+        "The announcement shows on the course Overview.",
+        "The reminder is listed as scheduled."
+      ],
+      "problems": [
+        { "q": "Some students say they didn't get it.", "a": "They may have switched off that topic in Notification Settings. The announcement is still on the course page." }
+      ],
+      "related": ["teacher-chat-messaging"]
+    },
+    {
+      "id": "teacher-live-class",
+      "category": "teaching",
+      "audience": "teacher",
+      "minutes": 5,
+      "updated": "2026-12-18",
+      "title": "Run a live class and take attendance",
+      "summary": "Start a live video class, let students check in, and correct attendance afterwards.",
+      "before": [
+        "A working camera and microphone.",
+        "Tell students the class time in advance (an announcement or reminder)."
+      ],
+      "steps": [
+        { "action": "Open the course and its Video tab, then tap Start Live Class.", "where": "My Courses > course > Video", "link": "/dashboard/teacher" },
+        { "action": "Students see a Live badge and Join Class. They tap Check In on their dashboard while the class is live." },
+        { "action": "Teach. Use Open in New Tab for a bigger window." },
+        { "action": "Tap End Session when class is over." },
+        { "action": "Open Attendance, pick the course and date, and check who checked in.", "where": "Attendance", "link": "/dashboard/teacher/attendance" },
+        { "action": "Use Mark Present or Mark Absent to correct anyone.", "tip": "Attendance counts toward the final grade only if your admin set an attendance weight on the course." }
+      ],
+      "done": [
+        "The session is ended.",
+        "Attendance for the date is correct for every student."
+      ],
+      "problems": [
+        { "q": "A student says there's no class to check in to.", "a": "Check In only works while the class is live. Start the class first, or mark them present afterwards." }
+      ],
+      "related": ["teacher-announcements-reminders", "teacher-at-risk-reports"]
+    },
+    {
+      "id": "teacher-at-risk-reports",
+      "category": "insights",
+      "audience": "teacher",
+      "minutes": 10,
+      "updated": "2026-12-19",
+      "title": "Find at-risk students and share progress reports",
+      "summary": "Spot students who are slipping early and give parents a clear picture.",
+      "before": [
+        "Grades and attendance are up to date."
+      ],
+      "steps": [
+        { "action": "Open At-risk students. Each badge says why a student is flagged: low grade, low attendance, missing or late work, or no recent login.", "where": "At-risk students", "link": "/dashboard/teacher/at-risk" },
+        { "action": "Filter to one course if you teach several." },
+        { "action": "Tap Report to open a student's full progress report." },
+        { "action": "Read the summary (average grade, attendance, completion, missing and late work).", "tip": "For a student who also studies at another school, the report covers your school's courses only." },
+        { "action": "Use Print for a parent meeting, or CSV for your records.", "tip": "Parents can see their own child's report from their dashboard." },
+        { "action": "Follow up with the student by chat or message, and note what you agreed." }
+      ],
+      "done": [
+        "Every flagged student in your courses has a follow-up."
+      ],
+      "problems": [
+        { "q": "The thresholds seem wrong for my class.", "a": "Thresholds are set school-wide by your admin. Ask them to adjust them." },
+        { "q": "The parent's report shows a different average from mine.", "a": "Quiz scores you hold back don't count in the student's and parent's view until you release them. The quiz still shows as taken." }
+      ],
+      "related": ["teacher-grading", "teacher-chat-messaging"]
+    },
+    {
+      "id": "teacher-chat-messaging",
+      "category": "communication",
+      "audience": "teacher",
+      "minutes": 5,
+      "updated": "2026-12-21",
+      "title": "Chat with classes and families, with translation",
+      "summary": "Use course channels, direct messages and private messages, and read messages in your own language.",
+      "before": [
+        "Your admin has left Chat switched on for teachers."
+      ],
+      "steps": [
+        { "action": "Open Chat. Each course has its own channel; Direct messages are between two people.", "where": "Chat", "link": "/chat" },
+        { "action": "To start a one-to-one conversation, tap New direct message and choose the person." },
+        { "action": "Or start it where you see the person: tap Message beside a student in a course's Students tab, the gradebook or attendance, or on their student card. You land in your conversation with them, the same one every time.", "tip": "You can message anyone in the school you're working in: students, parents, colleagues and admins." },
+        { "action": "Type at the bottom and press Enter to send (Shift+Enter for a new line). You can attach a file, react or reply in a thread." },
+        { "action": "In a conversation, tap the translate button (Translate messages into my language). Messages from others then show in your language.", "tip": "Tap See original to read the exact words someone wrote." },
+        { "action": "For a longer private note with a subject, use Messages and tap Compose.", "where": "Messages", "link": "/messages" }
+      ],
+      "done": [
+        "You can see your course channels and reply in them."
+      ],
+      "problems": [
+        { "q": "Translation isn't available.", "a": "Short messages and messages already in your language aren't translated. If it says unavailable, try again later." }
+      ],
+      "related": ["teacher-announcements-reminders", "all-student-privacy"]
+    },
+    {
+      "id": "teacher-help-sessions",
+      "category": "communication",
+      "audience": "teacher",
+      "minutes": 5,
+      "updated": "2026-12-24",
+      "title": "Help a student in a help session",
+      "summary": "A student or parent asks, you accept, they give you a code, and they watch while you help.",
+      "before": [
+        "The student is in one of your courses.",
+        "You can talk to them, in class or by phone."
+      ],
+      "steps": [
+        { "action": "Open the request from the notification. Read the category, the description and the screenshots.", "where": "Help sessions", "link": "/help-sessions" },
+        { "action": "Tap Accept if you can help now. The request waits 30 minutes." },
+        { "action": "Ask them to read out the code from their screen, type it and tap Start helping.", "warning": "Never send the code by chat or keep it. It works once, for this session." },
+        { "action": "You are now in their account. Show them where things are. For grades, their profile or payments, tap Ask permission and wait for their answer.", "tip": "They see your mouse and everything you type. Close anything of yours that you don't want to mix in." },
+        { "action": "Tap Leave when you are done, and mark it Solved or Still open." }
+      ],
+      "done": [
+        "The yellow bar is gone.",
+        "The student can do it alone next time."
+      ],
+      "problems": [
+        { "q": "It says they can't see my screen.", "a": "Your screen isn't reaching them, so nothing opens or changes until it does. Wait a moment or move to a better connection. If the page is too large to show, open another one." },
+        { "q": "The session ended by itself.", "a": "It ends when the time is up, when one of you gets another role, and when the student leaves your course." },
+        { "q": "It says paused.", "a": "The student left the page or lost their connection. It goes on when they are back." },
+        { "q": "I can't hand in work or take the quiz for them.", "a": "That is on purpose. Show them the page and let them do it." }
+      ],
+      "related": ["all-student-privacy", "all-help-support"]
+    },
+    {
+      "id": "staff-getting-started",
+      "category": "setup",
+      "audience": "staff",
+      "minutes": 5,
+      "updated": "2026-12-18",
+      "title": "Getting started as a staff member",
+      "summary": "Know what the staff role can do and where to find it.",
+      "before": [
+        "You accepted your staff invitation and can sign in."
+      ],
+      "steps": [
+        { "action": "Sign in. You land on Overview with the courses you were added to, announcements and what's coming up.", "where": "Overview", "link": "/dashboard/student" },
+        { "action": "Your sidebar has Calendar, Assignments, Quizzes, Forum, Transcript, Chat, Tuition, Certificates, Help Center and, for staff, Terms & Scheduling." },
+        { "action": "Use Terms & Scheduling to keep the school's terms and class schedule up to date.", "where": "Terms & Scheduling", "link": "/dashboard/admin/terms" },
+        { "action": "Support students and teachers through the Forum, Chat and Messages.", "where": "Chat", "link": "/chat" },
+        { "action": "Use Calendar to see due dates, live classes and reminders in one place.", "where": "Calendar", "link": "/calendar", "tip": "What you can see about students (for example contact info) is set by your admin under Role Permissions." }
+      ],
+      "done": [
+        "You can open Terms & Scheduling and your courses."
+      ],
+      "problems": [
+        { "q": "I need to do something that isn't in my sidebar.", "a": "It needs an admin. Ask your school admin to do it or to change your role." }
+      ],
+      "related": ["staff-terms-scheduling", "all-account-profile"]
+    },
+    {
+      "id": "staff-terms-scheduling",
+      "category": "academics",
+      "audience": "staff",
+      "minutes": 10,
+      "updated": "2026-12-18",
+      "title": "Keep terms and the class schedule up to date",
+      "summary": "Create and maintain terms so courses are scheduled in the right period.",
+      "before": [
+        "The dates of the term from the school calendar."
+      ],
+      "steps": [
+        { "action": "Open Terms & Scheduling (at the bottom of the sidebar).", "where": "Terms & Scheduling", "link": "/dashboard/admin/terms" },
+        { "action": "Tap New Term. Enter the Name (for example Quarter 1), the Start Date and the End Date." },
+        { "action": "Set the status: Upcoming, Active, Completed or Archived, then create it.", "tip": "Usually only one term is Active." },
+        { "action": "Tap View schedule on a term to see every class in it and its teacher." },
+        { "action": "When a term ends, edit it and set it to Completed." },
+        { "action": "If a class is in the wrong term or has no teacher, tell your admin: they set the Scheduling Term and teacher on the course.", "warning": "Deleting a term doesn't delete its classes, but they are no longer linked to any term." }
+      ],
+      "done": [
+        "The current term is Active and its schedule lists every class."
+      ],
+      "problems": [
+        { "q": "It says the end date can't be before the start date.", "a": "Check the order of the dates and the year." }
+      ],
+      "related": ["staff-getting-started"]
+    },
+    {
+      "id": "all-account-profile",
+      "category": "account",
+      "audience": "all_staff",
+      "minutes": 5,
+      "updated": "2026-12-18",
+      "title": "Your profile, email and password",
+      "summary": "Keep your name, photo and sign-in details current and secure.",
+      "before": [
+        "For a new email: access to both your current and new inbox."
+      ],
+      "steps": [
+        { "action": "Tap your photo or initials at the top right and choose My Profile.", "where": "Account menu > My Profile", "link": "/profile" },
+        { "action": "Add a photo (square, up to 2 MB looks best), check your name and phone, then tap Save Changes." },
+        { "action": "To change your email, tap Change Email, type the new address and confirm. Open the confirmation links sent to both addresses.", "tip": "Until you confirm, keep signing in with your current email." },
+        { "action": "To change your password, tap Change Password, type your current password, then a new one of at least 8 characters, twice.", "warning": "Use a password you don't use anywhere else. Nobody from your school will ever ask for it." }
+      ],
+      "done": [
+        "Your photo and name show in the top bar.",
+        "You can sign in with the new email or password."
+      ],
+      "problems": [
+        { "q": "I forgot my password.", "a": "Tap Forgot password? on the sign-in page, or ask your admin to send a reset email." }
+      ],
+      "related": ["all-change-language", "all-notifications"]
+    },
+    {
+      "id": "all-change-language",
+      "category": "account",
+      "audience": "all_staff",
+      "minutes": 2,
+      "updated": "2026-12-18",
+      "title": "Change your language",
+      "summary": "See SolomonQuest, its notifications and your emails in English, Portuguese, French, Spanish or Swahili.",
+      "before": [],
+      "steps": [
+        { "action": "Open your account menu and choose My Profile.", "where": "Account menu > My Profile", "link": "/profile" },
+        { "action": "Find the Language section and pick your language. The app switches straight away." },
+        { "action": "Check an email or notification later: they now use your language too.", "tip": "If you never pick one, you see the school's default language." }
+      ],
+      "done": [
+        "Menus and buttons show in your language."
+      ],
+      "problems": [
+        { "q": "It switched back after I signed in on another device.", "a": "Pick the language again in My Profile while signed in; it is then saved to your account." }
+      ],
+      "related": ["all-account-profile"]
+    },
+    {
+      "id": "all-notifications",
+      "category": "account",
+      "audience": "all_staff",
+      "minutes": 3,
+      "updated": "2026-12-19",
+      "title": "Manage your notifications",
+      "summary": "Get the alerts you need, by email or only in the app, and clear the rest.",
+      "before": [],
+      "steps": [
+        { "action": "Tap the bell in the top bar. A dot means something new; tap a notification to open what it's about." },
+        { "action": "To see everything, tap View all notifications at the bottom of the bell, or open the Notifications page. Tap one to open it, or Mark all read to clear the dots.", "where": "Notifications", "link": "/notifications" },
+        { "action": "Open your account menu and choose Notification Settings.", "where": "Account menu > Notification Settings", "link": "/settings/notifications" },
+        { "action": "Switch Email Notifications off if you only want alerts in the app, and turn individual topics on or off.", "tip": "Changes save automatically." }
+      ],
+      "done": [
+        "You only get the notifications you chose."
+      ],
+      "problems": [
+        { "q": "I get no emails at all.", "a": "Check Email Notifications is on and look in your spam folder." },
+        { "q": "The Notifications page says Failed to load notifications.", "a": "Refresh the page. If it keeps happening, sign out and sign in again, then tell your admin." }
+      ],
+      "related": ["all-account-profile", "all-help-support"]
+    },
+    {
+      "id": "all-help-support",
+      "category": "account",
+      "audience": "all_staff",
+      "minutes": 3,
+      "updated": "2026-12-19",
+      "title": "Get help: Help Center, tour, assistant and SOPs",
+      "summary": "Find answers yourself first, then know who to ask.",
+      "before": [],
+      "steps": [
+        { "action": "Open the Help Center for short guides on every screen, searchable by what you want to do.", "where": "Help Center", "link": "/help" },
+        { "action": "To jump anywhere, tap Search (the magnifying glass in the top bar, or Ctrl+K, ⌘K on a Mac) and type what you need: pages and settings, actions, people and courses, Help Center guides and SOPs." },
+        { "action": "Replay the guided tour from the Help Center (Take the guided tour) for a two-minute walk around your dashboard." },
+        { "action": "Ask the AI assistant in plain words, for example \"How do I export grades?\". It always asks before doing anything." },
+        { "action": "Use these SOPs for end-to-end procedures: tick steps as you go and print them for training.", "where": "SOP hub", "link": "/sops" },
+        { "action": "Still stuck? Message your school admin with what you tried and a screenshot.", "where": "Messages", "link": "/messages" }
+      ],
+      "done": [
+        "Your question is answered, or your admin has the details they need."
+      ],
+      "problems": [
+        { "q": "The assistant tells me to use the Help Center.", "a": "You sent many messages quickly. The Help Center usually has the full walkthrough." }
+      ],
+      "related": ["all-notifications", "all-student-privacy"]
+    },
+    {
+      "id": "all-student-privacy",
+      "category": "security",
+      "audience": "all_staff",
+      "minutes": 5,
+      "updated": "2026-12-18",
+      "title": "Protect student data",
+      "summary": "Handle grades, contact details and family information as the private data they are.",
+      "before": [],
+      "steps": [
+        { "action": "Only open student records you need for your work. What you can see is set by your admin's Role Permissions." },
+        { "action": "Share grades and progress reports only with the student, their linked parents and colleagues who teach them." },
+        { "action": "Don't download or print student data to shared or personal devices unless you must; delete copies when done." },
+        { "action": "Use transcript share codes, never screenshots, when someone outside the school needs to check grades.", "tip": "Share codes expire and can be revoked; screenshots can't." },
+        { "action": "Lock or sign out of shared computers (account menu > Sign Out).", "warning": "Report a lost device or a suspected leak to your admin straight away." }
+      ],
+      "done": [
+        "You know who may see what, and how to report a problem."
+      ],
+      "problems": [
+        { "q": "A parent asks about a child they aren't linked to.", "a": "Don't share anything. Ask them to contact the school office, which links parents to children." }
+      ],
+      "related": ["all-account-profile", "all-help-support"]
+    },
+    {
+      "id": "super-approve-school",
+      "category": "platform",
+      "audience": "super_admin",
+      "minutes": 10,
+      "updated": "2026-12-24",
+      "title": "Approve a new school",
+      "summary": "Check who is asking, confirm their email, then create the school.",
+      "before": [
+        "You can reach the requester by email or phone."
+      ],
+      "steps": [
+        { "action": "Open the request. Read who is asking, their contact details, and their reason and goal.", "where": "Platform Admin > School Requests", "link": "/super_admin?section=school-requests" },
+        { "action": "Check that it says the email is verified. If it doesn't, tap Send code and wait until they have entered it.", "warning": "Never approve on a name alone. Contact the person if anything looks unusual." },
+        { "action": "Tap Approve, check the school's name and tap Approve & Create School. The requester becomes its owner." },
+        { "action": "Write to the new owner: their first steps are in the SOP hub, in the first-time setup checklist.", "tip": "The school gets its own slide on the home page as soon as it is created." }
+      ],
+      "done": [
+        "The school is listed under Schools.",
+        "The owner has signed in."
+      ],
+      "problems": [
+        { "q": "The request isn't serious, or is a duplicate.", "a": "Tap Reject and give the reason." },
+        { "q": "An older owner never confirmed their email.", "a": "Under Schools, tap Email a code to every unverified owner." }
+      ],
+      "related": ["super-assist-school", "super-giving"]
+    },
+    {
+      "id": "super-assist-school",
+      "category": "platform",
+      "audience": "super_admin",
+      "minutes": 10,
+      "updated": "2026-12-24",
+      "title": "Help a school from a distance",
+      "summary": "Enter a school, fix the problem for them, and leave a clear trace.",
+      "before": [
+        "The school knows you are coming in."
+      ],
+      "steps": [
+        { "action": "Find the school by its name or its owner's name and tap Assist this school.", "where": "Platform Admin > School assist", "link": "/super_admin?section=school-assist" },
+        { "action": "Read the message, then tap Start assisting. You have its admin menu and the owner's powers.", "warning": "Every change is real and happens straight away." },
+        { "action": "Tap the round pictures in the bar to see who else is online and what was changed or failed recently, before you change anything." },
+        { "action": "Make the change, check it on the page, then tap Exit in the bar.", "tip": "The school's admins then see \"Assistance completed\". It also ends by itself after 2 hours." }
+      ],
+      "done": [
+        "The school confirms that the problem is solved.",
+        "The bar is gone from your screen."
+      ],
+      "problems": [
+        { "q": "I only want to look.", "a": "In the school's Actions, open it read only." },
+        { "q": "I can't enter an archived school.", "a": "Restore it first, under Archive." }
+      ],
+      "related": ["super-approve-school", "super-giving"]
+    },
+    {
+      "id": "super-giving",
+      "category": "platform",
+      "audience": "super_admin",
+      "minutes": 10,
+      "updated": "2026-12-24",
+      "title": "Set up sponsorships and donations for a school",
+      "summary": "Find Giving inside a school, switch the features on and check what visitors see.",
+      "before": [
+        "The school agrees to receive sponsors or donations.",
+        "Its programs have prices."
+      ],
+      "steps": [
+        { "action": "Giving belongs to each school, so it isn't in your console. Enter the school first with Assist this school.", "where": "Platform Admin > School assist", "link": "/super_admin?section=school-assist" },
+        { "action": "Open Giving, then Settings. Switch on Allow sponsorships, Allow donations, or both, and save.", "where": "Giving > Settings", "tip": "Both are off for every school until someone switches them on." },
+        { "action": "Open the school's public page in a private window. Check that visitors can now apply for someone else or donate." },
+        { "action": "Show the admin the two lists where sponsored students and gifts arrive.", "where": "Giving > Sponsorships, Giving > Donations" },
+        { "action": "Send the admin to the two SOPs below, then tap Exit in the bar." }
+      ],
+      "done": [
+        "The public page shows the options you switched on.",
+        "The admin knows where sponsors and gifts arrive."
+      ],
+      "problems": [
+        { "q": "There is no Giving in the menu.", "a": "The site is still on an older version. See how to put an update live." },
+        { "q": "Donors can't pay by card.", "a": "The school hasn't connected Stripe yet. Zelle, or another way described in the settings, works meanwhile." }
+      ],
+      "related": ["super-assist-school", "admin-sponsorships", "admin-donations", "admin-admission-payments"]
+    },
+    {
+      "id": "super-deletion-requests",
+      "category": "platform",
+      "audience": "super_admin",
+      "minutes": 10,
+      "updated": "2026-12-24",
+      "title": "Decide on a school's deletion request",
+      "summary": "Check the request, archive the school, and restore it if it was a mistake.",
+      "before": [
+        "You have spoken with the school's owner."
+      ],
+      "steps": [
+        { "action": "Read who asked, when and why.", "where": "Platform Admin > Deletion Requests", "link": "/super_admin?section=deletion-requests" },
+        { "action": "Tap Reject to keep the school, or Approve to accept the request. Nothing is deleted yet." },
+        { "action": "On an approved request, tap Execute Deletion and confirm. The school closes and moves to the Archive.", "warning": "Students, teachers and parents lose access at once. Make sure they have been told and that records were exported." },
+        { "action": "The Archive shows Days Remaining. Tap Restore within 30 days to bring the school back.", "where": "Platform Admin > Archive", "link": "/super_admin?section=archive", "warning": "After 30 days the school is deleted for good." }
+      ],
+      "done": [
+        "The request no longer waits for an answer.",
+        "The owner knows the date until which it can be restored."
+      ],
+      "problems": [
+        { "q": "The owner changed their mind.", "a": "Before the deletion, tap Reject. After it, tap Restore in the Archive." },
+        { "q": "The school still owes refunds.", "a": "Settle them first: deleting a school for good also deletes its accounts." }
+      ],
+      "related": ["super-assist-school", "admin-school-deletion"]
+    },
+    {
+      "id": "super-platform-team",
+      "category": "platform",
+      "audience": "super_admin",
+      "minutes": 5,
+      "updated": "2026-12-24",
+      "title": "Give someone a platform supervisor role",
+      "summary": "Invite a helper who sees only the parts of the console you allow.",
+      "before": [
+        "You know exactly what this person needs to do."
+      ],
+      "steps": [
+        { "action": "Tap Invite supervisor and enter their email and name.", "where": "Platform Admin > Platform team", "link": "/super_admin?section=platform-team" },
+        { "action": "Tick only the permissions they need, then tap Send invitation.", "warning": "Supervisors work across every school. Start with the fewest permissions." },
+        { "action": "When they have signed in, check with them that they see the right sections." },
+        { "action": "Tap Permissions to change what they can do, Suspend to pause them, or Remove when they leave.", "tip": "Everything they do is in the Audit Log." }
+      ],
+      "done": [
+        "The person sees only what you allowed."
+      ],
+      "problems": [
+        { "q": "The invitation email didn't arrive.", "a": "Copy the link from the same page and send it yourself." }
+      ],
+      "related": ["super-assist-school"]
+    },
+    {
+      "id": "super-release-update",
+      "category": "platform",
+      "audience": "super_admin",
+      "minutes": 20,
+      "updated": "2026-12-24",
+      "title": "Put a platform update live",
+      "summary": "Run the database files, build, redeploy and check the version.",
+      "before": [
+        "You have the list of SQL files for this update, in order.",
+        "It's a quiet time: no live class or timed quiz is running."
+      ],
+      "steps": [
+        { "action": "Open each SQL file in the order given, paste it and run it. If a window warns about Row Level Security, choose to run and enable it.", "where": "Supabase > SQL Editor", "warning": "Don't run old files again unless the update's list says so." },
+        { "action": "Run verify-migrations.sql. Every row must say true.", "where": "Supabase > SQL Editor" },
+        { "action": "Run the commands you were given for this update, one after the other, and wait for the build to finish without errors.", "where": "Replit > Shell" },
+        { "action": "Choose Redeploy and wait until it says the deployment is live.", "where": "Replit > Deploy" },
+        { "action": "Open the site on your phone and on a computer. Sign in, open a school and one course." },
+        { "action": "In the console on a computer, check the version and build date under the console's name.", "where": "Platform Admin", "link": "/super_admin", "tip": "Tell your schools what changed." }
+      ],
+      "done": [
+        "Every verify row is true.",
+        "The version in the console is the new one."
+      ],
+      "problems": [
+        { "q": "A verify row says false.", "a": "Run the file named on that row, then verify again. Don't redeploy before it is true." },
+        { "q": "The build stops with an error.", "a": "Don't redeploy. The live site keeps working: send the error to support." }
+      ],
+      "related": ["super-assist-school"]
+    },
+    {
+      "id": "super-messages",
+      "category": "platform",
+      "audience": "super_admin",
+      "minutes": 3,
+      "updated": "2026-12-24",
+      "title": "Reach owners, admins and staff",
+      "summary": "Write to anyone who runs a school, by chat or by message, from your console.",
+      "before": [],
+      "steps": [
+        { "action": "Under the school's actions, tap the message button to write to its owner, or do it next to a person in the user list.", "where": "Platform Admin", "link": "/super_admin?section=schools" },
+        { "action": "Open Chat for a quick conversation. Search a name: owners and admins of every school are listed with their school.", "where": "Chat", "link": "/chat" },
+        { "action": "Open Messages for something longer, like an e-mail with a subject.", "where": "Messages", "link": "/messages", "tip": "They get a notification in the app and, depending on their settings, an e-mail." }
+      ],
+      "done": [
+        "The person has answered, or you have noted when to follow up."
+      ],
+      "problems": [
+        { "q": "Someone can't be found.", "a": "They may not have an account yet. Look in the user list, or write to the e-mail in their school request." }
+      ],
+      "related": ["super-assist-school", "super-analytics"]
+    },
+    {
+      "id": "super-analytics",
+      "category": "platform",
+      "audience": "super_admin",
+      "minutes": 5,
+      "updated": "2026-12-24",
+      "title": "Read the platform's figures",
+      "summary": "See how one school or all schools are doing, including help sessions, sponsorships, donations and disputes.",
+      "before": [
+        "The analytics SQL files have been run."
+      ],
+      "steps": [
+        { "action": "Choose one school or all of them, and the dates.", "where": "Platform Admin > Analytics", "link": "/super_admin?section=analytics" },
+        { "action": "The first cards show people, courses, enrolments, applications, attendance and tuition." },
+        { "action": "Under \"Help, giving and payments\" you see help sessions (held, solved, still open and what people ask about), your own support visits, sponsorships, donations, admission payments, refunds owed and card disputes.", "tip": "Many requests in one category show what a school needs training in." },
+        { "action": "To see who helped whom and what was changed, enter the school and open Help sessions, then Help log.", "where": "Platform Admin > School assist" }
+      ],
+      "done": [
+        "You know which schools need a call."
+      ],
+      "problems": [
+        { "q": "A card asks for an SQL file.", "a": "Run the file it names in the Supabase SQL editor, then reload." },
+        { "q": "The figures don't match a school's own page.", "a": "Check that the dates are the same, and that the school isn't archived." }
+      ],
+      "related": ["super-assist-school", "super-messages"]
+    }
+  ]
+}

@@ -1,15 +1,62 @@
 import { Router, type IRouter } from "express";
+import { must } from "../lib/must";
 import { supabaseAdmin } from "../lib/supabase";
-import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
+import { requireAuth, optionalAuth, type AuthenticatedRequest } from "../middlewares/auth";
+import { publicSchoolVisible } from "../lib/publicSchool";
 
 const router: IRouter = Router();
+
+/**
+ * Every admin write route below keyed its row scoping on the raw
+ * :schoolId path param and only checked the caller's ROLE — an admin of
+ * school A could add, edit, delete, or reorder the application form fields
+ * of any school B just by putting B's id in the URL. A non-super_admin
+ * caller's :schoolId must be their own school.
+ */
+function assertOwnSchool(req: AuthenticatedRequest, schoolIdParam: string | string[]): string | null {
+  const schoolId = Array.isArray(schoolIdParam) ? schoolIdParam[0] : schoolIdParam;
+  if (req.userRole !== "admin" && req.userRole !== "super_admin") return null;
+  if (req.userRole !== "super_admin" && req.schoolId !== schoolId) return null;
+  return schoolId;
+}
+
+// The question types the Settings page offers and the apply page draws
+// (application-form-types.sql lets the database store them all).
+const FIELD_TYPES = ["text", "paragraph", "dropdown", "checkbox", "date", "file", "number"];
+const MAX_FIELDS = 100;
+const MAX_OPTIONS = 100;
+
+/** What's wrong with a field's sent values (only those present), or null. */
+function fieldProblem(b: Record<string, unknown>, creating: boolean): string | null {
+  if (creating || b.label !== undefined) {
+    if (typeof b.label !== "string" || !b.label.trim() || b.label.length > 500) return "Each question needs a label of at most 500 characters";
+  }
+  if (creating || b.fieldType !== undefined) {
+    if (typeof b.fieldType !== "string" || !FIELD_TYPES.includes(b.fieldType)) return "Unknown question type";
+  }
+  if (b.isRequired !== undefined && typeof b.isRequired !== "boolean") return "isRequired must be true or false";
+  if (b.options !== undefined && b.options !== null) {
+    if (!Array.isArray(b.options) || b.options.length > MAX_OPTIONS || b.options.some((o) => typeof o !== "string" || o.length > 200)) {
+      return `A question can have at most ${MAX_OPTIONS} choices of at most 200 characters`;
+    }
+  }
+  if (b.sortOrder !== undefined && b.sortOrder !== null && !Number.isInteger(b.sortOrder)) return "sortOrder must be a whole number";
+  return null;
+}
 
 // ─── GET /schools/:schoolId/application-form ─────────────────────────────────
 // Public: get form fields for a school ordered by sort_order
 router.get(
   "/schools/:schoolId/application-form",
-  async (req, res): Promise<void> => {
-    const schoolId = req.params.schoolId;
+  optionalAuth,
+  async (req: AuthenticatedRequest, res): Promise<void> => {
+    const schoolId = String(req.params.schoolId);
+
+    // A suspended school's questions are hidden with its apply page (platform staff may preview).
+    if (/^[0-9a-f-]{36}$/i.test(schoolId)) {
+      const { data: school } = await supabaseAdmin.from("schools").select("slug, is_active").eq("id", schoolId).maybeSingle();
+      if (school && !(await publicSchoolVisible(req, res, school))) return;
+    }
 
     const { data, error } = await supabaseAdmin
       .from("application_form_fields")
@@ -43,28 +90,33 @@ router.post(
   "/schools/:schoolId/application-form/fields",
   requireAuth,
   async (req: AuthenticatedRequest, res): Promise<void> => {
-    const schoolId = req.params.schoolId;
-
-    if (req.userRole !== "admin" && req.userRole !== "super_admin") {
+    const schoolId = assertOwnSchool(req, req.params.schoolId);
+    if (!schoolId) {
       res.status(403).json({ error: "Forbidden" });
       return;
     }
 
     const { label, fieldType, isRequired, options, sortOrder } = req.body;
 
-    if (!label || !fieldType) {
-      res.status(400).json({ error: "label and fieldType are required" });
+    const problem = fieldProblem(req.body ?? {}, true);
+    if (problem) {
+      res.status(400).json({ error: problem });
+      return;
+    }
+    const { count: existing, error: countError } = await supabaseAdmin
+      .from("application_form_fields")
+      .select("id", { count: "exact", head: true })
+      .eq("school_id", schoolId);
+    if (countError) throw countError;
+    if ((existing ?? 0) >= MAX_FIELDS) {
+      res.status(400).json({ error: `An application form can have at most ${MAX_FIELDS} questions` });
       return;
     }
 
     // Default sort_order to end of list if not provided
     let resolvedSortOrder = sortOrder;
     if (resolvedSortOrder === undefined || resolvedSortOrder === null) {
-      const { count } = await supabaseAdmin
-        .from("application_form_fields")
-        .select("*", { count: "exact", head: true })
-        .eq("school_id", schoolId);
-      resolvedSortOrder = (count ?? 0) + 1;
+      resolvedSortOrder = (existing ?? 0) + 1;
     }
 
     const { data, error } = await supabaseAdmin
@@ -81,7 +133,8 @@ router.post(
       .single();
 
     if (error) {
-      res.status(400).json({ error: error.message });
+      req.log?.error?.({ err: error.message }, "application form field insert failed");
+      res.status(400).json({ error: "The question could not be saved" });
       return;
     }
 
@@ -104,14 +157,19 @@ router.patch(
   "/schools/:schoolId/application-form/fields/:fieldId",
   requireAuth,
   async (req: AuthenticatedRequest, res): Promise<void> => {
-    const { schoolId, fieldId } = req.params;
-
-    if (req.userRole !== "admin" && req.userRole !== "super_admin") {
+    const { fieldId } = req.params;
+    const schoolId = assertOwnSchool(req, req.params.schoolId);
+    if (!schoolId) {
       res.status(403).json({ error: "Forbidden" });
       return;
     }
 
     const { label, fieldType, isRequired, options, sortOrder } = req.body;
+    const problem = fieldProblem(req.body ?? {}, false);
+    if (problem) {
+      res.status(400).json({ error: problem });
+      return;
+    }
 
     const updates: Record<string, unknown> = {};
     if (label !== undefined) updates.label = label;
@@ -157,9 +215,9 @@ router.delete(
   "/schools/:schoolId/application-form/fields/:fieldId",
   requireAuth,
   async (req: AuthenticatedRequest, res): Promise<void> => {
-    const { schoolId, fieldId } = req.params;
-
-    if (req.userRole !== "admin" && req.userRole !== "super_admin") {
+    const { fieldId } = req.params;
+    const schoolId = assertOwnSchool(req, req.params.schoolId);
+    if (!schoolId) {
       res.status(403).json({ error: "Forbidden" });
       return;
     }
@@ -179,45 +237,6 @@ router.delete(
   }
 );
 
-// ─── PATCH /schools/:schoolId/application-form/reorder ───────────────────────
-// Admin: reorder fields — body: { fieldIds: string[] }
-router.patch(
-  "/schools/:schoolId/application-form/reorder",
-  requireAuth,
-  async (req: AuthenticatedRequest, res): Promise<void> => {
-    const schoolId = req.params.schoolId;
-
-    if (req.userRole !== "admin" && req.userRole !== "super_admin") {
-      res.status(403).json({ error: "Forbidden" });
-      return;
-    }
-
-    const { fieldIds } = req.body as { fieldIds?: string[] };
-
-    if (!Array.isArray(fieldIds) || fieldIds.length === 0) {
-      res.status(400).json({ error: "fieldIds must be a non-empty array" });
-      return;
-    }
-
-    // Update sort_order for each field based on array position (1-indexed)
-    const updates = fieldIds.map((id, index) =>
-      supabaseAdmin
-        .from("application_form_fields")
-        .update({ sort_order: index + 1 })
-        .eq("id", id)
-        .eq("school_id", schoolId)
-    );
-
-    const results = await Promise.all(updates);
-
-    const firstError = results.find((r) => r.error);
-    if (firstError?.error) {
-      res.status(500).json({ error: firstError.error.message });
-      return;
-    }
-
-    res.json({ success: true, reordered: fieldIds.length });
-  }
-);
+// PATCH /schools/:schoolId/application-form/reorder: removed (never called by the web app).
 
 export default router;

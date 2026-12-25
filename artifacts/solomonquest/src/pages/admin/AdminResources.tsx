@@ -52,6 +52,9 @@ import {
   Download,
 } from "lucide-react";
 import { toast } from "sonner";
+import { t } from "@/i18n";
+import { formatDate } from "@/i18n/format";
+import { BackLink } from "@/components/layout/BackLink";
 
 type ResourceFileType = "file" | "link" | "video" | "document" | "image";
 type Visibility = "all" | "teachers" | "students" | "admin";
@@ -69,6 +72,7 @@ interface SchoolResource {
   created_at: string;
 }
 
+// Stored category values; shown via categoryLabel().
 const CATEGORIES = [
   "General",
   "Curriculum",
@@ -79,24 +83,24 @@ const CATEGORIES = [
 ];
 
 function fileIconComponent(file_type: string) {
-  const t = (file_type || "").toLowerCase();
-  if (["jpg", "jpeg", "png", "gif", "svg"].includes(t))
-    return <Image className="h-5 w-5 text-emerald-600" />;
-  if (["mp4", "mov", "avi", "webm"].includes(t))
-    return <Film className="h-5 w-5 text-red-600" />;
-  if (["pdf", "doc", "docx", "txt"].includes(t))
-    return <FileText className="h-5 w-5 text-orange-600" />;
-  if (t === "link") return <Link2 className="h-5 w-5 text-blue-600" />;
-  return <File className="h-5 w-5 text-gray-600" />;
+  const ft = (file_type || "").toLowerCase();
+  if (["jpg", "jpeg", "png", "gif", "svg"].includes(ft))
+    return <Image className="h-5 w-5 text-success" />;
+  if (["mp4", "mov", "avi", "webm"].includes(ft))
+    return <Film className="h-5 w-5 text-destructive" />;
+  if (["pdf", "doc", "docx", "txt"].includes(ft))
+    return <FileText className="h-5 w-5 text-warning" />;
+  if (ft === "link") return <Link2 className="h-5 w-5 text-primary" />;
+  return <File className="h-5 w-5 text-muted-foreground" />;
 }
 
 function fileBg(file_type: string) {
-  const t = (file_type || "").toLowerCase();
-  if (["jpg", "jpeg", "png", "gif", "svg"].includes(t)) return "bg-emerald-50";
-  if (["mp4", "mov", "avi", "webm"].includes(t)) return "bg-red-50";
-  if (["pdf", "doc", "docx", "txt"].includes(t)) return "bg-orange-50";
-  if (t === "link") return "bg-blue-50";
-  return "bg-gray-100";
+  const ft = (file_type || "").toLowerCase();
+  if (["jpg", "jpeg", "png", "gif", "svg"].includes(ft)) return "bg-success/10";
+  if (["mp4", "mov", "avi", "webm"].includes(ft)) return "bg-destructive/10";
+  if (["pdf", "doc", "docx", "txt"].includes(ft)) return "bg-warning/10";
+  if (ft === "link") return "bg-primary/10";
+  return "bg-muted";
 }
 
 async function getToken(): Promise<string | null> {
@@ -122,6 +126,27 @@ const defaultForm: AddResourceForm = {
   visibility: "all",
 };
 
+const CATEGORY_KEYS: Record<string, string> = {
+  General: "admin.resources.categories.General",
+  Curriculum: "admin.resources.categories.Curriculum",
+  "Forms & Documents": "admin.resources.categories.Forms",
+  Policies: "admin.resources.categories.Policies",
+  Media: "admin.resources.categories.Media",
+  References: "admin.resources.categories.References",
+};
+
+function categoryLabel(cat: string): string {
+  return CATEGORY_KEYS[cat] ? t(CATEGORY_KEYS[cat]) : cat;
+}
+
+function visibilityText(v: string): string {
+  if (v === "all") return t("admin.resources.everyone");
+  if (v === "teachers") return t("admin.resources.visTeachers");
+  if (v === "students") return t("admin.resources.visStudents");
+  if (v === "admin") return t("admin.resources.visAdmin");
+  return v;
+}
+
 function ResourceCard({
   resource,
   onDelete,
@@ -132,7 +157,7 @@ function ResourceCard({
   onDownload: (resource: SchoolResource) => void;
 }) {
   return (
-    <Card className="border border-gray-200 shadow-sm hover:shadow-md transition-shadow">
+    <Card className="border border-border shadow-sm hover:shadow-md transition-shadow">
       <CardContent className="p-4">
         <div className="flex items-start gap-3">
           <div
@@ -142,31 +167,31 @@ function ResourceCard({
           </div>
           <div className="flex-1 min-w-0">
             <div className="flex items-start justify-between gap-2">
-              <p className="font-semibold text-gray-900 text-sm leading-tight">{resource.title}</p>
+              <p className="min-w-0 break-words font-semibold text-foreground text-sm leading-tight">{resource.title}</p>
               <AlertDialog>
                 <AlertDialogTrigger asChild>
-                  <Button
+                  <Button aria-label={t("common.delete")}
                     variant="ghost"
                     size="icon"
-                    className="h-6 w-6 shrink-0 text-gray-400 hover:text-red-500 hover:bg-red-50"
+                    className="h-6 w-6 shrink-0 text-muted-foreground hover:text-destructive hover:bg-destructive/20"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </Button>
                 </AlertDialogTrigger>
                 <AlertDialogContent>
                   <AlertDialogHeader>
-                    <AlertDialogTitle>Delete Resource?</AlertDialogTitle>
+                    <AlertDialogTitle>{t("admin.resources.deleteTitle")}</AlertDialogTitle>
                     <AlertDialogDescription>
-                      Are you sure you want to delete "{resource.title}"? This cannot be undone.
+                      {t("admin.resources.deleteDesc", { title: resource.title })}
                     </AlertDialogDescription>
                   </AlertDialogHeader>
                   <AlertDialogFooter>
-                    <AlertDialogCancel>Cancel</AlertDialogCancel>
+                    <AlertDialogCancel>{t("common.cancel")}</AlertDialogCancel>
                     <AlertDialogAction
-                      className="bg-red-600 hover:bg-red-700"
+                      className="bg-destructive hover:bg-destructive/90"
                       onClick={() => onDelete(resource.id)}
                     >
-                      Delete
+                      {t("common.delete")}
                     </AlertDialogAction>
                   </AlertDialogFooter>
                 </AlertDialogContent>
@@ -179,7 +204,7 @@ function ResourceCard({
             )}
             <div className="flex items-center gap-2 mt-2 flex-wrap">
               <Badge variant="outline" className="text-xs capitalize">
-                {resource.category}
+                {categoryLabel(resource.category)}
               </Badge>
               <span className="uppercase text-xs text-muted-foreground">{resource.file_type}</span>
               <div className="flex items-center gap-1 text-xs text-muted-foreground">
@@ -189,14 +214,14 @@ function ResourceCard({
                   <Lock className="h-3 w-3" />
                 )}
                 <span className="capitalize">
-                  {resource.visibility === "all" ? "Everyone" : resource.visibility}
+                  {visibilityText(resource.visibility)}
                 </span>
               </div>
               <span className="text-xs text-muted-foreground">
-                By {resource.uploaded_by}
+                {t("admin.resources.by", { name: resource.uploaded_by })}
               </span>
               <span className="text-xs text-muted-foreground">
-                {new Date(resource.created_at).toLocaleDateString()}
+                {formatDate(resource.created_at)}
               </span>
               <span className="flex items-center gap-1 text-xs text-muted-foreground">
                 <Download className="h-3 w-3" />
@@ -214,7 +239,7 @@ function ResourceCard({
               className="inline-flex items-center gap-1.5 text-xs text-primary hover:underline"
             >
               <ExternalLink className="h-3 w-3" />
-              Open resource
+              {t("admin.resources.openResource")}
             </a>
           )}
           <Button
@@ -224,7 +249,7 @@ function ResourceCard({
             onClick={() => onDownload(resource)}
           >
             <Download className="h-3.5 w-3.5" />
-            Download
+            {t("admin.resources.download")}
           </Button>
         </div>
       </CardContent>
@@ -244,7 +269,7 @@ export default function AdminResources() {
   const [form, setForm] = useState<AddResourceForm>(defaultForm);
   const [saving, setSaving] = useState(false);
 
-  const schoolId = (user as any)?.school_id;
+  const schoolId = (user as any)?.schoolId ?? (user as any)?.school_id;
 
   const setField = (key: keyof AddResourceForm, value: string) =>
     setForm((f) => ({ ...f, [key]: value }));
@@ -257,11 +282,11 @@ export default function AdminResources() {
       const res = await fetch(`/api/school-resources?school_id=${schoolId}`, {
         headers: token ? { Authorization: `Bearer ${token}` } : {},
       });
-      if (!res.ok) throw new Error("Failed to fetch resources");
+      if (!res.ok) throw new Error(t("admin.resources.fetchFailed"));
       const data = await res.json();
       setResources(Array.isArray(data) ? data : data.resources ?? []);
     } catch (err: any) {
-      toast.error(err.message || "Could not load resources");
+      toast.error(err.message || t("admin.resources.loadFailed"));
     } finally {
       setLoading(false);
     }
@@ -274,17 +299,16 @@ export default function AdminResources() {
   const handleDownload = async (resource: SchoolResource) => {
     try {
       const token = await getToken();
-      await fetch(`/api/school-resources/${resource.id}/download`, {
+      const res = await fetch(`/api/school-resources/${resource.id}/download`, {
         method: "POST",
         headers: token ? { Authorization: `Bearer ${token}` } : {},
       });
-      setResources((prev) =>
-        prev.map((r) =>
-          r.id === resource.id
-            ? { ...r, download_count: r.download_count + 1 }
-            : r
-        )
-      );
+      if (res.ok) {
+        const { downloadCount } = (await res.json()) as { downloadCount: number };
+        setResources((prev) =>
+          prev.map((r) => (r.id === resource.id ? { ...r, download_count: downloadCount } : r))
+        );
+      }
     } catch {
       // silently update count failed; still open the resource
     }
@@ -292,22 +316,26 @@ export default function AdminResources() {
   };
 
   const handleDelete = async (id: string | number) => {
+    // Server errors used to be ignored: the resource vanished with
+    // "Resource removed" and came back on the next visit.
     try {
       const token = await getToken();
-      await fetch(`/api/school-resources/${id}`, {
+      const res = await fetch(`/api/school-resources/${id}`, {
         method: "DELETE",
         headers: token ? { Authorization: `Bearer ${token}` } : {},
       });
+      if (!res.ok && res.status !== 404) throw new Error(String(res.status));
     } catch {
-      // ignore server errors, remove locally
+      toast.error(t("admin.resources.removeFailed"));
+      return;
     }
     setResources((r) => r.filter((res) => res.id !== id));
-    toast.success("Resource removed");
+    toast.success(t("admin.resources.removed"));
   };
 
   const handleAdd = async () => {
-    if (!form.title.trim()) { toast.error("Title is required"); return; }
-    if (addMode === "link" && !form.file_url.trim()) { toast.error("URL is required"); return; }
+    if (!form.title.trim()) { toast.error(t("admin.resources.titleRequired")); return; }
+    if (addMode === "link" && !form.file_url.trim()) { toast.error(t("admin.resources.urlRequired")); return; }
     setSaving(true);
     try {
       const token = await getToken();
@@ -328,13 +356,13 @@ export default function AdminResources() {
         },
         body: JSON.stringify(body),
       });
-      if (!res.ok) throw new Error("Failed to upload resource");
-      toast.success("Resource added");
+      if (!res.ok) throw new Error(t("admin.resources.uploadResourceFailed"));
+      toast.success(t("admin.resources.added"));
       setForm(defaultForm);
       setAddOpen(false);
       fetchResources();
     } catch (err: any) {
-      toast.error(err.message || "Upload failed");
+      toast.error(err.message || t("admin.resources.uploadFailed"));
     } finally {
       setSaving(false);
     }
@@ -354,21 +382,14 @@ export default function AdminResources() {
 
   return (
     <AdminLayout>
-      <div className="px-6 pt-4 pb-0">
-        <Link href="/dashboard/admin">
-          <button className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors">
-            <ArrowLeft className="h-4 w-4" />
-            Back to Dashboard
-          </button>
-        </Link>
-      </div>
+      <BackLink href="/dashboard/admin" label={t("admin.resources.backToDashboard")} />
       <div className="space-y-6">
         {/* Header */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
-            <h1 className="text-2xl font-bold tracking-tight text-gray-900">School Resource Center</h1>
+            <h1>{t("admin.resources.title")}</h1>
             <p className="text-muted-foreground mt-0.5">
-              Share files, links, and documents with your school community.
+              {t("admin.resources.subtitle")}
             </p>
           </div>
           <div className="flex gap-2">
@@ -378,11 +399,11 @@ export default function AdminResources() {
               onClick={() => { setAddMode("file"); setAddOpen(true); }}
             >
               <Upload className="mr-2 h-4 w-4" />
-              Upload File
+              {t("admin.resources.uploadFile")}
             </Button>
             <Button size="sm" onClick={() => { setAddMode("link"); setAddOpen(true); }}>
               <Plus className="mr-2 h-4 w-4" />
-              Add Resource
+              {t("admin.resources.addResource")}
             </Button>
           </div>
         </div>
@@ -394,11 +415,11 @@ export default function AdminResources() {
             className={`p-3 rounded-xl border text-left transition-all ${
               categoryFilter === "all"
                 ? "border-primary bg-primary/5 ring-1 ring-primary"
-                : "border-gray-200 bg-white hover:border-gray-300"
+                : "border-border bg-card hover:border-input"
             }`}
           >
-            <p className="text-lg font-bold text-gray-900">{resources.length}</p>
-            <p className="text-xs text-muted-foreground">All</p>
+            <p className="text-lg font-bold text-foreground">{resources.length}</p>
+            <p className="text-xs text-muted-foreground">{t("admin.resources.all")}</p>
           </button>
           {CATEGORIES.map((cat) => (
             <button
@@ -407,11 +428,11 @@ export default function AdminResources() {
               className={`p-3 rounded-xl border text-left transition-all ${
                 categoryFilter === cat
                   ? "border-primary bg-primary/5 ring-1 ring-primary"
-                  : "border-gray-200 bg-white hover:border-gray-300"
+                  : "border-border bg-card hover:border-input"
               }`}
             >
-              <p className="text-lg font-bold text-gray-900">{categoryCounts[cat] ?? 0}</p>
-              <p className="text-xs text-muted-foreground truncate">{cat}</p>
+              <p className="text-lg font-bold text-foreground">{categoryCounts[cat] ?? 0}</p>
+              <p className="text-xs text-muted-foreground truncate">{categoryLabel(cat)}</p>
             </button>
           ))}
         </div>
@@ -422,19 +443,19 @@ export default function AdminResources() {
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
             <Input
               className="pl-9"
-              placeholder="Search resources..."
+              placeholder={t("admin.resources.search")}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
           </div>
           <Select value={categoryFilter} onValueChange={setCategoryFilter}>
             <SelectTrigger className="w-48">
-              <SelectValue placeholder="Category" />
+              <SelectValue placeholder={t("admin.resources.category")} />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">All Categories</SelectItem>
+              <SelectItem value="all">{t("admin.resources.allCategories")}</SelectItem>
               {CATEGORIES.map((cat) => (
-                <SelectItem key={cat} value={cat}>{cat}</SelectItem>
+                <SelectItem key={cat} value={cat}>{categoryLabel(cat)}</SelectItem>
               ))}
             </SelectContent>
           </Select>
@@ -443,13 +464,13 @@ export default function AdminResources() {
             onValueChange={(v) => setVisibilityFilter(v as "all" | Visibility)}
           >
             <SelectTrigger className="w-40">
-              <SelectValue placeholder="Visibility" />
+              <SelectValue placeholder={t("admin.resources.visibility")} />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">All Audiences</SelectItem>
-              <SelectItem value="teachers">Teachers only</SelectItem>
-              <SelectItem value="students">Students only</SelectItem>
-              <SelectItem value="admin">Admin only</SelectItem>
+              <SelectItem value="all">{t("admin.resources.allAudiences")}</SelectItem>
+              <SelectItem value="teachers">{t("admin.resources.teachersOnly")}</SelectItem>
+              <SelectItem value="students">{t("admin.resources.studentsOnly")}</SelectItem>
+              <SelectItem value="admin">{t("admin.resources.adminOnly")}</SelectItem>
             </SelectContent>
           </Select>
         </div>
@@ -458,16 +479,16 @@ export default function AdminResources() {
         {loading ? (
           <div className="text-center py-20 text-muted-foreground">
             <Loader2 className="h-8 w-8 mx-auto mb-3 animate-spin opacity-40" />
-            <p>Loading resources...</p>
+            <p>{t("admin.resources.loading")}</p>
           </div>
         ) : filtered.length === 0 ? (
           <div className="text-center py-20 text-muted-foreground">
             <FolderOpen className="h-10 w-10 mx-auto mb-3 opacity-30" />
-            <p className="font-medium">No resources found</p>
+            <p className="font-medium">{t("admin.resources.noneFound")}</p>
             <p className="text-sm mt-1">
               {search || categoryFilter !== "all"
-                ? "Try adjusting your filters."
-                : "Add your first resource to get started."}
+                ? t("admin.resources.adjustFilters")
+                : t("admin.resources.addFirst")}
             </p>
             {!search && (
               <Button
@@ -476,7 +497,7 @@ export default function AdminResources() {
                 onClick={() => { setAddMode("link"); setAddOpen(true); }}
               >
                 <Plus className="mr-2 h-4 w-4" />
-                Add Resource
+                {t("admin.resources.addResource")}
               </Button>
             )}
           </div>
@@ -498,44 +519,44 @@ export default function AdminResources() {
       <Dialog open={addOpen} onOpenChange={setAddOpen}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>{addMode === "link" ? "Add Resource" : "Upload Resource"}</DialogTitle>
+            <DialogTitle>{addMode === "link" ? t("admin.resources.addResource") : t("admin.resources.uploadResource")}</DialogTitle>
           </DialogHeader>
           <div className="space-y-4 mt-2">
             {/* Mode toggle */}
-            <div className="flex rounded-lg border p-1 gap-1 bg-gray-50">
+            <div className="flex rounded-lg border p-1 gap-1 bg-muted/50">
               <button
                 onClick={() => setAddMode("link")}
                 className={`flex-1 flex items-center justify-center gap-2 py-1.5 rounded-md text-sm font-medium transition-colors ${
-                  addMode === "link" ? "bg-white shadow-sm text-gray-900" : "text-muted-foreground"
+                  addMode === "link" ? "bg-card shadow-sm text-foreground" : "text-muted-foreground"
                 }`}
               >
                 <Link2 className="h-3.5 w-3.5" />
-                Link / URL
+                {t("admin.resources.linkUrl")}
               </button>
               <button
                 onClick={() => setAddMode("file")}
                 className={`flex-1 flex items-center justify-center gap-2 py-1.5 rounded-md text-sm font-medium transition-colors ${
-                  addMode === "file" ? "bg-white shadow-sm text-gray-900" : "text-muted-foreground"
+                  addMode === "file" ? "bg-card shadow-sm text-foreground" : "text-muted-foreground"
                 }`}
               >
                 <Upload className="h-3.5 w-3.5" />
-                File URL
+                {t("admin.resources.fileUrl")}
               </button>
             </div>
 
             <div className="space-y-1.5">
-              <Label>Title *</Label>
-              <Input
-                placeholder="Resource title..."
+              <Label htmlFor="adminresources-title">{t("admin.resources.titleLabel")}</Label>
+              <Input id="adminresources-title"
+                placeholder={t("admin.resources.titlePlaceholder")}
                 value={form.title}
                 onChange={(e) => setField("title", e.target.value)}
               />
             </div>
 
             <div className="space-y-1.5">
-              <Label>Description</Label>
-              <Textarea
-                placeholder="Brief description..."
+              <Label htmlFor="adminresources-description">{t("admin.resources.description")}</Label>
+              <Textarea id="adminresources-description"
+                placeholder={t("admin.resources.descriptionPlaceholder")}
                 rows={2}
                 value={form.description}
                 onChange={(e) => setField("description", e.target.value)}
@@ -543,9 +564,10 @@ export default function AdminResources() {
             </div>
 
             <div className="space-y-1.5">
-              <Label>{addMode === "link" ? "URL *" : "File URL *"}</Label>
+              <Label>{addMode === "link" ? t("admin.resources.urlLabel") : t("admin.resources.fileUrlLabel")}</Label>
               <Input
                 type="url"
+                aria-label={addMode === "link" ? t("admin.resources.urlLabel") : t("admin.resources.fileUrlLabel")}
                 placeholder="https://..."
                 value={form.file_url}
                 onChange={(e) => setField("file_url", e.target.value)}
@@ -554,14 +576,14 @@ export default function AdminResources() {
 
             {addMode === "file" && (
               <div className="space-y-1.5">
-                <Label>File Type</Label>
+                <Label htmlFor="adminresources-file-type">{t("admin.resources.fileType")}</Label>
                 <Select value={form.file_type} onValueChange={(v) => setField("file_type", v)}>
-                  <SelectTrigger>
+                  <SelectTrigger id="adminresources-file-type">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    {["pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "jpg", "png", "txt", "mp4", "other"].map((t) => (
-                      <SelectItem key={t} value={t}>{t.toUpperCase()}</SelectItem>
+                    {["pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "jpg", "png", "txt", "mp4", "other"].map((ft) => (
+                      <SelectItem key={ft} value={ft}>{ft.toUpperCase()}</SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
@@ -570,29 +592,29 @@ export default function AdminResources() {
 
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5">
-                <Label>Category</Label>
+                <Label htmlFor="adminresources-category">{t("admin.resources.category")}</Label>
                 <Select value={form.category} onValueChange={(v) => setField("category", v)}>
-                  <SelectTrigger>
+                  <SelectTrigger id="adminresources-category">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
                     {CATEGORIES.map((cat) => (
-                      <SelectItem key={cat} value={cat}>{cat}</SelectItem>
+                      <SelectItem key={cat} value={cat}>{categoryLabel(cat)}</SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
               </div>
               <div className="space-y-1.5">
-                <Label>Visible to</Label>
+                <Label htmlFor="adminresources-visible-to">{t("admin.resources.visibleTo")}</Label>
                 <Select value={form.visibility} onValueChange={(v) => setField("visibility", v)}>
-                  <SelectTrigger>
+                  <SelectTrigger id="adminresources-visible-to">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="all">Everyone</SelectItem>
-                    <SelectItem value="teachers">Teachers only</SelectItem>
-                    <SelectItem value="students">Students only</SelectItem>
-                    <SelectItem value="admin">Admin only</SelectItem>
+                    <SelectItem value="all">{t("admin.resources.everyone")}</SelectItem>
+                    <SelectItem value="teachers">{t("admin.resources.teachersOnly")}</SelectItem>
+                    <SelectItem value="students">{t("admin.resources.studentsOnly")}</SelectItem>
+                    <SelectItem value="admin">{t("admin.resources.adminOnly")}</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
@@ -604,7 +626,7 @@ export default function AdminResources() {
               ) : (
                 <Plus className="mr-2 h-4 w-4" />
               )}
-              {addMode === "link" ? "Add Resource" : "Upload Resource"}
+              {addMode === "link" ? t("admin.resources.addResource") : t("admin.resources.uploadResource")}
             </Button>
           </div>
         </DialogContent>

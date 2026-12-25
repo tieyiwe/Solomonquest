@@ -1,5 +1,18 @@
+// First: a "View school (read only)" tab sends its view token on every API
+// call, and nothing it sends can change anything (lib/viewOnly.ts).
+import "./lib/viewOnly";
 import { createRoot } from "react-dom/client";
 import App from "./App";
 import "./index.css";
+import { initI18n } from "./i18n";
+import { installTranslateGuard } from "./lib/translateGuard";
+import { installSchoolHeader } from "./lib/activeSchool";
 
-createRoot(document.getElementById("root")!).render(<App />);
+installTranslateGuard();
+installSchoolHeader();
+
+// Load the visitor's language before the first paint so the page never
+// flashes in English first. English is bundled, so this is instant for it.
+void initI18n().finally(() => {
+  createRoot(document.getElementById("root")!).render(<App />);
+});

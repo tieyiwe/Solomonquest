@@ -1,0 +1,42 @@
+{
+  "requestFailed": "La requête a échoué : {{status}}",
+  "overview": {
+    "title": "Mes enfants",
+    "subtitle": "Notes, présence et frais de scolarité en un coup d'œil.",
+    "noChildren": "Aucun élève lié pour l'instant. Contactez le secrétariat de l'école pour lier votre compte.",
+    "id": "ID : {{id}}",
+    "progressReport": "Bulletin de progrès",
+    "recentGrades": "Notes récentes",
+    "noGrades": "Aucun travail noté pour l'instant.",
+    "attendance30": "Présence (30 j)",
+    "present": "Présent : {{n}}",
+    "absent": "Absent : {{n}}",
+    "late": "Retard : {{n}}",
+    "noData": "Aucune donnée.",
+    "noTuition": "Aucun frais enregistré.",
+    "tuitionLink": "Solde, paiements et reçus",
+    "announcements": "Annonces de l'école et des classes",
+    "teacherFeedback": "Commentaire :"
+  },
+  "tuition": {
+    "title": "Frais de scolarité",
+    "back": "Retour à l'aperçu",
+    "subtitle": "Solde, échéancier et reçus.",
+    "subtitleFor": "Solde, échéancier et reçus de {{name}}.",
+    "chooseStudent": "Choisir un élève",
+    "noChildren": "Aucun élève n'est encore lié à votre compte.",
+    "noTuitionFor": "Aucun frais enregistré pour {{name}}.",
+    "noTuitionThis": "Aucun frais enregistré pour cet élève.",
+    "schedule": "Échéancier",
+    "due": "Échéance le {{date}}",
+    "overdueSuffix": " · en retard",
+    "leftSuffix": " · reste {{amount}}",
+    "status": {
+      "paid": "Payé",
+      "partial": "Payé en partie",
+      "pending": "Impayé"
+    },
+    "flexibleItem": "Payez n'importe quel montant, à tout moment",
+    "dueBy": "Solde total dû avant le {{date}}"
+  }
+}

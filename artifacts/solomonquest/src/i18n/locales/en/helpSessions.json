@@ -1,0 +1,230 @@
+{
+  "title": "Help sessions",
+  "about": "Let someone you trust step into your account for a few minutes and fix something with you. You watch every move and can stop at any moment.",
+  "online": "Online",
+  "until": "until {{time}}",
+  "stop": "Stop",
+  "stopFailed": "Couldn't stop it. Check your connection and try again.",
+  "cancel": "Cancel",
+  "loadFailed": "Couldn't load your help sessions.",
+  "tryAgain": "Try again",
+  "elsewhere": "You are helping {{name}}, but not in this tab. Use the tab where you entered the code, or stop here and start again.",
+  "areas": {
+    "learning": {
+      "name": "Learning",
+      "about": "Courses, lessons, assignments, quizzes, calendar and materials."
+    },
+    "records": {
+      "name": "Grades and records",
+      "about": "Grades, transcripts, attendance, certificates and reports."
+    },
+    "people": {
+      "name": "People",
+      "about": "Users, admissions, applications and enrolments."
+    },
+    "settings": {
+      "name": "School settings",
+      "about": "School details, branding, giving pages and imports."
+    },
+    "account": {
+      "name": "Your profile",
+      "about": "Name, photo, phone and preferences. Never your password."
+    },
+    "money": {
+      "name": "Payments",
+      "about": "Tuition, fees, accounting and payment records."
+    },
+    "messages": {
+      "name": "Messages",
+      "about": "Reading chats and messages. A helper can never write one."
+    },
+    "delete": {
+      "name": "Deleting",
+      "about": "Deleting one thing, once. Each deletion asks again."
+    }
+  },
+  "error": {
+    "never": "A helper can't do this, whatever the permission. The account's owner does it.",
+    "closed": "This school keeps this area closed to helpers.",
+    "paused": "Paused: the person you're helping isn't watching right now.",
+    "permission": "This needs the permission of the person you're helping.",
+    "over": "This help session is over.",
+    "busy": "One of you is already in a help session. End it first.",
+    "codeWrong": "That isn't the code. Ask them to read it again.",
+    "codeOld": "That code is no longer valid. Ask them for a new one.",
+    "locked": "Too many wrong codes. This help session is closed. Send a new request.",
+    "refused": "They have said no to this.",
+    "off": "Help sessions are switched off in this school.",
+    "notAllowed": "You can't have a help session with this person.",
+    "alreadyOpen": "You already have an open request with this person.",
+    "tooMany": "That's a lot of requests. Try again in an hour.",
+    "setup": "Help sessions aren't set up on this platform yet.",
+    "describe": "Choose what it's about and describe it in a few words.",
+    "shots": "Attach up to 3 pictures (JPEG, PNG or WebP).",
+    "answered": "The person you helped has already answered.",
+    "notDone": "You can mark it once the session is over.",
+    "noScreen": "Paused: the person you're helping can't see your screen right now. Nothing was changed. Try again in a moment.",
+    "viewAs": "You are viewing this account as someone else. Only its owner can use help sessions."
+  },
+  "helper": {
+    "bar": "You are in {{name}}'s account. They see everything you do.",
+    "paused": "Paused until {{name}} is back on their screen.",
+    "lost": "Connection lost. Trying again…",
+    "leave": "Leave",
+    "needs": "{{area}}: {{name}} has to allow this first.",
+    "asking": "Waiting for {{name}} to allow {{area}}…",
+    "ask": "Ask permission",
+    "allowed": "You may now open {{area}}.",
+    "allowedOnce": "You may delete one thing.",
+    "refused": "{{area}}: they said no.",
+    "noPicture": "Paused: {{name}} can't see your screen right now. It goes on by itself when the picture is back.",
+    "tooLarge": "Paused: this page is too large to show {{name}}. Open another page to go on."
+  },
+  "helped": {
+    "bar": "{{name}} is helping you in your account",
+    "watch": "Watch",
+    "noPicture": "{{name}} is paused: their screen isn't reaching you"
+  },
+  "asked": {
+    "title": "{{name}} is asking for permission",
+    "open": "May {{name}} open {{area}}?",
+    "delete": "May {{name}} delete something in your account?",
+    "yes": "Allow",
+    "once": "Allow once",
+    "no": "Don't allow"
+  },
+  "code": {
+    "title": "Give {{name}} the code",
+    "about": "{{name}} is ready to help. Show the code and read it out to them, in person or by phone. They come in as soon as they have typed it.",
+    "show": "Show the code",
+    "again": "New code",
+    "until": "Valid until {{time}}, for this session only",
+    "warning": "Give it only to {{name}}. Nobody from SolomonQuest will ever ask you for it."
+  },
+  "enter": {
+    "title": "Help {{name}}",
+    "label": "Code from {{name}}",
+    "about": "{{name}} has the code on their Help sessions page. Ask them to read it to you. Once in, you work in their account: they see your mouse and everything you do.",
+    "go": "Start helping"
+  },
+  "live": {
+    "about": "You see their screen here. The session ends by {{time}} at the latest.",
+    "waiting": "The picture appears in a moment…",
+    "away": "{{name}} has left the screen for a moment.",
+    "offline": "Your connection dropped. Your helper is paused until you're back.",
+    "changes": "What was changed",
+    "changesAbout": "Kept by SolomonQuest, not by the helper.",
+    "noChanges": "Nothing has been changed.",
+    "allowed": "What you allowed",
+    "takeBack": "Take back",
+    "noPicture": "{{name}}'s screen isn't reaching you, so they can't open or change anything. It goes on when the picture is back.",
+    "unreadable": "This picture is out of date: the latest one can't be shown. Tap Stop if it stays like this.",
+    "failed": "Failed. Part of it may have been saved."
+  },
+  "pending": {
+    "youAsked": "You asked {{name}} for help.",
+    "youOffered": "You offered {{name}} your help.",
+    "theyAsk": "{{name}} is asking for your help.",
+    "theyOffer": "{{name}} offers to help you in your account.",
+    "waiting": "Waiting for an answer until {{time}}",
+    "accept": "Accept",
+    "decline": "Decline"
+  },
+  "start": {
+    "ask": "Ask for help",
+    "askAbout": "Choose who may help you. They only get in with your code.",
+    "offer": "Offer help",
+    "offerAbout": "Choose the admin you want to help. They accept and give you a code.",
+    "who": "Who?",
+    "nobody": "There's nobody you can ask right now.",
+    "topic": "What is it about? (optional)",
+    "topicHint": "For example: I can't find where to hand in my assignment.",
+    "sendAsk": "Send request",
+    "sendOffer": "Send offer",
+    "sent": "Sent. You'll be told when they answer.",
+    "category": "What is it about?",
+    "choose": "Choose a category",
+    "describe": "Describe what you need help with"
+  },
+  "ended": {
+    "stopped": "Stopped",
+    "left": "Helper left",
+    "expired": "Time was up",
+    "declined": "Declined",
+    "cancelled": "Cancelled",
+    "access": "No longer possible",
+    "disabled": "Switched off",
+    "wrong_code": "Wrong codes"
+  },
+  "past": {
+    "title": "Earlier sessions",
+    "helped": "You were helped",
+    "helping": "You helped"
+  },
+  "rules": {
+    "title": "Rules for this school",
+    "about": "What a helper may open, for every help session in this school.",
+    "enabled": "Allow help sessions",
+    "enabledAbout": "Switching this off ends the ones that are running.",
+    "teachersHelp": "Teachers can help",
+    "teachersHelpAbout": "Students and parents may ask their own teachers. Otherwise only admins.",
+    "adminsOffer": "Admins can offer help",
+    "adminsOfferAbout": "An admin may offer another admin help, without being asked.",
+    "length": "Longest session",
+    "minutes_one": "{{count}} minute",
+    "minutes_other": "{{count}} minutes",
+    "areasTitle": "What a helper may open",
+    "areasAbout": "Each person can always say no, and take a yes back.",
+    "open": "Without asking",
+    "ask": "Only with permission",
+    "closed": "Never",
+    "never": "Never possible for a helper: passwords and sign-in, roles and admin permissions, ownership, Stripe and Zelle settings, paying, writing in someone's name, taking a quiz or handing in work, and downloads. Payments, messages and deleting always ask.",
+    "saved": "Saved",
+    "failed": "Couldn't save. Nothing was changed."
+  },
+  "categories": {
+    "courses": "Courses and lessons",
+    "assignments": "Assignments and quizzes",
+    "grades": "Grades and transcripts",
+    "schedule": "Schedule and attendance",
+    "payments": "Payments",
+    "messages": "Chat and messages",
+    "account": "My account and profile",
+    "people": "People and admissions",
+    "school_setup": "School settings",
+    "technical": "Something isn't working",
+    "other": "Something else"
+  },
+  "shots": {
+    "add": "Add a screenshot",
+    "about": "Up to 3 pictures. Only the person you ask sees them, and they are deleted after 7 days.",
+    "open": "Screenshot {{number}}",
+    "remove": "Remove screenshot {{number}}",
+    "bad": "{{name}} can't be used. Choose a JPEG, PNG or WebP picture."
+  },
+  "outcome": {
+    "question": "Did this help session solve it?",
+    "solved": "Solved",
+    "pending": "Still open",
+    "unmarked": "Not marked yet",
+    "markSolved": "Solved",
+    "markPending": "Still open",
+    "again": "Ask again",
+    "thanks": "Good to hear. Marked as solved."
+  },
+  "log": {
+    "title": "Help log",
+    "about": "Every help session in this school: who started it, who helped whom, and what was changed. Kept 13 months. Notes and screenshots stay between the two people.",
+    "empty": "No help sessions yet.",
+    "who": "Helper: {{helper}}. Being helped: {{helped}}",
+    "asked": "{{name}} asked",
+    "offered": "{{name}} offered",
+    "youAsked": "You asked",
+    "youOffered": "You offered",
+    "running": "Running now",
+    "waiting": "Waiting",
+    "changes_one": "{{count}} change",
+    "changes_other": "{{count}} changes",
+    "older": "Show older"
+  }
+}

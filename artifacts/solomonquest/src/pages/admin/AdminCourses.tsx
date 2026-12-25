@@ -1,12 +1,21 @@
-import { useState } from "react";
+import { LoadFailed } from "@/components/common/States";
+import { okJson } from "@/lib/okJson";
+import { useState, useEffect } from "react";
+import { installmentProblem, paymentCodeMessage } from "@/lib/paymentErrors";
 import { Link } from "wouter";
 import { AdminLayout } from "@/components/layout/AdminLayout";
+import { StudentDetailDialog } from "@/components/StudentDetailDialog";
+import { MessagePersonButton } from "@/components/chat/MessagePerson";
+import { useBulkSelection } from "@/components/bulk/useBulkSelection";
+import { BulkHeaderCheckbox, BulkRowCheckbox } from "@/components/bulk/BulkActionBar";
+import { CoursesBulkActions } from "@/components/bulk/CoursesBulkActions";
 import {
   useListCourses,
   useCreateCourse,
   useUpdateCourse,
   useDeleteCourse,
   useListUsers,
+  useListPrograms,
   getListCoursesQueryKey,
 } from "@workspace/api-client-react";
 import { supabase } from "@/lib/supabase";
@@ -64,34 +73,402 @@ import {
   GraduationCap,
   UserPlus,
   Radio,
+  History,
+  Layers,
 } from "lucide-react";
 import { toast } from "sonner";
 import { useQueryClient } from "@tanstack/react-query";
 import type { Course } from "@workspace/api-client-react";
+import { generateSemesterOptions, CUSTOM_SEMESTER_VALUE } from "@/lib/semesters";
+import { LoadingRows } from "@/components/common/States";
+import { Rich } from "@/components/accounting/Rich";
+import { DeleteCourseRecordsDialog, type CourseImpact, type CourseRecordsInfo } from "@/components/admin/DeleteCourseRecordsDialog";
+import { InstallmentChoice, installmentFields, MAX_INSTALLMENTS, type InstallmentMode } from "@/components/accounting/InstallmentChoice";
+import { money } from "@/components/accounting/shared";
+import { t } from "@/i18n";
+import { formatDateTime } from "@/i18n/format";
+import { useAuth } from "@/contexts/AuthContext";
+import { BackLink } from "@/components/layout/BackLink";
 
 interface CourseFormData {
   title: string;
   code: string;
   term: string;
+  termStartDate: string;
+  termEndDate: string;
+  termId: string;
   description: string;
   teacherId: string;
+  programId: string;
   isPublished: boolean;
   isLive: boolean;
   classDate: string;
   classEndTime: string;
+  attendanceWeightPercent: string;
 }
 
 const defaultForm: CourseFormData = {
   title: "",
   code: "",
   term: "",
+  termStartDate: "",
+  termEndDate: "",
+  termId: "",
   description: "",
   teacherId: "",
+  programId: "",
   isPublished: false,
   isLive: false,
   classDate: "",
   classEndTime: "",
+  attendanceWeightPercent: "0",
 };
+
+interface ScheduleTerm {
+  id: string;
+  name: string;
+}
+
+function useScheduleTerms() {
+  const [terms, setTerms] = useState<ScheduleTerm[]>([]);
+  useEffect(() => {
+    apiFetch("/api/terms")
+      .then((res) => (res.ok ? res.json() : []))
+      .then((data) => setTerms((data ?? []).map((tm: any) => ({ id: tm.id, name: tm.name }))))
+      .catch(() => {});
+  }, []);
+  return terms;
+}
+
+async function apiFetch(path: string, options: RequestInit = {}) {
+  const {
+    data: { session },
+  } = await supabase.auth.getSession();
+  return fetch(path, {
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${session?.access_token}`,
+      ...(options.headers ?? {}),
+    },
+  });
+}
+
+interface TuitionPlan {
+  id: string;
+  amountCents: number;
+  currency?: string | null;
+  allowFullPayment: boolean;
+  allowInstallments: boolean;
+  installmentCount: number;
+  installmentMode?: InstallmentMode;
+  balanceDueDate?: string | null;
+}
+
+/**
+ * A stand-alone course's own price. A course inside a program has none: its
+ * students are charged the program's tuition once (school > program >
+ * course), so for those this only explains where the price is set, and
+ * mentions an old price saved on the course that is not charged.
+ */
+function TuitionTab({ courseId, programId, programName }: { courseId: string; programId?: string | null; programName?: string | null }) {
+  const [amount, setAmount] = useState("");
+  const [allowFull, setAllowFull] = useState(true);
+  const [allowInstallments, setAllowInstallments] = useState(false);
+  const [installmentCount, setInstallmentCount] = useState("2");
+  const [installmentMode, setInstallmentMode] = useState<InstallmentMode>("fixed");
+  const [dueDate, setDueDate] = useState("");
+  const [existingPlan, setExistingPlan] = useState<TuitionPlan | null>(null);
+  const [existingPlanId, setExistingPlanId] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const flexible = allowInstallments && installmentMode === "flexible";
+
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    setLoading(true);
+    setFailed(false);
+    apiFetch(`/api/tuition-plans?courseId=${courseId}`)
+      .then(okJson)
+      .then((plans: TuitionPlan[]) => {
+        const plan = plans?.[0];
+        if (plan) {
+          setExistingPlan(plan);
+          setExistingPlanId(plan.id);
+          setAmount((plan.amountCents / 100).toFixed(2));
+          setAllowFull(plan.allowFullPayment);
+          setAllowInstallments(plan.allowInstallments);
+          setInstallmentCount(String(Math.max(2, plan.installmentCount)));
+          setInstallmentMode(plan.installmentMode === "flexible" ? "flexible" : "fixed");
+          setDueDate(plan.balanceDueDate ?? "");
+        }
+      })
+      .catch(() => setFailed(true))
+      .finally(() => setLoading(false));
+  }, [courseId, attempt]);
+
+  const handleSave = async () => {
+    if (!amount.trim() || parseFloat(amount) < 0) {
+      toast.error(t("admin.courses.validTuition"));
+      return;
+    }
+    if (!allowFull && !allowInstallments) {
+      toast.error(t("admin.courses.enableOption"));
+      return;
+    }
+    if (!flexible && allowInstallments && parseInt(installmentCount, 10) > MAX_INSTALLMENTS) {
+      toast.error(t("accounting.fees.badInstallmentCount", { max: MAX_INSTALLMENTS }));
+      return;
+    }
+    const small = installmentProblem(Math.round(parseFloat(amount) * 100), { flexible, allowInstallments, count: installmentCount });
+    if (small) {
+      toast.error(small);
+      return;
+    }
+    setSaving(true);
+    try {
+      const res = await apiFetch("/api/tuition-plans", {
+        method: "POST",
+        body: JSON.stringify({
+          courseId,
+          amountCents: Math.round(parseFloat(amount) * 100),
+          allowFullPayment: allowFull || flexible,
+          allowInstallments,
+          ...installmentFields(allowInstallments, installmentMode, installmentCount, dueDate),
+        }),
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(paymentCodeMessage(err.code) ?? (err.error || t("admin.courses.tuitionFailed")));
+      }
+      const data = await res.json();
+      setExistingPlanId(data.id);
+      toast.success(t("admin.courses.tuitionSaved"));
+    } catch (err: any) {
+      toast.error(err.message || t("admin.courses.tuitionFailed"));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  if (loading) return <LoadingRows rows={3} />;
+  if (failed) return <LoadFailed onRetry={() => setAttempt((n) => n + 1)} />;
+
+  if (programId) {
+    return (
+      <div className="space-y-2 rounded-lg border p-3 text-sm" data-testid="course-tuition-from-program">
+        <p>{programName ? t("admin.courses.tuitionFromProgram", { program: programName }) : t("admin.courses.tuitionFromProgramUnnamed")}</p>
+        {existingPlan && existingPlan.amountCents > 0 && (
+          <p className="text-xs text-muted-foreground" data-testid="course-own-price-unused">
+            {t("admin.courses.ownPriceUnused", { amount: money(existingPlan.amountCents, existingPlan.currency) })}
+          </p>
+        )}
+        <Button size="sm" variant="outline" asChild>
+          <Link href="/dashboard/admin/programs">{t("admin.courses.setProgramPrice")}</Link>
+        </Button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-4">
+      <p className="text-xs text-muted-foreground">
+        {t("admin.courses.tuitionNote")}
+      </p>
+      <div className="space-y-1.5">
+        <Label htmlFor="admincourses-tuition-amount-usd">{t("admin.courses.tuitionAmount")}</Label>
+        <Input id="admincourses-tuition-amount-usd" type="number" min="0" step="0.01" placeholder="0.00" value={amount} onChange={(e) => setAmount(e.target.value)} />
+      </div>
+      <div className="flex items-center justify-between rounded-lg border p-3">
+        <div>
+          <p className="text-sm font-medium">{t("admin.courses.allowFull")}</p>
+          <p className="text-xs text-muted-foreground">{t("admin.courses.allowFullHint")}</p>
+        </div>
+        <Switch checked={allowFull || flexible} disabled={flexible} onCheckedChange={setAllowFull} aria-label={t("admin.courses.allowFull")} />
+      </div>
+      <div className="flex items-center justify-between rounded-lg border p-3">
+        <div>
+          <p className="text-sm font-medium">{t("admin.courses.allowInstallments")}</p>
+          <p className="text-xs text-muted-foreground">{t("admin.courses.allowInstallmentsHint")}</p>
+        </div>
+        <Switch checked={allowInstallments} onCheckedChange={setAllowInstallments} aria-label={t("admin.courses.allowInstallments")} />
+      </div>
+      {allowInstallments && (
+        <InstallmentChoice
+          idPrefix="admincourses-installments"
+          mode={installmentMode}
+          onModeChange={setInstallmentMode}
+          count={installmentCount}
+          onCountChange={setInstallmentCount}
+          dueDate={dueDate}
+          onDueDateChange={setDueDate}
+          amountCents={Number.isFinite(parseFloat(amount)) ? Math.round(parseFloat(amount) * 100) : null}
+        />
+      )}
+      <Button onClick={handleSave} disabled={saving} size="sm">
+        {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+        {existingPlanId ? t("admin.courses.updateTuition") : t("admin.courses.saveTuition")}
+      </Button>
+    </div>
+  );
+}
+
+interface RosterStudent {
+  id: string;
+  firstName: string | null;
+  lastName: string | null;
+  avatarUrl: string | null;
+}
+
+interface CourseAuditLogEntry {
+  id: string;
+  action: "created" | "teacher_assigned" | "teacher_unassigned";
+  performedByName: string | null;
+  previousTeacherName: string | null;
+  newTeacherName: string | null;
+  createdAt: string;
+}
+
+function describeAuditEntry(entry: CourseAuditLogEntry): string {
+  const actor = entry.performedByName ?? t("admin.courses.someone");
+  if (entry.action === "created") {
+    return entry.newTeacherName
+      ? t("admin.courses.auditCreatedAssigned", { actor, teacher: entry.newTeacherName })
+      : t("admin.courses.auditCreated", { actor });
+  }
+  if (entry.action === "teacher_assigned") {
+    return entry.previousTeacherName
+      ? t("admin.courses.auditReassigned", { actor, from: entry.previousTeacherName, to: entry.newTeacherName })
+      : t("admin.courses.auditAssigned", { actor, teacher: entry.newTeacherName });
+  }
+  return t("admin.courses.auditRemoved", { actor, teacher: entry.previousTeacherName ?? t("admin.courses.theTeacher") });
+}
+
+function CourseHistoryDialog({ course }: { course: Course }) {
+  const [open, setOpen] = useState(false);
+  const [entries, setEntries] = useState<CourseAuditLogEntry[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    if (!open) return;
+    setLoading(true);
+    apiFetch(`/api/courses/${course.id}/audit-log`)
+      .then(okJson)
+      .then((data) => { setEntries(data); setFailed(false); })
+      .catch(() => setFailed(true))
+      .finally(() => setLoading(false));
+  }, [open, course.id, attempt]);
+
+  const createdAt = (course as any).createdAt as string | null | undefined;
+  const createdByName = (course as any).createdByName as string | null | undefined;
+
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild>
+        <Button variant="ghost" size="sm" className="h-8 w-8 p-0" title={t("admin.courses.courseHistory")} aria-label={t("admin.courses.courseHistory")}>
+          <History className="h-3.5 w-3.5" />
+        </Button>
+      </DialogTrigger>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>{t("admin.courses.historyTitle", { title: course.title })}</DialogTitle>
+        </DialogHeader>
+        <div className="space-y-3">
+          {createdAt && (
+            <p className="text-sm text-muted-foreground">
+              <Rich
+                text={t("admin.courses.builtBy", { name: createdByName ?? t("admin.courses.unknown"), date: formatDateTime(createdAt) })}
+                tags={{ b: (s) => <span className="font-medium text-foreground">{s}</span> }}
+              />
+            </p>
+          )}
+          <div className="border rounded-lg divide-y max-h-80 overflow-y-auto">
+            {loading ? (
+              <div className="p-4 space-y-2">
+                <Skeleton className="h-4 w-full" />
+                <Skeleton className="h-4 w-3/4" />
+              </div>
+            ) : failed ? (
+              <LoadFailed onRetry={() => setAttempt((n) => n + 1)} />
+            ) : !entries || entries.length === 0 ? (
+              <p className="p-4 text-sm text-muted-foreground">{t("admin.courses.noLog")}</p>
+            ) : (
+              entries.map((entry) => (
+                <div key={entry.id} className="p-3 text-sm">
+                  <p>{describeAuditEntry(entry)}</p>
+                  <p className="text-xs text-muted-foreground mt-0.5">
+                    {formatDateTime(entry.createdAt)}
+                  </p>
+                </div>
+              ))
+            )}
+          </div>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function CourseRosterTab({ courseId }: { courseId: string }) {
+  const [students, setStudents] = useState<RosterStudent[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [viewStudentId, setViewStudentId] = useState<string | null>(null);
+
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    setLoading(true);
+    setFailed(false);
+    apiFetch(`/api/courses/${courseId}/students`)
+      .then(okJson)
+      .then((data) => setStudents(Array.isArray(data) ? data : []))
+      .catch(() => setFailed(true))
+      .finally(() => setLoading(false));
+  }, [courseId, attempt]);
+
+  if (loading) return <LoadingRows rows={3} />;
+  if (failed) return <LoadFailed onRetry={() => setAttempt((n) => n + 1)} />;
+
+  return (
+    <div>
+      {students.length === 0 ? (
+        <p className="text-sm text-muted-foreground">{t("admin.courses.noRoster")}</p>
+      ) : (
+        <ul className="divide-y rounded-lg border">
+          {students.map((s) => (
+            <li key={s.id} className="flex items-center gap-2 pr-2">
+              <button
+                className="min-w-0 flex-1 flex items-center gap-2.5 px-3 py-2 text-left hover:bg-muted/50"
+                onClick={() => setViewStudentId(s.id)}
+              >
+                <div className="h-7 w-7 rounded-full bg-primary/10 text-primary text-xs font-semibold flex items-center justify-center shrink-0">
+                  {`${s.firstName?.[0] ?? ""}${s.lastName?.[0] ?? ""}`.toUpperCase() || "S"}
+                </div>
+                <span className="text-sm font-medium text-foreground">
+                  {s.firstName} {s.lastName}
+                </span>
+              </button>
+              <MessagePersonButton
+                labelFromSm
+                target={{ id: s.id, name: `${s.firstName ?? ""} ${s.lastName ?? ""}`.trim() || null, role: "student" }}
+              />
+            </li>
+          ))}
+        </ul>
+      )}
+      <StudentDetailDialog
+        studentId={viewStudentId}
+        open={!!viewStudentId}
+        onOpenChange={(v) => { if (!v) setViewStudentId(null); }}
+      />
+    </div>
+  );
+}
 
 async function updateLiveSettings(
   courseId: string,
@@ -110,9 +487,144 @@ async function updateLiveSettings(
   });
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));
-    throw new Error(err.message || "Failed to update live settings");
+    throw new Error(err.error || err.message || t("admin.courses.liveFailed"));
   }
   return res.json();
+}
+
+/**
+ * How people pay to enroll in a new stand-alone course (from the school's
+ * public page, no application review): free, one price, or an enrollment fee
+ * that secures the seat with the rest of the tuition paid later in fixed
+ * installments or flexibly. Saved after the course is created, as the
+ * course's tuition plan (POST /tuition-plans) and its enrollment fee (the
+ * course's registration fee, PUT /tuition/registration-fee).
+ */
+type EnrollPricingMode = "free" | "price" | "fee";
+interface EnrollPricingDraft {
+  mode: EnrollPricingMode;
+  price: string;
+  fee: string;
+  rest: string;
+  installmentMode: InstallmentMode;
+  count: string;
+  payBy: string;
+}
+const defaultPricing: EnrollPricingDraft = { mode: "free", price: "", fee: "", rest: "", installmentMode: "fixed", count: "3", payBy: "" };
+const toCentsOrNull = (v: string): number | null => {
+  const n = Number(String(v).replace(",", "."));
+  return Number.isFinite(n) && n >= 0 ? Math.round(n * 100) : null;
+};
+
+/** The problem with a draft (translated), or null when it can be saved. */
+function pricingProblem(d: EnrollPricingDraft, currency = "usd"): string | null {
+  if (d.mode === "price" && !((toCentsOrNull(d.price) ?? 0) > 0)) return t("admin.courses.enrollPricing.needPrice");
+  if (d.mode === "price") return installmentProblem(toCentsOrNull(d.price), { flexible: false, allowInstallments: false, count: 1, currency });
+  if (d.mode === "fee") {
+    if (!((toCentsOrNull(d.fee) ?? 0) > 0)) return t("admin.courses.enrollPricing.needFee");
+    // A card payment can't be less than 0.50 (Stripe); the API refuses it too.
+    if ((toCentsOrNull(d.fee) ?? 0) < 50) return t("accounting.fees.feeMinimum");
+    if (toCentsOrNull(d.rest || "0") === null) return t("admin.courses.enrollPricing.needRest");
+    if (d.installmentMode === "fixed" && (toCentsOrNull(d.rest || "0") ?? 0) > 0) {
+      const n = parseInt(d.count, 10);
+      if (!Number.isInteger(n) || n < 2 || n > MAX_INSTALLMENTS) return t("accounting.fees.badInstallmentCount", { max: MAX_INSTALLMENTS });
+    }
+    const small = installmentProblem(toCentsOrNull(d.rest || "0"), { flexible: d.installmentMode === "flexible", allowInstallments: true, count: d.count, currency });
+    if (small) return small;
+  }
+  return null;
+}
+
+async function saveEnrollPricing(courseId: string, d: EnrollPricingDraft, currency: string): Promise<void> {
+  const call = async (path: string, method: string, body: unknown) => {
+    const res = await apiFetch(path, { method, body: JSON.stringify(body) });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(paymentCodeMessage(err.code, currency) ?? (err.error || t("admin.courses.tuitionFailed")));
+    }
+  };
+  if (d.mode === "price") {
+    await call("/api/tuition-plans", "POST", { courseId, amountCents: toCentsOrNull(d.price), currency, allowFullPayment: true, allowInstallments: false });
+  } else if (d.mode === "fee") {
+    const rest = toCentsOrNull(d.rest || "0") ?? 0;
+    if (rest > 0) {
+      const flexible = d.installmentMode === "flexible";
+      await call("/api/tuition-plans", "POST", {
+        courseId,
+        amountCents: rest,
+        currency,
+        allowFullPayment: flexible,
+        allowInstallments: true,
+        ...installmentFields(true, d.installmentMode, d.count, d.payBy),
+      });
+    }
+  }
+  // Free and one price: no enrollment fee (not even the school's default registration fee).
+  await call("/api/tuition/registration-fee", "PUT", { scope: "course", id: courseId, amountCents: d.mode === "fee" ? toCentsOrNull(d.fee) : 0, currency });
+}
+
+function EnrollPricingChooser({ value, onChange, currency }: { value: EnrollPricingDraft; onChange: (v: EnrollPricingDraft) => void; currency: string }) {
+  const set = (patch: Partial<EnrollPricingDraft>) => onChange({ ...value, ...patch });
+  const options: { k: EnrollPricingMode; title: string; body: string }[] = [
+    { k: "free", title: t("admin.courses.enrollPricing.free"), body: t("admin.courses.enrollPricing.freeBody") },
+    { k: "price", title: t("admin.courses.enrollPricing.price"), body: t("admin.courses.enrollPricing.priceBody") },
+    { k: "fee", title: t("admin.courses.enrollPricing.fee"), body: t("admin.courses.enrollPricing.feeBody") },
+  ];
+  return (
+    <fieldset className="space-y-2 pt-1" data-testid="enroll-pricing">
+      <legend className="text-sm font-medium mb-1.5">{t("admin.courses.enrollPricing.question")}</legend>
+      <div role="radiogroup" aria-label={t("admin.courses.enrollPricing.question")} className="grid gap-2">
+        {options.map((o) => (
+          <button
+            key={o.k}
+            type="button"
+            role="radio"
+            aria-checked={value.mode === o.k}
+            data-testid={`enroll-pricing-${o.k}`}
+            onClick={() => set({ mode: o.k })}
+            className={`rounded-lg border p-3 text-left transition-colors ${value.mode === o.k ? "border-primary bg-primary/5 ring-1 ring-primary" : "border-input hover:bg-muted/50"}`}
+          >
+            <span className="block text-sm font-medium">{o.title}</span>
+            <span className="block text-xs text-muted-foreground mt-0.5">{o.body}</span>
+          </button>
+        ))}
+      </div>
+      {value.mode === "price" && (
+        <div className="space-y-1.5">
+          <Label htmlFor="enroll-pricing-price">{t("admin.courses.enrollPricing.priceLabel", { currency: currency.toUpperCase() })}</Label>
+          <Input id="enroll-pricing-price" type="number" min="0" step="0.01" inputMode="decimal" placeholder="0.00" value={value.price} onChange={(e) => set({ price: e.target.value })} />
+        </div>
+      )}
+      {value.mode === "fee" && (
+        <div className="space-y-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <Label htmlFor="enroll-pricing-fee">{t("admin.courses.enrollPricing.feeLabel", { currency: currency.toUpperCase() })}</Label>
+              <Input id="enroll-pricing-fee" type="number" min="0" step="0.01" inputMode="decimal" placeholder="0.00" value={value.fee} onChange={(e) => set({ fee: e.target.value })} />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="enroll-pricing-rest">{t("admin.courses.enrollPricing.restLabel", { currency: currency.toUpperCase() })}</Label>
+              <Input id="enroll-pricing-rest" type="number" min="0" step="0.01" inputMode="decimal" placeholder="0.00" value={value.rest} onChange={(e) => set({ rest: e.target.value })} />
+            </div>
+          </div>
+          <p className="text-xs text-muted-foreground">{t("admin.courses.enrollPricing.feeOnce")}</p>
+          {(toCentsOrNull(value.rest || "0") ?? 0) > 0 && (
+            <InstallmentChoice
+              idPrefix="enroll-pricing-installments"
+              mode={value.installmentMode}
+              onModeChange={(m) => set({ installmentMode: m })}
+              count={value.count}
+              onCountChange={(c) => set({ count: c })}
+              dueDate={value.payBy}
+              onDueDateChange={(d) => set({ payBy: d })}
+              amountCents={toCentsOrNull(value.rest || "0")}
+              currency={currency}
+            />
+          )}
+        </div>
+      )}
+    </fieldset>
+  );
 }
 
 function CourseFormDialog({
@@ -130,6 +642,10 @@ function CourseFormDialog({
   const createCourse = useCreateCourse();
   const updateCourse = useUpdateCourse();
   const { data: teachers } = useListUsers({ role: "teacher" });
+  const { data: programs } = useListPrograms();
+  const scheduleTerms = useScheduleTerms();
+
+  const semesterOptions = generateSemesterOptions(new Date().getFullYear());
 
   const [form, setForm] = useState<CourseFormData>(() =>
     course
@@ -137,23 +653,89 @@ function CourseFormDialog({
           title: course.title || "",
           code: course.code || "",
           term: course.term || "",
+          termStartDate: (course as any).termStartDate || "",
+          termEndDate: (course as any).termEndDate || "",
+          termId: (course as any).termId || "",
           description: course.description || "",
           teacherId: course.teacherId || "",
+          programId: (course as any).programId || "",
           isPublished: course.isPublished || false,
           isLive: (course as any).isLive || false,
           classDate: (course as any).classDate || "",
           classEndTime: (course as any).classEndTime || "",
+          attendanceWeightPercent: String((course as any).attendanceWeightPercent ?? 0),
         }
       : defaultForm
   );
   const [isSaving, setIsSaving] = useState(false);
+  // How people pay to enroll in a new stand-alone course (admins set prices).
+  const { user } = useAuth();
+  const canPrice = user?.role === "admin" || user?.role === "super_admin";
+  const [pricing, setPricing] = useState<EnrollPricingDraft>(defaultPricing);
+  // null until the school's currency is known: a price is never saved in a guessed one.
+  const [currency, setCurrency] = useState<string | null>(null);
+  const [currencyFailed, setCurrencyFailed] = useState(false);
+  const [currencyTry, setCurrencyTry] = useState(0);
+  useEffect(() => {
+    if (!open || mode !== "create" || !canPrice) return;
+    setCurrencyFailed(false);
+    apiFetch("/api/tuition/pricing")
+      .then(okJson)
+      .then((d) => setCurrency(String(d?.currency || "usd")))
+      .catch(() => setCurrencyFailed(true));
+  }, [open, mode, canPrice, currencyTry]);
+  // School > program > course: every new course is either part of a program
+  // (tuition comes from the program) or a standalone course (its own tuition).
+  // The admin picks one explicitly; nothing is preselected on create.
+  const [kind, setKind] = useState<"" | "program" | "standalone">(() =>
+    course ? ((course as any).programId ? "program" : "standalone") : ""
+  );
+
+  // A course's term matches a standard option only if its label AND dates
+  // line up exactly; otherwise it was a custom term (or has no dates yet).
+  const matchingStandard = semesterOptions.find(
+    (o) => o.label === form.term && o.startDate === form.termStartDate && o.endDate === form.termEndDate
+  );
+  const [semesterChoice, setSemesterChoice] = useState<string>(
+    form.term ? (matchingStandard ? matchingStandard.value : CUSTOM_SEMESTER_VALUE) : ""
+  );
 
   const set = (key: keyof CourseFormData, value: string | boolean) =>
     setForm((f) => ({ ...f, [key]: value }));
 
+  const handleSemesterChoice = (value: string) => {
+    setSemesterChoice(value);
+    if (value === CUSTOM_SEMESTER_VALUE) {
+      return;
+    }
+    const option = semesterOptions.find((o) => o.value === value);
+    if (option) {
+      setForm((f) => ({
+        ...f,
+        term: option.label,
+        termStartDate: option.startDate,
+        termEndDate: option.endDate,
+      }));
+    }
+  };
+
   const handleSubmit = async () => {
+    if (!kind) {
+      toast.error(t("admin.courses.kindRequired"));
+      return;
+    }
+    if (kind === "program" && !form.programId) {
+      toast.error(t("admin.courses.programRequired"));
+      return;
+    }
     if (!form.title.trim()) {
-      toast.error("Course title is required");
+      toast.error(t("admin.courses.titleRequired"));
+      return;
+    }
+
+    const attendanceWeightPercent = form.attendanceWeightPercent === "" ? 0 : Number(form.attendanceWeightPercent);
+    if (!Number.isFinite(attendanceWeightPercent) || attendanceWeightPercent < 0 || attendanceWeightPercent > 100) {
+      toast.error(t("admin.courses.attendanceWeightInvalid"));
       return;
     }
 
@@ -161,25 +743,58 @@ function CourseFormDialog({
       title: form.title,
       code: form.code || undefined,
       term: form.term || undefined,
+      termStartDate: form.termStartDate || undefined,
+      termEndDate: form.termEndDate || undefined,
+      termId: form.termId || undefined,
       description: form.description || undefined,
       teacherId: form.teacherId || undefined,
+      // Standalone on edit clears the program (null); on create it's just omitted.
+      programId: kind === "program" ? form.programId : mode === "edit" ? (null as unknown as string) : undefined,
       isPublished: form.isPublished,
       isLive: form.isLive,
       classDate: form.isLive && form.classDate ? form.classDate : undefined,
       classEndTime: form.isLive && form.classEndTime ? form.classEndTime : undefined,
+      attendanceWeightPercent,
     };
 
+    const pricingFor = mode === "create" && kind === "standalone" && canPrice;
+    if (pricingFor) {
+      const problem = currency ? pricingProblem(pricing, currency) : pricing.mode === "free" ? null : t("common.loadFailed");
+      if (problem) {
+        toast.error(problem);
+        return;
+      }
+    }
+
     if (mode === "create") {
+      // A course people pay for goes public only once its price is saved:
+      // created as a draft, priced, then published (else it would be free to join).
+      const publishAfterPricing = pricingFor && pricing.mode !== "free" && form.isPublished;
       createCourse.mutate(
-        { data: corePayload },
+        { data: publishAfterPricing ? { ...corePayload, isPublished: false } : corePayload },
         {
-          onSuccess: () => {
-            toast.success("Course created");
+          onSuccess: async (created) => {
+            if (pricingFor && created?.id) {
+              let priced = false;
+              try {
+                await saveEnrollPricing(String(created.id), pricing, currency ?? "usd");
+                priced = true;
+              } catch (err) {
+                toast.warning(t(publishAfterPricing ? "admin.courses.enrollPricing.saveFailedDraft" : "admin.courses.enrollPricing.saveFailed"), { description: (err as Error).message });
+              }
+              if (priced && publishAfterPricing) {
+                const res = await apiFetch(`/api/courses/${created.id}`, { method: "PATCH", body: JSON.stringify({ isPublished: true }) }).catch(() => null);
+                if (!res?.ok) toast.warning(t("admin.courses.enrollPricing.publishFailed"));
+              }
+            }
+            toast.success(t("admin.courses.created"));
             queryClient.invalidateQueries({ queryKey: getListCoursesQueryKey() });
             onOpenChange(false);
             setForm(defaultForm);
+            setKind("");
+            setPricing(defaultPricing);
           },
-          onError: (err: any) => toast.error(err.message || "Failed to create course"),
+          onError: (err: any) => toast.error(err.message || t("admin.courses.createFailed")),
         }
       );
     } else if (course) {
@@ -199,11 +814,11 @@ function CourseFormDialog({
           class_date: form.isLive && form.classDate ? form.classDate : undefined,
           class_end_time: form.isLive && form.classEndTime ? form.classEndTime : undefined,
         });
-        toast.success("Course updated");
+        toast.success(t("admin.courses.updated"));
         queryClient.invalidateQueries({ queryKey: getListCoursesQueryKey() });
         onOpenChange(false);
       } catch (err: any) {
-        toast.error(err.message || "Failed to update course");
+        toast.error(err.message || t("admin.courses.updateFailed"));
       } finally {
         setIsSaving(false);
       }
@@ -216,70 +831,204 @@ function CourseFormDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-lg max-h-[90vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>{mode === "create" ? "Create New Course" : "Edit Course"}</DialogTitle>
+          <DialogTitle>{mode === "create" ? t("admin.courses.createTitle") : t("admin.courses.editTitle")}</DialogTitle>
         </DialogHeader>
         <div className="space-y-4 py-2">
+          <fieldset className="space-y-2" data-testid="course-kind">
+            <legend className="text-sm font-medium mb-1.5">{t("admin.courses.kindQuestion")}</legend>
+            <div role="radiogroup" aria-label={t("admin.courses.kindQuestion")} className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              {(["program", "standalone"] as const).map((k) => (
+                <button
+                  key={k}
+                  type="button"
+                  role="radio"
+                  aria-checked={kind === k}
+                  data-testid={`course-kind-${k}`}
+                  onClick={() => {
+                    setKind(k);
+                    if (k === "standalone") set("programId", "");
+                  }}
+                  className={`rounded-lg border p-3 text-left transition-colors ${
+                    kind === k ? "border-primary bg-primary/5 ring-1 ring-primary" : "border-input hover:bg-muted/50"
+                  }`}
+                >
+                  <span className="block text-sm font-medium">{t(`admin.courses.kind.${k}.title`)}</span>
+                  <span className="block text-xs text-muted-foreground mt-0.5">{t(`admin.courses.kind.${k}.body`)}</span>
+                </button>
+              ))}
+            </div>
+            {kind === "program" && (
+              <div className="space-y-1.5 pt-1">
+                <Label htmlFor="admincourses-program">{t("admin.courses.program")}</Label>
+                {(programs ?? []).length === 0 ? (
+                  <p className="text-sm text-muted-foreground" data-testid="course-kind-no-programs">
+                    {t("admin.courses.noProgramsYet")}{" "}
+                    <Link href="/dashboard/admin/programs" className="text-primary underline">{t("admin.courses.createProgramFirst")}</Link>
+                  </p>
+                ) : (
+                  <Select value={form.programId} onValueChange={(v) => set("programId", v)}>
+                    <SelectTrigger id="admincourses-program" data-testid="course-program-select">
+                      <SelectValue placeholder={t("admin.courses.chooseProgram")} />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {(programs ?? []).map((p) => (
+                        <SelectItem key={p.id} value={p.id}>
+                          {p.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                )}
+                <p className="text-xs text-muted-foreground">{t("admin.courses.programHint")}</p>
+              </div>
+            )}
+            {kind === "standalone" && (
+              <p className="text-xs text-muted-foreground pt-1" data-testid="course-kind-standalone-hint">
+                {t("admin.courses.standaloneHint")}
+              </p>
+            )}
+            {kind === "standalone" && mode === "create" && (canPrice ? (
+              currency || !currencyFailed ? (
+                <EnrollPricingChooser value={pricing} onChange={setPricing} currency={currency ?? ""} />
+              ) : (
+                <LoadFailed onRetry={() => setCurrencyTry((n) => n + 1)} />
+              )
+            ) : (
+              <p className="text-xs text-muted-foreground" data-testid="enroll-pricing-admin-only">{t("admin.courses.enrollPricing.adminOnly")}</p>
+            ))}
+          </fieldset>
           <div className="space-y-1.5">
-            <Label>Course Title *</Label>
-            <Input
-              placeholder="Introduction to Mathematics"
+            <Label htmlFor="admincourses-course-title">{t("admin.courses.courseTitle")}</Label>
+            <Input id="admincourses-course-title"
+              placeholder={t("admin.courses.titlePlaceholder")}
               value={form.title}
               onChange={(e) => set("title", e.target.value)}
             />
           </div>
           <div className="space-y-1.5">
-            <Label>Description</Label>
-            <Textarea
-              placeholder="Brief description of the course..."
+            <Label htmlFor="admincourses-description">{t("admin.courses.description")}</Label>
+            <Textarea id="admincourses-description"
+              placeholder={t("admin.courses.descriptionPlaceholder")}
               rows={3}
               value={form.description}
               onChange={(e) => set("description", e.target.value)}
             />
           </div>
-          <div className="grid grid-cols-2 gap-4">
-            <div className="space-y-1.5">
-              <Label>Course Code</Label>
-              <Input
-                placeholder="MATH101"
-                value={form.code}
-                onChange={(e) => set("code", e.target.value)}
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label>Term</Label>
-              <Input
-                placeholder="Fall 2025"
-                value={form.term}
-                onChange={(e) => set("term", e.target.value)}
-              />
-            </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="admincourses-course-code">{t("admin.courses.courseCode")}</Label>
+            <Input id="admincourses-course-code"
+              placeholder="MATH101"
+              value={form.code}
+              onChange={(e) => set("code", e.target.value)}
+            />
           </div>
           <div className="space-y-1.5">
-            <Label>Assign Teacher</Label>
-            <Select value={form.teacherId} onValueChange={(v) => set("teacherId", v)}>
-              <SelectTrigger>
-                <SelectValue placeholder="Select a teacher..." />
+            <Label htmlFor="admincourses-semester-term">{t("admin.courses.semesterTerm")}</Label>
+            <Select value={semesterChoice} onValueChange={handleSemesterChoice}>
+              <SelectTrigger id="admincourses-semester-term">
+                <SelectValue placeholder={t("admin.courses.selectSemester")} />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="">No teacher assigned</SelectItem>
-                {(teachers ?? []).map((t) => (
-                  <SelectItem key={t.id} value={t.id}>
-                    {t.firstName} {t.lastName} {t.email ? `(${t.email})` : ""}
+                {semesterOptions.map((o) => (
+                  <SelectItem key={o.value} value={o.value}>
+                    {o.label}
+                  </SelectItem>
+                ))}
+                <SelectItem value={CUSTOM_SEMESTER_VALUE}>{t("admin.courses.custom")}</SelectItem>
+              </SelectContent>
+            </Select>
+            {semesterChoice === CUSTOM_SEMESTER_VALUE && (
+              <div className="space-y-1.5 pt-1">
+                <Input
+                  placeholder={t("admin.courses.customPlaceholder")}
+                  value={form.term}
+                  onChange={(e) => set("term", e.target.value)}
+                />
+              </div>
+            )}
+            {semesterChoice && (
+              <div className="grid grid-cols-2 gap-3 pt-1">
+                <div className="space-y-1">
+                  <Label htmlFor="admincourses-start-date" className="text-xs text-muted-foreground">{t("admin.courses.startDate")}</Label>
+                  <Input id="admincourses-start-date"
+                    type="date"
+                    value={form.termStartDate}
+                    onChange={(e) => set("termStartDate", e.target.value)}
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label htmlFor="admincourses-end-date" className="text-xs text-muted-foreground">{t("admin.courses.endDate")}</Label>
+                  <Input id="admincourses-end-date"
+                    type="date"
+                    value={form.termEndDate}
+                    onChange={(e) => set("termEndDate", e.target.value)}
+                  />
+                </div>
+              </div>
+            )}
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="admincourses-assign-teacher">{t("admin.courses.assignTeacher")}</Label>
+            <Select value={form.teacherId} onValueChange={(v) => set("teacherId", v)}>
+              <SelectTrigger id="admincourses-assign-teacher">
+                <SelectValue placeholder={t("admin.courses.selectTeacher")} />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="">{t("admin.courses.noTeacher")}</SelectItem>
+                {(teachers ?? []).map((tc) => (
+                  <SelectItem key={tc.id} value={tc.id}>
+                    {tc.firstName} {tc.lastName} {tc.email ? `(${tc.email})` : ""}
                   </SelectItem>
                 ))}
               </SelectContent>
             </Select>
           </div>
 
+          <div className="space-y-1.5">
+            <Label htmlFor="admincourses-scheduling-term">{t("admin.courses.schedulingTerm")}</Label>
+            <Select value={form.termId} onValueChange={(v) => set("termId", v)}>
+              <SelectTrigger id="admincourses-scheduling-term">
+                <SelectValue placeholder={t("admin.courses.notScheduled")} />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="">{t("admin.courses.notScheduled")}</SelectItem>
+                {scheduleTerms.map((tm) => (
+                  <SelectItem key={tm.id} value={tm.id}>
+                    {tm.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <p className="text-xs text-muted-foreground">
+              {t("admin.courses.schedulingHint")}
+            </p>
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="admincourses-attendance-weight-in-final-gra">{t("admin.courses.attendanceWeight")}</Label>
+            <Input id="admincourses-attendance-weight-in-final-gra"
+              type="number"
+              min={0}
+              max={100}
+              placeholder="0"
+              value={form.attendanceWeightPercent}
+              onChange={(e) => set("attendanceWeightPercent", e.target.value)}
+            />
+            <p className="text-xs text-muted-foreground">
+              {t("admin.courses.attendanceWeightHint")}
+            </p>
+          </div>
+
           {/* Live Class Toggle */}
           <div className="flex items-center justify-between rounded-lg border p-3">
             <div>
-              <p className="text-sm font-medium">Live Class</p>
+              <p className="text-sm font-medium">{t("admin.courses.liveClass")}</p>
               <p className="text-xs text-muted-foreground">
-                Enable to schedule a live session for this course
+                {t("admin.courses.liveClassHint")}
               </p>
             </div>
             <Switch
+              aria-label={t("admin.courses.liveClass")}
               checked={form.isLive}
               onCheckedChange={(v) => set("isLive", v)}
             />
@@ -287,18 +1036,18 @@ function CourseFormDialog({
 
           {/* Live Class Date/Time (conditional) */}
           {form.isLive && (
-            <div className="space-y-3 rounded-lg border border-blue-200 bg-blue-50/40 p-3">
+            <div className="space-y-3 rounded-lg border border-primary/30 bg-primary/10 p-3">
               <div className="space-y-1.5">
-                <Label>Class Date &amp; Time</Label>
-                <Input
+                <Label htmlFor="admincourses-class-date-amp-time">{t("admin.courses.classDateTime")}</Label>
+                <Input id="admincourses-class-date-amp-time"
                   type="datetime-local"
                   value={form.classDate}
                   onChange={(e) => set("classDate", e.target.value)}
                 />
               </div>
               <div className="space-y-1.5">
-                <Label>End Time</Label>
-                <Input
+                <Label htmlFor="admincourses-end-time">{t("admin.courses.endTime")}</Label>
+                <Input id="admincourses-end-time"
                   type="datetime-local"
                   value={form.classEndTime}
                   onChange={(e) => set("classEndTime", e.target.value)}
@@ -309,24 +1058,42 @@ function CourseFormDialog({
 
           <div className="flex items-center justify-between rounded-lg border p-3">
             <div>
-              <p className="text-sm font-medium">Published</p>
+              <p className="text-sm font-medium">{t("admin.courses.published")}</p>
               <p className="text-xs text-muted-foreground">
-                Students can only see published courses
+                {t("admin.courses.publishedHint")}
               </p>
             </div>
             <Switch
+              aria-label={t("admin.courses.published")}
               checked={form.isPublished}
               onCheckedChange={(v) => set("isPublished", v)}
             />
           </div>
+
+          {mode === "edit" && course && (
+            <>
+              <div className="space-y-2 pt-2 border-t">
+                <Label className="text-sm font-semibold">{t("admin.courses.enrolledStudents")}</Label>
+                <CourseRosterTab courseId={course.id} />
+              </div>
+              <div className="space-y-2 pt-2 border-t">
+                <Label className="text-sm font-semibold">{t("admin.courses.tuition")}</Label>
+                <TuitionTab
+                  courseId={course.id}
+                  programId={(course as any).programId ?? null}
+                  programName={(programs ?? []).find((p) => p.id === (course as any).programId)?.name ?? null}
+                />
+              </div>
+            </>
+          )}
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={isPending}>
-            Cancel
+            {t("common.cancel")}
           </Button>
           <Button onClick={handleSubmit} disabled={isPending}>
             {isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-            {mode === "create" ? "Create Course" : "Save Changes"}
+            {mode === "create" ? t("admin.courses.createCourse") : t("admin.courses.saveChanges")}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -341,7 +1108,7 @@ function InviteTeacherDialog() {
 
   const handleInvite = async () => {
     if (!email.trim()) {
-      toast.error("Email is required");
+      toast.error(t("admin.courses.emailRequired"));
       return;
     }
     setLoading(true);
@@ -359,13 +1126,13 @@ function InviteTeacherDialog() {
       });
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
-        throw new Error(err.message || "Failed to send invitation");
+        throw new Error(err.error || err.message || t("admin.courses.inviteFailed"));
       }
-      toast.success(`Invitation sent to ${email.trim()}`);
+      toast.success(t("admin.courses.invitationSent", { email: email.trim() }));
       setEmail("");
       setOpen(false);
     } catch (err: any) {
-      toast.error(err.message || "Failed to send invitation");
+      toast.error(err.message || t("admin.courses.inviteFailed"));
     } finally {
       setLoading(false);
     }
@@ -376,20 +1143,20 @@ function InviteTeacherDialog() {
       <DialogTrigger asChild>
         <Button variant="outline">
           <UserPlus className="mr-2 h-4 w-4" />
-          Invite Teacher
+          {t("admin.courses.inviteTeacher")}
         </Button>
       </DialogTrigger>
       <DialogContent className="sm:max-w-sm">
         <DialogHeader>
-          <DialogTitle>Invite Teacher</DialogTitle>
+          <DialogTitle>{t("admin.courses.inviteTeacher")}</DialogTitle>
         </DialogHeader>
         <div className="space-y-3 py-2">
           <p className="text-sm text-muted-foreground">
-            Enter the teacher's email address. They'll receive an invitation link to join your school.
+            {t("admin.courses.inviteDesc")}
           </p>
           <div className="space-y-1.5">
-            <Label>Email Address</Label>
-            <Input
+            <Label htmlFor="admincourses-email-address">{t("admin.courses.emailAddress")}</Label>
+            <Input id="admincourses-email-address"
               type="email"
               placeholder="teacher@example.com"
               value={email}
@@ -400,11 +1167,11 @@ function InviteTeacherDialog() {
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={() => setOpen(false)} disabled={loading}>
-            Cancel
+            {t("common.cancel")}
           </Button>
           <Button onClick={handleInvite} disabled={loading}>
             {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-            Send Invitation
+            {t("admin.courses.sendInvitation")}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -418,50 +1185,59 @@ export default function AdminCourses() {
   const [createOpen, setCreateOpen] = useState(false);
   const [editCourse, setEditCourse] = useState<Course | null>(null);
 
-  const { data: courses, isLoading } = useListCourses();
+  const { data: courses, isLoading, isError: listFailed, refetch: refetchList } = useListCourses();
+  const { data: programs } = useListPrograms();
   const deleteCourse = useDeleteCourse();
+  const [recordsInfo, setRecordsInfo] = useState<CourseRecordsInfo | null>(null);
+
+  const programNameById = (programs ?? []).reduce<Record<string, string>>((acc, p) => {
+    acc[p.id] = p.name;
+    return acc;
+  }, {});
 
   const filtered = (courses ?? []).filter((c) =>
     `${c.title} ${c.code} ${c.teacherName}`.toLowerCase().includes(search.toLowerCase())
   );
+  const selection = useBulkSelection(filtered.map((c) => c.id));
 
   const handleDelete = (id: string, title: string) => {
     deleteCourse.mutate(
       { id },
       {
         onSuccess: () => {
-          toast.success(`"${title}" deleted`);
+          toast.success(t("admin.courses.deleted", { title }));
           queryClient.invalidateQueries({ queryKey: getListCoursesQueryKey() });
         },
-        onError: (err: any) => toast.error(err.message || "Failed to delete course"),
+        onError: (err: any) => {
+          const data = err?.data as { code?: string; impact?: CourseImpact; canForce?: boolean; confirmWith?: CourseRecordsInfo["confirmWith"] } | undefined;
+          if ((data?.code === "course_has_records" || data?.code === "confirm_required") && data.impact) {
+            setRecordsInfo({ id, title, impact: data.impact, canForce: !!data.canForce, confirmWith: data.confirmWith ?? "password" });
+          } else {
+            toast.error(data?.code === "course_has_records" ? t("admin.courses.deleteHasRecords") : err.message || t("admin.courses.deleteFailed"));
+          }
+        },
       }
     );
   };
 
   return (
     <AdminLayout>
-      <div className="px-6 pt-4 pb-0">
-        <Link href="/dashboard/admin">
-          <button className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors">
-            <ArrowLeft className="h-4 w-4" />
-            Back to Dashboard
-          </button>
-        </Link>
-      </div>
+      <BackLink href="/dashboard/admin" label={t("admin.courses.backToDashboard")} />
+      <DeleteCourseRecordsDialog info={recordsInfo} onClose={() => setRecordsInfo(null)} onChanged={setRecordsInfo} />
       <div className="space-y-6">
         {/* Header */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
-            <h1 className="text-2xl font-bold tracking-tight text-gray-900">Course Management</h1>
+            <h1>{t("admin.courses.title")}</h1>
             <p className="text-muted-foreground mt-0.5">
-              Create, edit and manage all school courses.
+              {t("admin.courses.subtitle")}
             </p>
           </div>
           <div className="flex items-center gap-2">
             <InviteTeacherDialog />
-            <Button onClick={() => setCreateOpen(true)}>
+            <Button onClick={() => setCreateOpen(true)} data-sq-action="new-course">
               <Plus className="mr-2 h-4 w-4" />
-              Create Course
+              {t("admin.courses.createCourse")}
             </Button>
           </div>
         </div>
@@ -471,7 +1247,7 @@ export default function AdminCourses() {
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input
             className="pl-9"
-            placeholder="Search courses..."
+            placeholder={t("admin.courses.search")}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
@@ -495,52 +1271,63 @@ export default function AdminCourses() {
                   </div>
                 ))}
               </div>
+            ) : listFailed && !courses ? (
+              <LoadFailed onRetry={() => void refetchList()} />
             ) : filtered.length === 0 ? (
               <div className="text-center py-20 text-muted-foreground">
                 <BookOpen className="h-10 w-10 mx-auto mb-3 opacity-30" />
-                <p className="font-medium">No courses found</p>
+                <p className="font-medium">{t("admin.courses.noneFound")}</p>
                 <p className="text-sm mt-1">
-                  {search ? "Try a different search." : "Create your first course to get started."}
+                  {search ? t("admin.courses.tryDifferent") : t("admin.courses.createFirst")}
                 </p>
                 {!search && (
                   <Button className="mt-4" size="sm" onClick={() => setCreateOpen(true)}>
-                    <Plus className="mr-2 h-4 w-4" /> Create Course
+                    <Plus className="mr-2 h-4 w-4" /> {t("admin.courses.createCourse")}
                   </Button>
                 )}
               </div>
             ) : (
               <Table>
                 <TableHeader>
-                  <TableRow className="bg-gray-50/50">
-                    <TableHead className="font-semibold">Course</TableHead>
-                    <TableHead className="font-semibold">Teacher</TableHead>
-                    <TableHead className="font-semibold">Code & Term</TableHead>
-                    <TableHead className="font-semibold">Students</TableHead>
-                    <TableHead className="font-semibold">Status</TableHead>
-                    <TableHead className="font-semibold text-right">Actions</TableHead>
+                  <TableRow className="bg-muted/30">
+                    <TableHead className="w-10"><BulkHeaderCheckbox selection={selection} /></TableHead>
+                    <TableHead className="font-semibold">{t("admin.courses.colCourse")}</TableHead>
+                    <TableHead className="font-semibold">{t("admin.courses.colTeacher")}</TableHead>
+                    <TableHead className="font-semibold">{t("admin.courses.colCodeTerm")}</TableHead>
+                    <TableHead className="font-semibold">{t("admin.courses.colStudents")}</TableHead>
+                    <TableHead className="font-semibold">{t("admin.courses.colStatus")}</TableHead>
+                    <TableHead className="font-semibold text-right">{t("admin.courses.colActions")}</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {filtered.map((course) => {
                     const isLive = !!(course as any).isLive;
                     return (
-                      <TableRow key={course.id} className="hover:bg-gray-50/50">
+                      <TableRow key={course.id} className="hover:bg-muted/30" data-state={selection.isSelected(course.id) ? "selected" : undefined}>
+                        <TableCell className="w-10">
+                          <BulkRowCheckbox selection={selection} id={course.id} name={course.title} />
+                        </TableCell>
                         <TableCell>
                           <div className="flex items-center gap-3">
-                            <div className="h-9 w-9 rounded-xl bg-violet-100 flex items-center justify-center shrink-0">
-                              <BookOpen className="h-4 w-4 text-violet-600" />
+                            <div className="h-9 w-9 rounded-xl bg-chart-5/10 flex items-center justify-center shrink-0">
+                              <BookOpen className="h-4 w-4 text-chart-5" />
                             </div>
                             <div>
                               <div className="flex items-center gap-2 flex-wrap">
-                                <p className="font-medium text-gray-900 text-sm">{course.title}</p>
+                                <p className="font-medium text-foreground text-sm">{course.title}</p>
+                                {(course as any).programId && programNameById[(course as any).programId] && (
+                                  <Badge className="bg-primary/10 text-primary border-primary/30 border text-xs">
+                                    {programNameById[(course as any).programId]}
+                                  </Badge>
+                                )}
                                 {isLive ? (
-                                  <Badge className="bg-red-100 text-red-700 border-red-200 border text-xs gap-1">
+                                  <Badge className="bg-destructive/10 text-destructive border-destructive/30 border text-xs gap-1">
                                     <Radio className="h-3 w-3" />
-                                    Live
+                                    {t("admin.courses.live")}
                                   </Badge>
                                 ) : (
-                                  <Badge className="bg-gray-100 text-gray-500 border-gray-200 border text-xs">
-                                    Non-Live
+                                  <Badge className="bg-muted text-muted-foreground border-border border text-xs">
+                                    {t("admin.courses.nonLive")}
                                   </Badge>
                                 )}
                               </div>
@@ -559,7 +1346,7 @@ export default function AdminCourses() {
                               <span>{course.teacherName}</span>
                             </div>
                           ) : (
-                            <span className="text-sm text-muted-foreground italic">Unassigned</span>
+                            <span className="text-sm text-muted-foreground italic">{t("admin.courses.unassigned")}</span>
                           )}
                         </TableCell>
                         <TableCell>
@@ -587,19 +1374,26 @@ export default function AdminCourses() {
                           <Badge
                             className={
                               course.isPublished
-                                ? "bg-green-100 text-green-700 border-green-200 border"
-                                : "bg-gray-100 text-gray-600 border-gray-200 border"
+                                ? "bg-success/10 text-success border-success/30 border"
+                                : "bg-muted text-muted-foreground border-border border"
                             }
                           >
-                            {course.isPublished ? "Published" : "Draft"}
+                            {course.isPublished ? t("admin.courses.published") : t("admin.courses.draft")}
                           </Badge>
                         </TableCell>
                         <TableCell className="text-right">
                           <div className="flex items-center justify-end gap-1">
+                            <CourseHistoryDialog course={course} />
+                            <Button variant="ghost" size="sm" className="h-8 w-8 p-0" title={t("admin.courses.modulesProgress")} asChild>
+                              <Link href={`/dashboard/admin/courses/${course.id}/modules`} aria-label={t("admin.courses.modulesProgress")}>
+                                <Layers className="h-3.5 w-3.5" />
+                              </Link>
+                            </Button>
                             <Button
                               variant="ghost"
                               size="sm"
                               className="h-8 w-8 p-0"
+                              aria-label={t("admin.courses.editLabel", { title: course.title })}
                               onClick={() => setEditCourse(course)}
                             >
                               <Pencil className="h-3.5 w-3.5" />
@@ -609,7 +1403,9 @@ export default function AdminCourses() {
                                 <Button
                                   variant="ghost"
                                   size="sm"
-                                  className="h-8 w-8 p-0 text-red-500 hover:text-red-600 hover:bg-red-50"
+                                  className="h-8 w-8 p-0 text-destructive hover:text-destructive hover:bg-destructive/20"
+                                  aria-label={t("admin.courses.deleteLabel", { title: course.title })}
+                                  data-testid={`course-delete-${course.id}`}
                                   disabled={deleteCourse.isPending}
                                 >
                                   <Trash2 className="h-3.5 w-3.5" />
@@ -617,19 +1413,19 @@ export default function AdminCourses() {
                               </AlertDialogTrigger>
                               <AlertDialogContent>
                                 <AlertDialogHeader>
-                                  <AlertDialogTitle>Delete Course?</AlertDialogTitle>
+                                  <AlertDialogTitle>{t("admin.courses.deleteTitle")}</AlertDialogTitle>
                                   <AlertDialogDescription>
-                                    Are you sure you want to delete{" "}
-                                    <strong>{course.title}</strong>? This action cannot be undone.
+                                    <Rich text={t("admin.courses.deleteDesc", { title: course.title })} tags={{ b: (s) => <strong>{s}</strong> }} />
                                   </AlertDialogDescription>
                                 </AlertDialogHeader>
                                 <AlertDialogFooter>
-                                  <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                  <AlertDialogCancel>{t("common.cancel")}</AlertDialogCancel>
                                   <AlertDialogAction
-                                    className="bg-red-600 hover:bg-red-700"
+                                    className="bg-destructive hover:bg-destructive/90"
+                                    data-testid="course-delete-confirm"
                                     onClick={() => handleDelete(course.id, course.title)}
                                   >
-                                    Delete
+                                    {t("common.delete")}
                                   </AlertDialogAction>
                                 </AlertDialogFooter>
                               </AlertDialogContent>
@@ -644,6 +1440,11 @@ export default function AdminCourses() {
             )}
           </CardContent>
         </Card>
+        <CoursesBulkActions
+          courses={filtered}
+          selection={selection}
+          onFinished={() => queryClient.invalidateQueries({ queryKey: getListCoursesQueryKey() })}
+        />
       </div>
 
       {/* Create Dialog */}

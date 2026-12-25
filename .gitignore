@@ -30,12 +30,22 @@ node_modules
 # misc
 /.sass-cache
 /connect.lock
-/coverage
+coverage/
 /libpeerconnection.log
-npm-debug.log
-yarn-error.log
-testem.log
+*.log
 /typings
+
+# local-only files: env overrides (artifacts/solomonquest/.env.local is
+# tracked on purpose: it only holds the public Supabase URL and anon key),
+# deploy/test leftovers
+.env
+.env.*.local
+.node_modules.full/
+out/
+*.whl
+__pycache__/
+.pythonlibs/
+.upm/
 
 # System Files
 .DS_Store
@@ -47,4 +57,6 @@ Thumbs.db
 # Replit
 .cache/
 .local/
-.claude/
+# Claude Code: keep project skills in the repo, ignore local state
+.claude/*
+!.claude/skills/

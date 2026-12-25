@@ -27,7 +27,22 @@ export const GetMeResponse = zod.object({
   "lastName": zod.string().nullish(),
   "avatarUrl": zod.string().nullish(),
   "bio": zod.string().nullish(),
-  "email": zod.string().nullish()
+  "email": zod.string().nullish(),
+  "platformPermissions": zod.array(zod.string()).optional(),
+  "viewOnly": zod.object({
+  "schoolId": zod.string().optional(),
+  "schoolName": zod.string().optional(),
+  "expiresAt": zod.string().optional(),
+  "archived": zod.boolean().optional(),
+  "suspended": zod.boolean().optional()
+}).nullish(),
+  "assist": zod.object({
+  "schoolId": zod.string().optional(),
+  "schoolName": zod.string().optional(),
+  "expiresAt": zod.string().optional(),
+  "archived": zod.boolean().optional(),
+  "suspended": zod.boolean().optional()
+}).nullish()
 })
 
 
@@ -233,7 +248,9 @@ export const ListProgramsResponseItem = zod.object({
   "code": zod.string().nullish(),
   "description": zod.string().nullish(),
   "level": zod.string().nullish(),
-  "isActive": zod.boolean()
+  "isActive": zod.boolean(),
+  "startDate": zod.string().nullish(),
+  "endDate": zod.string().nullish()
 })
 export const ListProgramsResponse = zod.array(ListProgramsResponseItem)
 
@@ -245,7 +262,9 @@ export const CreateProgramBody = zod.object({
   "name": zod.string(),
   "code": zod.string().optional(),
   "description": zod.string().optional(),
-  "level": zod.string().optional()
+  "level": zod.string().optional(),
+  "startDate": zod.string(),
+  "endDate": zod.string()
 })
 
 export const CreateProgramResponse = zod.object({
@@ -255,7 +274,9 @@ export const CreateProgramResponse = zod.object({
   "code": zod.string().nullish(),
   "description": zod.string().nullish(),
   "level": zod.string().nullish(),
-  "isActive": zod.boolean()
+  "isActive": zod.boolean(),
+  "startDate": zod.string().nullish(),
+  "endDate": zod.string().nullish()
 })
 
 
@@ -273,7 +294,9 @@ export const GetProgramResponse = zod.object({
   "code": zod.string().nullish(),
   "description": zod.string().nullish(),
   "level": zod.string().nullish(),
-  "isActive": zod.boolean()
+  "isActive": zod.boolean(),
+  "startDate": zod.string().nullish(),
+  "endDate": zod.string().nullish()
 })
 
 
@@ -289,7 +312,9 @@ export const UpdateProgramBody = zod.object({
   "code": zod.string().optional(),
   "description": zod.string().optional(),
   "level": zod.string().optional(),
-  "isActive": zod.boolean().optional()
+  "isActive": zod.boolean().optional(),
+  "startDate": zod.string().optional(),
+  "endDate": zod.string().optional()
 })
 
 export const UpdateProgramResponse = zod.object({
@@ -299,7 +324,9 @@ export const UpdateProgramResponse = zod.object({
   "code": zod.string().nullish(),
   "description": zod.string().nullish(),
   "level": zod.string().nullish(),
-  "isActive": zod.boolean()
+  "isActive": zod.boolean(),
+  "startDate": zod.string().nullish(),
+  "endDate": zod.string().nullish()
 })
 
 

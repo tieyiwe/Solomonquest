@@ -1,0 +1,210 @@
+{
+  "registration": "Ada ya usajili",
+  "tuitionShare": "{{percent}}% ya ada ya masomo",
+  "total": "Jumla",
+  "refundable": "Shule ikikataa ombi, utarudishiwa zote.",
+  "cancelled": "Malipo yameghairiwa. Unaweza kulipa kwenye ukurasa huu ukiwa tayari.",
+  "paidToast": "Malipo yamepokelewa. Asante!",
+  "payCard": "Lipa {{amount}} kwa kadi",
+  "confirmedBySchool": "Malipo yako yakifika, {{school}} itayathibitisha nawe utapokea barua pepe.",
+  "notRefundable": {
+    "title": "Ada ya usajili hairudishwi",
+    "body": "Hutarudishiwa {{amount}}, hata kama shule itakataa ombi.",
+    "tuitionBack": "Sehemu ya ada ya masomo hurudishwa ombi likikataliwa.",
+    "agree": "Ninaelewa kwamba ada ya usajili hairudishwi, hata kama ombi litakataliwa.",
+    "continue": "Kubali na uone jinsi ya kulipa",
+    "agreed": "Umekubali hili."
+  },
+  "notice": {
+    "application": {
+      "title": "Ya kulipa pamoja na ombi",
+      "applicant": "Baada ya kutuma, utaona jinsi ya kulipa. Shule huamua baada ya hii kulipwa. Hupunguzwa kwenye bili yako ukijiunga.",
+      "sponsor": "Baada ya kutuma, utaona jinsi ya kulipa. Shule huamua baada ya hii kulipwa. Huhesabiwa kwenye ufadhili wako na bili ya mwanafunzi."
+    },
+    "approval": {
+      "title": "Ya kulipa shule ikikubali",
+      "applicant": "Hakuna cha kulipa sasa. Ukikubaliwa, malipo haya yatakamilisha kujiunga kwako.",
+      "sponsor": "Hakuna cha kulipa sasa. Mwanafunzi akikubaliwa, malipo haya yatahakikisha nafasi yake."
+    }
+  },
+  "later": {
+    "applicant": "{{school}} ikikubali ombi lako, utalipa hii kukamilisha kujiunga. Hakuna cha kulipa bado.",
+    "sponsor": "{{school}} ikimkubali {{student}}, utalipa hii kuhakikisha nafasi yake. Hakuna cha kulipa bado."
+  },
+  "due": {
+    "approvedTitle": "Umekubaliwa: lipa ili kukamilisha kujiunga",
+    "sponsorTitle": "{{student}} amekubaliwa: hakikisha nafasi yake",
+    "applyTitle": "Lipa ili kukamilisha ombi hili",
+    "approvedApplicant": "{{school}} imekubali ombi lako. Malipo yako yakifika tu, utaandikishwa.",
+    "approvedSponsor": "{{school}} imekubali ombi. Malipo yako yakifika tu, {{student}} ataandikishwa na kupata habari njema.",
+    "applyApplicant": "{{school}} itaamua baada ya hii kulipwa.",
+    "applySponsor": "{{school}} itaamua kuhusu {{student}} baada ya hii kulipwa."
+  },
+  "state": {
+    "paidHeld": {
+      "title": "{{amount}} zimepokelewa",
+      "body": "Malipo yako yamekamilika. Sasa {{school}} itaamua."
+    },
+    "paidWaiting": {
+      "title": "{{amount}} zimepokelewa",
+      "body": "Malipo yako yako salama. {{school}} inakamilisha uandikishaji."
+    },
+    "paidEnrolled": {
+      "title": "{{amount}} zimepokelewa",
+      "body": "Zimeongezwa kwenye akaunti ya ada."
+    },
+    "waived": {
+      "title": "Hakuna malipo yanayohitajika sasa",
+      "body": "{{school}} haihitaji malipo haya mapema. Ada zitakuwa kwenye bili ya masomo."
+    },
+    "refunding": {
+      "title": "{{amount}} zinarudishwa kwako",
+      "body": "Marejesho ya kadi huchukua siku 5 hadi 10 za kazi. Vinginevyo shule itakutumia moja kwa moja."
+    },
+    "refunded": {
+      "title": "{{amount}} zimerudishwa",
+      "body": "Marejesho ya kadi yanaweza kuchukua siku 5 hadi 10 za kazi kuonekana kwenye taarifa yako."
+    },
+    "kept": {
+      "title": "Ada ya usajili hairudishwi",
+      "body": "Haikuwa ya kurudishwa, kama ulivyokubali kabla ya kulipa."
+    },
+    "keptShare": "{{amount}} zilizolipwa kwa ada ya masomo zimerudishwa."
+  },
+  "badge": {
+    "accepted": "Imekubaliwa, inasubiri malipo",
+    "due": "Malipo yanasubiriwa",
+    "later": "Hulipa baada ya kukubaliwa",
+    "paid": "Imelipwa",
+    "waived": "Haihitajiki mapema",
+    "refunding": "Inarudishwa",
+    "refund_owed": "Marejesho yanadaiwa",
+    "refunded": "Imerudishwa",
+    "kept": "Ada imebaki"
+  },
+  "method": {
+    "stripe": "Kadi",
+    "zelle": "Zelle",
+    "other": "Njia nyingine"
+  },
+  "admin": {
+    "title": "Malipo ya kukamilisha udahili",
+    "hint": {
+      "accepted": "Umekubali. {{name}} ameombwa kulipa; mwanafunzi ataandikishwa malipo yakifika tu.",
+      "due": "Unaweza kukubali baada ya hii kulipwa. Malipo ya kadi hujiweka yenyewe; weka alama malipo ya Zelle na mengine yakifika.",
+      "later": "Ukikubali, {{name}} ataombwa kulipa hii. Mwanafunzi ataandikishwa ikifika."
+    },
+    "credited": "Imelipwa {{when}} ({{method}}) na iko kwenye akaunti ya ada ya mwanafunzi.",
+    "held": "Imelipwa {{when}} ({{method}}). Itawekwa kwenye akaunti ya ada mwanafunzi akiandikishwa, au itarudishwa ukikataa.",
+    "waived": "Haihitajiki mapema. Ada zinabaki kwenye bili ya mwanafunzi.",
+    "reasonIs": "Sababu: {{reason}}",
+    "refund_owed": "{{amount}} bado zinapaswa kurudishwa kwa aliyelipa. Tazama \"Marejesho ya kutuma\" kwenye ukurasa wa udahili.",
+    "refunding": "Marejesho ya kadi ya {{amount}} yanaendelea.",
+    "refunded": "{{amount}} zimerudishwa.",
+    "kept": "Unabaki na ada ya usajili ya {{amount}}: aliyelipa alikubali kwamba hairudishwi.",
+    "termsAgreed": "Alikubali kwamba ada ya usajili hairudishwi, {{when}}.",
+    "termsNotAgreed": "Bado hajakubali kwamba ada ya usajili hairudishwi. Bila hilo, zote hurudishwa ukikataa.",
+    "received": "Weka alama imepokelewa",
+    "receivedConfirm": "Nimepokea {{amount}}",
+    "remind": "Tuma ukumbusho",
+    "waive": "Endelea bila malipo",
+    "waiveHint": "Hawatalazimika kulipa hii kwanza. Ada zinabaki kwenye bili ya mwanafunzi.",
+    "reason": "Sababu (si lazima)",
+    "how": "Ililipwa vipi",
+    "reference": "Kumbukumbu (si lazima)",
+    "done": {
+      "received": "Malipo yamerekodiwa.",
+      "waive": "Tayari. Malipo haya hayahitajiki mapema.",
+      "remind": "Ukumbusho umetumwa."
+    },
+    "enrolledNow": "Tayari. Mwanafunzi ameandikishwa.",
+    "approveAsk": "Kubali na uombe malipo",
+    "approvedWaiting": "Imekubaliwa. Wameombwa kulipa {{amount}}, na mwanafunzi ataandikishwa zikifika.",
+    "takeBack": "Ondoa ukubali",
+    "ask": {
+      "payment_unpaid": {
+        "title": "Hii bado haijalipwa",
+        "body": "Malipo ya ombi hili hayajafika. Unaweza kuyasubiri, au kukubali sasa bila hayo: ada zinabaki kwenye bili ya mwanafunzi."
+      },
+      "payment_returned": {
+        "title": "Malipo yalirudishwa",
+        "body": "Kilicholipwa na ombi hili kilirudishwa. Unaweza kukubali bila hicho: ada zitakuwa kwenye bili ya mwanafunzi."
+      },
+      "confirm": "Kubali bila malipo"
+    }
+  },
+  "refunds": {
+    "title": "Marejesho ya kutuma",
+    "desc": "Watu hawa walilipia ombi lililokataliwa. Rudisha fedha, kisha uweke alama kuwa zimetumwa.",
+    "for": "kwa ajili ya {{name}}",
+    "underWay": "Marejesho ya kadi yanaendelea. Hakuna cha kufanya.",
+    "failed": "Marejesho ya kadi hayakufanikiwa. Angalia salio lako la Stripe ujaribu tena, au utume kwa njia nyingine.",
+    "retry": "Jaribu kadi tena",
+    "sent": "Nimeirudisha",
+    "sentConfirm": "Weka alama imetumwa",
+    "done": {
+      "sent": "Imewekwa alama imetumwa.",
+      "retry": "Marejesho ya kadi yameanza."
+    },
+    "loadFailed": "Hatukuweza kuangalia kama kuna malipo ya kurudishwa. Jaribu tena kabla ya kuendelea."
+  },
+  "settings": {
+    "title": "Malipo ya kukamilisha udahili",
+    "desc": "Amua kama waombaji na wafadhili watalipa pamoja na ombi, baada ya kukubali, au baadaye pamoja na ada.",
+    "wholeSchool": "Shule nzima",
+    "feeIs": "Ada ya usajili: {{amount}}.",
+    "noFee": "Hakuna ada ya usajili iliyowekwa hapa.",
+    "changeFee": "Badilisha ada",
+    "noFeeAsked": "Bila ada ya usajili, hakuna anayeombwa. Iweke hapo juu kwenye bei na ada.",
+    "applicantWhen": "Mwombaji hulipa ada ya usajili lini?",
+    "sponsorWhen": "Mfadhili hulipa lini?",
+    "sponsorshipOff": "Ufadhili umezimwa. Uwashe kwenye",
+    "sponsorPays": "Mfadhili hulipa nini wakati huo",
+    "smallestShare": "Sehemu ndogo zaidi ya ada ya masomo",
+    "shareWhere": "Weka sehemu ndogo zaidi kwenye",
+    "when": {
+      "billed": {
+        "label": "Baadaye, pamoja na ada",
+        "desc": "Hakuna kinachochelewesha udahili. Ada ziko kwenye bili ya mwanafunzi."
+      },
+      "application": {
+        "label": "Pamoja na ombi",
+        "desc": "Unakubali baada ya kulipwa."
+      },
+      "approval": {
+        "label": "Baada ya kukubali",
+        "desc": "Unakubali, wanalipa, kisha mwanafunzi anaandikishwa."
+      }
+    },
+    "recommended": "(inapendekezwa)",
+    "refundable": "Ada ya usajili inarudishwa",
+    "refundableOn": "Ukikataa ombi, ada hurudishwa yenyewe (kadi), au huonekana kwenye marejesho ya kutuma.",
+    "refundableOff": "Unabaki na ada ukikataa. Ukurasa wa malipo unasema hivyo wazi, na watu lazima waweke alama kukubali kabla ya kulipa. Sehemu ya ada ya masomo ya mfadhili bado hurudishwa.",
+    "ownFor": "Tofauti kwa programu moja",
+    "chooseProgram": "Chagua programu",
+    "add": "Ongeza",
+    "useSchool": "Sawa na shule",
+    "laterOnly": "Mabadiliko yanahusu maombi mapya. Yaliyokwisha tumwa yanabaki na kiasi na masharti yake.",
+    "saved": "Imehifadhiwa.",
+    "loadFailed": "Mipangilio hii haikuweza kupakiwa.",
+    "chooseWhat": "Chagua mfadhili atalipa nini: ada ya usajili, sehemu ndogo zaidi ya ada ya masomo, au zote.",
+    "setUpWays": "Weka jinsi unavyolipwa"
+  },
+  "errors": {
+    "unknown": "Haikufanya kazi. Tafadhali jaribu tena.",
+    "terms_required": "Weka alama kuthibitisha kwamba ada ya usajili hairudishwi, kisha ulipe.",
+    "not_yet": "Hakuna cha kulipa bado. Shule itakuambia ikiamua.",
+    "nothing_due": "Hakuna kilichobaki kulipa.",
+    "declined": "Ombi hili lilikataliwa, kwa hiyo haliwezi kulipiwa.",
+    "card_unavailable": "Shule hii haiwezi kupokea malipo ya kadi sasa. Wasiliana na shule.",
+    "not_due": "Hakuna malipo yanayodaiwa hapa sasa.",
+    "reminded_recently": "Ombi la malipo lilitumwa dakika chache zilizopita. Jaribu baadaye kidogo.",
+    "email_failed": "Barua pepe haikuweza kutumwa. Jaribu tena baada ya muda.",
+    "no_way_to_pay": "Watu wanahitaji njia ya kukulipa kwanza: Stripe, Zelle au maelekezo ya malipo.",
+    "payment_unpaid": "Malipo ya ombi hili bado hayajapokelewa.",
+    "payment_returned": "Kilicholipwa na ombi hili kilirudishwa.",
+    "payment_refund_open": "Marejesho ya ombi hili bado yanaendelea. Yakamilishe kabla ya kukubali.",
+    "paid_by_card": "Hii imelipwa kwa kadi muda mfupi uliopita na sasa imerekodiwa kuwa imelipwa. Ikiwa pesa pia zilifika kwa njia nyingine, zirudishe.",
+    "admission_payments_unavailable": "Malipo haya bado hayajawekwa kwenye jukwaa."
+  }
+}

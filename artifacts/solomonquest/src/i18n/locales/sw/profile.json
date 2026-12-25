@@ -1,0 +1,99 @@
+{
+  "noEmailToVerify": "Akaunti yako haina barua pepe ya kuthibitisha",
+  "currentPassword": "Nenosiri la sasa",
+  "password": {
+    "tooShort": "Nenosiri jipya liwe na angalau herufi 8",
+    "mismatch": "Manenosiri mapya hayalingani",
+    "currentIncorrect": "Nenosiri la sasa si sahihi",
+    "changed": "Nenosiri limebadilishwa",
+    "failed": "Imeshindwa kubadilisha nenosiri",
+    "title": "Badilisha nenosiri",
+    "hint": "Tumia angalau herufi 8.",
+    "new": "Nenosiri jipya",
+    "confirm": "Thibitisha nenosiri jipya"
+  },
+  "email": {
+    "invalid": "Weka barua pepe sahihi",
+    "same": "Hiyo tayari ni barua pepe yako",
+    "passwordIncorrect": "Nenosiri si sahihi",
+    "checkInbox": "Angalia kikasha chako ili kuthibitisha mabadiliko",
+    "failed": "Imeshindwa kubadilisha barua pepe",
+    "title": "Badilisha barua pepe",
+    "description": "Unaingia kwa anwani hii. Tutatuma viungo vya uthibitisho kabla ya kubadilisha chochote.",
+    "pending": "Mabadiliko kwenda {{pending}} yanasubiri uthibitisho. Fungua viungo vilivyotumwa kwa {{current}} na {{pending}}. Hadi hapo, endelea kuingia kwa barua pepe yako ya sasa.",
+    "new": "Barua pepe mpya"
+  },
+  "loadFailed": "Imeshindwa kupakia wasifu wako",
+  "picture": {
+    "tooBig": "Picha isizidi MB 2",
+    "saveFailed": "Imeshindwa kuhifadhi picha",
+    "updated": "Picha ya wasifu imesasishwa",
+    "uploadFailed": "Imeshindwa kupakia picha",
+    "title": "Picha ya wasifu",
+    "hint": "Herufi za kwanza za jina lako zinaonyeshwa hadi upakie picha (hadi MB 2).",
+    "change": "Badilisha picha ya wasifu"
+  },
+  "saveFailedShort": "Imeshindwa kuhifadhi",
+  "updated": "Wasifu umesasishwa",
+  "saveFailed": "Imeshindwa kuhifadhi wasifu",
+  "user": "Mtumiaji",
+  "title": "Wasifu wangu",
+  "subtitle": "Simamia taarifa zako binafsi na picha ya wasifu.",
+  "personal": "Taarifa binafsi",
+  "firstName": "Jina la kwanza",
+  "lastName": "Jina la ukoo",
+  "emailLabel": "Barua pepe",
+  "phone": "Simu",
+  "bio": "Kuhusu mimi",
+  "bioPlaceholder": "Tueleze kidogo kukuhusu...",
+  "saveChanges": "Hifadhi mabadiliko",
+  "language": {
+    "title": "Lugha",
+    "description": "Chagua lugha unayotumia kwenye SolomonQuest. Barua pepe tunazokutumia zitatumia lugha hiyo pia.",
+    "saveFailed": "Imeshindwa kuhifadhi lugha kwenye akaunti yako. Bado inatumika kwenye kivinjari hiki."
+  },
+  "student": {
+    "requestFailed": "Ombi limeshindwa: {{status}}",
+    "loadFailed": "Imeshindwa kupakia wasifu",
+    "idCopied": "Namba ya kipekee imenakiliwa!",
+    "notFound": "Wasifu haukupatikana.",
+    "uniqueId": "Namba ya kipekee ya mwanafunzi",
+    "enrolledCourses": "Kozi ulizojiunga",
+    "noCourses": "Bado hujajiunga na kozi yoyote.",
+    "applicationStatuses": "Hali za maombi",
+    "application": "Ombi",
+    "courseStatus": {
+      "active": "hai",
+      "completed": "imekamilika",
+      "draft": "rasimu",
+      "archived": "imehifadhiwa",
+      "published": "imechapishwa",
+      "enrolled": "amesajiliwa",
+      "dropped": "ameachishwa"
+    }
+  },
+  "avatar": {
+    "alt": "Picha ya wasifu",
+    "selectOne": "Tafadhali chagua picha ya kawaida au weka URL ya picha.",
+    "error": "Hitilafu imetokea",
+    "title": "Badilisha picha ya wasifu",
+    "chooseDefault": "Chagua picha ya kawaida",
+    "defaultN": "Picha ya kawaida {{n}}",
+    "customUrl": "URL ya picha yako",
+    "customHint": "Pakia picha yako kwenye Supabase Storage kisha bandika URL ya umma hapa.",
+    "preview": "Hakiki",
+    "saving": "Inahifadhi..."
+  },
+  "languageWelcome": {
+    "title": "Chagua lugha yako",
+    "body": "SolomonQuest, arifa zako na barua pepe zako zitatumia lugha hii.",
+    "later": "Unaweza kuibadilisha wakati wowote kwenye menyu ya akaunti yako.",
+    "continue": "Endelea"
+  },
+  "schools": {
+    "title": "Shule zako",
+    "description": "Akaunti moja na kuingia mara moja kwa shule zako zote. Kila shule inakupa namba yake, na shule huona namba yake tu.",
+    "numberLabel": "Namba yako hapa",
+    "noNumber": "Bado haijatolewa"
+  }
+}

@@ -1,0 +1,210 @@
+{
+  "registration": "Frais d'inscription",
+  "tuitionShare": "{{percent}} % des frais de scolarité",
+  "total": "Total",
+  "refundable": "Si l'école refuse la candidature, cette somme vous est entièrement rendue.",
+  "cancelled": "Paiement annulé. Vous pouvez payer depuis cette page quand vous serez prêt.",
+  "paidToast": "Paiement reçu. Merci !",
+  "payCard": "Payer {{amount}} par carte",
+  "confirmedBySchool": "Dès l'arrivée de votre paiement, {{school}} le confirme et vous recevez un e-mail.",
+  "notRefundable": {
+    "title": "Les frais d'inscription ne sont pas remboursables",
+    "body": "{{amount}} ne vous seront pas rendus, même si l'école refuse la candidature.",
+    "tuitionBack": "La part des frais de scolarité est rendue si la candidature est refusée.",
+    "agree": "Je comprends que les frais d'inscription ne sont pas remboursables, même si la candidature est refusée.",
+    "continue": "Accepter et voir comment payer",
+    "agreed": "Vous l'avez accepté."
+  },
+  "notice": {
+    "application": {
+      "title": "À payer avec la candidature",
+      "applicant": "Après l'envoi, vous verrez comment payer. L'école se prononce une fois cette somme payée. Elle est déduite de votre facture lors de l'inscription.",
+      "sponsor": "Après l'envoi, vous verrez comment payer. L'école se prononce une fois cette somme payée. Elle compte pour votre parrainage et la facture de l'étudiant."
+    },
+    "approval": {
+      "title": "À payer si l'école accepte",
+      "applicant": "Rien à payer maintenant. Si vous êtes accepté, ce paiement finalise votre inscription.",
+      "sponsor": "Rien à payer maintenant. Si l'étudiant est accepté, ce paiement garantit sa place."
+    }
+  },
+  "later": {
+    "applicant": "Si {{school}} accepte votre candidature, vous payez ceci pour finaliser votre inscription. Rien à payer pour l'instant.",
+    "sponsor": "Si {{school}} accepte {{student}}, vous payez ceci pour garantir sa place. Rien à payer pour l'instant."
+  },
+  "due": {
+    "approvedTitle": "Candidature acceptée : payez pour finaliser l'inscription",
+    "sponsorTitle": "{{student}} : candidature acceptée. Garantissez sa place",
+    "applyTitle": "Payez pour compléter cette candidature",
+    "approvedApplicant": "{{school}} a accepté votre candidature. Dès l'arrivée de votre paiement, vous êtes inscrit.",
+    "approvedSponsor": "{{school}} a accepté la candidature. Dès l'arrivée de votre paiement, {{student}} est inscrit et apprend la bonne nouvelle.",
+    "applyApplicant": "{{school}} se prononce une fois cette somme payée.",
+    "applySponsor": "{{school}} se prononce sur {{student}} une fois cette somme payée."
+  },
+  "state": {
+    "paidHeld": {
+      "title": "{{amount}} reçus",
+      "body": "Votre paiement est complet. {{school}} va maintenant se prononcer."
+    },
+    "paidWaiting": {
+      "title": "{{amount}} reçus",
+      "body": "Votre paiement est bien enregistré. {{school}} finalise l'inscription."
+    },
+    "paidEnrolled": {
+      "title": "{{amount}} reçus",
+      "body": "Cette somme a été ajoutée au compte de scolarité."
+    },
+    "waived": {
+      "title": "Aucun paiement requis maintenant",
+      "body": "{{school}} ne demande pas ce paiement à l'avance. Les frais figureront sur la facture de scolarité."
+    },
+    "refunding": {
+      "title": "{{amount}} vont vous être rendus",
+      "body": "Un remboursement par carte prend généralement 5 à 10 jours ouvrés. Sinon, l'école vous l'envoie directement."
+    },
+    "refunded": {
+      "title": "{{amount}} ont été rendus",
+      "body": "Un remboursement par carte peut mettre 5 à 10 jours ouvrés à apparaître sur votre relevé."
+    },
+    "kept": {
+      "title": "Les frais d'inscription ne sont pas rendus",
+      "body": "Ils n'étaient pas remboursables, comme vous l'avez accepté avant de payer."
+    },
+    "keptShare": "{{amount}} payés pour la scolarité ont été rendus."
+  },
+  "badge": {
+    "accepted": "Acceptée, en attente de paiement",
+    "due": "Paiement attendu",
+    "later": "Paie après l'acceptation",
+    "paid": "Payé",
+    "waived": "Dispensé",
+    "refunding": "Remboursement en cours",
+    "refund_owed": "Remboursement à faire",
+    "refunded": "Remboursé",
+    "kept": "Frais conservés"
+  },
+  "method": {
+    "stripe": "Carte",
+    "zelle": "Zelle",
+    "other": "Autre moyen"
+  },
+  "admin": {
+    "title": "Paiement pour finaliser l'admission",
+    "hint": {
+      "accepted": "Vous avez accepté. {{name}} a reçu la demande de paiement ; l'étudiant est inscrit dès son arrivée.",
+      "due": "Vous pourrez accepter une fois cette somme payée. Les paiements par carte sont enregistrés automatiquement ; indiquez les paiements Zelle et autres à leur arrivée.",
+      "later": "Quand vous acceptez, {{name}} reçoit la demande de paiement. L'étudiant est inscrit à son arrivée."
+    },
+    "credited": "Payé {{when}} ({{method}}) et inscrit au compte de scolarité de l'étudiant.",
+    "held": "Payé {{when}} ({{method}}). La somme ira sur le compte de scolarité à l'inscription, ou sera rendue si vous refusez.",
+    "waived": "Pas requis à l'avance. Les frais restent sur la facture de scolarité de l'étudiant.",
+    "reasonIs": "Motif : {{reason}}",
+    "refund_owed": "{{amount}} doivent encore être rendus. Voir « Remboursements à envoyer » sur la page des admissions.",
+    "refunding": "Un remboursement par carte de {{amount}} est en cours.",
+    "refunded": "{{amount}} ont été rendus.",
+    "kept": "Vous conservez les frais d'inscription de {{amount}} : la personne a accepté qu'ils ne soient pas remboursables.",
+    "termsAgreed": "A accepté que les frais d'inscription ne soient pas remboursables, {{when}}.",
+    "termsNotAgreed": "N'a pas encore accepté que les frais d'inscription ne soient pas remboursables. Sans cela, tout est rendu si vous refusez.",
+    "received": "Marquer comme reçu",
+    "receivedConfirm": "J'ai reçu {{amount}}",
+    "remind": "Envoyer un rappel",
+    "waive": "Continuer sans",
+    "waiveHint": "Ce paiement ne sera pas exigé d'abord. Les frais restent sur la facture de scolarité de l'étudiant.",
+    "reason": "Motif (facultatif)",
+    "how": "Mode de paiement",
+    "reference": "Référence (facultatif)",
+    "done": {
+      "received": "Paiement enregistré.",
+      "waive": "C'est fait. Ce paiement n'est plus requis à l'avance.",
+      "remind": "Rappel envoyé."
+    },
+    "enrolledNow": "C'est fait. L'étudiant est inscrit.",
+    "approveAsk": "Accepter et demander le paiement",
+    "approvedWaiting": "Acceptée. Le paiement de {{amount}} a été demandé ; l'étudiant sera inscrit à son arrivée.",
+    "takeBack": "Retirer l'acceptation",
+    "ask": {
+      "payment_unpaid": {
+        "title": "Ce paiement n'est pas encore arrivé",
+        "body": "Le paiement attendu avec cette candidature n'est pas arrivé. Vous pouvez l'attendre, ou accepter maintenant sans lui : les frais restent sur la facture de scolarité de l'étudiant."
+      },
+      "payment_returned": {
+        "title": "Le paiement a été rendu",
+        "body": "Ce qui avait été payé avec cette candidature a été rendu. Vous pouvez accepter sans ce paiement : les frais seront sur la facture de scolarité de l'étudiant."
+      },
+      "confirm": "Accepter sans ce paiement"
+    }
+  },
+  "refunds": {
+    "title": "Remboursements à envoyer",
+    "desc": "Ces personnes ont payé pour une candidature refusée. Rendez l'argent, puis indiquez-le comme envoyé.",
+    "for": "pour {{name}}",
+    "underWay": "Le remboursement par carte est en cours. Rien à faire.",
+    "failed": "Le remboursement par carte n'a pas abouti. Vérifiez votre solde Stripe et réessayez, ou envoyez l'argent autrement.",
+    "retry": "Réessayer la carte",
+    "sent": "J'ai rendu l'argent",
+    "sentConfirm": "Marquer comme envoyé",
+    "done": {
+      "sent": "Marqué comme envoyé.",
+      "retry": "Le remboursement par carte est lancé."
+    },
+    "loadFailed": "Impossible de vérifier si des paiements sont à rembourser. Réessayez avant de continuer."
+  },
+  "settings": {
+    "title": "Paiements pour finaliser une admission",
+    "desc": "Décidez si les candidats et les parrains paient avec la candidature, après votre accord, ou plus tard avec la scolarité.",
+    "wholeSchool": "Toute l'école",
+    "feeIs": "Frais d'inscription : {{amount}}.",
+    "noFee": "Aucun frais d'inscription n'est défini ici.",
+    "changeFee": "Modifier les frais",
+    "noFeeAsked": "Sans frais d'inscription définis, rien n'est demandé. Définissez-les plus haut, dans les prix et frais.",
+    "applicantWhen": "Quand un candidat paie-t-il les frais d'inscription ?",
+    "sponsorWhen": "Quand un parrain paie-t-il ?",
+    "sponsorshipOff": "Le parrainage est désactivé. Activez-le dans",
+    "sponsorPays": "Ce que le parrain paie alors",
+    "smallestShare": "La part minimale des frais de scolarité",
+    "shareWhere": "Définissez la part minimale dans",
+    "when": {
+      "billed": {
+        "label": "Plus tard, avec la scolarité",
+        "desc": "Rien ne retarde l'admission. Les frais figurent sur la facture de l'étudiant."
+      },
+      "application": {
+        "label": "Avec la candidature",
+        "desc": "Vous acceptez une fois payé."
+      },
+      "approval": {
+        "label": "Après votre accord",
+        "desc": "Vous acceptez, la personne paie, puis l'étudiant est inscrit."
+      }
+    },
+    "recommended": "(recommandé)",
+    "refundable": "Les frais d'inscription sont remboursables",
+    "refundableOn": "Si vous refusez une candidature, les frais sont rendus automatiquement (carte) ou apparaissent dans vos remboursements à envoyer.",
+    "refundableOff": "Vous gardez les frais si vous refusez. La page de paiement le dit clairement, et il faut cocher une case pour l'accepter avant de payer. La part de scolarité d'un parrain est rendue.",
+    "ownFor": "Différent pour un programme",
+    "chooseProgram": "Choisissez un programme",
+    "add": "Ajouter",
+    "useSchool": "Comme l'école",
+    "laterOnly": "Les changements valent pour les nouvelles candidatures. Celles déjà faites gardent leur montant et leurs conditions.",
+    "saved": "Enregistré.",
+    "loadFailed": "Ces réglages n'ont pas pu être chargés.",
+    "chooseWhat": "Choisissez ce que paie un parrain : les frais d'inscription, la part minimale de la scolarité, ou les deux.",
+    "setUpWays": "Configurer vos moyens de paiement"
+  },
+  "errors": {
+    "unknown": "Cela n'a pas fonctionné. Réessayez.",
+    "terms_required": "Cochez la case pour confirmer que les frais d'inscription ne sont pas remboursables, puis payez.",
+    "not_yet": "Il n'y a encore rien à payer. L'école vous préviendra de sa décision.",
+    "nothing_due": "Il n'y a plus rien à payer.",
+    "declined": "Cette candidature a été refusée ; elle ne peut plus être payée.",
+    "card_unavailable": "Cette école ne peut pas accepter de carte pour le moment. Contactez l'école.",
+    "not_due": "Aucun paiement n'est attendu ici pour le moment.",
+    "reminded_recently": "La demande de paiement a été envoyée il y a quelques minutes. Réessayez plus tard.",
+    "email_failed": "L'e-mail n'a pas pu être envoyé. Réessayez dans un instant.",
+    "no_way_to_pay": "Il faut d'abord un moyen de vous payer : Stripe, Zelle ou des instructions de paiement.",
+    "payment_unpaid": "Le paiement attendu avec cette candidature n'est pas encore arrivé.",
+    "payment_returned": "Ce qui avait été payé avec cette candidature a été rendu.",
+    "payment_refund_open": "Un remboursement de cette candidature est encore en cours. Terminez-le avant d'accepter.",
+    "paid_by_card": "Ceci a été payé par carte il y a un instant et est maintenant enregistré comme payé. Si de l'argent est aussi arrivé autrement, renvoyez-le.",
+    "admission_payments_unavailable": "Ces paiements ne sont pas encore configurés sur la plateforme."
+  }
+}

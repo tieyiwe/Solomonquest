@@ -1,0 +1,57 @@
+{
+  "nav": {
+    "group": "Your schools"
+  },
+  "switcher": {
+    "switched": "You're now in {{school}}.",
+    "failed": "Couldn't switch school. Please try again.",
+    "owner": "Owner",
+    "suspended": "Suspended",
+    "current": "Current",
+    "open": "Switch school (current: {{school}})",
+    "yourSchools": "Your schools",
+    "overviewHint": "Figures across your {{count}} schools",
+    "addSchool": "Add another school",
+    "otherAccounts": "Other accounts on this device",
+    "workingIn": "You're working in {{school}}",
+    "switchingTo": "Switching to {{school}}…",
+    "switching": "Switching school…",
+    "followed": "You're now working in {{school}}: the school was changed in another tab or on another device.",
+    "followedNoName": "The school was changed in another tab or on another device. This page now shows the school you're working in.",
+    "belongsTo": "This page belongs to {{school}}. You're working in {{current}}.",
+    "switchHere": "Switch to {{school}}",
+    "memberSuspended": "Your access to this school has been suspended. Contact the school to sort it out.",
+    "movedFromClosed": "{{closed}} isn't available right now, so you're working in {{school}}.",
+    "movedFromClosedNoName": "The school you were working in isn't available right now, so you're working in {{school}}."
+  },
+  "overview": {
+    "title": "All my schools",
+    "acrossSchools": "Across your {{count}} schools",
+    "currencyNote": "Amounts in different currencies are shown separately and never added together.",
+    "transferOwnership": "Transfer ownership",
+    "goToDashboard": "Go to dashboard",
+    "open": "Open {{school}}",
+    "description": "Key figures for the {{count}} schools you run, updated at {{time}}. Each school's own Analytics, Activity and Accounting stay separate.",
+    "descriptionShort": "Key figures for every school you run.",
+    "notEligibleTitle": "This page is for people who run several schools",
+    "notEligibleBody": "Once you're an admin of two or more schools, their figures appear here side by side. You can ask for another school at any time.",
+    "loadFailed": "Couldn't load the overview.",
+    "retry": "Try again",
+    "activityUnavailable": "Active-user figures appear once activity tracking is set up for the platform.",
+    "perSchool": "School by school"
+  },
+  "figures": {
+    "students": "Students",
+    "teachers": "Teachers",
+    "activeCourses": "Active courses",
+    "active7d": "Active, last 7 days",
+    "activeSub": "Today {{today}} · 30 days {{month}}",
+    "onlineNow": "Online now",
+    "pendingApplications": "Applications to review",
+    "atRisk": "Students at risk",
+    "newEnrolments": "New enrolments this month",
+    "collectedThisMonth": "Tuition collected this month",
+    "outstanding": "Outstanding balance",
+    "newEnrolmentsShort": "New this month"
+  }
+}

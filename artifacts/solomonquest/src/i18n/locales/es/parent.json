@@ -1,0 +1,42 @@
+{
+  "requestFailed": "La solicitud falló: {{status}}",
+  "overview": {
+    "title": "Mis hijos",
+    "subtitle": "Calificaciones, asistencia y colegiatura de un vistazo.",
+    "noChildren": "Aún no hay estudiantes vinculados. Contacta a la oficina administrativa de tu escuela para vincular tu cuenta.",
+    "id": "ID: {{id}}",
+    "progressReport": "Informe de progreso",
+    "recentGrades": "Calificaciones recientes",
+    "noGrades": "Aún no hay trabajos calificados.",
+    "attendance30": "Asistencia (30 d)",
+    "present": "Presente: {{n}}",
+    "absent": "Ausente: {{n}}",
+    "late": "Tarde: {{n}}",
+    "noData": "Sin datos.",
+    "noTuition": "Sin registros de colegiatura.",
+    "tuitionLink": "Saldo, pagos y recibos",
+    "announcements": "Anuncios de la escuela y de las clases",
+    "teacherFeedback": "Comentario:"
+  },
+  "tuition": {
+    "title": "Colegiatura",
+    "back": "Volver al resumen",
+    "subtitle": "Saldo, calendario de pagos y recibos.",
+    "subtitleFor": "Saldo, calendario de pagos y recibos de {{name}}.",
+    "chooseStudent": "Elige un estudiante",
+    "noChildren": "Aún no hay estudiantes vinculados a tu cuenta.",
+    "noTuitionFor": "No hay colegiatura registrada para {{name}}.",
+    "noTuitionThis": "No hay colegiatura registrada para este estudiante.",
+    "schedule": "Calendario de pagos",
+    "due": "Vence el {{date}}",
+    "overdueSuffix": " · vencido",
+    "leftSuffix": " · faltan {{amount}}",
+    "status": {
+      "paid": "Pagado",
+      "partial": "Pago parcial",
+      "pending": "Sin pagar"
+    },
+    "flexibleItem": "Paga cualquier importe, en cualquier momento",
+    "dueBy": "Saldo total a pagar antes del {{date}}"
+  }
+}

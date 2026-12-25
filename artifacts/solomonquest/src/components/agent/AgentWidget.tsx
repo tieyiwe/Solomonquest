@@ -1,10 +1,14 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, Fragment } from "react";
+import { createPortal } from "react-dom";
+import { announceDockPanel, DOCK_PANEL_CLASS, useDockPanelSync } from "@/components/layout/dockEvents";
+import { useLocation } from "wouter";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/lib/supabase";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
 import { Sparkles, X, Send, Loader2, Check, XCircle } from "lucide-react";
+import { hasKey, t } from "@/i18n";
 
 interface ChatMessage {
   id: string;
@@ -29,25 +33,115 @@ async function authedFetch(path: string, init?: RequestInit) {
   });
 }
 
+function targetPlural(role: string | undefined): string {
+  if (!role) return t("assistant.action.recipients");
+  const key = `assistant.targets.${role}`;
+  return hasKey(key) ? t(key) : `${role}s`;
+}
+
 function actionLabel(action: PendingAction): string {
   if (action.name === "create_reminder") {
     const input = action.input as { message?: string; target_role?: string; send_at?: string };
-    return `Schedule a reminder for ${input.target_role ?? "recipients"}: "${input.message ?? ""}"`;
+    return t("assistant.action.reminder", { target: input.target_role ?? t("assistant.action.recipients"), message: input.message ?? "" });
   }
   if (action.name === "create_announcement") {
     const input = action.input as { title?: string };
-    return `Post announcement: "${input.title ?? ""}"`;
+    return t("assistant.action.announcement", { title: input.title ?? "" });
   }
   if (action.name === "send_broadcast") {
     const input = action.input as { target_role?: string; method?: string; subject?: string; message?: string };
-    const via = input.method === "email" ? "email" : "in-app chat";
-    return `Send via ${via} to all ${input.target_role ?? "recipients"}s — "${input.subject ?? ""}": ${input.message ?? ""}`;
+    const via = input.method === "email" ? t("assistant.action.viaEmail") : t("assistant.action.viaChat");
+    return t("assistant.action.broadcast", { via, target: targetPlural(input.target_role), subject: input.subject ?? "", message: input.message ?? "" });
   }
-  return `Perform action: ${action.name}`;
+  if (action.name === "post_forum_note") {
+    const input = action.input as { title?: string; content?: string };
+    return t("assistant.action.forumNote", { title: input.title ?? "", content: input.content ?? "" });
+  }
+  return t("assistant.action.generic", { name: action.name });
 }
 
-export function AgentWidget() {
+// A small, dependency-free renderer for the light markdown Claude tends to
+// produce (bold, inline code, bullet/numbered lists, paragraphs) — full
+// react-markdown is overkill for replies that are meant to stay to 1-3
+// sentences, and this keeps the bundle untouched.
+function renderInline(text: string, keyPrefix: string) {
+  const parts = text.split(/(\*\*[^*]+\*\*|`[^`]+`)/g).filter(Boolean);
+  return parts.map((part, i) => {
+    if (part.startsWith("**") && part.endsWith("**")) {
+      return (
+        <strong key={`${keyPrefix}-${i}`} className="font-semibold">
+          {part.slice(2, -2)}
+        </strong>
+      );
+    }
+    if (part.startsWith("`") && part.endsWith("`")) {
+      return (
+        <code key={`${keyPrefix}-${i}`} className="px-1 py-0.5 rounded bg-black/[0.06] font-mono text-[0.85em]">
+          {part.slice(1, -1)}
+        </code>
+      );
+    }
+    return <Fragment key={`${keyPrefix}-${i}`}>{part}</Fragment>;
+  });
+}
+
+function MarkdownLite({ content }: { content: string }) {
+  const lines = content.split("\n");
+  const blocks: React.ReactNode[] = [];
+  let listBuffer: string[] = [];
+  let listOrdered = false;
+
+  const flushList = (key: string) => {
+    if (listBuffer.length === 0) return;
+    const Tag = listOrdered ? "ol" : "ul";
+    blocks.push(
+      <Tag key={key} className={`ml-4 space-y-0.5 ${listOrdered ? "list-decimal" : "list-disc"}`}>
+        {listBuffer.map((item, i) => (
+          <li key={i}>{renderInline(item, `${key}-li-${i}`)}</li>
+        ))}
+      </Tag>
+    );
+    listBuffer = [];
+  };
+
+  lines.forEach((line, i) => {
+    const bulletMatch = line.match(/^\s*[-•]\s+(.*)/);
+    const numberedMatch = line.match(/^\s*\d+[.)]\s+(.*)/);
+    if (bulletMatch) {
+      if (listOrdered) flushList(`block-${i}`);
+      listOrdered = false;
+      listBuffer.push(bulletMatch[1]);
+      return;
+    }
+    if (numberedMatch) {
+      if (!listOrdered) flushList(`block-${i}`);
+      listOrdered = true;
+      listBuffer.push(numberedMatch[1]);
+      return;
+    }
+    flushList(`block-${i}`);
+    if (line.trim() === "") {
+      return;
+    }
+    blocks.push(<p key={`block-${i}`}>{renderInline(line, `block-${i}`)}</p>);
+  });
+  flushList("block-final");
+
+  return <div className="space-y-1.5 leading-relaxed">{blocks}</div>;
+}
+
+function AgentAvatar() {
+  return (
+    <div className="h-6 w-6 rounded-full bg-brand flex items-center justify-center shrink-0 shadow-sm">
+      <Sparkles className="h-3 w-3 text-white" />
+    </div>
+  );
+}
+
+/** The assistant: a button in the floating dock and a chat panel above it. */
+export function AgentWidget({ variant = "header" }: { variant?: "header" | "dock" } = {}) {
   const { user } = useAuth();
+  const [, setLocation] = useLocation();
   const [open, setOpen] = useState(false);
   const [agentName, setAgentName] = useState("Solomon");
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -56,6 +150,9 @@ export function AgentWidget() {
   const [pendingAction, setPendingAction] = useState<PendingAction | null>(null);
   const [actionLoading, setActionLoading] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const closePanel = useCallback(() => setOpen(false), []);
+  const panelId = `assistant-${variant}`;
+  useDockPanelSync(panelId, closePanel);
 
   const canUseAgent =
     user?.role === "admin" || user?.role === "super_admin" || user?.role === "teacher" || user?.role === "staff";
@@ -95,7 +192,7 @@ export function AgentWidget() {
         body: JSON.stringify({ message: text }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Agent request failed");
+      if (!res.ok) throw new Error(data.error || t("assistant.requestFailed"));
 
       if (data.message) {
         setMessages((prev) => [...prev, { id: crypto.randomUUID(), role: "assistant", content: data.message }]);
@@ -103,8 +200,12 @@ export function AgentWidget() {
       if (data.type === "tool_use" && data.tool) {
         setPendingAction({ name: data.tool.name, input: data.tool.input });
       }
+      if (data.type === "navigate" && data.path) {
+        setOpen(false);
+        setLocation(data.path);
+      }
     } catch (err: any) {
-      toast.error(err.message || "Something went wrong talking to the agent");
+      toast.error(err.message || t("assistant.somethingWrong"));
     } finally {
       setLoading(false);
     }
@@ -119,14 +220,14 @@ export function AgentWidget() {
         body: JSON.stringify({ tool: pendingAction.name, input: pendingAction.input }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Failed to perform action");
+      if (!res.ok) throw new Error(data.error || t("assistant.actionFailed"));
       setMessages((prev) => [
         ...prev,
         { id: crypto.randomUUID(), role: "assistant", content: `✅ ${data.summary}` },
       ]);
       toast.success(data.summary);
     } catch (err: any) {
-      toast.error(err.message || "Failed to perform action");
+      toast.error(err.message || t("assistant.actionFailed"));
     } finally {
       setActionLoading(false);
       setPendingAction(null);
@@ -135,90 +236,128 @@ export function AgentWidget() {
 
   return (
     <>
-      {/* Floating trigger */}
-      {!open && (
-        <button
-          onClick={() => setOpen(true)}
-          className="fixed bottom-20 md:bottom-6 right-4 md:right-24 z-40 h-14 w-14 rounded-full bg-primary text-primary-foreground shadow-lg flex flex-col items-center justify-center gap-0.5 hover:scale-105 transition-transform"
-          title={`Chat with ${agentName}`}
-        >
-          <Sparkles className="h-4 w-4" />
-          <span className="text-[9px] font-semibold leading-none">Sol</span>
-        </button>
-      )}
+      {/* Dock button */}
+      <button
+        type="button"
+        onClick={() => {
+          if (!open) announceDockPanel(panelId);
+          setOpen((o) => !o);
+        }}
+        aria-expanded={open}
+        aria-haspopup="dialog"
+        className={`flex items-center gap-2 rounded-full text-sm font-medium transition-colors ${
+          variant === "header" ? "h-9 pl-1 pr-1 lg:pr-3" : "h-10 px-1.5"
+        } ${open ? "bg-muted text-foreground" : "text-foreground hover:bg-muted"}`}
+        title={t("assistant.chatWith", { name: agentName })}
+        aria-label={t("assistant.chatWith", { name: agentName })}
+        data-testid={`assistant-button-${variant}`}
+      >
+        <span className="flex h-7 w-7 items-center justify-center rounded-full bg-brand text-white">
+          <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+        </span>
+        {variant === "header" && <span className="hidden lg:inline">Sol</span>}
+      </button>
 
       {/* Panel */}
-      {open && (
-        <div className="fixed bottom-0 right-0 md:bottom-6 md:right-24 z-50 w-full md:w-96 h-[85vh] md:h-[600px] bg-white md:rounded-xl shadow-2xl border flex flex-col overflow-hidden">
-          <div className="flex items-center justify-between px-4 py-3 border-b bg-primary text-primary-foreground shrink-0">
-            <div className="flex items-center gap-2">
-              <Sparkles className="h-4 w-4" />
-              <span className="font-semibold text-sm">{agentName}</span>
+      {open && createPortal(
+        <div role="dialog" aria-label={agentName} data-dock-panel="assistant" className={`${DOCK_PANEL_CLASS[variant]} bg-card shadow-2xl border border-border flex flex-col overflow-hidden animate-in fade-in ${variant === "header" ? "slide-in-from-top-2" : "slide-in-from-bottom-4"} duration-200 motion-reduce:animate-none`}>
+          <div className="relative flex items-center justify-between px-4 py-3.5 shrink-0 bg-brand text-white overflow-hidden">
+            <div className="absolute inset-0 opacity-10 bg-[radial-gradient(circle_at_20%_-20%,white,transparent_60%)]" />
+            <div className="relative flex items-center gap-2.5">
+              <div className="h-8 w-8 rounded-full bg-white/15 backdrop-blur flex items-center justify-center">
+                <Sparkles className="h-4 w-4" />
+              </div>
+              <div>
+                <p className="font-semibold text-sm leading-tight">{agentName}</p>
+                <p className="text-[11px] text-white/70 leading-tight">{t("assistant.aiAssistant")}</p>
+              </div>
             </div>
-            <button onClick={() => setOpen(false)} className="opacity-80 hover:opacity-100">
+            <button onClick={closePanel} aria-label={t("assistant.close")} className="relative -mr-2 p-2.5 rounded-full opacity-80 hover:opacity-100 hover:bg-white/10 transition-opacity">
               <X className="h-4 w-4" />
             </button>
           </div>
 
-          <div ref={scrollRef} className="flex-1 overflow-y-auto p-4 space-y-3">
+          <div ref={scrollRef} className="flex-1 overflow-y-auto p-4 space-y-4 bg-muted/30">
             {messages.length === 0 && (
-              <div className="text-center text-sm text-muted-foreground mt-8">
-                <Sparkles className="h-8 w-8 mx-auto mb-2 opacity-30" />
-                <p>
-                  Hi, I'm {agentName}. Ask me anything about your school, or ask me to draft a reminder or
-                  announcement.
+              <div className="text-center text-sm text-muted-foreground mt-8 px-4">
+                <div className="h-12 w-12 mx-auto mb-3 rounded-2xl bg-primary/10 flex items-center justify-center">
+                  <Sparkles className="h-6 w-6 text-primary/60" />
+                </div>
+                <p className="leading-relaxed">
+                  {t("assistant.intro", { name: agentName })}
                 </p>
               </div>
             )}
             {messages.map((m) => (
               <div
                 key={m.id}
-                className={`max-w-[85%] rounded-lg px-3 py-2 text-sm whitespace-pre-wrap ${
-                  m.role === "user"
-                    ? "ml-auto bg-primary text-primary-foreground"
-                    : "mr-auto bg-gray-100 text-gray-900"
-                }`}
+                className={`flex items-end gap-2 max-w-[88%] ${m.role === "user" ? "ml-auto flex-row-reverse" : "mr-auto"}`}
               >
-                {m.content}
+                {m.role === "assistant" && <AgentAvatar />}
+                <div
+                  className={`rounded-2xl px-3.5 py-2.5 text-sm shadow-sm ${
+                    m.role === "user"
+                      ? "bg-gradient-to-br from-primary to-primary/90 text-primary-foreground rounded-br-sm"
+                      : "bg-card border border-border text-foreground rounded-bl-sm"
+                  }`}
+                >
+                  {m.role === "assistant" ? <MarkdownLite content={m.content} /> : (
+                    <span className="whitespace-pre-wrap">{m.content}</span>
+                  )}
+                </div>
               </div>
             ))}
             {loading && (
-              <div className="mr-auto flex items-center gap-2 text-sm text-muted-foreground">
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                {agentName} is thinking...
+              <div className="flex items-center gap-2 mr-auto">
+                <AgentAvatar />
+                <div className="rounded-2xl rounded-bl-sm bg-card border border-border px-3.5 py-2.5 shadow-sm flex items-center gap-1.5">
+                  <span className="h-1.5 w-1.5 rounded-full bg-primary/50 animate-bounce [animation-delay:-0.3s]" />
+                  <span className="h-1.5 w-1.5 rounded-full bg-primary/50 animate-bounce [animation-delay:-0.15s]" />
+                  <span className="h-1.5 w-1.5 rounded-full bg-primary/50 animate-bounce" />
+                </div>
               </div>
             )}
             {pendingAction && (
-              <div className="mr-auto max-w-[90%] rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm">
-                <p className="font-medium text-amber-900 mb-2">Confirm action</p>
-                <p className="text-amber-800 mb-3">{actionLabel(pendingAction)}</p>
+              <div className="mr-auto max-w-[92%] rounded-2xl border border-warning/30 bg-gradient-to-br from-warning/10 to-gold/5 p-3.5 text-sm shadow-sm">
+                <p className="font-semibold text-warning mb-1.5 flex items-center gap-1.5">
+                  <Sparkles className="h-3.5 w-3.5" />
+                  {t("assistant.confirmAction")}
+                </p>
+                <p className="text-warning mb-3 leading-relaxed">{actionLabel(pendingAction)}</p>
                 <div className="flex gap-2">
-                  <Button size="sm" onClick={handleConfirmAction} disabled={actionLoading}>
+                  <Button size="sm" onClick={handleConfirmAction} disabled={actionLoading} className="shadow-sm">
                     {actionLoading ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <Check className="mr-1.5 h-3.5 w-3.5" />}
-                    Confirm
+                    {t("common.confirm")}
                   </Button>
-                  <Button size="sm" variant="outline" onClick={() => setPendingAction(null)} disabled={actionLoading}>
+                  <Button size="sm" variant="outline" onClick={() => setPendingAction(null)} disabled={actionLoading} className="bg-white/60">
                     <XCircle className="mr-1.5 h-3.5 w-3.5" />
-                    Cancel
+                    {t("common.cancel")}
                   </Button>
                 </div>
               </div>
             )}
           </div>
 
-          <div className="p-3 border-t flex items-center gap-2 shrink-0">
+          <div className="p-3 border-t border-black/5 flex items-center gap-2 shrink-0 bg-card">
             <Input
               value={input}
               onChange={(e) => setInput(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && handleSend()}
-              placeholder={`Message ${agentName}...`}
+              placeholder={t("assistant.placeholder", { name: agentName })}
               disabled={loading}
+              className="rounded-full border-border focus-visible:ring-primary/30"
             />
-            <Button size="icon" onClick={handleSend} disabled={loading || !input.trim()}>
+            <Button aria-label={t("common.send")}
+              size="icon"
+              onClick={handleSend}
+              disabled={loading || !input.trim()}
+              className="rounded-full shrink-0 bg-brand hover:opacity-90"
+            >
               <Send className="h-4 w-4" />
             </Button>
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
     </>
   );

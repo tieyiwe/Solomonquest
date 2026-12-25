@@ -1,0 +1,28 @@
+{
+  "chatWith": "Ongea na {{name}}",
+  "aiAssistant": "Msaidizi wa AI",
+  "close": "Funga msaidizi",
+  "intro": "Habari, mimi ni {{name}}. Niulize chochote kuhusu shule yako, au niombe niandae kikumbusho, tangazo au ujumbe wa jukwaa — au sema tu \"fungua takwimu\" ili kwenda moja kwa moja kwenye ukurasa.",
+  "confirmAction": "Thibitisha kitendo hiki",
+  "placeholder": "Mtumie {{name}} ujumbe...",
+  "requestFailed": "Ombi kwa msaidizi limeshindwa",
+  "somethingWrong": "Hitilafu imetokea wakati wa kuongea na msaidizi",
+  "actionFailed": "Imeshindwa kutekeleza kitendo",
+  "action": {
+    "recipients": "wapokeaji",
+    "reminder": "Panga kikumbusho kwa {{target}}: \"{{message}}\"",
+    "announcement": "Chapisha tangazo: \"{{title}}\"",
+    "viaEmail": "barua pepe",
+    "viaChat": "gumzo la programu",
+    "broadcast": "Tuma kwa {{via}} kwa {{target}} wote — \"{{subject}}\": {{message}}",
+    "forumNote": "Chapisha kwenye jukwaa: \"{{title}}\" — {{content}}",
+    "generic": "Tekeleza kitendo: {{name}}"
+  },
+  "targets": {
+    "teacher": "walimu",
+    "student": "wanafunzi",
+    "parent": "wazazi",
+    "staff": "wafanyakazi",
+    "admin": "wasimamizi"
+  }
+}
