@@ -396,7 +396,7 @@
   "ownsSchoolTypeDelete": "Andika DELETE kuthibitisha",
   "ownsSchoolDeleteBoth": "Futa akaunti na shule",
   "actionsFor": "Vitendo vya {{name}}",
-  "identityCounts": "Watumiaji {{users}} · kozi {{courses}}",
+  "identityCounts": "Watumiaji: {{users}} · Kozi: {{courses}}",
   "typeSchoolNameToConfirm": "Andika jina la shule kuthibitisha",
   "team": {
     "nav": "Timu ya jukwaa",
@@ -597,7 +597,7 @@
     "archivedNote": "Shule zilizohifadhiwa (zilizofutwa) hazihesabiwi. Ada zinatoka kwenye hesabu za kila shule, kwa kila sarafu.",
     "setupMissing": "Takwimu hizi zinahitaji platform-analytics.sql iendeshwe katika kihariri cha SQL cha Supabase.",
     "people": "Watu",
-    "byRole": "Wanafunzi {{students}} · walimu {{teachers}} · wafanyakazi {{staff}}",
+    "byRole": "Wanafunzi: {{students}} · Walimu: {{teachers}} · Wafanyakazi: {{staff}}",
     "byRole2": "Wasimamizi {{admins}} · wazazi {{parents}}",
     "newMembers_one": "Mpya {{count}} katika kipindi hiki",
     "newMembers_other": "Wapya {{count}} katika kipindi hiki",

@@ -16,6 +16,7 @@
  * Only requests made with the token of the person this tab shows get the
  * header (View-as and "log in to another account" swap the session first).
  */
+import { t } from "@/i18n";
 export const SCHOOL_HEADER = "X-SQ-School";
 export const SCHOOL_CHANGED_EVENT = "sq:school-changed";
 export const SCHOOL_SWITCHING_EVENT = "sq:school-switching";
@@ -73,7 +74,18 @@ let installed = false;
 export function installSchoolHeader(): void {
   if (installed || typeof window === "undefined" || typeof window.fetch !== "function") return;
   installed = true;
-  const original = window.fetch.bind(window);
+  const plain = window.fetch.bind(window);
+  // No connection: the browser's own words ("Failed to fetch", "Load failed")
+  // were shown to people as they are, in English. Say it in their language.
+  const original: typeof plain = async (input, init) => {
+    try {
+      return await plain(input, init);
+    } catch (e) {
+      const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
+      if (e instanceof TypeError && apiPath(url)) throw new TypeError(t("common.errors.network"), { cause: e });
+      throw e;
+    }
+  };
   window.fetch = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
     const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
     const path = apiPath(url);

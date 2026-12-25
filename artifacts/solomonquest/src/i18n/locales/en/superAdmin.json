@@ -396,7 +396,7 @@
   "ownsSchoolTypeDelete": "Type DELETE to confirm",
   "ownsSchoolDeleteBoth": "Delete account and schools",
   "actionsFor": "Actions for {{name}}",
-  "identityCounts": "{{users}} users · {{courses}} courses",
+  "identityCounts": "Users: {{users}} · Courses: {{courses}}",
   "typeSchoolNameToConfirm": "Type the school's name to confirm",
   "team": {
     "nav": "Platform team",
@@ -597,7 +597,7 @@
     "archivedNote": "Archived (deleted) schools are not included. Tuition comes from each school's own books, per currency.",
     "setupMissing": "These analytics need platform-analytics.sql to be run in the Supabase SQL editor.",
     "people": "People",
-    "byRole": "{{students}} students · {{teachers}} teachers · {{staff}} staff",
+    "byRole": "Students: {{students}} · Teachers: {{teachers}} · Staff: {{staff}}",
     "byRole2": "{{admins}} admins · {{parents}} parents",
     "newMembers_one": "{{count}} new in this period",
     "newMembers_other": "{{count}} new in this period",

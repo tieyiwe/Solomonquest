@@ -117,7 +117,7 @@ export default function AdminReminders() {
       const res = await fetch("/api/courses", { headers });
       if (!res.ok) return;
       const data = await res.json();
-      setCourses(data.map((c: any) => ({ id: c.id, name: c.name })));
+      setCourses(data.map((c: any) => ({ id: c.id, name: c.title })));
     } catch {
       // silently fail — course selection is optional
     }

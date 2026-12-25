@@ -396,7 +396,7 @@
   "ownsSchoolTypeDelete": "Tapez DELETE pour confirmer",
   "ownsSchoolDeleteBoth": "Supprimer le compte et les écoles",
   "actionsFor": "Actions pour {{name}}",
-  "identityCounts": "{{users}} utilisateurs · {{courses}} cours",
+  "identityCounts": "Utilisateurs : {{users}} · Cours : {{courses}}",
   "typeSchoolNameToConfirm": "Tapez le nom de l'école pour confirmer",
   "team": {
     "nav": "Équipe de la plateforme",
@@ -597,7 +597,7 @@
     "archivedNote": "Les écoles archivées (supprimées) ne sont pas comptées. La scolarité provient de la comptabilité de chaque école, par devise.",
     "setupMissing": "Ces statistiques nécessitent d'exécuter platform-analytics.sql dans l'éditeur SQL de Supabase.",
     "people": "Personnes",
-    "byRole": "{{students}} élèves · {{teachers}} enseignants · {{staff}} membres du personnel",
+    "byRole": "Élèves : {{students}} · Enseignants : {{teachers}} · Personnel : {{staff}}",
     "byRole2": "{{admins}} administrateurs · {{parents}} parents",
     "newMembers_one": "{{count}} nouveau sur la période",
     "newMembers_other": "{{count}} nouveaux sur la période",
