@@ -1,3 +1,4 @@
+import { mergeFresh } from "@/lib/freshForm";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { shrinkLogo, EXT_FOR_IMAGE_TYPE } from "@/lib/imageShrink";
 import { SafeImage } from "@/components/common/SafeImage";
@@ -115,7 +116,13 @@ function SettingsTab({ settings }: { settings: CertificateSettings }) {
   const bodyRef = useRef<HTMLTextAreaElement>(null);
   const schoolName = settings.school?.name || t("admin.certificates.yourSchool");
 
-  useEffect(() => setDraft(draftFrom(settings)), [settings]);
+  // Read again meanwhile (another tab saved, the school got a new name): what is being typed stays.
+  const filled = useRef(draftFrom(settings));
+  useEffect(() => {
+    const from = filled.current, now = draftFrom(settings);
+    filled.current = now;
+    setDraft((d) => mergeFresh(d, from, now));
+  }, [settings]);
 
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setDraft((d) => ({ ...d, [k]: v }));
   const setSig = (i: number, patch: Partial<CertificateSignatory>) =>

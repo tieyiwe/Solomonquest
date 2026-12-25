@@ -56,18 +56,21 @@ export default function StudentQuizzes() {
     .map((c, i) => ({ course: c, quizzes: (results[i]?.data ?? []) as QuizRow[] }))
     .filter((g) => g.quizzes.length > 0);
 
+  // One course that can't be read doesn't hide the quizzes of the others.
+  const failed = (coursesFailed && !courses) || results.some((r) => r.isError && !r.data);
+  const retry = () => { if (coursesFailed) void refetch(); results.forEach((r) => { if (r.isError) void r.refetch(); }); };
+
   return (
     <StudentLayout>
       <div className="space-y-6">
         <PageHeader title={t("student.quizzes.title")} icon={ClipboardList} description={t("student.quizzes.description")} />
 
+        {!loading && failed && <LoadFailed onRetry={retry} />}
         {loading ? (
           <div className="space-y-3">
             {[1, 2, 3].map((i) => <Skeleton key={i} className="h-20 w-full rounded-lg" />)}
           </div>
-        ) : coursesFailed || results.some((r) => r.isError) ? (
-          <LoadFailed onRetry={() => { if (coursesFailed) void refetch(); results.forEach((r) => { if (r.isError) void r.refetch(); }); }} />
-        ) : groups.length === 0 ? (
+        ) : groups.length === 0 ? (failed ? null :
           <Card className="border-dashed bg-muted/20">
             <CardContent className="flex flex-col items-center justify-center p-12 text-center">
               <FileQuestion className="h-10 w-10 text-muted-foreground/40 mb-3" aria-hidden="true" />

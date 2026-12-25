@@ -304,7 +304,7 @@ export default function AdminMySchools() {
               </Button>
             </div>
           </div>
-        ) : overview.isError || !overview.data ? (
+        ) : !overview.data ? (
           <div className="sq-card p-8 text-center" role="alert">
             <p className="text-sm text-muted-foreground">{(overview.error as Error | null)?.message || t("schools.overview.loadFailed")}</p>
             <Button variant="outline" className="mt-4 rounded-full" onClick={() => overview.refetch()}>

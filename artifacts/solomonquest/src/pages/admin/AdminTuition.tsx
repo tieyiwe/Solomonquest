@@ -198,7 +198,7 @@ export default function AdminTuition() {
                 </div>
               </div>
 
-              {isError ? (
+              {isError && !charges ? (
                 <p className="p-6 text-center text-sm text-muted-foreground">{t("accounting.tuition.loadFailed")}</p>
               ) : charges === undefined ? (
                 <div className="p-4 space-y-2">

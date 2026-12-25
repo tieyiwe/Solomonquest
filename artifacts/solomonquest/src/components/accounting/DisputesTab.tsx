@@ -61,7 +61,7 @@ export async function liftSuspension(userId: string): Promise<void> {
  */
 export function DisputesTab() {
   const queryClient = useQueryClient();
-  const { data, isLoading, isError, refetch } = useDisputes();
+  const { data, isLoading, refetch } = useDisputes();
   const [suspending, setSuspending] = useState<Dispute | null>(null);
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
@@ -93,7 +93,7 @@ export function DisputesTab() {
       </div>
       {isLoading ? (
         <LoadingRows rows={3} />
-      ) : isError || !data ? (
+      ) : !data ? (
         <EmptyState icon={Scale} title={t("accounting.disputes.loadFailed")} action={<Button variant="outline" onClick={() => refetch()}>{t("common.retry")}</Button>} />
       ) : data.disputes.length === 0 ? (
         <EmptyState icon={Scale} title={t("accounting.disputes.none")} description={t("accounting.disputes.noneDesc")} />

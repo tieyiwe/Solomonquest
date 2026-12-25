@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { dropReturnParam } from "@/lib/returnParam";
 import { paymentCodeMessage } from "@/lib/paymentErrors";
 import { useSearch } from "wouter";
+import { okJson } from "@/lib/okJson";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { StudentLayout } from "@/components/layout/StudentLayout";
 import PageHeader from "@/components/layout/PageHeader";
@@ -88,12 +89,12 @@ export default function StudentTuition() {
   // Ledger-based balance (billed, paid, discounts, outstanding), payment
   // history with receipts and the school's payment instructions. Optional:
   // if it can't load, the page still shows the plans below.
-  const { data: statement } = useQuery<StatementPayload | null>({
+  const { data: statement } = useQuery<StatementPayload>({
     queryKey: ["tuition-statement-me"],
     queryFn: async () => {
       const res = await fetch("/api/tuition/me/statement", { headers: await authHeaders() });
-      if (!res.ok) return null;
-      return res.json();
+      // An error, not null: a refresh that fails keeps the balance and the pay buttons on screen.
+      return okJson(res);
     },
     retry: false,
     staleTime: 0,
@@ -155,7 +156,7 @@ export default function StudentTuition() {
             <Skeleton className="h-24 w-full" />
             <Skeleton className="h-48 w-full" />
           </div>
-        ) : isError ? (
+        ) : isError && !payments ? (
           <Card>
             <CardContent className="py-10 text-center text-muted-foreground">{t("student.tuition.loadError")}</CardContent>
           </Card>

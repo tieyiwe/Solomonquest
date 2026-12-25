@@ -187,7 +187,7 @@ export default function GuestApplicationStatus() {
     );
   }
 
-  if (!token || isError || !app) {
+  if (!token || (isError && !unreachable) || !app) {
     return (
       <PublicLayout>
         <div className="container mx-auto px-4 py-24 text-center max-w-md" data-testid="guest-status-invalid">

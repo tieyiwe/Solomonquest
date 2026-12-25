@@ -1,6 +1,7 @@
 import { LoadFailed } from "@/components/common/States";
 import { okJson } from "@/lib/okJson";
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useRef, useState, useCallback } from "react";
+import { mergeFresh } from "@/lib/freshForm";
 import { AdminLayout } from "@/components/layout/AdminLayout";
 import {
   useGetMySchool,
@@ -637,7 +638,7 @@ function AgentTab() {
 
 function SchoolSettingsTab() {
   const queryClient = useQueryClient();
-  const { data: school, isLoading } = useGetMySchool();
+  const { data: school, isLoading, refetch: refetchSchool } = useGetMySchool();
   const updateSchool = useUpdateSchool();
 
   const [form, setForm] = useState({ name: "", logoUrl: "", description: "", website: "", country: "" });
@@ -649,29 +650,37 @@ function SchoolSettingsTab() {
   const [staffMembers, setStaffMembers] = useState<Array<{ id: string; firstName?: string | null; lastName?: string | null; email?: string | null }>>([]);
   const [routingSaving, setRoutingSaving] = useState(false);
 
+  // What the boxes were last filled with: the page has two cards, and saving
+  // one reads the school again, which emptied what was typed in the other.
+  const filled = useRef<{ form: typeof form; defaultLocale: string; copies: typeof copies } | null>(null);
   useEffect(() => {
     if (school) {
-      setForm({
+      const now = { form: {
         name: school.name || "",
         logoUrl: (school as any).logoUrl || "",
         description: (school as any).description || "",
         website: (school as any).website || "",
         country: (school as any).country || "",
-      });
+      }, defaultLocale, copies };
       const loc =
         (school as any).default_locale ??
         (school as any).defaultLocale ??
         (user as { school?: { default_locale?: string | null } | null } | null)?.school?.default_locale;
-      if (typeof loc === "string" && loc) setDefaultLocale(loc);
+      if (typeof loc === "string" && loc) now.defaultLocale = loc;
       const meta = (school as any).assignment_routing;
       const c = meta?.copies;
       if (c && typeof c === "object") {
-        setCopies({ teacher: c.teacher !== false, admins: c.admins !== false, staffIds: Array.isArray(c.staffIds) ? c.staffIds : [] });
+        now.copies = ({ teacher: c.teacher !== false, admins: c.admins !== false, staffIds: Array.isArray(c.staffIds) ? c.staffIds : [] });
       } else if (meta?.mode === "admin") {
-        setCopies({ teacher: true, admins: true, staffIds: [] });
+        now.copies = { teacher: true, admins: true, staffIds: [] };
       } else if (meta?.mode === "staff" && meta.reviewer_id) {
-        setCopies({ teacher: true, admins: false, staffIds: [meta.reviewer_id] });
+        now.copies = { teacher: true, admins: false, staffIds: [meta.reviewer_id] };
       }
+      const from = filled.current ?? { form, defaultLocale, copies };
+      setForm((v) => mergeFresh(v, from.form, now.form));
+      setDefaultLocale((v) => (v === from.defaultLocale ? now.defaultLocale : v));
+      setCopies((v) => mergeFresh(v, from.copies, now.copies));
+      filled.current = now;
     }
   }, [school]);
 
@@ -745,6 +754,8 @@ function SchoolSettingsTab() {
       </div>
     );
   }
+
+  if (!school) return <LoadFailed onRetry={() => void refetchSchool()} className="max-w-2xl" />;
 
   return (
     <div className="max-w-2xl space-y-6">

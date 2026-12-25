@@ -107,7 +107,7 @@ function feeAmountText(fee: Fee | null, def: Fee | null): { text: string; isDefa
 
 export function FeesSetup({ schoolId }: { schoolId: string }) {
   const queryClient = useQueryClient();
-  const { data, isLoading, isError, refetch } = useQuery<PricingResponse>({
+  const { data, isLoading, refetch } = useQuery<PricingResponse>({
     queryKey: pricingKey(schoolId),
     queryFn: () => apiJson<PricingResponse>("/api/tuition/pricing"),
     staleTime: 0,
@@ -128,7 +128,7 @@ export function FeesSetup({ schoolId }: { schoolId: string }) {
       </div>
     );
   }
-  if (isError || !data) {
+  if (!data) {
     return (
       <Card>
         <CardContent className="py-8 text-center text-sm text-muted-foreground space-y-3">

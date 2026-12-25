@@ -337,7 +337,7 @@ export default function AdminOverview() {
   ];
   const setupKnown = setup.every((s) => !s.loading);
   const setupDone = setup.filter((s) => s.done).length;
-  const showSetup = setupKnown && setupDone < setup.length && !(terms.isError && programs.isError);
+  const showSetup = setupKnown && setupDone < setup.length && !(terms.isError && programs.isError && !terms.data && !programs.data);
 
   const zelle = useZellePending();
   const zelleRows = zelle.data?.reports ?? [];
@@ -481,7 +481,7 @@ export default function AdminOverview() {
               testId="dash-applications"
               icon={ClipboardList}
               eyebrow={t("admin.dash.appsEyebrow")}
-              title={toReview.length > 0 ? t("admin.dash.appsTitle", { count: toReview.length }) : apps.isError ? t("common.loadFailed") : t("admin.dash.appsNoneTitle")}
+              title={toReview.length > 0 ? t("admin.dash.appsTitle", { count: toReview.length }) : apps.isError && !apps.data ? t("common.loadFailed") : t("admin.dash.appsNoneTitle")}
               count={apps.isLoading ? undefined : formatNumber(toReview.length)}
               tone={toReview.length > 0 ? "default" : "calm"}
               footer={<FooterLink href="/dashboard/admin/admissions">{t("admin.overview.manageApplications")}</FooterLink>}
@@ -552,7 +552,7 @@ export default function AdminOverview() {
             )}
 
             {/* Overdue tuition */}
-            {!overdue.isError && (
+            {!(overdue.isError && !overdue.data) && (
               <Panel
                 testId="dash-overdue"
                 icon={Wallet}
@@ -602,7 +602,7 @@ export default function AdminOverview() {
             )}
 
             {/* At-risk students */}
-            {!atRisk.isError && (
+            {!(atRisk.isError && !atRisk.data) && (
               <Panel
                 testId="dash-at-risk"
                 icon={CircleAlert}
@@ -640,7 +640,7 @@ export default function AdminOverview() {
             )}
 
             {/* Courses not ready */}
-            {!courses.isError && (
+            {!(courses.isError && !courses.data) && (
               <Panel
                 testId="dash-courses"
                 icon={BookOpen}
@@ -708,7 +708,7 @@ export default function AdminOverview() {
               >
                 <dt className="text-xs font-medium text-muted-foreground">{n.label}</dt>
                 <dd className="sq-numeral mt-2 text-[2.4rem] text-foreground">
-                  {stats.isLoading ? <Skeleton className="h-9 w-16" /> : n.value === null || stats.isError ? "—" : formatNumber(n.value ?? 0)}
+                  {stats.isLoading ? <Skeleton className="h-9 w-16" /> : n.value === null || (stats.isError && !stats.data) ? "—" : formatNumber(n.value ?? 0)}
                 </dd>
               </Link>
             ))}

@@ -646,7 +646,7 @@ function ProgramOverrides({ data, onSaved }: { data: SettingsResponse; onSaved: 
 
 export default function AdminAdmissionSettings() {
   const queryClient = useQueryClient();
-  const { data, isLoading, isError, error } = useQuery<SettingsResponse>({
+  const { data, isLoading, error } = useQuery<SettingsResponse>({
     queryKey: ["admission-settings"],
     queryFn: () => api<SettingsResponse>("/admissions/settings"),
   });
@@ -662,7 +662,7 @@ export default function AdminAdmissionSettings() {
         </div>
         {isLoading ? (
           <Skeleton className="h-64 w-full" />
-        ) : isError || !data ? (
+        ) : !data ? (
           <Card>
             <CardContent className="p-6 text-sm text-destructive">{(error as Error)?.message || t("admin.admissionSettings.loadFailed")}</CardContent>
           </Card>

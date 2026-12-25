@@ -38,7 +38,7 @@ export function HelpLog() {
         <p className="text-sm text-muted-foreground">{t("helpSessions.log.about")}</p>
       </CardHeader>
       <CardContent>
-        {q.isError ? <p role="alert" className="text-sm text-destructive">{t("helpSessions.loadFailed")} <button type="button" className="underline" onClick={() => void q.refetch()}>{t("helpSessions.tryAgain")}</button></p>
+        {q.isError && !q.data ? <p role="alert" className="text-sm text-destructive">{t("helpSessions.loadFailed")} <button type="button" className="underline" onClick={() => void q.refetch()}>{t("helpSessions.tryAgain")}</button></p>
           : !q.data ? <Skeleton className="h-24 w-full" />
           : !rows.length ? <p className="text-sm text-muted-foreground">{t("helpSessions.log.empty")}</p>
           : (

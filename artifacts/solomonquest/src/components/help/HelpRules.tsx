@@ -20,7 +20,7 @@ export function HelpRules() {
   const qc = useQueryClient();
   const { data: rules, isError } = useQuery({ queryKey: KEY, queryFn: () => apiJson<Rules>("/api/help/settings") });
   const [saving, setSaving] = useState<string | null>(null);
-  if (isError) return null;
+  if (isError && !rules) return null;
   if (!rules) return <Skeleton className="h-64 w-full" />;
   const save = async (key: string, change: Partial<Rules>) => {
     setSaving(key);

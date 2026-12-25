@@ -1271,7 +1271,7 @@ export default function AdminCourses() {
                   </div>
                 ))}
               </div>
-            ) : listFailed ? (
+            ) : listFailed && !courses ? (
               <LoadFailed onRetry={() => void refetchList()} />
             ) : filtered.length === 0 ? (
               <div className="text-center py-20 text-muted-foreground">

@@ -62,7 +62,7 @@ export default function AdminGiving() {
           <TabsContent value="sponsorships" className="mt-5"><SponsorshipsTab /></TabsContent>
           <TabsContent value="donations" className="mt-5"><DonationsTab /></TabsContent>
           <TabsContent value="settings" className="mt-5">
-            {settings.data ? <SettingsTab key={JSON.stringify(settings.data)} saved={settings.data} /> : settings.isError ? <Failed onRetry={() => void settings.refetch()} /> : <Skeleton className="h-64 w-full rounded-xl" />}
+            {settings.data ? <SettingsTab key={JSON.stringify(editable(settings.data))} saved={settings.data} /> : settings.isError ? <Failed onRetry={() => void settings.refetch()} /> : <Skeleton className="h-64 w-full rounded-xl" />}
           </TabsContent>
         </Tabs>
       </div>
@@ -108,7 +108,7 @@ function SponsorshipsTab() {
     }
   };
 
-  if (q.isError) return <Failed onRetry={() => void q.refetch()} />;
+  if (q.isError && !q.data) return <Failed onRetry={() => void q.refetch()} />;
   if (!q.data) return <Skeleton className="h-64 w-full rounded-xl" />;
   if (!q.data.sponsorships.length) return <Card><CardContent><EmptyState icon={HeartHandshake} title={t("giving.admin.noSponsorships")} description={t("giving.admin.noSponsorshipsHint")} /></CardContent></Card>;
   return (
@@ -203,7 +203,7 @@ function DonationsTab() {
       setBusy(null);
     }
   };
-  if (q.isError) return <Failed onRetry={() => void q.refetch()} />;
+  if (q.isError && !q.data) return <Failed onRetry={() => void q.refetch()} />;
   if (!q.data) return <Skeleton className="h-64 w-full rounded-xl" />;
   const { donations } = q.data;
   if (!donations.length) return <Card><CardContent><EmptyState icon={HandHeart} title={t("giving.admin.noDonations")} description={t("giving.admin.noDonationsHint")} /></CardContent></Card>;
@@ -296,6 +296,9 @@ function ShareLink({ path }: { path: string }) {
   );
 }
 
+/** What the form holds. The rest of the answer (how the school takes money, whether applications are open) may change meanwhile without starting the form over. */
+const editable = (s: GivingSettings) => [s.sponsorshipEnabled, s.minPercent, s.sponsorshipMessage, s.donationsEnabled, s.donationMessage, s.donationInstructions, s.amounts, s.currency, s.programs.map((p) => [p.id, p.minPercent])];
+
 function SettingsTab({ saved }: { saved: GivingSettings }) {
   // The sponsorship part belongs to the owner (or an admin they allow); donations to any admin.
   // How donors are told to give is where the money goes: the owner's too, like the payment instructions in Accounting.
@@ -310,7 +313,7 @@ function SettingsTab({ saved }: { saved: GivingSettings }) {
   const [needsEmail, setNeedsEmail] = useState(false);
   const set = (patch: Partial<GivingSettings>) => setD((v) => ({ ...v, ...patch }));
   const amountsOf = (text: string) => text.split(/[;,\s]+/).filter(Boolean).map(toCents);
-  const dirty = JSON.stringify(d) !== JSON.stringify(saved) || amounts !== saved.amounts.map((a) => String(a / 100)).join(", ");
+  const dirty = JSON.stringify(editable(d)) !== JSON.stringify(editable(saved)) || amounts !== saved.amounts.map((a) => String(a / 100)).join(", ");
   useEffect(() => {
     if (!dirty) return;
     const warn = (e: BeforeUnloadEvent) => e.preventDefault();
@@ -360,7 +363,7 @@ function SettingsTab({ saved }: { saved: GivingSettings }) {
         {d.sponsorshipEnabled && (
           <CardContent>
           <fieldset disabled={locked} className="m-0 min-w-0 space-y-5 border-0 p-0">
-            {!d.applicationsOpen && <p className="rounded-lg border border-warning/30 bg-warning/10 p-3 text-sm">{t("giving.admin.applicationsClosed")}</p>}
+            {!saved.applicationsOpen && <p className="rounded-lg border border-warning/30 bg-warning/10 p-3 text-sm">{t("giving.admin.applicationsClosed")}</p>}
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <PercentSelect id="min-school" label={t("giving.admin.minSchool")} value={String(d.minPercent)} onChange={(v) => set({ minPercent: Number(v) })} />
             </div>
