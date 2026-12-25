@@ -364,7 +364,8 @@
   "A card, cell or drop area that only a mouse can use": null,
   "The browser's own words shown to people": null,
   "A list that reads a field the API doesn't send": null,
-  "A shared page that assumes who is looking": null
+  "A shared page that assumes who is looking": null,
+  "A live view that shows a change only when it is finished": null
  },
  "runs": [],
  "lastFull": {

@@ -2505,6 +2505,11 @@ export async function journeys(env) {
       expect(!(await b.page.getByRole("dialog").count()), "a question for the other person opened in the helper's tab");
       const typed = b.page.locator("main input:visible:not(#email-verify-input)").first(); await typed.fill("Typed by the helper");
       await wait(a.page, () => { const d = document.querySelector('[data-testid="live-screen"] iframe')?.contentDocument; return [...(d?.querySelectorAll("input") ?? [])].some((t) => t.value === "Typed by the helper"); }, "what the helper typed isn't on the picture");
+      // As it is typed, not only when the box is left (a long message would be sent before anyone saw it).
+      await b.page.evaluate(() => { const el = document.createElement("textarea"); el.id = "still-typing"; document.querySelector("main").prepend(el); });
+      await b.page.locator("#still-typing").pressSequentially("Still typing");
+      await wait(a.page, () => { const d = document.querySelector('[data-testid="live-screen"] iframe')?.contentDocument; return [...(d?.querySelectorAll("textarea") ?? [])].some((t) => t.value === "Still typing"); }, "what is being typed isn't shown until the box is left");
+      await b.page.evaluate(() => document.getElementById("still-typing").remove());
       // Read through the page, never frameLocator(): that puts Playwright's own script in the sandboxed frame, and at the next
       // whole picture Chromium logs "Blocked script execution" for it (12 of 12 replays with one such call, 0 of 12 without).
       const inside = await a.page.evaluate(() => { const l = [...document.querySelector('[data-testid="live-screen"] iframe').contentDocument.querySelectorAll("*")]; return { all: l.length, bad: l.filter((x) => /^(script|object|embed)$/i.test(x.localName) || [...x.attributes].some((y) => /^on/i.test(y.name) || /^\s*javascript:/i.test(y.value))).map((x) => x.outerHTML.slice(0, 120)) }; });
@@ -3154,7 +3159,7 @@ export async function journeys(env) {
         await settle(page, 1500);
         page.setDefaultTimeout(9000);
         if (steps) await steps(page).catch((e) => issues.push(`${label}: ${e.message.split("\n").slice(0, 3).join(" ")}`));
-        const said = page.locator("[data-testid=load-failed]:visible");
+        const said = page.locator("[data-testid=load-failed]:visible, [data-testid=form-failed]:visible");
         await said.first().waitFor({ timeout: 9000 }).catch(() => {});
         if (!(await said.count())) issues.push(`${label}: nothing says it didn't load: "${((await page.evaluate(() => (document.querySelector("[role=dialog]") ?? document.querySelector("main") ?? document.body).innerText)) || "").replace(/\s+/g, " ").slice(0, 160)}"`);
         else {

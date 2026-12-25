@@ -44,7 +44,8 @@ export function shareScreen(): Share {
     emit: (e) => { events.push(e as unknown as Ev); },
     checkoutEveryNms: 30_000,
     maskInputOptions: { password: true },
-    sampling: { mousemove: 80, scroll: 150, input: "last" },
+    // "all": each letter as it is typed ("last" waits until the box is left).
+    sampling: { mousemove: 80, scroll: 150, input: "all" },
     inlineStylesheet: true,
     recordCanvas: false,
     collectFonts: false,
