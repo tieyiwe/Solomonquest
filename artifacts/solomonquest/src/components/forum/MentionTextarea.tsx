@@ -1,3 +1,4 @@
+import { roleLabel } from "@/lib/roleHome";
 import { useEffect, useRef, useState } from "react";
 import { Textarea } from "@/components/ui/textarea";
 import { supabase } from "@/lib/supabase";
@@ -114,6 +115,7 @@ export function MentionTextarea({
       <Textarea
         id={id}
         ref={textareaRef}
+        aria-label={id ? undefined : placeholder}
         value={value}
         onChange={handleChange}
         onKeyDown={onKeyDown}
@@ -135,7 +137,7 @@ export function MentionTextarea({
               )}
             >
               <span className="font-medium">{mentionName(u)}</span>
-              <span className="text-xs text-muted-foreground capitalize">{u.role?.replace("_", " ")}</span>
+              <span className="text-xs text-muted-foreground">{roleLabel(u.role)}</span>
             </button>
           ))}
         </div>

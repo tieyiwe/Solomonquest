@@ -4,6 +4,7 @@ import * as AlertDialogPrimitive from "@radix-ui/react-alert-dialog"
 import { cn } from "@/lib/utils"
 import { buttonVariants } from "@/components/ui/button"
 import { useKeyboardSafeDialogStyle } from "@/hooks/use-keyboard-safe-dialog"
+import { RememberOpener, useReturnFocus } from "@/hooks/use-return-focus"
 
 const AlertDialog = AlertDialogPrimitive.Root
 
@@ -30,7 +31,8 @@ AlertDialogOverlay.displayName = AlertDialogPrimitive.Overlay.displayName
 const AlertDialogContent = React.forwardRef<
   React.ElementRef<typeof AlertDialogPrimitive.Content>,
   React.ComponentPropsWithoutRef<typeof AlertDialogPrimitive.Content>
->(({ className, style, children, ...props }, ref) => {
+>(({ className, style, children, onCloseAutoFocus, ...props }, ref) => {
+  const back = useReturnFocus(onCloseAutoFocus)
   const keyboardStyle = useKeyboardSafeDialogStyle()
   return (
     <AlertDialogPortal>
@@ -44,7 +46,9 @@ const AlertDialogContent = React.forwardRef<
           className
         )}
         {...props}
+        onCloseAutoFocus={back.onCloseAutoFocus}
       >
+        <RememberOpener opener={back.opener} />
         <div aria-hidden="true" className="sq-sheet-handle" />
         {children}
       </AlertDialogPrimitive.Content>

@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { SafeImage } from "@/components/common/SafeImage";
 import { createPortal } from "react-dom";
 import { X, Search, ChevronLeft, ChevronRight, HelpCircle, AlertCircle, CheckCircle2, PlayCircle, BookOpen } from "lucide-react";
@@ -82,6 +82,32 @@ function HelpDrawer({ role, onClose, onStartTour }: HelpCenterProps) {
     setTimeout(onClose, 300);
   };
 
+  // Like every other dialog: focus goes in, Tab stays in, Escape closes and
+  // the focus goes back to where it was.
+  const panel = useRef<HTMLDivElement>(null);
+  const closing = useRef(handleClose);
+  closing.current = handleClose;
+  useEffect(() => {
+    const opener = document.activeElement as HTMLElement | null;
+    panel.current?.focus({ preventScroll: true });
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") { e.preventDefault(); closing.current(); return; }
+      if (e.key !== "Tab" || !panel.current) return;
+      const all = [...panel.current.querySelectorAll<HTMLElement>("a[href],button:not([disabled]),input,select,textarea,[tabindex='0']")].filter((x) => x.getClientRects().length > 0);
+      const first = all[0], last = all[all.length - 1], at = document.activeElement;
+      if (!first || !last) return;
+      if (!panel.current.contains(at) || (e.shiftKey ? at === first || at === panel.current : at === last)) {
+        e.preventDefault();
+        (e.shiftKey ? last : first).focus();
+      }
+    };
+    document.addEventListener("keydown", onKey, true);
+    return () => {
+      document.removeEventListener("keydown", onKey, true);
+      if (opener?.isConnected) opener.focus({ preventScroll: true });
+    };
+  }, []);
+
   const currentCategory =
     view.type !== "home"
       ? categories.find((c) => c.id === view.categoryId) ?? null
@@ -124,7 +150,12 @@ function HelpDrawer({ role, onClose, onStartTour }: HelpCenterProps) {
 
       {/* Drawer */}
       <div
-        className="fixed right-0 top-0 bottom-0 z-[9999] w-full max-w-md bg-card shadow-2xl flex flex-col"
+        ref={panel}
+        role="dialog"
+        aria-modal="true"
+        aria-label={t("help.title")}
+        tabIndex={-1}
+        className="fixed right-0 top-0 bottom-0 z-[9999] w-full max-w-md bg-card shadow-2xl flex flex-col outline-none"
         style={{
           transform: visible ? "translateX(0)" : "translateX(100%)",
           transition: "transform 0.35s cubic-bezier(.22,.68,0,1.2)",
@@ -145,6 +176,7 @@ function HelpDrawer({ role, onClose, onStartTour }: HelpCenterProps) {
                       : { type: "home" }
                   )
                 }
+                aria-label={t("common.back")}
                 className="text-muted-foreground hover:text-foreground/80 transition-colors mr-1"
               >
                 <ChevronLeft className="h-5 w-5" />
@@ -157,6 +189,7 @@ function HelpDrawer({ role, onClose, onStartTour }: HelpCenterProps) {
           </div>
           <button
             onClick={handleClose}
+            aria-label={t("common.close")}
             className="text-muted-foreground hover:text-foreground/80 transition-colors"
           >
             <X className="h-5 w-5" />
@@ -173,6 +206,7 @@ function HelpDrawer({ role, onClose, onStartTour }: HelpCenterProps) {
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                 <Input
                   placeholder={t("help.drawer.searchPlaceholder")}
+                  aria-label={t("help.drawer.searchPlaceholder")}
                   className="pl-9"
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
