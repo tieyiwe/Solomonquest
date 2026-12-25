@@ -1168,7 +1168,9 @@
   "Sent twice because the answer was lost": null,
   "An autosave that waits, on a page that closes": null,
   "A how-to that names a button that isn't there": null,
-  "A test label shown to real people": null
+  "A test label shown to real people": null,
+  "A test that reads the clock twice": null,
+  "A fix that opens a door another refusal kept shut": null
  },
  "runs": [
   {

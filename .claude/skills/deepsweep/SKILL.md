@@ -581,3 +581,5 @@ Each entry is a kind of bug that was missed before. Check every one on every swe
 - **An autosave that waits, on a page that closes:** an edit made less than a second before leaving was dropped. Save on leaving.
 - **A how-to that names a button that isn't there:** do what each SOP says, word for word, in the browser (`docs:` journeys).
 - **A test label shown to real people:** the button to pay tuition on the apply page read "Simulate Payment (test)". Search the built app for "test", "simulate", "demo", "todo" and "lorem".
+- **A test that reads the clock twice:** a notice names the minute it is due, and the check failed only when the minute turned halfway. Times in a test come from one moment, taken once; run a new suite across a full minute, an hour and midnight.
+- **A fix that opens a door another refusal kept shut:** "Mark paid" was mended for charges without installments, and the test payment then worked for one's own bill in another school. After a fix makes something succeed that used to be refused, run the isolation sweeps again, not only the suite of the thing fixed.
