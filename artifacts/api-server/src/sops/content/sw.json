@@ -673,7 +673,7 @@
       ],
       "steps": [
         { "action": "Fungua Eneo la hatari.", "where": "Mipangilio > Eneo la hatari" },
-        { "action": "Kukabidhi shule, fungua Hamisha Umiliki: chagua mmiliki mpya na uthibitishe kwa nenosiri lako. Anakubali kwa nenosiri lake mwenyewe na msimbo wa uhamisho wa shule (angalia Hamisha umiliki wa shule kwa usalama).", "warning": "Ni mmiliki wa shule pekee anayeweza kufanya hivi, na nyote wawili lazima mmethibitisha barua pepe zenu. Unaendelea kuwa na ruhusa ya msimamizi." },
+        { "action": "Kukabidhi shule, nenda kwenye Hamisha umiliki wa shule: chagua mmiliki mpya na uthibitishe kwa nenosiri lako. Anakubali kwa nenosiri lake mwenyewe na msimbo wa uhamisho wa shule (angalia Hamisha umiliki wa shule kwa usalama).", "warning": "Ni mmiliki wa shule pekee anayeweza kufanya hivi, na nyote wawili lazima mmethibitisha barua pepe zenu. Unaendelea kuwa na ruhusa ya msimamizi." },
         { "action": "Kufunga shule, tatua kila kipengele kilichoorodheshwa chini ya Kufuta shule (wanafunzi, walimu na kozi zilizo hai)." },
         { "action": "Gusa Omba kufuta, andika sababu na ugusa Tuma ombi.", "warning": "Timu ya jukwaa ikiidhinisha, shule huhifadhiwa kwenye kumbukumbu na hakuna anayeweza kuitumia. Inaweza kurejeshwa kwa siku 30; baada ya hapo shule na data yake yote hufutwa kabisa, yenyewe." },
         { "action": "Subiri timu ya jukwaa. Itawasiliana nawe ndani ya siku 1–2 za kazi kuthibitisha." }
@@ -694,7 +694,7 @@
         "Mmiliki ajaye tayari ni msimamizi au mwalimu wa shule hii."
       ],
       "steps": [
-        { "action": "Fungua Eneo la Hatari na ugonge Hamisha Umiliki.", "where": "Mipangilio > Eneo la Hatari" },
+        { "action": "Fungua Eneo la Hatari na uende kwenye Hamisha umiliki wa shule.", "where": "Mipangilio > Eneo la Hatari" },
         { "action": "Chagua mmiliki ajaye, weka nenosiri lako na utume ombi la uhamisho.", "tip": "Anapokea barua pepe na arifa yenye kiungo. Ombi linasubiri saa 72, na unaweza kulisitisha wakati wowote kwenye Eneo la Hatari." },
         { "action": "Fungua kadi ya Msimbo wa uhamisho na ugonge Onyesha. Weka nenosiri lako: msimbo unaonekana kwa sekunde 60.", "where": "Mipangilio > Shule > Msimbo wa uhamisho", "warning": "Usimpe mtu yeyote msimbo huu isipokuwa mtu unayemkabidhi shule. Mpe ana kwa ana au kwa simu, kamwe si kwenye gumzo au barua pepe ambayo wengine wanaweza kusoma." },
         { "action": "Mmiliki ajaye anafungua kiungo, anaweka nenosiri lake mwenyewe na msimbo wa uhamisho, kisha anakubali.", "tip": "Baada ya misimbo mitano isiyo sahihi ombi linasitishwa na unaarifiwa." },
@@ -1147,7 +1147,7 @@
       "title": "Pokea michango na uwashukuru wachangiaji",
       "summary": "Onyesha fomu ya mchango kwenye ukurasa wa shule yako, thibitisha michango inayofika na uache barua pepe za shukrani zitumwe.",
       "before": [
-        "Wachangiaji wana njia ya kuchangia: kadi au Zelle imewashwa kwenye Uhasibu, au njia nyingine unayoweza kueleza."
+        "Wachangiaji wana njia ya kuchangia: kadi au Zelle imewashwa kwenye Uhasibu, au njia nyingine unayoweza kueleza.", "Ili kueleza njia nyingine ya kuchangia, thibitisha kwanza barua pepe yako (tangazo la Thibitisha barua pepe yako)."
       ],
       "steps": [
         { "action": "Washa Ruhusu michango. Ongeza njia nyingine ya kuchangia ukihitaji, viwango vinavyopendekezwa na ujumbe mfupi, kisha gusa Hifadhi.", "where": "Ufadhili > Mipangilio", "warning": "Yeyote anayejaza fomu ya mchango huona maelekezo haya. Usiandike kamwe nenosiri, PIN au taarifa za kuingia benki." },

@@ -673,7 +673,7 @@
       ],
       "steps": [
         { "action": "Abre Zona de peligro.", "where": "Configuración > Zona de peligro" },
-        { "action": "Para entregar la escuela, abra Transferir propiedad: elija al nuevo propietario y confirme con su contraseña. Acepta con su propia contraseña y el código de transferencia de la escuela (vea Transferir la propiedad de la escuela con seguridad).", "warning": "Solo el propietario de la escuela puede hacerlo, y ambos deben haber confirmado su correo. Conserva su acceso de administrador." },
+        { "action": "Para entregar la escuela, vaya a Transferir la propiedad de la escuela: elija al nuevo propietario y confirme con su contraseña. Acepta con su propia contraseña y el código de transferencia de la escuela (vea Transferir la propiedad de la escuela con seguridad).", "warning": "Solo el propietario de la escuela puede hacerlo, y ambos deben haber confirmado su correo. Conserva su acceso de administrador." },
         { "action": "Para cerrar la escuela, resuelve cada punto de Eliminación de la escuela (estudiantes, docentes y cursos activos)." },
         { "action": "Toca Solicitar eliminación, escribe un motivo y toca Enviar solicitud.", "warning": "Si el equipo de la plataforma lo aprueba, la escuela se archiva y nadie puede usarla. Se puede restaurar durante 30 días; después, la escuela y todos sus datos se eliminan para siempre de forma automática." },
         { "action": "Espera al equipo de la plataforma. Te contactará en 1 a 2 días hábiles para confirmar." }
@@ -694,7 +694,7 @@
         "El futuro propietario ya es administrador o docente de esta escuela."
       ],
       "steps": [
-        { "action": "Abra la Zona de peligro y toque Transferir propiedad.", "where": "Configuración > Zona de peligro" },
+        { "action": "Abra la Zona de peligro y vaya a Transferir la propiedad de la escuela.", "where": "Configuración > Zona de peligro" },
         { "action": "Elija al futuro propietario, escriba su contraseña y envíe la solicitud de transferencia.", "tip": "Recibe un correo y una notificación con un enlace. La solicitud espera 72 horas, y puede cancelarla en cualquier momento en la Zona de peligro." },
         { "action": "Abra la tarjeta Código de transferencia y toque Mostrar. Escriba su contraseña: el código se muestra durante 60 segundos.", "where": "Configuración > Escuela > Código de transferencia", "warning": "Nunca comparta este código con nadie excepto la persona a quien le entrega la escuela. Déselo en persona o por teléfono, nunca en un chat o correo que otros puedan leer." },
         { "action": "El futuro propietario abre el enlace, escribe su propia contraseña y el código de transferencia, y acepta.", "tip": "Tras cinco códigos incorrectos la solicitud se cancela y se le avisa." },
@@ -1147,7 +1147,7 @@
       "title": "Recibir donaciones y dar las gracias",
       "summary": "Muestra un formulario de donación en la página de tu escuela, confirma las donaciones que lleguen y deja salir los correos de agradecimiento.",
       "before": [
-        "Los donantes tienen cómo donar: tarjeta o Zelle activados en Contabilidad, u otra forma que puedas describir."
+        "Los donantes tienen cómo donar: tarjeta o Zelle activados en Contabilidad, u otra forma que puedas describir.", "Para describir otra forma de donar, confirma primero tu correo (el aviso Confirme su correo)."
       ],
       "steps": [
         { "action": "Activa Permitir donaciones. Añade otra forma de donar si la necesitas, montos sugeridos y un mensaje corto, y toca Guardar.", "where": "Apoyo > Configuración", "warning": "Cualquiera que rellene el formulario ve estas instrucciones. Nunca escribas ahí una contraseña, un PIN o un acceso bancario." },
