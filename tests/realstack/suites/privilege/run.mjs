@@ -372,6 +372,8 @@ const CONSOLE = {
   "POST /super-admin/schools/:id/assist": SUPER,
   "DELETE /super-admin/schools/:id/quick-delete": SUPER,
   "DELETE /super-admin/users/:id": SUPER,
+  "GET /super-admin/users/:id/delete-preview": SUPER,
+  "GET /super-admin/school-records": SUPER,
   "POST /super-admin/archive/:id/delete-permanently": SUPER,
   "GET /super-admin/advanced-settings": SUPER,
   "PUT /super-admin/advanced-settings": SUPER,

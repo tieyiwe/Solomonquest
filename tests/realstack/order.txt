@@ -96,3 +96,5 @@ help-sessions.sql
 platform-feature-analytics.sql
 help-sessions-safety.sql
 view-as-credentials.sql
+school-money-records.sql
+deleted-graded-work.sql

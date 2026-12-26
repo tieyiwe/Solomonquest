@@ -101,7 +101,8 @@
       "problems": [
         { "q": "El docente no ve el curso.", "a": "Revisa Asignar docente en el curso. El docente debe haber aceptado su invitación." },
         { "q": "Eliminé un periodo por error.", "a": "Sus cursos no se eliminan, solo se desvinculan. Crea el periodo de nuevo y define el Periodo de programación en cada curso." },
-        { "q": "No puedo eliminar un curso.", "a": "Eliminar un curso siempre pide tu contraseña después de confirmar, para que un clic por error no elimine nada. Si todavía tiene estudiantes, tareas o asistencia, primero verás lo que contiene, y solo un administrador de la escuela puede eliminarlo; para solo ocultarlo, despublícalo. No se puede deshacer: su contenido, anuncios y recordatorios se eliminan con él. Las calificaciones finales de los estudiantes se quedan en sus expedientes, y la eliminación queda en el Registro de auditoría." }
+        { "q": "No puedo eliminar un curso.", "a": "Eliminar un curso siempre pide tu contraseña después de confirmar, para que un clic por error no elimine nada. Si todavía tiene estudiantes, tareas o asistencia, primero verás lo que contiene, y solo un administrador de la escuela puede eliminarlo; para solo ocultarlo, despublícalo. No se puede deshacer: su contenido, anuncios y recordatorios se eliminan con él. Las calificaciones finales de los estudiantes se quedan en sus expedientes, y la eliminación queda en el Registro de auditoría." },
+        { "q": "Se eliminó un cuestionario o una tarea con notas. ¿Todavía puedo verlo?", "a": "Sí, durante un año. Abra Trabajos eliminados en el menú: ahí están las respuestas, la nota y los comentarios de cada estudiante, quién lo eliminó y cuándo, y puede descargarlos. Solo los administradores de la escuela ven esta página. No se puede devolver al curso." }
       ]
     },
     "admin-programs-pricing": {
@@ -675,7 +676,7 @@
         { "action": "Abre Zona de peligro.", "where": "Configuración > Zona de peligro" },
         { "action": "Para entregar la escuela, vaya a Transferir la propiedad de la escuela: elija al nuevo propietario y confirme con su contraseña. Acepta con su propia contraseña y el código de transferencia de la escuela (vea Transferir la propiedad de la escuela con seguridad).", "warning": "Solo el propietario de la escuela puede hacerlo, y ambos deben haber confirmado su correo. Conserva su acceso de administrador." },
         { "action": "Para cerrar la escuela, resuelve cada punto de Eliminación de la escuela (estudiantes, docentes y cursos activos)." },
-        { "action": "Toca Solicitar eliminación, escribe un motivo y toca Enviar solicitud.", "warning": "Si el equipo de la plataforma lo aprueba, la escuela se archiva y nadie puede usarla. Se puede restaurar durante 30 días; después, la escuela y todos sus datos se eliminan para siempre de forma automática." },
+        { "action": "Toca Solicitar eliminación, escribe un motivo y toca Enviar solicitud.", "warning": "Si el equipo de la plataforma acepta, la escuela se archiva y nadie puede usarla. Se puede restaurar durante 30 días; después, la escuela y todos sus datos se eliminan para siempre y de forma automática. Solo se guardan sus cuentas, durante 7 años: el dueño las abre desde su perfil." },
         { "action": "Espera al equipo de la plataforma. Te contactará en 1 a 2 días hábiles para confirmar." }
       ],
       "done": [
@@ -683,7 +684,8 @@
       ],
       "problems": [
         { "q": "Cambié de opinión después de solicitar la eliminación.", "a": "Escribe de inmediato al equipo de la plataforma al correo que aparece en la Zona de peligro. Una escuela archivada solo se puede restaurar dentro de sus 30 días; después, desaparece para siempre." },
-        { "q": "Dice que solo el propietario de la escuela, o un administrador autorizado por él, puede cambiar esto.", "a": "Solo el propietario de la escuela, o un administrador autorizado por él, puede solicitar la eliminación de la escuela. Solo el propietario puede transferir la propiedad." }
+        { "q": "Dice que solo el propietario de la escuela, o un administrador autorizado por él, puede cambiar esto.", "a": "Solo el propietario de la escuela, o un administrador autorizado por él, puede solicitar la eliminación de la escuela. Solo el propietario puede transferir la propiedad." },
+        { "q": "Dice que la escuela todavía debe o guarda dinero.", "a": "Haga los reembolsos, decida las admisiones pendientes, revise los pagos por Zelle y espere a que terminen las disputas bancarias. La lista de la página dice qué falta. Lo que los estudiantes todavía le deben no impide la solicitud." }
       ]
     },
     "owner-transfer-ownership": {
@@ -818,7 +820,7 @@
         { "action": "Ordena las preguntas con las flechas Subir y Bajar. El orden se guarda al momento y es el que ven los estudiantes; una pregunta nueva se añade al final." },
         { "action": "Toca Publicar. Los estudiantes encuentran el cuestionario en Cuestionarios.", "tip": "Si todas las preguntas de un cuestionario venían de un banco de preguntas que luego se eliminó, los estudiantes no pueden empezarlo y ven No hay preguntas disponibles. Agrega preguntas o un nuevo sorteo aleatorio." },
         { "action": "Cuando terminen, abre Intentos y corrección, corrige las respuestas de desarrollo, toca Guardar calificaciones y luego Publicar puntuaciones.", "where": "Creador de cuestionarios > Intentos y corrección", "warning": "Al publicar se avisa a estudiantes y padres, así que termina de corregir antes." },
-        { "action": "Para quitar un cuestionario, toca Eliminar cuestionario y confirma con Eliminar.", "warning": "También se eliminan sus preguntas y todos los intentos y puntuaciones de los estudiantes. No se puede deshacer y queda anotado en el Registro de auditoría." }
+        { "action": "Para quitar un cuestionario, toca Eliminar cuestionario y confirma con Eliminar.", "warning": "Si algún estudiante ya lo hizo, escriba su contraseña. Sus preguntas y todos los intentos y notas de los estudiantes salen del curso para siempre; los administradores de la escuela guardan una copia durante un año, y la eliminación queda en el registro de auditoría." }
       ],
       "done": [
         "Los estudiantes pueden abrir y resolver el cuestionario.",
@@ -1240,7 +1242,7 @@
         { "action": "Lee quién lo pidió, cuándo y por qué.", "where": "Admin de plataforma > Solicitudes de eliminación" },
         { "action": "Toca Rechazar para conservar la escuela o Aprobar para aceptar la solicitud. Todavía no se elimina nada." },
         { "action": "En una solicitud aprobada, toca Ejecutar eliminación y confirma. La escuela se cierra y pasa al Archivo.", "warning": "Estudiantes, docentes y padres pierden el acceso al momento. Asegúrate de que estén avisados y de que se exportaron los registros." },
-        { "action": "En el Archivo aparecen los Días restantes. Toca Restaurar dentro de los 30 días para recuperar la escuela.", "where": "Admin de plataforma > Archivo", "warning": "Pasados 30 días, la escuela se elimina para siempre." }
+        { "action": "En el Archivo aparecen los Días restantes. Toca Restaurar dentro de los 30 días para recuperar la escuela.", "where": "Admin de plataforma > Archivo", "warning": "Después de 30 días la escuela se elimina para siempre. Sus cuentas se guardan 7 años, para su dueño y para usted, en Cuentas de escuelas eliminadas." }
       ],
       "done": [
         "La solicitud ya no espera respuesta.",
@@ -1248,7 +1250,7 @@
       ],
       "problems": [
         { "q": "El propietario cambió de idea.", "a": "Antes de la eliminación, toca Rechazar. Después, toca Restaurar en el Archivo." },
-        { "q": "La escuela aún debe reembolsos.", "a": "Resuélvelos antes: eliminar una escuela para siempre también elimina sus cuentas." }
+        { "q": "La escuela aún debe reembolsos.", "a": "No se puede eliminar hasta resolverlo: los reembolsos, los pagos de admisión guardados, los saldos a favor, los pagos por Zelle sin revisar y las disputas bancarias abiertas lo impiden. Si ya pasaron los 30 días, sigue en el Archivo y todavía puede restaurarla para resolverlo." }
       ]
     },
     "super-platform-team": {

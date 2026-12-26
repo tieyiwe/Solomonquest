@@ -71,11 +71,14 @@ await check("owner of a LIVE school is still blocked (409 lists only the live sc
   expect(one(`select count(*) from public.profiles where id='${u("owner2")}'`) === "1", "account deleted anyway");
   expect(one(`select owner_id from public.schools where id='${u("sArch2")}'`) === u("owner2"), "archived ownership changed although nothing was deleted");
 });
-await check("with ?deleteOwnedSchools=1 the LIVE school is purged, the ARCHIVED one is kept", async () => {
+await check("a school never goes along with its owner's account (?deleteOwnedSchools=1 is refused too); once the live one has another owner, the account goes and the archived one is kept", async () => {
   archive("sArch2");
   const r = await call("DELETE", "/super-admin/users/owner2?deleteOwnedSchools=1", "super");
-  expect(r.status === 200, `delete ${r.status} ${JSON.stringify(r.json)}`);
-  expect(one(`select count(*) from public.schools where id='${u("sLive")}'`) === "0", "live school not purged");
+  expect(r.status === 409 && r.json.code === "owns_school", `with the live school ${r.status} ${JSON.stringify(r.json)}`);
+  expect(one(`select count(*) from public.schools where id='${u("sLive")}'`) === "1", "live school purged");
+  sql(`update public.schools set owner_id='${u("adminLive")}' where id='${u("sLive")}'`);
+  const d = await call("DELETE", "/super-admin/users/owner2", "super");
+  expect(d.status === 200, `delete ${d.status} ${JSON.stringify(d.json)}`);
   expect(one(`select coalesce(owner_id::text,'NULL') from public.schools where id='${u("sArch2")}'`) === "NULL", "archived school not kept ownerless");
 });
 await check("only the super admin can do this", async () => {

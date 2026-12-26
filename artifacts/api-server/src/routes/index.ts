@@ -1,3 +1,5 @@
+import schoolRecordsRouter from "./school-records";
+import deletedWorkRouter from "./deleted-work";
 import helpSessionsRouter from "./help-sessions";
 import givingRouter from "./giving";
 import { Router, type IRouter } from "express";
@@ -148,5 +150,7 @@ router.use(ownerPowersRouter);
 router.use(paymentDisputesRouter);
 router.use(helpSessionsRouter);
 router.use(platformAnalyticsRouter);
+router.use(schoolRecordsRouter);
+router.use(deletedWorkRouter);
 
 export default router;

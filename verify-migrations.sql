@@ -838,7 +838,34 @@ select * from (values
     and exists (select 1 from information_schema.columns where table_schema='public' and table_name='view_as_sessions' and column_name='ended_xact')
     and to_regprocedure('public.end_view_sign_ins(uuid, interval)') is not null
     and not coalesce(has_function_privilege('authenticated', to_regprocedure('public.end_view_sign_ins(uuid, interval)'), 'execute'), true)
-    and not coalesce(has_function_privilege('anon', to_regprocedure('public.end_view_sign_ins(uuid, interval)'), 'execute'), true))
+    and not coalesce(has_function_privilege('anon', to_regprocedure('public.end_view_sign_ins(uuid, interval)'), 'execute'), true)),
+
+  ('school-money-records.sql: the books of a deleted school kept for its owner; no deletion while money is owed or held',
+    (select count(*) from pg_class c join pg_namespace n on n.oid = c.relnamespace
+      where n.nspname='public' and c.relname in ('school_money_records', 'school_money_record_rows') and c.relrowsecurity
+        and not has_table_privilege('authenticated', c.oid, 'select, insert, update, delete')
+        and not has_table_privilege('anon', c.oid, 'select, insert, update, delete')) = 2
+    and exists (select 1 from pg_proc where proname='purge_school' and pronamespace='public'::regnamespace and prosrc like '%keep_school_money_records%' and prosrc like '%money_owed%')
+    and exists (select 1 from pg_proc where proname='purge_expired_school_archives' and pronamespace='public'::regnamespace and prosrc like '%raise warning%')
+    and to_regprocedure('public.sq_money_owed(uuid, uuid)') is not null
+    and to_regprocedure('public.sq_book_name(uuid)') is not null
+    and to_regprocedure('public.sq_student_balances(uuid, uuid)') is not null
+    and to_regprocedure('public.sq_books_totals(jsonb)') is not null
+    and not coalesce(has_function_privilege('authenticated', to_regprocedure('public.purge_account(uuid)'), 'execute'), true)
+    and not coalesce(has_function_privilege('authenticated', to_regprocedure('public.sq_money_owed(uuid, uuid)'), 'execute'), true)
+    and not coalesce(has_function_privilege('authenticated', to_regprocedure('public.sq_school_books(uuid, text)'), 'execute'), true)
+    and not coalesce(has_function_privilege('authenticated', to_regprocedure('public.keep_school_money_records(uuid)'), 'execute'), true)),
+
+  ('deleted-graded-work.sql: students'' work on a deleted quiz, assignment, course or program kept for the school''s admins',
+    (select count(*) from pg_class c join pg_namespace n on n.oid = c.relnamespace
+      where n.nspname='public' and c.relname in ('deleted_graded_work', 'deleted_graded_work_students') and c.relrowsecurity
+        and not has_table_privilege('authenticated', c.oid, 'select, insert, update, delete')
+        and not has_table_privilege('anon', c.oid, 'select, insert, update, delete')) = 2
+    and (select count(*) from pg_proc where proname in ('purge_course', 'purge_program', 'courses_keep_grades_before_delete') and pronamespace='public'::regnamespace and prosrc like '%keep_graded_work_of_courses%') = 3
+    and to_regprocedure('public.delete_graded_work(text, uuid, uuid, boolean)') is not null
+    and not coalesce(has_function_privilege('authenticated', to_regprocedure('public.delete_graded_work(text, uuid, uuid, boolean)'), 'execute'), true)
+    and not coalesce(has_function_privilege('anon', to_regprocedure('public.delete_graded_work(text, uuid, uuid, boolean)'), 'execute'), true)
+    and not coalesce(has_function_privilege('authenticated', to_regprocedure('public.keep_graded_work(text, uuid[], text, uuid)'), 'execute'), true))
 
 ) as checks(migration, ok)
 order by ok asc, migration;

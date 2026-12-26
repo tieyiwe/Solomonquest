@@ -82,9 +82,13 @@ await check("a student deleted while the school owes their deposit back: the mon
 });
 
 await check("the same through the platform console's delete", async () => {
+  // Never while the school still has to give their deposit back (owner's decision, 2026-12-26).
+  const owed = await call("DELETE", `/super-admin/users/${u("stuDep")}`, "boss");
+  expect(owed.status === 409 && owed.json.code === "money_owed" && !gone("stuDep"), "with a refund owed: " + show(owed));
+  sql(`update admission_payments set status='refunded', refunded_cents=refund_cents where id='${u("depOwed")}'`);
   const d = await call("DELETE", `/super-admin/users/${u("stuDep")}`, "boss");
   expect(d.status < 300 && gone("stuDep"), "delete " + show(d));
-  expect(n(`select count(*) from admission_payments where id='${u("depOwed")}' and status='refund_owed'`) === 1, "the deposit row went with the account");
+  expect(n(`select count(*) from admission_payments where id='${u("depOwed")}' and status='refunded'`) === 1, "the deposit row went with the account");
 });
 
 await check("deleting a standalone course that has records keeps the requests to join it, with the fee paid for them", async () => {
@@ -354,6 +358,10 @@ await check("the platform deleting a student who has no school: asked about thei
   expect(n(`select count(*) from profiles where id='${u("stuFormer")}'`) === 1, "deleted without asking");
   // And one with no payments anywhere, no school: deleted, not refused.
   sql(`delete from school_memberships where user_id='${u("stuReq")}'; update profiles set school_id = null where id='${u("stuReq")}'; delete from tuition_ledger_entries where student_id='${u("stuReq")}'`);
+  // Paid for a course and not let in yet: that money is held for them, so not at all.
+  const held = await call("DELETE", `/users/${u("stuReq")}`, "boss", {});
+  expect(held.status === 409 && held.json.code === "money_owed" && held.json.owed[0].kind === "held", "with money held for them: " + show(held));
+  sql(`update student_applications set status='approved' where applicant_id='${u("stuReq")}'`);
   // The application fee they paid counts as well.
   const fee = await call("DELETE", `/users/${u("stuReq")}`, "boss", {});
   expect(fee.status === 409 && fee.json.code === "has_payment_records", "a paid application fee: " + show(fee));

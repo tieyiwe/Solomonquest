@@ -1,3 +1,4 @@
+import { signCourseCopies } from "../lib/deletedWork";
 import { Router, type IRouter, type Response } from "express";
 import { teacherOfRecordLink } from "../lib/staffLinks";
 import { supabaseAdmin } from "../lib/supabase";
@@ -543,25 +544,28 @@ router.delete("/courses/:id", requireAuth, async (req: AuthenticatedRequest, res
       const roles = await Promise.all(activeIds.map((sid) => schoolRoleOf(sid, schoolId)));
       studentIds = activeIds.filter((_, i) => roles[i] !== null);
     }
-    const [assignmentsRes, attendanceRes] = await Promise.all([
+    const [assignmentsRes, attendanceRes, attemptsRes] = await Promise.all([
       supabaseAdmin.from("assignments").select("id", { count: "exact", head: true }).eq("course_id", id),
       supabaseAdmin.from("attendance").select("course_id", { count: "exact", head: true }).eq("course_id", id),
+      // A course whose only work was quizzes people took looked empty here.
+      supabaseAdmin.from("quiz_attempts").select("id, quizzes!inner(course_id)", { count: "exact", head: true }).eq("quizzes.course_id", id),
     ]);
     // A failed count-only request can come back with no error and no count.
-    for (const r of [assignmentsRes, attendanceRes]) {
+    for (const r of [assignmentsRes, attendanceRes, attemptsRes]) {
       if (r.error || typeof r.count !== "number") throw r.error ?? new Error("count failed");
     }
     const impact = {
       students: studentIds.length,
       assignments: assignmentsRes.count as number,
       attendance: attendanceRes.count as number,
+      quizAttempts: attemptsRes.count as number,
       studentNames: [] as string[],
     };
     if (studentIds.length > 0) {
       const { data: people } = await supabaseAdmin.from("profiles").select("first_name, last_name").in("id", studentIds.slice(0, 5));
       impact.studentNames = (people ?? []).map((p) => `${p.first_name ?? ""} ${p.last_name ?? ""}`.trim()).filter(Boolean);
     }
-    return { impact, hasRecords: impact.students > 0 || impact.assignments > 0 || impact.attendance > 0 };
+    return { impact, hasRecords: impact.students > 0 || impact.assignments > 0 || impact.attendance > 0 || impact.quizAttempts > 0 };
   };
   const lookAgain = async () => {
     try {
@@ -674,6 +678,8 @@ router.delete("/courses/:id", requireAuth, async (req: AuthenticatedRequest, res
     purged = (data as { rows?: unknown } | null)?.rows ?? null;
   }
 
+  // Students' work on it was kept for the school's admins: say who deleted it.
+  await signCourseCopies(id, req.userId).catch(() => {});
   // Admin > Audit log: who deleted which course (nothing recorded it).
   void logPlatformAction({
     action: "course.deleted",
@@ -681,7 +687,7 @@ router.delete("/courses/:id", requireAuth, async (req: AuthenticatedRequest, res
     targetType: "course",
     targetId: id,
     targetName: (courseRow?.title as string | undefined) ?? undefined,
-    metadata: { schoolId, impact: { students: impact.students, assignments: impact.assignments, attendance: impact.attendance }, ...(purged ? { rows: purged } : {}) },
+    metadata: { schoolId, impact: { students: impact.students, assignments: impact.assignments, attendance: impact.attendance, quizAttempts: impact.quizAttempts }, ...(purged ? { rows: purged } : {}) },
   });
   res.sendStatus(204);
 });

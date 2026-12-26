@@ -82,6 +82,10 @@ const NEVER: Never[] = [
   { path: /^\/parent-digest\/(send-now|test)$/ },
   // The assistant can act anywhere: it would go around every area here.
   { path: /^\/agent(\/|$)/ },
+  // The books of a school they owned, and a copy of what was deleted.
+  { path: /^\/(me\/)?school-records(\/|$)/ },
+  { path: /^\/schools\/[^/]+\/(deletion-check|books)(\/|$)/ },
+  { path: /^\/deleted-work(\/|$)/ },
   // Their school work.
   { path: /^\/quizzes\/[^/]+\/attempts(\/[^/]+(\/answers)?)?$/, methods: W },
   { path: /^\/assignments\/[^/]+\/(submissions(\/upload)?|watch-progress)$/, methods: ["POST"] },

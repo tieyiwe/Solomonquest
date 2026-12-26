@@ -1,5 +1,7 @@
 import { endExpired, SHOT_TTL_MS } from "./helpSessions";
 import { endAbandonedViews } from "./viewAs";
+import { pruneDeletedWork } from "./deletedWork";
+import { pruneSchoolRecords } from "./schoolRecords";
 import { supabaseAdmin } from "./supabase";
 import { logger } from "./logger";
 import { dispatchDueReminders } from "./reminderDispatcher";
@@ -95,6 +97,8 @@ async function runApiCleanupIfDue(): Promise<void> {
   await pruneNotificationEvents();
   await pruneChangeLog();
   await pruneHelp();
+  await pruneDeletedWork();
+  await pruneSchoolRecords();
 }
 
 /** user_activity_days keeps 13 months (user-activity.sql); a missing table is fine. */

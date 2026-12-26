@@ -1,3 +1,4 @@
+import { accountInSchools, purgeAccount } from "../lib/deleteAccount";
 import { suspendedInSchool } from "../lib/memberSuspensions";
 import { paymentRecordsOf } from "../lib/paymentRecords";
 import { RECORDED_ROLES, recordPresence } from "../lib/schoolChangeLog";
@@ -352,6 +353,25 @@ router.delete("/users/:id", requireAuth, async (req: AuthenticatedRequest, res):
     }
   }
 
+  // The platform's delete takes the account out of every school: the same
+  // refusals as the console's (routes/super-admin.ts).
+  if (role === "super_admin") {
+    try {
+      const { schools, owed } = await accountInSchools(id);
+      const owns = schools.filter((x) => x.owner);
+      if (owns.length || owed.length) {
+        res.status(409).json(owns.length
+          ? { code: "owns_school", error: "This person owns a school. Transfer ownership first.", schools: owns.map((x) => ({ id: x.id, name: x.name })) }
+          : { code: "money_owed", owed, error: "Money is still owed between this person and a school. Settle it first, then delete the account." });
+        return;
+      }
+    } catch (err) {
+      req.log?.warn?.({ err: (err as Error).message }, "delete user: couldn't check their schools");
+      res.status(500).json({ error: "Could not check this person's schools. Nothing was changed." });
+      return;
+    }
+  }
+
   // Money recorded in Accounting is the school's books, but purge_user takes
   // a student's ledger entries with them (and the dialog said shared records
   // stay): payments silently vanished from revenue and exports. Ask first;
@@ -397,7 +417,7 @@ router.delete("/users/:id", requireAuth, async (req: AuthenticatedRequest, res):
       ({ data, error } = guarded);
     }
   } else {
-    ({ data, error } = await supabaseAdmin.rpc("purge_user", { p_user: id }));
+    error = await purgeAccount(id);
   }
   if (error) {
     const answer = describePurgeError(error, "purge_user", "user");

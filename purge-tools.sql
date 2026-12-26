@@ -204,6 +204,9 @@ $$;
 -- ---------------------------------------------------------------------------
 -- Permanently delete one school and everything that belongs to it. Accounts
 -- of its members are kept (they lose their school link and can join another).
+-- Refused while the school owes someone money, holds a payment, or a bank has
+-- a payment of its under dispute; its money records are kept for its owner
+-- first (school-money-records.sql; without that file, as before).
 create or replace function public.purge_school(p_school uuid)
 returns jsonb
 language plpgsql
@@ -212,9 +215,19 @@ set search_path = public, pg_temp
 as $$
 declare
   v_counts jsonb;
+  v_owed text;
 begin
-  if not exists (select 1 from public.schools where id = p_school) then
+  -- Locked: a payment that arrives while it is being deleted waits, and then finds no school.
+  perform 1 from public.schools where id = p_school for update;
+  if not found then
     raise exception 'purge_school: school not found';
+  end if;
+  if to_regprocedure('public.sq_money_owed(uuid,uuid)') is not null then
+    execute 'select string_agg(distinct o.kind, '','') from public.sq_money_owed($1, null) o where o.kind <> ''balance''' into v_owed using p_school;
+    if v_owed is not null then
+      raise exception 'money_owed: %', v_owed;
+    end if;
+    execute 'select public.keep_school_money_records($1)' using p_school;
   end if;
   v_counts := public.sq_purge_rows('public.schools'::regclass, format('id = %L::uuid', p_school), 0, 'school');
   return jsonb_build_object('school_id', p_school, 'rows', v_counts);

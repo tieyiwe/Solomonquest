@@ -101,7 +101,8 @@
       "problems": [
         { "q": "L'enseignant ne voit pas le cours.", "a": "Vérifiez Attribuer un enseignant sur le cours. L'enseignant doit avoir accepté son invitation." },
         { "q": "J'ai supprimé une période par erreur.", "a": "Ses cours ne sont pas supprimés, seulement détachés. Recréez la période et réglez la Période de planification de chaque cours." },
-        { "q": "Je n'arrive pas à supprimer un cours.", "a": "Supprimer un cours demande toujours votre mot de passe après la confirmation, pour qu'un clic par erreur ne supprime rien. S'il a encore des élèves, des devoirs ou des présences, vous voyez d'abord ce qu'il contient, et seul un administrateur de l'école peut le supprimer ; pour simplement le masquer, dépubliez-le. C'est irréversible : son contenu, ses annonces et ses rappels sont supprimés avec lui. Les notes finales des élèves restent sur leurs relevés, et la suppression est consignée dans le Journal d'audit." }
+        { "q": "Je n'arrive pas à supprimer un cours.", "a": "Supprimer un cours demande toujours votre mot de passe après la confirmation, pour qu'un clic par erreur ne supprime rien. S'il a encore des élèves, des devoirs ou des présences, vous voyez d'abord ce qu'il contient, et seul un administrateur de l'école peut le supprimer ; pour simplement le masquer, dépubliez-le. C'est irréversible : son contenu, ses annonces et ses rappels sont supprimés avec lui. Les notes finales des élèves restent sur leurs relevés, et la suppression est consignée dans le Journal d'audit." },
+        { "q": "Un quiz ou un devoir avec des notes a été supprimé. Puis-je encore le voir ?", "a": "Oui, pendant un an. Ouvrez Travaux supprimés dans le menu : vous y trouvez les réponses, la note et les commentaires de chaque élève, qui l’a supprimé et quand, et vous pouvez les télécharger. Seuls les administrateurs de l’école voient cette page. On ne peut pas le remettre dans le cours." }
       ]
     },
     "admin-programs-pricing": {
@@ -675,7 +676,7 @@
         { "action": "Ouvrez Zone dangereuse.", "where": "Paramètres > Zone dangereuse" },
         { "action": "Pour céder l'école, allez à Transférer la propriété de l'école : choisissez le nouveau propriétaire et confirmez avec votre mot de passe. Il accepte avec son propre mot de passe et le code de transfert de l'école (voir Transférer la propriété de l'école en toute sécurité).", "warning": "Seul le propriétaire de l'école peut le faire, et vous devez tous deux avoir confirmé votre e-mail. Vous gardez votre accès administrateur." },
         { "action": "Pour fermer l'école, réglez chaque point listé sous Suppression de l'école (élèves, enseignants et cours actifs)." },
-        { "action": "Touchez Demander la suppression, indiquez un motif et Envoyer la demande.", "warning": "Si l'équipe de la plateforme approuve, l'école est archivée et plus personne ne peut l'utiliser. Elle peut être restaurée pendant 30 jours ; ensuite, l'école et toutes ses données sont supprimées définitivement et automatiquement." },
+        { "action": "Touchez Demander la suppression, indiquez un motif et Envoyer la demande.", "warning": "Si l’équipe de la plateforme accepte, l’école est archivée et personne ne peut plus l’utiliser. Elle peut être restaurée pendant 30 jours ; ensuite l’école et toutes ses données sont supprimées définitivement et automatiquement. Seuls ses comptes sont gardés, pendant 7 ans : le propriétaire les ouvre depuis son profil." },
         { "action": "Attendez l'équipe de la plateforme. Elle vous contacte sous 1 à 2 jours ouvrés pour confirmer." }
       ],
       "done": [
@@ -683,7 +684,8 @@
       ],
       "problems": [
         { "q": "J'ai changé d'avis après avoir demandé la suppression.", "a": "Contactez tout de suite l'équipe de la plateforme à l'adresse indiquée dans la Zone de danger. Une école archivée ne peut être restaurée que pendant ses 30 jours ; ensuite, elle est perdue pour de bon." },
-        { "q": "Il est indiqué que seul le propriétaire de l'école, ou un administrateur qu'il autorise, peut modifier ceci.", "a": "Seul le propriétaire de l'école, ou un administrateur qu'il autorise, peut demander la suppression de l'école. Seul le propriétaire peut transférer la propriété." }
+        { "q": "Il est indiqué que seul le propriétaire de l'école, ou un administrateur qu'il autorise, peut modifier ceci.", "a": "Seul le propriétaire de l'école, ou un administrateur qu'il autorise, peut demander la suppression de l'école. Seul le propriétaire peut transférer la propriété." },
+        { "q": "Il est écrit que l’école doit ou garde encore de l’argent.", "a": "Faites les remboursements, décidez des admissions en attente, vérifiez les paiements Zelle et attendez la fin des contestations bancaires. La liste sur la page dit ce qu’il reste. L’argent que des élèves vous doivent encore ne bloque pas la demande." }
       ]
     },
     "owner-transfer-ownership": {
@@ -818,7 +820,7 @@
         { "action": "Mettez les questions dans l'ordre avec les flèches Monter et Descendre. L'ordre est enregistré tout de suite et c'est celui que voient les élèves ; une nouvelle question est ajoutée à la fin." },
         { "action": "Touchez Publier. Les élèves trouvent le quiz sous Quiz.", "tip": "Si toutes les questions d'un quiz venaient d'une banque de questions supprimée depuis, les élèves ne peuvent pas le commencer et voient Aucune question disponible. Ajoutez des questions ou un nouveau tirage aléatoire." },
         { "action": "Une fois les élèves passés, ouvrez Tentatives et correction, corrigez les réponses rédigées, touchez Enregistrer les notes, puis Publier les résultats.", "where": "Créateur de quiz > Tentatives et correction", "warning": "La publication prévient élèves et parents : terminez d'abord la correction." },
-        { "action": "Pour retirer un quiz, touchez Supprimer le quiz et confirmez avec Supprimer.", "warning": "Ses questions ainsi que toutes les tentatives et tous les résultats des élèves sont supprimés aussi. C'est irréversible, et c'est consigné dans le Journal d'audit." }
+        { "action": "Pour retirer un quiz, touchez Supprimer le quiz et confirmez avec Supprimer.", "warning": "Si des élèves l’ont déjà fait, saisissez votre mot de passe. Ses questions et toutes les tentatives et notes des élèves quittent le cours définitivement ; les administrateurs de l’école en gardent une copie pendant un an, et la suppression est notée dans le journal d’audit." }
       ],
       "done": [
         "Les élèves peuvent ouvrir et passer le quiz.",
@@ -1240,7 +1242,7 @@
         { "action": "Lisez qui a demandé, quand et pourquoi.", "where": "Admin plateforme > Demandes de suppression" },
         { "action": "Touchez Refuser pour garder l'école, ou Approuver pour accepter la demande. Rien n'est encore supprimé." },
         { "action": "Sur une demande approuvée, touchez Exécuter la suppression et confirmez. L'école ferme et passe dans Archives.", "warning": "Élèves, enseignants et parents perdent aussitôt l'accès. Assurez-vous qu'ils sont prévenus et que les dossiers ont été exportés." },
-        { "action": "Dans Archives, vous voyez les Jours restants. Touchez Restaurer dans les 30 jours pour faire revenir l'école.", "where": "Admin plateforme > Archives", "warning": "Après 30 jours, l'école est supprimée définitivement." }
+        { "action": "Dans Archives, vous voyez les Jours restants. Touchez Restaurer dans les 30 jours pour faire revenir l'école.", "where": "Admin plateforme > Archives", "warning": "Après 30 jours, l’école est supprimée définitivement. Ses comptes sont gardés 7 ans, pour son propriétaire et pour vous, sous Comptes des écoles supprimées." }
       ],
       "done": [
         "La demande n'attend plus de réponse.",
@@ -1248,7 +1250,7 @@
       ],
       "problems": [
         { "q": "Le propriétaire a changé d'avis.", "a": "Avant la suppression, touchez Refuser. Après, touchez Restaurer dans Archives." },
-        { "q": "L'école doit encore des remboursements.", "a": "Réglez-les d'abord : supprimer définitivement une école supprime aussi ses comptes." }
+        { "q": "L'école doit encore des remboursements.", "a": "Elle ne peut pas être supprimée tant que ce n’est pas réglé : remboursements, paiements d’admission gardés, crédits, paiements Zelle non vérifiés et contestations bancaires ouvertes l’empêchent. Si ses 30 jours sont passés, elle reste dans l’archive et vous pouvez encore la restaurer pour les régler." }
       ]
     },
     "super-platform-team": {

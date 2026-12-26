@@ -275,8 +275,14 @@ async function handleStorage(req, res, path, url) {
   m = path.match(/^\/object\/list\/([^/]+)$/);
   if (m && req.method === "POST") {
     const prefix = (json.prefix || "").replace(/\/$/, "");
-    const { rows } = await pool.query("select name, id, created_at, updated_at, metadata from storage.objects where bucket_id=$1 and name like $2 limit $3", [m[1], prefix + "/%", json.limit || 100]);
-    return send(res, 200, rows.map((r) => ({ ...r, name: r.name.slice(prefix.length + 1) })));
+    const { rows } = await pool.query("select name, id, created_at, updated_at, metadata from storage.objects where bucket_id=$1 and name like $2 order by name", [m[1], prefix + "/%"]);
+    // As Supabase Storage: what is directly in the folder; a folder in it once, without an id.
+    const here = new Map();
+    for (const r of rows) {
+      const [name, ...deeper] = r.name.slice(prefix.length + 1).split("/");
+      if (!here.has(name)) here.set(name, deeper.length ? { name, id: null, created_at: null, updated_at: null, metadata: null } : { ...r, name });
+    }
+    return send(res, 200, [...here.values()].slice(0, json.limit || 100));
   }
   m = path.match(/^\/object\/([^/]+)$/);
   if (m && req.method === "DELETE") {

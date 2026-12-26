@@ -12,7 +12,7 @@
 export interface PurgeErrorAnswer {
   status: number;
   error: string;
-  code: "setup_missing" | "owns_school" | "platform_admin" | "blocked_by_database";
+  code: "setup_missing" | "owns_school" | "platform_admin" | "money_owed" | "blocked_by_database";
   reason?: string;
 }
 
@@ -41,6 +41,14 @@ export function describePurgeError(err: DbError, fn: "purge_user" | "purge_schoo
   }
   if (/platform admins cannot be deleted/i.test(msg)) {
     return { status: 409, code: "platform_admin", error: "Platform admins can't be deleted here." };
+  }
+  // school-money-records.sql: money is owed or held (lib/moneyOwed.ts says what).
+  if (/money_owed/i.test(msg)) {
+    return {
+      status: 409,
+      code: "money_owed",
+      error: what === "school" ? "This school still owes or holds money. Settle it first, then delete the school." : "Money is still owed between this person and a school. Settle it first, then delete the account.",
+    };
   }
   return {
     status: 500,

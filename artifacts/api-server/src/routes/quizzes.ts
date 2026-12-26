@@ -1,3 +1,4 @@
+import { deleteWork } from "../lib/deletedWork";
 import { Router, type IRouter } from "express";
 import { supabaseAdmin } from "../lib/supabase";
 import { must } from "../lib/must";
@@ -786,16 +787,12 @@ router.delete("/quizzes/:id", requireAuth, async (req: AuthenticatedRequest, res
   }
 
   try {
-    const [{ data: quizRow }, { count: attempts }] = await Promise.all([
-      supabaseAdmin.from("quizzes").select("title, course_id").eq("id", id).maybeSingle(),
-      supabaseAdmin.from("quiz_attempts").select("id", { count: "exact", head: true }).eq("quiz_id", id),
-    ]);
-    const { error } = await supabaseAdmin.from("quizzes").delete().eq("id", id);
-
-    if (error) {
-      res.status(500).json({ error: error.message });
-      return;
-    }
+    const { data: quizRow, error: readErr } = await supabaseAdmin.from("quizzes").select("title, course_id").eq("id", id).maybeSingle();
+    if (readErr) throw readErr;
+    // Asks for the password when students have work on it, and keeps a copy
+    // for the school's admins (lib/deletedWork.ts).
+    const done = await deleteWork(req, res, "quiz", String(id), String(quizRow?.title ?? ""));
+    if (!done) return;
 
     // Admin > Audit log: deleting a quiz deletes every attempt and score on it.
     void logPlatformAction({
@@ -804,7 +801,7 @@ router.delete("/quizzes/:id", requireAuth, async (req: AuthenticatedRequest, res
       targetType: "quiz",
       targetId: String(id),
       targetName: (quizRow?.title as string | undefined) ?? undefined,
-      metadata: { courseId: quizRow?.course_id ?? null, attemptsDeleted: attempts ?? 0 },
+      metadata: { courseId: quizRow?.course_id ?? null, students: done.students, copyKept: done.copied },
     });
     res.sendStatus(204);
   } catch (err: any) {
