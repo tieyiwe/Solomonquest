@@ -7,6 +7,7 @@ import { PublicLayout } from "@/components/layout/PublicLayout";
 import { Container, Eyebrow, PaperBackdrop, PaperCard, inlineLink } from "@/components/public/Primitives";
 import { useAuth } from "@/contexts/AuthContext";
 import { LoadFailed } from "@/components/common/States";
+import { useHasKeptRecords } from "@/components/deletion/KeptRecords";
 import { apiJson } from "@/lib/apiClient";
 import { PENDING_INVITE_KEY } from "@/lib/joinSchool";
 import { formatDate } from "@/i18n/format";
@@ -37,6 +38,7 @@ export function NoSchoolHome() {
   const request = useQuery({ queryKey: ["no-school", me, "request"], queryFn: () => apiJson<MyRequest | null>("/api/school-requests/mine"), retry: 1 });
   const applications = useQuery({ queryKey: ["no-school", me, "applications"], queryFn: () => apiJson<MyApplication[]>("/api/applications"), retry: 1 });
   const { data: schools } = useListSchools();
+  const hasRecords = useHasKeptRecords();
   const schoolName = (id: string) => (schools ?? []).find((s) => s.id === id)?.name ?? t("auth.noSchool.aSchool");
 
   // An invitation accepted at sign-up, before the email was confirmed: that page finishes it.
@@ -126,6 +128,11 @@ export function NoSchoolHome() {
             )}
 
             <div className="mt-10 flex flex-wrap items-center gap-x-6 gap-y-1 border-t border-hairline pt-4 text-sm">
+              {hasRecords && (
+                <Link href="/school-records" className={`${inlineLink} inline-flex min-h-11 items-center`} data-testid="no-school-records">
+                  {t("records.kept.profile")}
+                </Link>
+              )}
               {user?.role === "student" && (
                 <Link href="/dashboard/student/transcript" className={`${inlineLink} inline-flex min-h-11 items-center`}>
                   {t("auth.noSchool.records")}

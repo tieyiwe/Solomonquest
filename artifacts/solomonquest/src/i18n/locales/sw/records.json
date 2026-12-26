@@ -1,0 +1,131 @@
+{
+  "owed": {
+    "titleSchool": "Shule hii bado inadaiwa au inashikilia pesa",
+    "leadSchool": "Maliza haya kwanza. Hadi hapo shule haiwezi kufutwa.",
+    "titlePerson": "Bado kuna pesa ambazo hazijamalizwa",
+    "leadPerson": "Malizana kwanza na kila shule. Hadi hapo akaunti hii haiwezi kufutwa.",
+    "kinds": {
+      "balance": "Ada ambayo haijalipwa",
+      "credit": "Iliyolipwa zaidi, irudishwe au itumike",
+      "held": "Imeshikiliwa kwa ajili ya kujiunga",
+      "refund": "Pesa za kurudisha",
+      "dispute": "Malipo yanayopingwa benki",
+      "unchecked": "Malipo ya Zelle ambayo hayajakaguliwa"
+    },
+    "people": "Kwa: {{names}}"
+  },
+  "books": {
+    "title": "Pakua kwanza kumbukumbu za pesa",
+    "note": "Shule ikifutwa kabisa, mmiliki wake bado ataweza kufungua na kupakua hizi kwa miaka {{years}}. Mengine yote yatatoweka.",
+    "failed": "Upakuaji haukufanikiwa. Jaribu tena.",
+    "sections": {
+      "payments": "Malipo na risiti",
+      "charges": "Ada zilizodaiwa",
+      "fees": "Ada za maombi",
+      "admission": "Malipo ya kujiunga",
+      "donations": "Michango",
+      "expenses": "Matumizi",
+      "balances": "Salio za wanafunzi",
+      "disputes": "Mabishano ya benki"
+    }
+  },
+  "kept": {
+    "title": "Kumbukumbu za shule zilizofutwa",
+    "lead": "Kumbukumbu za pesa za shule ulizomiliki, zinazohifadhiwa kwa miaka {{years}} baada ya kufutwa.",
+    "leadAll": "Kumbukumbu za pesa za shule zilizofutwa kabisa, zinazohifadhiwa kwa miaka {{years}}. Wamiliki wa zamani wanaona zao.",
+    "none": "Hakuna kumbukumbu za shule zilizofutwa",
+    "open": "Fungua kumbukumbu",
+    "all": "Shule zote zilizofutwa",
+    "deleted": "Ilifutwa tarehe {{date}}",
+    "until": "Zitahifadhiwa hadi {{date}}",
+    "owner": "Mmiliki: {{name}}",
+    "download": "Pakua",
+    "first": "{{shown}} za kwanza kati ya {{total}}. Pakua ili upate zote.",
+    "profile": "Kumbukumbu za pesa za shule uliyomiliki",
+    "totals": {
+      "tuitionCents": "Ada iliyopokelewa",
+      "refundedCents": "Zilizorudishwa",
+      "feesCents": "Ada za maombi",
+      "donationsCents": "Michango",
+      "expensesCents": "Matumizi"
+    },
+    "cols": {
+      "date": "Tarehe",
+      "receipt": "Risiti",
+      "name": "Jina",
+      "student": "Mwanafunzi",
+      "what": "Kwa ajili ya",
+      "amount": "Kiasi",
+      "billed": "Iliyodaiwa",
+      "paid": "Iliyolipwa",
+      "balance": "Salio",
+      "status": "Hali"
+    },
+    "void": "Imebatilishwa"
+  },
+  "work": {
+    "titleQuiz": "Ufute jaribio \"{{title}}\"?",
+    "titleAssignment": "Ufute kazi \"{{title}}\"?",
+    "has_one": "Mwanafunzi {{count}} ana kazi humo ({{graded}} imesahihishwa).",
+    "has_other": "Wanafunzi {{count}} wana kazi humo ({{graded}} zimesahihishwa).",
+    "gone": "Majibu, alama na maoni yao yataondoka kwenye kozi na daftari la alama. Wasimamizi wa shule watabaki na nakala kwa mwaka mmoja.",
+    "empty": "Hili haliwezi kutenduliwa.",
+    "password": "Nenosiri lako",
+    "typeTitle": "Andika \"{{title}}\" kuthibitisha",
+    "delete": "Futa",
+    "done": "\"{{title}}\" imefutwa.",
+    "errors": {
+      "password": "Nenosiri hilo si sahihi.",
+      "title": "Hicho si kichwa sahihi.",
+      "tooMany": "Nenosiri limekosewa mara nyingi. Subiri dakika 15 ujaribu tena.",
+      "unavailable": "Hatukuweza kukagua nenosiri lako. Jaribu tena baada ya dakika moja.",
+      "failed": "Haikuweza kufutwa. Hakuna kilichobadilika."
+    }
+  },
+  "deletedWork": {
+    "title": "Kazi zilizofutwa",
+    "lead": "Majaribio na kazi zilizofutwa baada ya wanafunzi kuzifanya, pamoja na majibu na alama zao. Wasimamizi wa shule pekee ndio wanaoona. Kila nakala inahifadhiwa kwa mwaka mmoja.",
+    "none": "Hakuna kitu hapa",
+    "noneBody": "Mtu akifuta jaribio au kazi ambayo wanafunzi wameifanya, nakala inaonekana hapa.",
+    "kinds": {
+      "quiz": "Jaribio",
+      "assignment": "Kazi"
+    },
+    "by": "Ilifutwa na {{name}} tarehe {{date}}",
+    "on": "Ilifutwa tarehe {{date}}",
+    "with": {
+      "course": "Iliondoka na kozi nzima",
+      "program": "Iliondoka na programu nzima"
+    },
+    "students_one": "Mwanafunzi {{count}}",
+    "students_other": "Wanafunzi {{count}}",
+    "open": "Fungua",
+    "back": "Kazi zote zilizofutwa",
+    "questions": "Maswali",
+    "right": "Jibu sahihi: {{answer}}",
+    "answer": "Jibu: {{answer}}",
+    "noAnswer": "hakuna jibu",
+    "grade": "Alama: {{grade}}",
+    "noGrade": "Haijasahihishwa",
+    "handedIn": "Iliwasilishwa {{date}}",
+    "notHandedIn": "Haijawasilishwa",
+    "feedback": "Maoni: {{text}}",
+    "file": "Fungua faili"
+  },
+  "account": {
+    "checking": "Inakagua shule zake…",
+    "schools": "Hii itamwondoa {{name}} kwenye shule zote:",
+    "noSchools": "{{name}} hayuko katika shule yoyote.",
+    "owner": "Mmiliki",
+    "archived": "imefutwa, bado inaweza kurejeshwa",
+    "owns": "Mtu huyu anamiliki shule. Hamishia shule kwa mmiliki mwingine, au ifute shule, kabla ya kufuta akaunti."
+  },
+  "people": {
+    "hint": "Andika angalau herufi 2 za jina au barua pepe.",
+    "hintBody": "Watu wanaonekana tu unapowatafuta.",
+    "more": "Watu 100 wa kwanza pekee wanaonyeshwa. Andika zaidi ya jina."
+  },
+  "archive": {
+    "owes": "Bado ipo kwa sababu inadaiwa au inashikilia pesa. Irejeshe ili kumaliza hilo."
+  }
+}

@@ -1,0 +1,131 @@
+{
+  "owed": {
+    "titleSchool": "Cette école doit ou garde encore de l’argent",
+    "leadSchool": "Réglez d’abord ces points. Tant que ce n’est pas fait, l’école ne peut pas être supprimée.",
+    "titlePerson": "Des comptes sont encore ouverts",
+    "leadPerson": "Réglez d’abord cela avec chaque école. Tant que ce n’est pas fait, ce compte ne peut pas être supprimé.",
+    "kinds": {
+      "balance": "Scolarité pas encore payée",
+      "credit": "Payé en trop, à rendre ou à utiliser",
+      "held": "Gardé pour une admission ou une inscription",
+      "refund": "Remboursement à faire",
+      "dispute": "Paiement contesté à la banque",
+      "unchecked": "Paiement Zelle que personne n’a vérifié"
+    },
+    "people": "Pour : {{names}}"
+  },
+  "books": {
+    "title": "Téléchargez d’abord les comptes",
+    "note": "Quand l’école est supprimée définitivement, son propriétaire peut encore ouvrir et télécharger ces comptes pendant {{years}} ans. Tout le reste disparaît.",
+    "failed": "Le téléchargement n’a pas marché. Réessayez.",
+    "sections": {
+      "payments": "Paiements et reçus",
+      "charges": "Scolarité facturée",
+      "fees": "Frais de dossier",
+      "admission": "Paiements d’admission",
+      "donations": "Dons",
+      "expenses": "Dépenses",
+      "balances": "Soldes des élèves",
+      "disputes": "Contestations bancaires"
+    }
+  },
+  "kept": {
+    "title": "Comptes des écoles supprimées",
+    "lead": "Les comptes des écoles qui vous appartenaient, gardés {{years}} ans après leur suppression.",
+    "leadAll": "Les comptes des écoles supprimées définitivement, gardés {{years}} ans. Chaque ancien propriétaire voit les siens.",
+    "none": "Aucun compte d’école supprimée",
+    "open": "Ouvrir les comptes",
+    "all": "Toutes les écoles supprimées",
+    "deleted": "Supprimée le {{date}}",
+    "until": "Gardé jusqu’au {{date}}",
+    "owner": "Propriétaire : {{name}}",
+    "download": "Télécharger",
+    "first": "Les {{shown}} premiers sur {{total}}. Le téléchargement les contient tous.",
+    "profile": "Comptes d’une école qui vous appartenait",
+    "totals": {
+      "tuitionCents": "Scolarité reçue",
+      "refundedCents": "Remboursé",
+      "feesCents": "Frais de dossier",
+      "donationsCents": "Dons",
+      "expensesCents": "Dépenses"
+    },
+    "cols": {
+      "date": "Date",
+      "receipt": "Reçu",
+      "name": "Nom",
+      "student": "Élève",
+      "what": "Pour",
+      "amount": "Montant",
+      "billed": "Facturé",
+      "paid": "Payé",
+      "balance": "Solde",
+      "status": "État"
+    },
+    "void": "Annulé"
+  },
+  "work": {
+    "titleQuiz": "Supprimer le quiz « {{title}} » ?",
+    "titleAssignment": "Supprimer le devoir « {{title}} » ?",
+    "has_one": "{{count}} élève y a travaillé ({{graded}} noté).",
+    "has_other": "{{count}} élèves y ont travaillé ({{graded}} notés).",
+    "gone": "Leurs réponses, notes et commentaires disparaissent du cours et du carnet de notes. Les administrateurs de l’école en gardent une copie pendant un an.",
+    "empty": "C’est définitif.",
+    "password": "Votre mot de passe",
+    "typeTitle": "Tapez « {{title}} » pour confirmer",
+    "delete": "Supprimer",
+    "done": "« {{title}} » a été supprimé.",
+    "errors": {
+      "password": "Ce mot de passe n’est pas le bon.",
+      "title": "Ce n’est pas le titre.",
+      "tooMany": "Trop de mots de passe erronés. Attendez 15 minutes et réessayez.",
+      "unavailable": "Nous n’avons pas pu vérifier votre mot de passe. Réessayez dans une minute.",
+      "failed": "La suppression n’a pas marché. Rien n’a changé."
+    }
+  },
+  "deletedWork": {
+    "title": "Travaux supprimés",
+    "lead": "Quiz et devoirs supprimés après que des élèves y ont travaillé, avec leurs réponses et leurs notes. Seuls les administrateurs de l’école les voient. Chaque copie est gardée un an.",
+    "none": "Rien ici",
+    "noneBody": "Quand quelqu’un supprime un quiz ou un devoir sur lequel des élèves ont travaillé, une copie apparaît ici.",
+    "kinds": {
+      "quiz": "Quiz",
+      "assignment": "Devoir"
+    },
+    "by": "Supprimé par {{name}} le {{date}}",
+    "on": "Supprimé le {{date}}",
+    "with": {
+      "course": "Supprimé avec tout le cours",
+      "program": "Supprimé avec tout le programme"
+    },
+    "students_one": "{{count}} élève",
+    "students_other": "{{count}} élèves",
+    "open": "Ouvrir",
+    "back": "Tous les travaux supprimés",
+    "questions": "Questions",
+    "right": "Bonne réponse : {{answer}}",
+    "answer": "Réponse : {{answer}}",
+    "noAnswer": "pas de réponse",
+    "grade": "Note : {{grade}}",
+    "noGrade": "Pas noté",
+    "handedIn": "Rendu le {{date}}",
+    "notHandedIn": "Pas rendu",
+    "feedback": "Commentaire : {{text}}",
+    "file": "Ouvrir le fichier"
+  },
+  "account": {
+    "checking": "Vérification de ses écoles…",
+    "schools": "Cela retire {{name}} de toutes les écoles :",
+    "noSchools": "{{name}} n’est dans aucune école.",
+    "owner": "Propriétaire",
+    "archived": "supprimée, peut encore être restaurée",
+    "owns": "Cette personne est propriétaire d’une école. Transférez l’école à quelqu’un d’autre, ou supprimez-la, avant de supprimer le compte."
+  },
+  "people": {
+    "hint": "Tapez au moins 2 lettres d’un nom ou d’une adresse e-mail.",
+    "hintBody": "Les personnes ne s’affichent que si vous les cherchez.",
+    "more": "Seuls les 100 premiers s’affichent. Tapez une plus grande partie du nom."
+  },
+  "archive": {
+    "owes": "Encore ici parce qu’elle doit ou garde de l’argent. Restaurez-la pour régler cela."
+  }
+}

@@ -1030,7 +1030,7 @@
       "attendance_other": "{{count}} registros de asistencia",
       "names": "Estudiantes: {{names}}",
       "warning": "Eliminarlo borra todo esto de forma definitiva.",
-      "kept": "Las calificaciones de los estudiantes se conservan en sus expedientes y los pagos se conservan en Contabilidad.",
+      "kept": "Las calificaciones de los estudiantes se conservan en sus expedientes y los pagos se conservan en Contabilidad. Los administradores de la escuela guardan durante un año una copia de los cuestionarios y tareas de los estudiantes.",
       "passwordLabel": "Escribe tu contraseña para eliminarlo",
       "titleLabel": "Escribe “{{title}}” para eliminarlo",
       "confirm": "Eliminar curso y sus registros",
@@ -1039,7 +1039,9 @@
       "tooMany": "Demasiadas contraseñas incorrectas. Espera 15 minutos e inténtalo de nuevo.",
       "unavailable": "No se pudo comprobar tu contraseña ahora. Inténtalo de nuevo en un minuto.",
       "setupMissing": "Ejecuta primero course-delete.sql en el editor SQL de Supabase.",
-      "askAdmin": "Solo un administrador de la escuela puede eliminar un curso con registros. Pídeselo a tu administrador o despublica el curso para ocultarlo."
+      "askAdmin": "Solo un administrador de la escuela puede eliminar un curso con registros. Pídeselo a tu administrador o despublica el curso para ocultarlo.",
+      "quizAttempts_one": "{{count}} cuestionario hecho por un estudiante",
+      "quizAttempts_other": "{{count}} cuestionarios hechos por estudiantes"
     },
     "enrollPricing": {
       "question": "¿Cómo se paga la matrícula?",

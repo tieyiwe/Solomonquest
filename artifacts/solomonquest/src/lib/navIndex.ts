@@ -287,7 +287,7 @@ function enLabel(href: string, role: string | null | undefined): string {
     ["/dashboard/admin/question-banks", "nav.questionBanks"], ["/dashboard/teacher/question-banks", "nav.questionBanks"],
     ["/dashboard/admin/bulk-import", "nav.bulkImport"], ["/dashboard/admin/analytics", "nav.analytics"], ["/dashboard/teacher/analytics", "nav.analytics"],
     ["/dashboard/admin/activity", "nav.activity"], ["/dashboard/admin/at-risk", "nav.atRisk"], ["/dashboard/teacher/at-risk", "nav.atRisk"],
-    ["/dashboard/admin/attendance", "nav.attendance"], ["/dashboard/teacher/attendance", "nav.attendance"], ["/dashboard/admin/audit-log", "nav.auditLog"],
+    ["/dashboard/admin/attendance", "nav.attendance"], ["/dashboard/teacher/attendance", "nav.attendance"], ["/dashboard/admin/audit-log", "nav.auditLog"], ["/dashboard/admin/deleted-work", "nav.deletedWork"],
     ["/chat", "nav.chat"], ["/messages", "nav.messages"], ["/forum", "nav.forum"], ["/dashboard/admin/parent-digest", "nav.parentDigest"], ["/sops", "nav.sops"], ["/help-sessions", "nav.helpSessions"],
     ["/dashboard/admin/reminders", "nav.reminders"], ["/dashboard/teacher/reminders", "nav.reminders"], ["/dashboard/admin/branding", "nav.branding"],
     ["/dashboard/admin/danger-zone", "nav.dangerZone"], ["/dashboard/admin/settings", "nav.settings"], ["/help", "nav.helpCenter"],

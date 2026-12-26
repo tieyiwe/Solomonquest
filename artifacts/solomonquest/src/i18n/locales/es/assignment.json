@@ -110,17 +110,13 @@
     "hide": "Ocultar",
     "submissions": "Entregas",
     "noneInCourse": "No hay tareas en este curso.",
-    "deleted": "Tarea eliminada",
-    "deleteError": "No se pudo eliminar la tarea",
     "description": "Gestiona tareas y califica las entregas de los estudiantes en todos tus cursos.",
     "new": "Nueva tarea",
     "filterByCourse": "Filtrar por curso:",
     "allCourses": "Todos los cursos",
     "courses": "Cursos",
     "totalAssignments": "Total de tareas",
-    "needCourse": "Necesitas estar asignado a un curso antes de crear tareas.",
-    "deleteTitle": "Eliminar tarea",
-    "deleteBody": "¿Seguro que quieres eliminar \"{{title}}\"? Esta acción no se puede deshacer y eliminará todas las entregas asociadas."
+    "needCourse": "Necesitas estar asignado a un curso antes de crear tareas."
   },
   "schedule": {
     "title": "Programación",

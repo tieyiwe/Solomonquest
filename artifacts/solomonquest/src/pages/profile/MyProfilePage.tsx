@@ -17,10 +17,12 @@ import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "sonner";
-import { Camera, Globe, KeyRound, Loader2, Mail, Save, School } from "lucide-react";
+import { Link } from "wouter";
+import { Archive, Camera, Globe, KeyRound, Loader2, Mail, Save, School } from "lucide-react";
 import { SUPPORTED_LANGUAGES, getLocale, hasKey, setLocale, t, type Locale } from "@/i18n";
 import { getGetMeQueryKey } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
+import { useHasKeptRecords } from "@/components/deletion/KeptRecords";
 import { isViewingAs } from "@/lib/impersonation";
 import { useMySchools } from "@/lib/memberships";
 
@@ -340,6 +342,7 @@ function YourSchoolsCard() {
 function ProfileForm() {
   const { user } = useAuth();
   const notMine = isViewingAs(user?.id);
+  const hasRecords = useHasKeptRecords(user?.role !== "student" && user?.role !== "platform_supervisor");
   const queryClient = useQueryClient();
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
@@ -539,6 +542,12 @@ function ProfileForm() {
       </Card>
 
       <YourSchoolsCard />
+      {hasRecords && !notMine && (
+        <Link href="/school-records" className="flex min-h-11 items-center gap-2 rounded-xl border border-border bg-card px-4 py-3 text-sm font-medium text-foreground hover:bg-muted/40" data-testid="profile-school-records">
+          <Archive className="h-4 w-4 text-primary" aria-hidden="true" />
+          {t("records.kept.profile")}
+        </Link>
+      )}
       <LanguageCard />
       {/* Someone else's account: its password and e-mail aren't the viewer's to change (the database refuses it too). */}
       {!notMine && (

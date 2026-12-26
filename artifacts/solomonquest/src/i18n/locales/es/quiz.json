@@ -113,11 +113,7 @@
     },
     "orderError": "No se pudo guardar el nuevo orden de las preguntas. Inténtalo de nuevo.",
     "deleteQuestionError": "No se pudo eliminar la pregunta. Inténtalo de nuevo.",
-    "deleteQuiz": "Eliminar cuestionario",
-    "deleteQuizTitle": "¿Eliminar \"{{title}}\"?",
-    "deleteQuizBody": "Se eliminan el cuestionario, sus preguntas y todos los intentos y notas de los estudiantes. Esto no se puede deshacer.",
-    "deleteQuizDone": "\"{{title}}\" eliminado",
-    "deleteQuizError": "No se pudo eliminar el cuestionario. Inténtalo de nuevo."
+    "deleteQuiz": "Eliminar cuestionario"
   },
   "attempts": {
     "tab": "Intentos y corrección",

@@ -14,16 +14,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Skeleton } from "@/components/ui/skeleton";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
+import { DeleteWorkDialog } from "@/components/deletion/DeleteWorkDialog";
 import {
   Select,
   SelectContent,
@@ -950,7 +941,6 @@ function QuizDetail({ quiz, onPublished, onDeleted }: QuizDetailProps) {
   const [addingType, setAddingType] = useState<QuestionType | null>(null);
   const [savingQuestion, setSavingQuestion] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
-  const [deleting, setDeleting] = useState(false);
 
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -1077,21 +1067,6 @@ function QuizDetail({ quiz, onPublished, onDeleted }: QuizDetailProps) {
     }
   };
 
-  const deleteQuiz = async () => {
-    setDeleting(true);
-    try {
-      const res = await apiFetch(`/api/quizzes/${quiz.id}`, { method: "DELETE" });
-      if (!res.ok) throw new Error(String(res.status));
-      toast.success(t("quiz.builder.deleteQuizDone", { title: quiz.title }));
-      setConfirmDelete(false);
-      onDeleted(quiz.id);
-    } catch {
-      toast.error(t("quiz.builder.deleteQuizError"));
-    } finally {
-      setDeleting(false);
-    }
-  };
-
   const tabs = [
     { key: "questions" as const, label: t("quiz.builder.questions"), icon: ClipboardList },
     { key: "attempts" as const, label: t("quiz.attempts.tab"), icon: CheckCircle2 },
@@ -1145,29 +1120,15 @@ function QuizDetail({ quiz, onPublished, onDeleted }: QuizDetailProps) {
         </div>
       </div>
 
-      <AlertDialog open={confirmDelete} onOpenChange={(o) => !deleting && setConfirmDelete(o)}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{t("quiz.builder.deleteQuizTitle", { title: quiz.title })}</AlertDialogTitle>
-            <AlertDialogDescription>{t("quiz.builder.deleteQuizBody")}</AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={deleting}>{t("common.cancel")}</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={(e) => {
-                e.preventDefault();
-                void deleteQuiz();
-              }}
-              disabled={deleting}
-              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-              data-testid="quiz-delete-confirm"
-            >
-              {deleting && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
-              {t("common.delete")}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <DeleteWorkDialog
+        kind="quiz"
+        item={confirmDelete ? quiz : null}
+        onClose={() => setConfirmDelete(false)}
+        onDeleted={() => {
+          setConfirmDelete(false);
+          onDeleted(quiz.id);
+        }}
+      />
 
       <div className="flex flex-wrap gap-1 bg-muted/50 p-1 rounded-lg w-fit max-w-full">
         {tabs.map(({ key, label, icon: Icon }) => (

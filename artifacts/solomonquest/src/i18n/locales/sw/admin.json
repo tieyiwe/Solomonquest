@@ -1030,7 +1030,7 @@
       "attendance_other": "Rekodi {{count}} za mahudhurio",
       "names": "Wanafunzi: {{names}}",
       "warning": "Kuifuta kunaondoa haya yote kabisa.",
-      "kept": "Alama za wanafunzi zinabaki kwenye nakala zao za alama na malipo yanabaki kwenye Uhasibu.",
+      "kept": "Alama za wanafunzi zinabaki kwenye nakala zao za alama na malipo yanabaki kwenye Uhasibu. Wasimamizi wa shule wanabaki na nakala ya majaribio na kazi za wanafunzi kwa mwaka mmoja.",
       "passwordLabel": "Weka nenosiri lako ili kuifuta",
       "titleLabel": "Andika “{{title}}” ili kuifuta",
       "confirm": "Futa kozi na rekodi zake",
@@ -1039,7 +1039,9 @@
       "tooMany": "Nenosiri zisizo sahihi ni nyingi mno. Subiri dakika 15 kisha ujaribu tena.",
       "unavailable": "Imeshindwa kukagua nenosiri lako sasa hivi. Jaribu tena baada ya dakika moja.",
       "setupMissing": "Endesha course-delete.sql kwenye kihariri cha SQL cha Supabase kwanza.",
-      "askAdmin": "Ni msimamizi wa shule pekee anayeweza kufuta kozi yenye rekodi. Mwombe msimamizi wako, au ondoa kozi isionekane."
+      "askAdmin": "Ni msimamizi wa shule pekee anayeweza kufuta kozi yenye rekodi. Mwombe msimamizi wako, au ondoa kozi isionekane.",
+      "quizAttempts_one": "Jaribio {{count}} lililofanywa na mwanafunzi",
+      "quizAttempts_other": "Majaribio {{count}} yaliyofanywa na wanafunzi"
     },
     "enrollPricing": {
       "question": "Watu wanalipa vipi kujisajili?",

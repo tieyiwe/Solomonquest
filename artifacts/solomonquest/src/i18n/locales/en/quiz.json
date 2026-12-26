@@ -113,11 +113,7 @@
     },
     "orderError": "Couldn't save the new question order. Try again.",
     "deleteQuestionError": "Couldn't delete the question. Try again.",
-    "deleteQuiz": "Delete quiz",
-    "deleteQuizTitle": "Delete \"{{title}}\"?",
-    "deleteQuizBody": "The quiz, its questions and every student attempt and score on it are deleted. This can't be undone.",
-    "deleteQuizDone": "\"{{title}}\" deleted",
-    "deleteQuizError": "Couldn't delete the quiz. Try again."
+    "deleteQuiz": "Delete quiz"
   },
   "attempts": {
     "tab": "Attempts & marking",

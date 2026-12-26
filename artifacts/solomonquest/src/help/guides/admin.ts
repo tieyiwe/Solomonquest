@@ -794,7 +794,7 @@ export const adminGuides: Guide[] = [
     steps: [
       { title: "Find the person", text: "In Users, find the teacher, student or staff member." },
       { title: "View As", text: "Tap View As. A banner shows you're viewing as them." },
-      { title: "Check and return", text: "Look around, then use the banner to go back to your own admin account.", tip: "Test Mode lets you try student flows without affecting real records." },
+      { title: "Check and return", text: "Look around, then use the banner to go back to your own admin account.", tip: "Their password and email address can't be changed while you view as them. Test Mode lets you try student flows without affecting real records." },
     ],
   },
   {
@@ -853,9 +853,9 @@ export const adminGuides: Guide[] = [
     where: "Settings → Danger Zone",
     keywords: ["delete school", "close", "danger", "archive"],
     steps: [
-      { title: "Think twice", text: "This affects everyone at your school. Export anything you need first (grades, payments)." },
+      { title: "Think twice", text: "This affects everyone at your school. Export anything you need first: the money records can be downloaded on this page. A school that still owes refunds or holds money can't be deleted until that is settled." },
       { title: "Request deletion", text: "Go to Settings → Danger Zone and submit a deletion request with a reason." },
-      { title: "Platform review", text: "The SolomonQuest team reviews it. Approved schools are archived, and can be restored until the archive expires." },
+      { title: "Platform review", text: "The SolomonQuest team reviews it. Approved schools are archived, and can be restored until the archive expires. After that only the money records are kept, for 7 years: the owner opens them from their profile." },
       { title: "Who can change this", text: "Only the school owner, or an admin they allow, can change this. Other admins see it greyed out." },
     ],
   },

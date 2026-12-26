@@ -74,6 +74,8 @@ const NotificationsPage = lazy(() => import("@/pages/notifications/Notifications
 const MessagesPage = lazy(() => import("@/pages/messages/MessagesPage"));
 const SuperAdminDashboard = lazy(() => import("@/pages/super-admin/SuperAdminDashboard"));
 const AdminDangerZone = lazy(() => import("@/pages/admin/AdminDangerZone"));
+const AdminDeletedWork = lazy(() => import("@/pages/admin/AdminDeletedWork"));
+const SchoolRecordsPage = lazy(() => import("@/pages/records/SchoolRecordsPage"));
 const AdminAuditLog = lazy(() => import("@/pages/admin/AdminAuditLog"));
 const AdminStudentTranscript = lazy(() => import("@/pages/admin/AdminStudentTranscript"));
 const AcceptInvitePage = lazy(() => import("@/pages/auth/AcceptInvitePage"));
@@ -153,7 +155,7 @@ const RESERVED_ROOT_SEGMENTS = new Set([
   "api", "auth", "login", "logout", "register", "signup", "onboarding",
   "schools", "dashboard", "admin", "super_admin", "teacher", "student", "parent",
   "chat", "forum", "invite", "messages", "calendar", "settings", "notifications",
-  "profile", "transcript", "transcripts", "help", "assets", "static", "reports",
+  "profile", "transcript", "transcripts", "help", "assets", "static", "reports", "school-records",
   "verify", "certificates", "applications", "sops", "receipts", "help-sessions", "verify-email", "ownership-transfer",
 ]);
 
@@ -379,6 +381,12 @@ export function Router() {
         </Route>
         <Route path="/dashboard/admin/audit-log">
           <ProtectedRoute allowedRoles={["admin","super_admin"]}><AdminAuditLog /></ProtectedRoute>
+        </Route>
+        <Route path="/dashboard/admin/deleted-work">
+          <ProtectedRoute allowedRoles={["admin"]}><AdminDeletedWork /></ProtectedRoute>
+        </Route>
+        <Route path="/school-records">
+          <ProtectedRoute><SchoolRecordsPage /></ProtectedRoute>
         </Route>
         <Route path="/dashboard/admin/students/:id/transcript">
           <ProtectedRoute allowedRoles={["admin","super_admin"]}><AdminStudentTranscript /></ProtectedRoute>

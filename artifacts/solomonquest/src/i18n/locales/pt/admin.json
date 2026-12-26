@@ -1030,7 +1030,7 @@
       "attendance_other": "{{count}} registros de frequência",
       "names": "Alunos: {{names}}",
       "warning": "Excluí-lo remove tudo isso definitivamente.",
-      "kept": "As notas dos alunos continuam nos históricos escolares e os pagamentos continuam na Contabilidade.",
+      "kept": "As notas dos alunos continuam nos históricos escolares e os pagamentos continuam na Contabilidade. Os administradores da escola guardam por um ano uma cópia dos questionários e tarefas dos alunos.",
       "passwordLabel": "Digite sua senha para excluí-lo",
       "titleLabel": "Digite “{{title}}” para excluí-lo",
       "confirm": "Excluir curso e registros",
@@ -1039,7 +1039,9 @@
       "tooMany": "Muitas senhas erradas. Aguarde 15 minutos e tente novamente.",
       "unavailable": "Não foi possível verificar sua senha agora. Tente novamente em um minuto.",
       "setupMissing": "Execute course-delete.sql no editor SQL do Supabase primeiro.",
-      "askAdmin": "Somente um administrador da escola pode excluir um curso com registros. Peça ao administrador ou despublique o curso para ocultá-lo."
+      "askAdmin": "Somente um administrador da escola pode excluir um curso com registros. Peça ao administrador ou despublique o curso para ocultá-lo.",
+      "quizAttempts_one": "{{count}} questionário feito por aluno",
+      "quizAttempts_other": "{{count}} questionários feitos por alunos"
     },
     "enrollPricing": {
       "question": "Como as pessoas pagam para se matricular?",

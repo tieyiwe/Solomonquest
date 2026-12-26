@@ -28,6 +28,7 @@ export interface CourseImpact {
   students: number;
   assignments: number;
   attendance: number;
+  quizAttempts?: number;
   studentNames: string[];
 }
 export interface CourseRecordsInfo {
@@ -47,7 +48,7 @@ export function DeleteCourseRecordsDialog({ info, onClose, onChanged }: { info: 
   const [busy, setBusy] = useState(false);
   if (!info) return null;
   const { impact } = info;
-  const empty = impact.students + impact.assignments + impact.attendance === 0;
+  const empty = impact.students + impact.assignments + impact.attendance + (impact.quizAttempts ?? 0) === 0;
   const close = () => {
     if (busy) return;
     setSecret("");
@@ -88,6 +89,7 @@ export function DeleteCourseRecordsDialog({ info, onClose, onChanged }: { info: 
   const lines: string[] = [];
   if (impact.students > 0) lines.push(t(`${P}.students`, { count: impact.students }));
   if (impact.assignments > 0) lines.push(t(`${P}.assignments`, { count: impact.assignments }));
+  if (impact.quizAttempts) lines.push(t(`${P}.quizAttempts`, { count: impact.quizAttempts }));
   if (impact.attendance > 0) lines.push(t(`${P}.attendance`, { count: impact.attendance }));
   return (
     <AlertDialog open onOpenChange={(o) => { if (!o) close(); }}>

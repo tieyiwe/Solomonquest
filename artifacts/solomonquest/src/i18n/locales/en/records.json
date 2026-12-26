@@ -1,0 +1,131 @@
+{
+  "owed": {
+    "titleSchool": "This school still owes or holds money",
+    "leadSchool": "Settle these first. Until then the school can't be deleted.",
+    "titlePerson": "Money is still open",
+    "leadPerson": "Settle this with each school first. Until then this account can't be deleted.",
+    "kinds": {
+      "balance": "Tuition not paid yet",
+      "credit": "Paid too much, to give back or use",
+      "held": "Held for an admission or enrollment",
+      "refund": "Refund to give",
+      "dispute": "Payment disputed at the bank",
+      "unchecked": "Zelle payment nobody has checked"
+    },
+    "people": "For: {{names}}"
+  },
+  "books": {
+    "title": "Download the money records first",
+    "note": "When the school is deleted for good, its owner can still open and download these for {{years}} years. Everything else is gone.",
+    "failed": "The download didn't work. Try again.",
+    "sections": {
+      "payments": "Payments and receipts",
+      "charges": "Tuition billed",
+      "fees": "Application fees",
+      "admission": "Admission payments",
+      "donations": "Donations",
+      "expenses": "Expenses",
+      "balances": "Student balances",
+      "disputes": "Bank disputes"
+    }
+  },
+  "kept": {
+    "title": "Records of deleted schools",
+    "lead": "The money records of schools you owned, kept for {{years}} years after they were deleted.",
+    "leadAll": "The money records of schools deleted for good, kept for {{years}} years. Their former owners see their own.",
+    "none": "No records of deleted schools",
+    "open": "Open the records",
+    "all": "All deleted schools",
+    "deleted": "Deleted on {{date}}",
+    "until": "Kept until {{date}}",
+    "owner": "Owner: {{name}}",
+    "download": "Download",
+    "first": "The first {{shown}} of {{total}}. The download has them all.",
+    "profile": "Money records of a school you owned",
+    "totals": {
+      "tuitionCents": "Tuition received",
+      "refundedCents": "Refunded",
+      "feesCents": "Application fees",
+      "donationsCents": "Donations",
+      "expensesCents": "Expenses"
+    },
+    "cols": {
+      "date": "Date",
+      "receipt": "Receipt",
+      "name": "Name",
+      "student": "Student",
+      "what": "For",
+      "amount": "Amount",
+      "billed": "Billed",
+      "paid": "Paid",
+      "balance": "Balance",
+      "status": "Status"
+    },
+    "void": "Cancelled"
+  },
+  "work": {
+    "titleQuiz": "Delete the quiz \"{{title}}\"?",
+    "titleAssignment": "Delete the assignment \"{{title}}\"?",
+    "has_one": "{{count}} student has work on it ({{graded}} graded).",
+    "has_other": "{{count}} students have work on it ({{graded}} graded).",
+    "gone": "Their answers, grades and feedback go from the course and the gradebook. The school's admins keep a copy for one year.",
+    "empty": "This can't be undone.",
+    "password": "Your password",
+    "typeTitle": "Type \"{{title}}\" to confirm",
+    "delete": "Delete",
+    "done": "\"{{title}}\" was deleted.",
+    "errors": {
+      "password": "That password isn't right.",
+      "title": "That isn't the title.",
+      "tooMany": "Too many wrong passwords. Wait 15 minutes and try again.",
+      "unavailable": "We couldn't check your password. Try again in a minute.",
+      "failed": "It couldn't be deleted. Nothing was changed."
+    }
+  },
+  "deletedWork": {
+    "title": "Deleted work",
+    "lead": "Quizzes and assignments that were deleted after students had worked on them, with their answers and grades. Only the school's admins see this. Each copy is kept for one year.",
+    "none": "Nothing here",
+    "noneBody": "When someone deletes a quiz or assignment students have worked on, a copy appears here.",
+    "kinds": {
+      "quiz": "Quiz",
+      "assignment": "Assignment"
+    },
+    "by": "Deleted by {{name}} on {{date}}",
+    "on": "Deleted on {{date}}",
+    "with": {
+      "course": "Went with its whole course",
+      "program": "Went with its whole program"
+    },
+    "students_one": "{{count}} student",
+    "students_other": "{{count}} students",
+    "open": "Open",
+    "back": "All deleted work",
+    "questions": "Questions",
+    "right": "Right answer: {{answer}}",
+    "answer": "Answer: {{answer}}",
+    "noAnswer": "no answer",
+    "grade": "Grade: {{grade}}",
+    "noGrade": "Not graded",
+    "handedIn": "Handed in {{date}}",
+    "notHandedIn": "Not handed in",
+    "feedback": "Feedback: {{text}}",
+    "file": "Open the file"
+  },
+  "account": {
+    "checking": "Checking their schools…",
+    "schools": "This removes {{name}} from every school:",
+    "noSchools": "{{name}} is in no school.",
+    "owner": "Owner",
+    "archived": "deleted, can still be restored",
+    "owns": "This person owns a school. Move the school to another owner, or delete the school, before you delete the account."
+  },
+  "people": {
+    "hint": "Type at least 2 letters of a name or e-mail address.",
+    "hintBody": "People are only shown when you look for them.",
+    "more": "Only the first 100 are shown. Type more of the name."
+  },
+  "archive": {
+    "owes": "Still here because it owes or holds money. Restore it to settle that."
+  }
+}

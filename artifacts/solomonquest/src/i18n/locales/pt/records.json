@@ -1,0 +1,131 @@
+{
+  "owed": {
+    "titleSchool": "Esta escola ainda deve ou guarda dinheiro",
+    "leadSchool": "Resolva isto primeiro. Até lá, a escola não pode ser excluída.",
+    "titlePerson": "Ainda há dinheiro em aberto",
+    "leadPerson": "Resolva isto primeiro com cada escola. Até lá, esta conta não pode ser excluída.",
+    "kinds": {
+      "balance": "Mensalidade ainda não paga",
+      "credit": "Pago a mais, a devolver ou usar",
+      "held": "Guardado para uma admissão ou matrícula",
+      "refund": "Reembolso a fazer",
+      "dispute": "Pagamento contestado no banco",
+      "unchecked": "Pagamento por Zelle que ninguém conferiu"
+    },
+    "people": "De: {{names}}"
+  },
+  "books": {
+    "title": "Baixe primeiro os registros de dinheiro",
+    "note": "Quando a escola for excluída de vez, o dono ainda poderá abrir e baixar estes registros por {{years}} anos. Todo o resto some.",
+    "failed": "O download não funcionou. Tente de novo.",
+    "sections": {
+      "payments": "Pagamentos e recibos",
+      "charges": "Mensalidades cobradas",
+      "fees": "Taxas de inscrição",
+      "admission": "Pagamentos de admissão",
+      "donations": "Doações",
+      "expenses": "Despesas",
+      "balances": "Saldos dos alunos",
+      "disputes": "Contestações no banco"
+    }
+  },
+  "kept": {
+    "title": "Registros de escolas excluídas",
+    "lead": "Os registros de dinheiro das escolas que eram suas, guardados por {{years}} anos depois da exclusão.",
+    "leadAll": "Os registros de dinheiro das escolas excluídas de vez, guardados por {{years}} anos. Cada antigo dono vê os seus.",
+    "none": "Nenhum registro de escolas excluídas",
+    "open": "Abrir os registros",
+    "all": "Todas as escolas excluídas",
+    "deleted": "Excluída em {{date}}",
+    "until": "Guardado até {{date}}",
+    "owner": "Dono: {{name}}",
+    "download": "Baixar",
+    "first": "Os primeiros {{shown}} de {{total}}. O download tem todos.",
+    "profile": "Registros de dinheiro de uma escola que era sua",
+    "totals": {
+      "tuitionCents": "Mensalidades recebidas",
+      "refundedCents": "Reembolsado",
+      "feesCents": "Taxas de inscrição",
+      "donationsCents": "Doações",
+      "expensesCents": "Despesas"
+    },
+    "cols": {
+      "date": "Data",
+      "receipt": "Recibo",
+      "name": "Nome",
+      "student": "Aluno",
+      "what": "Referente a",
+      "amount": "Valor",
+      "billed": "Cobrado",
+      "paid": "Pago",
+      "balance": "Saldo",
+      "status": "Situação"
+    },
+    "void": "Anulado"
+  },
+  "work": {
+    "titleQuiz": "Excluir o questionário \"{{title}}\"?",
+    "titleAssignment": "Excluir a tarefa \"{{title}}\"?",
+    "has_one": "{{count}} aluno tem trabalho nele ({{graded}} com nota).",
+    "has_other": "{{count}} alunos têm trabalho nele ({{graded}} com nota).",
+    "gone": "As respostas, notas e comentários saem do curso e do diário de notas. Os administradores da escola guardam uma cópia por um ano.",
+    "empty": "Isto não pode ser desfeito.",
+    "password": "Sua senha",
+    "typeTitle": "Digite \"{{title}}\" para confirmar",
+    "delete": "Excluir",
+    "done": "\"{{title}}\" foi excluído.",
+    "errors": {
+      "password": "Essa senha não está certa.",
+      "title": "Esse não é o título.",
+      "tooMany": "Muitas senhas erradas. Espere 15 minutos e tente de novo.",
+      "unavailable": "Não conseguimos verificar sua senha. Tente de novo em um minuto.",
+      "failed": "Não foi possível excluir. Nada mudou."
+    }
+  },
+  "deletedWork": {
+    "title": "Trabalhos excluídos",
+    "lead": "Questionários e tarefas excluídos depois que alunos já tinham trabalhado neles, com as respostas e notas. Só os administradores da escola veem isto. Cada cópia fica guardada por um ano.",
+    "none": "Nada aqui",
+    "noneBody": "Quando alguém exclui um questionário ou tarefa com trabalho de alunos, uma cópia aparece aqui.",
+    "kinds": {
+      "quiz": "Questionário",
+      "assignment": "Tarefa"
+    },
+    "by": "Excluído por {{name}} em {{date}}",
+    "on": "Excluído em {{date}}",
+    "with": {
+      "course": "Saiu com o curso inteiro",
+      "program": "Saiu com o programa inteiro"
+    },
+    "students_one": "{{count}} aluno",
+    "students_other": "{{count}} alunos",
+    "open": "Abrir",
+    "back": "Todos os trabalhos excluídos",
+    "questions": "Perguntas",
+    "right": "Resposta certa: {{answer}}",
+    "answer": "Resposta: {{answer}}",
+    "noAnswer": "sem resposta",
+    "grade": "Nota: {{grade}}",
+    "noGrade": "Sem nota",
+    "handedIn": "Entregue em {{date}}",
+    "notHandedIn": "Não entregue",
+    "feedback": "Comentário: {{text}}",
+    "file": "Abrir o arquivo"
+  },
+  "account": {
+    "checking": "Verificando as escolas…",
+    "schools": "Isto remove {{name}} de todas as escolas:",
+    "noSchools": "{{name}} não está em nenhuma escola.",
+    "owner": "Dono",
+    "archived": "excluída, ainda pode ser restaurada",
+    "owns": "Esta pessoa é dona de uma escola. Passe a escola para outro dono, ou exclua a escola, antes de excluir a conta."
+  },
+  "people": {
+    "hint": "Digite pelo menos 2 letras de um nome ou e-mail.",
+    "hintBody": "As pessoas só aparecem quando você procura por elas.",
+    "more": "Só os primeiros 100 aparecem. Digite mais do nome."
+  },
+  "archive": {
+    "owes": "Ainda está aqui porque deve ou guarda dinheiro. Restaure-a para resolver isso."
+  }
+}

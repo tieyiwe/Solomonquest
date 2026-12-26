@@ -1,6 +1,7 @@
 import {
   LayoutDashboard, Users, BookOpen, Settings, CheckSquare, FolderOpen, HelpCircle, Handshake, BarChart2, Bell,
-  AlertTriangle, MessageSquare, Paintbrush, Layers, CalendarDays, CalendarRange, History, DollarSign,
+  AlertTriangle, MessageSquare, Paintbrush, Layers, CalendarDays, CalendarRange, History,
+  FileX2, DollarSign,
   Wallet, Award, Upload, Library, Mail, Activity, CalendarCheck, BookOpenCheck, FileText, ClipboardList,
   AlarmClock, Scroll, FileBarChart, HandHeart, type LucideIcon,
 } from "lucide-react";
@@ -40,6 +41,7 @@ export function getAdminLinks(): NavLink[] {
   { href: "/dashboard/admin/at-risk", label: t("nav.atRisk"), icon: AlertTriangle },
   { href: "/dashboard/admin/attendance", label: t("nav.attendance"), icon: CalendarCheck },
   { href: "/dashboard/admin/audit-log", label: t("nav.auditLog"), icon: History },
+  { href: "/dashboard/admin/deleted-work", label: t("nav.deletedWork"), icon: FileX2 },
   { href: "/chat", label: t("nav.chat"), icon: MessageSquare },
   { href: "/dashboard/admin/parent-digest", label: t("nav.parentDigest"), icon: Mail },
   { href: "/help-sessions", label: t("nav.helpSessions"), icon: Handshake },
@@ -74,7 +76,7 @@ export const NAV_GROUPS: { labelKey: string; hrefs: string[] }[] = [
   // Help Center lives once, in the sidebar footer (it opens the help drawer).
   { labelKey: "nav.groups.communication", hrefs: ["/chat", "/help-sessions", "/dashboard/admin/parent-digest"] },
   // Danger Zone lives under Settings (after Branding), not here.
-  { labelKey: "nav.groups.administration", hrefs: ["/dashboard/admin/audit-log", "/dashboard/admin/bulk-import", "/sops"] },
+  { labelKey: "nav.groups.administration", hrefs: ["/dashboard/admin/audit-log", "/dashboard/admin/deleted-work", "/dashboard/admin/bulk-import", "/sops"] },
 ];
 
 export function getSettingsSubLinks() {

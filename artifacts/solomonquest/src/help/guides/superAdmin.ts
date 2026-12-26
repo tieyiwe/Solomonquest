@@ -203,7 +203,7 @@ export const superAdminGuides: Guide[] = [
     steps: [
       { title: "Domain Requests", text: "When a school asks to connect its own domain, it appears here (you're notified too). Add the domain at your hosting provider, then Approve so the school gets its DNS records." },
       { title: "Deletion Requests", text: "Schools an admin asked to delete. Approve archives a snapshot; Reject keeps the school active. Execute Deletion removes it for good." },
-      { title: "Archive", text: "Archived schools show Days Remaining before permanent deletion, with a Restore button." },
+      { title: "Archive", text: "Archived schools show Days Remaining before permanent deletion, with a Restore button. A school that owes or holds money is never deleted: restore it and settle that. After the deletion its money records stay here for 7 years." },
     ],
   },
   {
@@ -217,7 +217,7 @@ export const superAdminGuides: Guide[] = [
     where: "Console → All Users / Audit Log",
     keywords: ["users", "role change", "suspend", "audit", "platform users"],
     steps: [
-      { title: "All Users", text: "Filter by role and school, or search by name or email." },
+      { title: "All Users", text: "Type at least 2 letters of a name or email to find someone, then filter by role and school. Before an account is deleted you see every school it is in, and any money still open: that has to be settled first." },
       { title: "Change a role", text: "Pick a new role and confirm in Confirm Role Change. Use with care: roles control what people can see. A school's owner stays its admin: move the ownership first (Schools, then Ownership and transfer code)." },
       { title: "Audit Log", text: "Platform actions such as school_created, role_changed and user_deleted are logged with actor and timestamp. Use Apply Filters to narrow down." },
     ],
