@@ -17,8 +17,6 @@
   "domainApprovedTheSchoolAdminHas": "Domain approved — the school admin has been notified to complete verification",
   "failedToLoadArchive": "Failed to load archive",
   "failedToLoadAuditLog": "Failed to load audit log",
-  "failedToLoadPlatformSettings": "Failed to load platform settings",
-  "failedToLoadAdvancedSettings": "Failed to load advanced settings",
   "settingSaved": "Setting saved",
   "failedToSaveSetting": "Failed to save setting",
   "enterAnEmailAddress": "Enter an email address",
@@ -67,7 +65,6 @@
   "maxSchoolsPerAdmin": "Max Schools Per Admin",
   "maxStudentsPerSchool": "Max Students Per School",
   "maxCoursesPerSchool": "Max Courses Per School",
-  "maintenanceMessageShownToUsers": "Maintenance message shown to users...",
   "supportYourdomainCom": "support@yourdomain.com",
   "sessionTimeoutMinutes0None": "Lock after minutes without use (0 = never)",
   "minimumPasswordLength": "Minimum Password Length",
@@ -171,13 +168,8 @@
   "details": "Details",
   "timestamp": "Timestamp",
   "allowSchoolRegistration": "Allow School Registration",
-  "enableOrDisableNewSchoolSign": "Enable or disable new school sign-ups",
   "maintenanceMode": "Maintenance Mode",
-  "showMaintenancePageToAllUsers": "Show maintenance page to all users",
-  "platformName": "Platform Name",
   "supportEmail": "Support Email",
-  "requireEmailVerification": "Require Email Verification",
-  "newAccountsMustVerifyEmailBefore": "New accounts must verify email before accessing the platform",
   "confirmSmtpIsActuallyWorkingWithout": "Confirm SMTP is actually working without digging through server logs.",
   "smtpIsnTConfiguredOnThe": "SMTP isn't configured on the server, so this will fail.",
   "youHaveFullPlatformManagementAccess": "You have full platform management access. Use this console to manage schools, users, and platform configuration.",
@@ -369,7 +361,9 @@
     "advanced-settings": "advanced settings",
     "profile": "profile",
     "platform-team": "platform team",
-    "school-assist": "school assist"
+    "school-assist": "school assist",
+    "platform-announcements": "announcements",
+    "health": "health"
   },
   "purge": {
     "button": "Delete permanently",
@@ -559,7 +553,7 @@
       "platform_settings": {
         "manage": {
           "label": "Change platform settings",
-          "desc": "School limits, new-school sign-ups and maintenance mode."
+          "desc": "School limits and new-school sign-ups. Not maintenance mode: that is for super admins."
         }
       }
     },
@@ -771,5 +765,208 @@
   },
   "messageOwner": "Message the owner",
   "idleLockHint": "The app locks for everyone and asks for the password again. Never during a quiz, a playing video or a live class. From 5 to 480 minutes; a change reaches people the next time they load a page.",
-  "idleLockRange": "Enter 0 (never) or a whole number of minutes from 5 to 480."
+  "idleLockRange": "Enter 0 (never) or a whole number of minutes from 5 to 480.",
+  "controls": {
+    "range": "From {{min}} to {{max}}",
+    "rangeOrNone": "From {{min}} to {{max}}, or 0 for no limit",
+    "leftover": "Saved before this setting did anything: {{value}}. It is not in use. Save it again here if you want it to count.",
+    "setBy": "Set by {{name}} on {{date}}",
+    "setAt": "Set on {{date}}",
+    "on": "On",
+    "off": "Off",
+    "maxSchoolsHint": "How many schools one person may own. Someone above it keeps their schools but can't ask for another, and their request can't be approved. A school handed over to someone is never refused.",
+    "maxStudentsHint": "How many students a school may have. At the limit, new invitations, applications and enrollments are refused with a reason. Students already there stay, and someone who has paid is always let in.",
+    "maxCoursesHint": "How many courses a school may have. At the limit no new course can be created or imported; the ones it has stay.",
+    "registrationHint": "Off: nobody can ask for a new school, and the page says so. Requests already made can still be decided here.",
+    "maintenanceSuperOnly": "Maintenance mode can only be switched by a super admin.",
+    "maintenanceHint": "Closes the platform for everyone except super admins. People see a notice, keep what they typed and carry on when it is over. Quizzes in progress can be finished; payments and scheduled work go on.",
+    "maintenanceIsOn": "The platform is closed",
+    "maintenanceIsOff": "The platform is open",
+    "maintenanceMessage": "Message for people (optional)",
+    "maintenanceMessageExample": "We expect to be back at 6 pm.",
+    "maintenanceMessageHint": "Shown as you write it, not translated. The rest of the notice is in each person's language.",
+    "turnOn": "Close the platform",
+    "turnOff": "Open the platform again",
+    "saveMessage": "Save the message",
+    "maintenanceAskTitle": "Close the platform for everyone?",
+    "maintenanceAskBody": "Within half a minute nobody but super admins can use SolomonQuest, in any school. It stays closed until a super admin opens it again.",
+    "notice": "Maintenance mode is on: only super admins can use the platform.",
+    "noticeSince": "Maintenance mode is on since {{date}}: only super admins can use the platform.",
+    "noticeOpen": "Go to the switch",
+    "passwordHint": "For new passwords on our pages, for everyone; passwords people already have keep working. Also raise it in Supabase (Authentication → Sign In / Providers → Email), which has the last word.",
+    "verificationNote": "Whether new accounts must confirm their e-mail is not decided here but in Supabase: Authentication → Sign In / Providers → Email → Confirm email.",
+    "uploadHint": "Homework files and chat attachments. 10 MB is the most our server takes. Course files go straight to storage; their limit is set in Supabase (Storage → course-resources).",
+    "aiHint": "For each person who uses the AI assistant. After that it asks them to wait a few minutes.",
+    "supportHint": "Shown where people may need the platform team: the maintenance notice, closed sign-ups, a limit that was reached, and a school's deletion request. Anyone can see it. Empty: none is shown.",
+    "featuresTitle": "What a new school starts with",
+    "featuresOff": "off: {{list}}"
+  },
+  "announce": {
+    "nav": "Announcements",
+    "newTitle": "New announcement",
+    "intro": "They see it on their dashboard until they put it away, and as a notification.",
+    "writeIn": "Language you are writing in",
+    "written": "written",
+    "languageHint": "Write it in one language or in several. Each person reads their own; if it isn't there, they get the first one, with a note saying which language it is.",
+    "title": "Title ({{language}})",
+    "body": "Text ({{language}})",
+    "plainText": "Plain text. Empty lines are kept.",
+    "link": "Link (optional)",
+    "linkHint": "An address starting with https://, or a page of SolomonQuest such as /help.",
+    "who": "Who gets it",
+    "to": {
+      "owners": "School owners",
+      "admins": "School owners and admins"
+    },
+    "neverTo": "Teachers, staff, students and parents never get it.",
+    "where": "Which schools",
+    "everySchool": "Every school",
+    "chosenSchools": "Schools I choose",
+    "findSchool": "Find a school",
+    "nSchools_one": "{{count}} school",
+    "nSchools_other": "{{count}} schools",
+    "ends": "Show until (optional)",
+    "endsHint": "Without a date it leaves the dashboards after 90 days.",
+    "byEmail": "Also send it by e-mail",
+    "byEmailHint": "One e-mail each. People who switched e-mail off don't get it. An e-mail can't be taken back.",
+    "send": "Send",
+    "sent": "Announcement sent",
+    "askTitle": "Send this announcement?",
+    "askEmail": "It also goes out by e-mail, which can't be taken back.",
+    "askNoEmail": "No e-mail is sent. You can withdraw it later.",
+    "sentTitle": "Sent",
+    "none": "Nothing sent yet",
+    "deletedSchool": "a deleted school",
+    "sentBy": "{{name}}, {{date}}",
+    "languages": "Languages: {{list}}",
+    "until": "until {{date}}",
+    "counts": "Seen by {{seen}} of {{people}} people; put away by {{dismissed}}.",
+    "emailCounts": "E-mails sent: {{sent}}; refused: {{failed}}.",
+    "state": {
+      "showing": "On dashboards",
+      "sending": "Being sent",
+      "ended": "Over",
+      "withdrawn": "Withdrawn"
+    },
+    "withdraw": "Withdraw",
+    "withdrawAsk": "Withdraw this announcement?",
+    "withdrawBody": "It disappears from every dashboard and from the notifications. It can't be put back.",
+    "withdrawBodyEmail": "It disappears from every dashboard and from the notifications, and can't be put back. E-mails already sent stay in people's inboxes.",
+    "withdrawn": "Announcement withdrawn",
+    "errors": {
+      "texts_invalid": "Write a title and a text in at least one language.",
+      "half": "{{language}}: a title or a text is missing.",
+      "link_invalid": "The link must start with https:// or be a page of SolomonQuest such as /help.",
+      "schools_invalid": "Choose at least one school. If you did, one of them was deleted: reload and choose again.",
+      "ends_invalid": "The end date must be in the future, within a year.",
+      "email_not_ready": "E-mail isn't set up on this server, so it can't be sent by e-mail.",
+      "setup_missing": "Announcements need one more step: run platform-controls.sql in Supabase's SQL editor, then reload this page.",
+      "other": "That didn't work. Try again: it is never sent twice."
+    }
+  },
+  "health": {
+    "nav": "Health",
+    "pageFailed": "This page couldn't be loaded, which often means that the server or the database is down. Check that the app is running where it is deployed, and status.supabase.com for the database.",
+    "checkedAt": "Checked {{date}}",
+    "privacy": "Counts and names only: no people, addresses or contents are kept for this page. They go back 30 days.",
+    "summary": {
+      "ok": "Everything we can check works",
+      "attention_one": "{{count}} thing needs a look",
+      "attention_other": "{{count}} things need a look",
+      "problem_one": "{{count}} problem to solve",
+      "problem_other": "{{count}} problems to solve"
+    },
+    "states": {
+      "ok": "Works",
+      "attention": "Needs a look",
+      "problem": "Problem",
+      "unknown": "Not known"
+    },
+    "maintenance": {
+      "title": "Maintenance mode",
+      "on": "The platform is closed for everyone except super admins. Open it again in Platform Settings when you are done.",
+      "last": "Since {{date}}"
+    },
+    "database": {
+      "title": "Database",
+      "ok": "It answers in {{ms}} ms.",
+      "slow": "It answers slowly ({{ms}} ms). If this stays, look at Supabase → Reports → Database.",
+      "down": "It doesn't answer. Check status.supabase.com and whether the project is paused in Supabase."
+    },
+    "sql": {
+      "title": "SQL files",
+      "ok": "Every file this version needs seems to have been run. verify-migrations.sql is the full check.",
+      "missing_one": "{{count}} file was not run, or not completely. Run it in Supabase's SQL editor.",
+      "missing_other": "{{count}} files were not run, or not completely. Run them in Supabase's SQL editor, in this order.",
+      "unknown": "Couldn't be checked now. Run verify-migrations.sql in Supabase's SQL editor to be sure."
+    },
+    "email": {
+      "title": "E-mail",
+      "last": "Last e-mail sent: {{date}}",
+      "off": "E-mail isn't set up: nobody gets any. Set SMTP_HOST, SMTP_USER and SMTP_PASS where the app is deployed.",
+      "unknown": "Not known yet. If this stays, run platform-controls.sql in Supabase.",
+      "none": "Set up, but nothing was sent in the last 30 days. Send yourself a test in Advanced Settings.",
+      "login": "The mail server refuses our password. Check SMTP_USER and SMTP_PASS where the app is deployed.",
+      "failing": "The last e-mails were refused ({{failed}} in 24 hours). Look at your mail provider's status and sending limit.",
+      "some": "It works; {{failed}} of the last 24 hours' e-mails were refused, often because an address doesn't exist.",
+      "ok": "It works: {{sent}} sent in the last 24 hours."
+    },
+    "jobs": {
+      "title": "Scheduled work",
+      "last": "last worked {{date}}",
+      "never": "hasn't worked in the last 30 days",
+      "ok": "Reminders, summaries and clean-ups run as they should.",
+      "late": "Some haven't run for more than a day. They run while people use the app and through the scheduled call in Supabase (scheduled-work.sql): check that it is set up.",
+      "failing": "Some failed the last time. They are tried again by themselves; if this stays, look in the server's logs for [scheduled].",
+      "none": "Nothing noted yet. It appears here within minutes of someone using the app.",
+      "unknown": "Not known yet. If this stays, run platform-controls.sql in Supabase."
+    },
+    "jobNames": {
+      "reminders": "Reminders",
+      "digests": "Summaries by e-mail",
+      "openings": "\"Now open\" notices",
+      "due_soon": "\"Due soon\" notices",
+      "program_reminders": "Program reminders",
+      "zelle_repair": "Zelle payments check",
+      "deleted_programs": "Deleted programs",
+      "retention": "Clean-up of old records",
+      "help_sweep": "Help sessions",
+      "cleanup": "Daily clean-up",
+      "daily_cleanup": "Daily database clean-up",
+      "announcements": "Announcements to schools"
+    },
+    "storage": {
+      "title": "File storage",
+      "ok": "It answers, and the folders we need are there.",
+      "down": "It doesn't answer: files can't be opened or uploaded. Check status.supabase.com.",
+      "missing": "A folder is missing. Create it in Supabase → Storage, with this name."
+    },
+    "stripe": {
+      "title": "Card payments (Stripe)",
+      "last": "Last heard from Stripe: {{date}}",
+      "off": "Stripe isn't set up: schools can't take cards. Set STRIPE_SECRET_KEY where the app is deployed if you want them to.",
+      "no_secret": "STRIPE_WEBHOOK_SECRET is missing: payments are taken but not recorded. Copy it from Stripe → Developers → Webhooks.",
+      "unknown": "Set up. When Stripe was last heard isn't known; if this stays, run platform-controls.sql in Supabase.",
+      "failing": "A message from Stripe couldn't be handled. Stripe sends it again for 3 days; see Stripe → Developers → Webhooks.",
+      "refused": "The last message had a wrong signature. If you changed the webhook in Stripe, copy its new secret to STRIPE_WEBHOOK_SECRET.",
+      "never": "Set up, and schools are connected, but nothing was heard in the last 30 days. Normal without payments; otherwise check Stripe → Developers → Webhooks.",
+      "no_schools": "Set up; no school has connected its Stripe account yet.",
+      "ok": "It works, and its messages arrive."
+    },
+    "errors": {
+      "title": "Server errors",
+      "ok": "None in the last 24 hours.",
+      "some_one": "{{count}} in the last 24 hours. If the same line keeps growing, send this list to whoever maintains the app.",
+      "some_other": "{{count}} in the last 24 hours. If the same line keeps growing, send this list to whoever maintains the app.",
+      "many_one": "{{count}} in the last 24 hours: something is broken. Send this list to whoever maintains the app.",
+      "many_other": "{{count}} in the last 24 hours: something is broken. Send this list to whoever maintains the app.",
+      "unknown": "Not known yet. If this stays, run platform-controls.sql in Supabase.",
+      "other": "another part of the server",
+      "counts": "24 hours: {{day}} · 7 days: {{week}}"
+    },
+    "backup": {
+      "title": "Backup",
+      "elsewhere": "The app can't see it. Look in the backup repository on GitHub → Actions: a green run every day is what you want. Supabase → Database → Backups has its own."
+    }
+  }
 }

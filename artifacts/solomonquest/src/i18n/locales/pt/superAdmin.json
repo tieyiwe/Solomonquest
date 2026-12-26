@@ -17,8 +17,6 @@
   "domainApprovedTheSchoolAdminHas": "Domínio aprovado — o admin da escola foi avisado para concluir a verificação",
   "failedToLoadArchive": "Não foi possível carregar o arquivo",
   "failedToLoadAuditLog": "Não foi possível carregar o registro de auditoria",
-  "failedToLoadPlatformSettings": "Não foi possível carregar as configurações da plataforma",
-  "failedToLoadAdvancedSettings": "Não foi possível carregar as configurações avançadas",
   "settingSaved": "Configuração salva",
   "failedToSaveSetting": "Não foi possível salvar a configuração",
   "enterAnEmailAddress": "Informe um endereço de e-mail",
@@ -67,7 +65,6 @@
   "maxSchoolsPerAdmin": "Máx. de escolas por admin",
   "maxStudentsPerSchool": "Máx. de alunos por escola",
   "maxCoursesPerSchool": "Máx. de cursos por escola",
-  "maintenanceMessageShownToUsers": "Mensagem de manutenção exibida aos usuários...",
   "supportYourdomainCom": "suporte@seudominio.com",
   "sessionTimeoutMinutes0None": "Bloquear após minutos sem uso (0 = nunca)",
   "minimumPasswordLength": "Tamanho mínimo da senha",
@@ -171,13 +168,8 @@
   "details": "Detalhes",
   "timestamp": "Data e hora",
   "allowSchoolRegistration": "Permitir cadastro de escolas",
-  "enableOrDisableNewSchoolSign": "Ative ou desative o cadastro de novas escolas",
   "maintenanceMode": "Modo de manutenção",
-  "showMaintenancePageToAllUsers": "Mostrar a página de manutenção a todos os usuários",
-  "platformName": "Nome da plataforma",
   "supportEmail": "E-mail de suporte",
-  "requireEmailVerification": "Exigir verificação de e-mail",
-  "newAccountsMustVerifyEmailBefore": "Novas contas precisam verificar o e-mail antes de acessar a plataforma",
   "confirmSmtpIsActuallyWorkingWithout": "Confirme que o SMTP está funcionando sem precisar vasculhar os logs do servidor.",
   "smtpIsnTConfiguredOnThe": "O SMTP não está configurado no servidor, então isto vai falhar.",
   "youHaveFullPlatformManagementAccess": "Você tem acesso total à gestão da plataforma. Use este console para gerenciar escolas, usuários e configurações da plataforma.",
@@ -369,7 +361,9 @@
     "advanced-settings": "Configurações avançadas",
     "profile": "Perfil",
     "platform-team": "Equipe da plataforma",
-    "school-assist": "Ajuda à escola"
+    "school-assist": "Ajuda à escola",
+    "platform-announcements": "Comunicados",
+    "health": "Saúde da plataforma"
   },
   "purge": {
     "button": "Excluir definitivamente",
@@ -559,7 +553,7 @@
       "platform_settings": {
         "manage": {
           "label": "Alterar configurações da plataforma",
-          "desc": "Limites das escolas, cadastro de novas escolas e modo de manutenção."
+          "desc": "Limites das escolas e cadastro de novas escolas. O modo de manutenção é só para superadministradores."
         }
       }
     },
@@ -771,5 +765,208 @@
   },
   "messageOwner": "Falar com o proprietário",
   "idleLockHint": "O aplicativo é bloqueado para todos e pede a senha de novo. Nunca durante um quiz, um vídeo em reprodução ou uma aula ao vivo. De 5 a 480 minutos; a mudança vale para cada pessoa na próxima vez que ela carregar uma página.",
-  "idleLockRange": "Digite 0 (nunca) ou um número inteiro de minutos de 5 a 480."
+  "idleLockRange": "Digite 0 (nunca) ou um número inteiro de minutos de 5 a 480.",
+  "controls": {
+    "range": "De {{min}} a {{max}}",
+    "rangeOrNone": "De {{min}} a {{max}}, ou 0 para sem limite",
+    "leftover": "Salvo antes de esta opção funcionar: {{value}}. Não está em uso. Salve de novo aqui se quiser que valha.",
+    "setBy": "Definido por {{name}} em {{date}}",
+    "setAt": "Definido em {{date}}",
+    "on": "Ligado",
+    "off": "Desligado",
+    "maxSchoolsHint": "Quantas escolas uma pessoa pode ter. Quem já passou do limite fica com as suas, mas não pode pedir outra, e o pedido não pode ser aprovado. A transferência de uma escola nunca é recusada.",
+    "maxStudentsHint": "Quantos alunos uma escola pode ter. No limite, novos convites, inscrições e matrículas são recusados com o motivo. Quem já é aluno fica, e quem já pagou sempre entra.",
+    "maxCoursesHint": "Quantos cursos uma escola pode ter. No limite, não dá para criar nem importar cursos novos; os que existem ficam.",
+    "registrationHint": "Desligado: ninguém pode pedir uma nova escola, e a página avisa. Os pedidos já feitos ainda podem ser decididos aqui.",
+    "maintenanceSuperOnly": "Só um superadministrador pode ligar ou desligar o modo de manutenção.",
+    "maintenanceHint": "Fecha a plataforma para todos, menos superadministradores. As pessoas veem um aviso, não perdem o que digitaram e continuam quando acabar. Testes em andamento podem ser terminados; pagamentos e tarefas programadas continuam.",
+    "maintenanceIsOn": "A plataforma está fechada",
+    "maintenanceIsOff": "A plataforma está aberta",
+    "maintenanceMessage": "Mensagem para as pessoas (opcional)",
+    "maintenanceMessageExample": "Devemos voltar às 18h.",
+    "maintenanceMessageHint": "Aparece como você escrever, sem tradução. O resto do aviso fica no idioma de cada pessoa.",
+    "turnOn": "Fechar a plataforma",
+    "turnOff": "Abrir a plataforma de novo",
+    "saveMessage": "Salvar a mensagem",
+    "maintenanceAskTitle": "Fechar a plataforma para todos?",
+    "maintenanceAskBody": "Em meio minuto, só superadministradores vão conseguir usar o SolomonQuest, em qualquer escola. Fica fechado até um superadministrador abrir de novo.",
+    "notice": "O modo de manutenção está ligado: só superadministradores podem usar a plataforma.",
+    "noticeSince": "O modo de manutenção está ligado desde {{date}}: só superadministradores podem usar a plataforma.",
+    "noticeOpen": "Ir para a opção",
+    "passwordHint": "Para novas senhas nas nossas páginas, para todos; as senhas atuais continuam valendo. Aumente também no Supabase (Authentication → Sign In / Providers → Email), que tem a palavra final.",
+    "verificationNote": "Se contas novas precisam confirmar o e-mail não é decidido aqui, e sim no Supabase: Authentication → Sign In / Providers → Email → Confirm email.",
+    "uploadHint": "Arquivos de tarefas e anexos do chat. 10 MB é o máximo que o nosso servidor aceita. Os arquivos dos cursos vão direto para o armazenamento; o limite deles é definido no Supabase (Storage → course-resources).",
+    "aiHint": "Para cada pessoa que usa o assistente de IA. Depois disso, ele pede para esperar alguns minutos.",
+    "supportHint": "Aparece onde as pessoas podem precisar da equipe da plataforma: aviso de manutenção, cadastro fechado, limite atingido e pedido de exclusão de uma escola. Qualquer pessoa pode ver. Vazio: nenhum aparece.",
+    "featuresTitle": "Com o que uma nova escola começa",
+    "featuresOff": "desligado: {{list}}"
+  },
+  "announce": {
+    "nav": "Comunicados",
+    "newTitle": "Novo comunicado",
+    "intro": "Eles veem no painel até dispensar, e também como notificação.",
+    "writeIn": "Idioma em que você está escrevendo",
+    "written": "escrito",
+    "languageHint": "Escreva em um idioma ou em vários. Cada pessoa lê no seu; se não houver, recebe o primeiro, com um aviso de qual idioma é.",
+    "title": "Título ({{language}})",
+    "body": "Texto ({{language}})",
+    "plainText": "Texto simples. As linhas em branco são mantidas.",
+    "link": "Link (opcional)",
+    "linkHint": "Um endereço que comece com https://, ou uma página do SolomonQuest como /help.",
+    "who": "Quem recebe",
+    "to": {
+      "owners": "Donos das escolas",
+      "admins": "Donos e administradores das escolas"
+    },
+    "neverTo": "Professores, funcionários, alunos e responsáveis nunca recebem.",
+    "where": "Quais escolas",
+    "everySchool": "Todas as escolas",
+    "chosenSchools": "Escolas que eu escolher",
+    "findSchool": "Procurar uma escola",
+    "nSchools_one": "{{count}} escola",
+    "nSchools_other": "{{count}} escolas",
+    "ends": "Mostrar até (opcional)",
+    "endsHint": "Sem data, sai dos painéis depois de 90 dias.",
+    "byEmail": "Enviar também por e-mail",
+    "byEmailHint": "Um e-mail para cada pessoa. Quem desligou os e-mails não recebe. Um e-mail não pode ser desfeito.",
+    "send": "Enviar",
+    "sent": "Comunicado enviado",
+    "askTitle": "Enviar este comunicado?",
+    "askEmail": "Também vai por e-mail, e isso não pode ser desfeito.",
+    "askNoEmail": "Nenhum e-mail é enviado. Você pode retirá-lo depois.",
+    "sentTitle": "Enviados",
+    "none": "Nada enviado ainda",
+    "deletedSchool": "uma escola excluída",
+    "sentBy": "{{name}}, {{date}}",
+    "languages": "Idiomas: {{list}}",
+    "until": "até {{date}}",
+    "counts": "Visto por {{seen}} de {{people}} pessoas; dispensado por {{dismissed}}.",
+    "emailCounts": "E-mails enviados: {{sent}}; recusados: {{failed}}.",
+    "state": {
+      "showing": "Nos painéis",
+      "sending": "Sendo enviado",
+      "ended": "Encerrado",
+      "withdrawn": "Retirado"
+    },
+    "withdraw": "Retirar",
+    "withdrawAsk": "Retirar este comunicado?",
+    "withdrawBody": "Ele some de todos os painéis e das notificações. Não dá para colocar de volta.",
+    "withdrawBodyEmail": "Ele some de todos os painéis e das notificações, e não dá para colocar de volta. Os e-mails já enviados ficam na caixa de entrada das pessoas.",
+    "withdrawn": "Comunicado retirado",
+    "errors": {
+      "texts_invalid": "Escreva um título e um texto em pelo menos um idioma.",
+      "half": "{{language}}: falta o título ou o texto.",
+      "link_invalid": "O link precisa começar com https:// ou ser uma página do SolomonQuest como /help.",
+      "schools_invalid": "Escolha pelo menos uma escola. Se já escolheu, uma delas foi excluída: recarregue e escolha de novo.",
+      "ends_invalid": "A data final precisa ser no futuro, dentro de um ano.",
+      "email_not_ready": "O e-mail não está configurado neste servidor, então não dá para enviar por e-mail.",
+      "setup_missing": "Falta um passo para os comunicados: execute platform-controls.sql no editor SQL do Supabase e recarregue esta página.",
+      "other": "Não deu certo. Tente de novo: nunca é enviado duas vezes."
+    }
+  },
+  "health": {
+    "nav": "Saúde da plataforma",
+    "pageFailed": "Esta página não carregou, o que muitas vezes significa que o servidor ou o banco de dados está fora do ar. Veja se o app está rodando onde foi publicado e consulte status.supabase.com para o banco de dados.",
+    "checkedAt": "Verificado em {{date}}",
+    "privacy": "Só números e nomes técnicos: nenhuma pessoa, endereço ou conteúdo é guardado para esta página. Vão até 30 dias atrás.",
+    "summary": {
+      "ok": "Tudo o que podemos verificar está funcionando",
+      "attention_one": "{{count}} item precisa de atenção",
+      "attention_other": "{{count}} itens precisam de atenção",
+      "problem_one": "{{count}} problema para resolver",
+      "problem_other": "{{count}} problemas para resolver"
+    },
+    "states": {
+      "ok": "Funciona",
+      "attention": "Precisa de atenção",
+      "problem": "Problema",
+      "unknown": "Não se sabe"
+    },
+    "maintenance": {
+      "title": "Modo de manutenção",
+      "on": "A plataforma está fechada para todos, menos superadministradores. Abra de novo em Configurações da plataforma quando terminar.",
+      "last": "Desde {{date}}"
+    },
+    "database": {
+      "title": "Banco de dados",
+      "ok": "Responde em {{ms}} ms.",
+      "slow": "Está respondendo devagar ({{ms}} ms). Se continuar, veja Supabase → Reports → Database.",
+      "down": "Não responde. Veja status.supabase.com e se o projeto está pausado no Supabase."
+    },
+    "sql": {
+      "title": "Arquivos SQL",
+      "ok": "Todos os arquivos que esta versão precisa parecem ter sido executados. verify-migrations.sql é a verificação completa.",
+      "missing_one": "{{count}} arquivo não foi executado, ou não por completo. Execute-o no editor SQL do Supabase.",
+      "missing_other": "{{count}} arquivos não foram executados, ou não por completo. Execute-os no editor SQL do Supabase, nesta ordem.",
+      "unknown": "Não deu para verificar agora. Execute verify-migrations.sql no editor SQL do Supabase para ter certeza."
+    },
+    "email": {
+      "title": "E-mail",
+      "last": "Último e-mail enviado: {{date}}",
+      "off": "O e-mail não está configurado: ninguém recebe nada. Defina SMTP_HOST, SMTP_USER e SMTP_PASS onde o app foi publicado.",
+      "unknown": "Ainda não se sabe. Se continuar, execute platform-controls.sql no Supabase.",
+      "none": "Configurado, mas nada foi enviado nos últimos 30 dias. Envie um teste para você em Configurações avançadas.",
+      "login": "O servidor de e-mail recusa a nossa senha. Confira SMTP_USER e SMTP_PASS onde o app foi publicado.",
+      "failing": "Os últimos e-mails foram recusados ({{failed}} em 24 horas). Veja a situação e o limite de envio do seu provedor de e-mail.",
+      "some": "Funciona; {{failed}} e-mails das últimas 24 horas foram recusados, muitas vezes porque o endereço não existe.",
+      "ok": "Funciona: {{sent}} enviados nas últimas 24 horas."
+    },
+    "jobs": {
+      "title": "Tarefas programadas",
+      "last": "funcionou pela última vez em {{date}}",
+      "never": "não funcionou nos últimos 30 dias",
+      "ok": "Lembretes, resumos e limpezas rodam como devem.",
+      "late": "Algumas não rodam há mais de um dia. Elas rodam enquanto as pessoas usam o app e pela chamada agendada no Supabase (scheduled-work.sql): confira se está configurada.",
+      "failing": "Algumas falharam na última vez. Elas tentam de novo sozinhas; se continuar, procure por [scheduled] nos registros do servidor.",
+      "none": "Nada registrado ainda. Aparece aqui minutos depois que alguém usa o app.",
+      "unknown": "Ainda não se sabe. Se continuar, execute platform-controls.sql no Supabase."
+    },
+    "jobNames": {
+      "reminders": "Lembretes",
+      "digests": "Resumos por e-mail",
+      "openings": "Avisos de \"já aberto\"",
+      "due_soon": "Avisos de \"prazo próximo\"",
+      "program_reminders": "Lembretes de programas",
+      "zelle_repair": "Conferência de pagamentos Zelle",
+      "deleted_programs": "Programas excluídos",
+      "retention": "Limpeza de registros antigos",
+      "help_sweep": "Sessões de ajuda",
+      "cleanup": "Limpeza diária",
+      "daily_cleanup": "Limpeza diária do banco de dados",
+      "announcements": "Comunicados às escolas"
+    },
+    "storage": {
+      "title": "Armazenamento de arquivos",
+      "ok": "Responde, e as pastas de que precisamos existem.",
+      "down": "Não responde: não dá para abrir nem enviar arquivos. Veja status.supabase.com.",
+      "missing": "Falta uma pasta. Crie-a em Supabase → Storage, com este nome."
+    },
+    "stripe": {
+      "title": "Pagamentos com cartão (Stripe)",
+      "last": "Última mensagem do Stripe: {{date}}",
+      "off": "O Stripe não está configurado: as escolas não podem receber cartão. Se quiser, defina STRIPE_SECRET_KEY onde o app foi publicado.",
+      "no_secret": "Falta STRIPE_WEBHOOK_SECRET: os pagamentos entram, mas não são registrados. Copie de Stripe → Developers → Webhooks.",
+      "unknown": "Configurado. Não se sabe quando o Stripe falou conosco pela última vez; se continuar, execute platform-controls.sql no Supabase.",
+      "failing": "Uma mensagem do Stripe não pôde ser processada. O Stripe tenta de novo por 3 dias; veja Stripe → Developers → Webhooks.",
+      "refused": "A última mensagem tinha uma assinatura errada. Se você mudou o webhook no Stripe, copie o novo segredo para STRIPE_WEBHOOK_SECRET.",
+      "never": "Configurado, e há escolas conectadas, mas nada chegou nos últimos 30 dias. É normal sem pagamentos; senão, veja Stripe → Developers → Webhooks.",
+      "no_schools": "Configurado; nenhuma escola conectou a sua conta Stripe ainda.",
+      "ok": "Funciona, e as mensagens chegam."
+    },
+    "errors": {
+      "title": "Erros do servidor",
+      "ok": "Nenhum nas últimas 24 horas.",
+      "some_one": "{{count}} nas últimas 24 horas. Se a mesma linha continuar crescendo, envie esta lista a quem cuida do app.",
+      "some_other": "{{count}} nas últimas 24 horas. Se a mesma linha continuar crescendo, envie esta lista a quem cuida do app.",
+      "many_one": "{{count}} nas últimas 24 horas: algo está quebrado. Envie esta lista a quem cuida do app.",
+      "many_other": "{{count}} nas últimas 24 horas: algo está quebrado. Envie esta lista a quem cuida do app.",
+      "unknown": "Ainda não se sabe. Se continuar, execute platform-controls.sql no Supabase.",
+      "other": "outra parte do servidor",
+      "counts": "24 horas: {{day}} · 7 dias: {{week}}"
+    },
+    "backup": {
+      "title": "Backup",
+      "elsewhere": "O app não consegue ver. Veja no repositório de backup no GitHub → Actions: o certo é uma execução verde por dia. Supabase → Database → Backups tem os dele."
+    }
+  }
 }

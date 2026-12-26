@@ -44,6 +44,7 @@ import { cn } from "@/lib/utils";
 import { riskFlagLabel } from "@/pages/reports/riskFlags";
 import { t } from "@/i18n";
 import { FinishedProgramsPrompt, hasFinished, type SeasonProgram } from "@/components/admin/ProgramSeason";
+import { PlatformNotices } from "@/components/admin/PlatformNotices";
 import { AssistDoneNotice } from "@/components/admin/AssistDoneNotice";
 import { auditActionLabel } from "./i18nHelpers";
 import { formatDate, formatNumber, formatRelative } from "@/i18n/format";
@@ -378,6 +379,7 @@ export default function AdminOverview() {
     <AdminLayout>
       <div className="space-y-10 md:space-y-12" data-testid="admin-dashboard">
         <AssistDoneNotice />
+        <PlatformNotices />
         {/* ── Greeting ── */}
         <header className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between sq-rise">
           <div className="min-w-0">

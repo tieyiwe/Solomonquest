@@ -22,7 +22,7 @@ import { rich } from "@/components/public/RichText";
 import { t } from "@/i18n";
 import { authErrorMessage } from "./authErrors";
 import { START_SCHOOL_PATH } from "@/lib/joinSchool";
-import { isStrongPassword } from "@/lib/passwordRules";
+import { isStrongPassword, passwordMinLength } from "@/lib/passwordRules";
 import { phoneDigitCount } from "@/lib/phoneFormat";
 import { PasswordChecklist } from "@/components/forms/PasswordChecklist";
 import { PhoneInput } from "@/components/forms/PhoneInput";
@@ -34,7 +34,7 @@ const makeRegisterSchema = () =>
     lastName: z.string().min(2, t("auth.validation.lastName")),
     email: z.string().email(t("auth.validation.email")),
     phone: z.string().refine((v) => phoneDigitCount(v) >= 7, t("auth.validation.phone")),
-    password: z.string().refine(isStrongPassword, t("auth.validation.passwordWeak")),
+    password: z.string().refine(isStrongPassword, t("auth.validation.passwordWeak", { count: passwordMinLength() })),
   });
 
 type RegisterFormValues = z.infer<ReturnType<typeof makeRegisterSchema>>;

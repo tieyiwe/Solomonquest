@@ -14,6 +14,7 @@ import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { apiJson } from "@/lib/apiClient";
+import { platformRefusal } from "@/lib/platformStatus";
 import { supabase } from "@/lib/supabase";
 import { downloadCsv, parseCsv } from "@/lib/csv";
 import { HelpLink } from "@/help/components/HelpLink";
@@ -100,7 +101,7 @@ interface CommitResult {
   succeeded: number;
   failed: number;
   skipped: number;
-  results: { row: number; label: string; success: boolean; skipped?: boolean; error?: string; action?: string; invitationId?: string; held?: boolean }[];
+  results: { row: number; label: string; success: boolean; skipped?: boolean; error?: string; code?: string; action?: string; invitationId?: string; held?: boolean }[];
 }
 
 const norm = (h: string) => h.toLowerCase().replace(/[^a-z]/g, "");
@@ -282,7 +283,7 @@ export default function AdminBulkImport() {
       const bad = result.results.filter((r) => !r.success);
       downloadCsv(t("admin.bulk.errorsCsv", { kind }), [
         [t("admin.bulk.csvRow"), ...specs.map((s) => s.label), t("admin.bulk.csvError")],
-        ...bad.map((b) => [b.row, ...specs.map((s) => rowLabel(raw?.[b.row - 2] ?? {}, s)), b.error ?? ""]),
+        ...bad.map((b) => [b.row, ...specs.map((s) => rowLabel(raw?.[b.row - 2] ?? {}, s)), platformRefusal(b.code) ?? b.error ?? ""]),
       ]);
     } else if (preview) {
       downloadCsv(t("admin.bulk.errorsCsv", { kind }), [
@@ -458,7 +459,7 @@ export default function AdminBulkImport() {
                 {result.results.some((r) => !r.success) && (
                   <ul className="max-h-60 space-y-1 overflow-auto rounded-lg border p-2 text-sm">
                     {result.results.filter((r) => !r.success).slice(0, PREVIEW_LIMIT).map((r) => (
-                      <li key={r.row} className="flex gap-2"><span className="w-12 shrink-0 text-muted-foreground">{t("admin.bulk.rowN", { row: r.row })}</span><span className="truncate font-medium">{r.label}</span><span className="text-destructive">{r.error}</span></li>
+                      <li key={r.row} className="flex gap-2"><span className="w-12 shrink-0 text-muted-foreground">{t("admin.bulk.rowN", { row: r.row })}</span><span className="truncate font-medium">{r.label}</span><span className="text-destructive">{platformRefusal(r.code) ?? r.error}</span></li>
                     ))}
                   </ul>
                 )}

@@ -8,6 +8,7 @@ import { Container, Eyebrow, PaperBackdrop, PaperCard, inlineLink } from "@/comp
 import { useAuth } from "@/contexts/AuthContext";
 import { LoadFailed } from "@/components/common/States";
 import { apiJson } from "@/lib/apiClient";
+import { platformRefusal, usePlatformStatus } from "@/lib/platformStatus";
 import { PENDING_INVITE_KEY } from "@/lib/joinSchool";
 import { formatDate } from "@/i18n/format";
 import { hasKey, t } from "@/i18n";
@@ -37,6 +38,7 @@ export function NoSchoolHome() {
   const request = useQuery({ queryKey: ["no-school", me, "request"], queryFn: () => apiJson<MyRequest | null>("/api/school-requests/mine"), retry: 1 });
   const applications = useQuery({ queryKey: ["no-school", me, "applications"], queryFn: () => apiJson<MyApplication[]>("/api/applications"), retry: 1 });
   const { data: schools } = useListSchools();
+  const { registrationOpen } = usePlatformStatus();
   const schoolName = (id: string) => (schools ?? []).find((s) => s.id === id)?.name ?? t("auth.noSchool.aSchool");
 
   // An invitation accepted at sign-up, before the email was confirmed: that page finishes it.
@@ -94,7 +96,7 @@ export function NoSchoolHome() {
                 <ArrowRight className="mt-1.5 h-4 w-4 shrink-0 text-ink-soft" aria-hidden="true" />
               </Link>
               {/* One request at a time: while it is reviewed, the card above leads to it. */}
-              {request.data !== undefined && mine?.status !== "pending" && (
+              {request.data !== undefined && mine?.status !== "pending" && (registrationOpen ? (
                 <Link href="/onboarding/setup?new=1" className={tile} data-testid="no-school-create">
                   <Building2 className="mt-1 h-5 w-5 shrink-0 text-gold-ink" aria-hidden="true" />
                   <span className="min-w-0 flex-1">
@@ -103,7 +105,9 @@ export function NoSchoolHome() {
                   </span>
                   <ArrowRight className="mt-1.5 h-4 w-4 shrink-0 text-ink-soft" aria-hidden="true" />
                 </Link>
-              )}
+              ) : (
+                <p className="rounded-2xl border border-hairline bg-paper-card p-5 text-sm text-ink-soft" data-testid="no-school-closed">{platformRefusal("registration_closed")}</p>
+              ))}
             </div>
 
             <p className="mt-6 flex items-start gap-2 text-sm text-ink-soft">

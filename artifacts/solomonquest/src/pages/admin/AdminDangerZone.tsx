@@ -3,6 +3,7 @@ import { okJson } from "@/lib/okJson";
 import { useEffect, useState } from "react";
 import { OwnerOnlyNote, useOwnerPowers } from "@/components/ownerPowers/ownerPowers";
 import { Rich } from "@/components/accounting/Rich";
+import { usePlatformStatus } from "@/lib/platformStatus";
 import { t } from "@/i18n";
 import { formatDate } from "@/i18n/format";
 import { statusText } from "./i18nHelpers";
@@ -105,6 +106,8 @@ function CheckRow({
 type Step = "info" | "confirm" | "reason" | "success";
 
 export default function AdminDangerZone() {
+  // Advanced Settings, Support Email; the usual address while none is set.
+  const supportEmail = usePlatformStatus().supportEmail ?? "support@solomonquest.com";
   const { data: school, isLoading: schoolLoading, isError: schoolFailed, refetch: refetchSchool } = useGetMySchool();
   const schoolId = school?.id as string | undefined;
   // Asking for the school to be deleted is the owner's (or an admin they allow).
@@ -284,10 +287,10 @@ export default function AdminDangerZone() {
               <p className="font-semibold text-success">{t("admin.danger.requestSubmitted")}</p>
               <p className="text-sm">
                 <Rich
-                  text={t("admin.danger.teamNotified", { email: "support@solomonquest.com" })}
+                  text={t("admin.danger.teamNotified", { email: supportEmail })}
                   tags={{
                     link: (s) => (
-                      <a href="mailto:support@solomonquest.com" className="underline font-medium">
+                      <a href={`mailto:${supportEmail}`} className="underline font-medium">
                         {s}
                       </a>
                     ),

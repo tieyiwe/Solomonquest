@@ -17,6 +17,7 @@ import { Link, useLocation } from "wouter";
 import { useQueryClient } from "@tanstack/react-query";
 import { getGetMeQueryKey } from "@workspace/api-client-react";
 import { useAuth } from "@/contexts/AuthContext";
+import { platformRefusal, usePlatformStatus } from "@/lib/platformStatus";
 import { acceptInvite, PENDING_INVITE_KEY, PENDING_SCHOOL_KEY } from "@/lib/joinSchool";
 import { dashboardPathForRole } from "@/lib/roleHome";
 import { rich } from "@/components/public/RichText";
@@ -99,6 +100,7 @@ async function apiFetch<T>(path: string, options?: RequestInit): Promise<T> {
 }
 
 export default function OnboardingSetup() {
+  const { registrationOpen } = usePlatformStatus();
   const [existingRequest, setExistingRequest] = useState<SchoolRequest | null | undefined>(undefined);
   // A request sent before codes existed waits for the email to be confirmed.
   const emailVerification = useEmailVerification();
@@ -393,6 +395,22 @@ export default function OnboardingSetup() {
                   </button>
                 </>
               )}
+            </PaperCard>
+          </Container>
+        </PaperBackdrop>
+      </PublicLayout>
+    );
+  }
+
+  if (!registrationOpen) {
+    return (
+      <PublicLayout>
+        <PaperBackdrop>
+          <Container className="max-w-xl py-20 sm:py-28">
+            <PaperCard className="p-8 text-center sm:p-12">
+              <h1 className="sq-h2 text-ink" data-testid="registration-closed">{t("platform.registrationClosedTitle")}</h1>
+              <p className="mx-auto mt-4 max-w-md leading-relaxed text-ink-soft">{platformRefusal("registration_closed")}</p>
+              <Link href={user?.schoolId ? "/dashboard/admin" : "/"} className={`${inlineLink} mt-6 inline-flex min-h-11 items-center`}>{t("common.back")}</Link>
             </PaperCard>
           </Container>
         </PaperBackdrop>

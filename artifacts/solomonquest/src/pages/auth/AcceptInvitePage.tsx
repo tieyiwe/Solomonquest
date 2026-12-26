@@ -24,7 +24,7 @@ import { dashboardPathForRole } from "@/lib/roleHome";
 import { hasKey, t } from "@/i18n";
 import { rich } from "@/components/public/RichText";
 import { authErrorMessage } from "./authErrors";
-import { isStrongPassword } from "@/lib/passwordRules";
+import { isStrongPassword, passwordMinLength } from "@/lib/passwordRules";
 import { phoneDigitCount } from "@/lib/phoneFormat";
 import { PasswordChecklist } from "@/components/forms/PasswordChecklist";
 import { PhoneInput } from "@/components/forms/PhoneInput";
@@ -39,7 +39,7 @@ const makeSchema = () =>
     phone: z.string().refine((v) => phoneDigitCount(v) >= 7, t("auth.validation.phone")),
     // Strength is checked in onSubmit: someone who already has an account
     // signs in here with the password they have, which may predate the rule.
-    password: z.string().min(1, t("auth.validation.passwordWeak")),
+    password: z.string().min(1, t("auth.validation.passwordWeak", { count: passwordMinLength() })),
   });
 
 type FormValues = z.infer<ReturnType<typeof makeSchema>>;
@@ -102,7 +102,7 @@ export default function AcceptInvitePage() {
           password: data.password,
         });
         if (existingErr || !existing.session) {
-          form.setError("password", { message: t("auth.validation.passwordWeak") });
+          form.setError("password", { message: t("auth.validation.passwordWeak", { count: passwordMinLength() }) });
           return;
         }
         session = existing.session;

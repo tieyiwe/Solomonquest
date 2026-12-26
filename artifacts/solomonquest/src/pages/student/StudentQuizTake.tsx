@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import { useKeepAwake } from "@/lib/idleLock";
+import { useFinishFirst } from "@/lib/platformStatus";
 import { useAuth } from "@/contexts/AuthContext";
 import { useParams, Link } from "wouter";
 import { StudentLayout } from "@/components/layout/StudentLayout";
@@ -358,6 +359,8 @@ export default function StudentQuizTake() {
   startedRef.current = started;
   // Thinking about a question isn't being away.
   useKeepAwake(started && !submitted);
+  // Nor is it broken off when the platform closes for maintenance.
+  useFinishFirst(started && !submitted);
   // Before the quiz's start date the API answers 403 not_open_yet.
   const [notOpen, setNotOpen] = useState<{ title: string; opensAt: string | null } | null>(null);
 

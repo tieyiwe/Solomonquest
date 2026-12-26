@@ -1,0 +1,39 @@
+{
+  "refused": {
+    "maintenance": "SolomonQuest imefungwa kwa matengenezo. Tafadhali jaribu tena baada ya muda mfupi.",
+    "studentLimit": "Shule hii imefikia idadi ya juu ya wanafunzi inayoruhusiwa kwenye jukwaa. Timu ya jukwaa inaweza kuongeza kikomo.",
+    "courseLimit": "Shule hii imefikia idadi ya juu ya kozi inayoruhusiwa kwenye jukwaa. Timu ya jukwaa inaweza kuongeza kikomo.",
+    "schoolLimit": "Tayari unamiliki idadi ya juu ya shule ambayo mtu mmoja anaruhusiwa kwenye jukwaa. Timu ya jukwaa inaweza kuongeza kikomo.",
+    "registrationClosed": "Kwa sasa shule mpya haziwezi kujisajili. Tafadhali jaribu tena baadaye.",
+    "requesterSchoolLimit": "Mtu huyu tayari anamiliki idadi ya juu ya shule inayoruhusiwa na jukwaa. Ongeza kikomo katika mipangilio ya jukwaa ili kuidhinisha hii.",
+    "fileTooBig": "Faili hili ni kubwa mno. Kiwango cha juu ni {{max}}.",
+    "contact": "Una swali? Andika kwa {{email}}."
+  },
+  "maintenance": {
+    "title": "Tutarudi hivi punde",
+    "body": "SolomonQuest imefungwa kwa muda mfupi ili tuifanyie matengenezo. Ukurasa huu utafunguka tena wenyewe.",
+    "kept": "Ulichoandika kwenye ukurasa huu bado kipo. Acha ukurasa ukiwa wazi na utaendelea pale ulipoishia.",
+    "again": "Jaribu tena",
+    "signOut": "Ondoka",
+    "team": "Timu ya jukwaa: ingia",
+    "help": "Unatuhitaji? Andika kwa"
+  },
+  "notice": {
+    "label": "Ujumbe kutoka SolomonQuest",
+    "from": "Kutoka kwa timu ya SolomonQuest",
+    "more": "Soma yote",
+    "less": "Onyesha kidogo",
+    "open": "Fungua kiungo",
+    "dismiss": "Ondoa \"{{title}}\"",
+    "dismissShort": "Ondoa",
+    "dismissFailed": "Haikufaulu. Tafadhali jaribu tena."
+  },
+  "writtenIn": {
+    "en": "Umeandikwa kwa Kiingereza",
+    "pt": "Umeandikwa kwa Kireno",
+    "fr": "Umeandikwa kwa Kifaransa",
+    "es": "Umeandikwa kwa Kihispania",
+    "sw": "Umeandikwa kwa Kiswahili"
+  },
+  "registrationClosedTitle": "Shule mpya: imefungwa kwa sasa"
+}

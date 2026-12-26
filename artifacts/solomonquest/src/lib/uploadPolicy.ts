@@ -1,4 +1,5 @@
 import { t } from "@/i18n";
+import { uploadLimitMb } from "@/lib/platformStatus";
 
 /**
  * What may be uploaded to Supabase Storage from the browser. Video and audio
@@ -24,6 +25,6 @@ export function isVideoOrAudio(file: { name: string; type?: string }): boolean {
 /** Accept list for course resource uploads (documents, images, archives; no media). */
 export const COURSE_RESOURCE_ACCEPT = ".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.jpg,.jpeg,.png,.gif,.zip";
 
-/** Submission and chat attachment limit (server enforces the same). */
-export const ATTACHMENT_MAX_BYTES = 10 * 1024 * 1024;
-export const ATTACHMENT_MAX_LABEL = "10 MB";
+/** Submission and chat attachment limit (Advanced Settings, at most 10 MB; the server enforces the same). Pages that show it call usePlatformStatus(). */
+export const attachmentMaxBytes = (): number => uploadLimitMb() * 1024 * 1024;
+export const attachmentMaxLabel = (): string => `${uploadLimitMb()} MB`;

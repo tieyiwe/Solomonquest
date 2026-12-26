@@ -17,8 +17,6 @@
   "domainApprovedTheSchoolAdminHas": "Kikoa kimeidhinishwa — msimamizi wa shule amejulishwa akamilishe uthibitisho",
   "failedToLoadArchive": "Imeshindwa kupakia hifadhi",
   "failedToLoadAuditLog": "Imeshindwa kupakia kumbukumbu za ukaguzi",
-  "failedToLoadPlatformSettings": "Imeshindwa kupakia mipangilio ya jukwaa",
-  "failedToLoadAdvancedSettings": "Imeshindwa kupakia mipangilio ya kina",
   "settingSaved": "Mpangilio umehifadhiwa",
   "failedToSaveSetting": "Imeshindwa kuhifadhi mpangilio",
   "enterAnEmailAddress": "Weka anwani ya barua pepe",
@@ -67,7 +65,6 @@
   "maxSchoolsPerAdmin": "Idadi ya juu ya shule kwa msimamizi",
   "maxStudentsPerSchool": "Idadi ya juu ya wanafunzi kwa shule",
   "maxCoursesPerSchool": "Idadi ya juu ya kozi kwa shule",
-  "maintenanceMessageShownToUsers": "Ujumbe wa matengenezo unaoonyeshwa kwa watumiaji...",
   "supportYourdomainCom": "msaada@kikoachako.com",
   "sessionTimeoutMinutes0None": "Funga baada ya dakika bila kutumika (0 = kamwe)",
   "minimumPasswordLength": "Urefu wa chini wa nenosiri",
@@ -171,13 +168,8 @@
   "details": "Maelezo",
   "timestamp": "Muda",
   "allowSchoolRegistration": "Ruhusu usajili wa shule",
-  "enableOrDisableNewSchoolSign": "Washa au zima usajili wa shule mpya",
   "maintenanceMode": "Hali ya matengenezo",
-  "showMaintenancePageToAllUsers": "Onyesha ukurasa wa matengenezo kwa watumiaji wote",
-  "platformName": "Jina la jukwaa",
   "supportEmail": "Barua pepe ya msaada",
-  "requireEmailVerification": "Hitaji uthibitisho wa barua pepe",
-  "newAccountsMustVerifyEmailBefore": "Akaunti mpya lazima zithibitishe barua pepe kabla ya kufikia jukwaa",
   "confirmSmtpIsActuallyWorkingWithout": "Thibitisha SMTP inafanya kazi bila kuchunguza kumbukumbu za seva.",
   "smtpIsnTConfiguredOnThe": "SMTP haijasanidiwa kwenye seva, kwa hiyo hii itashindwa.",
   "youHaveFullPlatformManagementAccess": "Una ufikiaji kamili wa usimamizi wa jukwaa. Tumia kiweko hiki kusimamia shule, watumiaji na mipangilio ya jukwaa.",
@@ -369,7 +361,9 @@
     "advanced-settings": "Mipangilio ya kina",
     "profile": "Wasifu",
     "platform-team": "Timu ya jukwaa",
-    "school-assist": "Msaada kwa shule"
+    "school-assist": "Msaada kwa shule",
+    "platform-announcements": "Matangazo",
+    "health": "Afya ya jukwaa"
   },
   "purge": {
     "button": "Futa kabisa",
@@ -559,7 +553,7 @@
       "platform_settings": {
         "manage": {
           "label": "Badilisha mipangilio ya jukwaa",
-          "desc": "Mipaka ya shule, usajili wa shule mpya na hali ya matengenezo."
+          "desc": "Mipaka ya shule na usajili wa shule mpya. Hali ya matengenezo ni ya wasimamizi wakuu pekee."
         }
       }
     },
@@ -771,5 +765,208 @@
   },
   "messageOwner": "Mwandikie mmiliki",
   "idleLockHint": "Programu hujifunga kwa kila mtu na kuomba nenosiri tena. Kamwe si wakati wa jaribio, video inayocheza au darasa la moja kwa moja. Kuanzia dakika 5 hadi 480; badiliko humfikia kila mtu anapofungua ukurasa tena.",
-  "idleLockRange": "Weka 0 (kamwe) au namba kamili ya dakika kuanzia 5 hadi 480."
+  "idleLockRange": "Weka 0 (kamwe) au namba kamili ya dakika kuanzia 5 hadi 480.",
+  "controls": {
+    "range": "Kuanzia {{min}} hadi {{max}}",
+    "rangeOrNone": "Kuanzia {{min}} hadi {{max}}, au 0 bila kikomo",
+    "leftover": "Kilihifadhiwa kabla mpangilio huu haujafanya kazi: {{value}}. Hakitumiki. Kihifadhi tena hapa ikiwa unataka kihesabiwe.",
+    "setBy": "Imewekwa na {{name}} tarehe {{date}}",
+    "setAt": "Imewekwa tarehe {{date}}",
+    "on": "Imewashwa",
+    "off": "Imezimwa",
+    "maxSchoolsHint": "Mtu mmoja anaweza kumiliki shule ngapi. Aliyezidi anabaki na shule zake lakini hawezi kuomba nyingine, na ombi lake haliwezi kuidhinishwa. Kukabidhiwa shule hakukataliwi kamwe.",
+    "maxStudentsHint": "Shule inaweza kuwa na wanafunzi wangapi. Kikomo kikifikiwa, mialiko, maombi na uandikishaji mpya hukataliwa kwa kueleza sababu. Waliopo wanabaki, na aliyelipa huruhusiwa kila wakati.",
+    "maxCoursesHint": "Shule inaweza kuwa na kozi ngapi. Kikomo kikifikiwa hakuna kozi mpya inayoweza kuundwa au kuingizwa; zilizopo zinabaki.",
+    "registrationHint": "Ikizimwa: hakuna anayeweza kuomba shule mpya, na ukurasa unasema hivyo. Maombi yaliyokwishatumwa bado yanaweza kuamuliwa hapa.",
+    "maintenanceSuperOnly": "Ni msimamizi mkuu pekee anayeweza kuwasha au kuzima hali ya matengenezo.",
+    "maintenanceHint": "Hufunga jukwaa kwa kila mtu isipokuwa wasimamizi wakuu. Watu huona taarifa, hawapotezi walichoandika na huendelea ikiisha. Majaribio yanayoendelea yanaweza kumalizwa; malipo na kazi zilizopangwa huendelea.",
+    "maintenanceIsOn": "Jukwaa limefungwa",
+    "maintenanceIsOff": "Jukwaa liko wazi",
+    "maintenanceMessage": "Ujumbe kwa watu (si lazima)",
+    "maintenanceMessageExample": "Tunatarajia kurudi saa 12 jioni.",
+    "maintenanceMessageHint": "Huonyeshwa kama ulivyoandika, bila kutafsiriwa. Sehemu nyingine ya taarifa iko katika lugha ya kila mtu.",
+    "turnOn": "Funga jukwaa",
+    "turnOff": "Fungua jukwaa tena",
+    "saveMessage": "Hifadhi ujumbe",
+    "maintenanceAskTitle": "Ufunge jukwaa kwa kila mtu?",
+    "maintenanceAskBody": "Ndani ya nusu dakika, ni wasimamizi wakuu pekee watakaoweza kutumia SolomonQuest, katika shule yoyote. Litabaki limefungwa hadi msimamizi mkuu alifungue tena.",
+    "notice": "Hali ya matengenezo imewashwa: ni wasimamizi wakuu pekee wanaoweza kutumia jukwaa.",
+    "noticeSince": "Hali ya matengenezo imewashwa tangu {{date}}: ni wasimamizi wakuu pekee wanaoweza kutumia jukwaa.",
+    "noticeOpen": "Nenda kwenye swichi",
+    "passwordHint": "Kwa nywila mpya kwenye kurasa zetu, kwa kila mtu; nywila zilizopo zinaendelea kufanya kazi. Iongeze pia kwenye Supabase (Authentication → Sign In / Providers → Email), yenye uamuzi wa mwisho.",
+    "verificationNote": "Kama akaunti mpya zinapaswa kuthibitisha barua pepe hakuamuliwi hapa bali kwenye Supabase: Authentication → Sign In / Providers → Email → Confirm email.",
+    "uploadHint": "Faili za kazi za nyumbani na viambatisho vya gumzo. MB 10 ndicho kiwango cha juu cha seva yetu. Faili za kozi huenda moja kwa moja kwenye hifadhi; kikomo chake huwekwa kwenye Supabase (Storage → course-resources).",
+    "aiHint": "Kwa kila mtu anayetumia msaidizi wa AI. Baada ya hapo humwomba asubiri dakika chache.",
+    "supportHint": "Huonyeshwa pale watu wanapoweza kuhitaji timu ya jukwaa: taarifa ya matengenezo, usajili uliofungwa, kikomo kilichofikiwa, na ombi la kufuta shule. Kila mtu anaweza kuiona. Ikiachwa tupu: hakuna inayoonyeshwa.",
+    "featuresTitle": "Shule mpya huanza na nini",
+    "featuresOff": "zimezimwa: {{list}}"
+  },
+  "announce": {
+    "nav": "Matangazo",
+    "newTitle": "Tangazo jipya",
+    "intro": "Wanaliona kwenye dashibodi yao hadi waliondoe, na pia kama arifa.",
+    "writeIn": "Lugha unayoandika",
+    "written": "imeandikwa",
+    "languageHint": "Liandike kwa lugha moja au zaidi. Kila mtu husoma lugha yake; kama haipo, hupata ya kwanza, na maelezo ya lugha hiyo ni ipi.",
+    "title": "Kichwa ({{language}})",
+    "body": "Maandishi ({{language}})",
+    "plainText": "Maandishi ya kawaida. Mistari mitupu hubaki.",
+    "link": "Kiungo (si lazima)",
+    "linkHint": "Anwani inayoanza na https://, au ukurasa wa SolomonQuest kama /help.",
+    "who": "Nani anapata",
+    "to": {
+      "owners": "Wamiliki wa shule",
+      "admins": "Wamiliki na wasimamizi wa shule"
+    },
+    "neverTo": "Walimu, wafanyakazi, wanafunzi na wazazi hawapati kamwe.",
+    "where": "Shule zipi",
+    "everySchool": "Shule zote",
+    "chosenSchools": "Shule nitakazochagua",
+    "findSchool": "Tafuta shule",
+    "nSchools_one": "Shule {{count}}",
+    "nSchools_other": "Shule {{count}}",
+    "ends": "Onyesha hadi (si lazima)",
+    "endsHint": "Bila tarehe, huondoka kwenye dashibodi baada ya siku 90.",
+    "byEmail": "Litumwe pia kwa barua pepe",
+    "byEmailHint": "Barua pepe moja kwa kila mtu. Waliozima barua pepe hawapati. Barua pepe haiwezi kurudishwa.",
+    "send": "Tuma",
+    "sent": "Tangazo limetumwa",
+    "askTitle": "Utume tangazo hili?",
+    "askEmail": "Pia litatumwa kwa barua pepe, ambayo haiwezi kurudishwa.",
+    "askNoEmail": "Hakuna barua pepe inayotumwa. Unaweza kuliondoa baadaye.",
+    "sentTitle": "Yaliyotumwa",
+    "none": "Hakuna kilichotumwa bado",
+    "deletedSchool": "shule iliyofutwa",
+    "sentBy": "{{name}}, {{date}}",
+    "languages": "Lugha: {{list}}",
+    "until": "hadi {{date}}",
+    "counts": "Limeonwa na watu {{seen}} kati ya {{people}}; limeondolewa na {{dismissed}}.",
+    "emailCounts": "Barua pepe zilizotumwa: {{sent}}; zilizokataliwa: {{failed}}.",
+    "state": {
+      "showing": "Linaonyeshwa",
+      "sending": "Linatumwa",
+      "ended": "Limeisha",
+      "withdrawn": "Limeondolewa"
+    },
+    "withdraw": "Ondoa",
+    "withdrawAsk": "Uondoe tangazo hili?",
+    "withdrawBody": "Litatoweka kwenye dashibodi zote na kwenye arifa. Haliwezi kurudishwa.",
+    "withdrawBodyEmail": "Litatoweka kwenye dashibodi zote na kwenye arifa, na haliwezi kurudishwa. Barua pepe zilizotumwa zitabaki kwenye visanduku vya watu.",
+    "withdrawn": "Tangazo limeondolewa",
+    "errors": {
+      "texts_invalid": "Andika kichwa na maandishi kwa angalau lugha moja.",
+      "half": "{{language}}: kichwa au maandishi hayapo.",
+      "link_invalid": "Kiungo lazima kianze na https:// au kiwe ukurasa wa SolomonQuest kama /help.",
+      "schools_invalid": "Chagua angalau shule moja. Kama umeshachagua, mojawapo imefutwa: pakia upya na uchague tena.",
+      "ends_invalid": "Tarehe ya mwisho lazima iwe ijayo, ndani ya mwaka mmoja.",
+      "email_not_ready": "Barua pepe haijawekwa kwenye seva hii, kwa hiyo haiwezi kutumwa kwa barua pepe.",
+      "setup_missing": "Matangazo yanahitaji hatua moja zaidi: endesha platform-controls.sql kwenye kihariri cha SQL cha Supabase, kisha pakia upya ukurasa huu.",
+      "other": "Haikufaulu. Jaribu tena: halitumwi mara mbili kamwe."
+    }
+  },
+  "health": {
+    "nav": "Afya ya jukwaa",
+    "pageFailed": "Ukurasa huu haukupakiwa, na mara nyingi hilo humaanisha seva au hifadhidata haifanyi kazi. Hakikisha programu inaendeshwa mahali ilipowekwa, na angalia status.supabase.com kwa hifadhidata.",
+    "checkedAt": "Imekaguliwa {{date}}",
+    "privacy": "Hesabu na majina ya kiufundi tu: hakuna mtu, anwani wala maudhui yanayohifadhiwa kwa ukurasa huu. Zinarudi nyuma siku 30.",
+    "summary": {
+      "ok": "Kila tunachoweza kukagua kinafanya kazi",
+      "attention_one": "Jambo {{count}} linahitaji kuangaliwa",
+      "attention_other": "Mambo {{count}} yanahitaji kuangaliwa",
+      "problem_one": "Tatizo {{count}} la kutatua",
+      "problem_other": "Matatizo {{count}} ya kutatua"
+    },
+    "states": {
+      "ok": "Inafanya kazi",
+      "attention": "Inahitaji kuangaliwa",
+      "problem": "Tatizo",
+      "unknown": "Haijulikani"
+    },
+    "maintenance": {
+      "title": "Hali ya matengenezo",
+      "on": "Jukwaa limefungwa kwa kila mtu isipokuwa wasimamizi wakuu. Lifungue tena kwenye mipangilio ya jukwaa ukimaliza.",
+      "last": "Tangu {{date}}"
+    },
+    "database": {
+      "title": "Hifadhidata",
+      "ok": "Inajibu kwa ms {{ms}}.",
+      "slow": "Inajibu polepole (ms {{ms}}). Hali ikiendelea, angalia Supabase → Reports → Database.",
+      "down": "Haijibu. Angalia status.supabase.com na kama mradi umesitishwa kwenye Supabase."
+    },
+    "sql": {
+      "title": "Faili za SQL",
+      "ok": "Inaonekana faili zote zinazohitajika na toleo hili zimeendeshwa. verify-migrations.sql ndiyo ukaguzi kamili.",
+      "missing_one": "Faili {{count}} haijaendeshwa, au haijakamilika. Iendeshe kwenye kihariri cha SQL cha Supabase.",
+      "missing_other": "Faili {{count}} hazijaendeshwa, au hazijakamilika. Ziendeshe kwenye kihariri cha SQL cha Supabase, kwa mpangilio huu.",
+      "unknown": "Haikuweza kukaguliwa sasa. Endesha verify-migrations.sql kwenye kihariri cha SQL cha Supabase ili kuwa na uhakika."
+    },
+    "email": {
+      "title": "Barua pepe",
+      "last": "Barua pepe ya mwisho iliyotumwa: {{date}}",
+      "off": "Barua pepe haijawekwa: hakuna anayepata yoyote. Weka SMTP_HOST, SMTP_USER na SMTP_PASS mahali programu ilipowekwa.",
+      "unknown": "Bado haijulikani. Hali ikiendelea, endesha platform-controls.sql kwenye Supabase.",
+      "none": "Imewekwa, lakini hakuna kilichotumwa kwa siku 30 zilizopita. Jitumie jaribio kwenye mipangilio ya kina.",
+      "login": "Seva ya barua pepe inakataa nywila yetu. Kagua SMTP_USER na SMTP_PASS mahali programu ilipowekwa.",
+      "failing": "Barua pepe za mwisho zilikataliwa ({{failed}} kwa saa 24). Angalia hali na kikomo cha utumaji cha mtoa huduma wako.",
+      "some": "Inafanya kazi; barua pepe {{failed}} za saa 24 zilizopita zilikataliwa, mara nyingi kwa sababu anwani haipo.",
+      "ok": "Inafanya kazi: {{sent}} zimetumwa kwa saa 24 zilizopita."
+    },
+    "jobs": {
+      "title": "Kazi zilizopangwa",
+      "last": "ilifanya kazi mara ya mwisho {{date}}",
+      "never": "haijafanya kazi kwa siku 30 zilizopita",
+      "ok": "Vikumbusho, muhtasari na usafishaji vinaendeshwa inavyopaswa.",
+      "late": "Baadhi hazijaendeshwa kwa zaidi ya siku moja. Huendeshwa watu wanapotumia programu na kwa mwito uliopangwa kwenye Supabase (scheduled-work.sql): hakikisha umewekwa.",
+      "failing": "Baadhi zilishindwa mara ya mwisho. Hujaribiwa tena zenyewe; hali ikiendelea, tafuta [scheduled] kwenye kumbukumbu za seva.",
+      "none": "Hakuna kilichoandikwa bado. Huonekana hapa dakika chache baada ya mtu kutumia programu.",
+      "unknown": "Bado haijulikani. Hali ikiendelea, endesha platform-controls.sql kwenye Supabase."
+    },
+    "jobNames": {
+      "reminders": "Vikumbusho",
+      "digests": "Muhtasari kwa barua pepe",
+      "openings": "Taarifa za \"imefunguliwa\"",
+      "due_soon": "Taarifa za \"muda unakaribia\"",
+      "program_reminders": "Vikumbusho vya programu za masomo",
+      "zelle_repair": "Ukaguzi wa malipo ya Zelle",
+      "deleted_programs": "Programu zilizofutwa",
+      "retention": "Usafishaji wa rekodi za zamani",
+      "help_sweep": "Vipindi vya msaada",
+      "cleanup": "Usafishaji wa kila siku",
+      "daily_cleanup": "Usafishaji wa kila siku wa hifadhidata",
+      "announcements": "Matangazo kwa shule"
+    },
+    "storage": {
+      "title": "Hifadhi ya faili",
+      "ok": "Inajibu, na folda tunazohitaji zipo.",
+      "down": "Haijibu: faili haziwezi kufunguliwa wala kupakiwa. Angalia status.supabase.com.",
+      "missing": "Folda moja haipo. Iunde kwenye Supabase → Storage, kwa jina hili."
+    },
+    "stripe": {
+      "title": "Malipo ya kadi (Stripe)",
+      "last": "Ujumbe wa mwisho kutoka Stripe: {{date}}",
+      "off": "Stripe haijawekwa: shule haziwezi kupokea kadi. Weka STRIPE_SECRET_KEY mahali programu ilipowekwa ukitaka ziweze.",
+      "no_secret": "STRIPE_WEBHOOK_SECRET haipo: malipo yanapokelewa lakini hayarekodiwi. Inakili kutoka Stripe → Developers → Webhooks.",
+      "unknown": "Imewekwa. Haijulikani Stripe iliwasiliana lini mara ya mwisho; hali ikiendelea, endesha platform-controls.sql kwenye Supabase.",
+      "failing": "Ujumbe mmoja kutoka Stripe haukuweza kushughulikiwa. Stripe huutuma tena kwa siku 3; angalia Stripe → Developers → Webhooks.",
+      "refused": "Ujumbe wa mwisho ulikuwa na sahihi isiyo sahihi. Kama ulibadilisha webhook kwenye Stripe, nakili siri yake mpya kwenye STRIPE_WEBHOOK_SECRET.",
+      "never": "Imewekwa, na kuna shule zilizounganishwa, lakini hakuna kilichopokelewa kwa siku 30 zilizopita. Ni kawaida bila malipo; vinginevyo angalia Stripe → Developers → Webhooks.",
+      "no_schools": "Imewekwa; hakuna shule iliyounganisha akaunti yake ya Stripe bado.",
+      "ok": "Inafanya kazi, na ujumbe wake unafika."
+    },
+    "errors": {
+      "title": "Hitilafu za seva",
+      "ok": "Hakuna kwa saa 24 zilizopita.",
+      "some_one": "{{count}} kwa saa 24 zilizopita. Mstari uleule ukiendelea kukua, tuma orodha hii kwa anayetunza programu.",
+      "some_other": "{{count}} kwa saa 24 zilizopita. Mstari uleule ukiendelea kukua, tuma orodha hii kwa anayetunza programu.",
+      "many_one": "{{count}} kwa saa 24 zilizopita: kuna kitu kimeharibika. Tuma orodha hii kwa anayetunza programu.",
+      "many_other": "{{count}} kwa saa 24 zilizopita: kuna kitu kimeharibika. Tuma orodha hii kwa anayetunza programu.",
+      "unknown": "Bado haijulikani. Hali ikiendelea, endesha platform-controls.sql kwenye Supabase.",
+      "other": "sehemu nyingine ya seva",
+      "counts": "Saa 24: {{day}} · Siku 7: {{week}}"
+    },
+    "backup": {
+      "title": "Nakala rudufu",
+      "elsewhere": "Programu haiwezi kuiona. Angalia kwenye hazina ya nakala rudufu kwenye GitHub → Actions: inapaswa kuwa na uendeshaji wa kijani kila siku. Supabase → Database → Backups ina zake."
+    }
+  }
 }

@@ -1,7 +1,7 @@
 import { LoadFailed } from "@/components/common/States";
 import { okJson } from "@/lib/okJson";
 import { useEffect, useRef, useState } from "react";
-import { isStrongPassword } from "@/lib/passwordRules";
+import { isStrongPassword, passwordMinLength } from "@/lib/passwordRules";
 import { PasswordChecklist } from "@/components/forms/PasswordChecklist";
 import { PhoneInput } from "@/components/forms/PhoneInput";
 import { shrinkAvatar, EXT_FOR_IMAGE_TYPE } from "@/lib/imageShrink";
@@ -60,7 +60,7 @@ function ChangePasswordCard({ email }: { email: string }) {
 
   const handleChange = async () => {
     if (!isStrongPassword(next)) {
-      toast.error(t("auth.validation.passwordWeak"));
+      toast.error(t("auth.validation.passwordWeak", { count: passwordMinLength() }));
       return;
     }
     if (next !== confirm) {
