@@ -1,6 +1,8 @@
 import { endExpired, SHOT_TTL_MS } from "./helpSessions";
 import { supabaseAdmin } from "./supabase";
 import { logger } from "./logger";
+import { HEALTH_KEEP_DAYS, healthJob } from "./healthLog";
+import { ANNOUNCEMENT_KEEP_DAYS, finishAnnouncements } from "./platformAnnouncements";
 import { dispatchDueReminders } from "./reminderDispatcher";
 import { dispatchDueDigests } from "./digestDispatcher";
 import { dispatchDueOpenings } from "./availability";
@@ -65,8 +67,7 @@ async function runRetentionIfDue(): Promise<ScheduledRunResult["retention"]> {
   if (claimed !== true) return "not_due";
   const { data, error: runError } = await supabaseAdmin.rpc("run_retention_cleanup");
   if (runError) {
-    logger.error({ err: runError.message }, "[retention] cleanup failed");
-    return "unavailable";
+    throw new Error(runError.message);
   }
   const result = (data ?? {}) as { notifications_deleted?: number; usage_events_deleted?: number };
   const out = {
@@ -94,6 +95,18 @@ async function runApiCleanupIfDue(): Promise<void> {
   await pruneNotificationEvents();
   await pruneChangeLog();
   await pruneHelp();
+  await pruneHealthLog();
+  await pruneAnnouncements();
+}
+
+/** platform_health_log and platform_announcements (platform-controls.sql); missing tables are fine. */
+async function pruneHealthLog(): Promise<void> {
+  const { error } = await supabaseAdmin.from("platform_health_log").delete().lt("hour", new Date(Date.now() - HEALTH_KEEP_DAYS * 86_400_000).toISOString());
+  if (error) logger.warn({ err: error.message }, "[retention] platform_health_log cleanup skipped");
+}
+async function pruneAnnouncements(): Promise<void> {
+  const { error } = await supabaseAdmin.from("platform_announcements").delete().lt("created_at", new Date(Date.now() - ANNOUNCEMENT_KEEP_DAYS * 86_400_000).toISOString());
+  if (error) logger.warn({ err: error.message }, "[retention] platform_announcements cleanup skipped");
 }
 
 /** user_activity_days keeps 13 months (user-activity.sql); a missing table is fine. */
@@ -190,38 +203,22 @@ async function purgeDeletedProgramsIfDue(): Promise<number> {
 async function runOnce(): Promise<ScheduledRunResult> {
   const t0 = Date.now();
   const [reminders, digests, openings] = await Promise.all([
-    dispatchDueReminders().catch((err) => {
-      logger.error({ err }, "[reminders] dispatch failed");
-      return 0;
-    }),
-    dispatchDueDigests().catch((err) => {
-      logger.error({ err }, "[digest] dispatch failed");
-      return 0;
-    }),
-    dispatchDueOpenings().catch((err) => {
-      logger.error({ err }, "[openings] dispatch failed");
-      return 0;
-    }),
+    healthJob("reminders", dispatchDueReminders, 0),
+    healthJob("digests", dispatchDueDigests, 0),
+    healthJob("openings", dispatchDueOpenings, 0),
   ]);
   // After the "now open" notices, so an assignment opening and falling due
   // the same day is announced before it is reminded.
-  const dueSoon = await dispatchDueSoon().catch((err) => {
-    logger.error({ err }, "[due-soon] dispatch failed");
-    return 0;
-  });
-  const programReminders = await dispatchProgramReminders().catch((err) => {
-    logger.error({ err }, "[program-reminders] dispatch failed");
-    return 0;
-  });
+  const dueSoon = await healthJob("due_soon", dispatchDueSoon, 0);
+  const programReminders = await healthJob("program_reminders", dispatchProgramReminders, 0);
   // A Zelle payment marked confirmed whose ledger entry was never written (lib/zellePayments.ts).
-  await repairConfirmedWithoutEntry().catch((err) => logger.error({ err }, "[zelle] repair failed"));
-  await purgeDeletedProgramsIfDue().catch((err) => logger.error({ err }, "[programs] purge failed"));
-  const retention = await runRetentionIfDue().catch((err) => {
-    logger.error({ err }, "[retention] failed");
-    return "unavailable" as const;
-  });
-  await sweepHelp().catch((err) => logger.error({ err }, "[help] sweep failed"));
-  await runApiCleanupIfDue().catch((err) => logger.error({ err }, "[retention] api cleanup failed"));
+  await healthJob("zelle_repair", repairConfirmedWithoutEntry, undefined as unknown);
+  await healthJob("deleted_programs", purgeDeletedProgramsIfDue, 0);
+  const retention = await healthJob<ScheduledRunResult["retention"]>("retention", runRetentionIfDue, "unavailable");
+  await healthJob("help_sweep", sweepHelp, undefined);
+  await healthJob("cleanup", runApiCleanupIfDue, undefined);
+  // Announcements whose sending stopped half-way (a server that went to sleep).
+  await healthJob("announcements", finishAnnouncements, undefined);
   return { reminders, digests, openings, dueSoon, programReminders, retention, ms: Date.now() - t0 };
 }
 

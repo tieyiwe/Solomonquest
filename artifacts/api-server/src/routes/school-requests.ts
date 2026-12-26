@@ -1,4 +1,6 @@
-import { Router, type IRouter } from "express";
+import { Router, type IRouter, type Response } from "express";
+import { controls, newSchoolFeatures } from "../lib/platformControls";
+import { schoolLimit } from "../lib/platformLimits";
 import { must } from "../lib/must";
 import { namedUuid } from "../lib/namedUuid";
 import { supabaseAdmin } from "../lib/supabase";
@@ -81,6 +83,17 @@ async function nameTaken(name: string): Promise<boolean> {
   return (data ?? []).length > 0;
 }
 
+/** Platform Settings: no new schools for now, or this person owns as many as one may. Requests already sent can still be approved. */
+async function refuseNewSchool(userId: string, res: Response): Promise<boolean> {
+  if (!(await controls()).allowSchoolRegistration) {
+    res.status(403).json({ code: "registration_closed", error: "New schools can't be requested at the moment." });
+    return true;
+  }
+  const full = await schoolLimit(userId);
+  if (full) res.status(full.status).json(full.body);
+  return !!full;
+}
+
 const SLUG_ERRORS = {
   invalid: "The web address can only use lowercase letters, numbers and hyphens (2 to 50 characters).",
   reserved: "That web address is reserved by the platform. Please choose another.",
@@ -117,6 +130,7 @@ router.post("/school-requests/send-code", requireAuth, async (req: Authenticated
       res.status(409).json({ error: "You already have a pending school request." });
       return;
     }
+    if (await refuseNewSchool(req.userId!, res)) return;
     const schoolName = typeof body.suggestedSchoolName === "string" ? body.suggestedSchoolName.trim().slice(0, 120) : "";
     const sent = await sendAccountCode(req.userId!, requesterKey(req.ip), { kind: "school", schoolName, locale: body.locale });
     if (!sent.ok) {
@@ -223,6 +237,7 @@ router.post("/school-requests", requireAuth, async (req: AuthenticatedRequest, r
       res.status(409).json({ error: "You already have a pending school request." });
       return;
     }
+    if (await refuseNewSchool(req.userId!, res)) return;
 
     // The sign-in email, confirmed with a code (school-request-email-codes.sql):
     // a made-up or mistyped address can't make a request.
@@ -502,6 +517,13 @@ router.post(
       // The super admin may adjust the name / web address while approving;
       // otherwise the owner's requested ones are used. A taken address gets
       // a numeric suffix rather than failing the approval.
+      if (!school) {
+        const full = await schoolLimit(request.requester_id as string);
+        if (full) {
+          res.status(409).json({ code: "requester_school_limit", limit: full.body.limit, error: `This person already owns ${full.body.limit} school(s), the most one person can. Raise "Max Schools Per Admin" in Platform Settings first.` });
+          return;
+        }
+      }
       const overrides = (req.body ?? {}) as { name?: unknown; slug?: unknown };
       const schoolName =
         typeof overrides.name === "string" && overrides.name.trim().length >= 2
@@ -535,6 +557,7 @@ router.post(
         primary_color: "#141d33",
         secondary_color: "#c9a054",
         is_active: true,
+        ...(await newSchoolFeatures()),
       };
       if (typeof request.default_locale === "string" && LOCALES.includes(request.default_locale)) schoolRow.default_locale = request.default_locale;
 

@@ -317,6 +317,18 @@
         "other": "Ombi limekataliwa, kwa hiyo {{school}} itakurudishia {{amount}}. Shule itakutumia moja kwa moja.",
         "kept": "Ada ya usajili ya {{kept}} hairudishwi: haikuwa ya kurudishwa, kama ulivyothibitisha kabla ya kulipa."
       }
+    },
+    "platform_announcement": {
+      "open_link": "Fungua kiungo",
+      "open_app": "Fungua SolomonQuest",
+      "reason": "Unapokea ujumbe huu kwa sababu unasimamia shule kwenye SolomonQuest.",
+      "written_in": {
+        "en": "Ujumbe huu ni wa Kiingereza.",
+        "pt": "Ujumbe huu ni wa Kireno.",
+        "fr": "Ujumbe huu ni wa Kifaransa.",
+        "es": "Ujumbe huu ni wa Kihispania.",
+        "sw": "Ujumbe huu ni wa Kiswahili."
+      }
     }
   },
   "tuition": {

@@ -830,7 +830,15 @@ select * from (values
   ('platform-feature-analytics.sql: platform_feature_figures() (server only)',
     to_regprocedure('public.platform_feature_figures(uuid[], date, date)') is not null
     and not coalesce(has_function_privilege('authenticated', to_regprocedure('public.platform_feature_figures(uuid[], date, date)'), 'execute'), true)
-    and not coalesce(has_function_privilege('anon', to_regprocedure('public.platform_feature_figures(uuid[], date, date)'), 'execute'), true))
+    and not coalesce(has_function_privilege('anon', to_regprocedure('public.platform_feature_figures(uuid[], date, date)'), 'execute'), true)),
+
+  ('platform-controls.sql: platform announcements and the Health page''s counts (three tables and three functions, server only)',
+    (select count(*) from pg_class c join pg_namespace n on n.oid = c.relnamespace
+      where n.nspname='public' and c.relname in ('platform_announcements', 'platform_announcement_people', 'platform_health_log') and c.relrowsecurity
+        and not has_table_privilege('authenticated', c.oid, 'select, insert, update, delete')
+        and not has_table_privilege('anon', c.oid, 'select, insert, update, delete')) = 3
+    and (select count(*) from unnest(array[to_regprocedure('public.sq_note_health(jsonb)'), to_regprocedure('public.sq_health_summary(timestamptz)'), to_regprocedure('public.sq_announcement_counts(uuid[])')]) f(p)
+      where p is not null and not has_function_privilege('authenticated', p, 'execute') and not has_function_privilege('anon', p, 'execute')) = 3)
 
 ) as checks(migration, ok)
 order by ok asc, migration;

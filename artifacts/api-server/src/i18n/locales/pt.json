@@ -317,6 +317,18 @@
         "other": "A inscrição foi recusada, por isso {{school}} vai devolver {{amount}} a você. A escola enviará o valor diretamente.",
         "kept": "A taxa de matrícula de {{kept}} não é devolvida: ela não era reembolsável, como você confirmou antes de pagar."
       }
+    },
+    "platform_announcement": {
+      "open_link": "Abrir o link",
+      "open_app": "Abrir o SolomonQuest",
+      "reason": "Você recebe esta mensagem porque administra uma escola no SolomonQuest.",
+      "written_in": {
+        "en": "Esta mensagem está em inglês.",
+        "pt": "Esta mensagem está em português.",
+        "fr": "Esta mensagem está em francês.",
+        "es": "Esta mensagem está em espanhol.",
+        "sw": "Esta mensagem está em suaíli."
+      }
     }
   },
   "tuition": {

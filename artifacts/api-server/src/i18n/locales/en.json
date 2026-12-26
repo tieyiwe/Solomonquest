@@ -317,6 +317,18 @@
         "other": "The application was declined, so {{school}} will return {{amount}} to you. The school will send it directly.",
         "kept": "The registration fee of {{kept}} is not returned: it was not refundable, as you confirmed before paying."
       }
+    },
+    "platform_announcement": {
+      "open_link": "Open the link",
+      "open_app": "Open SolomonQuest",
+      "reason": "You receive this because you run a school on SolomonQuest.",
+      "written_in": {
+        "en": "This message is in English.",
+        "pt": "This message is in Portuguese.",
+        "fr": "This message is in French.",
+        "es": "This message is in Spanish.",
+        "sw": "This message is in Swahili."
+      }
     }
   },
   "tuition": {

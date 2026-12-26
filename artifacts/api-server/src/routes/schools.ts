@@ -9,6 +9,7 @@ import { platformStaffWith } from "../lib/platformPermissions";
 import { isReservedSlug } from "../lib/reservedSlugs";
 import { logger } from "../lib/logger";
 import { logPlatformAction } from "../lib/auditLog";
+import { newSchoolFeatures } from "../lib/platformControls";
 import { schoolHeadcount } from "../lib/memberships";
 import { callerHasSchoolRole, tenantLookupFailed } from "../lib/tenant";
 import { requireAuth, optionalAuth, type AuthenticatedRequest } from "../middlewares/auth";
@@ -250,6 +251,7 @@ router.post("/schools/create", requireAuth, async (req: AuthenticatedRequest, re
       primary_color: primaryColor ?? "#141d33",
       secondary_color: secondaryColor ?? "#c9a054",
       is_active: true,
+      ...(await newSchoolFeatures()),
     })
     .select()
     .single();

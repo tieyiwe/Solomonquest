@@ -74,6 +74,7 @@ import { checkSponsorship, loadSponsor, mapSponsor, sponsorLocale, sponsorName, 
 import { GIVING_SETUP_ERROR, givingTableMissing } from "../lib/givingSettings";
 import { sendSponsorStatus, sendSponsorThankYou } from "../lib/givingEmails";
 import { deliver } from "../lib/notifications";
+import { studentLimit } from "../lib/platformLimits";
 import { schoolRoleOf, tenantLookupFailed } from "../lib/tenant";
 import { completeEnrollment, declineEnrollment, describeEnrollment, hasStandaloneEnrollment, loadEnrollableCourse } from "../lib/standaloneEnrollment";
 
@@ -1291,6 +1292,14 @@ router.patch(
         }
       } catch {
         res.status(503).json({ error: "Couldn't check the payment right now. Try again in a moment." });
+        return;
+      }
+    }
+    // The school is full (Platform Settings). Never for someone who has paid to complete the admission.
+    if (approving && !alreadyApproved && !(payment && isSettled(payment))) {
+      const full = await studentLimit(existing.school_id as string, { accountId: guest ? guestAccountId : (existing.applicant_id as string | null) });
+      if (full) {
+        res.status(full.status).json(full.body);
         return;
       }
     }

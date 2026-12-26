@@ -4,125 +4,156 @@ import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { isSmtpConfigured, sendTestEmail } from "../lib/email";
 import { recipientLocale } from "../i18n";
 import { isStripeConfigured } from "../lib/stripe";
-import type { FeatureKey } from "../lib/featureFlags";
-import { requireSuperAdmin } from "../lib/platformPermissions";
+import { logger } from "../lib/logger";
+import { requirePlatformPermission, requireSuperAdmin } from "../lib/platformPermissions";
 import { forgetIdleLockMinutes, IDLE_LOCK_DEFAULT, IDLE_LOCK_MAX, IDLE_LOCK_MIN, isIdleLockMinutes } from "../lib/idleLock";
+import { CONTROL_DEFAULTS, CONTROL_RANGES, forgetControls, LIVE, parseControl, type ControlKey } from "../lib/platformControls";
 
+/**
+ * What each setting does, and why old values don't count: lib/platformControls.ts.
+ *
+ *  - Platform Settings: also for supervisors with platform_settings.manage,
+ *    except maintenance mode, which closes the platform to them too.
+ *  - Advanced Settings: super admins only, never grantable.
+ */
 const router: IRouter = Router();
 
-// Advanced settings are never grantable to platform supervisors (see
-// lib/platformPermissions.ts): requireSuperAdmin.
+const PLATFORM_KEYS: ControlKey[] = ["maxSchoolsPerAdmin", "maxStudentsPerSchool", "maxCoursesPerSchool", "allowSchoolRegistration", "maintenanceMode"];
+const ADVANCED_KEYS: ControlKey[] = ["passwordMinLength", "maxUploadSizeMb", "aiMessagesPer10Min", "defaultEnabledFeatures", "supportEmail"];
+const IDLE = "sessionTimeoutMinutes";
 
-async function auditLog(params: {
-  actorId?: string;
-  action: string;
-  targetType?: string;
-  targetId?: string;
-  targetName?: string;
-  details?: Record<string, unknown>;
-}): Promise<void> {
-  await supabaseAdmin.from("platform_audit_log").insert({
-    actor_id: params.actorId ?? null,
-    action: params.action,
-    target_type: params.targetType ?? null,
-    target_id: params.targetId ?? null,
-    target_name: params.targetName ?? null,
-    details: params.details ?? null,
-  });
-}
+type Row = { key: string; value: unknown; updated_by: string | null; updated_at: string | null };
 
-const ALL_FEATURE_KEYS: FeatureKey[] = ["chat", "video_calls", "forum", "ai_agent", "custom_domain", "notes", "tuition"];
-
-const DEFAULTS = {
-  sessionTimeoutMinutes: IDLE_LOCK_DEFAULT, // the app locks after this long without use; 0 = never
-  passwordMinLength: 8,
-  requireEmailVerification: true,
-  maxUploadSizeMb: 25,
-  aiMessagesPer10Min: 15,
-  defaultEnabledFeatures: ALL_FEATURE_KEYS.reduce((acc, k) => ({ ...acc, [k]: true }), {} as Record<string, boolean>),
-  supportEmail: "",
-  platformName: "SolomonQuest",
+/** The database gives an object's fields back in an order of its own. */
+const same = (a: unknown, b: unknown): boolean => {
+  const flat = (v: unknown) => JSON.stringify(v && typeof v === "object" ? Object.entries(v).sort(([x], [y]) => (x < y ? -1 : 1)) : v);
+  return flat(a) === flat(b);
 };
 
-type AdvancedSettingsKey = keyof typeof DEFAULTS;
-const KEYS = Object.keys(DEFAULTS) as AdvancedSettingsKey[];
+/** The rows of these settings: what counts, who set it and when, and what was saved before the setting did anything. */
+async function load(keys: ControlKey[]) {
+  const names = keys.flatMap((k) => [k as string, LIVE + k]);
+  const { data, error } = await supabaseAdmin.from("platform_settings").select("key, value, updated_by, updated_at").in("key", [...names, ...(keys === ADVANCED_KEYS ? [IDLE] : [])]);
+  if (error) throw new Error(error.message);
+  const rows = new Map(((data ?? []) as Row[]).map((r) => [r.key, r]));
+  const people = [...new Set([...rows.values()].map((r) => r.updated_by).filter((v): v is string => !!v))];
+  const peopleNames = new Map<string, string>();
+  if (people.length) {
+    const { data: who } = await supabaseAdmin.from("profiles").select("id, first_name, last_name").in("id", people);
+    for (const p of who ?? []) peopleNames.set(p.id as string, [p.first_name, p.last_name].filter(Boolean).join(" "));
+  }
+  const values: Record<string, unknown> = {};
+  const meta: Record<string, { at: string | null; by: string | null }> = {};
+  const leftovers: Record<string, unknown> = {};
+  for (const key of keys) {
+    const live = rows.get(LIVE + key);
+    const now = live ? parseControl(key, live.value) : undefined;
+    values[key] = now ?? CONTROL_DEFAULTS[key];
+    if (live && now !== undefined) meta[key] = { at: live.updated_at, by: live.updated_by ? peopleNames.get(live.updated_by) || null : null };
+    // Saved back when nothing read it: shown, never used.
+    const old = live ? undefined : rows.get(key);
+    if (old && !same(old.value, CONTROL_DEFAULTS[key])) leftovers[key] = old.value;
+  }
+  return { values, meta, leftovers, rows };
+}
 
-// ─── GET /super-admin/advanced-settings ─────────────────────────────────────
-// A second, purpose-built layer on top of the existing generic
-// platform_settings key/value table (same table platform-settings' max
-// schools/maintenance-mode toggles already use) so no new migration is
-// needed — this just adds a fuller set of well-known keys with sane
-// defaults, plus read-only status of integrations (SMTP/Stripe) so a
-// super admin can see what's actually configured without checking env
-// vars on the server.
-router.get(
-  "/super-admin/advanced-settings",
-  requireAuth,
-  requireSuperAdmin,
-  async (_req: AuthenticatedRequest, res: Response): Promise<void> => {
-    const { data, error } = await supabaseAdmin.from("platform_settings").select("key, value").in("key", KEYS);
-    if (error) {
-      res.status(500).json({ error: error.message });
-      return;
-    }
+const failed = (res: Response, err: unknown) => {
+  logger.error({ err }, "platform settings failed");
+  res.status(500).json({ error: "Internal server error" });
+};
 
-    const byKey = new Map((data ?? []).map((row) => [row.key, row.value]));
-    const values: Record<string, unknown> = {};
-    for (const key of KEYS) {
-      values[key] = byKey.has(key) ? byKey.get(key) : DEFAULTS[key];
-    }
+async function save(req: AuthenticatedRequest, res: Response, key: string, stored: string, value: unknown, action: string): Promise<boolean> {
+  const { data: before } = await supabaseAdmin.from("platform_settings").select("value").eq("key", stored).maybeSingle();
+  const { error } = await supabaseAdmin
+    .from("platform_settings")
+    .upsert({ key: stored, value, updated_by: req.userId, updated_at: new Date().toISOString() });
+  if (error) {
+    failed(res, new Error(error.message));
+    return false;
+  }
+  const { error: logError } = await supabaseAdmin.from("platform_audit_log").insert({
+    actor_id: req.userId ?? null,
+    action,
+    target_type: "platform",
+    target_id: key,
+    target_name: key,
+    details: { value, before: before?.value ?? null },
+  });
+  if (logError) logger.warn({ err: logError.message }, "platform settings audit row failed");
+  return true;
+}
 
+async function change(req: AuthenticatedRequest, res: Response, keys: ControlKey[], action: string): Promise<void> {
+  const { key, value } = (req.body ?? {}) as { key?: unknown; value?: unknown };
+  if (typeof key !== "string" || !(keys as string[]).includes(key)) {
+    res.status(400).json({ error: `key must be one of: ${keys.join(", ")}`, code: "unknown_setting" });
+    return;
+  }
+  const kept = parseControl(key as ControlKey, value);
+  if (kept === undefined) {
+    const r = CONTROL_RANGES[key as keyof typeof CONTROL_RANGES];
+    res.status(400).json({
+      code: "setting_invalid",
+      key,
+      ...(r ? { min: r.min, max: r.max, zero: r.zero } : {}),
+      error: r ? `Enter a whole number from ${r.min} to ${r.max}${r.zero ? ", or 0 for no limit" : ""}.` : "That value can't be used for this setting.",
+    });
+    return;
+  }
+  if (!(await save(req, res, key, LIVE + key, kept, action))) return;
+  forgetControls();
+  res.json({ key, value: kept });
+}
+
+// ─── Platform Settings ──────────────────────────────────────────────────────
+router.get("/super-admin/platform-settings", requireAuth, requirePlatformPermission("platform_settings.manage"), async (_req, res): Promise<void> => {
+  try {
+    const { values, meta, leftovers } = await load(PLATFORM_KEYS);
+    res.json({ ...values, meta, leftovers });
+  } catch (err) {
+    failed(res, err);
+  }
+});
+
+router.put("/super-admin/platform-settings", requireAuth, requirePlatformPermission("platform_settings.manage"), async (req: AuthenticatedRequest, res): Promise<void> => {
+  if ((req.body as { key?: unknown } | undefined)?.key === "maintenanceMode" && req.userRole !== "super_admin") {
+    res.status(403).json({ error: "Only a super admin can change this setting.", code: "platform_permission_required" });
+    return;
+  }
+  await change(req, res, PLATFORM_KEYS, "platform_setting_updated");
+});
+
+// ─── Advanced Settings ──────────────────────────────────────────────────────
+router.get("/super-admin/advanced-settings", requireAuth, requireSuperAdmin, async (_req, res): Promise<void> => {
+  try {
+    const { values, meta, leftovers, rows } = await load(ADVANCED_KEYS);
+    const idle = rows.get(IDLE)?.value;
     res.json({
       ...values,
-      integrations: {
-        smtpConfigured: isSmtpConfigured(),
-        stripeConfigured: isStripeConfigured(),
-      },
+      [IDLE]: isIdleLockMinutes(idle) ? idle : IDLE_LOCK_DEFAULT,
+      meta,
+      leftovers,
+      integrations: { smtpConfigured: isSmtpConfigured(), stripeConfigured: isStripeConfigured() },
     });
+  } catch (err) {
+    failed(res, err);
   }
-);
+});
 
-// ─── PUT /super-admin/advanced-settings ─────────────────────────────────────
-router.put(
-  "/super-admin/advanced-settings",
-  requireAuth,
-  requireSuperAdmin,
-  async (req: AuthenticatedRequest, res: Response): Promise<void> => {
-    const { key, value } = req.body as { key?: string; value?: unknown };
-
-    if (!key || !KEYS.includes(key as AdvancedSettingsKey)) {
-      res.status(400).json({ error: `key must be one of: ${KEYS.join(", ")}` });
-      return;
-    }
-
-    if (key === "sessionTimeoutMinutes" && !isIdleLockMinutes(value)) {
-      res.status(400).json({ error: `Enter 0 (never) or a whole number of minutes from ${IDLE_LOCK_MIN} to ${IDLE_LOCK_MAX}.`, code: "idle_lock_range" });
-      return;
-    }
-
-    const { error } = await supabaseAdmin
-      .from("platform_settings")
-      .upsert({ key, value, updated_by: req.userId, updated_at: new Date().toISOString() });
-
-    if (error) {
-      res.status(500).json({ error: error.message });
-      return;
-    }
-
-    if (key === "sessionTimeoutMinutes") forgetIdleLockMinutes();
-
-    await auditLog({
-      actorId: req.userId,
-      action: "advanced_setting_updated",
-      targetType: "platform",
-      targetId: key,
-      targetName: key,
-      details: { value },
-    });
-
-    res.json({ key, value });
+router.put("/super-admin/advanced-settings", requireAuth, requireSuperAdmin, async (req: AuthenticatedRequest, res): Promise<void> => {
+  const { key, value } = (req.body ?? {}) as { key?: unknown; value?: unknown };
+  if (key !== IDLE) {
+    await change(req, res, ADVANCED_KEYS, "advanced_setting_updated");
+    return;
   }
-);
+  if (!isIdleLockMinutes(value)) {
+    res.status(400).json({ error: `Enter 0 (never) or a whole number of minutes from ${IDLE_LOCK_MIN} to ${IDLE_LOCK_MAX}.`, code: "idle_lock_range" });
+    return;
+  }
+  if (!(await save(req, res, IDLE, IDLE, value, "advanced_setting_updated"))) return;
+  forgetIdleLockMinutes();
+  res.json({ key, value });
+});
 
 // ─── POST /super-admin/advanced-settings/test-email ─────────────────────────
 router.post(

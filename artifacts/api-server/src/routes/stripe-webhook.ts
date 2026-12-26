@@ -1,6 +1,7 @@
 import { saveStripeAccountState } from "../lib/stripeAccountState";
 import { Router, type IRouter } from "express";
 import express from "express";
+import { noteHealth } from "../lib/healthLog";
 import type Stripe from "stripe";
 import { supabaseAdmin } from "../lib/supabase";
 import { getStripe, getStripeWebhookSecret, isStripeConfigured } from "../lib/stripe";
@@ -70,10 +71,12 @@ router.post(
     } catch (err: any) {
       // The detail stays in the log: it told any caller whether the
       // webhook secret was configured ("STRIPE_WEBHOOK_SECRET is not set").
+      noteHealth("stripe", "refused");
       logger.warn({ err }, "Stripe webhook signature verification failed");
       res.status(400).json({ error: "Webhook signature verification failed" });
       return;
     }
+    noteHealth("stripe", "heard");
 
     try {
       // The school's Stripe account changed on Stripe's side: card payments
@@ -321,6 +324,7 @@ router.post(
 
       res.json({ received: true });
     } catch (err: any) {
+      noteHealth("stripe", "failed");
       logger.error({ err }, "Error handling Stripe webhook");
       res.status(500).json({ error: "Webhook handler error" });
     }

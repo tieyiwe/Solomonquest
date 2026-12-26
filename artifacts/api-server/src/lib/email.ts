@@ -1,4 +1,5 @@
 import { appUrl } from "./appUrl";
+import { mailErrorName, noteHealth } from "./healthLog";
 import nodemailer, { Transporter } from 'nodemailer';
 import { bcp47, has, t, DEFAULT_LOCALE, type Locale } from '../i18n/core';
 
@@ -18,12 +19,25 @@ function getTransporter(): Transporter | null {
 
   const port = parseInt(process.env.SMTP_PORT ?? '587', 10);
 
-  transporter = nodemailer.createTransport({
+  const made = nodemailer.createTransport({
     host,
     port,
     secure: port === 465,
     auth: { user, pass },
   });
+  // Every e-mail goes through here: the Health page counts those that left and those refused.
+  const sendMail = made.sendMail.bind(made) as (m: Parameters<Transporter['sendMail']>[0]) => Promise<unknown>;
+  made.sendMail = (async (m: Parameters<Transporter['sendMail']>[0]) => {
+    try {
+      const sent = await sendMail(m);
+      noteHealth('email_ok', 'smtp');
+      return sent;
+    } catch (err) {
+      noteHealth('email_failed', mailErrorName(err));
+      throw err;
+    }
+  }) as unknown as typeof made.sendMail;
+  transporter = made;
 
   return transporter;
 }

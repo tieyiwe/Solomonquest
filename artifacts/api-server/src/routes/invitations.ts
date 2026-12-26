@@ -9,6 +9,7 @@ import { notifyUsers } from "../lib/notifications";
 import { has, localeForEmail, msg, recipientLocale, t } from "../i18n";
 import { logPlatformAction } from "../lib/auditLog";
 import { ensureMembership, getMembership, isMembershipRole, unassignFromSchoolCourses, upsertMembership } from "../lib/memberships";
+import { studentLimit } from "../lib/platformLimits";
 import { schoolRoleOf } from "../lib/tenant";
 import { must } from "../lib/must";
 import { invalidateCachedProfile } from "../lib/profileCache";
@@ -126,6 +127,11 @@ export async function createInvitation(params: CreateInviteParams): Promise<Crea
     if (roleHere !== "student") {
       return { ok: false, email, error: "Student not found" };
     }
+  }
+
+  if (role === "student") {
+    const full = await studentLimit(schoolId, { invited: true });
+    if (full) return { ok: false, email, error: full.body.error, code: full.body.code };
   }
 
   const expiresAt = new Date(Date.now() + (sendEmail ? INVITE_DAYS : HELD_DAYS) * 24 * 60 * 60 * 1000).toISOString();
@@ -306,8 +312,8 @@ router.post(
           res.status(409).json(PROGRAM_DELETED);
           return;
         }
-        const status = result.error === "Program not found" || result.error === "Student not found" ? 404 : 400;
-        res.status(status).json({ error: result.error });
+        const status = result.code === "student_limit" ? 409 : result.error === "Program not found" || result.error === "Student not found" ? 404 : 400;
+        res.status(status).json({ error: result.error, ...(result.code ? { code: result.code } : {}) });
         return;
       }
 
@@ -737,6 +743,14 @@ router.post(
       if (current?.role === "admin" && invitation.role !== "admin") {
         res.status(409).json({ error: "You're already an admin of this school, so this invitation isn't needed." });
         return;
+      }
+      // Refused before anything changes: the invitation stays open for when there is room.
+      if (invitation.role === "student" && current?.role !== "student") {
+        const full = await studentLimit(invitation.school_id as string, { accountId: userId });
+        if (full) {
+          res.status(full.status).json(full.body);
+          return;
+        }
       }
       // Make sure the school they're in now is kept as a membership too.
       if (callerRole?.school_id && callerRole.school_id !== invitation.school_id && isMembershipRole(callerRole.role)) {
