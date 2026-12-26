@@ -1,5 +1,5 @@
 import type { NextFunction, Request, Response } from "express";
-import { outsideRequest } from "./dbFailures";
+import { failedDuring, outsideRequest } from "./dbFailures";
 import { logger } from "./logger";
 import { onAnswered } from "./onAnswered";
 import { supabaseAdmin } from "./supabase";
@@ -74,7 +74,13 @@ const jobNoted = new Map<string, number>();
 /** Runs one piece of the scheduled work: `fallback` when it fails, and either way the Health page knows. */
 export async function healthJob<T>(name: string, run: () => Promise<T>, fallback: T): Promise<T> {
   try {
-    const out = await run();
+    // Most jobs log their own failure and go on: that isn't a success.
+    const { value: out, failed } = await failedDuring(run);
+    if (failed) {
+      jobNoted.delete(name);
+      noteHealth("job_failed", name);
+      return out;
+    }
     // It runs every minute while someone is using the app: written down now and then.
     if (Date.now() - (jobNoted.get(name) ?? 0) >= JOB_NOTE_EVERY_MS) {
       jobNoted.set(name, Date.now());

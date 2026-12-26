@@ -176,16 +176,10 @@ async function stillOn(id: string): Promise<boolean> {
 /** Sends one announcement, or what is left of it. Safe to call twice, and on two servers. */
 export async function sendAnnouncement(id: string): Promise<void> {
   const stale = new Date(Date.now() - TAKE_OVER_MS).toISOString();
-  const claimed = must(
-    await supabaseAdmin
-      .from("platform_announcements")
-      .update({ sending_at: new Date().toISOString() })
-      .eq("id", id)
-      .is("sent_at", null)
-      .is("withdrawn_at", null)
-      .or(`sending_at.is.null,sending_at.lt.${stale}`)
-      .select(COLS),
-  ) as unknown as Announcement[] | null;
+  const claim = () => supabaseAdmin.from("platform_announcements").update({ sending_at: new Date().toISOString() }).eq("id", id).is("sent_at", null).is("withdrawn_at", null);
+  // Two steps: PostgREST applies an or() to the updated rows too, and answers none.
+  let claimed = must(await claim().is("sending_at", null).select(COLS)) as unknown as Announcement[] | null;
+  if (!claimed?.length) claimed = must(await claim().lt("sending_at", stale).select(COLS)) as unknown as Announcement[] | null;
   const a = claimed?.[0];
   if (!a) return;
   if (isOver(a)) {

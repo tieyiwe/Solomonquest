@@ -81,6 +81,13 @@ export function outsideRequest<T>(fn: () => T): T {
   return requests.exit(fn);
 }
 
+/** Runs `fn` on its own and says whether the database (or storage, or sign-in) failed under it, also when it swallowed that. */
+export async function failedDuring<T>(fn: () => Promise<T>): Promise<{ value: T; failed: string | null }> {
+  const f: Failures = { what: null, messages: [], reads: 0 };
+  const value = await requests.run(f, fn);
+  return { value, failed: f.what };
+}
+
 export function honestFailures(req: Request, res: Response, next: NextFunction): void {
   const f: Failures = { what: null, messages: [], reads: 0 };
   const json = res.json.bind(res);

@@ -10,7 +10,7 @@ import { supabaseAdmin } from "./supabase";
  * then ("maintenance: on", "at most 50 students") must not come into force by
  * a deploy, so what counts is stored under a name of its own ("live:<key>")
  * in platform_settings: only what is saved again from the console since then.
- * An old value is shown next to its setting (leftoverSettings) and does
+ * An old value is shown next to its setting (`leftovers`, routes/platform-settings.ts) and does
  * nothing. The idle lock (lib/idleLock.ts) came first and keeps its old name.
  *
  * Read on nearly every request, so they are remembered for CONTROLS_TTL_MS by
@@ -22,6 +22,7 @@ export const LIVE = "live:";
 const CONTROLS_TTL_MS = 20_000;
 const KEEP_KNOWN_MS = 10 * 60_000;
 const READ_TIMEOUT_MS = 2_500;
+const RETRY_MS = 3_000;
 
 export const FEATURE_KEYS: FeatureKey[] = ["chat", "video_calls", "forum", "ai_agent", "custom_domain", "notes", "tuition"];
 export const MAINTENANCE_MESSAGE_MAX = 500;
@@ -107,12 +108,14 @@ export interface ControlsNow {
 let known: (ControlsNow & { at: number }) | null = null;
 let reading: Promise<ControlsNow | null> | null = null;
 let changes = 0;
+let failedAt = 0;
 
 /** After a change made by this instance. */
 export function forgetControls(): void {
   changes++;
   known = null;
   reading = null;
+  failedAt = 0;
 }
 
 async function read(): Promise<ControlsNow | null> {
@@ -142,6 +145,8 @@ async function read(): Promise<ControlsNow | null> {
 
 export async function controlsNow(): Promise<ControlsNow> {
   if (known && Date.now() - known.at < CONTROLS_TTL_MS) return known;
+  // Just failed: not asked again by every request meanwhile.
+  if (Date.now() - failedAt < RETRY_MS) return lastResort();
   const mine = (reading ??= read()
     .catch((err: unknown) => {
       logger.warn({ err }, "[settings] platform settings could not be read");
@@ -152,9 +157,11 @@ export async function controlsNow(): Promise<ControlsNow> {
     }));
   const fresh = await mine;
   if (fresh) return fresh;
-  if (known && Date.now() - known.at < KEEP_KNOWN_MS) return known;
-  return { controls: CONTROL_DEFAULTS, maintenanceSince: null };
+  failedAt = Date.now();
+  return lastResort();
 }
+
+const lastResort = (): ControlsNow => (known && Date.now() - known.at < KEEP_KNOWN_MS ? known : { controls: CONTROL_DEFAULTS, maintenanceSince: null });
 
 export async function controls(): Promise<Controls> {
   return (await controlsNow()).controls;

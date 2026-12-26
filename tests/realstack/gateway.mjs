@@ -222,6 +222,7 @@ async function handleStorage(req, res, path, url) {
     try { await pool.query("insert into storage.buckets (id,name,public,file_size_limit) values ($1,$1,$2,$3)", [json.id || json.name, !!json.public, json.file_size_limit || null]); return send(res, 200, { name: json.id || json.name }); }
     catch { return send(res, 400, { statusCode: "409", error: "Duplicate", message: "The resource already exists" }); }
   }
+  if (path === "/bucket" && req.method === "GET") return send(res, 200, (await pool.query("select * from storage.buckets")).rows);
   let m = path.match(/^\/bucket\/([^/]+)$/);
   if (m && req.method === "GET") {
     const { rows } = await pool.query("select * from storage.buckets where id=$1", [m[1]]);
