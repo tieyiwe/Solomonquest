@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight, Pause, Play } from "lucide-react";
 import { t } from "@/i18n";
 
 const INTERVAL_MS = 5000; // owner asked for a slightly faster slideshow (was 7 s)
@@ -22,8 +22,17 @@ export interface CarouselSlide {
 }
 
 /**
+ * What the visitor chose with Pause / Play, per slideshow, until the page is
+ * loaded again: choosing another language draws the page anew, and a slideshow
+ * they stopped must not start moving again.
+ */
+const chosen = new Map<string, boolean>();
+
+/**
  * Rotating slides: auto-advances, pauses on hover / focus / touch, keyboard
- * friendly, and never auto-advances for people who prefer reduced motion.
+ * friendly. A Pause / Play button stops it for as long as the visitor is on
+ * the page (WCAG 2.2.2); for people who prefer reduced motion it starts
+ * paused, and only moves when they press Play.
  * All slides share one grid cell so the page never jumps in height.
  */
 export function Carousel({ slides, label, testId, slideTestId, onNight = false }: {
@@ -43,8 +52,18 @@ export function Carousel({ slides, label, testId, slideTestId, onNight = false }
   const [hovering, setHovering] = useState(false);
   const [touching, setTouching] = useState(false);
   const [keyboardFocus, setKeyboardFocus] = useState(false);
-  const paused = hovering || touching || keyboardFocus;
-  const [reduced] = useState(prefersReducedMotion);
+  // The visitor's own choice: only the button changes it.
+  const [stopped, setStopped] = useState(() => chosen.get(testId) ?? prefersReducedMotion());
+  const paused = stopped || hovering || touching || keyboardFocus;
+  const toggle = () => {
+    chosen.set(testId, !stopped);
+    setStopped(!stopped);
+    // Play means now, not once the mouse or the focus has left the button.
+    if (stopped) {
+      setHovering(false);
+      setKeyboardFocus(false);
+    }
+  };
 
   const go = useCallback((i: number) => setIndex(((i % count) + count) % count), [count]);
   useEffect(() => {
@@ -52,14 +71,14 @@ export function Carousel({ slides, label, testId, slideTestId, onNight = false }
   }, [index, count]);
 
   useEffect(() => {
-    if (paused || reduced || count < 2) return;
+    if (paused || count < 2) return;
     const id = window.setInterval(() => {
       if (document.visibilityState === "visible") setIndex((i) => (i + 1) % count);
     }, INTERVAL_MS);
     return () => window.clearInterval(id);
     // index in the deps: choosing a slide (swipe, arrow, dot) restarts the
     // full interval instead of flipping away right after.
-  }, [paused, reduced, count, index]);
+  }, [paused, count, index]);
 
   const arrow = onNight
     ? "border-white/30 text-[#f4efe3] hover:bg-white/10"
@@ -167,7 +186,21 @@ export function Carousel({ slides, label, testId, slideTestId, onNight = false }
         </button>
       </div>
       )}
-      <p className="sr-only" aria-live={paused || reduced ? "polite" : "off"}>
+      {count > 1 && (
+        <div className="mt-3 flex justify-center">
+          <button
+            type="button"
+            onClick={toggle}
+            aria-label={stopped ? t("public.slides.playLabel") : t("public.slides.pauseLabel")}
+            className={`inline-flex min-h-11 items-center gap-2 rounded-full border px-4 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${arrow}`}
+            data-testid={`${testId}-pause`}
+          >
+            {stopped ? <Play className="h-4 w-4 shrink-0" aria-hidden="true" /> : <Pause className="h-4 w-4 shrink-0" aria-hidden="true" />}
+            {stopped ? t("public.slides.play") : t("public.slides.pause")}
+          </button>
+        </div>
+      )}
+      <p className="sr-only" aria-live={paused ? "polite" : "off"}>
         {t("public.slides.position", { n: index + 1, total: count, name: slides[Math.min(index, count - 1)].label })}
       </p>
     </section>

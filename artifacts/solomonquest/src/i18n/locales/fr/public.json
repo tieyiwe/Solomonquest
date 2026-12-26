@@ -260,6 +260,10 @@
   "slides": {
     "label": "À quoi ressemble SolomonQuest",
     "choose": "Choisir une diapositive",
+    "pause": "Pause",
+    "play": "Lecture",
+    "pauseLabel": "Pause : arrêter le diaporama",
+    "playLabel": "Lecture : relancer le diaporama",
     "previous": "Diapositive précédente",
     "next": "Diapositive suivante",
     "position": "Diapositive {{n}} sur {{total}} : {{name}}",

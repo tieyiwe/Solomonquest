@@ -1324,6 +1324,7 @@ export async function journeys(env) {
   await jcheck("home page, one school: its slide with a dark purple cover, an invitation to apply to HSMM and the platform rotate by themselves; the links work; a chosen colour or three schools change that", async () => {
     const hs = (n, extra = {}) => ({ id: `h${n}`, name: n === 1 ? "Harvest School of Missions and Ministry" : `School ${n}`, slug: n === 1 ? "hsmm" : `school-${n}`, primaryColor: "#141d33", tagline: null, logoUrl: null, isActive: true, ...extra });
     let list = [hs(1)];
+    const NEXT = { en: "Next slide", fr: "Diapositive suivante" };
     const langs = [["iPhone SE", "fr"], ["iPhone 13", "sw"], ["Desktop", "en"], ["iPhone SE", "es"], ["Desktop", "pt"]];
     for (const [dev, lang] of langs) {
       list = [hs(1)];
@@ -1357,7 +1358,7 @@ export async function journeys(env) {
       }
       expect(seen.size === 3, `${dev}: only ${[...seen]} came round by themselves`);
       if (lang === "en" || lang === "fr") {
-        const at = async (key) => { for (let i = 0; i < 4 && (await active()) !== `schools-slide-${key}`; i++) { await show.locator("button").last().click(); await page.waitForTimeout(150); } await page.waitForTimeout(800); };
+        const at = async (key) => { for (let i = 0; i < 4 && (await active()) !== `schools-slide-${key}`; i++) { await show.getByRole("button", { name: NEXT[lang] }).click(); await page.waitForTimeout(150); } await page.waitForTimeout(800); };
         await at("apply-hsmm");
         await page.getByTestId("home-slide-apply-hsmm").click();
         await page.waitForURL(/\/hsmm\/apply/, { timeout: 10000 });
