@@ -13,7 +13,7 @@
   "email": {
     "footer": {
       "rights": "Todos los derechos reservados.",
-      "reason": "Recibe este correo por actividad en su cuenta de SolomonQuest."
+      "reason": "Este correo se envía por actividad en una cuenta de SolomonQuest."
     },
     "hi": "Hola, {{name}}:",
     "hi_anon": "Hola:",
@@ -26,45 +26,45 @@
     "smtp_test": {
       "subject": "SolomonQuest: correo de prueba SMTP",
       "heading": "Correo de prueba",
-      "body": "Este es un correo de prueba enviado desde la página Super Admin → Configuración de la plataforma de SolomonQuest para confirmar que su configuración SMTP funciona."
+      "body": "Este es un correo de prueba enviado desde la página Super Admin → Configuración de la plataforma de SolomonQuest para confirmar que tu configuración SMTP funciona."
     },
     "teacher_invite": {
-      "subject": "Le invitaron a unirse a {{school}} en SolomonQuest",
-      "intro": "{{inviter}} le invitó a unirse a {{school}} como {{role}} en SolomonQuest.",
+      "subject": "Te invitaron a unirse a {{school}} en SolomonQuest",
+      "intro": "{{inviter}} te invitó a unirse a {{school}} como {{role}} en SolomonQuest.",
       "about": "SolomonQuest es un sistema moderno de gestión del aprendizaje que facilita administrar cursos, motivar a los estudiantes y seguir su progreso.",
-      "cta_intro": "Haga clic en el botón de abajo para aceptar la invitación y crear su cuenta:",
-      "ignore": "Si no esperaba esta invitación, puede ignorar este correo — no se creará ninguna cuenta sin su acción."
+      "cta_intro": "Haz clic en el botón de abajo para aceptar la invitación y crear tu cuenta:",
+      "ignore": "Si no esperabas esta invitación, puedes ignorar este correo — no se creará ninguna cuenta sin tu acción."
     },
     "invite": {
-      "subject": "Le invitamos a unirse a {{school}} en SolomonQuest",
-      "heading": "¡Le invitaron a unirse a {{school}}!",
-      "intro": "{{inviter}} le invitó a unirse a {{school}} en SolomonQuest como {{role}}.",
+      "subject": "Te invitamos a unirse a {{school}} en SolomonQuest",
+      "heading": "¡Te invitaron a unirse a {{school}}!",
+      "intro": "{{inviter}} te invitó a unirse a {{school}} en SolomonQuest como {{role}}.",
       "about": "SolomonQuest es un sistema moderno de gestión del aprendizaje para administrar cursos, tareas y la participación de los estudiantes.",
-      "steps_title": "Empiece en 3 pasos:",
+      "steps_title": "Empieza en 3 pasos:",
       "step1": {
-        "title": "Haga clic en el botón de abajo",
-        "desc": "Le llevaremos a SolomonQuest para configurar su cuenta."
+        "title": "Haz clic en el botón de abajo",
+        "desc": "Te llevaremos a SolomonQuest para configurar tu cuenta."
       },
       "step2": {
-        "title": "Cree su contraseña",
-        "desc": "Elija una contraseña segura para su nueva cuenta."
+        "title": "Crea tu contraseña",
+        "desc": "Elige una contraseña segura para tu nueva cuenta."
       },
       "step3": {
-        "title": "Entre a su panel",
-        "desc": "Llegará directamente a su panel de {{role}}, listo para usar."
+        "title": "Entra a tu panel",
+        "desc": "Llegarás directamente a tu panel de {{role}}, listo para usar."
       },
       "accept": "Aceptar invitación",
       "expires_one": "Esta invitación vence en {{count}} día.",
       "expires_other": "Esta invitación vence en {{count}} días.",
-      "expires_after": "Después de eso, tendrá que pedirle una nueva a su administrador.",
-      "ignore": "Si no esperaba esta invitación, puede ignorar este correo sin problema. No se creará ninguna cuenta sin su acción."
+      "expires_after": "Después de eso, tendrás que pedirle una nueva a tu administrador.",
+      "ignore": "Si no esperabas esta invitación, puedes ignorar este correo sin problema. No se creará ninguna cuenta sin tu acción."
     },
     "course_assignment": {
-      "subject": "Se le asignó el curso {{course}}",
+      "subject": "Se te asignó el curso {{course}}",
       "heading": "Nueva asignación de curso",
-      "body": "Se le asignó para impartir {{course}} en {{school}} en SolomonQuest.",
-      "body2": "Ya puede entrar al panel del curso para subir recursos, gestionar tareas e interactuar con sus estudiantes.",
-      "outro": "Inicie sesión en su cuenta de SolomonQuest para comenzar."
+      "body": "Se te asignó {{course}} de {{school}} en SolomonQuest.",
+      "body2": "Ya puedes entrar al panel del curso para subir recursos, gestionar tareas e interactuar con tus estudiantes.",
+      "outro": "Inicia sesión en tu cuenta de SolomonQuest para comenzar."
     },
     "application": {
       "subject": "Su solicitud a {{school}} se actualizó",
@@ -86,20 +86,20 @@
       "view_status": "Ver mi solicitud"
     },
     "password_reset": {
-      "subject": "Restablezca su contraseña de SolomonQuest",
+      "subject": "Restablece tu contraseña de SolomonQuest",
       "heading": "Solicitud de restablecimiento de contraseña",
-      "body": "Recibimos una solicitud para restablecer la contraseña de su cuenta de SolomonQuest.",
-      "cta_intro": "Haga clic en el botón de abajo para elegir una contraseña nueva:",
+      "body": "Recibimos una solicitud para restablecer la contraseña de tu cuenta de SolomonQuest.",
+      "cta_intro": "Haz clic en el botón de abajo para elegir una contraseña nueva:",
       "button": "Restablecer contraseña",
       "note_label": "Nota:",
-      "note": "Este enlace vence en {{duration}}. Si no solicitó restablecer su contraseña, ignore este correo &mdash; su contraseña no cambiará.",
+      "note": "Este enlace vence en {{duration}}. Si no solicitaste restablecer tu contraseña, ignora este correo &mdash; tu contraseña no cambiará.",
       "one_hour": "1 hora"
     },
     "resource": {
       "subject": "Nuevo recurso en {{course}}",
       "heading": "Nuevo recurso disponible en el curso",
-      "body": "Se agregó un nuevo recurso a su curso {{course}}:",
-      "outro": "Inicie sesión en SolomonQuest para ver este recurso.",
+      "body": "Se agregó un nuevo recurso a tu curso {{course}}:",
+      "outro": "Inicia sesión en SolomonQuest para ver este recurso.",
       "type": {
         "document": "Documento",
         "video": "Video",
@@ -113,30 +113,30 @@
       }
     },
     "forum": {
-      "subject_comment": "Alguien comentó en su tema: {{topic}}",
-      "subject_reaction": "Alguien reaccionó a su tema: {{topic}}",
-      "heading": "Actividad en su tema del foro",
-      "body_comment": "Alguien dejó un comentario en su tema del foro: {{topic}}.",
-      "body_reaction": "Alguien reaccionó a su tema del foro: {{topic}}.",
-      "outro": "Inicie sesión en SolomonQuest para ver la actividad más reciente en su tema y seguir la conversación.",
-      "why": "Recibe esta notificación porque publicó este tema. Puede administrar sus preferencias de notificación en la configuración de su cuenta."
+      "subject_comment": "Alguien comentó en tu tema: {{topic}}",
+      "subject_reaction": "Alguien reaccionó a tu tema: {{topic}}",
+      "heading": "Actividad en tu tema del foro",
+      "body_comment": "Alguien dejó un comentario en tu tema del foro: {{topic}}.",
+      "body_reaction": "Alguien reaccionó a tu tema del foro: {{topic}}.",
+      "outro": "Inicia sesión en SolomonQuest para ver la actividad más reciente en tu tema y seguir la conversación.",
+      "why": "Recibes esta notificación porque publicaste este tema. Puedes administrar tus preferencias de notificación en la configuración de tu cuenta."
     },
     "welcome": {
       "subject": "¡Bienvenida/o a SolomonQuest! 🎉",
       "subject_school": "¡Bienvenida/o a SolomonQuest — {{school}}! 🎉",
-      "heading": "¡Le damos la bienvenida a SolomonQuest, {{name}}! 🎉",
-      "heading_anon": "¡Le damos la bienvenida a SolomonQuest! 🎉",
+      "heading": "¡Te damos la bienvenida a SolomonQuest, {{name}}! 🎉",
+      "heading_anon": "¡Te damos la bienvenida a SolomonQuest! 🎉",
       "joined": "Se unió a {{school}} como {{role}}. Nos alegra mucho tenerle con nosotros.",
-      "ready": "Su cuenta de SolomonQuest está lista. ¡Le damos la bienvenida!",
+      "ready": "Tu cuenta de SolomonQuest está lista. ¡Te damos la bienvenida!",
       "what_you_can_do": "Esto es lo que puede hacer en SolomonQuest:",
       "feature": {
         "courses": {
           "title": "Cursos",
-          "desc": "Acceda a todos sus cursos y materiales de estudio en un solo lugar."
+          "desc": "Accede a todos tus cursos y materiales de estudio en un solo lugar."
         },
         "assignments": {
           "title": "Tareas",
-          "desc": "Entregue tareas y siga su progreso fácilmente."
+          "desc": "Entrega tareas y sigue tu progreso fácilmente."
         },
         "forum": {
           "title": "Foro",
@@ -144,13 +144,13 @@
         },
         "notifications": {
           "title": "Notificaciones",
-          "desc": "Manténgase al día con alertas en tiempo real sobre calificaciones y anuncios."
+          "desc": "Mantente al día con alertas en tiempo real sobre calificaciones y anuncios."
         }
       },
       "button": "Ir a mi panel",
-      "help_title": "¿Necesita ayuda?",
-      "help": "Visite el Centro de ayuda dentro de SolomonQuest o comuníquese con el administrador de su escuela.",
-      "not_you": "Si usted no creó esta cuenta, contáctenos de inmediato."
+      "help_title": "¿Necesitas ayuda?",
+      "help": "Visita el Centro de ayuda dentro de SolomonQuest o comunícate con el administrador de tu escuela.",
+      "not_you": "Si tú no creaste esta cuenta, contáctanos de inmediato."
     },
     "broadcast": {
       "sent_by": "Enviado por {{sender}} a través de {{school}} en SolomonQuest."
@@ -158,7 +158,7 @@
     "notification": {
       "button": "Ver en SolomonQuest",
       "from_school": "Esta notificación es de {{school}}.",
-      "prefs_intro": "Elija qué correos recibe en su",
+      "prefs_intro": "Los correos que llegan se eligen en la",
       "prefs_link": "configuración de notificaciones"
     },
     "platform_invite": {
@@ -200,81 +200,81 @@
       "button": "Introducir mi código"
     },
     "enroll_code": {
-      "subject": "{{code}} es tu código para matricularte en {{school}}",
-      "body": "Escribe este código en la página de matrícula para confirmar tu correo y matricularte en {{school}}."
+      "subject": "{{code}} es su código para matricularse en {{school}}",
+      "body": "Escriba este código en la página de matrícula para confirmar su correo y matricularse en {{school}}."
     },
     "enrollment_pending": {
-      "subject": "Termina tu matrícula en {{course}}",
+      "subject": "Termine su matrícula en {{course}}",
       "heading": "Ya casi está",
-      "body": "Gracias por matricularte en {{course}} en {{school}}. Paga {{amount}} para asegurar tu plaza: quedas matriculado en cuanto llegue el pago.",
-      "status_intro": "La página de tu matrícula muestra cómo pagar y en qué punto está:",
+      "body": "Gracias por matricularse en {{course}} en {{school}}. Pague {{amount}} para asegurar su plaza: queda matriculado en cuanto llegue el pago.",
+      "status_intro": "La página de su matrícula muestra cómo pagar y en qué punto está:",
       "button": "Ver mi matrícula",
-      "private": "Este enlace es privado: quien lo tenga puede ver tu matrícula. No lo compartas."
+      "private": "Este enlace es privado: quien lo tenga puede ver su matrícula. No lo comparta."
     },
     "course_enrolled": {
-      "subject": "Ya estás matriculado en {{course}}",
+      "subject": "Ya está matriculado en {{course}}",
       "heading": "Bienvenido a {{course}}",
-      "body": "Ahora estás matriculado en {{course}} en {{school}}.",
-      "set_up": "Elige tu contraseña para entrar y empezar a aprender:",
+      "body": "Ahora está matriculado en {{course}} en {{school}}.",
+      "set_up": "Elija su contraseña para entrar y empezar a aprender:",
       "set_up_button": "Crear mi contraseña",
-      "sign_in": "Entra con tu cuenta para empezar a aprender:",
+      "sign_in": "Entre con su cuenta para empezar a aprender:",
       "sign_in_button": "Ir a mi curso",
       "expires_one": "Este enlace funciona durante {{count}} hora.",
       "expires_other": "Este enlace funciona durante {{count}} horas.",
       "new_link": "Pedir un enlace nuevo",
-      "tuition": "Aún queda algo por pagar de este curso: consulta {{link}} para ver los importes y cómo pagar.",
-      "tuition_link": "tu página de Matrícula y pagos"
+      "tuition": "Aún queda algo por pagar de este curso: consulte {{link}} para ver los importes y cómo pagar.",
+      "tuition_link": "su página de Matrícula y pagos"
     },
     "enrollment_declined": {
-      "subject": "Tu matrícula en {{course}}",
+      "subject": "Su matrícula en {{course}}",
       "heading": "Matrícula no completada",
-      "body": "{{school}} no pudo completar tu matrícula en {{course}}.",
-      "paid": "Ya habías pagado: la escuela te devolverá el dinero."
+      "body": "{{school}} no pudo completar su matrícula en {{course}}.",
+      "paid": "Ya había pagado: la escuela le devolverá el dinero."
     },
     "sponsor_thanks": {
       "subject": "Gracias por patrocinar a {{student}} en {{school}}",
-      "heading": "Gracias por tu generosidad",
-      "body": "En nombre de todos en {{school}}, gracias por presentar la solicitud de {{student}} para {{programme}} y ofrecerte a patrocinar sus estudios.",
-      "body_general": "En nombre de todos en {{school}}, gracias por presentar la solicitud de {{student}} y ofrecerte a patrocinar sus estudios.",
-      "encourage": "Alguien que cree en un estudiante puede cambiar el rumbo de su vida. Lo que haces por {{student}} le acompañará mucho después de graduarse.",
-      "pledge": "Te ofreciste a pagar el {{percent}}% de las cuotas escolares si se aprueba la solicitud. La cuota de inscripción no está incluida.",
-      "next": "{{school}} revisará la solicitud como cualquier otra y puede llamarte o escribirte para confirmar los datos y darte las gracias en persona. Te avisaremos por correo en cada paso.",
+      "heading": "Gracias por su generosidad",
+      "body": "En nombre de todos en {{school}}, gracias por presentar la solicitud de {{student}} para {{programme}} y ofrecerse a patrocinar sus estudios.",
+      "body_general": "En nombre de todos en {{school}}, gracias por presentar la solicitud de {{student}} y ofrecerse a patrocinar sus estudios.",
+      "encourage": "Alguien que cree en un estudiante puede cambiar el rumbo de su vida. Lo que usted hace por {{student}} le acompañará mucho después de graduarse.",
+      "pledge": "Se ofreció a pagar el {{percent}}% de las cuotas escolares si se aprueba la solicitud. La cuota de inscripción no está incluida.",
+      "next": "{{school}} revisará la solicitud como cualquier otra y puede llamarle o escribirle para confirmar los datos y darle las gracias en persona. Le avisaremos por correo en cada paso.",
       "button": "Seguir la solicitud",
-      "surprise": "Todavía no hemos escrito a {{student}}. Si se aprueba la solicitud, recibirá una carta de felicitación que te nombra como patrocinador, con un enlace para crear su cuenta. Hasta entonces, contárselo o no depende de ti.",
-      "private": "Este enlace es privado: quien lo tenga puede ver la solicitud. No lo compartas."
+      "surprise": "Todavía no hemos escrito a {{student}}. Si se aprueba la solicitud, recibirá una carta de felicitación que le nombra como patrocinador, con un enlace para crear su cuenta. Hasta entonces, contárselo o no depende de usted.",
+      "private": "Este enlace es privado: quien lo tenga puede ver la solicitud. No lo comparta."
     },
     "sponsor_status": {
       "subject": "Novedades sobre la solicitud de {{student}} a {{school}}",
       "heading": "Novedades de la solicitud",
-      "body": "La solicitud que presentaste para {{student}} en {{school}} ha avanzado. Su estado ahora es: {{status}}.",
+      "body": "La solicitud que usted presentó para {{student}} en {{school}} ha avanzado. Su estado ahora es: {{status}}.",
       "declined": "{{school}} ha revisado la solicitud que presentaste para {{student}} y esta vez no puede ofrecerle una plaza.",
-      "declined_note": "No debes nada de las cuotas escolares y no hemos escrito a {{student}}. Gracias por querer ayudar: contacta con la escuela si quieres hablar de otra forma de hacerlo."
+      "declined_note": "No debe nada de las cuotas escolares y no hemos escrito a {{student}}. Gracias por querer ayudar: contacte con la escuela si quiere hablar de otra forma de hacerlo."
     },
     "sponsor_approved": {
       "subject": "{{student}} ha sido admitido/a en {{school}}",
       "heading": "Una gran noticia: {{student}} ha sido admitido/a",
-      "body": "{{school}} ha aprobado tu solicitud para {{student}} en {{programme}}. Ahora le enviamos una carta de felicitación que te nombra como patrocinador.",
-      "body_general": "{{school}} ha aprobado tu solicitud para {{student}}. Ahora le enviamos una carta de felicitación que te nombra como patrocinador.",
+      "body": "{{school}} ha aprobado su solicitud para {{student}} en {{programme}}. Ahora le enviamos una carta de felicitación que le nombra como patrocinador.",
+      "body_general": "{{school}} ha aprobado su solicitud para {{student}}. Ahora le enviamos una carta de felicitación que le nombra como patrocinador.",
       "pledge": "Aceptaste pagar el {{percent}}% de las cuotas escolares. La cuota de inscripción no está incluida.",
       "pledge_amount": "Aceptaste pagar el {{percent}}% de las cuotas escolares, es decir, {{amount}}. La cuota de inscripción no está incluida.",
-      "access": "Tienes una cuenta en la escuela, como un padre o una madre. Úsala para ver cómo le va a {{student}} y pagar tu parte.",
-      "no_access": "Tienes una cuenta en la escuela. La escuela te contactará sobre cómo seguir a {{student}} y pagar tu parte.",
+      "access": "Tiene una cuenta en la escuela, como un padre o una madre. Úsela para ver cómo le va a {{student}} y pagar su parte.",
+      "no_access": "Tiene una cuenta en la escuela. La escuela le contactará sobre cómo seguir a {{student}} y pagar su parte.",
       "set_up": "Configurar mi cuenta",
       "sign_in": "Ir a mi cuenta",
       "thanks": "Gracias por abrirle esta puerta a {{student}}."
     },
     "sponsor_share": {
-      "subject": "Se actualizó tu patrocinio de {{student}} en {{school}}",
-      "heading": "Se actualizó tu patrocinio",
+      "subject": "Se actualizó su patrocinio de {{student}} en {{school}}",
+      "heading": "Se actualizó su patrocinio",
       "body": "{{school}} cambió la parte de las cuotas escolares que pagas por {{student}}. Ahora es el {{percent}}%, sin la cuota de inscripción.",
-      "question": "Si no es lo que acordaste con la escuela, ponte en contacto con ella."
+      "question": "Si no es lo que acordó con la escuela, póngase en contacto con ella."
     },
     "donation_thanks": {
-      "subject": "Gracias por tu donación a {{school}}",
-      "heading": "Gracias por tu donación",
-      "body": "{{school}} ha recibido tu donación de {{amount}}. En nombre de nuestros estudiantes y de nuestro equipo: gracias.",
-      "encourage": "Donaciones como la tuya ayudan a los estudiantes a aprender, crecer y terminar lo que empezaron.",
-      "record": "Para tus registros: referencia {{reference}}, recibida el {{date}}."
+      "subject": "Gracias por su donación a {{school}}",
+      "heading": "Gracias por su donación",
+      "body": "{{school}} ha recibido su donación de {{amount}}. En nombre de nuestros estudiantes y de nuestro equipo: gracias.",
+      "encourage": "Donaciones como la suya ayudan a los estudiantes a aprender, crecer y terminar lo que empezaron.",
+      "record": "Para sus registros: referencia {{reference}}, recibida el {{date}}."
     },
     "admission_payment": {
       "registration": "Cuota de inscripción",
@@ -359,9 +359,9 @@
       "how_to_pay_colon": "Cómo pagar:",
       "already_paid": "Si ya pagó, gracias, y por favor ignore este recordatorio; un pago puede tardar un poco en aparecer.",
       "your_student": "su estudiante",
-      "flexible_any_time": "Puedes pagar cualquier importe, en cualquier momento, hasta saldar el balance.",
-      "flexible_due": "Puedes pagar cualquier importe, en cualquier momento; el saldo total de {{amount}} vence el {{date}}.",
-      "flexible_was_due": "Puedes pagar cualquier importe, en cualquier momento; el saldo total de {{amount}} venció el {{date}}."
+      "flexible_any_time": "Puede pagar cualquier importe, en cualquier momento, hasta saldar el balance.",
+      "flexible_due": "Puede pagar cualquier importe, en cualquier momento; el saldo total de {{amount}} vence el {{date}}.",
+      "flexible_was_due": "Puede pagar cualquier importe, en cualquier momento; el saldo total de {{amount}} venció el {{date}}."
     },
     "receipt": {
       "title_payment": "Recibo de pago {{number}}",
@@ -396,7 +396,7 @@
       "other": "Otro",
       "zelle": "Zelle"
     },
-    "flexible_line": "Paga cualquier importe, en cualquier momento"
+    "flexible_line": "Pague cualquier importe, en cualquier momento"
   },
   "admission": {
     "subject": "¡Felicidades! Fue admitida/o en {{school}}",
@@ -406,13 +406,13 @@
       "start_date": "su fecha de inicio"
     },
     "account": {
-      "sign_in": "Ir a tu panel de estudiante",
-      "set_up": "Crear tu contraseña y empezar",
-      "sign_in_hint": "Inicia sesión con {{email}}. ¿Olvidaste tu contraseña? Elige \"¿Olvidaste tu contraseña?\" en la página de inicio de sesión.",
-      "sign_in_hint_generic": "Inicia sesión con el correo al que se envió este mensaje. ¿Olvidaste tu contraseña? Elige \"¿Olvidaste tu contraseña?\" en la página de inicio de sesión.",
-      "set_up_hint_one": "Por tu seguridad, este botón funciona una sola vez y caduca {{count}} hora después del envío de este correo.",
-      "set_up_hint_other": "Por tu seguridad, este botón funciona una sola vez y caduca {{count}} horas después del envío de este correo.",
-      "fallback": "Si el botón no funciona, copia este enlace en tu navegador:",
+      "sign_in": "Ir a su panel de estudiante",
+      "set_up": "Crear su contraseña y empezar",
+      "sign_in_hint": "Inicie sesión con {{email}}. ¿No recuerda su contraseña? Puede restablecerla en la página de inicio de sesión.",
+      "sign_in_hint_generic": "Inicie sesión con el correo al que se envió este mensaje. ¿No recuerda su contraseña? Puede restablecerla en la página de inicio de sesión.",
+      "set_up_hint_one": "Por su seguridad, este botón funciona una sola vez y caduca {{count}} hora después del envío de este correo.",
+      "set_up_hint_other": "Por su seguridad, este botón funciona una sola vez y caduca {{count}} horas después del envío de este correo.",
+      "fallback": "Si el botón no funciona, copie este enlace en su navegador:",
       "expired": "¿Caducó el enlace?",
       "new_link": "Obtener un enlace nuevo"
     },
@@ -449,19 +449,19 @@
         "description": "Agregue una foto de perfil y revise sus datos de contacto para que sus docentes puedan comunicarse con usted."
       },
       "step1_setup": {
-        "title": "Crea tu contraseña",
-        "description": "Usa el botón de este correo para elegir tu contraseña. Después verás tus cursos, tu horario y los avisos."
+        "title": "Cree su contraseña",
+        "description": "Use el botón de este correo para elegir su contraseña. Después verá sus cursos, su horario y los avisos."
       }
     },
     "term_value": "{{term}}, a partir del {{date}}",
-    "flexible": "(paga cualquier importe, en cualquier momento, hasta saldarlo)",
+    "flexible": "(pague cualquier importe, en cualquier momento, hasta saldarlo)",
     "sponsor": {
-      "title": "{{sponsor}} patrocina tu plaza",
-      "body": "{{sponsor}} cree en ti: presentó en tu nombre la solicitud para {{programme}} en {{school}}, y la escuela ha dicho que sí.",
-      "body_general": "{{sponsor}} cree en ti: presentó en tu nombre la solicitud a {{school}}, y la escuela ha dicho que sí.",
-      "share": "Se ha comprometido a pagar el {{percent}}% de tus cuotas escolares. El resto y la cuota de inscripción, si la hay, corren por tu cuenta.",
-      "share_all": "Se ha comprometido a pagar todas tus cuotas escolares. La cuota de inscripción, si la hay, es aparte.",
-      "access": "Como un padre o una madre, {{sponsor}} puede ver tus notas, tu asistencia y tus pagos en esta escuela, y pagar por ti."
+      "title": "{{sponsor}} patrocina su plaza",
+      "body": "{{sponsor}} cree en usted: presentó en su nombre la solicitud para {{programme}} en {{school}}, y la escuela ha dicho que sí.",
+      "body_general": "{{sponsor}} cree en usted: presentó en su nombre la solicitud a {{school}}, y la escuela ha dicho que sí.",
+      "share": "Se ha comprometido a pagar el {{percent}}% de sus cuotas escolares. El resto y la cuota de inscripción, si la hay, corren por su cuenta.",
+      "share_all": "Se ha comprometido a pagar todas sus cuotas escolares. La cuota de inscripción, si la hay, es aparte.",
+      "access": "Como un padre o una madre, {{sponsor}} puede ver sus notas, su asistencia y sus pagos en esta escuela, y pagar por usted."
     }
   },
   "digest": {
@@ -470,10 +470,10 @@
       "biweekly": "en las últimas dos semanas",
       "monthly": "este mes"
     },
-    "your_child": "su hija o hijo",
-    "your_child_cap": "Su hija o hijo",
+    "your_child": "tu hija o hijo",
+    "your_child_cap": "Tu hija o hijo",
     "no_due_date": "sin fecha límite",
-    "headline_empty": "Su resumen de progreso de {{school}}",
+    "headline_empty": "Tu resumen de progreso de {{school}}",
     "headline_one": "Así le va a {{names}} {{period}}",
     "headline_other": "Así les va a {{names}} {{period}}",
     "tone": {
@@ -513,11 +513,11 @@
       "missing": "{{count}} sin entregar",
       "upcoming": "{{count}} para los próximos 7 días",
       "message": "Mensaje de {{school}}: {{message}}",
-      "empty": "Su resumen de {{school}}."
+      "empty": "Tu resumen de {{school}}."
     },
     "email": {
-      "hi": "Hola, {{name}}: este es su resumen de progreso de {{school}}.",
-      "hi_anon": "Hola: este es su resumen de progreso de {{school}}.",
+      "hi": "Hola, {{name}}: este es tu resumen de progreso de {{school}}.",
+      "hi_anon": "Hola: este es tu resumen de progreso de {{school}}.",
       "message_from": "Un mensaje de {{school}}",
       "nothing_to_report": "No hay nada que informar por ahora.",
       "on_track": "{{name}} va por buen camino. ¡Muy bien!",
@@ -546,13 +546,13 @@
       "announcements": "Anuncios recientes",
       "school_wide": "Toda la escuela",
       "no_announcements": "No hay anuncios nuevos.",
-      "why": "Recibe este resumen porque {{school}} envía informes de progreso a las familias. Para dejar de recibirlo, desactive \"Resumen de progreso\" en su {{settings}}.",
+      "why": "Recibes este resumen porque {{school}} envía informes de progreso a las familias. Para dejar de recibirlo, desactiva \"Resumen de progreso\" en tu {{settings}}.",
       "settings_link": "configuración de notificaciones"
     }
   },
   "notifications": {
     "common": {
-      "your_school": "su escuela"
+      "your_school": "la escuela"
     },
     "payment_received": {
       "title": "Pago recibido: {{amount}}",
@@ -583,7 +583,7 @@
     },
     "certificate": {
       "title": "Obtuvo un certificado",
-      "body": "Su \"{{certificate}}\" de {{name}} está listo para ver y descargar."
+      "body": "Tu \"{{certificate}}\" de {{name}} está listo para ver y descargar."
     },
     "reminder": {
       "title": "Recordatorio"
@@ -598,25 +598,25 @@
       "body": "{{school}} solicitó conectar {{domain}}"
     },
     "domain_approved": {
-      "title": "Su dominio personalizado está listo para verificarse",
-      "body": "{{domain}} fue aprobado. Vaya a Configuración -> Marca -> Dominio personalizado para agregar los registros DNS y terminar la conexión."
+      "title": "Tu dominio personalizado está listo para verificarse",
+      "body": "{{domain}} fue aprobado. Ve a Configuración -> Marca -> Dominio personalizado para agregar los registros DNS y terminar la conexión."
     },
     "ownership": {
       "title": "Se transfirió la propiedad de la escuela",
-      "body_new": "Ahora es propietaria/o de {{school}}.",
-      "body_old": "La propiedad de {{school}} pasó a {{name}}. Conserva su acceso de administrador.",
-      "body_new_support": "Un administrador de la plataforma le hizo propietaria/o de {{school}}, como soporte. Si no lo esperaba, contacte al equipo de la plataforma.",
-      "body_old_support": "Un administrador de la plataforma entregó {{school}} a {{name}}, como soporte. Conserva su acceso de administrador. Si no lo esperaba, contacte de inmediato al equipo de la plataforma.",
-      "code_viewed_title": "Se vio el código de transferencia de su escuela",
-      "code_viewed_body": "{{name}} vio el código de transferencia de {{school}}. Si no fue usted, cambie su contraseña y cree un código nuevo en Configuración.",
-      "code_changed_title": "Se cambió el código de transferencia de su escuela",
-      "code_changed_body": "{{name}} creó un código de transferencia nuevo para {{school}}. El código anterior ya no funciona. Si no fue usted, cambie su contraseña de inmediato.",
-      "request_title": "Le piden que asuma {{school}}",
-      "request_body": "{{name}} quiere hacerle propietaria/o de {{school}}. Abra este enlace y confirme con su propia contraseña y el código de transferencia que {{name}} le entregue en persona. Vence en {{hours}} horas.",
+      "body_new": "Ahora eres propietaria/o de {{school}}.",
+      "body_old": "La propiedad de {{school}} pasó a {{name}}. Conservas tu acceso de administrador.",
+      "body_new_support": "Un administrador de la plataforma te hizo propietaria/o de {{school}}, como soporte. Si no lo esperabas, contacta al equipo de la plataforma.",
+      "body_old_support": "Un administrador de la plataforma entregó {{school}} a {{name}}, como soporte. Conservas tu acceso de administrador. Si no lo esperabas, contacta de inmediato al equipo de la plataforma.",
+      "code_viewed_title": "Se vio el código de transferencia de tu escuela",
+      "code_viewed_body": "{{name}} vio el código de transferencia de {{school}}. Si no fuiste tú, cambia tu contraseña y crea un código nuevo en Configuración.",
+      "code_changed_title": "Se cambió el código de transferencia de tu escuela",
+      "code_changed_body": "{{name}} creó un código de transferencia nuevo para {{school}}. El código anterior ya no funciona. Si no fuiste tú, cambia tu contraseña de inmediato.",
+      "request_title": "Te piden que asumas {{school}}",
+      "request_body": "{{name}} quiere hacerte propietaria/o de {{school}}. Abre este enlace y confirma con tu propia contraseña y el código de transferencia que {{name}} te entregue en persona. Vence en {{hours}} horas.",
       "cancelled_title": "Transferencia de la escuela cancelada",
-      "cancelled_body": "Se canceló la transferencia de {{school}} a usted. No cambió nada.",
+      "cancelled_body": "Se canceló la transferencia de {{school}} que ibas a recibir. No cambió nada.",
       "wrong_codes_title": "Transferencia de la escuela cancelada: códigos incorrectos",
-      "wrong_codes_body": "{{name}} escribió un código de transferencia incorrecto {{count}} veces, así que se canceló la transferencia de {{school}}. Si no le dio el código, cree un código nuevo en Configuración."
+      "wrong_codes_body": "{{name}} escribió un código de transferencia incorrecto {{count}} veces, así que se canceló la transferencia de {{school}}. Si no le diste el código, crea un código nuevo en Configuración."
     },
     "payout_changed": {
       "title": "Datos de pago modificados en {{school}}",
@@ -631,8 +631,8 @@
       "body": "La escuela \"{{school}}\" envió una solicitud de eliminación."
     },
     "test_mode": {
-      "title": "Modo de prueba activado en su cuenta",
-      "body": "Un administrador activó el Modo de prueba para usted — busque \"Cambiar perfil\" para probar otras vistas de cuenta."
+      "title": "Modo de prueba activado en tu cuenta",
+      "body": "Un administrador activó el Modo de prueba para ti: busca \"Cambiar perfil\" para probar otras vistas de cuenta."
     },
     "chat_message": {
       "title": "Nuevo mensaje de {{name}}"
@@ -643,19 +643,19 @@
       "body_no_email": "{{name}} (sin correo registrado) solicitó una nueva escuela: \"{{school}}\"."
     },
     "school_request_approved": {
-      "title": "¡Su escuela fue aprobada!",
-      "body": "\"{{school}}\" está lista. Ahora usted es quien la administra — inicie sesión para comenzar.",
-      "body_setup": "\"{{school}}\" está lista y usted es quien la administra. Inicie sesión para configurarla: logotipo y colores, idioma, programas, periodos, admisiones y, después, invite a docentes, estudiantes y familias."
+      "title": "¡Tu escuela fue aprobada!",
+      "body": "\"{{school}}\" está lista y ahora la administras tú. Inicia sesión para comenzar.",
+      "body_setup": "\"{{school}}\" está lista y ahora la administras tú. Inicia sesión para configurarla: logotipo y colores, idioma, programas, periodos, admisiones y, después, invita a docentes, estudiantes y familias."
     },
     "school_request_rejected": {
-      "title": "Su solicitud de escuela no fue aprobada",
-      "body": "Su solicitud para \"{{school}}\" fue rechazada.",
-      "body_notes": "Su solicitud para \"{{school}}\" fue rechazada: {{notes}}"
+      "title": "Tu solicitud de escuela no fue aprobada",
+      "body": "Tu solicitud para \"{{school}}\" fue rechazada.",
+      "body_notes": "Tu solicitud para \"{{school}}\" fue rechazada: {{notes}}"
     },
     "program_enrolled": {
-      "title": "Se le agregó a un programa",
-      "body": "Se le agregó al programa {{program}} y se le inscribió en sus cursos.",
-      "body_unnamed": "Se le agregó a un programa y se le inscribió en sus cursos."
+      "title": "Se te agregó a un programa",
+      "body": "Se te agregó al programa {{program}} y se te inscribió en sus cursos.",
+      "body_unnamed": "Se te agregó a un programa y se te inscribió en sus cursos."
     },
     "program_deleted": {
       "title": "Se eliminó un programa",
@@ -685,10 +685,10 @@
     },
     "forum": {
       "new_comment": "Nuevo comentario en: {{topic}}",
-      "mentioned_topic": "Le mencionaron en: {{topic}}",
-      "mentioned_comment": "Le mencionaron en un comentario en: {{topic}}",
-      "reacted_topic": "Alguien reaccionó a su tema: {{topic}}",
-      "reacted_comment": "Alguien reaccionó a su comentario"
+      "mentioned_topic": "Te mencionaron en: {{topic}}",
+      "mentioned_comment": "Te mencionaron en un comentario en: {{topic}}",
+      "reacted_topic": "Alguien reaccionó a tu tema: {{topic}}",
+      "reacted_comment": "Alguien reaccionó a tu comentario"
     },
     "assignment_published": {
       "title": "Nueva tarea",
@@ -700,7 +700,7 @@
     },
     "live_class_started": {
       "title": "Comenzó la clase en vivo",
-      "body": "Comenzó la clase en vivo de {{course}}. Haga clic para unirse."
+      "body": "Comenzó la clase en vivo de {{course}}. Haz clic para unirte."
     },
     "live_class_scheduled": {
       "title": "Clase en vivo programada",
@@ -709,12 +709,12 @@
     "transcript": {
       "title": "Historial académico disponible",
       "title_semester": "Historial académico disponible - {{semester}}",
-      "body": "Su historial académico del semestre ya está disponible."
+      "body": "Tu historial académico del semestre ya está disponible."
     },
     "extension": {
       "title": "Prórroga concedida: {{title}}",
-      "body": "Su nueva fecha límite es {{date}}.",
-      "body_waived": "Su nueva fecha límite es {{date}}. Se eliminó la penalización por retraso."
+      "body": "Tu nueva fecha límite es {{date}}.",
+      "body_waived": "Tu nueva fecha límite es {{date}}. Se eliminó la penalización por retraso."
     },
     "quiz_scores_released": {
       "title": "Resultados del cuestionario publicados: {{title}}",
@@ -735,7 +735,7 @@
       "score": "Calificación: {{score}}",
       "score_points": "Calificación: {{score}} / {{points}}",
       "penalty": "(incluye una penalización de {{percent}} % por retraso)",
-      "feedback": "Su docente dejó comentarios."
+      "feedback": "Tu docente dejó comentarios."
     },
     "attendance_alert": {
       "below_threshold": {
@@ -748,16 +748,16 @@
       }
     },
     "role_changed": {
-      "title": "Su función en {{school}} ha cambiado",
-      "body": "Ahora es {{role}} en {{school}}. Lo que puede ver y hacer allí sigue su nueva función."
+      "title": "Tu función en {{school}} ha cambiado",
+      "body": "Ahora eres {{role}} en {{school}}. Lo que puedes ver y hacer allí sigue tu nueva función."
     },
     "removed_from_school": {
       "title": "Ha sido retirado de {{school}}",
-      "body": "Un administrador de {{school}} retiró su cuenta de la escuela. Su cuenta y sus otras escuelas no se ven afectadas."
+      "body": "Un administrador de {{school}} retiró tu cuenta de la escuela. Tu cuenta y tus otras escuelas no se ven afectadas."
     },
     "invitation_accepted": {
       "title": "{{name}} se unió a {{school}}",
-      "body": "{{name}} aceptó su invitación y se unió como {{role}}."
+      "body": "{{name}} aceptó tu invitación y se unió como {{role}}."
     },
     "due_soon": {
       "title_single": "Vence pronto: {{title}}",
@@ -766,8 +766,8 @@
       "line": "{{title}} ({{course}}) vence el {{date}}."
     },
     "course_assigned": {
-      "title": "Usted enseña {{course}}",
-      "body": "Ahora es el docente de {{course}}: la lista de estudiantes, las calificaciones y la asistencia están en su panel."
+      "title": "Enseñas {{course}}",
+      "body": "Ahora eres el docente de {{course}}: la lista de estudiantes, las calificaciones y la asistencia están en tu panel."
     },
     "submission_copy": {
       "title": "Nueva entrega: {{student}} – {{title}}",
@@ -777,13 +777,13 @@
       "answer": "Respuesta: {{answer}}"
     },
     "course_enrolled": {
-      "title": "Ya estás matriculado en {{course}}",
-      "body": "Bienvenido a {{school}}. Tu curso está en tu panel.",
-      "body_tuition": "Bienvenido a {{school}}. Consulta tu página de pagos para ver lo que queda por pagar."
+      "title": "Ya está matriculado en {{course}}",
+      "body": "Bienvenido a {{school}}. Su curso está en su panel.",
+      "body_tuition": "Bienvenido a {{school}}. Consulte su página de pagos para ver lo que queda por pagar."
     },
     "enrollment_pending": {
       "title": "Solicitud de matrícula: {{course}}",
-      "body": "{{name}} pidió matricularse en {{course}} en {{school}} y debe {{amount}} para hacerlo. Un pago con tarjeta lo matricula automáticamente; ¿pagó por Zelle? Abre la matrícula en Admisiones y marca el pago como recibido."
+      "body": "{{name}} pidió matricularse en {{course}} en {{school}} y debe {{amount}} para hacerlo. Un pago con tarjeta lo matricula automáticamente; ¿pagó por Zelle? Abra la matrícula en Admisiones y marque el pago como recibido."
     },
     "enrollment_done": {
       "title": "Nueva matrícula: {{course}}",
@@ -792,25 +792,25 @@
     },
     "enrollment_extra_payment": {
       "title": "Llegó un segundo pago",
-      "body_credit": "Llegó un segundo pago con tarjeta de {{amount}} para la matrícula de {{name}} en {{course}}, que ya estaba pagada. Queda como saldo a favor en su cuenta: reembólsalo desde tu panel de Stripe (referencia {{reference}}) si no quería pagar dos veces.",
-      "body_refund": "Llegó un pago con tarjeta de {{amount}} para la matrícula de {{name}} en {{course}}, que ya no está abierta. Reembólsalo desde tu panel de Stripe (referencia {{reference}})."
+      "body_credit": "Llegó un segundo pago con tarjeta de {{amount}} para la matrícula de {{name}} en {{course}}, que ya estaba pagada. Queda como saldo a favor en su cuenta: reembólselo desde su panel de Stripe (referencia {{reference}}) si no quería pagar dos veces.",
+      "body_refund": "Llegó un pago con tarjeta de {{amount}} para la matrícula de {{name}} en {{course}}, que ya no está abierta. Reembólselo desde su panel de Stripe (referencia {{reference}})."
     },
     "enrollment_stuck": {
-      "title": "Una matrícula pagada necesita tu atención",
+      "title": "Una matrícula pagada necesita su atención",
       "body": "{{name}} pagó {{amount}} para matricularse en {{course}}, pero no se pudo completar: {{reason}} Abre Admisiones para matricularle o rechazar y reembolsar."
     },
     "stray_card_payment": {
       "title": "Pago con tarjeta por revisar: {{amount}}",
-      "body": "{{payer}} pagó {{amount}} con tarjeta, pero aquello que pagaba ya no existe aquí o ya no es de ese importe (por ejemplo, una cuenta o solicitud eliminada mientras pagaba). No figura en ninguno de tus registros. Reembólsalo desde tu panel de Stripe (referencia {{reference}}) o contacta con esa persona si quieres conservarlo.",
-      "body_no_payer": "Alguien pagó {{amount}} con tarjeta, pero aquello que pagaba ya no existe aquí o ya no es de ese importe (por ejemplo, una cuenta o solicitud eliminada mientras pagaba). No figura en ninguno de tus registros. Reembólsalo desde tu panel de Stripe (referencia {{reference}})."
+      "body": "{{payer}} pagó {{amount}} con tarjeta, pero aquello que pagaba ya no existe aquí o ya no es de ese importe (por ejemplo, una cuenta o solicitud eliminada mientras pagaba). No figura en ninguno de sus registros. Reembólselo desde su panel de Stripe (referencia {{reference}}) o contacte con esa persona si quiere conservarlo.",
+      "body_no_payer": "Alguien pagó {{amount}} con tarjeta, pero aquello que pagaba ya no existe aquí o ya no es de ese importe (por ejemplo, una cuenta o solicitud eliminada mientras pagaba). No figura en ninguno de sus registros. Reembólselo desde su panel de Stripe (referencia {{reference}})."
     },
     "tuition_overpaid": {
       "title": "Pago duplicado: {{amount}} de saldo a favor",
-      "body": "{{name}} pagó {{amount}} con tarjeta por algo que ya estaba pagado (dos pagos al mismo tiempo). Quedó registrado como saldo a favor para su próximo cargo; reembólsalo desde tu panel de Stripe (referencia {{reference}}) si lo prefieres."
+      "body": "{{name}} pagó {{amount}} con tarjeta por algo que ya estaba pagado (dos pagos al mismo tiempo). Quedó registrado como saldo a favor para su próximo cargo; reembólselo desde su panel de Stripe (referencia {{reference}}) si lo prefiere."
     },
     "application_fee_paid_twice": {
       "title": "Tasa de solicitud pagada dos veces",
-      "body": "Llegó un segundo pago con tarjeta de {{amount}} para una tasa de solicitud que ya estaba pagada o exonerada. Reembólsalo desde tu panel de Stripe (referencia {{reference}})."
+      "body": "Llegó un segundo pago con tarjeta de {{amount}} para una tasa de solicitud que ya estaba pagada o exonerada. Reembólselo desde su panel de Stripe (referencia {{reference}})."
     },
     "admissions_fee_paid": {
       "title": "Cuota de solicitud pagada: {{name}} ({{school}})",
@@ -818,8 +818,8 @@
     },
     "admissions_application": {
       "title": "Nueva solicitud en {{school}}",
-      "body": "{{name}} solicitó {{what}} en {{school}}. Abre la solicitud en Admisiones para revisarla.",
-      "body_general": "{{name}} presentó una solicitud en {{school}}. Abre la solicitud en Admisiones para revisarla."
+      "body": "{{name}} solicitó {{what}} en {{school}}. Abra la solicitud en Admisiones para revisarla.",
+      "body_general": "{{name}} presentó una solicitud en {{school}}. Abra la solicitud en Admisiones para revisarla."
     },
     "tuition_refunded": {
       "title": "Reembolso hecho en Stripe: {{amount}}",
@@ -832,22 +832,22 @@
     "owner_power": {
       "granted_title": "Nuevo permiso en {{school}}",
       "revoked_title": "Permiso retirado en {{school}}",
-      "granted_payouts": "El propietario de {{school}} le permite ahora cambiar los datos de pago de la escuela: el destinatario de Zelle, la cuenta de Stripe y las instrucciones de pago.",
-      "granted_web_address": "El propietario de {{school}} le permite ahora cambiar la dirección web de la escuela y su dominio propio.",
-      "granted_deletion": "El propietario de {{school}} le permite ahora solicitar la eliminación de la escuela.",
-      "revoked_payouts": "El propietario de {{school}} ya no le permite cambiar los datos de pago de la escuela.",
-      "revoked_web_address": "El propietario de {{school}} ya no le permite cambiar la dirección web ni el dominio de la escuela.",
-      "revoked_deletion": "El propietario de {{school}} ya no le permite solicitar la eliminación de la escuela.",
-      "granted_admission_payments": "El propietario de {{school}} le permite ahora cambiar lo que pagan los solicitantes y los patrocinadores para completar una admisión, y los ajustes de patrocinio.",
-      "revoked_admission_payments": "El propietario de {{school}} ya no le permite cambiar los pagos de admisión ni los ajustes de patrocinio."
+      "granted_payouts": "El propietario de {{school}} te permite ahora cambiar los datos de pago de la escuela: el destinatario de Zelle, la cuenta de Stripe y las instrucciones de pago.",
+      "granted_web_address": "El propietario de {{school}} te permite ahora cambiar la dirección web de la escuela y su dominio propio.",
+      "granted_deletion": "El propietario de {{school}} te permite ahora solicitar la eliminación de la escuela.",
+      "revoked_payouts": "El propietario de {{school}} ya no te permite cambiar los datos de pago de la escuela.",
+      "revoked_web_address": "El propietario de {{school}} ya no te permite cambiar la dirección web ni el dominio de la escuela.",
+      "revoked_deletion": "El propietario de {{school}} ya no te permite solicitar la eliminación de la escuela.",
+      "granted_admission_payments": "El propietario de {{school}} te permite ahora cambiar lo que pagan los solicitantes y los patrocinadores para completar una admisión, y los ajustes de patrocinio.",
+      "revoked_admission_payments": "El propietario de {{school}} ya no te permite cambiar los pagos de admisión ni los ajustes de patrocinio."
     },
     "owner_power_used": {
       "title_web_address": "Dirección web cambiada en {{school}}",
       "title_deletion": "Eliminación solicitada para {{school}}",
-      "body_web_address": "{{name}} cambió la dirección web de {{school}} a: {{detail}}. Los enlaces con la dirección anterior dejan de funcionar. Si no lo esperaba, abra Identidad visual y revíselo de inmediato.",
-      "body_custom_domain": "{{name}} pidió conectar el dominio {{detail}} a {{school}}. Si no lo esperaba, abra Identidad visual y revíselo de inmediato.",
-      "body_custom_domain_removed": "{{name}} desconectó el dominio propio de {{school}}. Si no lo esperaba, abra Identidad visual y revíselo.",
-      "body_deletion": "{{name}} pidió a la plataforma que elimine {{school}}. Si no lo esperaba, contacte de inmediato al equipo de la plataforma.",
+      "body_web_address": "{{name}} cambió la dirección web de {{school}} a: {{detail}}. Los enlaces con la dirección anterior dejan de funcionar. Si no lo esperabas, abre Identidad visual y revísalo de inmediato.",
+      "body_custom_domain": "{{name}} pidió conectar el dominio {{detail}} a {{school}}. Si no lo esperabas, abre Identidad visual y revísalo de inmediato.",
+      "body_custom_domain_removed": "{{name}} desconectó el dominio propio de {{school}}. Si no lo esperabas, abre Identidad visual y revísalo.",
+      "body_deletion": "{{name}} pidió a la plataforma que elimine {{school}}. Si no lo esperabas, contacta de inmediato al equipo de la plataforma.",
       "title_admission_payments": "Pagos de admisión o ajustes de patrocinio cambiados en {{school}}",
       "body_admission_payments": "{{name}} cambió lo que pagan los solicitantes o los patrocinadores para completar una admisión en {{school}}, o sus ajustes de patrocinio."
     },
@@ -857,12 +857,12 @@
     },
     "admissions_sponsored": {
       "title": "Nueva solicitud patrocinada a {{school}}",
-      "body": "{{sponsor}} presentó la solicitud de {{name}} para {{what}} y se ofrece a pagar el {{percent}}% de las cuotas escolares. Contacta con {{sponsor}} para confirmar y dar las gracias, y luego revisa la solicitud en Admisiones.",
-      "body_general": "{{sponsor}} presentó la solicitud de {{name}} y se ofrece a pagar el {{percent}}% de las cuotas escolares. Contacta con {{sponsor}} para confirmar y dar las gracias, y luego revisa la solicitud en Admisiones."
+      "body": "{{sponsor}} presentó la solicitud de {{name}} para {{what}} y se ofrece a pagar el {{percent}}% de las cuotas escolares. Contacte con {{sponsor}} para confirmar y dar las gracias, y luego revise la solicitud en Admisiones.",
+      "body_general": "{{sponsor}} presentó la solicitud de {{name}} y se ofrece a pagar el {{percent}}% de las cuotas escolares. Contacte con {{sponsor}} para confirmar y dar las gracias, y luego revise la solicitud en Admisiones."
     },
     "donation_promised": {
       "title": "{{name}} quiere donar {{amount}}",
-      "body": "Cuando llegue el dinero (referencia {{reference}}), márcalo como recibido en Apoyo y le daremos las gracias por correo."
+      "body": "Cuando llegue el dinero (referencia {{reference}}), márquelo como recibido en Apoyo y le daremos las gracias por correo."
     },
     "donation_received": {
       "title": "{{name}} donó {{amount}}",
@@ -922,27 +922,27 @@
       "body": "Stripe indica que la cuenta de su escuela no puede aceptar pagos con tarjeta ahora (necesita atención en Stripe, o se desconectó de esta plataforma). Las páginas de pago ya no ofrecen la tarjeta. Abra Contabilidad, Configuración para ver qué necesita Stripe."
     },
     "help_requested": {
-      "title": "{{name}} le pide ayuda",
-      "body": "Abra Sesiones de ayuda para aceptar o rechazar."
+      "title": "{{name}} te pide ayuda",
+      "body": "Abre Sesiones de ayuda para aceptar o rechazar."
     },
     "help_offered": {
-      "title": "{{name}} le ofrece ayuda",
-      "body": "Abra Sesiones de ayuda para aceptar o rechazar. No se comparte nada hasta que usted dé su código."
+      "title": "{{name}} te ofrece ayuda",
+      "body": "Abre Sesiones de ayuda para aceptar o rechazar. No se comparte nada hasta que des tu código."
     },
     "help_accepted": {
       "title": "{{name}} aceptó",
-      "body": "Abra Sesiones de ayuda para continuar con el código."
+      "body": "Abre Sesiones de ayuda para continuar con el código."
     },
     "help_declined": {
       "title": "{{name}} no puede ayudar ahora",
-      "body": "Puede pedírselo a otra persona en Sesiones de ayuda."
+      "body": "Puedes pedírselo a otra persona en Sesiones de ayuda."
     },
     "help_started": {
-      "title": "{{name}} le está ayudando en su cuenta",
-      "body": "Vea lo que hace, o deténgalo en cualquier momento, en Sesiones de ayuda."
+      "title": "{{name}} te está ayudando en tu cuenta",
+      "body": "Mira lo que hace, o detenlo en cualquier momento, en Sesiones de ayuda."
     },
     "help_ended": {
-      "title": "Su sesión de ayuda terminó",
+      "title": "Tu sesión de ayuda terminó",
       "body": "{{name}} la finalizó."
     },
     "help_solved": {
@@ -972,7 +972,7 @@
     },
     "payer_reopened": {
       "title": "Pago Zelle de nuevo en revisión: {{amount}}",
-      "body": "{{school}} volvió a poner tu pago Zelle de {{amount}} (código {{memo}}) en \"esperando la confirmación de la escuela\". Motivo: {{reason}} No necesitas enviarlo de nuevo."
+      "body": "{{school}} volvió a poner su pago Zelle de {{amount}} (código {{memo}}) en \"esperando la confirmación de la escuela\". Motivo: {{reason}} No necesita enviarlo de nuevo."
     },
     "confirm_again": {
       "title": "Confirme de nuevo este pago por Zelle: {{amount}}",
@@ -980,7 +980,7 @@
     }
   },
   "errors": {
-    "email_unverified": "Primero confirme su correo. Abra el aviso \"Confirme su correo\" (o la página Confirmar correo) y escriba el código de 6 dígitos que le enviamos. Los datos de cobro y las transferencias de escuela esperan esta confirmación."
+    "email_unverified": "Primero hay que confirmar el correo de la cuenta. El código de 6 dígitos que enviamos se escribe en el aviso \"Confirma tu correo\" (o en la página Confirmar correo). Los datos de cobro y las transferencias de escuela esperan esta confirmación."
   },
   "disputes": {
     "someone": "Un pagador",

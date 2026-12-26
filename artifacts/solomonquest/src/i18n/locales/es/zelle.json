@@ -82,8 +82,8 @@
     "reviewBody": "Después de enviar, la página de su solicitud muestra cómo pagar la tarifa con Zelle (solo cuentas bancarias de EE. UU.). ¿Está fuera de EE. UU.? Comuníquese con {{school}} para otras formas de pago.",
     "submit": "Enviar solicitud",
     "savedBodyZelle": "Su solicitud está guardada. Pague la tarifa con Zelle abajo; la escuela la revisará cuando confirme el pago.",
-    "adminByZelle": "Los pagos con tarjeta no están conectados, así que los solicitantes pagan la tarifa con Zelle (tarifas en dólares, solo cuentas bancarias de EE. UU.). Confirme cada pago en Contabilidad > Zelle.",
-    "adminOrZelle": "O active Zelle en Contabilidad > Configuración para cobrar una tarifa en dólares con Zelle."
+    "adminByZelle": "Los pagos con tarjeta no están conectados, así que los solicitantes pagan la tarifa con Zelle (tarifas en dólares, solo cuentas bancarias de EE. UU.). Confirma cada pago en Contabilidad > Zelle.",
+    "adminOrZelle": "O activa Zelle en Contabilidad > Configuración para cobrar una tarifa en dólares con Zelle."
   },
   "setup": {
     "eyebrow": "Formas de pago",
@@ -183,7 +183,7 @@
     "undoReject": "Deshacer “no recibido”",
     "undoConfirmTitle": "¿Deshacer esta confirmación?",
     "undoRejectTitle": "¿Volver a en espera?",
-    "undoBody": "El pago Zelle de {{amount}} (código {{memo}}) vuelve a “Esperando la confirmación de la escuela”, para que puedas revisarlo de nuevo.",
+    "undoBody": "El pago Zelle de {{amount}} (código {{memo}}) vuelve a “Esperando la confirmación de la escuela”, para que pueda revisarlo de nuevo.",
     "undoConfirmWhat": "El pago registrado en el libro se anula (queda en el historial, marcado como anulado) y el saldo vuelve a subir. El recibo aparecerá como anulado.",
     "undoConfirmFeeWhat": "La cuota de solicitud vuelve a quedar sin pagar. No es posible una vez que la solicitud fue aprobada o rechazada.",
     "undoReasonLabel": "Motivo",
@@ -191,7 +191,7 @@
     "undoReasonHelp": "Se avisa al pagador de que el pago vuelve a revisión, con este motivo. No necesita enviarlo de nuevo.",
     "undoSubmit": "Volver a en espera",
     "reopenedToast": "Volvió a esperar confirmación",
-    "reopenFailed": "No se pudo deshacer. Inténtalo de nuevo."
+    "reopenFailed": "No se pudo deshacer. Inténtelo de nuevo."
   },
   "dash": {
     "eyebrow": "Zelle",

@@ -1,0 +1,3 @@
+# file:key | why it may stay
+sops:sops.staff-getting-started.steps[4].tip | "su contacto" is the students' contact
+sops:sops.super-analytics.steps[2].action | "sus temas" are the topics of the help sessions

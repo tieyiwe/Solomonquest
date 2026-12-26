@@ -23,8 +23,8 @@
     "back": "Volver al resumen",
     "subtitle": "Saldo, calendario de pagos y recibos.",
     "subtitleFor": "Saldo, calendario de pagos y recibos de {{name}}.",
-    "chooseStudent": "Elige un estudiante",
-    "noChildren": "Aún no hay estudiantes vinculados a tu cuenta.",
+    "chooseStudent": "Elija un estudiante",
+    "noChildren": "Aún no hay estudiantes vinculados a su cuenta.",
     "noTuitionFor": "No hay colegiatura registrada para {{name}}.",
     "noTuitionThis": "No hay colegiatura registrada para este estudiante.",
     "schedule": "Calendario de pagos",
@@ -36,7 +36,7 @@
       "partial": "Pago parcial",
       "pending": "Sin pagar"
     },
-    "flexibleItem": "Paga cualquier importe, en cualquier momento",
+    "flexibleItem": "Pague cualquier importe, en cualquier momento",
     "dueBy": "Saldo total a pagar antes del {{date}}"
   }
 }

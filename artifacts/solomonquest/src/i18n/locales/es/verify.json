@@ -1,16 +1,16 @@
 {
   "cert": {
     "docTitle": "Verificar un certificado · SolomonQuest",
-    "unavailable": "La verificación no está disponible en este momento. Inténtelo de nuevo en breve.",
+    "unavailable": "La verificación no está disponible en este momento. Inténtalo de nuevo en breve.",
     "eyebrow": "Verificación de certificados",
     "title": "Verificar un certificado",
-    "lead": "Cada certificado emitido a través de SolomonQuest lleva un número único. Ingréselo para ver a quién se otorgó, qué escuela lo emitió y si sigue siendo válido.",
+    "lead": "Cada certificado emitido a través de SolomonQuest lleva un número único. Ingrésalo para ver a quién se otorgó, qué escuela lo emitió y si sigue siendo válido.",
     "number": "Número de certificado",
     "placeholder": "p. ej., SQ-AB12-CD34-EF56",
     "submit": "Verificar",
     "checking": "Verificando…",
     "notFoundTitle": "No se encontró el certificado",
-    "notFoundBody": "No encontramos un certificado con el número <code>{{code}}</code>. Compruebe que lo escribió exactamente como aparece impreso, incluidos los guiones.",
+    "notFoundBody": "No encontramos un certificado con el número <code>{{code}}</code>. Comprueba que lo escribió exactamente como aparece impreso, incluidos los guiones.",
     "valid": "Certificado válido",
     "revoked": "Este certificado fue revocado",
     "validNote": "Emitido por la escuela indicada abajo a través de SolomonQuest.",
@@ -20,7 +20,7 @@
     "course": "Curso",
     "program": "Programa",
     "issued": "Emitido",
-    "questions": "¿Preguntas sobre un certificado? Comuníquese con la escuela que lo emitió. <link>Centro de ayuda</link>"
+    "questions": "¿Preguntas sobre un certificado? Comunícate con la escuela que lo emitió. <link>Centro de ayuda</link>"
   },
   "certPage": {
     "copied": "Enlace de verificación copiado",
@@ -32,20 +32,20 @@
     "validIssued": "Válido · emitido el {{date}}",
     "revoked": "Revocado",
     "revokedOn": "Revocado el {{date}}",
-    "tip": "Consejo: en el cuadro de impresión elija <b>Guardar como PDF</b>, horizontal, sin márgenes."
+    "tip": "Consejo: en el cuadro de impresión elige <b>Guardar como PDF</b>, horizontal, sin márgenes."
   },
   "transcript": {
-    "notFound": "Este código para compartir no es válido. Compruebe que lo escribió correctamente. También puede haber caducado o haber sido retirado por el estudiante.",
+    "notFound": "Este código para compartir no es válido. Comprueba que lo escribió correctamente. También puede haber caducado o haber sido retirado por el estudiante.",
     "requestFailed": "La solicitud falló",
     "eyebrow": "Historiales académicos",
-    "lead": "Ingrese el código para compartir el expediente que le dio el estudiante. Los estudiantes crean estos códigos desde su página de expediente en SolomonQuest.",
+    "lead": "Ingresa el código para compartir el expediente que le dio el estudiante. Los estudiantes crean estos códigos desde su página de expediente en SolomonQuest.",
     "submit": "Ver historial",
     "id": "ID: {{id}}",
     "empty": "Aún no hay registros en el historial.",
     "na": "N/D",
     "another": "Consultar otro",
-    "certInstead": "¿Quiere verificar un certificado? <link>Verificar un certificado</link>",
-    "tooMany": "Demasiados intentos. Espere unos minutos e inténtelo de nuevo.",
+    "certInstead": "¿Quieres verificar un certificado? <link>Verificar un certificado</link>",
+    "tooMany": "Demasiados intentos. Espera unos minutos e inténtalo de nuevo.",
     "code": "Código para compartir",
     "codePlaceholder": "p. ej. K7P2-XM9Q",
     "codeHelp": "8 letras y números. Los guiones y las mayúsculas son opcionales.",

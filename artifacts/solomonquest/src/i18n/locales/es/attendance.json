@@ -1,6 +1,17 @@
 {
-  "status": { "present": "Presente", "late": "Tarde", "absent": "Ausente", "excused": "Justificada", "unmarked": "Sin marcar" },
-  "source": { "teacher": "Marcado por el docente", "self": "Registro del estudiante", "call": "Se unió a la llamada", "video": "Se unió a la clase en vivo" },
+  "status": {
+    "present": "Presente",
+    "late": "Tarde",
+    "absent": "Ausente",
+    "excused": "Justificada",
+    "unmarked": "Sin marcar"
+  },
+  "source": {
+    "teacher": "Marcado por el docente",
+    "self": "Registro del estudiante",
+    "call": "Se unió a la llamada",
+    "video": "Se unió a la clase en vivo"
+  },
   "hint": {
     "checkedIn": "Se registró a las {{time}}",
     "joinedCall": "Se unió a la llamada a las {{time}}",
@@ -27,7 +38,11 @@
     "rollLabel": "Estudiantes",
     "definition": "Presente y tarde cuentan como asistencia. Las ausencias justificadas no cuentan en el porcentaje, y los días sin marcar no cuentan."
   },
-  "tabs": { "roll": "Pasar lista", "summary": "Resumen", "changes": "Cambios" },
+  "tabs": {
+    "roll": "Pasar lista",
+    "summary": "Resumen",
+    "changes": "Cambios"
+  },
   "markAll": "Marcar a todos presentes",
   "markRest_one": "Marcar al otro {{count}} como presente",
   "markRest_other": "Marcar a los otros {{count}} como presentes",
@@ -128,5 +143,7 @@
     "flagAbsencesCourse_one": "{{count}} ausencia seguida ({{course}})",
     "flagAbsencesCourse_other": "{{count}} ausencias seguidas ({{course}})"
   },
-  "parent": { "rate": "{{percent}} % de asistencia" }
+  "parent": {
+    "rate": "{{percent}} % de asistencia"
+  }
 }

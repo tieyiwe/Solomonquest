@@ -52,7 +52,7 @@
       "problems": [
         { "q": "Dice \"Este identificador ya está en uso.\"", "a": "Otra escuela lo usa. Agrega tu ciudad o una palabra corta, por ejemplo colegio-luz-lima." },
         { "q": "Mi dominio personalizado muestra Error en la verificación.", "a": "Compara cada registro (Tipo, Host / Nombre, Valor) con tu proveedor de DNS carácter por carácter, guarda y espera unas horas." },
-        { "q": "Dice que solo el propietario de la escuela, o un administrador autorizado por él, puede cambiar esto.", "a": "La dirección web y el dominio propio pertenecen al propietario de la escuela. Puede verlos, pero no cambiarlos hasta que el propietario se lo permita. Todo lo demás de Identidad visual se sigue guardando." }
+        { "q": "Dice que solo el propietario de la escuela, o un administrador autorizado por él, puede cambiar esto.", "a": "La dirección web y el dominio propio pertenecen al propietario de la escuela. Puedes verlos, pero no cambiarlos hasta que el propietario te lo permita. Todo lo demás de Identidad visual se sigue guardando." }
       ]
     },
     "admin-school-settings": {
@@ -150,7 +150,7 @@
       "problems": [
         { "q": "No le llegó el correo.", "a": "Pídele que revise el correo no deseado. Si dice Vencido, elimina la invitación y envía una nueva." },
         { "q": "Invité a alguien con el rol equivocado.", "a": "Elimina la invitación pendiente en la pestaña Invitaciones e invítalo de nuevo. Si ya entró, usa Cambiar rol." },
-        { "q": "Alguien dice que Únase a su escuela no lo hizo miembro.", "a": "Ahora se entra por solicitud: Únase a su escuela abre tu formulario, y la cuenta se crea cuando lo apruebas. Si las solicitudes están cerradas, la página le pide que solicite una invitación: envíasela desde aquí." }
+        { "q": "Alguien dice que Unirse a una escuela no lo hizo miembro.", "a": "Ahora se entra por solicitud: Unirse a una escuela abre tu formulario, y la cuenta se crea cuando lo apruebas. Si las solicitudes están cerradas, la página pide solicitar una invitación: envíasela desde aquí." }
       ]
     },
     "admin-bulk-import": {
@@ -179,30 +179,30 @@
     },
     "admin-onboard-existing-students": {
       "title": "Incorporar estudiantes existentes y sus calificaciones anteriores",
-      "summary": "Lleve a SolomonQuest una escuela que ya tiene estudiantes: importe a los estudiantes, sus calificaciones anteriores, revise los expedientes y luego envíe las invitaciones.",
+      "summary": "Lleva a SolomonQuest una escuela que ya tiene estudiantes: importa a los estudiantes, sus calificaciones anteriores, revisa los expedientes y luego envía las invitaciones.",
       "before": [
-        "Ha iniciado sesión como administrador de la escuela y sus programas y cursos ya existen.",
-        "Exporte dos hojas de cálculo de su sistema anterior en CSV: estudiantes (nombre, correo, programa, cursos, correos de los padres) y calificaciones anteriores (correo del estudiante, curso, periodo, año escolar, porcentaje o letra, créditos)."
+        "Has iniciado sesión como administrador de la escuela y los programas y cursos ya existen.",
+        "Exporta dos hojas de cálculo de tu sistema anterior en CSV: estudiantes (nombre, correo, programa, cursos, correos de los padres) y calificaciones anteriores (correo del estudiante, curso, periodo, año escolar, porcentaje o letra, créditos)."
       ],
       "steps": [
-        { "action": "Abra Importación masiva, quédese en Estudiantes y descargue la plantilla de estudiantes. Rellénela, con los correos de los padres separados por ;.", "where": "Importación masiva > Estudiantes" },
-        { "action": "Elija el archivo de estudiantes. Revise la vista previa: las filas Nuevo se invitan, las filas Actualizar coinciden con un estudiante o invitación que ya tiene.", "where": "Importación masiva > Estudiantes", "tip": "Importar el mismo archivo otra vez nunca invita a nadie dos veces: solo añade lo que cambió." },
-        { "action": "Desactive \"Enviar las invitaciones por correo ahora\" e importe. Los estudiantes se crean como invitaciones aún no enviadas.", "where": "Importación masiva > Estudiantes", "warning": "Mantenga las invitaciones retenidas hasta que estén las calificaciones anteriores, para que los estudiantes vean un expediente completo la primera vez que entren." },
-        { "action": "Abra la pestaña Calificaciones anteriores y descargue su plantilla. Una fila por estudiante, curso y periodo; indique un porcentaje, una letra (A a F, se permiten + y -) o ambos.", "where": "Importación masiva > Calificaciones anteriores" },
-        { "action": "Elija el archivo de calificaciones, corrija en su hoja las filas marcadas en rojo (o importe ya las filas correctas) y toque Importar.", "where": "Importación masiva > Calificaciones anteriores", "tip": "Hasta 10.000 filas por archivo. Una fila del mismo estudiante, curso y periodo actualiza la calificación en lugar de añadir otra." },
-        { "action": "Para un estudiante que llega a mitad de año, abra su expediente y use Añadir calificación anterior para escribir las notas de su escuela anterior.", "where": "Usuarios > Estudiantes > el estudiante > Expediente" },
-        { "action": "Revise uno o dos expedientes: las calificaciones anteriores aparecen primero como \"Registro anterior\" y cuentan en el promedio.", "where": "Usuarios > Estudiantes > el estudiante > Expediente" },
-        { "action": "Envíe las invitaciones: toque \"Enviar invitaciones retenidas\" (o seleccione algunas y elija Enviar).", "where": "Usuarios > Invitaciones" }
+        { "action": "Abre Importación masiva, quédate en Estudiantes y descarga la plantilla de estudiantes. Rellénala, con los correos de los padres separados por ;.", "where": "Importación masiva > Estudiantes" },
+        { "action": "Elige el archivo de estudiantes. Revisa la vista previa: las filas Nuevo se invitan, las filas Actualizar coinciden con un estudiante o invitación que ya tienes.", "where": "Importación masiva > Estudiantes", "tip": "Importar el mismo archivo otra vez nunca invita a nadie dos veces: solo añade lo que cambió." },
+        { "action": "Desactiva \"Enviar las invitaciones por correo ahora\" e importa. Los estudiantes se crean como invitaciones aún no enviadas.", "where": "Importación masiva > Estudiantes", "warning": "Mantén las invitaciones retenidas hasta que estén las calificaciones anteriores, para que los estudiantes vean un expediente completo la primera vez que entren." },
+        { "action": "Abre la pestaña Calificaciones anteriores y descarga su plantilla. Una fila por estudiante, curso y periodo; indica un porcentaje, una letra (A a F, se permiten + y -) o ambos.", "where": "Importación masiva > Calificaciones anteriores" },
+        { "action": "Elige el archivo de calificaciones, corrige en tu hoja las filas marcadas en rojo (o importa ya las filas correctas) y toca Importar.", "where": "Importación masiva > Calificaciones anteriores", "tip": "Hasta 10.000 filas por archivo. Una fila del mismo estudiante, curso y periodo actualiza la calificación en lugar de añadir otra." },
+        { "action": "Para un estudiante que llega a mitad de año, abre su expediente y usa Añadir calificación anterior para escribir las notas de su escuela anterior.", "where": "Usuarios > Estudiantes > el estudiante > Expediente" },
+        { "action": "Revisa uno o dos expedientes: las calificaciones anteriores aparecen primero como \"Registro anterior\" y cuentan en el promedio.", "where": "Usuarios > Estudiantes > el estudiante > Expediente" },
+        { "action": "Envía las invitaciones: toca \"Enviar invitaciones retenidas\" (o selecciona algunas y elige Enviar).", "where": "Usuarios > Invitaciones" }
       ],
       "done": [
         "Cada estudiante aparece en Invitaciones (o en Estudiantes cuando se une), ninguno repetido.",
-        "La importación de calificaciones anteriores terminó sin filas fallidas que aún necesite.",
+        "La importación de calificaciones anteriores terminó sin filas fallidas que aún necesites.",
         "Un expediente de muestra enseña las calificaciones anteriores y el promedio esperado.",
         "Las invitaciones retenidas se han enviado."
       ],
       "problems": [
-        { "q": "Una fila de calificaciones dice que no hay estudiante con ese correo.", "a": "Importe primero al estudiante (pestaña Estudiantes) o compruebe que el correo coincide con el de su cuenta o invitación." },
-        { "q": "Las calificaciones anteriores de un estudiante aún no están en su expediente.", "a": "Las calificaciones de un estudiante invitado se vinculan cuando acepta la invitación. Envíe la invitación si sigue retenida." },
+        { "q": "Una fila de calificaciones dice que no hay estudiante con ese correo.", "a": "Importa primero al estudiante (pestaña Estudiantes) o comprueba que el correo coincide con el de su cuenta o invitación." },
+        { "q": "Las calificaciones anteriores de un estudiante aún no están en su expediente.", "a": "Las calificaciones de un estudiante invitado se vinculan cuando acepta la invitación. Envía la invitación si sigue retenida." },
         { "q": "¿Cómo cuenta en el promedio una calificación solo en letra?", "a": "Por su letra en la escala de 4 puntos: A 4, B 3, C 2, D 1, F 0. Un + o - cuenta como la letra simple. Los cursos marcados como no completados no cuentan." }
       ]
     },
@@ -243,7 +243,7 @@
         { "action": "Para eliminar a alguien, abre el menú de acciones de la fila, elige Eliminar usuario, escribe su nombre tal como aparece y toca Eliminar definitivamente.", "warning": "Se borran para siempre sus entregas, calificaciones, mensajes e inscripciones. No se puede deshacer.", "tip": "Quien también pertenece a otra escuela solo se quita de la tuya: su cuenta y su otra escuela siguen." },
         { "action": "Si el estudiante tiene pagos registrados en Contabilidad, un aviso rojo indica cuántos. Eliminar al estudiante también borra esos pagos de tus cuentas (ingresos, recibos y exportaciones). Para conservarlos, quita al estudiante de sus cursos; para continuar, toca Eliminar estudiante y pagos." },
         { "action": "Para eliminar a varias personas, márcalas, toca Eliminar en la barra que aparece y escribe el número de personas para confirmar.", "tip": "Los administradores, los propietarios de escuela y los estudiantes con pagos en Contabilidad se omiten, cada uno con su motivo en el resumen. Elimina a ese estudiante por separado para confirmar los pagos." },
-        { "action": "Decida qué puede usar cada rol en Permisos por rol: chat, mensajes, tareas, calificaciones, clases en vivo, notas, el asistente y más, agrupados por área. Una función desactivada desaparece del menú de ese rol y el servidor la rechaza; los administradores nunca se ven afectados. Los cambios se aplican al instante.", "where": "Configuración > Permisos por rol" }
+        { "action": "Decide qué puede usar cada rol en Permisos por rol: chat, mensajes, tareas, calificaciones, clases en vivo, notas, el asistente y más, agrupados por área. Una función desactivada desaparece del menú de ese rol y el servidor la rechaza; los administradores nunca se ven afectados. Los cambios se aplican al instante.", "where": "Configuración > Permisos por rol" }
       ],
       "done": [
         "El nuevo rol de la persona aparece en Usuarios.",
@@ -271,7 +271,7 @@
         { "action": "Edita el titular y el mensaje (los marcadores como {programName} se completan solos), agrega la fecha de inicio, los próximos pasos, los documentos requeridos y una persona de contacto. Toca Enviarme una prueba y luego Guardar detalles de admisión." },
         { "action": "Para cobrar una cuota, abre Cuota de solicitud, activa Cobrar una cuota de solicitud, escribe el monto y toca Guardar cuota.", "tip": "Sin Stripe, los solicitantes pagan la cuota por Zelle (solo en dólares) y tú la confirmas en Contabilidad > Zelle." },
         { "action": "En la pestaña Programas, da a un programa su propia cuota o mensaje si lo necesita y toca Guardar configuración del programa." },
-        { "action": "Vuelve a Admisiones y toca Publicar ahora. La página muestra Solicitudes ABIERTAS.", "where": "Admisiones > Publicar ahora", "tip": "Mientras las solicitudes estén abiertas, las familias pueden elegir tu escuela en Únase a su escuela. Quien no tiene cuenta confirma su correo con un código de 6 dígitos y solo obtiene una cuenta cuando lo apruebas." }
+        { "action": "Vuelve a Admisiones y toca Publicar ahora. La página muestra Solicitudes ABIERTAS.", "where": "Admisiones > Publicar ahora", "tip": "Mientras las solicitudes estén abiertas, las familias pueden elegir tu escuela en Unirse a una escuela. Quien no tiene cuenta confirma su correo con un código de 6 dígitos y solo obtiene una cuenta cuando lo apruebas." }
       ],
       "done": [
         "Admisiones muestra Solicitudes ABIERTAS.",
@@ -311,34 +311,34 @@
         { "q": "Un solicitante sin cuenta perdió el enlace a su solicitud.", "a": "Está en el correo de \"solicitud recibida\" y en cada correo de estado que le envíes. Cambiar el estado (por ejemplo, a En revisión) envía un correo nuevo con el enlace." },
         { "q": "Alguien necesita un lugar pero no se postuló en línea, o las solicitudes están cerradas.", "a": "Envíale una invitación de estudiante: Admisiones la enlaza en \"¿Vas a admitir a alguien que no se postuló en línea?\"." },
         { "q": "La solicitud tiene la etiqueta Patrocinio.", "a": "Alguien presentó la solicitud de este estudiante y prometió pagar parte de las cuotas. Llama al patrocinador antes de aprobar: consulta Atender a un patrocinador y aprobar al estudiante." },
-        { "q": "Al aprobar, dice que el pago no se ha recibido, o lo pide primero.", "a": "Su escuela pide un pago para completar la admisión. Consulte Pedir un pago para completar una admisión." }
+        { "q": "Al aprobar, dice que el pago no se ha recibido, o lo pide primero.", "a": "Tu escuela pide un pago para completar la admisión. Consulta Pedir un pago para completar una admisión." }
       ]
     },
     "admin-admission-payments": {
       "title": "Pedir un pago para completar una admisión",
-      "summary": "Decida si los solicitantes y patrocinadores pagan con la solicitud, después de aprobar o más tarde con las cuotas, y siga cada pago hasta la inscripción o el reembolso.",
+      "summary": "Decide si los solicitantes y patrocinadores pagan con la solicitud, después de aprobar o más tarde con las cuotas, y sigue cada pago hasta la inscripción o el reembolso.",
       "before": [
-        "Usted es el propietario de la escuela, o el propietario le permitió Pagos de admisión y patrocinio.",
-        "La cuota de inscripción está definida y hay cómo pagarle: Stripe, Zelle o instrucciones de pago."
+        "Eres el propietario de la escuela, o el propietario te permitió Pagos de admisión y patrocinio.",
+        "La cuota de inscripción está definida y hay cómo pagarte: Stripe, Zelle o instrucciones de pago."
       ],
       "steps": [
-        { "action": "Abra Colegiaturas y vaya a Pagos para completar una admisión. Elija cuándo paga el solicitante la cuota de inscripción: más tarde con las cuotas, con la solicitud o después de aprobar.", "where": "Colegiaturas > Pagos para completar una admisión", "tip": "Después de aprobar es lo recomendado: nadie paga por una plaza que no obtiene, así que no hay nada que reembolsar." },
-        { "action": "Elija cuándo paga un patrocinador, y qué: la cuota de inscripción, la parte mínima de las cuotas o ambas. La parte mínima se define en Apoyo > Configuración." },
-        { "action": "Si se paga con la solicitud, decida si la cuota de inscripción es reembolsable. Si un programa necesita otras reglas, añádalo en Diferente para un programa. Toque Guardar.", "warning": "Si no es reembolsable, la página de pago lo dice claramente y hay que marcar una casilla para aceptarlo antes de pagar. Usted solo conserva la cuota de quien aceptó." },
-        { "action": "Abra una solicitud. La ficha de pago muestra lo que se debe y si está pagado. Los pagos con tarjeta se marcan solos. Cuando llegue dinero por Zelle u otra vía, toque Marcar como recibido.", "where": "Admisiones" },
-        { "action": "Apruebe. Con Después de aprobar, toque Aprobar y pedir el pago: el solicitante o patrocinador recibe un correo, y el estudiante queda inscrito en cuanto llega el dinero. Solo entonces recibe la buena noticia el estudiante patrocinado.", "tip": "Lo pagado se descuenta de la cuenta de cuotas del estudiante: nada se cobra dos veces." },
-        { "action": "Si rechaza a alguien que ya pagó, un pago con tarjeta se reembolsa solo. Los demás aparecen en Reembolsos por enviar, al inicio de Admisiones: devuelva el dinero y toque Ya lo devolví.", "where": "Admisiones" }
+        { "action": "Abre Colegiaturas y ve a Pagos para completar una admisión. Elige cuándo paga el solicitante la cuota de inscripción: más tarde con las cuotas, con la solicitud o después de aprobar.", "where": "Colegiaturas > Pagos para completar una admisión", "tip": "Después de aprobar es lo recomendado: nadie paga por una plaza que no obtiene, así que no hay nada que reembolsar." },
+        { "action": "Elige cuándo paga un patrocinador, y qué: la cuota de inscripción, la parte mínima de las cuotas o ambas. La parte mínima se define en Apoyo > Configuración." },
+        { "action": "Si se paga con la solicitud, decide si la cuota de inscripción es reembolsable. Si un programa necesita otras reglas, añádelo en Diferente para un programa. Toca Guardar.", "warning": "Si no es reembolsable, la página de pago lo dice claramente y hay que marcar una casilla para aceptarlo antes de pagar. Solo conservas la cuota de quien aceptó." },
+        { "action": "Abre una solicitud. La ficha de pago muestra lo que se debe y si está pagado. Los pagos con tarjeta se marcan solos. Cuando llegue dinero por Zelle u otra vía, toca Marcar como recibido.", "where": "Admisiones" },
+        { "action": "Aprueba. Con Después de aprobar, toca Aprobar y pedir el pago: el solicitante o patrocinador recibe un correo, y el estudiante queda inscrito en cuanto llega el dinero. Solo entonces recibe la buena noticia el estudiante patrocinado.", "tip": "Lo pagado se descuenta de la cuenta de cuotas del estudiante: nada se cobra dos veces." },
+        { "action": "Si rechazas a alguien que ya pagó, un pago con tarjeta se reembolsa solo. Los demás aparecen en Reembolsos por enviar, al inicio de Admisiones: devuelve el dinero y toca Ya lo devolví.", "where": "Admisiones" }
       ],
       "done": [
         "Las solicitudes nuevas muestran qué se debe y cuándo.",
         "Reembolsos por enviar está vacío."
       ],
       "problems": [
-        { "q": "¿Puedo admitir a alguien que no puede pagar ahora?", "a": "Sí. En la ficha de pago toque Seguir sin él e indique un motivo. Queda registrado con su nombre. Los cargos siguen en la cuenta de cuotas; para perdonarlos, use una exención en Contabilidad." },
-        { "q": "Un reembolso con tarjeta no se completó.", "a": "Puede que su saldo de Stripe sea bajo. En Reembolsos por enviar, toque Reintentar la tarjeta más tarde, o envíe el dinero de otra forma y toque Ya lo devolví." },
+        { "q": "¿Puedo admitir a alguien que no puede pagar ahora?", "a": "Sí. En la ficha de pago toca Seguir sin él e indica un motivo. Queda registrado con tu nombre. Los cargos siguen en la cuenta de cuotas; para perdonarlos, usa una exención en Contabilidad." },
+        { "q": "Un reembolso con tarjeta no se completó.", "a": "Puede que tu saldo de Stripe sea bajo. En Reembolsos por enviar, toca Reintentar la tarjeta más tarde, o envía el dinero de otra forma y toca Ya lo devolví." },
         { "q": "Cambié la cuota. ¿Qué pasa con las solicitudes ya hechas?", "a": "Conservan el importe y las condiciones de reembolso con que se hicieron. Solo las nuevas cambian." },
-        { "q": "Alguien pagó pero aún no está inscrito.", "a": "Recibe una notificación con el motivo. Resuélvalo, abra la solicitud y apruébela de nuevo. El pago está seguro y cuenta una sola vez." },
-        { "q": "Los ajustes están desactivados.", "a": "Pertenecen al propietario de la escuela. Puede permitirle Pagos de admisión y patrocinio en Usuarios." }
+        { "q": "Alguien pagó pero aún no está inscrito.", "a": "Recibes una notificación con el motivo. Resuélvelo, abre la solicitud y apruébala de nuevo. El pago está seguro y cuenta una sola vez." },
+        { "q": "Los ajustes están desactivados.", "a": "Pertenecen al propietario de la escuela. Puede permitirte Pagos de admisión y patrocinio en Usuarios." }
       ]
     },
     "admin-standalone-enrollment": {
@@ -386,8 +386,8 @@
         "Un estudiante recién inscrito ve los cargos en su página de Colegiatura y en Contabilidad > Saldos de estudiantes."
       ],
       "problems": [
-        { "q": "¿La cuota de inscripción puede ser parte de la colegiatura?", "a": "Sí. En el precio del programa (Programas, o Colegiatura > Precios), active Parte de la colegiatura debajo de su cuota de inscripción. Con un precio de 1,000 y una cuota de 100, a un estudiante nuevo se le cobran 100 de inscripción + 900 de colegiatura. Desactivado, los 100 se suman aparte. A un estudiante que ya pagó la inscripción en su escuela se le cobra el precio completo como colegiatura. Quienes ya tienen cargos no cambian." },
-        { "q": "¿Se puede pagar la cuota de inscripción antes de inscribir al estudiante?", "a": "Sí. Más abajo en la página Colegiaturas, el propietario elige si se paga con la solicitud o después de aprobar, y si es reembolsable. Consulte Pedir un pago para completar una admisión." },
+        { "q": "¿La cuota de inscripción puede ser parte de la colegiatura?", "a": "Sí. En el precio del programa (Programas, o Colegiatura > Precios), activa Parte de la colegiatura debajo de su cuota de inscripción. Con un precio de 1,000 y una cuota de 100, a un estudiante nuevo se le cobran 100 de inscripción + 900 de colegiatura. Desactivado, los 100 se suman aparte. A un estudiante que ya pagó la inscripción en su escuela se le cobra el precio completo como colegiatura. Quienes ya tienen cargos no cambian." },
+        { "q": "¿Se puede pagar la cuota de inscripción antes de inscribir al estudiante?", "a": "Sí. Más abajo en la página Colegiaturas, el propietario elige si se paga con la solicitud o después de aprobar, y si es reembolsable. Consulta Pedir un pago para completar una admisión." },
         { "q": "Un curso dentro de un programa tiene su propio precio.", "a": "Los estudiantes de un programa pagan solo la matrícula del programa, nunca los precios de sus cursos. Un curso dentro de un programa ya no puede tener precio propio (su página lo indica); un precio antiguo queda guardado pero nunca se cobra, y la página de Matrícula lo muestra." },
         { "q": "Cambié un precio entre fijo y flexible. ¿Qué pasa con los estudiantes ya cobrados?", "a": "Nada: conservan el cargo y el calendario con que se les cobró y nunca se les cobra dos veces. Solo los estudiantes admitidos o inscritos después tienen las nuevas condiciones. Ajusta el cargo de un estudiante existente desde Contabilidad si hace falta." },
         { "q": "La sección de la cuota de inscripción dice que no está activada.", "a": "Pide al administrador de la plataforma que ejecute fees-and-tuition.sql. Los precios de colegiatura ya funcionan." }
@@ -482,7 +482,7 @@
       ],
       "problems": [
         { "q": "Familias fuera de EE. UU. preguntan por Zelle.", "a": "Zelle solo funciona entre cuentas bancarias de EE. UU. Quienes están en otros países siguen tus instrucciones de pago." },
-        { "q": "Dice que solo el propietario de la escuela, o un administrador autorizado por él, puede cambiar esto.", "a": "Las instrucciones de pago, Zelle y Stripe deciden adónde va el dinero de la escuela, por eso pertenecen al propietario. Pida al propietario que le permita los datos de pago." }
+        { "q": "Dice que solo el propietario de la escuela, o un administrador autorizado por él, puede cambiar esto.", "a": "Las instrucciones de pago, Zelle y Stripe deciden adónde va el dinero de la escuela, por eso pertenecen al propietario. Pide al propietario que te permita los datos de pago." }
       ]
     },
     "admin-zelle-setup": {
@@ -505,7 +505,7 @@
       ],
       "problems": [
         { "q": "Dice que Zelle todavía no está configurado en la plataforma.", "a": "El responsable de la plataforma debe terminar primero la configuración de Zelle. Pregunta al equipo de la plataforma." },
-        { "q": "Dice que solo el propietario de la escuela, o un administrador autorizado por él, puede cambiar esto.", "a": "El destinatario de Zelle decide adónde va el dinero de la escuela, por eso pertenece al propietario. Pida al propietario que le permita los datos de pago." }
+        { "q": "Dice que solo el propietario de la escuela, o un administrador autorizado por él, puede cambiar esto.", "a": "El destinatario de Zelle decide adónde va el dinero de la escuela, por eso pertenece al propietario. Pide al propietario que te permita los datos de pago." }
       ]
     },
     "admin-zelle-confirm": {
@@ -604,7 +604,7 @@
       ],
       "steps": [
         { "action": "Abre Permisos por rol y elige un rol: Docente, Estudiante o Personal.", "where": "Configuración > Permisos por rol" },
-        { "action": "Desactive el chat, el foro o los mensajes para un rol que no deba usarlos (por ejemplo, estudiantes de cursos inferiores). Desaparecen de su menú al instante, y la aplicación indica que la escuela los desactivó si abre un enlace antiguo." },
+        { "action": "Desactiva el chat, el foro o los mensajes para un rol que no deba usarlos (por ejemplo, estudiantes de cursos inferiores). Desaparecen de su menú al instante, y la aplicación indica que la escuela los desactivó si abre un enlace antiguo." },
         { "action": "Conoce los canales: cada curso tiene su canal y cada programa un chat general. Los mensajes directos son entre dos personas.", "where": "Chat" },
         { "action": "Para escribir a una persona, toca Mensaje en su fila de Usuarios (o en el menú ⋯ de la fila), o en su ficha de estudiante o docente. Abre tu conversación individual con ella, siempre la misma, o la inicia.", "where": "Usuarios", "tip": "Mensaje es solo para miembros de tu escuela. No aparece para ti mismo, para una cuenta suspendida ni mientras ves una escuela en modo de solo lectura." },
         { "action": "Explica la traducción al equipo: en una conversación, el botón de traducir (\"Traducir los mensajes a mi idioma\") muestra los mensajes en el idioma de cada quien. Cada persona lo activa para sí.", "tip": "Los mensajes traducidos dicen \"Traducido del…\" y pueden volver al texto original con Ver original." }
@@ -648,7 +648,7 @@
       ],
       "steps": [
         { "action": "Usa el selector de escuela en la parte superior para pasar de una escuela a otra. Todo lo que ves pasa a ser de esa escuela.", "tip": "En el teléfono, el selector ocupa el lugar del nombre de la escuela en la barra superior." },
-        { "action": "Abre Todas mis escuelas en la barra lateral (en Sus escuelas) para ver las cifras clave de cada escuela lado a lado.", "where": "Sus escuelas > Todas mis escuelas" },
+        { "action": "Abre Todas mis escuelas en la barra lateral (en Tus escuelas) para ver las cifras clave de cada escuela lado a lado.", "where": "Tus escuelas > Todas mis escuelas" },
         { "action": "Toca Ir al panel en una escuela para trabajar en ella." },
         { "action": "Para crear una escuela nueva, elige Añadir otra escuela en el selector y sigue la configuración.", "tip": "Confirmas tu correo de inicio de sesión con un código de 6 dígitos antes de enviar la solicitud. Después la revisa un administrador de la plataforma.", "warning": "Las Analíticas, la Actividad y la Contabilidad de cada escuela siguen separadas. Los montos en monedas distintas nunca se suman." },
         { "action": "Usuarios también muestra a los miembros de esta escuela que ahora trabajan en otra de sus escuelas. Puedes cambiar su rol aquí o quitarlos de esta escuela; su otra escuela no se ve afectada.", "where": "Usuarios" }
@@ -673,7 +673,7 @@
       ],
       "steps": [
         { "action": "Abre Zona de peligro.", "where": "Configuración > Zona de peligro" },
-        { "action": "Para entregar la escuela, vaya a Transferir la propiedad de la escuela: elija al nuevo propietario y confirme con su contraseña. Acepta con su propia contraseña y el código de transferencia de la escuela (vea Transferir la propiedad de la escuela con seguridad).", "warning": "Solo el propietario de la escuela puede hacerlo, y ambos deben haber confirmado su correo. Conserva su acceso de administrador." },
+        { "action": "Para entregar la escuela, ve a Transferir la propiedad de la escuela: elige al nuevo propietario y confirma con tu contraseña. Acepta con su propia contraseña y el código de transferencia de la escuela (mira Transferir la propiedad de la escuela con seguridad).", "warning": "Solo el propietario de la escuela puede hacerlo, y ambos deben tener el correo confirmado. Conservas tu acceso de administrador." },
         { "action": "Para cerrar la escuela, resuelve cada punto de Eliminación de la escuela (estudiantes, docentes y cursos activos)." },
         { "action": "Toca Solicitar eliminación, escribe un motivo y toca Enviar solicitud.", "warning": "Si el equipo de la plataforma lo aprueba, la escuela se archiva y nadie puede usarla. Se puede restaurar durante 30 días; después, la escuela y todos sus datos se eliminan para siempre de forma automática." },
         { "action": "Espera al equipo de la plataforma. Te contactará en 1 a 2 días hábiles para confirmar." }
@@ -688,25 +688,25 @@
     },
     "owner-transfer-ownership": {
       "title": "Transferir la propiedad de la escuela con seguridad",
-      "summary": "Entregue su escuela a un nuevo propietario con su contraseña, un código de transferencia y su propia confirmación, para que nadie pueda tomarla con una sesión robada.",
+      "summary": "Entrega tu escuela a un nuevo propietario con tu contraseña, un código de transferencia y su propia confirmación, para que nadie pueda tomarla con una sesión robada.",
       "before": [
-        "Confirme su correo con el código de 6 dígitos (el aviso Confirme su correo). El futuro propietario también debe confirmar el suyo.",
+        "Confirma tu correo con el código de 6 dígitos (el aviso Confirma tu correo). El futuro propietario también debe confirmar el suyo.",
         "El futuro propietario ya es administrador o docente de esta escuela."
       ],
       "steps": [
-        { "action": "Abra la Zona de peligro y vaya a Transferir la propiedad de la escuela.", "where": "Configuración > Zona de peligro" },
-        { "action": "Elija al futuro propietario, escriba su contraseña y envíe la solicitud de transferencia.", "tip": "Recibe un correo y una notificación con un enlace. La solicitud espera 72 horas, y puede cancelarla en cualquier momento en la Zona de peligro." },
-        { "action": "Abra la tarjeta Código de transferencia y toque Mostrar. Escriba su contraseña: el código se muestra durante 60 segundos.", "where": "Configuración > Escuela > Código de transferencia", "warning": "Nunca comparta este código con nadie excepto la persona a quien le entrega la escuela. Déselo en persona o por teléfono, nunca en un chat o correo que otros puedan leer." },
-        { "action": "El futuro propietario abre el enlace, escribe su propia contraseña y el código de transferencia, y acepta.", "tip": "Tras cinco códigos incorrectos la solicitud se cancela y se le avisa." },
-        { "action": "Al terminar, ambos reciben un correo. Usted sigue como administrador, y se crea un código de transferencia nuevo para el nuevo propietario." }
+        { "action": "Abre la Zona de peligro y ve a Transferir la propiedad de la escuela.", "where": "Configuración > Zona de peligro" },
+        { "action": "Elige al futuro propietario, escribe tu contraseña y envía la solicitud de transferencia.", "tip": "Recibe un correo y una notificación con un enlace. La solicitud espera 72 horas, y puedes cancelarla en cualquier momento en la Zona de peligro." },
+        { "action": "Abre la tarjeta Código de transferencia y toca Mostrar. Escribe tu contraseña: el código se muestra durante 60 segundos.", "where": "Configuración > Escuela > Código de transferencia", "warning": "Nunca compartas este código con nadie excepto la persona a quien le entregas la escuela. Dáselo en persona o por teléfono, nunca en un chat o correo que otros puedan leer." },
+        { "action": "El futuro propietario abre el enlace, escribe su propia contraseña y el código de transferencia, y acepta.", "tip": "Tras cinco códigos incorrectos la solicitud se cancela y se te avisa." },
+        { "action": "Al terminar, ambos reciben un correo. Sigues como administrador, y se crea un código de transferencia nuevo para el nuevo propietario." }
       ],
       "done": [
         "La Zona de peligro muestra al nuevo propietario, y recibió el correo de confirmación."
       ],
       "problems": [
-        { "q": "Recibí un correo de que mi código de transferencia se vio o se cambió, y no fui yo.", "a": "Cambie su contraseña de inmediato y luego toque Crear un código nuevo en la tarjeta Código de transferencia. El código anterior deja de funcionar al instante." },
-        { "q": "Dice Primero confirme su correo.", "a": "Abra el aviso Confirme su correo, pida el código y escríbalo. Luego vuelva a intentarlo." },
-        { "q": "La persona que quiero no está en la lista.", "a": "Solo se puede elegir a administradores y docentes actuales de esta escuela. Cambie primero su rol en Usuarios." },
+        { "q": "Recibí un correo de que mi código de transferencia se vio o se cambió, y no fui yo.", "a": "Cambia tu contraseña de inmediato y luego toca Crear un código nuevo en la tarjeta Código de transferencia. El código anterior deja de funcionar al instante." },
+        { "q": "Dice que primero hay que confirmar el correo.", "a": "Abre el aviso Confirma tu correo, pide el código y escríbelo. Luego vuelve a intentarlo." },
+        { "q": "La persona que quiero no está en la lista.", "a": "Solo se puede elegir a administradores y docentes actuales de esta escuela. Cambia primero su rol en Usuarios." },
         { "q": "Ya no puedo entrar en la cuenta del propietario.", "a": "Un superadministrador de la plataforma puede transferir la escuela como soporte, con un motivo por escrito. Ambas personas reciben un correo y la acción queda registrada." }
       ]
     },
@@ -730,7 +730,7 @@
       ],
       "problems": [
         { "q": "Creo que alguien usó una cuenta que no es suya.", "a": "Restablece su contraseña desde Usuarios, revisa el Registro de auditoría y avisa al equipo de la plataforma." },
-        { "q": "Dice Demasiadas contraseñas incorrectas.", "a": "Las acciones que piden tu contraseña, como eliminar un programa o un curso, permiten 5 intentos fallidos y luego se bloquean 15 minutos. Espera y vuelve a intentarlo. ¿La olvidaste? Usa ¿Olvidó su contraseña? en la página de inicio de sesión." },
+        { "q": "Dice Demasiadas contraseñas incorrectas.", "a": "Las acciones que piden tu contraseña, como eliminar un programa o un curso, permiten 5 intentos fallidos y luego se bloquean 15 minutos. Espera y vuelve a intentarlo. ¿La olvidaste? Usa ¿Olvidaste tu contraseña? en la página de inicio de sesión." },
         { "q": "El Modo de prueba de un probador dejó de funcionar.", "a": "El Modo de prueba solo funciona para una cuenta que pertenece a una sola escuela. Si el probador se unió a otra escuela, usa una cuenta de prueba que pertenezca solo a la tuya." }
       ]
     },
@@ -997,7 +997,7 @@
         "Puedes iniciar sesión con el nuevo correo o la nueva contraseña."
       ],
       "problems": [
-        { "q": "Olvidé mi contraseña.", "a": "Toca ¿Olvidó su contraseña? en la página de inicio de sesión, o pide a tu administrador que te envíe un correo de restablecimiento." }
+        { "q": "Olvidé mi contraseña.", "a": "Toca ¿Olvidaste tu contraseña? en la página de inicio de sesión, o pide a tu administrador que te envíe un correo de restablecimiento." }
       ]
     },
     "all-change-language": {
@@ -1072,26 +1072,26 @@
       ]
     },
     "owner-allow-admins": {
-      "title": "Permita a otro administrador uno de los poderes del propietario",
-      "summary": "Cuatro cosas son solo suyas como propietario de la escuela. Deje que un administrador de confianza haga una de ellas y retírela cuando quiera.",
+      "title": "Permite a otro administrador uno de los poderes del propietario",
+      "summary": "Cuatro cosas son solo tuyas como propietario de la escuela. Deja que un administrador de confianza haga una de ellas y retírala cuando quieras.",
       "before": [
-        "Usted es el propietario de la escuela (la cuenta que creó la escuela, o a la que se transfirió la propiedad).",
+        "Eres el propietario de la escuela (la cuenta que creó la escuela, o a la que se transfirió la propiedad).",
         "La persona ya es administradora de esta escuela."
       ],
       "steps": [
-        { "action": "Abra Usuarios. La tarjeta Lo que pueden hacer los demás administradores está arriba; solo usted la ve.", "where": "Usuarios" },
-        { "action": "Busque al administrador. Cada uno tiene cuatro interruptores: Datos de pago, Dirección web, Eliminación de la escuela, y Pagos de admisión y patrocinio.", "tip": "Datos de pago incluye el destinatario de Zelle, la cuenta de Stripe, las instrucciones de pago y las indicaciones para donantes. Dirección web incluye la dirección web de la escuela y su dominio propio. Pagos de admisión y patrocinio incluye lo que pagan solicitantes y patrocinadores para completar una admisión, cuándo, si es reembolsable, y los ajustes de patrocinio." },
-        { "action": "Active solo lo que esta persona necesita. Funciona al instante, y recibe una notificación.", "warning": "Datos de pago permite cambiar adónde va el dinero de la escuela. Permítalo solo a alguien a quien confiaría la cuenta bancaria de la escuela." },
-        { "action": "Para retirarlo, desactive el interruptor. Deja de funcionar al instante, y se le avisa." },
-        { "action": "Esté atento a sus notificaciones: se le avisa cada vez que un administrador autorizado cambia los datos de pago, la dirección web o el dominio, los pagos de admisión o el patrocinio, o solicita la eliminación de la escuela." }
+        { "action": "Abre Usuarios. La tarjeta Lo que pueden hacer los demás administradores está arriba; solo tú la ves.", "where": "Usuarios" },
+        { "action": "Busca al administrador. Cada uno tiene cuatro interruptores: Datos de pago, Dirección web, Eliminación de la escuela, y Pagos de admisión y patrocinio.", "tip": "Datos de pago incluye el destinatario de Zelle, la cuenta de Stripe, las instrucciones de pago y las indicaciones para donantes. Dirección web incluye la dirección web de la escuela y su dominio propio. Pagos de admisión y patrocinio incluye lo que pagan solicitantes y patrocinadores para completar una admisión, cuándo, si es reembolsable, y los ajustes de patrocinio." },
+        { "action": "Activa solo lo que esta persona necesita. Funciona al instante, y recibe una notificación.", "warning": "Datos de pago permite cambiar adónde va el dinero de la escuela. Permítelo solo a alguien a quien confiarías la cuenta bancaria de la escuela." },
+        { "action": "Para retirarlo, desactiva el interruptor. Deja de funcionar al instante, y recibe un aviso." },
+        { "action": "Presta atención a tus notificaciones: se te avisa cada vez que un administrador autorizado cambia los datos de pago, la dirección web o el dominio, los pagos de admisión o el patrocinio, o solicita la eliminación de la escuela." }
       ],
       "done": [
         "El interruptor queda activado para ese administrador, que ya puede cambiar ese ajuste.",
-        "Todo administrador al que no autorizó ve esos ajustes desactivados."
+        "Todo administrador al que no autorizaste ve esos ajustes desactivados."
       ],
       "problems": [
-        { "q": "Un interruptor se desactivó solo.", "a": "Lo que usted permitió termina cuando la persona deja de ser administradora de la escuela, cuando se suspende su cuenta y, para todos, cuando la escuela tiene un nuevo propietario. No vuelve solo: actívelo de nuevo si aún lo necesita." },
-        { "q": "No encuentro al administrador en la tarjeta.", "a": "Solo aparecen los administradores actuales de esta escuela. Primero haga administradora a la persona y luego vuelva aquí." },
+        { "q": "Un interruptor se desactivó solo.", "a": "Lo que permitiste termina cuando la persona deja de ser administradora de la escuela, cuando se suspende su cuenta y, para todos, cuando la escuela tiene un nuevo propietario. No vuelve solo: actívalo de nuevo si aún lo necesitas." },
+        { "q": "No encuentro al administrador en la tarjeta.", "a": "Solo aparecen los administradores actuales de esta escuela. Primero haz administradora a la persona y luego vuelve aquí." },
         { "q": "¿Puede un administrador al que autoricé pasárselo a otra persona?", "a": "No. Solo el propietario de la escuela puede permitir o retirar estas cuatro cosas." }
       ]
     },
@@ -1113,7 +1113,7 @@
         "La solicitud está aprobada y el patrocinio aparece como Activo."
       ],
       "problems": [
-        { "q": "¿Puede pagar el patrocinador antes de que empiece el estudiante?", "a": "Sí. El propietario puede pedir al patrocinador la cuota de inscripción, la parte mínima o ambas, con la solicitud o después de aprobar. Consulte Pedir un pago para completar una admisión. Tras aprobar, la carta del estudiante sale cuando el patrocinador ha pagado." },
+        { "q": "¿Puede pagar el patrocinador antes de que empiece el estudiante?", "a": "Sí. El propietario puede pedir al patrocinador la cuota de inscripción, la parte mínima o ambas, con la solicitud o después de aprobar. Consulta Pedir un pago para completar una admisión. Tras aprobar, la carta del estudiante sale cuando el patrocinador ha pagado." },
         { "q": "El estudiante ya tiene una cuenta.", "a": "Comprueba con el estudiante que esa persona realmente lo patrocina. Puedes aprobar sin acceso y tocar Dar acceso de padre en Apoyo cuando el estudiante acepte." },
         { "q": "El patrocinador puede pagar menos, o más, de lo prometido.", "a": "En Apoyo, toca Cambiar la parte en ese patrocinio. El patrocinador recibe un correo con la nueva parte." },
         { "q": "El patrocinador deja de ayudar.", "a": "Toca Terminar patrocinio. Pierde el acceso que tenía, los pagos hechos se mantienen y nadie recibe correo: avisa al estudiante y acuerda cómo se paga el resto." }
@@ -1147,7 +1147,7 @@
       "title": "Recibir donaciones y dar las gracias",
       "summary": "Muestra un formulario de donación en la página de tu escuela, confirma las donaciones que lleguen y deja salir los correos de agradecimiento.",
       "before": [
-        "Los donantes tienen cómo donar: tarjeta o Zelle activados en Contabilidad, u otra forma que puedas describir.", "Para describir otra forma de donar, confirma primero tu correo (el aviso Confirme su correo)."
+        "Los donantes tienen cómo donar: tarjeta o Zelle activados en Contabilidad, u otra forma que puedas describir.", "Para describir otra forma de donar, confirma primero tu correo (el aviso Confirma tu correo)."
       ],
       "steps": [
         { "action": "Activa Permitir donaciones. Añade otra forma de donar si la necesitas, montos sugeridos y un mensaje corto, y toca Guardar.", "where": "Apoyo > Configuración", "warning": "Cualquiera que rellene el formulario ve estas instrucciones. Nunca escribas ahí una contraseña, un PIN o un acceso bancario." },
