@@ -1170,7 +1170,9 @@
   "A how-to that names a button that isn't there": null,
   "A test label shown to real people": null,
   "A test that reads the clock twice": null,
-  "A fix that opens a door another refusal kept shut": null
+  "A fix that opens a door another refusal kept shut": null,
+  "Two actions that each give way to the other": null,
+  "A test whose ids or numbers come from the clock": null
  },
  "runs": [
   {

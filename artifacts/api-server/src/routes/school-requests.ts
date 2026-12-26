@@ -553,7 +553,14 @@ router.post(
         return;
       }
       // Refused by someone else meanwhile: no school then (nobody is in it yet).
-      const meanwhile = must(await supabaseAdmin.from("school_creation_requests").select("status").eq("id", id).maybeSingle());
+      // A refusal that saw this school steps back within a moment; giving way to
+      // it at once as well left the request undecided by both.
+      const statusNow = async () => must(await supabaseAdmin.from("school_creation_requests").select("status").eq("id", id).maybeSingle());
+      let meanwhile = await statusNow();
+      for (let i = 0; i < 6 && meanwhile?.status === "rejected"; i++) {
+        await new Promise((r) => setTimeout(r, 250));
+        meanwhile = await statusNow();
+      }
       if (meanwhile?.status !== "pending") {
         if (meanwhile?.status === "rejected") must(await supabaseAdmin.from("schools").delete().eq("id", newId));
         res.status(409).json({ error: "This request was already reviewed." });

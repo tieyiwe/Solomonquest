@@ -390,6 +390,21 @@ await check("school request: approve and reject at once (or reject twice) decide
   expect(notes === "1", `requester notifications: ${notes}`);
 });
 
+await check("school request: a refusal that steps back for an approval doesn't leave the request undecided; one that stands leaves no school", async () => {
+  // The refusal is claimed between the approval's new school and its next look: always, not by luck.
+  for (const [who, name, stepsBack] of [["s1", "Tie Academy", true], ["s2", "Tie College", false]]) {
+    const id = one(`insert into school_creation_requests (requester_id, requester_name, requester_email, suggested_school_name, status, email_verified_at) values ('${u(who)}', 'T', '${who}@x.test', '${name}', 'pending', now()) returning id`).split("\n")[0];
+    sql(`create or replace function qx_tie() returns trigger language plpgsql as $$ begin update school_creation_requests set status = 'rejected' where id = '${id}'; return null; end $$; drop trigger if exists qx_tie on schools; create trigger qx_tie after insert on schools for each row execute function qx_tie()`);
+    try {
+      const approving = call("POST", `/school-requests/${id}/approve`, "super", {});
+      if (stepsBack) { for (let i = 0; i < 100 && one(`select status from school_creation_requests where id = '${id}'`) !== "rejected"; i++) await new Promise((r) => setTimeout(r, 30)); await new Promise((r) => setTimeout(r, 500)); sql(`update school_creation_requests set status = 'pending' where id = '${id}'`); }
+      const r = await approving;
+      const left = `${one(`select status from school_creation_requests where id = '${id}'`)}/${one(`select count(*) from schools where name = '${name}'`)}`;
+      expect(stepsBack ? r.status === 200 && left === "approved/1" : r.status === 409 && left === "rejected/0", `${name}: ${r.status} ${r.text.slice(0, 200)}, ${left}`);
+    } finally { sql(`drop trigger if exists qx_tie on schools; drop function if exists qx_tie()`); }
+  }
+});
+
 await check("analytics: marks are averaged as percentages of what the work is worth, for the admin and the teacher", async () => {
   sql(`delete from assignments where course_id = '${u("cA")}'`);
   const work = (title, points, grades) => {

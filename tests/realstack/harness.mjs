@@ -64,9 +64,10 @@ const isTable = (t) => meta.cols.has(t);
 let checkSeq = Math.floor(Date.now() / 1000) % 0xfffff;
 export const A = { toU: new Map(), toA: new Map() };
 let aliasSeq = 0;
+// Always with a letter (the "a"): the checks that write an id in capitals need one, and the clock alone sometimes gave none.
 function freshUuid() {
   aliasSeq++;
-  return `${checkSeq.toString(16).padStart(8, "0")}-0000-4000-8000-${aliasSeq.toString(16).padStart(12, "0")}`;
+  return `${checkSeq.toString(16).padStart(8, "0")}-0000-4000-a000-${aliasSeq.toString(16).padStart(12, "0")}`;
 }
 export function alias(a) {
   if (!A.toU.has(a)) { const u = freshUuid(); A.toU.set(a, u); A.toA.set(u, a); }
