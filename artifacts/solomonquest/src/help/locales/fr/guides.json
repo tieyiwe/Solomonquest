@@ -1584,10 +1584,7 @@
   "turn off": "désactiver",
   "Getting started as staff": "Bien démarrer en tant que membre du personnel",
   "What staff members can do in SolomonQuest.": "Ce que le personnel peut faire dans SolomonQuest.",
-  "You land on Overview. It shows the courses you've been added to, announcements and what's coming up.": "Vous arrivez sur Vue d'ensemble. Elle montre les cours auxquels vous êtes ajouté, les annonces et ce qui arrive.",
   "Your sidebar": "Votre barre latérale",
-  "Overview, Calendar, Assignments, Quizzes, Forum, Transcript, Chat, Tuition, Certificates and Help Center, plus Terms & Scheduling for staff. Your courses are listed under My Courses.": "Vue d'ensemble, Calendrier, Devoirs, Quiz, Forum, Relevé de notes, Chat, Scolarité, Certificats et Centre d'aide, plus Périodes et planning pour le personnel. Vos cours sont listés sous Mes cours.",
-  "Open Terms & Scheduling at the bottom of the sidebar to add or edit terms and see which classes run in each.": "Ouvrez Périodes et planning en bas de la barre latérale pour ajouter ou modifier des périodes et voir quelles classes ont lieu dans chacune.",
   "Community": "Communauté",
   "Use the Forum, Chat and Messages to support students and teachers. Notes and the assistant (Sol) sit in the top bar; on a phone, open them from the small gold tab at the bottom right.": "Utilisez le Forum, le Chat et les Messages pour accompagner élèves et enseignants. Notes et l'assistant (Sol) se trouvent dans la barre du haut ; sur téléphone, ouvrez-les depuis le petit onglet doré en bas à droite.",
   "What you can see (e.g. student contact info) is set by your school admin under Role Permissions.": "Ce que vous pouvez voir (ex. les coordonnées des élèves) est défini par l'administrateur de l'école dans Autorisations par rôle.",
@@ -2926,5 +2923,8 @@
   "When the app locks": "Quand l'application se verrouille",
   "After a while without use (30 minutes unless the platform team changed it), SolomonQuest locks. Enter your password to carry on: what you were typing is still there.": "Après un moment sans activité (30 minutes, sauf si l'équipe de la plateforme l'a changé), SolomonQuest se verrouille. Entrez votre mot de passe pour reprendre : ce que vous écriviez est toujours là.",
   "It never locks during a quiz, a playing video or a live class. On a shared computer, always sign out when you finish.": "Il ne se verrouille jamais pendant un quiz, une vidéo en lecture ou un cours en direct. Sur un ordinateur partagé, déconnectez-vous toujours quand vous avez fini.",
-  "idle": "inactif"
+  "idle": "inactif",
+  "You land on Overview: unread messages and chats, your next 7 days, the terms, announcements and the procedures for your work.": "Vous arrivez sur Vue d'ensemble : messages et discussions non lus, vos 7 prochains jours, les périodes, les annonces et les procédures pour votre travail.",
+  "Overview, Calendar, Chat, Messages, Forum, Terms & Scheduling, SOP hub, Help sessions and Help Center. If you also take a course here (or did), Assignments, Quizzes, Transcript, Tuition and Certificates are there too, and your Overview has a My studies part.": "Vue d'ensemble, Calendrier, Discussion, Messages, Forum, Périodes et horaires, Procédures (SOP), Sessions d'aide et Centre d'aide. Si vous suivez aussi un cours ici (ou en avez suivi un), Devoirs, Quiz, Relevé de notes, Scolarité et Certificats y sont aussi, et votre Vue d'ensemble a une partie Mes études.",
+  "Open Terms & Scheduling in the sidebar to add or edit terms and see which classes run in each.": "Ouvrez Périodes et horaires dans la barre latérale pour ajouter ou modifier des périodes et voir quelles classes ont lieu dans chacune."
 }

@@ -122,32 +122,44 @@ export function getTeacherLinks(): NavLink[] {
 /** Teacher tab bar: Overview, Assignments, Gradebook, Attendance. */
 export const TEACHER_TAB_HREFS = ["/dashboard/teacher", "/dashboard/teacher/assignments", "/dashboard/teacher/gradebook", "/dashboard/teacher/attendance"];
 
-/** Students and staff (staff share the student shell, plus Terms and SOPs). */
-export function getStudentLinks(role?: string | null): NavLink[] {
-  return [
-    { href: "/dashboard/student", label: t("nav.overview"), icon: LayoutDashboard, exact: true },
-    { href: "/calendar", label: t("nav.calendar"), icon: CalendarDays, exact: false },
-    { href: "/dashboard/student/assignments", label: t("nav.assignments"), icon: FileText, exact: false },
-    { href: "/dashboard/student/quizzes", label: t("nav.quizzes"), icon: ClipboardList, exact: false },
-    { href: "/forum", label: t("nav.forum"), icon: MessageSquare, exact: false },
-    { href: "/dashboard/student/transcript", label: t("nav.transcript"), shortLabel: t("nav.short.transcript"), icon: Scroll, exact: false },
-    ...(role !== "staff"
-      ? [{ href: "/reports/students/me", label: t("nav.progressReport"), icon: FileBarChart, exact: false }]
-      : []),
-    { href: "/chat", label: t("nav.chat"), icon: MessageSquare, exact: false },
-    { href: "/messages", label: t("nav.messages"), icon: Mail, exact: false },
-    { href: "/dashboard/student/tuition", label: t("nav.tuition"), icon: Wallet, exact: false },
-    { href: "/dashboard/student/certificates", label: t("nav.certificates"), icon: Award, exact: false },
+/** The student's own pages. Staff see them only when they study in the school too. */
+const studyLinks = (): NavLink[] => [
+  { href: "/dashboard/student/assignments", label: t("nav.assignments"), icon: FileText, exact: false },
+  { href: "/dashboard/student/quizzes", label: t("nav.quizzes"), icon: ClipboardList, exact: false },
+  { href: "/dashboard/student/transcript", label: t("nav.transcript"), shortLabel: t("nav.short.transcript"), icon: Scroll, exact: false },
+  { href: "/dashboard/student/tuition", label: t("nav.tuition"), icon: Wallet, exact: false },
+  { href: "/dashboard/student/certificates", label: t("nav.certificates"), icon: Award, exact: false },
+];
+
+/** Students and staff share the layout (and /dashboard/student), not the menu. */
+export function getStudentLinks(role?: string | null, studies = true): NavLink[] {
+  const overview = { href: "/dashboard/student", label: t("nav.overview"), icon: LayoutDashboard, exact: true };
+  const calendar = { href: "/calendar", label: t("nav.calendar"), icon: CalendarDays, exact: false };
+  const forum = { href: "/forum", label: t("nav.forum"), icon: MessageSquare, exact: false };
+  const chat = { href: "/chat", label: t("nav.chat"), icon: MessageSquare, exact: false };
+  const messages = { href: "/messages", label: t("nav.messages"), icon: Mail, exact: false };
+  const help = [
     { href: "/help-sessions", label: t("nav.helpSessions"), icon: Handshake, exact: false },
     { href: "/help", label: t("nav.helpCenter"), icon: HelpCircle, exact: false },
-    ...(role === "staff"
-      ? [
-          { href: "/dashboard/admin/terms", label: t("nav.termsScheduling"), icon: CalendarDays, exact: false },
-          { href: "/sops", label: t("nav.sops"), icon: BookOpenCheck, exact: false },
-        ]
-      : []),
+  ];
+  if (role === "staff") {
+    return [
+      overview, calendar, chat, messages, forum,
+      { href: "/dashboard/admin/terms", label: t("nav.termsScheduling"), icon: CalendarRange, exact: false },
+      { href: "/sops", label: t("nav.sops"), icon: BookOpenCheck, exact: false },
+      ...(studies ? studyLinks() : []),
+      ...help,
+    ];
+  }
+  const [assignments, quizzes, transcript, tuition, certificates] = studyLinks();
+  return [
+    overview, calendar, assignments, quizzes, forum, transcript,
+    { href: "/reports/students/me", label: t("nav.progressReport"), icon: FileBarChart, exact: false },
+    chat, messages, tuition, certificates, ...help,
   ];
 }
+/** Staff tab bar: the first four of these that are switched on. */
+export const STAFF_TAB_HREFS = ["/dashboard/student", "/calendar", "/chat", "/messages", "/sops", "/dashboard/admin/terms", "/forum"];
 /** Student tab bar: Overview, Calendar, Assignments, Transcript. */
 export const STUDENT_TAB_HREFS = ["/dashboard/student", "/calendar", "/dashboard/student/assignments", "/dashboard/student/transcript"];
 

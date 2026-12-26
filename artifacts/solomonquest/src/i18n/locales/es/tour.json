@@ -141,11 +141,11 @@
   "staff": {
     "s1": {
       "title": "¡Bienvenido, miembro del personal! 👋",
-      "description": "Como miembro del personal tienes acceso a cursos, recursos, debates del foro y comunicación con estudiantes. Veamos lo que puedes hacer."
+      "description": "Como miembro del personal tienes tus mensajes, el calendario, los periodos y los procedimientos de la escuela en un solo lugar. Veamos lo que puedes hacer."
     },
     "s2": {
       "title": "Resumen del personal",
-      "description": "Tu Resumen muestra tus cursos asignados, próximos eventos y tareas pendientes que te asignaron los administradores."
+      "description": "Tu Resumen muestra los mensajes sin leer, tus próximos 7 días, los periodos, los anuncios y los procedimientos para tu trabajo. Si también tomas un curso aquí, está en Mis estudios."
     },
     "s3": {
       "title": "Participa en los debates del foro",

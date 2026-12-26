@@ -1365,8 +1365,8 @@
         "You accepted your staff invitation and can sign in."
       ],
       "steps": [
-        { "action": "Sign in. You land on Overview with the courses you were added to, announcements and what's coming up.", "where": "Overview", "link": "/dashboard/student" },
-        { "action": "Your sidebar has Calendar, Assignments, Quizzes, Forum, Transcript, Chat, Tuition, Certificates, Help Center and, for staff, Terms & Scheduling." },
+        { "action": "Sign in. You land on Overview: unread messages, your next 7 days, the terms, announcements and the procedures for your work.", "where": "Overview", "link": "/dashboard/student" },
+        { "action": "Your menu has Calendar, Chat, Messages, Forum, Terms & Scheduling, SOP hub, Help sessions and Help Center. If you also take a course here, your student pages are there too." },
         { "action": "Use Terms & Scheduling to keep the school's terms and class schedule up to date.", "where": "Terms & Scheduling", "link": "/dashboard/admin/terms" },
         { "action": "Support students and teachers through the Forum, Chat and Messages.", "where": "Chat", "link": "/chat" },
         { "action": "Use Calendar to see due dates, live classes and reminders in one place.", "where": "Calendar", "link": "/calendar", "tip": "What you can see about students (for example contact info) is set by your admin under Role Permissions." }

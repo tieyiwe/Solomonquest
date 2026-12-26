@@ -35,16 +35,22 @@ const APPLIES: Record<RoleFeature, string[]> = {
 /** The last answer, for code outside React (the search palette's page index). */
 let latest: RoleFeatures = ALL_ON;
 export const latestFeatures = (): RoleFeatures => latest;
+let latestStudies = true;
+export const latestStudiesHere = (): boolean => latestStudies;
 
-export function useMyFeatures(): RoleFeatures {
+function useMyPermissions() {
   const { user } = useAuth();
   const gated = !!user && GATED.has(user.role ?? "");
-  const { data } = useQuery({
+  return { user, gated, ...useQuery({
     queryKey: ["/api/permissions/my", user?.id ?? null, user?.schoolId ?? null, user?.role ?? null],
     enabled: gated,
     staleTime: 30_000,
-    queryFn: () => authedApi<{ unrestricted?: boolean; features?: Partial<RoleFeatures> }>("/permissions/my"),
-  });
+    queryFn: () => authedApi<{ unrestricted?: boolean; features?: Partial<RoleFeatures>; studies?: boolean }>("/permissions/my"),
+  }) };
+}
+
+export function useMyFeatures(): RoleFeatures {
+  const { user, gated, data } = useMyPermissions();
   const role = user?.role ?? "";
   const listed = data?.unrestricted ? undefined : data?.features;
   const features: RoleFeatures =
@@ -53,6 +59,20 @@ export function useMyFeatures(): RoleFeatures {
       : ALL_ON;
   latest = features;
   return features;
+}
+
+/**
+ * Does the caller study (or did they) in the school they are working in?
+ * Always for a student. For a staff member it decides whether the student
+ * pages are in their menu and on their home page: false while the answer is
+ * on its way, true when it can't be had, so nobody loses sight of their
+ * grades or of what they owe.
+ */
+export function useStudiesHere(): boolean {
+  const { user, data, isError } = useMyPermissions();
+  const studies = user?.role !== "staff" || (data ? data.studies !== false : isError);
+  latestStudies = studies;
+  return studies;
 }
 
 /** Menu entries that belong to a feature: hidden when it is off. */

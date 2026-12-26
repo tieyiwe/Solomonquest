@@ -2,6 +2,7 @@ import { Router, type IRouter } from "express";
 import { supabaseAdmin } from "../lib/supabase";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { callerHasSchoolRole } from "../lib/tenant";
+import { hasStudiedIn } from "../lib/courseAccess";
 import { featureAppliesTo, featuresFor, invalidateRoleFeatures, ROLE_FEATURES } from "../lib/roleFeatures";
 
 const router: IRouter = Router();
@@ -25,11 +26,12 @@ router.get("/permissions/my", requireAuth, async (req: AuthenticatedRequest, res
     if ((role !== "teacher" && role !== "student" && role !== "staff") || !req.schoolId) {
       return res.json({ role, unrestricted: true, features: {} });
     }
-    const all = await featuresFor(req.schoolId, role);
+    // Staff see the student pages in their menu only when they study (or studied) here themselves.
+    const [all, studies] = await Promise.all([featuresFor(req.schoolId, role), role === "staff" && req.userId ? hasStudiedIn(req.userId, req.schoolId) : undefined]);
     const features = Object.fromEntries(
       ROLE_FEATURES.filter((f) => featureAppliesTo(f, role) && all[f]).map((f) => [f, true]),
     );
-    return res.json({ role, unrestricted: false, features });
+    return res.json({ role, unrestricted: false, features, ...(studies === undefined ? {} : { studies }) });
   } catch {
     return res.status(503).json({ error: "Service temporarily unavailable. Please try again." });
   }

@@ -113,9 +113,9 @@ export const staffGuides: Guide[] = [
     where: "Your dashboard",
     keywords: ["staff", "role", "what can i do", "dashboard"],
     steps: [
-      { title: "Your dashboard", text: "You land on Overview. It shows the courses you've been added to, announcements and what's coming up." },
-      { title: "Your sidebar", text: "Overview, Calendar, Assignments, Quizzes, Forum, Transcript, Chat, Tuition, Certificates and Help Center, plus Terms & Scheduling for staff. Your courses are listed under My Courses." },
-      { title: "Terms & Scheduling", text: "Open Terms & Scheduling at the bottom of the sidebar to add or edit terms and see which classes run in each." },
+      { title: "Your dashboard", text: "You land on Overview: unread messages and chats, your next 7 days, the terms, announcements and the procedures for your work." },
+      { title: "Your sidebar", text: "Overview, Calendar, Chat, Messages, Forum, Terms & Scheduling, SOP hub, Help sessions and Help Center. If you also take a course here (or did), Assignments, Quizzes, Transcript, Tuition and Certificates are there too, and your Overview has a My studies part." },
+      { title: "Terms & Scheduling", text: "Open Terms & Scheduling in the sidebar to add or edit terms and see which classes run in each." },
       { title: "Community", text: "Use the Forum, Chat and Messages to support students and teachers. Notes and the assistant (Sol) sit in the top bar; on a phone, open them from the small gold tab at the bottom right.", tip: "What you can see (e.g. student contact info) is set by your school admin under Role Permissions." },
     ],
     related: ["admin-terms", "forum", "chat", "notes"],

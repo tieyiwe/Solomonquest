@@ -421,5 +421,25 @@
   "desktopHint": {
     "title": "Easier on a laptop",
     "continueOnPhone": "Continue on phone"
+  },
+  "staffHome": {
+    "welcomeSub": "Here's what's waiting for you today.",
+    "unread_one": "{{count}} unread",
+    "unread_other": "{{count}} unread",
+    "nothingNew": "Nothing new",
+    "week": "Your next 7 days",
+    "weekEmpty": "Nothing on your calendar for the next 7 days.",
+    "manageTerms": "Manage terms",
+    "noTerm": "No term is running or planned.",
+    "termNow": "Running now, ends {{date}}",
+    "termNext": "Next, starts {{date}}",
+    "procedures": "Procedures for your work",
+    "allProcedures": "All procedures",
+    "helpOpen_one": "You have {{count}} open help request.",
+    "helpOpen_other": "You have {{count}} open help requests.",
+    "helpHint": "Stuck on something? An admin of your school can help you on your screen.",
+    "helpSee": "Open help sessions",
+    "helpAsk": "Ask for help",
+    "myStudies": "My studies"
   }
 }

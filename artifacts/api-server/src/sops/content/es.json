@@ -946,8 +946,8 @@
         "Aceptaste tu invitación de personal y puedes iniciar sesión."
       ],
       "steps": [
-        { "action": "Inicia sesión. Llegas al Resumen, con los cursos a los que te agregaron, los anuncios y lo que viene.", "where": "Resumen" },
-        { "action": "Tu barra lateral tiene Calendario, Tareas, Cuestionarios, Foro, Expediente, Chat, Colegiaturas, Certificados, Centro de ayuda y, para el personal, Periodos y horarios." },
+        { "action": "Inicia sesión. Llegas al Resumen: mensajes sin leer, tus próximos 7 días, los periodos, los anuncios y los procedimientos para tu trabajo.", "where": "Resumen" },
+        { "action": "Tu menú tiene Calendario, Chat, Mensajes, Foro, Periodos y horarios, Procedimientos (SOP), Sesiones de ayuda y Centro de ayuda. Si también tomas un curso aquí, tus páginas de estudiante también están." },
         { "action": "Usa Periodos y horarios para mantener al día los periodos de la escuela y el horario de las clases.", "where": "Periodos y horarios" },
         { "action": "Apoya a estudiantes y docentes desde el Foro, el Chat y los Mensajes.", "where": "Chat" },
         { "action": "Usa el Calendario para ver en un solo lugar las entregas, las clases en vivo y los recordatorios.", "where": "Calendario", "tip": "Lo que puedes ver de los estudiantes (por ejemplo, su contacto) lo define tu administrador en Permisos por rol." }

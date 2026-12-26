@@ -141,11 +141,11 @@
   "staff": {
     "s1": {
       "title": "Welcome, Staff Member! 👋",
-      "description": "As a staff member you have access to courses, resources, forum discussions, and student communications. Let's walk through what you can do."
+      "description": "As a staff member you have your messages, the calendar, terms and the school's procedures in one place. Let's walk through what you can do."
     },
     "s2": {
       "title": "Staff Overview",
-      "description": "Your Overview gives you a snapshot of your assigned courses, upcoming events, and any pending tasks assigned to you by administrators."
+      "description": "Your Overview shows unread messages, your next 7 days, the terms, announcements and the procedures for your work. If you also take a course here, it is under My studies."
     },
     "s3": {
       "title": "Participate in Forum Discussions",

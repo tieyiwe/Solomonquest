@@ -141,11 +141,11 @@
   "staff": {
     "s1": {
       "title": "Boas-vindas, membro da equipe! 👋",
-      "description": "Como membro da equipe, você tem acesso a cursos, recursos, discussões no fórum e comunicação com alunos. Vamos ver o que você pode fazer."
+      "description": "Como membro da equipe, você tem suas mensagens, o calendário, os períodos e os procedimentos da escola em um só lugar. Vamos ver o que você pode fazer."
     },
     "s2": {
       "title": "Visão geral da equipe",
-      "description": "Sua Visão geral mostra um resumo dos seus cursos, próximos eventos e tarefas pendentes atribuídas pelos administradores."
+      "description": "Sua Visão geral mostra as mensagens não lidas, seus próximos 7 dias, os períodos, os avisos e os procedimentos do seu trabalho. Se você também faz um curso aqui, ele fica em Meus estudos."
     },
     "s3": {
       "title": "Participe das discussões no fórum",

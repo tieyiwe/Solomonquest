@@ -421,5 +421,25 @@
   "desktopHint": {
     "title": "Rahisi zaidi kwenye kompyuta",
     "continueOnPhone": "Endelea kwenye simu"
+  },
+  "staffHome": {
+    "welcomeSub": "Haya ndiyo yanayokusubiri leo.",
+    "unread_one": "{{count}} haijasomwa",
+    "unread_other": "{{count}} hazijasomwa",
+    "nothingNew": "Hakuna jipya",
+    "week": "Siku zako 7 zijazo",
+    "weekEmpty": "Hakuna kitu kwenye kalenda yako kwa siku 7 zijazo.",
+    "manageTerms": "Simamia mihula",
+    "noTerm": "Hakuna muhula unaoendelea wala uliopangwa.",
+    "termNow": "Unaendelea, unaisha {{date}}",
+    "termNext": "Unaofuata, unaanza {{date}}",
+    "procedures": "Taratibu za kazi yako",
+    "allProcedures": "Taratibu zote",
+    "helpOpen_one": "Una ombi {{count}} la msaada lililo wazi.",
+    "helpOpen_other": "Una maombi {{count}} ya msaada yaliyo wazi.",
+    "helpHint": "Umekwama? Msimamizi wa shule yako anaweza kukusaidia kwenye skrini yako.",
+    "helpSee": "Fungua vikao vya msaada",
+    "helpAsk": "Omba msaada",
+    "myStudies": "Masomo yangu"
   }
 }

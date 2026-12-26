@@ -946,8 +946,8 @@
         "Umekubali mwaliko wako wa mfanyakazi na unaweza kuingia."
       ],
       "steps": [
-        { "action": "Ingia. Utafika kwenye Muhtasari wenye kozi ulizoongezwa, matangazo na yanayokuja.", "where": "Muhtasari" },
-        { "action": "Utepe wako wa pembeni una Kalenda, Kazi, Majaribio, Jukwaa, Nakala ya alama, Gumzo, Ada, Vyeti, Kituo cha msaada na, kwa wafanyakazi, Mihula na ratiba." },
+        { "action": "Ingia. Utafika kwenye Muhtasari: ujumbe ambao haujasomwa, siku zako 7 zijazo, mihula, matangazo na taratibu za kazi yako.", "where": "Muhtasari" },
+        { "action": "Menyu yako ina Kalenda, Gumzo, Jumbe, Jukwaa, Mihula na ratiba, Taratibu (SOP), Vikao vya msaada na Kituo cha Msaada. Ikiwa pia unasoma kozi hapa, kurasa zako za mwanafunzi zipo pia." },
         { "action": "Tumia Mihula na ratiba kusasisha mihula ya shule na ratiba ya madarasa.", "where": "Mihula na ratiba" },
         { "action": "Wasaidie wanafunzi na walimu kupitia Jukwaa, Gumzo na Jumbe.", "where": "Gumzo" },
         { "action": "Tumia Kalenda kuona tarehe za mwisho, madarasa mubashara na vikumbusho mahali pamoja.", "where": "Kalenda", "tip": "Unachoweza kuona kuhusu wanafunzi (kwa mfano mawasiliano yao) huwekwa na msimamizi wako kwenye Ruhusa kwa majukumu." }

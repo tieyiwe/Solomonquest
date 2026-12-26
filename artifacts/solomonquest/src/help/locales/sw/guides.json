@@ -1584,10 +1584,7 @@
   "turn off": "zima",
   "Getting started as staff": "Kuanza kama mfanyakazi",
   "What staff members can do in SolomonQuest.": "Wafanyakazi wanaweza kufanya nini katika SolomonQuest.",
-  "You land on Overview. It shows the courses you've been added to, announcements and what's coming up.": "Unafika kwenye Muhtasari. Unaonyesha kozi ulizoongezwa, matangazo na yanayokuja.",
   "Your sidebar": "Upau wako wa pembeni",
-  "Overview, Calendar, Assignments, Quizzes, Forum, Transcript, Chat, Tuition, Certificates and Help Center, plus Terms & Scheduling for staff. Your courses are listed under My Courses.": "Muhtasari, Kalenda, Kazi, Majaribio, Jukwaa, Nakala ya alama, Gumzo, Ada, Vyeti na Kituo cha Msaada, pamoja na Mihula na ratiba kwa wafanyakazi. Kozi zako zimeorodheshwa chini ya Kozi zangu.",
-  "Open Terms & Scheduling at the bottom of the sidebar to add or edit terms and see which classes run in each.": "Fungua Mihula na ratiba chini ya upau wa pembeni kuongeza au kuhariri mihula na kuona madarasa ya kila muhula.",
   "Community": "Jumuiya",
   "Use the Forum, Chat and Messages to support students and teachers. Notes and the assistant (Sol) sit in the top bar; on a phone, open them from the small gold tab at the bottom right.": "Tumia Jukwaa, Gumzo na Ujumbe kusaidia wanafunzi na walimu. Madokezo na msaidizi (Sol) yako kwenye upau wa juu; kwenye simu, yafungue kupitia kichupo kidogo cha dhahabu chini kulia.",
   "What you can see (e.g. student contact info) is set by your school admin under Role Permissions.": "Unachoweza kuona (mfano mawasiliano ya wanafunzi) kinawekwa na msimamizi wa shule yako kwenye Ruhusa za majukumu.",
@@ -2926,5 +2923,8 @@
   "When the app locks": "Programu inapojifunga",
   "After a while without use (30 minutes unless the platform team changed it), SolomonQuest locks. Enter your password to carry on: what you were typing is still there.": "Baada ya muda bila kutumika (dakika 30, isipokuwa timu ya jukwaa imebadilisha), SolomonQuest hujifunga. Weka nenosiri lako ili uendelee: ulichokuwa ukiandika bado kipo.",
   "It never locks during a quiz, a playing video or a live class. On a shared computer, always sign out when you finish.": "Haijifungi kamwe wakati wa jaribio, video inayocheza au darasa la moja kwa moja. Kwenye kompyuta ya pamoja, toka kwenye akaunti kila unapomaliza.",
-  "idle": "bila kutumika"
+  "idle": "bila kutumika",
+  "You land on Overview: unread messages and chats, your next 7 days, the terms, announcements and the procedures for your work.": "Unafika kwenye Muhtasari: ujumbe na gumzo ambazo hazijasomwa, siku zako 7 zijazo, mihula, matangazo na taratibu za kazi yako.",
+  "Overview, Calendar, Chat, Messages, Forum, Terms & Scheduling, SOP hub, Help sessions and Help Center. If you also take a course here (or did), Assignments, Quizzes, Transcript, Tuition and Certificates are there too, and your Overview has a My studies part.": "Muhtasari, Kalenda, Gumzo, Jumbe, Jukwaa, Mihula na ratiba, Taratibu (SOP), Vikao vya msaada na Kituo cha Msaada. Ikiwa pia unasoma (au ulisoma) kozi hapa, Kazi, Majaribio, Nakala ya alama, Ada na Vyeti vipo pia, na Muhtasari wako una sehemu ya Masomo yangu.",
+  "Open Terms & Scheduling in the sidebar to add or edit terms and see which classes run in each.": "Fungua Mihula na ratiba kwenye upau wa pembeni kuongeza au kuhariri mihula na kuona madarasa ya kila muhula."
 }
