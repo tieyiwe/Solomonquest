@@ -266,7 +266,7 @@ export function MessageList({
                   <button
                     type="button"
                     onClick={loadOlder}
-                    className="text-xs font-medium text-muted-foreground hover:text-foreground h-9 px-3 rounded-full hover:bg-muted"
+                    className="text-xs font-medium text-muted-foreground hover:text-foreground min-h-9 py-1.5 px-3 rounded-full hover:bg-muted"
                   >
                     {t("chat.list.loadOlder")}
                   </button>

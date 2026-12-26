@@ -4,8 +4,13 @@ import { cva, type VariantProps } from "class-variance-authority"
 
 import { cn } from "@/lib/utils"
 
+// On a phone a long label (French, Portuguese and Spanish run a third longer,
+// and people enlarge their text) wraps onto a second line, balanced, and the
+// button grows with it: it is never cut and never pushes the page sideways.
+// A fixed height (h-8, h-11) only holds from `sm` up; min-h-* keeps the tap
+// size. In a table, which scrolls by itself, actions stay on one line.
 const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0" +
+  "inline-flex items-center justify-center gap-2 text-center whitespace-nowrap max-sm:whitespace-normal max-sm:max-w-full max-sm:text-balance max-sm:break-words [td_&]:whitespace-nowrap rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0" +
 " hover-elevate active-elevate-2",
   {
     variants: {
@@ -29,9 +34,9 @@ const buttonVariants = cva(
       },
       size: {
         // @replit changed sizes
-        default: "min-h-10 sm:min-h-9 px-4 py-2",
-        sm: "min-h-10 sm:min-h-8 rounded-md px-3 text-xs",
-        lg: "min-h-10 rounded-md px-8",
+        default: "min-h-11 max-sm:h-auto sm:min-h-9 px-4 py-2",
+        sm: "min-h-10 max-sm:h-auto sm:min-h-8 rounded-md px-3 max-sm:py-1.5 text-xs",
+        lg: "min-h-11 max-sm:h-auto sm:min-h-10 rounded-md px-8 max-sm:px-5 max-sm:py-2",
         icon: "h-10 w-10 sm:h-9 sm:w-9",
       },
     },

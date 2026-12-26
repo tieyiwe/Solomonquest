@@ -183,7 +183,7 @@ export default function Login() {
           <button
             type="button"
             onClick={backToSignIn}
-            className="-ml-3 mb-6 inline-flex h-11 items-center gap-1.5 rounded-full px-3 text-sm text-ink-soft transition-colors hover:text-ink"
+            className="-ml-3 mb-6 inline-flex min-h-11 py-2 text-center items-center gap-1.5 rounded-full px-3 text-sm text-ink-soft transition-colors hover:text-ink"
           >
             <ArrowLeft className="h-4 w-4" aria-hidden="true" />
             {t("auth.backToSignIn")}
@@ -284,7 +284,7 @@ export default function Login() {
                       <button
                         type="button"
                         onClick={() => setShowReset(true)}
-                        className="-my-2 -mr-2 inline-flex h-11 items-center rounded-full px-2 text-sm font-medium text-gold-ink underline-offset-4 hover:underline"
+                        className="-my-2 -mr-2 inline-flex min-h-11 py-2 text-center items-center rounded-full px-2 text-sm font-medium text-gold-ink underline-offset-4 hover:underline"
                       >
                         {t("auth.login.forgot")}
                       </button>

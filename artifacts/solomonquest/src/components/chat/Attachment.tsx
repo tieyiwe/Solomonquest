@@ -91,7 +91,7 @@ export function ImageLightbox({
             download={name}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-1.5 h-10 px-3 rounded-md text-sm font-medium hover:bg-muted"
+            className="inline-flex items-center gap-1.5 min-h-10 py-1.5 px-3 rounded-md text-sm font-medium hover:bg-muted"
           >
             <Download className="w-4 h-4" aria-hidden="true" />
             <span className="hidden sm:inline">{t("common.download")}</span>

@@ -62,7 +62,7 @@ export function AuthShell({
             <LanguageSwitcher className="hidden text-ink-soft sm:inline-flex [&_option]:bg-paper [&_option]:text-ink [&_select:hover]:text-ink" />
             <Link
               href="/"
-              className="inline-flex h-11 items-center gap-1.5 rounded-full px-3 text-sm text-ink-soft transition-colors hover:text-ink"
+              className="inline-flex min-h-11 py-2 text-center items-center gap-1.5 rounded-full px-3 text-sm text-ink-soft transition-colors hover:text-ink"
             >
               <ArrowLeft className="h-4 w-4" aria-hidden="true" />
               <span className="hidden sm:inline">{t("public.cta.backToHome")}</span>

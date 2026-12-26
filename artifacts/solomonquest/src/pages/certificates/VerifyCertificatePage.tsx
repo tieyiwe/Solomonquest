@@ -102,7 +102,7 @@ export default function VerifyCertificatePage() {
               spellCheck={false}
               className={`${authInput} h-14 w-full font-mono sm:flex-1 uppercase tracking-wider`}
             />
-            <button type="submit" className={`${goldCta} h-14 px-7`}>
+            <button type="submit" className={`${goldCta} min-h-14 px-7`}>
               <Search className="h-4 w-4" aria-hidden="true" /> {t("verify.cert.submit")}
             </button>
           </form>

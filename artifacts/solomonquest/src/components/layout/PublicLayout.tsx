@@ -56,7 +56,7 @@ function AppearanceSwitch() {
             setPref(v);
           }}
           className={cn(
-            "inline-flex h-11 min-w-11 items-center justify-center gap-1.5 rounded-full px-3 text-xs font-medium transition-colors",
+            "inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-full px-3 text-xs font-medium transition-colors",
             pref === v ? "bg-white/10 text-[#f4efe3]" : "text-[#b8bdc8] hover:text-[#f4efe3]",
           )}
         >
@@ -213,7 +213,7 @@ export function PublicLayout({
                   type="button"
                   onClick={goToDashboard}
                   data-testid="btn-go-to-dashboard"
-                  className={cn(inkCta, "hidden h-10 px-5 text-sm sm:inline-flex")}
+                  className={cn(inkCta, "hidden h-10 min-h-10 py-0 px-5 text-sm sm:inline-flex")}
                 >
                   {t("public.cta.goToDashboard")}
                 </button>
@@ -288,7 +288,7 @@ export function PublicLayout({
                     <Link
                       href="/onboarding/join"
                       onClick={() => setMenuOpen(false)}
-                      className="inline-flex h-12 items-center justify-center rounded-full border border-ink/20 text-[0.95rem] font-medium text-ink"
+                      className="inline-flex min-h-12 py-2 text-center items-center justify-center rounded-full border border-ink/20 text-[0.95rem] font-medium text-ink"
                     >
                       {t("public.cta.joinSchool")}
                     </Link>

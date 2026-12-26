@@ -209,7 +209,7 @@ export function AdmissionConfirmedDialog({
     }
   };
 
-  const action = "h-11 w-full justify-start gap-2 rounded-xl px-3.5 text-[13px] sm:text-sm font-medium";
+  const action = "min-h-11 min-w-0 w-full justify-start text-left gap-2 rounded-xl px-3.5 text-[13px] sm:text-sm font-medium";
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -405,7 +405,7 @@ export function AdmissionConfirmedDialog({
                 </p>
               )}
 
-              <Button className="mt-4 h-11 w-full rounded-full" onClick={() => onOpenChange(false)}>
+              <Button className="mt-4 min-h-11 w-full rounded-full" onClick={() => onOpenChange(false)}>
                 {t("admin.admissions.confirm.done")}
               </Button>
             </div>
