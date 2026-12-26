@@ -166,7 +166,7 @@ export const superAdminGuides: Guide[] = [
     format: "animated",
     path: "/super_admin",
     where: "Console → Platform Settings / Advanced Settings",
-    keywords: ["advanced settings", "platform settings", "maintenance", "registration", "smtp", "limits", "session timeout", "upload size"],
+    keywords: ["advanced settings", "platform settings", "maintenance", "registration", "smtp", "limits", "session timeout", "lock", "idle", "upload size"],
     screens: {
       p: screen("super_admin", "Platform Settings", "Platform Settings", [
         toggle("reg", "Allow School Registration", true, "Enable or disable new school sign-ups"),
@@ -176,7 +176,7 @@ export const superAdminGuides: Guide[] = [
       a: screen("super_admin", "Advanced Settings", "Advanced Settings", [
         row([field("pname", "Platform Name", "SolomonQuest"), field("support", "Support Email", "support@…")]),
         toggle("verify", "Require Email Verification", true, "New accounts must verify email before accessing the platform"),
-        card("lim", "Limits", [row([field("sess", "Session timeout (min)", "120"), field("up", "Max upload (MB)", "50"), field("ai", "AI msgs / 10 min", "20")])]),
+        card("lim", "Limits", [row([field("sess", "Lock after (min)", "30"), field("up", "Max upload (MB)", "50"), field("ai", "AI msgs / 10 min", "20")])]),
         card("def", "Default Features for New Schools", [toggle("dai", "AI Assistant (Solomon)", true), toggle("dvid", "Video Calls", true)]),
         row([btn("save", "Save")], "end"),
         toast("ok", "Settings saved"),
@@ -186,7 +186,7 @@ export const superAdminGuides: Guide[] = [
       { title: "Platform Settings", text: "Open Platform Settings to allow or pause school registration, or switch on Maintenance Mode.", target: "reg" },
       { title: "Check email", text: "Send Test Email confirms SMTP works without digging through logs.", target: "test" },
       { title: "Advanced Settings", text: "Set the platform name, support email and email verification.", screen: "a", target: "verify" },
-      { title: "Limits", text: "Tune session timeout, max upload size and the AI message rate limit.", target: "ai", set: { ai: { value: "30" } } },
+      { title: "Limits", text: "Set after how many minutes without use the app locks and asks for the password again (0 = never), the max upload size and the AI message rate limit.", target: "ai", set: { ai: { value: "30" } } },
       { title: "Defaults for new schools", text: "Choose which features new schools start with, then Save.", target: "save", set: { ok: { open: true } } },
     ],
   },

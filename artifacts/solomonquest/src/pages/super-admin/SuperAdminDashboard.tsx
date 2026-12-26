@@ -949,10 +949,14 @@ export default function SuperAdminDashboard() {
         method: "PUT",
         body: JSON.stringify({ key: field, value }),
       });
-      if (!res.ok) throw new Error();
+      if (!res.ok) {
+        const body = (await res.json().catch(() => ({}))) as { code?: string };
+        throw new Error(body.code === "idle_lock_range" ? t("superAdmin.idleLockRange") : "");
+      }
       toast.success(t("superAdmin.settingSaved"));
-    } catch {
-      toast.error(t("superAdmin.failedToSaveSetting"));
+    } catch (e) {
+      const said = e instanceof Error && e.message === t("superAdmin.idleLockRange");
+      toast.error(said ? t("superAdmin.idleLockRange") : t("superAdmin.failedToSaveSetting"));
     } finally {
       setSavingAdvField(null);
     }
@@ -2626,6 +2630,7 @@ export default function SuperAdminDashboard() {
                     </p>
                     <SettingNumberCard
                       label={t("superAdmin.sessionTimeoutMinutes0None")}
+                      hint={t("superAdmin.idleLockHint")}
                       value={advSettings.sessionTimeoutMinutes}
                       onChange={(v) => setAdvSettings({ ...advSettings, sessionTimeoutMinutes: v })}
                       onSave={() => handleSaveAdvSetting("sessionTimeoutMinutes", advSettings.sessionTimeoutMinutes)}
@@ -3345,12 +3350,14 @@ function StatusBadge({ status }: { status: string }) {
 
 function SettingNumberCard({
   label,
+  hint,
   value,
   onChange,
   onSave,
   saving,
 }: {
   label: string;
+  hint?: string;
   value: number;
   onChange: (v: number) => void;
   onSave: () => void;
@@ -3359,6 +3366,7 @@ function SettingNumberCard({
   return (
     <div className="bg-card rounded-lg border border-border p-4">
       <p className="text-foreground font-medium mb-3">{label}</p>
+      {hint && <p className="-mt-2 mb-3 text-xs text-muted-foreground">{hint}</p>}
       <div className="flex items-center gap-3">
         <Input
           type="number"

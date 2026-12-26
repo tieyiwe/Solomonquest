@@ -15,6 +15,7 @@ import { seedObject as multiSeed } from "../realstack/suites/multi-owner/world.m
 import { journeys } from "./journeys.mjs";
 import { againJourneys } from "./again.mjs";
 import { docsJourneys } from "./docs.mjs";
+import { lockJourneys } from "./lock.mjs";
 import { quizJourneys, attendanceJourneys, viewAsJourneys, quizSeed } from "./nothing-lost.mjs";
 
 const HERE = path.dirname(new URL(import.meta.url).pathname);
@@ -978,6 +979,7 @@ await viewAsJourneys(env);
 await journeys(env);
 await againJourneys(env);
 await docsJourneys(env);
+await lockJourneys(env);
 
 await browser.close();
 preview.kill();

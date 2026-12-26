@@ -1,4 +1,5 @@
 import { Router, type IRouter } from "express";
+import { idleLockMinutes } from "../lib/idleLock";
 import { supabaseAdmin } from "../lib/supabase";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { invalidateCachedProfile } from "../lib/profileCache";
@@ -43,6 +44,7 @@ router.get("/auth/me", requireAuth, async (req: AuthenticatedRequest, res): Prom
       schoolDefaultLocale: (school as { default_locale?: string | null } | null)?.default_locale ?? null,
       chatAutoTranslate: p.chat_auto_translate ?? true,
       platformPermissions: [],
+      idleLockMinutes: await idleLockMinutes(),
       [req.assistSession ? "assist" : "viewOnly"]: { schoolId: v.schoolId, schoolName: v.schoolName, expiresAt: v.expiresAt, archived: v.schoolArchived, suspended: !v.schoolActive },
     });
     return;
@@ -163,6 +165,7 @@ router.get("/auth/me", requireAuth, async (req: AuthenticatedRequest, res): Prom
     // Platform console permissions: every id for a super admin, the granted
     // (+implied) ids for a platform supervisor, [] for everyone else.
     platformPermissions: await platformPermissionsFor(req.userId, profile.role),
+    idleLockMinutes: await idleLockMinutes(),
   });
 });
 

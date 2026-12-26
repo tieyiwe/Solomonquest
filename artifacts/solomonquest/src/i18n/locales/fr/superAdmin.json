@@ -69,7 +69,7 @@
   "maxCoursesPerSchool": "Cours max. par école",
   "maintenanceMessageShownToUsers": "Message de maintenance affiché aux utilisateurs...",
   "supportYourdomainCom": "support@votredomaine.com",
-  "sessionTimeoutMinutes0None": "Expiration de session (minutes, 0 = aucune)",
+  "sessionTimeoutMinutes0None": "Verrouiller après (minutes sans activité, 0 = jamais)",
   "minimumPasswordLength": "Longueur minimale du mot de passe",
   "maxFileUploadSizeMb": "Taille max. de téléversement (Mo)",
   "aiAssistantMessagesPer10Minutes": "Messages à l'assistant IA par tranche de 10 minutes",
@@ -769,5 +769,7 @@
       "released": "diffusion"
     }
   },
-  "messageOwner": "Écrire au propriétaire"
+  "messageOwner": "Écrire au propriétaire",
+  "idleLockHint": "L'application se verrouille pour tout le monde et redemande le mot de passe. Jamais pendant un quiz, une vidéo en lecture ou un cours en direct. De 5 à 480 minutes ; le changement s'applique à chacun au prochain chargement d'une page.",
+  "idleLockRange": "Entrez 0 (jamais) ou un nombre entier de minutes de 5 à 480."
 }

@@ -3,9 +3,10 @@ import { Session, User } from "@supabase/supabase-js";
 import { supabase } from "@/lib/supabase";
 import { useGetMe, setAuthTokenGetter, getGetMeQueryKey } from "@workspace/api-client-react";
 import { logActivity } from "@/lib/activityLogger";
-import { clearImpersonationState, getOriginSession, viewStartedElsewhere } from "@/lib/impersonation";
-import { exitViewOnlyQuietly } from "@/lib/viewOnly";
-import { backToMyself, getHelpState, ownCall, setHelpedSession } from "@/lib/helpSession";
+import { clearImpersonationState, getOriginSession, viewer, viewStartedElsewhere } from "@/lib/impersonation";
+import { clearViewState, exitViewOnlyQuietly } from "@/lib/viewOnly";
+import { backToMyself, forgetHelping, getHelpState, ownCall, setHelpedSession, stopHelpingWith } from "@/lib/helpSession";
+import { claimsOf, closeGate, isLockKey, isSignInPage, leftTooLong, openGate, readLock, removeLock, setIdleMinutes, sidOf, watchIdle, writeLock, type LockNote } from "@/lib/idleLock";
 import { clearLinkedSchools } from "@/lib/schoolSwitch";
 import { removeAllDrafts } from "@/lib/deviceDrafts";
 import { clearChatDrafts } from "@/lib/chatDrafts";
@@ -21,7 +22,8 @@ interface AuthContextType {
   user: Profile | null;
   session: Session | null;
   isLoading: boolean;
-  signOut: () => Promise<void>;
+  /** `then`: the page to open afterwards, when it isn't the sign-in form (from the lock screen). */
+  signOut: (then?: unknown) => Promise<void>;
   /** Signed in on this device, but the server can't be reached to say who it
    *  is (no signal): pages wait and say so; they never send the person to the
    *  sign-in page as if they had signed out. */
@@ -30,7 +32,12 @@ interface AuthContextType {
    *  suspended by a super admin (403 from requireAuth) — surfaced on the
    *  login page instead of a silent, unexplained redirect there. */
   suspendedSchoolMessage: string | null;
+  /** Locked after a while without use (lib/idleLock.ts): the sign-in is gone from this browser until the password is entered. */
+  lock: LockNote | null;
 }
+
+/** Seconds left before the app locks, in the last minute; null when not near (components/LockScreen.tsx). */
+export const IDLE_WARNING_EVENT = "sq:idle-warning";
 
 const AuthContext = createContext<AuthContextType>({
   user: null,
@@ -39,6 +46,7 @@ const AuthContext = createContext<AuthContextType>({
   signOut: async () => {},
   waitingForNetwork: false,
   suspendedSchoolMessage: null,
+  lock: null,
 });
 
 /** Removes the stored session by hand, for when the auth client can't (no signal). */
@@ -50,6 +58,66 @@ function forgetStoredSession(): void {
   } catch {
     /* storage unavailable */
   }
+}
+
+interface StoredSession {
+  access_token: string;
+  user?: { id?: string; email?: string; user_metadata?: { first_name?: string } } | null;
+}
+function storedSession(): StoredSession | null {
+  try {
+    const key = (supabase.auth as unknown as { storageKey?: string }).storageKey;
+    const v = JSON.parse((key && localStorage.getItem(key)) || "null") as StoredSession | null;
+    return typeof v?.access_token === "string" ? v : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Locks: writes down who may open it again, then takes the sign-in out of
+ * this browser and ends it at the server. Null when that can't be written
+ * down (storage full, an old "View as" that doesn't say who is viewing):
+ * the caller signs out instead.
+ */
+function takeSignIn(s: StoredSession): LockNote | null {
+  const claims = claimsOf(s.access_token);
+  const id = s.user?.id ?? claims.sub ?? "";
+  // During "View as" the sign-in is the other person's: only the viewer's own password opens it, back in their own account.
+  const origin = getOriginSession();
+  const own = origin ? claimsOf(origin.access_token) : null;
+  const who = own?.sub && own.email
+    ? { userId: own.sub, email: own.email, name: "" }
+    : origin || viewStartedElsewhere(id)
+      ? viewer(id)
+      : { userId: id, email: s.user?.email ?? claims.email ?? "", name: s.user?.user_metadata?.first_name ?? "" };
+  if (!who?.email) return null;
+  const note: LockNote = { name: "", ...who, sid: sidOf(s.access_token) };
+  if (!writeLock(note)) return null;
+  forgetStoredSession();
+  const token = s.access_token;
+  void stopHelpingWith(token).then(() =>
+    fetch(`${import.meta.env.VITE_SUPABASE_URL}/auth/v1/logout?scope=local`, {
+      method: "POST",
+      headers: { apikey: import.meta.env.VITE_SUPABASE_ANON_KEY as string, Authorization: `Bearer ${token}` },
+    }).catch(() => {}),
+  );
+  return note;
+}
+
+/** Before anything is shown: still locked, or left unused for too long while the app was closed. */
+function lockAtStart(): LockNote | null {
+  const note = readLock();
+  const stored = storedSession();
+  if (note) {
+    if (stored && sidOf(stored.access_token) !== note.sid) {
+      removeLock(); // signed in again since
+      return null;
+    }
+    if (stored) forgetStoredSession(); // the tab was closed halfway through locking
+    return note;
+  }
+  return stored && !isSignInPage() && leftTooLong(stored.access_token) ? takeSignIn(stored) : null;
 }
 
 /**
@@ -85,8 +153,110 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // another tab) doesn't go through signOut below.
   const cacheOwnerRef = useRef<string | null>(null);
 
+  // Locked: `session` below keeps its last value, so the page stays as it was
+  // under the lock screen. Null then only when the app was opened locked.
+  const [lock, setLock] = useState<LockNote | null>(lockAtStart);
+  const lockRef = useRef(lock);
+  /** Where to start over once unlocked, when the page belonged to someone else's account ("View as", helping). */
+  const homeRef = useRef<string | null>(null);
+
+  const enterLock = (note: LockNote) => {
+    lockRef.current = note;
+    closeGate();
+    if (getHelpState()) homeRef.current = "/help-sessions";
+    else if (sessionUserIdRef.current && sessionUserIdRef.current !== note.userId) homeRef.current = "/auth/login";
+    // Every other sign-in this browser holds goes too: the viewer's own, and saved accounts.
+    forgetHelping();
+    clearImpersonationState();
+    clearLinkedSchools();
+    setLock(note);
+  };
+  /** Someone signed in again. False when the page starts over instead of carrying on. */
+  const leaveLock = (next: Session): boolean => {
+    const note = lockRef.current!;
+    const someoneElse = note.userId !== next.user.id;
+    if (someoneElse) {
+      removeAllDrafts();
+      clearChatDrafts();
+    }
+    removeLock();
+    if (homeRef.current || (someoneElse && sessionUserIdRef.current)) {
+      openGate(null);
+      window.location.href = homeRef.current ?? "/auth/login";
+      return false; // the lock screen stays until the new page is there
+    }
+    lockRef.current = null;
+    setLock(null);
+    openGate(next.access_token);
+    void queryClient.invalidateQueries();
+    return true;
+  };
+  /** Not them, or a forgotten password: nothing of theirs stays, on screen or saved. */
+  const dropLock = () => {
+    forgetStoredSession();
+    clearViewState();
+    setHelpedSession(null);
+    removeAllDrafts();
+    clearChatDrafts();
+    setExpectedSchool(null, null);
+    openGate(null);
+    queryClient.clear();
+    setSession(null);
+    sessionUserIdRef.current = null;
+    cacheOwnerRef.current = null;
+    loggedInRef.current = false;
+    homeRef.current = null;
+    removeLock();
+    lockRef.current = null;
+    setLock(null);
+    forgetLocaleChoice();
+  };
+
+  useEffect(() => {
+    if (lockRef.current) enterLock(lockRef.current);
+    // Another tab locked, or was unlocked or left.
+    const onStorage = (e: StorageEvent) => {
+      if (!isLockKey(e.key)) return;
+      const note = readLock();
+      if (note && !lockRef.current) enterLock(note);
+      else if (!note && lockRef.current) {
+        void supabase.auth.getSession().then(({ data }) => {
+          if (!lockRef.current || readLock()) return;
+          if (data.session) {
+            if (leaveLock(data.session)) setSession(data.session);
+          } else {
+            dropLock();
+            setLocation("/auth/login");
+          }
+        });
+      }
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, []);
+
+  const sid = session ? sidOf(session.access_token) : null;
+  useEffect(() => {
+    if (!sid || lock || !session) return;
+    const warn = (left: number | null) => window.dispatchEvent(new CustomEvent(IDLE_WARNING_EVENT, { detail: left }));
+    return watchIdle(
+      session.access_token,
+      () => {
+        const stored = storedSession();
+        const note = readLock() ?? (stored ? takeSignIn(stored) : null);
+        if (note) enterLock(note);
+        else if (stored) void signOut();
+      },
+      warn,
+    );
+  }, [sid, lock]);
+
   useEffect(() => {
     supabase.auth.getSession().then(({ data: { session } }) => {
+      if (lockRef.current) {
+        setIsLoadingSession(false);
+        return;
+      }
       // Nobody signed in on this browser (signed out, or the last session
       // expired while the app was closed): no one's unsent drafts stay.
       // Nor the saved logins of other accounts ("log in to another account"
@@ -108,6 +278,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((event, session) => {
+      if (lockRef.current) {
+        const again = !!session && sidOf(session.access_token) !== lockRef.current.sid;
+        // A renewal that was under way when it locked must not put the old sign-in back.
+        if (session && !again) forgetStoredSession();
+        if (!again || !leaveLock(session)) return;
+      }
       setSession(session);
       // useGetMe's query key is static (not parameterized by session), so
       // switching to a DIFFERENT auth user in the same tab — logging in
@@ -172,6 +348,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       retryDelay: 1000,
     },
   });
+
+  const idleMinutes = (profile as { idleLockMinutes?: number } | undefined)?.idleLockMinutes;
+  useEffect(() => setIdleMinutes(idleMinutes), [idleMinutes]);
 
   // The school this tab shows: sent with every API request, so a request
   // from a tab left on a school the account has since moved away from is
@@ -245,7 +424,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return message;
   })();
 
-  const signOut = async () => {
+  const signOut = async (then?: unknown) => {
+    if (lockRef.current) {
+      dropLock();
+      setLocation(typeof then === "string" ? then : "/auth/login");
+      return;
+    }
     // In a helper's tab: leaves the other person's account, never signs anyone out.
     const helping = getHelpState();
     if (helping) {
@@ -309,6 +493,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         signOut,
         waitingForNetwork,
         suspendedSchoolMessage,
+        lock,
       }}
     >
       {children}

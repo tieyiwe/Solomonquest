@@ -19,6 +19,8 @@ import { ThemeColorSync } from "@/components/pwa/ThemeColorSync";
 import { ResponsiveTables } from "@/components/layout/ResponsiveTables";
 import { DeepLinks } from "@/components/search/DeepLinks";
 import { registerServiceWorker } from "@/lib/pwa";
+import { LockScreen } from "@/components/LockScreen";
+import { isSignInPage } from "@/lib/idleLock";
 import { SchoolThemeSync } from "@/hooks/useSchoolTheme";
 import { I18nProvider, LocaleFromProfile } from "@/i18n/I18nProvider";
 import { LanguageWelcome } from "@/components/onboarding/LanguageWelcome";
@@ -114,7 +116,9 @@ function useCustomDomainRedirect() {
  * the previous school stays on screen under the new one's name.
  */
 function SchoolScopedRouter() {
-  const { user } = useAuth();
+  const { user, session, lock } = useAuth();
+  // Opened locked: there is no page to keep, and none may load (or send the person to the sign-in page).
+  if (lock && !session && !isSignInPage()) return null;
   return <Router key={`${user?.id ?? "-"}:${user?.schoolId ?? "-"}`} />;
 }
 
@@ -153,6 +157,7 @@ function App() {
                   {!helping && <SchoolFromLink />}
                   {!helping && <OtherSchoolNotice />}
                   <SchoolSwitchCover />
+                  <LockScreen />
                   {!helping && <InstallPrompt />}
                   <Toaster />
                 </NotesProvider>

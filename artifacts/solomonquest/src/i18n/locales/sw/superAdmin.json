@@ -69,7 +69,7 @@
   "maxCoursesPerSchool": "Idadi ya juu ya kozi kwa shule",
   "maintenanceMessageShownToUsers": "Ujumbe wa matengenezo unaoonyeshwa kwa watumiaji...",
   "supportYourdomainCom": "msaada@kikoachako.com",
-  "sessionTimeoutMinutes0None": "Muda wa kipindi kuisha (dakika, 0 = hakuna)",
+  "sessionTimeoutMinutes0None": "Funga baada ya dakika bila kutumika (0 = kamwe)",
   "minimumPasswordLength": "Urefu wa chini wa nenosiri",
   "maxFileUploadSizeMb": "Ukubwa wa juu wa faili (MB)",
   "aiAssistantMessagesPer10Minutes": "Jumbe kwa msaidizi wa AI kwa kila dakika 10",
@@ -769,5 +769,7 @@
       "released": "kutoa"
     }
   },
-  "messageOwner": "Mwandikie mmiliki"
+  "messageOwner": "Mwandikie mmiliki",
+  "idleLockHint": "Programu hujifunga kwa kila mtu na kuomba nenosiri tena. Kamwe si wakati wa jaribio, video inayocheza au darasa la moja kwa moja. Kuanzia dakika 5 hadi 480; badiliko humfikia kila mtu anapofungua ukurasa tena.",
+  "idleLockRange": "Weka 0 (kamwe) au namba kamili ya dakika kuanzia 5 hadi 480."
 }

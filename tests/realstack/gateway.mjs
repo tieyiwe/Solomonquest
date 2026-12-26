@@ -109,7 +109,7 @@ async function handleAuth(req, res, path, url) {
     if (!u || u.encrypted_password !== crypto.createHash("sha256").update(json.password || "").digest("hex"))
       return authErr(res, 400, "Invalid login credentials", "invalid_credentials");
     await pool.query("update auth.users set last_sign_in_at=now() where id=$1", [u.id]);
-    const token = signJwt({ sub: u.id, role: "authenticated", aud: "authenticated", email: u.email, exp: Math.floor(Date.now() / 1000) + 3600 });
+    const token = signJwt({ sub: u.id, role: "authenticated", aud: "authenticated", email: u.email, exp: Math.floor(Date.now() / 1000) + 3600, session_id: crypto.randomUUID() });
     return send(res, 200, { access_token: token, token_type: "bearer", expires_in: 3600, expires_at: Math.floor(Date.now() / 1000) + 3600, refresh_token: "r", user: userJson(u) });
   }
   // Sign-out: remembered with its scope ("global" ends the person's sessions

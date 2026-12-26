@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Replayer } from "@rrweb/replay";
 import "@rrweb/replay/dist/style.css";
 import { MonitorPlay } from "lucide-react";
+import { useKeepAwake } from "@/lib/idleLock";
 import { t } from "@/i18n";
 import { lockFrame, safeEvent } from "./safePicture";
 
@@ -42,6 +43,8 @@ export function LiveScreen({ frames }: { frames: { id: number; body: string }[] 
   const queue = useRef<Promise<void>>(Promise.resolve());
   const seen = useRef(0);
   const [started, setStarted] = useState(false);
+  // Watching someone work in one's account: the Stop button must stay in reach.
+  useKeepAwake(true);
   const [unreadable, setUnreadable] = useState(false);
 
   const fit = () => {

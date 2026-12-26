@@ -1,5 +1,6 @@
 import { toast } from "sonner";
 import { t } from "@/i18n";
+import { waitForUnlock } from "@/lib/idleLock";
 import { getHelpState, HELP_HEADER, helpFetch, isHelping } from "@/lib/helpSession";
 
 /**
@@ -210,6 +211,9 @@ export function installViewOnlyFetch(): void {
   if (typeof window === "undefined" || (window as { __sqViewFetch?: boolean }).__sqViewFetch) return;
   (window as { __sqViewFetch?: boolean }).__sqViewFetch = true;
   window.fetch = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+    // Locked (lib/idleLock.ts): it goes out once the password was entered.
+    const waiting = waitForUnlock(input, init, supabaseOrigin);
+    if (waiting) return waiting;
     const help = getHelpState();
     if (help) return helpFetch(help, input, init, nativeFetch);
     const v = getViewState();

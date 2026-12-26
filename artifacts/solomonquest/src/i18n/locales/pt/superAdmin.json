@@ -69,7 +69,7 @@
   "maxCoursesPerSchool": "Máx. de cursos por escola",
   "maintenanceMessageShownToUsers": "Mensagem de manutenção exibida aos usuários...",
   "supportYourdomainCom": "suporte@seudominio.com",
-  "sessionTimeoutMinutes0None": "Tempo limite da sessão (minutos, 0 = sem limite)",
+  "sessionTimeoutMinutes0None": "Bloquear após minutos sem uso (0 = nunca)",
   "minimumPasswordLength": "Tamanho mínimo da senha",
   "maxFileUploadSizeMb": "Tamanho máx. de upload (MB)",
   "aiAssistantMessagesPer10Minutes": "Mensagens ao assistente de IA a cada 10 minutos",
@@ -769,5 +769,7 @@
       "released": "liberação"
     }
   },
-  "messageOwner": "Falar com o proprietário"
+  "messageOwner": "Falar com o proprietário",
+  "idleLockHint": "O aplicativo é bloqueado para todos e pede a senha de novo. Nunca durante um quiz, um vídeo em reprodução ou uma aula ao vivo. De 5 a 480 minutos; a mudança vale para cada pessoa na próxima vez que ela carregar uma página.",
+  "idleLockRange": "Digite 0 (nunca) ou um número inteiro de minutos de 5 a 480."
 }

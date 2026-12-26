@@ -868,3 +868,13 @@ html:focus-within { scroll-behavior: smooth; }
   .sq-sops .sq-card { box-shadow: none !important; border-color: #d4cfc4 !important; }
   .sq-sops { color: #000; }
 }
+
+/* Locked (components/LockScreen.tsx): the page is kept, not shown. */
+html[data-locked] body > *:not([data-lock-host]) {
+  visibility: hidden !important;
+}
+@media print {
+  html[data-locked] body {
+    display: none !important;
+  }
+}

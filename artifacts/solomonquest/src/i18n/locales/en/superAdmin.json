@@ -69,7 +69,7 @@
   "maxCoursesPerSchool": "Max Courses Per School",
   "maintenanceMessageShownToUsers": "Maintenance message shown to users...",
   "supportYourdomainCom": "support@yourdomain.com",
-  "sessionTimeoutMinutes0None": "Session Timeout (minutes, 0 = none)",
+  "sessionTimeoutMinutes0None": "Lock after minutes without use (0 = never)",
   "minimumPasswordLength": "Minimum Password Length",
   "maxFileUploadSizeMb": "Max File Upload Size (MB)",
   "aiAssistantMessagesPer10Minutes": "AI Assistant Messages per 10 Minutes",
@@ -769,5 +769,7 @@
       "released": "released"
     }
   },
-  "messageOwner": "Message the owner"
+  "messageOwner": "Message the owner",
+  "idleLockHint": "The app locks for everyone and asks for the password again. Never during a quiz, a playing video or a live class. From 5 to 480 minutes; a change reaches people the next time they load a page.",
+  "idleLockRange": "Enter 0 (never) or a whole number of minutes from 5 to 480."
 }

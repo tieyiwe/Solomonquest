@@ -1942,7 +1942,6 @@
   "Send Test Email confirms SMTP works without digging through logs.": "Enviar e-mail de teste confirma que o SMTP funciona sem precisar olhar os logs.",
   "Set the platform name, support email and email verification.": "Defina o nome da plataforma, o e-mail de suporte e a verificação de e-mail.",
   "Limits": "Limites",
-  "Tune session timeout, max upload size and the AI message rate limit.": "Ajuste o tempo de sessão, o tamanho máximo de envio e o limite de mensagens de IA.",
   "Defaults for new schools": "Padrões para novas escolas",
   "Choose which features new schools start with, then Save.": "Escolha com quais recursos as novas escolas começam e Salve.",
   "Allow School Registration": "Permitir cadastro de escolas",
@@ -1957,7 +1956,6 @@
   "support@…": "suporte@…",
   "Require Email Verification": "Exigir verificação de e-mail",
   "New accounts must verify email before accessing the platform": "Novas contas precisam verificar o e-mail antes de acessar a plataforma",
-  "Session timeout (min)": "Tempo de sessão (min)",
   "Max upload (MB)": "Envio máximo (MB)",
   "AI msgs / 10 min": "Msgs de IA / 10 min",
   "Default Features for New Schools": "Recursos padrão para novas escolas",
@@ -2922,5 +2920,11 @@
   "Chat, Messages and SOPs are in the console menu too. Search any owner or admin by name, or tap the message button in a school's actions.": "Chat, mensagens e POPs também estão no menu do console. Busque qualquer proprietário ou administrador pelo nome ou toque no botão de mensagem nas ações da escola.",
   "Analytics shows one school or all of them: people, attendance and tuition, and also help sessions, sponsorships, donations, admission payments and card disputes.": "As análises mostram uma escola ou todas: pessoas, frequência e mensalidades, e também sessões de ajuda, patrocínios, doações, pagamentos de admissão e contestações de cartão.",
   "It says they can't see my screen.": "Diz que a outra pessoa não consegue ver minha tela.",
-  "Nothing opens or changes until your screen reaches them. Wait a moment or find a better connection. If the page is too large to show, open another one.": "Nada abre nem muda até sua tela chegar até ela. Espere um momento ou procure uma conexão melhor. Se a página for grande demais para mostrar, abra outra."
+  "Nothing opens or changes until your screen reaches them. Wait a moment or find a better connection. If the page is too large to show, open another one.": "Nada abre nem muda até sua tela chegar até ela. Espere um momento ou procure uma conexão melhor. Se a página for grande demais para mostrar, abra outra.",
+  "Lock after (min)": "Bloquear após (min)",
+  "Set after how many minutes without use the app locks and asks for the password again (0 = never), the max upload size and the AI message rate limit.": "Defina após quantos minutos sem uso o aplicativo é bloqueado e pede a senha de novo (0 = nunca), o tamanho máximo dos arquivos e o limite de mensagens de IA.",
+  "When the app locks": "Quando o aplicativo é bloqueado",
+  "After a while without use (30 minutes unless the platform team changed it), SolomonQuest locks. Enter your password to carry on: what you were typing is still there.": "Depois de um tempo sem uso (30 minutos, a menos que a equipe da plataforma tenha mudado), o SolomonQuest é bloqueado. Digite sua senha para continuar: o que você estava escrevendo ainda está lá.",
+  "It never locks during a quiz, a playing video or a live class. On a shared computer, always sign out when you finish.": "Ele nunca é bloqueado durante um quiz, um vídeo em reprodução ou uma aula ao vivo. Em um computador compartilhado, sempre saia da conta ao terminar.",
+  "idle": "inativo"
 }

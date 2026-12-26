@@ -104,6 +104,16 @@ await check("school name and web address: a name or address another school has i
 
 // ── Settings page: role permissions, application form, reminders ────────────
 
+await check("locking after a while without use: 30 minutes unless the super admin says otherwise, 0 for never; nobody else can change it, nothing out of range is stored; everyone's app is told", async () => {
+  const minutes = async (who) => (await call("GET", "/auth/me", who)).json?.idleLockMinutes;
+  const put = (who, value) => call("PUT", "/super-admin/advanced-settings", who, { key: "sessionTimeoutMinutes", value });
+  for (const who of ["s2s", "stA", "mAdm", "super", "sup", "orph"]) expect((await minutes(who)) === 30, `${who}: ${await minutes(who)}`);
+  for (const who of ["sup", "mAdm", "s2s", "orph"]) expect((await put(who, 0)).status === 403, `${who} may change it`);
+  for (const bad of [1, 4, 481, -5, 7.5, "10", null, true, [10]]) expect((await put("super", bad)).json?.code === "idle_lock_range", `${JSON.stringify(bad)} was taken`);
+  for (const good of [5, 480, 0]) { expect((await put("super", good)).status === 200, `${good} refused`); expect((await minutes("s2s")) === good, `the app is told ${await minutes("s2s")}, not ${good}`); }
+  expect((await put("super", 30)).status === 200, "back to 30");
+});
+
 await check("role permissions: saved switches read back; unknown roles, features and values refused", async () => {
   ok(await call("PUT", "/permissions", "adminA", { school_id: u("sA"), role: "teacher", feature: "chat", enabled: false }), "switch off");
   const got = ok(await call("GET", `/permissions?school_id=${u("sA")}`, "adminA"), "read");

@@ -1942,7 +1942,6 @@
   "Send Test Email confirms SMTP works without digging through logs.": "Tuma barua pepe ya jaribio inathibitisha SMTP inafanya kazi bila kuchimba kumbukumbu.",
   "Set the platform name, support email and email verification.": "Weka jina la jukwaa, barua pepe ya msaada na uthibitisho wa barua pepe.",
   "Limits": "Vikomo",
-  "Tune session timeout, max upload size and the AI message rate limit.": "Rekebisha muda wa kikao, ukubwa wa juu wa kupakia na kikomo cha ujumbe wa AI.",
   "Defaults for new schools": "Msingi kwa shule mpya",
   "Choose which features new schools start with, then Save.": "Chagua vipengele ambavyo shule mpya zinaanza navyo, kisha Hifadhi.",
   "Allow School Registration": "Ruhusu usajili wa shule",
@@ -1957,7 +1956,6 @@
   "support@…": "msaada@…",
   "Require Email Verification": "Lazimisha uthibitisho wa barua pepe",
   "New accounts must verify email before accessing the platform": "Akaunti mpya lazima zithibitishe barua pepe kabla ya kuingia kwenye jukwaa",
-  "Session timeout (min)": "Muda wa kikao (dak.)",
   "Max upload (MB)": "Upakiaji wa juu (MB)",
   "AI msgs / 10 min": "Ujumbe wa AI / dak. 10",
   "Default Features for New Schools": "Vipengele vya msingi kwa shule mpya",
@@ -2922,5 +2920,11 @@
   "Chat, Messages and SOPs are in the console menu too. Search any owner or admin by name, or tap the message button in a school's actions.": "Soga, ujumbe na taratibu pia ziko kwenye menyu ya dashibodi. Tafuta mmiliki au msimamizi yeyote kwa jina, au gusa kitufe cha ujumbe kwenye vitendo vya shule.",
   "Analytics shows one school or all of them: people, attendance and tuition, and also help sessions, sponsorships, donations, admission payments and card disputes.": "Takwimu zinaonyesha shule moja au zote: watu, mahudhurio na ada, pamoja na vikao vya msaada, ufadhili, michango, malipo ya udahili na malipo ya kadi yanayopingwa.",
   "It says they can't see my screen.": "Inasema mtu mwingine haoni skrini yangu.",
-  "Nothing opens or changes until your screen reaches them. Wait a moment or find a better connection. If the page is too large to show, open another one.": "Hakuna kinachofunguka wala kubadilika hadi skrini yako imfikie. Subiri kidogo au tafuta mtandao bora. Ukurasa ukiwa mkubwa mno kuonyeshwa, fungua mwingine."
+  "Nothing opens or changes until your screen reaches them. Wait a moment or find a better connection. If the page is too large to show, open another one.": "Hakuna kinachofunguka wala kubadilika hadi skrini yako imfikie. Subiri kidogo au tafuta mtandao bora. Ukurasa ukiwa mkubwa mno kuonyeshwa, fungua mwingine.",
+  "Lock after (min)": "Funga baada ya (dak.)",
+  "Set after how many minutes without use the app locks and asks for the password again (0 = never), the max upload size and the AI message rate limit.": "Weka baada ya dakika ngapi bila kutumika programu hujifunga na kuomba nenosiri tena (0 = kamwe), ukubwa wa juu wa faili na kikomo cha ujumbe wa AI.",
+  "When the app locks": "Programu inapojifunga",
+  "After a while without use (30 minutes unless the platform team changed it), SolomonQuest locks. Enter your password to carry on: what you were typing is still there.": "Baada ya muda bila kutumika (dakika 30, isipokuwa timu ya jukwaa imebadilisha), SolomonQuest hujifunga. Weka nenosiri lako ili uendelee: ulichokuwa ukiandika bado kipo.",
+  "It never locks during a quiz, a playing video or a live class. On a shared computer, always sign out when you finish.": "Haijifungi kamwe wakati wa jaribio, video inayocheza au darasa la moja kwa moja. Kwenye kompyuta ya pamoja, toka kwenye akaunti kila unapomaliza.",
+  "idle": "bila kutumika"
 }

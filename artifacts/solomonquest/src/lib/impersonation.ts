@@ -12,6 +12,13 @@ const MARKER_KEY = "sq_impersonation_marker";
 
 interface Marker extends ImpersonationTarget {
   originUserId: string;
+  /** Whose password opens the app when it locks during the view (lib/idleLock.ts). */
+  originEmail?: string;
+}
+/** Who started the view this browser's session is, from any tab: null when it isn't a view (or an old one that doesn't say). */
+export function viewer(sessionUserId: string): { userId: string; email: string } | null {
+  const m = readMarker();
+  return m && m.id === sessionUserId && m.originUserId && m.originEmail ? { userId: m.originUserId, email: m.originEmail } : null;
 }
 function readMarker(): Marker | null {
   try {
@@ -107,7 +114,7 @@ export async function startImpersonation(userId: string): Promise<void> {
     throw verifyError;
   }
   try {
-    localStorage.setItem(MARKER_KEY, JSON.stringify({ ...(targetUser as ImpersonationTarget), originUserId: originSession.user.id }));
+    localStorage.setItem(MARKER_KEY, JSON.stringify({ ...(targetUser as ImpersonationTarget), originUserId: originSession.user.id, originEmail: originSession.user.email }));
   } catch {
     /* storage unavailable: other tabs just don't show the banner */
   }

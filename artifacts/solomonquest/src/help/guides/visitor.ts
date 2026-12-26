@@ -207,12 +207,13 @@ export const visitorGuides: Guide[] = [
     format: "steps",
     path: "/auth/login",
     where: "Top right → Sign In",
-    keywords: ["login", "log in", "forgot password", "reset", "locked out"],
+    keywords: ["login", "log in", "forgot password", "reset", "locked out", "lock", "idle"],
     steps: [
       { title: "Open Sign In", text: "Tap Sign In at the top right of any SolomonQuest page." },
       { title: "Enter your details", text: "Type the email and password you used when you joined, then tap Sign In." },
       { title: "Forgot your password?", text: "Tap Forgot password?, enter your email address and tap Send reset link.", tip: "The email can take a minute. Check your spam folder too." },
       { title: "Set a new password", text: "Open the link in the email and choose a new password. You're signed in straight away." },
+      { title: "When the app locks", text: "After a while without use (30 minutes unless the platform team changed it), SolomonQuest locks. Enter your password to carry on: what you were typing is still there.", tip: "It never locks during a quiz, a playing video or a live class. On a shared computer, always sign out when you finish." },
     ],
     troubleshoot: [
       { problem: "I don't get the reset email", fix: "Make sure you typed the email your school invited. If it still doesn't arrive, ask your school admin. They can send a reset from Users → Reset Password." },

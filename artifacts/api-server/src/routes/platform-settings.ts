@@ -6,6 +6,7 @@ import { recipientLocale } from "../i18n";
 import { isStripeConfigured } from "../lib/stripe";
 import type { FeatureKey } from "../lib/featureFlags";
 import { requireSuperAdmin } from "../lib/platformPermissions";
+import { forgetIdleLockMinutes, IDLE_LOCK_DEFAULT, IDLE_LOCK_MAX, IDLE_LOCK_MIN, isIdleLockMinutes } from "../lib/idleLock";
 
 const router: IRouter = Router();
 
@@ -33,7 +34,7 @@ async function auditLog(params: {
 const ALL_FEATURE_KEYS: FeatureKey[] = ["chat", "video_calls", "forum", "ai_agent", "custom_domain", "notes", "tuition"];
 
 const DEFAULTS = {
-  sessionTimeoutMinutes: 0, // 0 = no forced timeout
+  sessionTimeoutMinutes: IDLE_LOCK_DEFAULT, // the app locks after this long without use; 0 = never
   passwordMinLength: 8,
   requireEmailVerification: true,
   maxUploadSizeMb: 25,
@@ -94,6 +95,11 @@ router.put(
       return;
     }
 
+    if (key === "sessionTimeoutMinutes" && !isIdleLockMinutes(value)) {
+      res.status(400).json({ error: `Enter 0 (never) or a whole number of minutes from ${IDLE_LOCK_MIN} to ${IDLE_LOCK_MAX}.`, code: "idle_lock_range" });
+      return;
+    }
+
     const { error } = await supabaseAdmin
       .from("platform_settings")
       .upsert({ key, value, updated_by: req.userId, updated_at: new Date().toISOString() });
@@ -102,6 +108,8 @@ router.put(
       res.status(500).json({ error: error.message });
       return;
     }
+
+    if (key === "sessionTimeoutMinutes") forgetIdleLockMinutes();
 
     await auditLog({
       actorId: req.userId,

@@ -104,6 +104,13 @@ export async function ownCall<T>(path: string, json?: unknown): Promise<T> {
   return body;
 }
 
+/** Ends the help session this tab works in, with a sign-in that is about to be taken away (lib/idleLock.ts). */
+export async function stopHelpingWith(token: string): Promise<void> {
+  const v = getHelpState();
+  if (!v) return;
+  await plainFetch(`/api/help/sessions/${v.id}/stop`, { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }, body: "{}" }).catch(() => {});
+}
+
 const KNOWN: Record<string, string> = {
   help_never: "helpSessions.error.never",
   help_closed: "helpSessions.error.closed",

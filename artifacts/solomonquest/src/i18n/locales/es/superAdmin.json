@@ -69,7 +69,7 @@
   "maxCoursesPerSchool": "Máx. de cursos por escuela",
   "maintenanceMessageShownToUsers": "Mensaje de mantenimiento que verán los usuarios...",
   "supportYourdomainCom": "soporte@tudominio.com",
-  "sessionTimeoutMinutes0None": "Tiempo de espera de sesión (minutos, 0 = ninguno)",
+  "sessionTimeoutMinutes0None": "Bloquear tras minutos sin uso (0 = nunca)",
   "minimumPasswordLength": "Longitud mínima de la contraseña",
   "maxFileUploadSizeMb": "Tamaño máx. de carga (MB)",
   "aiAssistantMessagesPer10Minutes": "Mensajes al asistente de IA cada 10 minutos",
@@ -769,5 +769,7 @@
       "released": "publicación de notas"
     }
   },
-  "messageOwner": "Escribir al propietario"
+  "messageOwner": "Escribir al propietario",
+  "idleLockHint": "La aplicación se bloquea para todos y vuelve a pedir la contraseña. Nunca durante un cuestionario, un video en reproducción o una clase en vivo. De 5 a 480 minutos; el cambio llega a cada persona la próxima vez que cargue una página.",
+  "idleLockRange": "Escribe 0 (nunca) o un número entero de minutos de 5 a 480."
 }
