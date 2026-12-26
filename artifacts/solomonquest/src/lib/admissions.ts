@@ -98,6 +98,8 @@ export interface ApplicationSummary {
   congratsEmail?: { status: "sent" | "failed" | null; sentAt: string | null; error: string | null };
   /** "enrollment": a stand-alone course enrollment (standalone-enrollment.sql), not an application. */
   kind?: "application" | "enrollment";
+  /** The program closed after they applied and the school hasn't decided: nothing to pay now. */
+  programClosed?: boolean;
   enrollment?: { course: { id: string; title: string } | null; enrolled: boolean; declined: boolean } | null;
 }
 

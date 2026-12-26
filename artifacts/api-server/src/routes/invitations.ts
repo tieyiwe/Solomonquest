@@ -5,6 +5,7 @@ import { requireAuth, requireAuthAnySchool, type AuthenticatedRequest } from "..
 import { sendEnhancedInvite, sendWelcomeEmail } from "../lib/email";
 import { enrollUserInSchoolChannels } from "./chat";
 import { enrollStudentInCourse } from "../lib/enrollment";
+import { PROGRAM_CLOSED, anyClosed } from "../lib/closedPrograms";
 import { notifyUsers } from "../lib/notifications";
 import { has, localeForEmail, msg, recipientLocale, t } from "../i18n";
 import { logPlatformAction } from "../lib/auditLog";
@@ -117,6 +118,8 @@ export async function createInvitation(params: CreateInviteParams): Promise<Crea
       return { ok: false, email, ...PROGRAM_DELETED };
     }
   }
+  // Accepting would enrol them: not into a closed program, or a course of one.
+  if (role === "student" && (await anyClosed({ programId, courseIds }))) return { ok: false, email, ...PROGRAM_CLOSED.enroll };
 
   if (studentId) {
     // A student of THIS school (school_memberships): the profile row is only
@@ -169,6 +172,15 @@ export async function createInvitation(params: CreateInviteParams): Promise<Crea
   });
 
   return { ok: true, invitation };
+}
+
+/** A student invitation that would enrol them in a closed program. */
+async function invitedIntoClosed(invitation: Record<string, unknown>): Promise<boolean> {
+  if (invitation.role !== "student") return false;
+  const courseIds = Array.isArray(invitation.course_ids) ? (invitation.course_ids as unknown[]).map(String) : [];
+  // One in Deleted programs is left out when they join, closed or not.
+  const programId = (invitation.program_id as string | null) ?? null;
+  return anyClosed({ programId: (await isHiddenProgram(programId)) ? null : programId, courseIds: (await withoutHiddenCourses(courseIds.map((id) => ({ id })), "id")).map((c) => c.id) });
 }
 
 /** Emails an invitation's link (never throws: the invitation row exists either way). */
@@ -304,6 +316,10 @@ router.post(
       if (!result.ok) {
         if (result.code === PROGRAM_DELETED.code) {
           res.status(409).json(PROGRAM_DELETED);
+          return;
+        }
+        if (result.code === PROGRAM_CLOSED.enroll.code) {
+          res.status(409).json(PROGRAM_CLOSED.enroll);
           return;
         }
         const status = result.error === "Program not found" || result.error === "Student not found" ? 404 : 400;
@@ -472,6 +488,10 @@ router.post(
         res.status(409).json({ error: "This invitation has already been accepted", code: "already_accepted" });
         return;
       }
+      if (await invitedIntoClosed(invitation)) {
+        res.status(409).json(PROGRAM_CLOSED.enroll);
+        return;
+      }
       const expiresAt = new Date(Date.now() + INVITE_DAYS * 24 * 60 * 60 * 1000).toISOString();
       const wasHeld = (invitation as Record<string, unknown>).email_status === "held";
       const { error: upError } = await supabaseAdmin
@@ -635,6 +655,12 @@ router.get(
         return;
       }
 
+      // Said before they make an account for it.
+      if (await invitedIntoClosed(invitation)) {
+        res.status(409).json(PROGRAM_CLOSED.invited);
+        return;
+      }
+
       const { data: school } = await supabaseAdmin
         .from("schools")
         .select("name")
@@ -726,6 +752,13 @@ router.post(
         res.status(409).json({
           error: "A platform admin account can't join a school. Sign up with a different email address.",
         });
+        return;
+      }
+
+      // Its program closed since it was sent: refused before anything changes,
+      // rather than let in without the program it was for.
+      if (await invitedIntoClosed(invitation)) {
+        res.status(409).json(PROGRAM_CLOSED.invited);
         return;
       }
 

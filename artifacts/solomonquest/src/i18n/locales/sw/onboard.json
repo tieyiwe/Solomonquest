@@ -79,6 +79,7 @@
     "other_school": "Ana akaunti ya SolomonQuest katika shule nyingine; akikubali atahamia shule yako",
     "name_required": "Jina linahitajika",
     "unknown_program": "Programu isiyojulikana \"{{value}}\"",
+    "program_closed": "\"{{value}}\" imefungwa. Fungua programu tena kabla ya kuongeza wanafunzi.",
     "unknown_course": "Kozi isiyojulikana \"{{value}}\"",
     "ambiguous_course": "\"{{value}}\" inalingana na kozi {{count}}; tumia msimbo wa kozi",
     "bad_parent_email": "\"{{email}}\" si barua pepe sahihi ya mzazi",

@@ -70,6 +70,7 @@ export default function AcceptInvitePage() {
       .then((r) => r.json())
       .then((data) => {
         if (data.code === "school_unavailable") setInviteError(t("auth.invite.schoolUnavailable"));
+        else if (data.code === "program_closed") setInviteError(t("auth.invite.programClosed"));
         else if (data.error) setInviteError(data.error);
         else setInvite(data);
       })

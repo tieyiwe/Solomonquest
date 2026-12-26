@@ -6,6 +6,7 @@ import { supabaseAdmin } from "../lib/supabase";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { schoolRoleOf, schoolRolesOf } from "../lib/tenant";
 import { logPlatformAction } from "../lib/auditLog";
+import { PROGRAM_CLOSED, anyClosed } from "../lib/closedPrograms";
 import { invokeRoute, lazyRoute, type InvokeResult } from "../lib/bulkInvoke";
 import usersRouter from "./users";
 import programsRouter from "./programs";
@@ -145,14 +146,16 @@ const isStaffTeacher = (req: AuthenticatedRequest) => isAdmin(req) || req.userRo
 // while the first is still working is refused instead of racing it.
 const running = new Set<string>();
 
+type ParamError = string | { code: string; error: string };
+
 interface BulkSpec {
   action: string;
   max?: number;
   /** Who may call it; schoolId is always required on top. */
   allow: (req: AuthenticatedRequest) => boolean;
   idsField?: string;
-  /** Validate the parameters once; return an error message to refuse the whole request. */
-  params?: (req: AuthenticatedRequest) => Promise<string | null> | string | null;
+  /** Validate the parameters once; return an error message (or a code with one) to refuse the whole request. */
+  params?: (req: AuthenticatedRequest) => Promise<ParamError | null> | ParamError | null;
   /** Per-id pre-check scoped to the caller's school: a result means "don't run". */
   scope: (req: AuthenticatedRequest, ids: string[]) => Promise<Map<string, ItemResult | null>>;
   run: (req: AuthenticatedRequest, id: string) => Promise<ItemResult>;
@@ -176,7 +179,8 @@ function bulkRoute(path: string, spec: BulkSpec) {
     }
     const paramError = spec.params ? await spec.params(req) : null;
     if (paramError) {
-      res.status(400).json({ error: paramError, code: "invalid" });
+      if (typeof paramError === "string") res.status(400).json({ error: paramError, code: "invalid" });
+      else res.status(409).json(paramError);
       return;
     }
     const lockKey = `${req.userId}:${spec.action}`;
@@ -319,8 +323,8 @@ bulkRoute("/bulk/users/program", {
   async params(req) {
     const programId = body(req).programId;
     if (typeof programId !== "string" || !ID_RX.test(programId)) return "programId is required";
-    const data = must(await supabaseAdmin.from("programs").select("id").eq("id", programId).eq("school_id", req.schoolId!).maybeSingle());
-    return data ? null : "Program not found";
+    const data = must(await supabaseAdmin.from("programs").select("id, is_active").eq("id", programId).eq("school_id", req.schoolId!).maybeSingle());
+    return !data ? "Program not found" : data.is_active === false ? PROGRAM_CLOSED.enroll : null;
   },
   auditParams: (req) => ({ programId: body(req).programId }),
   async scope(req, ids) {
@@ -358,7 +362,7 @@ bulkRoute("/bulk/users/course", {
     const courseId = body(req).courseId;
     if (typeof courseId !== "string" || !ID_RX.test(courseId)) return "courseId is required";
     const data = must(await supabaseAdmin.from("courses").select("id").eq("id", courseId).eq("school_id", req.schoolId!).maybeSingle());
-    return data ? null : "Course not found";
+    return !data ? "Course not found" : (await anyClosed({ courseIds: [courseId] })) ? PROGRAM_CLOSED.enroll : null;
   },
   auditParams: (req) => ({ courseId: body(req).courseId }),
   async scope(req, ids) {

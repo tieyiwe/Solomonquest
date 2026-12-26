@@ -1475,7 +1475,8 @@
       "restoreFailed": "Impossible de restaurer le programme.",
       "unavailable": "Programmes supprimés n'est pas encore configuré sur ce serveur (une mise à jour de la base de données est nécessaire). Contactez l'administrateur de la plateforme."
     },
-    "inBin": "Ce programme se trouve dans Programmes supprimés. Restaurez-le d'abord."
+    "inBin": "Ce programme se trouve dans Programmes supprimés. Restaurez-le d'abord.",
+    "closedEnroll": "Ce programme est fermé. Rouvrez-le avant d'y ajouter des élèves."
   },
   "reminders": {
     "allTeachers": "Tous les enseignants",

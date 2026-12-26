@@ -1,3 +1,4 @@
+import { PROGRAM_CLOSED, closedAmong } from "../lib/closedPrograms";
 import { Router, type IRouter, type Response } from "express";
 import { randomUUID } from "node:crypto";
 import { must } from "../lib/must";
@@ -243,15 +244,16 @@ async function prepareSubmission(raw: SubmissionBody): Promise<{ ok: true; prepa
 
   let chosenProgramId: string | null = null;
   if (programId) {
-    const { data: program } = await supabaseAdmin
+    const program = must(await supabaseAdmin
       .from("programs")
       .select("id, is_active")
       .eq("id", programId)
       .eq("school_id", schoolId)
-      .maybeSingle();
-    if (!program || program.is_active === false || (await isHiddenProgram(program.id as string))) {
+      .maybeSingle());
+    if (!program || (await isHiddenProgram(program.id as string))) {
       return refuse(400, { error: "That program isn't open for applications at this school" });
     }
+    if (program.is_active === false) return refuse(409, PROGRAM_CLOSED.apply);
     chosenProgramId = program.id as string;
   }
 
@@ -275,6 +277,9 @@ async function prepareSubmission(raw: SubmissionBody): Promise<{ ok: true; prepa
 
   const validCourseIds = new Set((validCourses ?? []).map((c) => c.id as string));
   if (courseIds.some((id) => !validCourseIds.has(id))) return refuse(400, { error: "One or more selected courses do not belong to this school" });
+  // A course of a closed program is closed with it: picked on its own, it
+  // used to be accepted while the program itself was refused.
+  if ((await closedAmong((validCourses ?? []).map((c) => c.program_id as string | null))).size) return refuse(409, PROGRAM_CLOSED.apply);
 
   // Courses that all sit in one program count as applying to it, so the
   // program's price and fee apply to the plain course-picking flow too.

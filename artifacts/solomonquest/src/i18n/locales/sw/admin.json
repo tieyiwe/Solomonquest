@@ -1475,7 +1475,8 @@
       "restoreFailed": "Imeshindwa kurejesha programu.",
       "unavailable": "Programu zilizofutwa bado haijawekwa kwenye seva hii (inahitaji kusasisha hifadhidata). Wasiliana na msimamizi wa jukwaa."
     },
-    "inBin": "Programu hii iko kwenye Programu zilizofutwa. Irejeshe kwanza."
+    "inBin": "Programu hii iko kwenye Programu zilizofutwa. Irejeshe kwanza.",
+    "closedEnroll": "Programu hii imefungwa. Ifungue tena kabla ya kuongeza wanafunzi."
   },
   "reminders": {
     "allTeachers": "Walimu wote",

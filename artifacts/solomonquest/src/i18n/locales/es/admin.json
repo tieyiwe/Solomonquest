@@ -1475,7 +1475,8 @@
       "restoreFailed": "No se pudo restaurar el programa.",
       "unavailable": "Programas eliminados aún no está configurado en este servidor (hace falta actualizar la base de datos). Consulta al administrador de la plataforma."
     },
-    "inBin": "Este programa está en Programas eliminados. Restáuralo primero."
+    "inBin": "Este programa está en Programas eliminados. Restáuralo primero.",
+    "closedEnroll": "Este programa está cerrado. Vuelve a abrirlo antes de añadir estudiantes."
   },
   "reminders": {
     "allTeachers": "Todos los docentes",

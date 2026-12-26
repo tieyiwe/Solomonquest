@@ -5,6 +5,7 @@ import { memberIdsWithRole } from "../lib/memberships";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { requireSchoolRole, schoolRoleOf, tenantLookupFailed, type SchoolRole } from "../lib/tenant";
 import { enrollStudentInCourse } from "../lib/enrollment";
+import { PROGRAM_CLOSED } from "../lib/closedPrograms";
 import { notifyUsers, schoolMemberIds } from "../lib/notifications";
 import { msg, t, formatLongDateL } from "../i18n";
 import { logger } from "../lib/logger";
@@ -697,6 +698,11 @@ router.post(
     }
     if (!program) {
       res.status(404).json({ error: "Program not found" });
+      return;
+    }
+
+    if (program.is_active === false) {
+      res.status(409).json(PROGRAM_CLOSED.enroll);
       return;
     }
 

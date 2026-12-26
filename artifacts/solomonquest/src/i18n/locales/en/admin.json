@@ -1475,7 +1475,8 @@
       "restoreFailed": "Couldn't restore the program.",
       "unavailable": "Deleted programs isn't set up on this server yet (a database update is needed). Ask your platform administrator."
     },
-    "inBin": "This program is in Deleted programs. Restore it first."
+    "inBin": "This program is in Deleted programs. Restore it first.",
+    "closedEnroll": "This program is closed. Open it again before adding students to it."
   },
   "reminders": {
     "allTeachers": "All Teachers",

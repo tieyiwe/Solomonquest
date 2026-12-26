@@ -8,6 +8,7 @@ import { requireAuth, optionalAuth, type AuthenticatedRequest } from "../middlew
 import { publicSchoolVisible } from "../lib/publicSchool";
 import { schoolRoleOf, tenantLookupFailed, type SchoolRole } from "../lib/tenant";
 import { enrollStudentInCourse } from "../lib/enrollment";
+import { PROGRAM_CLOSED, anyClosed, closedAmong } from "../lib/closedPrograms";
 import { activeCourseIdsOf, learnersOf } from "../lib/courseAccess";
 import { logPlatformAction } from "../lib/auditLog";
 import { accountHasPassword, reauthRetryAfterSeconds, verifyCurrentPassword } from "../lib/reauth";
@@ -141,10 +142,12 @@ router.get("/courses/public", optionalAuth, async (req: AuthenticatedRequest, re
     return;
   }
 
+  // A course of a closed program isn't offered: nobody can apply to it.
+  const closed = await closedAmong((data ?? []).map((c) => c.program_id as string | null));
   // Only what the school's public and apply pages show. The staff card
   // (enrichCourses) also carried who created the course, the teacher's
   // account id and the grading weights, to anyone.
-  const courses = await enrichCourses(data ?? []);
+  const courses = await enrichCourses((data ?? []).filter((c) => !closed.has(String(c.program_id ?? ""))));
   res.json(
     courses.map((c) => ({
       id: c.id,
@@ -807,6 +810,11 @@ router.post("/courses/:id/enroll", requireAuth, async (req: AuthenticatedRequest
   // billed the course's tuition) by anyone who manages the course.
   if (roleHere !== "student") {
     res.status(400).json({ code: "not_student", error: "Only students can be enrolled in a course" });
+    return;
+  }
+
+  if (await anyClosed({ courseIds: [id] })) {
+    res.status(409).json(PROGRAM_CLOSED.enroll);
     return;
   }
 

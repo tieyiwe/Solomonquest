@@ -650,6 +650,7 @@ export default function SchoolApply() {
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
         if (answerRequired(err)) return;
+        if (err.code === "program_closed") throw new Error(t("schoolSite.apply.programClosed"));
         throw new Error(err.error || err.message || t("schoolSite.apply.submitFailed"));
       }
 
@@ -740,6 +741,7 @@ export default function SchoolApply() {
           return;
         }
         if (body.code === "applications_closed") throw new Error(t("schoolSite.guest.errors.applications_closed"));
+        if (body.code === "program_closed") throw new Error(t("schoolSite.apply.programClosed"));
         if (sponsoring && body.code) throw new Error(givingErrorText(body, body.error || t("schoolSite.apply.submitFailed")));
         throw new Error(body.error || t("schoolSite.apply.submitFailed"));
       }

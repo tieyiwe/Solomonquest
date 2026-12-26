@@ -7,6 +7,7 @@ import { getStripe, isStripeConfigured } from "../lib/stripe";
 import { withSingleCheckout } from "../lib/checkoutGuard";
 import { callerOwnerPowers, requireOwnerPower, tellOwnerPowerUsed } from "../lib/ownerPowers";
 import { hiddenIndex } from "../lib/deletedPrograms";
+import { PROGRAM_CLOSED, applicationIsForClosed } from "../lib/closedPrograms";
 import { APP_URL } from "../lib/admissionApproval";
 import type { PlanRow } from "../lib/programTuition";
 import { loadApplicationFor, loadGuestApplication } from "./admissions";
@@ -254,6 +255,11 @@ async function payable(app: Record<string, unknown>, res: Response): Promise<Adm
   }
   if (!isPayable(p, app.status)) {
     res.status(409).json({ code: p.status === "due" ? "not_yet" : "nothing_due", error: p.status === "due" ? "There is nothing to pay yet. The school will tell you when it has made its decision." : "This is already paid." });
+    return null;
+  }
+  // Closed since they applied. Once the school has said yes, it is owed as usual.
+  if (!p.accepted_at && (await applicationIsForClosed(app))) {
+    res.status(409).json(PROGRAM_CLOSED.pay);
     return null;
   }
   return p;

@@ -266,7 +266,13 @@ export default function GuestApplicationStatus() {
           <p className="text-sm text-muted-foreground px-1" data-testid="guest-pending">{sponsor ? t("giving.status.pending", { student: name, school }) : enrolling ? t("schoolSite.enroll.statusPending", { course: courseTitle }) : t("schoolSite.guestStatus.pendingBody", { school })}</p>
         )}
 
-        {app.admissionPayment && token && (
+        {app.programClosed && (
+          <Card className="border-warning/50" role="status" data-testid="program-closed">
+            <CardContent className="p-5 text-sm text-foreground">{t("schoolSite.status.programClosed")}</CardContent>
+          </Card>
+        )}
+
+        {app.admissionPayment && token && !(app.programClosed && app.admissionPayment.status === "due" && !app.admissionPayment.payable) && (
           <AdmissionPaymentPanel payment={app.admissionPayment} applicationStatus={app.status} school={school} student={name} call={payCall} refresh={refresh} />
         )}
 
@@ -294,7 +300,7 @@ export default function GuestApplicationStatus() {
         </Card>
 
         {/* Rejected / declined: nothing is asked for any more (the API refuses a checkout). */}
-        {fee.status !== "not_required" && !(app.status === "rejected" && fee.status === "awaiting_payment") && (
+        {fee.status !== "not_required" && !((app.status === "rejected" || app.programClosed) && fee.status === "awaiting_payment") && (
           <Card className={fee.status === "awaiting_payment" ? "border-warning/50" : ""} data-testid="fee-card">
             <CardHeader className="pb-2">
               <CardTitle className="text-base flex items-center gap-2">

@@ -98,7 +98,8 @@
     "submitting": "Inatuma...",
     "submitAndPay": "Tuma na ulipe {{amount}}",
     "submit": "Tuma ombi",
-    "findAnother": "Tafuta shule nyingine"
+    "findAnother": "Tafuta shule nyingine",
+    "programClosed": "Programu hii imefungwa, kwa hiyo haipokei maombi. Chagua nyingine, au wasiliana na shule."
   },
   "status": {
     "yourSchool": "Shule yako",
@@ -127,7 +128,8 @@
     "payNow": "Lipa sasa",
     "stripeNote": "Malipo yanashughulikiwa kwa usalama na Stripe kwenye akaunti ya shule yenyewe.",
     "courses": "Kozi",
-    "yourDashboard": "Dashibodi yako"
+    "yourDashboard": "Dashibodi yako",
+    "programClosed": "Programu hii imefungwa tangu ulipotuma ombi. Shule bado inaweza kuamua kuhusu ombi lako. Hakuna cha kulipa kwa sasa. Ukiwa na maswali, wasiliana na shule."
   },
   "page": {
     "highlights": "Mambo muhimu ya {{school}}",

@@ -232,12 +232,18 @@ export default function ApplicationStatus() {
           </p>
         )}
 
-        {app.admissionPayment && (
+        {app.programClosed && (
+          <Card className="border-warning/50" role="status" data-testid="program-closed">
+            <CardContent className="p-5 text-sm text-foreground">{t("schoolSite.status.programClosed")}</CardContent>
+          </Card>
+        )}
+
+        {app.admissionPayment && !(app.programClosed && app.admissionPayment.status === "due" && !app.admissionPayment.payable) && (
           <AdmissionPaymentPanel payment={app.admissionPayment} applicationStatus={app.status} school={app.schoolName ?? t("schoolSite.status.theSchool")} student={[user?.firstName, user?.lastName].filter(Boolean).join(" ")} call={payCall} refresh={refresh} />
         )}
 
         {/* Rejected / declined: nothing is asked for any more (the API refuses a checkout). */}
-        {fee.status !== "not_required" && !(app.status === "rejected" && fee.status === "awaiting_payment") && (
+        {fee.status !== "not_required" && !((app.status === "rejected" || app.programClosed) && fee.status === "awaiting_payment") && (
           <Card className={fee.status === "awaiting_payment" ? "border-warning/50" : ""} data-testid="fee-card">
             <CardHeader className="pb-2">
               <CardTitle className="text-base flex items-center gap-2">

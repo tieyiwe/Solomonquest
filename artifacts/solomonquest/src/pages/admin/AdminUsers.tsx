@@ -301,6 +301,13 @@ function ViewAsButton({ userId, userName, role, open, onOpenChange }: { userId: 
   );
 }
 
+/** A closed program takes nobody new (the API refuses): not offered. */
+const openPrograms = <P extends { isActive?: boolean | null }>(programs: P[] | undefined): P[] => (programs ?? []).filter((p) => p.isActive !== false);
+
+/** Why a student can't go into that program now, or null for another reason. */
+const programRefusal = (code: string | undefined): string | null =>
+  code === "program_deleted" ? t("admin.programs.inBin") : code === "program_closed" ? t("admin.programs.closedEnroll") : null;
+
 function AddToProgramButton({
   studentId,
   studentName,
@@ -330,7 +337,7 @@ function AddToProgramButton({
       });
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
-        throw new Error(err.code === "program_deleted" ? t("admin.programs.inBin") : err.error || t("admin.users.addToProgramFailed"));
+        throw new Error(programRefusal(err.code) ?? (err.error || t("admin.users.addToProgramFailed")));
       }
       toast.success(t("admin.users.enrolledInProgram", { name: studentName }));
       setProgramId("");
@@ -365,7 +372,7 @@ function AddToProgramButton({
               <SelectValue placeholder={t("admin.users.selectProgram")} />
             </SelectTrigger>
             <SelectContent>
-              {(programs ?? []).map((p) => (
+              {openPrograms(programs).map((p) => (
                 <SelectItem key={p.id} value={p.id}>
                   {p.name}
                 </SelectItem>
@@ -633,7 +640,7 @@ function UserBulkActions({ role, users, selection }: { role?: string; users: Use
             <Select value={programId} onValueChange={setProgramId}>
               <SelectTrigger id="bulk-program"><SelectValue placeholder={t("admin.users.selectProgram")} /></SelectTrigger>
               <SelectContent>
-                {(programs ?? []).map((p) => <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}
+                {openPrograms(programs).map((p) => <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}
               </SelectContent>
             </Select>
           </div>
@@ -1024,7 +1031,7 @@ function InviteButton({
       });
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
-        throw new Error(err.code === "program_deleted" ? t("admin.programs.inBin") : err.error || err.message || t("admin.users.inviteFailed"));
+        throw new Error(programRefusal(err.code) ?? (err.error || err.message || t("admin.users.inviteFailed")));
       }
       onSent();
       toast.success(t("admin.users.invitationSent", { email: email.trim() }));
@@ -1071,7 +1078,7 @@ function InviteButton({
                   <SelectValue placeholder={t("admin.users.selectProgram")} />
                 </SelectTrigger>
                 <SelectContent>
-                  {(programs ?? []).map((p) => (
+                  {openPrograms(programs).map((p) => (
                     <SelectItem key={p.id} value={p.id}>
                       {p.name}
                     </SelectItem>
@@ -1211,7 +1218,8 @@ function BulkImportButton({ onImported }: { onImported: () => void }) {
   const handleImport = async () => {
     setImporting(true);
     try {
-      const programByName = new Map((programs ?? []).map((p) => [p.name.toLowerCase(), p.id]));
+      // An open program wins over a closed one of the same name (last season's).
+      const programByName = new Map([...(programs ?? []).filter((p) => p.isActive === false), ...openPrograms(programs)].map((p) => [p.name.toLowerCase(), p.id]));
       // Matched by the student's number in this school first (unambiguous;
       // the T-/S- prefix and letter case don't matter), falling back to
       // full name (works for most rosters but can collide on common names —
@@ -1308,7 +1316,7 @@ function BulkImportButton({ onImported }: { onImported: () => void }) {
                   {r.success ? (
                     <Badge variant="outline" className="text-success border-success/30 bg-success/10 shrink-0">{t("admin.users.invited")}</Badge>
                   ) : (
-                    <Badge variant="outline" className="text-destructive border-destructive/30 bg-destructive/5 shrink-0" title={r.code === "program_deleted" ? t("admin.programs.inBin") : r.error}>
+                    <Badge variant="outline" className="text-destructive border-destructive/30 bg-destructive/5 shrink-0" title={programRefusal(r.code) ?? r.error}>
                       {t("admin.users.failed")}
                     </Badge>
                   )}
