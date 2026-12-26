@@ -946,8 +946,8 @@
         "Você aceitou o convite de funcionário e consegue entrar."
       ],
       "steps": [
-        { "action": "Entre na plataforma. Você chega à Visão geral, com os cursos em que foi incluído, os avisos e o que vem por aí.", "where": "Visão geral" },
-        { "action": "Seu menu lateral tem Calendário, Tarefas, Questionários, Fórum, Histórico escolar, Chat, Mensalidades, Certificados, Central de ajuda e, para funcionários, Períodos e horários." },
+        { "action": "Entre na plataforma. Você chega à Visão geral: mensagens não lidas, seus próximos 7 dias, os períodos, os avisos e os procedimentos do seu trabalho.", "where": "Visão geral" },
+        { "action": "Seu menu tem Calendário, Chat, Mensagens, Fórum, Períodos e horários, Central de POPs, Sessões de ajuda e Central de ajuda. Se você também faz um curso aqui, suas páginas de aluno também aparecem." },
         { "action": "Use Períodos e horários para manter em dia os períodos letivos e a programação das turmas.", "where": "Períodos e horários" },
         { "action": "Apoie alunos e professores pelo Fórum, pelo Chat e por Mensagens.", "where": "Chat" },
         { "action": "Use o Calendário para ver prazos, aulas ao vivo e lembretes num só lugar.", "where": "Calendário", "tip": "O que você pode ver dos alunos (por exemplo, o contato) é definido pelo administrador em Permissões por função." }

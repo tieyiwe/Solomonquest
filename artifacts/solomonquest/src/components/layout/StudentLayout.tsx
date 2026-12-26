@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { EmailVerifyBanner } from "@/components/account/EmailVerification";
-import { useMyFeatures, withFeatures } from "@/lib/roleFeatures";
+import { useMyFeatures, useStudiesHere, withFeatures } from "@/lib/roleFeatures";
 import { HeaderBack } from "@/components/layout/HeaderBack";
 import { useAuth } from "@/contexts/AuthContext";
 import { ProfileMenu } from "@/components/layout/ProfileMenu";
@@ -33,7 +33,7 @@ import {
 } from "lucide-react";
 import { BottomNav } from "@/components/layout/BottomNav";
 import { MoreSheetAccount, type MoreSection } from "@/components/layout/MoreSheet";
-import { getStudentLinks, pickTabs, STUDENT_TAB_HREFS } from "@/components/layout/navConfig";
+import { getStudentLinks, pickTabs, STAFF_TAB_HREFS, STUDENT_TAB_HREFS } from "@/components/layout/navConfig";
 import { APP_BAR_CLASS, MobileAppBarTitle, usePageTitle } from "@/components/layout/MobileAppBar";
 import {
   useGetMySchool,
@@ -67,11 +67,13 @@ export function StudentLayout({ children, focus = false }: StudentLayoutProps) {
   const unreadCount = notifications?.filter((n) => !n.isRead).length ?? 0;
 
   const myFeatures = useMyFeatures();
-  const navLinks = withFeatures(getStudentLinks(user?.role), myFeatures);
+  const navLinks = withFeatures(getStudentLinks(user?.role, useStudiesHere()), myFeatures);
+  // A staff member who takes no course has no "My courses".
+  const showCourses = user?.role !== "staff" || (courses?.length ?? 0) > 0;
 
   // Only the 4 most-used destinations get their own bottom-nav tab — the
   // rest live behind "More", a bottom sheet (with the student's courses).
-  const bottomNavPrimaryLinks = pickTabs(navLinks, STUDENT_TAB_HREFS);
+  const bottomNavPrimaryLinks = pickTabs(navLinks, user?.role === "staff" ? STAFF_TAB_HREFS : STUDENT_TAB_HREFS).slice(0, 4);
   const bottomNavPrimaryHrefs = new Set(bottomNavPrimaryLinks.map((l) => l.href));
   const bottomNavOverflowLinks = navLinks.filter((l) => !bottomNavPrimaryHrefs.has(l.href));
 
@@ -113,7 +115,7 @@ export function StudentLayout({ children, focus = false }: StudentLayoutProps) {
           );
         })}
 
-        <div className="pt-2">
+        {showCourses && <div className="pt-2">
           <button
             onClick={() => setCoursesExpanded(!coursesExpanded)}
             aria-expanded={coursesExpanded}
@@ -170,7 +172,7 @@ export function StudentLayout({ children, focus = false }: StudentLayoutProps) {
               )}
             </div>
           )}
-        </div>
+        </div>}
       </nav>
 
       <div className="p-3 border-t border-sidebar-border">
@@ -209,7 +211,7 @@ export function StudentLayout({ children, focus = false }: StudentLayoutProps) {
   const moreSections: MoreSection[] = [
     ...(schoolsSection ? [schoolsSection] : []),
     { items: bottomNavOverflowLinks.filter((l) => l.href !== "/help").map((l) => ({ href: l.href, label: l.label, icon: l.icon, exact: l.exact })) },
-    {
+    ...(showCourses ? [{
       label: t("nav.myCourses"),
       items: (courses ?? []).map((c: { id: string; title: string; code?: string | null }) => ({
         href: `/dashboard/student/courses/${c.id}`,
@@ -217,7 +219,7 @@ export function StudentLayout({ children, focus = false }: StudentLayoutProps) {
         hint: c.code ?? undefined,
         icon: BookOpen,
       })),
-    },
+    }] : []),
     {
       items: [
         { href: "/help", label: t("nav.helpCenter"), icon: HelpCircle },

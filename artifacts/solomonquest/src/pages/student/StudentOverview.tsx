@@ -1,6 +1,7 @@
 import { LoadFailed } from "@/components/common/States";
 import { useState, useEffect, useRef } from "react";
-import { featureOfHref, useMyFeatures } from "@/lib/roleFeatures";
+import { featureOfHref, useMyFeatures, useStudiesHere } from "@/lib/roleFeatures";
+import { StaffWork } from "./StaffWork";
 import { AnnouncementsPanel } from "@/components/AnnouncementsPanel";
 import { MyCertificatesCard } from "@/components/certificates/MyCertificatesCard";
 import { Link } from "wouter";
@@ -324,6 +325,10 @@ function UpNext() {
 export default function StudentOverview() {
   const features = useMyFeatures();
   const { user } = useAuth();
+  // Staff share this address, not the page: their work first, and the student
+  // part only for those who take (or took) a course here.
+  const isStaff = user?.role === "staff";
+  const studies = useStudiesHere();
   const [helpOpen, setHelpOpen] = useState(false);
   const { showTour, launchTour, closeTour } = useTour(user?.role as "student" | "staff" | null);
 
@@ -345,16 +350,17 @@ export default function StudentOverview() {
   // Courses that meet today by their weekly schedule or a session started today.
   const [meetingToday, setMeetingToday] = useState<{ id: string; title: string | null; today: string; startsAt: string | null; status: string | null; checkedInAt: string | null }[]>([]);
   useEffect(() => {
-    if (!features.attendance) return;
+    if (!features.attendance || !studies) return;
     apiFetch<{ courses: typeof meetingToday }>("/api/attendance/my-today")
       .then((d) => setMeetingToday(d.courses ?? []))
       .catch(() => {});
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [features.attendance]);
+  }, [features.attendance, studies]);
   // course id -> live video session id (to record attendance on join)
   const liveSessionIds = useRef<Record<string, string>>({});
 
   useEffect(() => {
+    if (!studies) return;
     setFailed(false);
     setStatsLoading(true);
     setCoursesLoading(true);
@@ -377,7 +383,7 @@ export default function StudentOverview() {
       setGrades([]);
       setGradesLoading(false);
     }
-  }, [features.grades, attempt]);
+  }, [features.grades, attempt, studies]);
 
   // Active video sessions for every enrolled course, in one batched request
   // (previously one request per course).
@@ -407,7 +413,7 @@ export default function StudentOverview() {
     })();
   }, [courses]);
 
-  const firstName = (user as any)?.firstName || (user as any)?.first_name || t("common.roles.student");
+  const firstName = (user as any)?.firstName || (user as any)?.first_name || t(isStaff ? "layout.roles.staff" : "common.roles.student");
   // The student's number in the school they are working in, exactly as the
   // school sees it (member-numbers.sql). It used to be rebuilt as "SQ-" plus
   // digits, from the account id when there was none: a number no school uses.
@@ -450,7 +456,7 @@ export default function StudentOverview() {
               {t("student.overview.welcomeBack", { name: firstName })}
             </h1>
             <p className="text-muted-foreground mt-0.5 text-sm hidden sm:block">
-              {t("student.overview.welcomeSub")}
+              {t(isStaff ? "student.staffHome.welcomeSub" : "student.overview.welcomeSub")}
             </p>
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-1.5">
               <span className="text-xs text-muted-foreground flex items-center gap-1">
@@ -466,6 +472,10 @@ export default function StudentOverview() {
           </div>
         </div>
 
+        {isStaff && <StaffWork />}
+        {isStaff && studies && <h2 className="border-t pt-6 text-xl font-bold text-foreground" data-testid="staff-studies">{t("student.staffHome.myStudies")}</h2>}
+
+        {studies && <>
         {/* Live-class self check-in, first when there is a class today: it is
             the most time-sensitive thing on the page. (POST /attendance/checkin
             only accepts a course that is live with class_date = today.) */}
@@ -700,7 +710,7 @@ export default function StudentOverview() {
           {/* Right: Recent Grades + Quick Links */}
           <div className="space-y-6 sm:space-y-8">
 
-            {features.announcements && <AnnouncementsPanel title={t("student.overview.announcements")} limit={5} />}
+            {features.announcements && !isStaff && <AnnouncementsPanel title={t("student.overview.announcements")} limit={5} />}
 
             {/* Recent Grades */}
             {features.grades && <section aria-labelledby="grades-title" className="space-y-3 sm:space-y-4">
@@ -793,6 +803,7 @@ export default function StudentOverview() {
 
           </div>
         </div>
+        </>}
       </div>
 
       {/* Help: in the menu on phones (the floating button sat on top of the page there). */}

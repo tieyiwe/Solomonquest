@@ -421,5 +421,25 @@
   "desktopHint": {
     "title": "Más fácil en un portátil",
     "continueOnPhone": "Seguir en el teléfono"
+  },
+  "staffHome": {
+    "welcomeSub": "Esto es lo que te espera hoy.",
+    "unread_one": "{{count}} sin leer",
+    "unread_other": "{{count}} sin leer",
+    "nothingNew": "Nada nuevo",
+    "week": "Tus próximos 7 días",
+    "weekEmpty": "Nada en tu calendario para los próximos 7 días.",
+    "manageTerms": "Gestionar periodos",
+    "noTerm": "Ningún periodo en curso ni previsto.",
+    "termNow": "En curso, termina el {{date}}",
+    "termNext": "Después, empieza el {{date}}",
+    "procedures": "Procedimientos para tu trabajo",
+    "allProcedures": "Todos los procedimientos",
+    "helpOpen_one": "Tienes {{count}} solicitud de ayuda abierta.",
+    "helpOpen_other": "Tienes {{count}} solicitudes de ayuda abiertas.",
+    "helpHint": "¿Necesitas ayuda? Un administrador de tu escuela puede ayudarte en tu pantalla.",
+    "helpSee": "Abrir sesiones de ayuda",
+    "helpAsk": "Pedir ayuda",
+    "myStudies": "Mis estudios"
   }
 }

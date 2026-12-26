@@ -141,11 +141,11 @@
   "staff": {
     "s1": {
       "title": "Bienvenue, membre du personnel ! 👋",
-      "description": "En tant que membre du personnel, vous avez accès aux cours, ressources, discussions du forum et communications avec les élèves. Voyons ce que vous pouvez faire."
+      "description": "En tant que membre du personnel, vous avez vos messages, le calendrier, les périodes et les procédures de l'école au même endroit. Voyons ce que vous pouvez faire."
     },
     "s2": {
       "title": "Aperçu du personnel",
-      "description": "Votre Aperçu donne un instantané de vos cours, des événements à venir et des tâches en attente confiées par les administrateurs."
+      "description": "Votre Aperçu montre les messages non lus, vos 7 prochains jours, les périodes, les annonces et les procédures pour votre travail. Si vous suivez aussi un cours ici, il se trouve sous Mes études."
     },
     "s3": {
       "title": "Participez aux discussions du forum",

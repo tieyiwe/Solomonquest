@@ -48,6 +48,22 @@ export async function activeCourseIdsOf(studentIds: readonly string[], schoolId?
 }
 
 /**
+ * Has this person ever studied in this school: a course taken (dropped or
+ * finished ones too), a certificate, or something to pay? A staff member who
+ * did keeps the student pages in their menu (their grades, what they owe).
+ */
+export async function hasStudiedIn(userId: string, schoolId: string): Promise<boolean> {
+  const found = await Promise.all([
+    supabaseAdmin.from("course_enrollments").select("course_id, courses!inner(school_id)").eq("student_id", userId).eq("courses.school_id", schoolId).limit(1),
+    supabaseAdmin.from("certificates").select("id").eq("student_id", userId).eq("school_id", schoolId).limit(1),
+    supabaseAdmin.from("tuition_payments").select("id").eq("student_id", userId).eq("school_id", schoolId).limit(1),
+    supabaseAdmin.from("tuition_ledger_entries").select("id").eq("student_id", userId).eq("school_id", schoolId).limit(1),
+  ]);
+  for (const { error } of found) if (error) throw new Error(error.message);
+  return found.some(({ data }) => (data ?? []).length > 0);
+}
+
+/**
  * True when `userId` still takes a course of `programId` in the program's
  * own school: an active enrolment in one of its courses, and the program is
  * not in Deleted programs. A student dropped from every course of the

@@ -99,6 +99,26 @@ await check("defaults: nothing switched off, nobody refused; /permissions/my say
   }
 });
 
+await check("staff: told whether they study in the school they are working in (a course, also a dropped one; a certificate; something to pay), never because of another school; nobody else is told anything", async () => {
+  const studies = async (who) => ok(await call("GET", "/permissions/my", who), who).studies;
+  const st = ROLES.staff;
+  const wipe = () => sql(`delete from course_enrollments where student_id = '${u(st)}'`);
+  wipe();
+  expect((await studies(st)) === false, `a staff member without a course: ${await studies(st)}`);
+  for (const status of ["active", "dropped"]) {
+    sql(`insert into course_enrollments (course_id, student_id, status) values ('${u("cA")}', '${u(st)}', '${status}')`);
+    expect((await studies(st)) === true, `${status} course: ${await studies(st)}`);
+    wipe();
+  }
+  sql(`insert into course_enrollments (course_id, student_id, status) values ('${u("cB")}', '${u(st)}', 'active')`);
+  expect((await studies(st)) === false, "a course of another school counted here");
+  wipe();
+  sql(`insert into tuition_payments (school_id, student_id, amount_cents, currency, status, payment_method) values ('${u("sA")}', '${u(st)}', 5000, 'usd', 'pending', 'full')`);
+  expect((await studies(st)) === true, "someone who owes the school lost Tuition from their menu");
+  sql(`delete from tuition_payments where student_id = '${u(st)}'`);
+  for (const who of [ROLES.teacher, ROLES.student, "adminA"]) expect(!("studies" in ok(await call("GET", "/permissions/my", who), who)), `${who} is told`);
+});
+
 for (const f of FEATURES) {
   await check(`${f}: off refuses exactly that role (route and /permissions/my), on again restores it`, async () => {
     for (const [role, who] of Object.entries(ROLES).filter(([r]) => FEATURE_ROLES[f].includes(r))) {

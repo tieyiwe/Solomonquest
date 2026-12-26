@@ -1584,10 +1584,7 @@
   "turn off": "desactivar",
   "Getting started as staff": "Primeros pasos como personal",
   "What staff members can do in SolomonQuest.": "Lo que puede hacer el personal en SolomonQuest.",
-  "You land on Overview. It shows the courses you've been added to, announcements and what's coming up.": "Llegas a Resumen. Muestra los cursos a los que te agregaron, los anuncios y lo que viene.",
   "Your sidebar": "Tu barra lateral",
-  "Overview, Calendar, Assignments, Quizzes, Forum, Transcript, Chat, Tuition, Certificates and Help Center, plus Terms & Scheduling for staff. Your courses are listed under My Courses.": "Resumen, Calendario, Tareas, Cuestionarios, Foro, Historial académico, Chat, Colegiatura, Certificados y Centro de ayuda, más Periodos y horarios para el personal. Tus cursos aparecen en Mis cursos.",
-  "Open Terms & Scheduling at the bottom of the sidebar to add or edit terms and see which classes run in each.": "Abre Periodos y horarios al final de la barra lateral para agregar o editar periodos y ver qué clases hay en cada uno.",
   "Community": "Comunidad",
   "Use the Forum, Chat and Messages to support students and teachers. Notes and the assistant (Sol) sit in the top bar; on a phone, open them from the small gold tab at the bottom right.": "Usa el Foro, el Chat y los Mensajes para apoyar a estudiantes y profesores. Las Notas y el asistente (Sol) están en la barra superior; en el teléfono, ábrelos desde la pequeña pestaña dorada abajo a la derecha.",
   "What you can see (e.g. student contact info) is set by your school admin under Role Permissions.": "Lo que puedes ver (p. ej. datos de contacto de estudiantes) lo define el administrador de tu escuela en Permisos por rol.",
@@ -2926,5 +2923,8 @@
   "When the app locks": "Cuando la aplicación se bloquea",
   "After a while without use (30 minutes unless the platform team changed it), SolomonQuest locks. Enter your password to carry on: what you were typing is still there.": "Tras un rato sin uso (30 minutos, salvo que el equipo de la plataforma lo haya cambiado), SolomonQuest se bloquea. Escribe tu contraseña para seguir: lo que estabas escribiendo sigue ahí.",
   "It never locks during a quiz, a playing video or a live class. On a shared computer, always sign out when you finish.": "Nunca se bloquea durante un cuestionario, un video en reproducción o una clase en vivo. En una computadora compartida, cierra siempre la sesión al terminar.",
-  "idle": "inactivo"
+  "idle": "inactivo",
+  "You land on Overview: unread messages and chats, your next 7 days, the terms, announcements and the procedures for your work.": "Llegas a Resumen: mensajes y chats sin leer, tus próximos 7 días, los periodos, los anuncios y los procedimientos para tu trabajo.",
+  "Overview, Calendar, Chat, Messages, Forum, Terms & Scheduling, SOP hub, Help sessions and Help Center. If you also take a course here (or did), Assignments, Quizzes, Transcript, Tuition and Certificates are there too, and your Overview has a My studies part.": "Resumen, Calendario, Chat, Mensajes, Foro, Periodos y horarios, Procedimientos (SOP), Sesiones de ayuda y Centro de ayuda. Si también tomas (o tomaste) un curso aquí, también están Tareas, Cuestionarios, Historial académico, Colegiatura y Certificados, y tu Resumen tiene la parte Mis estudios.",
+  "Open Terms & Scheduling in the sidebar to add or edit terms and see which classes run in each.": "Abre Periodos y horarios en la barra lateral para agregar o editar periodos y ver qué clases hay en cada uno."
 }

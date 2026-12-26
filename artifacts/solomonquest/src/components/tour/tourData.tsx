@@ -407,6 +407,16 @@ function studentLinks() {
   ];
 }
 
+function staffLinks() {
+  return [
+    { icon: LayoutDashboard, label: t("nav.overview") },
+    { icon: CheckSquare, label: t("nav.calendar") },
+    { icon: MessageSquare, label: t("nav.chat") },
+    { icon: ClipboardList, label: t("nav.sops") },
+    { icon: MessageSquare, label: t("nav.forum") },
+  ];
+}
+
 export function studentTourSteps(): TourStep[] {
   return [
   {
@@ -646,14 +656,14 @@ export function staffTourSteps(): TourStep[] {
     description: t("tour.staff.s2.description"),
     illustration: (
       <div className="flex h-full gap-2">
-        <MiniSidebar links={studentLinks()} active={0} />
+        <MiniSidebar links={staffLinks()} active={0} />
         <div className="flex-1 bg-muted/50 rounded-r-lg p-3 flex flex-col gap-2">
           <p className="text-[10px] font-semibold text-foreground/80">{t("tour.demo.staffOverview")}</p>
           <div className="grid grid-cols-2 gap-1.5">
-            <MiniCard title={t("nav.courses")} value="3" color="text-warning" />
-            <MiniCard title={t("tour.demo.students")} value="62" color="text-primary" />
-            <MiniCard title={t("nav.resources")} value="14" color="text-success" />
-            <MiniCard title={t("tour.demo.messages")} value="2" color="text-primary" />
+            <MiniCard title={t("nav.messages")} value="3" color="text-warning" />
+            <MiniCard title={t("nav.chat")} value="2" color="text-primary" />
+            <MiniCard title={t("nav.calendar")} value="5" color="text-success" />
+            <MiniCard title={t("nav.sops")} value="7" color="text-primary" />
           </div>
         </div>
       </div>
@@ -665,7 +675,7 @@ export function staffTourSteps(): TourStep[] {
     tip: t("tour.staff.s3.tip"),
     illustration: (
       <div className="flex h-full gap-2">
-        <MiniSidebar links={studentLinks()} active={4} />
+        <MiniSidebar links={staffLinks()} active={4} />
         <div className="flex-1 bg-muted/50 rounded-r-lg p-3 flex flex-col gap-2">
           <p className="text-[10px] font-semibold text-foreground/80">{t("nav.forum")}</p>
           <div className="flex flex-col gap-1.5">
