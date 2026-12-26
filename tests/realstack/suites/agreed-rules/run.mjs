@@ -133,4 +133,69 @@ await check("closed: an invitation sent before it closed says so, joins nobody h
   ok(await call("POST", "/invitations", "adminA", { email: "orph@x.test", role: "teacher" }), "teacher", 201);
 });
 
+// ── An unpublished quiz counts in no grade ──────────────────────────────────
+// s1 in cA: an essay 90/100, quiz "Kept" 10/10, quiz "Pulled" 0/100. With it 47.6%, without 90.9%.
+const Q = "00000000-0000-4000-a000-0000000000b1", QK = "00000000-0000-4000-a000-0000000000b2", ES = "00000000-0000-4000-a000-0000000000b3";
+const WITH = 47.6, WITHOUT = 90.9;
+function graded(who = "s1") {
+  sql(`insert into assignments (id, course_id, title, is_published, points_possible) values ('${ES}', '${u("cA")}', 'Essay', true, 100);
+       insert into submissions (assignment_id, student_id, status, grade, submitted_at, graded_at) values ('${ES}', '${u(who)}', 'graded', 90, now(), now());
+       insert into transcripts (student_id, course_id, assignment_id, grade, graded_at) values ('${u(who)}', '${u("cA")}', '${ES}', '90', now());
+       insert into quizzes (id, course_id, title, is_published, release_scores_immediately) values ('${QK}', '${u("cA")}', 'Kept', true, true), ('${Q}', '${u("cA")}', 'Pulled', true, true);
+       insert into quiz_attempts (quiz_id, student_id, status, score, earned_points, total_points, submitted_at) values
+         ('${QK}', '${u(who)}', 'graded', 100, 10, 10, now()), ('${Q}', '${u(who)}', 'graded', 50, 50, 100, now() - interval '1 hour'), ('${Q}', '${u(who)}', 'graded', 0, 0, 100, now());
+       insert into quiz_questions (quiz_id, question_text, question_type, options, correct_answer, points) values ('${Q}', 'Two?', 'multiple_choice', '["1","2"]', '2', 100)`);
+}
+const figures = {
+  gradebook: async () => ok(await call("GET", "/gradebook?course_id=cA", "tA"), "gradebook").students.find((x) => x.student_id === "s1").course_average,
+  "own transcript": async () => ok(await call("GET", "/transcript/s1", "s1"), "transcript").courses.find((c) => c.id === "cA").courseAverage,
+  "transcript for the school": async () => ok(await call("GET", "/transcript/s1", "adminA"), "transcript").overallPercent,
+  "student's home": async () => ok(await call("GET", "/dashboard/student/stats", "s1"), "stats").averageGrade,
+  "progress report": async () => ok(await call("GET", "/students/s1/progress-report", "tA"), "report").summary.averageGrade,
+  "a parent's progress report": async () => ok(await call("GET", "/students/s1/progress-report", "p1"), "report").summary.averageGrade,
+  "shared transcript": async () => {
+    const s = ok(await call("POST", "/transcripts/shares", "adminA", { studentId: "s1", expiresInDays: 7 }), "share", 201);
+    const v = ok(await call("POST", "/transcripts/verify", null, { code: s.code ?? s.share?.code }, nextIp()), "verify");
+    return v.courses.find((c) => c.title === "CA" || c.finalPercent !== null)?.finalPercent;
+  },
+};
+const everywhere = async (want, when) => { for (const [name, read] of Object.entries(figures)) { const got = await read(); expect(got === want, `${when}, ${name}: ${got}, not ${want}`); } };
+const digestSays = async () => ok(await call("POST", "/parent-digest/preview", "adminA", { studentId: "s1" }), "digest").inApp.body.replace(/,/g, ".");
+
+await check("quizzes: unpublished, one counts in no average, transcript, report, digest or analytics; published again it does", async () => {
+  graded();
+  await everywhere(WITH, "published");
+  const before = JSON.stringify(await digestSays()); expect(before.includes("47.6"), before);
+  const asked = await call("PUT", `/quizzes/${Q}`, "tA", { is_published: false });
+  expect(asked.status === 409 && asked.json.code === "quiz_has_results" && asked.json.students === 1, `asks first: ${show(asked)}`);
+  expect(one(`select is_published from quizzes where id='${Q}'`) === "t", "unpublished without an answer");
+  ok(await call("PUT", `/quizzes/${Q}`, "tA", { is_published: false, confirmUnpublish: true }), "unpublish");
+  await everywhere(WITHOUT, "unpublished");
+  const after = JSON.stringify(await digestSays()); expect(after.includes("90.9") && !after.includes("47.6"), after);
+  const an = ok(await call("GET", "/analytics/teacher", "tA"), "analytics").courses.find((c) => c.course_id === "cA"); expect(an.quiz_avg_score === 100, `analytics: ${JSON.stringify(an)}`);
+  const told = ok(await call("GET", "/gradebook?course_id=cA", "tA"), "gradebook").unpublished_quizzes;
+  expect(told.length === 1 && told[0].title === "Pulled" && told[0].students === 1, `the teacher is told: ${JSON.stringify(told)}`);
+  ok(await call("POST", `/quizzes/${Q}/publish`, "tA"), "publish");
+});
+
+await check("quizzes: a certificate looks at the grade without it, and so does the copy kept when the course is deleted", async () => {
+  graded();
+  ok(await call("PUT", "/certificates/settings", "adminA", { enabled: true, issueMode: "approval", passPercent: 70, title: "Certificate", bodyTemplate: "{{student_name}} finished {{course_name}}", accentColor: "#112233", signatories: [] }), "certificates on");
+  const waiting = async () => ok(await call("GET", "/certificates/pending", "adminA"), "pending").pending.filter((x) => x.studentId === "s1" && x.courseId === "cA");
+  expect((await waiting()).length === 0, "47.6% passes 70%");
+  sql(`update quizzes set is_published = false where id='${Q}'`);
+  ok(await call("PUT", "/certificates/settings", "adminA", { enabled: true, issueMode: "approval", passPercent: 71, title: "Certificate", bodyTemplate: "{{student_name}} finished {{course_name}}", accentColor: "#112233", signatories: [] }), "a fresh list");
+  const w = await waiting(); expect(w.length === 1 && w[0].finalPercent === WITHOUT, JSON.stringify(w));
+  sql(`select purge_course('${u("cA")}')`);
+  expect(Number(one(`select final_percent from archived_course_grades where student_id='${u("s1")}' and course_id_snapshot='${u("cA")}'`)) === WITHOUT, "the kept copy");
+});
+
+await check("quizzes: no question when nobody has a result; only who runs the course may ask, and learns nothing else", async () => {
+  graded();
+  sql(`delete from quiz_attempts where quiz_id='${Q}'; insert into quiz_attempts (quiz_id, student_id, status, score, earned_points, total_points, submitted_at) values ('${Q}', '${u("sDrop")}', 'graded', 1, 1, 100, now()), ('${Q}', '${u("s2")}', 'in_progress', null, null, null, null)`);
+  for (const who of ["s1", "p1", "tB", "adminB", "orph", "sup", "mm"]) { const r = await call("PUT", `/quizzes/${Q}`, who, { is_published: false }); expect(r.status === 403 || r.status === 404, `${who}: ${show(r)}`); }
+  ok(await call("PUT", `/quizzes/${Q}`, "tA", { is_published: false }), "nobody here has a result: no question");
+  expect(ok(await call("GET", "/gradebook?course_id=cA", "adminA"), "gradebook").unpublished_quizzes.length === 0, "nothing to tell");
+});
+
 process.exit(ctx.finish() ? 1 : 0);

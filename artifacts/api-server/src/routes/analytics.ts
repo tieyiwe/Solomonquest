@@ -104,6 +104,7 @@ router.get("/analytics/admin", requireAuth, async (req: AuthenticatedRequest, re
       const { data: assignRows } = await supabaseAdmin
         .from("assignments")
         .select("id, course_id, points_possible")
+        .eq("is_published", true)
         .in("course_id", courseIds);
 
       const assignToCourse: Record<string, string> = {};
@@ -340,6 +341,7 @@ router.get("/analytics/teacher", requireAuth, async (req: AuthenticatedRequest, 
       const { data: assignData } = await supabaseAdmin
         .from("assignments")
         .select("id, course_id, points_possible")
+        .eq("is_published", true)
         .in("course_id", myCourseIds);
 
       const assignByCourse: Record<string, string[]> = {};
@@ -385,8 +387,10 @@ router.get("/analytics/teacher", requireAuth, async (req: AuthenticatedRequest, 
       // Quiz scores
       const { data: quizAttempts } = await supabaseAdmin
         .from("quiz_attempts")
-        .select("quiz_id, score, quizzes!inner(course_id)")
+        .select("quiz_id, score, quizzes!inner(course_id, is_published)")
         .in("quizzes.course_id", myCourseIds)
+        // An unpublished quiz (or assignment) counts in no average.
+        .eq("quizzes.is_published", true)
         // Unfinished attempts have no score yet.
         .in("status", ["submitted", "graded"]);
 

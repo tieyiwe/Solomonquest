@@ -3,7 +3,7 @@ import { supabaseAdmin } from "../lib/supabase";
 import { msg } from "../i18n";
 import { dispatch, schoolMemberIds } from "../lib/notifications";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
-import { gradeSubmission, computeCourseGrade, computeCourseGrades, percentToLetterGrade } from "../lib/gradingEngine";
+import { gradeSubmission, computeCourseGrade, computeCourseGrades, resultsNotCounted, percentToLetterGrade } from "../lib/gradingEngine";
 import { loadArchivedCourseGrades } from "../lib/archivedGrades";
 import { loadPriorGrades, priorTranscriptEntry, summarizeTranscript } from "../lib/priorGrades";
 import { schoolRoleOf, type SchoolRole } from "../lib/tenant";
@@ -459,8 +459,11 @@ router.get("/gradebook", requireAuth, async (req: AuthenticatedRequest, res) => 
 
     const studentIds = (enrollments || []).map((e: any) => e.student_id);
 
+    // Unpublished quizzes with results: in no average below, and the page says so.
+    const unpublished_quizzes = await resultsNotCounted(course_id as string);
+
     if (studentIds.length === 0) {
-      return res.json({ course_id, assignments, students: [] });
+      return res.json({ course_id, assignments, students: [], unpublished_quizzes });
     }
 
     // Get all submissions for these students and assignments in the course
@@ -518,6 +521,7 @@ router.get("/gradebook", requireAuth, async (req: AuthenticatedRequest, res) => 
       course_id,
       assignments,
       students,
+      unpublished_quizzes,
     });
   } catch (error: any) {
     res.status(500).json({ error: error.message });

@@ -1,10 +1,11 @@
 import { Router, type IRouter } from "express";
 import { supabaseAdmin } from "../lib/supabase";
 import { must } from "../lib/must";
+import { resultsNotCounted } from "../lib/gradingEngine";
 import { courseHere } from "../lib/courseAccess";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { lockedItemError } from "../lib/courseProgress";
-import { maybeIssueCertificate } from "../lib/certificates";
+import { invalidatePendingCertificates, maybeIssueCertificate } from "../lib/certificates";
 import { dispatchNotifications, studentAndParentRecipients, parentsOfStudents, parentLinkForChild } from "../lib/notifyAudience";
 import { formatNumberL, formatPercentL, msg, t } from "../i18n";
 import { logger } from "../lib/logger";
@@ -684,11 +685,11 @@ router.put("/quizzes/:id", requireAuth, async (req: AuthenticatedRequest, res): 
     is_published,
   } = req.body ?? {};
 
-  const { data: before } = await supabaseAdmin
+  const before = must(await supabaseAdmin
     .from("quizzes")
     .select("*")
     .eq("id", id)
-    .maybeSingle();
+    .maybeSingle());
 
   // Start / due dates (assignment-start-dates.sql added quizzes.due_date).
   const schedule = parseQuizSchedule(req.body ?? {});
@@ -721,6 +722,19 @@ router.put("/quizzes/:id", requireAuth, async (req: AuthenticatedRequest, res): 
   if (release_scores_immediately !== undefined)
     updates.release_scores_immediately = release_scores_immediately === true;
   if (is_published !== undefined) updates.is_published = is_published === true;
+  // Its results stop counting in every grade: the teacher is told how many
+  // before it happens (confirmUnpublish), never after.
+  if (updates.is_published === false && before?.is_published === true && req.body?.confirmUnpublish !== true) {
+    const [counted] = await resultsNotCounted(before.course_id as string, String(id));
+    if (counted) {
+      res.status(409).json({
+        code: "quiz_has_results",
+        students: counted.students,
+        error: `${counted.students} student result(s) on this quiz will stop counting in grades. Publishing it again brings them back.`,
+      });
+      return;
+    }
+  }
   if (updates.is_published === true) {
     const problem = await publishProblem(String(id));
     if (problem) {
@@ -751,6 +765,9 @@ router.put("/quizzes/:id", requireAuth, async (req: AuthenticatedRequest, res): 
       res.status(404).json({ error: "Quiz not found" });
       return;
     }
+
+    // Grades change with it, and so does who is ready for a certificate.
+    if (req.schoolId && (data.is_published === true) !== (before?.is_published === true)) invalidatePendingCertificates(req.schoolId);
 
     // Students hear about it once it is published and open (now, or when
     // its start date passes — the scheduled job sends that one).
@@ -1062,6 +1079,7 @@ router.post(
         return;
       }
 
+      if (req.schoolId && before?.is_published !== true) invalidatePendingCertificates(req.schoolId);
       await announceIfOpen("quiz", data, { justPublished: before?.is_published !== true });
       res.json(data);
     } catch (err: any) {

@@ -830,7 +830,9 @@ select * from (values
   ('platform-feature-analytics.sql: platform_feature_figures() (server only)',
     to_regprocedure('public.platform_feature_figures(uuid[], date, date)') is not null
     and not coalesce(has_function_privilege('authenticated', to_regprocedure('public.platform_feature_figures(uuid[], date, date)'), 'execute'), true)
-    and not coalesce(has_function_privilege('anon', to_regprocedure('public.platform_feature_figures(uuid[], date, date)'), 'execute'), true))
+    and not coalesce(has_function_privilege('anon', to_regprocedure('public.platform_feature_figures(uuid[], date, date)'), 'execute'), true)),
 
+  ('unpublished-quizzes.sql: an unpublished quiz counts in no kept grade (archive_course_grades)',
+    exists (select 1 from pg_proc where oid = to_regprocedure('public.archive_course_grades(uuid[],text)') and prosrc like '%q.is_published is true%'))
 ) as checks(migration, ok)
 order by ok asc, migration;
