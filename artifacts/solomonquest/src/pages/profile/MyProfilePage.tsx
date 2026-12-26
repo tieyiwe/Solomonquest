@@ -21,6 +21,7 @@ import { Camera, Globe, KeyRound, Loader2, Mail, Save, School } from "lucide-rea
 import { SUPPORTED_LANGUAGES, getLocale, hasKey, setLocale, t, type Locale } from "@/i18n";
 import { getGetMeQueryKey } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
+import { isViewingAs } from "@/lib/impersonation";
 import { useMySchools } from "@/lib/memberships";
 
 function getInitials(firstName?: string | null, lastName?: string | null) {
@@ -171,6 +172,8 @@ function ChangeEmailCard({ email }: { email: string }) {
     try {
       const { error: verifyError } = await supabase.auth.signInWithPassword({ email, password });
       if (verifyError) throw new Error(t("profile.email.passwordIncorrect"));
+      // A new address is refused while someone is viewing this account: end that first.
+      await authedFetch("/api/me/end-views", { method: "POST" }).catch(() => {});
       const { error } = await supabase.auth.updateUser(
         { email: target },
         { emailRedirectTo: `${window.location.origin}/profile` }
@@ -336,6 +339,7 @@ function YourSchoolsCard() {
 
 function ProfileForm() {
   const { user } = useAuth();
+  const notMine = isViewingAs(user?.id);
   const queryClient = useQueryClient();
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
@@ -536,8 +540,13 @@ function ProfileForm() {
 
       <YourSchoolsCard />
       <LanguageCard />
-      <ChangeEmailCard email={user?.email || email || ""} />
-      <ChangePasswordCard email={email || user?.email || ""} />
+      {/* Someone else's account: its password and e-mail aren't the viewer's to change (the database refuses it too). */}
+      {!notMine && (
+        <>
+          <ChangeEmailCard email={user?.email || email || ""} />
+          <ChangePasswordCard email={email || user?.email || ""} />
+        </>
+      )}
     </div>
   );
 }

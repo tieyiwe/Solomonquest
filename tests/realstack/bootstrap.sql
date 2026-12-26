@@ -33,6 +33,8 @@ create table if not exists auth.users (
   created_at timestamptz default now(),
   updated_at timestamptz default now(),
   phone text unique,
+  email_change varchar(255) default '',
+  phone_change text default '',
   phone_confirmed_at timestamptz,
   banned_until timestamptz,
   deleted_at timestamptz,

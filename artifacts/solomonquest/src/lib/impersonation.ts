@@ -160,6 +160,26 @@ export function getImpersonationTarget(): ImpersonationTarget | null {
 }
 
 /**
+ * Ends a view's sign-in at the server: leaving it used to only put the
+ * viewer's own back, and the other one kept working. Never stops the way
+ * back: one that couldn't be ended now is ended by the server later
+ * (api-server lib/viewAs.ts).
+ */
+function endSignIn(token: string | undefined): void {
+  if (!token) return;
+  void fetch(`${import.meta.env.VITE_SUPABASE_URL}/auth/v1/logout?scope=local`, {
+    method: "POST",
+    keepalive: true, // the page changes right after
+    headers: { apikey: import.meta.env.VITE_SUPABASE_ANON_KEY as string, Authorization: `Bearer ${token}` },
+  }).catch(() => {});
+}
+
+/** True while this browser's session is a view of someone else's account, in any of its tabs. */
+export function isViewingAs(sessionUserId: string | null | undefined): boolean {
+  return !!getImpersonationTarget() || !!getOriginSession() || !!viewStartedElsewhere(sessionUserId);
+}
+
+/**
  * Restores the original account's session and clears view-as state.
  *
  * The saved session is only forgotten once it is in place again. It used to
@@ -184,7 +204,9 @@ export async function returnToOrigin(): Promise<void> {
     saved = {};
   }
   const { access_token, refresh_token, originRole } = saved;
+  const target = getImpersonationTarget();
   let failure: { status?: number; name?: string } | null = null;
+  const viewed = (await supabase.auth.getSession().catch(() => null))?.data.session;
   if (typeof access_token !== "string" || typeof refresh_token !== "string") failure = { status: 400 };
   else {
     try {
@@ -210,6 +232,7 @@ export async function returnToOrigin(): Promise<void> {
   sessionStorage.removeItem(ADMIN_SESSION_KEY);
   sessionStorage.removeItem(TARGET_KEY);
   clearMarker();
+  if (viewed && viewed.access_token !== access_token && viewed.user.id === target?.id) endSignIn(viewed.access_token);
   window.location.href =
     originRole === "admin" || originRole === "super_admin" ? "/dashboard/admin" : dashboardPathFor(originRole ?? "student");
 }

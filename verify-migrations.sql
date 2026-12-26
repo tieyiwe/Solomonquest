@@ -830,7 +830,15 @@ select * from (values
   ('platform-feature-analytics.sql: platform_feature_figures() (server only)',
     to_regprocedure('public.platform_feature_figures(uuid[], date, date)') is not null
     and not coalesce(has_function_privilege('authenticated', to_regprocedure('public.platform_feature_figures(uuid[], date, date)'), 'execute'), true)
-    and not coalesce(has_function_privilege('anon', to_regprocedure('public.platform_feature_figures(uuid[], date, date)'), 'execute'), true))
+    and not coalesce(has_function_privilege('anon', to_regprocedure('public.platform_feature_figures(uuid[], date, date)'), 'execute'), true)),
+
+  ('view-as-credentials.sql: no new password or e-mail while someone views the account; views end by themselves',
+    exists (select 1 from pg_trigger where tgname='sq_no_new_credentials_in_view' and tgrelid=to_regclass('auth.users') and tgenabled <> 'D' and tgdeferrable and tginitdeferred)
+    and exists (select 1 from pg_trigger where tgname='sq_view_sign_in_ended' and tgrelid=to_regclass('auth.sessions') and tgenabled <> 'D')
+    and exists (select 1 from information_schema.columns where table_schema='public' and table_name='view_as_sessions' and column_name='ended_xact')
+    and to_regprocedure('public.end_view_sign_ins(uuid, interval)') is not null
+    and not coalesce(has_function_privilege('authenticated', to_regprocedure('public.end_view_sign_ins(uuid, interval)'), 'execute'), true)
+    and not coalesce(has_function_privilege('anon', to_regprocedure('public.end_view_sign_ins(uuid, interval)'), 'execute'), true))
 
 ) as checks(migration, ok)
 order by ok asc, migration;
