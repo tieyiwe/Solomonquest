@@ -1,4 +1,7 @@
-// First: a "View school (read only)" tab sends its view token on every API
+// First of all: every request says which language the page is in, so what the
+// server answers can be read by the person (lib/apiLanguage.ts).
+import "./lib/apiLanguage";
+// Then: a "View school (read only)" tab sends its view token on every API
 // call, and nothing it sends can change anything (lib/viewOnly.ts).
 import "./lib/viewOnly";
 import { createRoot } from "react-dom/client";

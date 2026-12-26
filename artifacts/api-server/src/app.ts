@@ -20,6 +20,7 @@ import { canonicalIds } from "./lib/canonicalIds";
 import { onAnswered } from "./lib/onAnswered";
 import { plainUrl } from "./lib/plainUrl";
 import { isDevelopment } from "./lib/runMode";
+import { answersInTheReadersLanguage } from "./i18n/errors";
 
 const isProduction = !isDevelopment;
 
@@ -268,6 +269,10 @@ app.use((req, res, next) => {
   }
   next();
 });
+
+// What goes wrong is said in the language of the page (i18n/errors.ts). First,
+// so that every guard, limit and route below answers through it.
+app.use("/api", answersInTheReadersLanguage);
 
 // "View school (read only)" (lib/viewSession.ts): a request from a viewing
 // tab (X-View-Session header) that could change anything is refused here,

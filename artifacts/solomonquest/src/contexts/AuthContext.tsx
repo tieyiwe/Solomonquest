@@ -381,7 +381,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const profileErrorMessage = (profileError as { message?: string } | null | undefined)?.message;
   const schoolClosed =
     !!session && !profile &&
-    (closedOut || profileErrorCode === "school_suspended" || (!profileErrorCode && !!profileErrorMessage && /school has been suspended/i.test(profileErrorMessage)));
+    (closedOut || profileErrorCode === "school_suspended");
   const [rescue, setRescue] = useState<"idle" | "trying" | "none">("idle");
   const sessionUserId = session?.user?.id ?? null;
   useEffect(() => {
@@ -417,7 +417,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const suspendedSchoolMessage = (() => {
     const message = profileErrorMessage;
-    if (!message || !/suspended/i.test(message)) return null;
+    // By code, not by the words: they come in the reader's language.
+    if (!message || !profileErrorCode || !["account_suspended", "school_suspended", "member_suspended"].includes(profileErrorCode)) return null;
     // Their school is closed: only once we know they have no open school to work in.
     if (schoolClosed && rescue !== "none") return null;
     if (closedOut) return t("schools.switcher.memberSuspended");

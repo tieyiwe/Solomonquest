@@ -1,0 +1,75 @@
+# Sentences in the server code that nobody is shown as an answer, so they have no
+# translation in src/i18n/errors: "text | why". Read by error-texts-check.mjs.
+# Keep it short: a sentence people see belongs in those files instead.
+CORS not allowed | only a request from another website gets it
+Supabase returned no usable link | goes to the log
+We are delighted to let you know that your application to {schoolName} has been approved. Welcome to {programName}! We can't wait to see you grow with us. | starting text of a document or message the school edits
+Slide {{1}}{{2}} | part of a term ("Slide 2 image", "website link"): see @terms
+{{1}} image | part of a term ("Slide 2 image", "website link"): see @terms
+{{1}} subtitle | part of a term ("Slide 2 image", "website link"): see @terms
+{{1}} button text | part of a term ("Slide 2 image", "website link"): see @terms
+{{1}} button link | part of a term ("Slide 2 image", "website link"): see @terms
+{{1}} overlay colour | part of a term ("Slide 2 image", "website link"): see @terms
+Stats visibility | a term: see @terms
+Stat value | a term: see @terms
+Testimonial role | a term: see @terms
+Testimonial quote | a term: see @terms
+Testimonial avatar | a term: see @terms
+Show announcement | a term: see @terms
+{{1}} link | part of a term ("Slide 2 image", "website link"): see @terms
+The course has no published assignments | has a code; the page says it (certificates)
+{{1}} assignment(s) not yet submitted and graded | has a code; the page says it (certificates)
+Course grade {{1}}% is below the {{2}}% pass mark | has a code; the page says it (certificates)
+Course content {{1}}% complete | has a code; the page says it (certificates)
+Course progress could not be checked | has a code; the page says it (certificates)
+Certificate of Completion | starting text of a document or message the school edits
+This is to certify that {studentName} has successfully completed {courseName} at {schoolName}, awarded on {date}. | starting text of a document or message the school edits
+VirusTotal lookup failed: {{1}} | goes to the log
+Penalty per day | a term: see @terms
+Maximum penalty | a term: see @terms
+{{1}} must be a list of ids | names a field of the request; only a hand-made request gets it
+{{1}} has too many entries | names a field of the request; only a hand-made request gets it
+{{1}} contains an id that isn't in this school | names a field of the request; only a hand-made request gets it
+Unknown platform permission: {{1}} | a mistake in the code, never an answer
+JSON object requested, multiple (or no) rows returned | the wording of the database client, compared with
+Enrollment - {{1}} | a line in the books or on the card statement, kept in English in the records
+Enrollment payment | a line in the books or on the card statement, kept in English in the records
+Second card payment for an enrollment that was already paid: kept as credit | a line in the books or on the card statement, kept in English in the records
+STRIPE_WEBHOOK_SECRET is not set — cannot verify Stripe webhook signatures. | goes to the log
+The school won the dispute | a line in the books or on the card statement, kept in English in the records
+Stripe refund {{1}} | a line in the books or on the card statement, kept in English in the records
+TRANSFER_CODE_KEY is not set | goes to the log
+{{1}}, installment {{2}} of {{3}} | a line in the books or on the card statement, kept in English in the records
+Registration fee | a line in the books or on the card statement, kept in English in the records
+Bank transfer | a column of the accounting CSV
+{{1}} and {{2}} | a line in the books or on the card statement, kept in English in the records
+Mobile money | a column of the accounting CSV
+Card (in person) | a column of the accounting CSV
+Online (card) | a column of the accounting CSV
+Hi {{1}}, {{2}} balance{{3}} is {{4}} ({{5}} installment). | the English text of a payment reminder; the other languages are in i18n/locales
+Hi {{1}}, {{2}} balance{{3}} is {{4}} ({{5}} installments). | the English text of a payment reminder; the other languages are in i18n/locales
+Hi {{1}}, {{2}} balance{{3}} is {{4}}. | the English text of a payment reminder; the other languages are in i18n/locales
+View and pay | the English text of a payment reminder; the other languages are in i18n/locales
+View balance | the English text of a payment reminder; the other languages are in i18n/locales
+Total due: {{1}} | the English text of a payment reminder; the other languages are in i18n/locales
+A note from {{1}}: {{2}} | the English text of a payment reminder; the other languages are in i18n/locales
+How to pay: | the English text of a payment reminder; the other languages are in i18n/locales
+{{1}}: {{2}} tuition balance is {{3}} | the English text of a payment reminder; the other languages are in i18n/locales
+School assist session | a term: see @terms
+Application fee - {{1}} | a line in the books or on the card statement, kept in English in the records
+None recently | part of what the assistant is told
+A school administrator | stands in for a name that is missing
+Unknown tool: {{1}} | the assistant asked for a tool that does not exist
+Sent an attachment: {{1}} | saved in the chat
+Direct message | saved in the chat
+An administrator | stands in for a name that is missing
+An admin | stands in for a name that is missing
+Webhook handler error | answered to Stripe, not to a person
+Stripe is not connected | answered to Stripe, not to a person
+Missing Stripe-Signature header | answered to Stripe, not to a person
+Webhook signature verification failed | answered to Stripe, not to a person
+Paid in full | a column of the accounting CSV
+Partially paid | a column of the accounting CSV
+Password reset email sent | the page says it itself
+Zelle confirmation undone: {{1}} | a line in the books or on the card statement, kept in English in the records
+Application fee | a line in the books or on the card statement, kept in English in the records

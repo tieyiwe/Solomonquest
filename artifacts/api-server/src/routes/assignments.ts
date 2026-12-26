@@ -107,14 +107,14 @@ const LATE_POLICY_COLUMNS = ["allow_late_submissions", "late_penalty_per_day", "
 async function writeAssignment(
   op: (row: Record<string, unknown>) => PromiseLike<{ data: any; error: { message: string } | null }>,
   row: Record<string, unknown>
-): Promise<{ data: any; error: { message: string } | null }> {
+): Promise<{ data: any; error: { message: string } | null; code?: string }> {
   let result = await op(row);
   // assignment-start-dates.sql not applied yet: save without the start-date
   // columns — but never drop a real start date silently (students would see
   // the assignment straight away), so that is refused instead.
   if (result.error && isMissingStartDateColumn(result.error.message)) {
     if (row.available_from) {
-      return { data: null, error: { message: "Start dates need the assignment-start-dates.sql migration; ask your administrator to run it" } };
+      return { data: null, error: { message: "Start dates need the assignment-start-dates.sql migration; ask your administrator to run it" }, code: "start_dates_unavailable" };
     }
     row = Object.fromEntries(Object.entries(row).filter(([k]) => !START_DATE_COLUMNS.includes(k)));
     result = await op(row);
@@ -419,7 +419,7 @@ async function createAssignmentRow(
   const badSchedule = scheduleError(row, null);
   if (badSchedule) return { status: 400, error: badSchedule.error, code: badSchedule.code };
 
-  const { data: assignment, error } = await writeAssignment((r) => supabaseAdmin
+  const { data: assignment, error, code } = await writeAssignment((r) => supabaseAdmin
     .from("assignments")
     .insert(r)
     .select()
@@ -429,7 +429,7 @@ async function createAssignmentRow(
       ...(duration.value !== undefined ? { video_duration_seconds: duration.value } : {}),
     });
 
-  if (error || !assignment) return { status: 400, error: error?.message ?? "Failed to create assignment" };
+  if (error || !assignment) return { status: 400, error: error?.message ?? "Failed to create assignment", ...(code ? { code } : {}) };
 
   // Students hear about it once it is published AND open: now, or from the
   // scheduled job when its start date passes.
@@ -461,14 +461,14 @@ async function updateAssignmentRow(
   const wasPublished = existing.is_published === true;
   resetOpenNoticeIfNeeded(updates, existing);
 
-  const { data, error } = await writeAssignment((row) => supabaseAdmin
+  const { data, error, code } = await writeAssignment((row) => supabaseAdmin
     .from("assignments")
     .update(row)
     .eq("id", id)
     .select()
     .single(), updates);
 
-  if (error || !data) return { status: 400, error: error?.message ?? "Failed to update assignment" };
+  if (error || !data) return { status: 400, error: error?.message ?? "Failed to update assignment", ...(code ? { code } : {}) };
 
   await announceIfOpen("assignment", data, { justPublished: data.is_published === true && !wasPublished });
   return { assignment: await enrichAssignment(data) };

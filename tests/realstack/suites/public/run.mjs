@@ -5,6 +5,7 @@
 // from the public (platform staff may preview it).
 //   node suites/public/run.mjs [filter]
 import { makeCtx } from "../../realctx.mjs";
+import { tokenFor } from "../../harness.mjs";
 import { seedObject as coreSeed } from "../seed-core.mjs";
 
 // The core world plus platform staff: a super admin, a supervisor with the
@@ -265,6 +266,88 @@ await check("suspended school: applying and enrolling stay refused, even when th
   // Lifting the suspension brings everything back.
   sql(`update schools set is_active = true where id = '${u("sA")}'`);
   for (const p of SUSPENDED_READS()) expect((await raw("GET", p)).status === 200, `after reactivation ${p}`);
+});
+
+// ── What goes wrong, in the language of the page (api-server i18n/errors.ts) ──
+const LANGS = ["pt", "fr", "es", "sw"];
+/** The same request once as other callers send it and once per language of a page. */
+async function inEveryLanguage(method, p, who, body) {
+  const auth = who ? { Authorization: `Bearer ${tokenFor(who)}` } : {};
+  const out = {};
+  for (const lang of ["", "en", ...LANGS]) {
+    const r = await raw(method, p, { headers: { ...auth, ...(lang ? { "X-SQ-Lang": lang, "X-SQ-Zone": "America/Bogota" } : {}) }, body });
+    out[lang || "none"] = { status: r.status, ...(JSON.parse(r.text || "null") ?? {}) };
+  }
+  return out;
+}
+
+await check("language: a refusal comes in the page's language, with the same status, code and names; without the header (or in English) nothing changes", async () => {
+  const cases = [
+    ["GET", "/courses/00000000-0000-4000-8000-00000000dead", "adminA", undefined, "Course not found", { es: "Curso no encontrado", fr: "Cours introuvable" }],
+    ["POST", "/super-admin/platform-team/invite", "supDefault", { email: "x@x.test" }, null, {}],
+    ["PATCH", `/users/${u("adminB")}/role`, "adminA", { role: "student" }, null, {}],
+    ["GET", "/schools/slug/no-such-school", null, undefined, "School not found", { pt: "Escola não encontrada", sw: "Shule haijapatikana" }],
+    ["GET", "/courses", null, undefined, null, {}],
+  ];
+  for (const [method, p, who, body, english, some] of cases) {
+    const r = await inEveryLanguage(method, p, who, body);
+    expect(r.none.status >= 400, `${method} ${p}: ${JSON.stringify(r.none)}`);
+    if (english) expect(r.none.error === english, `${p} without the header: ${r.none.error}`);
+    expect(r.en.error === r.none.error, `${p} in English changed: ${r.en.error}`);
+    for (const l of LANGS) {
+      expect(r[l].status === r.none.status && r[l].code === r.none.code, `${p} ${l}: ${JSON.stringify(r[l])} instead of ${JSON.stringify(r.none)}`);
+      expect(typeof r[l].error === "string" && r[l].error && r[l].error !== r.none.error, `${p} in ${l} is still English: ${r[l].error}`);
+      if (some[l]) expect(r[l].error === some[l], `${p} in ${l}: ${r[l].error}`);
+    }
+  }
+  const junk = await raw("GET", "/schools/slug/no-such-school", { headers: { "X-SQ-Lang": "__proto__" } });
+  expect(JSON.parse(junk.text).error === "School not found", `a language that doesn't exist: ${junk.text}`);
+});
+
+await check("language: names, numbers and dates inside a sentence stay, the sentence around them is translated", async () => {
+  const opens = new Date(Date.now() + 3 * 86400_000).toISOString();
+  const asg = "00000000-0000-4000-8000-0000000a5516";
+  sql(`insert into assignments (id, course_id, title, is_published, points_possible, available_from) values ('${asg}', '${u("cA")}', 'Later', true, 10, '${opens}')`);
+  const s = await inEveryLanguage("POST", `/assignments/${asg}/submissions`, "s1", { content: "x" });
+  expect(s.none.code === "not_open_yet" && s.none.error.includes("This opens on"), `not open yet: ${JSON.stringify(s.none)}`);
+  const day = String(Number(new Intl.DateTimeFormat("en", { day: "numeric", timeZone: "America/Bogota" }).format(new Date(opens))));
+  for (const l of LANGS) expect(s[l].opensAt === s.none.opensAt && !/T\d\d:|\{\{/.test(s[l].error) && s[l].error.includes(day), `${l}: ${s[l].error}`);
+  const b = await inEveryLanguage("POST", "/bulk-import/courses/validate", "adminA", { rows: [{ title: "Uno", code: "X1", teacher_email: "nobody@x.test" }] });
+  expect(b.none.status === 200 && JSON.stringify(b.none).includes("No teacher with email nobody@x.test"), `import: ${JSON.stringify(b.none).slice(0, 400)}`);
+  for (const l of LANGS) expect(JSON.stringify(b[l]).includes("nobody@x.test") && !JSON.stringify(b[l]).includes("No teacher with email"), `import rows in ${l}: ${JSON.stringify(b[l]).slice(0, 300)}`);
+  const v = await inEveryLanguage("PUT", `/schools/${u("sA")}/branding`, "adminA", { stats: [{ label: "x".repeat(60), value: "1" }] });
+  expect(v.none.status === 400 && /^Stat label must be 40 characters/.test(v.none.error), `branding: ${JSON.stringify(v.none)}`);
+  expect(v.es.error === "Nombre de la cifra: como máximo 40 caracteres", `branding in Spanish: ${v.es.error}`);
+});
+
+await check("language: a message of the database, a parser or a technical field is never shown in another language: the general sentence for that failure is", async () => {
+  const token = { Authorization: `Bearer ${tokenFor("adminA")}` };
+  for (const l of LANGS) {
+    const bad = await raw("POST", "/courses", { headers: { ...token, "X-SQ-Lang": l }, body: "{not json" });
+    const j = JSON.parse(bad.text);
+    expect(bad.status === 400 && !/JSON|token|position|property/i.test(j.error), `${l}: ${bad.text}`);
+    const field = await raw("POST", "/reminders", { headers: { ...token, "X-SQ-Lang": l }, body: { message: "x" } });
+    expect(field.status >= 400 && !/send_at|required/i.test(JSON.parse(field.text).error), `${l}: ${field.text}`);
+  }
+});
+
+await check("language: what people wrote is never translated, and an answer that worked keeps every field", async () => {
+  const mine = { target_role: "teacher", message: "Homework is required", send_at: new Date(Date.now() + 86400_000).toISOString() };
+  const r = await inEveryLanguage("POST", "/reminders", "adminA", mine);
+  expect(r.none.status < 300 && r.none.message === mine.message, `reminder: ${JSON.stringify(r.none)}`);
+  for (const l of LANGS) expect(r[l].message === mine.message && JSON.stringify(Object.keys(r[l])) === JSON.stringify(Object.keys(r.none)), `${l} changed what was written: ${JSON.stringify(r[l])}`);
+});
+
+await check("language: the limits and guards that answer before any route speak it too", async () => {
+  const ip = { "X-Forwarded-For": "10.89.7.7", "X-SQ-Lang": "es" };
+  let last;
+  for (let i = 0; i < 80; i++) {
+    last = await raw("POST", "/transcripts/verify", { headers: ip, body: { code: "NOPE" } });
+    if (last.status === 429) break;
+  }
+  expect(last.status === 429 && /Demasiad/.test(JSON.parse(last.text).error), `limit: ${last.status} ${last.text}`);
+  const view = await raw("POST", "/courses", { headers: { Authorization: `Bearer ${tokenFor("superP")}`, "X-View-Session": "nope", "X-SQ-Lang": "fr" }, body: { title: "x" } });
+  expect(view.status === 403 && !/Nothing|read only|valid\./.test(JSON.parse(view.text).error), `guard: ${view.status} ${view.text}`);
 });
 
 const failed = ctx.finish();

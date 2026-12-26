@@ -697,7 +697,7 @@ export default function StudentQuizTake() {
       if (!res.ok) {
         const body = await res.json().catch(() => ({}));
         throw new Error(
-          body?.code === "attempt_limit" || (res.status === 400 && /limit/i.test(String(body.error ?? "")))
+          body?.code === "attempt_limit"
             ? t("student.quiz.noAttemptsLeft")
             : body?.code === "not_open_yet"
             ? t("assignment.schedule.quizLockedUntil", { date: formatScheduleDate(body.opensAt) })

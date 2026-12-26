@@ -65,7 +65,7 @@ export function checkSchedule(start: string, due: string, opts: { creating: bool
 export function scheduleApiError(body: { code?: unknown; error?: unknown } | null | undefined): string | null {
   const code = typeof body?.code === "string" ? body.code : "";
   if (code === "start_after_due") return t("assignment.schedule.errOrder");
-  if (code === "start_dates_unavailable" || (typeof body?.error === "string" && body.error.includes("assignment-start-dates.sql"))) {
+  if (code === "start_dates_unavailable") {
     return t("assignment.schedule.unavailable");
   }
   return null;
