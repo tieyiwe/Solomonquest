@@ -89,7 +89,11 @@ $PSQL -d "$DST" -f "$HERE/bootstrap.sql" > "$OUT/bootstrap.log" 2>&1 || { tail -
 RESTORE=$(grep -m1 -o 'pg_restore --no-owner --no-privileges --clean --if-exists' "$REPO/ops/supabase-backups/README.md")
 [ -n "$RESTORE" ] || { echo "restore-drill: the README's restore command changed: change this drill with it"; cleanup; exit 1; }
 $RESTORE -d "$DST" "$OUT/backup.dump" > "$OUT/restore.log" 2>&1
-if grep -qi error "$OUT/restore.log"; then fail "pg_restore reported errors"; grep -i error "$OUT/restore.log" | head -5 | sed 's/^/     /'; else pass "pg_restore ran without an error"; fi
+# A pg_restore newer than the server (17 and up onto 16) sets a time limit the
+# server doesn't know. That one setting changes nothing; any other error counts.
+grep -i error "$OUT/restore.log" | grep -vE 'unrecognized configuration parameter "transaction_timeout"$' > "$OUT/restore.errors"
+grep -q 'parameter "transaction_timeout"$' "$OUT/restore.log" && sed -i '/^pg_restore: warning: errors ignored on restore: 1$/d' "$OUT/restore.errors"
+if [ -s "$OUT/restore.errors" ]; then fail "pg_restore reported errors"; cat "$OUT/restore.errors" | head -5 | sed 's/^/     /'; else pass "pg_restore ran without an error"; fi
 
 inv "$DST" restored
 if diff "$OUT/before.rows" "$OUT/restored.rows" > "$OUT/rows.diff"; then pass "every row of every table is back, and nothing else ($(grep -c . "$OUT/before.rows") tables)"; else fail "rows differ after the restore (< before, > restored)"; head -10 "$OUT/rows.diff" | cut -c1-200 | sed 's/^/     /'; fi
