@@ -1170,7 +1170,10 @@
   "A how-to that names a button that isn't there": null,
   "A test label shown to real people": null,
   "A test that reads the clock twice": null,
-  "A fix that opens a door another refusal kept shut": null
+  "A fix that opens a door another refusal kept shut": null,
+  "\"The SQL file hasn't been run\" that hides a real failure": null,
+  "One rule, twelve lists": null,
+  "A link read as a membership": null
  },
  "runs": [
   {
