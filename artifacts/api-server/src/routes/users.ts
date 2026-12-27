@@ -1,4 +1,5 @@
 import { accountInSchools, purgeAccount } from "../lib/deleteAccount";
+import { filesOfPerson, removePersonFiles } from "../lib/personFiles";
 import { suspendedInSchool } from "../lib/memberSuspensions";
 import { paymentRecordsOf } from "../lib/paymentRecords";
 import { RECORDED_ROLES, recordPresence } from "../lib/schoolChangeLog";
@@ -406,6 +407,8 @@ router.delete("/users/:id", requireAuth, async (req: AuthenticatedRequest, res):
   // function (membership-lifecycle.sql not run yet) keeps the two steps.
   let data: unknown = null;
   let error: { code?: string; message?: string; details?: string } | null = null;
+  // Where their own uploads are: nothing says so once the account is gone.
+  const uploads = await filesOfPerson(id);
   if (role !== "super_admin" && req.schoolId) {
     const guarded = await supabaseAdmin.rpc("sq_purge_member", { p_user: id, p_school: req.schoolId });
     const missing = !!guarded.error && (guarded.error.code === "PGRST202" || guarded.error.code === "42883" || /sq_purge_member/.test(guarded.error.message ?? "") && /does not exist|schema cache|Could not find/i.test(guarded.error.message ?? ""));
@@ -426,6 +429,7 @@ router.delete("/users/:id", requireAuth, async (req: AuthenticatedRequest, res):
     res.status(answer.status).json({ error: answer.error, code: answer.code });
     return;
   }
+  await removePersonFiles(uploads, id);
   // An older invitation still in their mail would let them sign up and in again.
   await closeOpenInvitations(target.email as string | null, role === "super_admin" ? null : req.schoolId ?? null);
   // The SQL removed the auth row; this only cleans up if it didn't.
