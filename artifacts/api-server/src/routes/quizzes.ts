@@ -1670,7 +1670,20 @@ router.patch(
       return;
     }
 
-    const questions = await attemptQuestions(id, attempt);
+    // Marked out of what was handed in. The quiz as it is today can have other
+    // questions: one added since counted as left blank, and one taken out took
+    // its points with it, for whoever's essay was marked after that.
+    const handedIn = new Map(((attempt.graded_answers as Record<string, unknown>[] | null) ?? []).map((g) => [g.question_id as string, g]));
+    const today = await attemptQuestions(id, attempt);
+    const still = new Set(today.map((q) => q.id as string));
+    const gone = [...handedIn.values()].filter((g) => !still.has(g.question_id as string));
+    // A written answer whose question was taken out is still marked by hand:
+    // the page lists it, and refusing it refused every other mark with it.
+    const questions = [
+      ...(handedIn.size ? today.filter((q) => handedIn.has(q.id as string)) : today),
+      ...gone.filter((g) => g.manual === true).map((g): Record<string, unknown> => ({ id: g.question_id, type: "essay", points: g.max_score })),
+    ];
+    const takenOut = gone.filter((g) => g.manual !== true && typeof g.score === "number");
     const qById = new Map(questions.map((q) => [q.id as string, q]));
     const manual = new Map<string, number>();
     for (const g of (attempt.graded_answers as Record<string, unknown>[] | null) ?? []) {
@@ -1696,11 +1709,15 @@ router.patch(
       manual.set(qid, n);
     }
 
-    const { gradedAnswers, earned, total, pendingManual } = gradeAnswers(
+    const marked = gradeAnswers(
       questions,
       (attempt.answers as Record<string, unknown> | null) ?? {},
       manual
     );
+    const { pendingManual } = marked;
+    const gradedAnswers = [...marked.gradedAnswers, ...takenOut];
+    const earned = takenOut.reduce((sum, g) => sum + Number(g.score), marked.earned);
+    const total = takenOut.reduce((sum, g) => sum + (Number(g.max_score) || 0), marked.total);
     const percent = total > 0 ? (earned / total) * 100 : 0;
     const { data: updated, error } = await supabaseAdmin
       .from("quiz_attempts")

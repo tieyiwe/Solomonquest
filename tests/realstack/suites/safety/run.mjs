@@ -446,6 +446,29 @@ await check("work: a copy is shown to the last minute of its year and not a minu
   expect(n("select count(*) from deleted_graded_work") === 0 && n(`select count(*) from storage.objects where name like '${AS}/%'`) === 0, "the clean-up");
 });
 
+await check("kept to the minute: a student who left a course (a year), a program in Deleted programs, an archived school, a transcript code, the change log (90 days)", async () => {
+  const at = (edge, side) => side ? `${edge} + interval '2 minutes'` : `${edge} - interval '1 minute'`;
+  const PR = "55555555-5555-4555-8555-555555555556", AR = "11111111-1111-4111-8111-111111111112";
+  const left = async () => ok(await call("GET", "/gradebook/left?course_id=cA", "adminA"), "who left");
+  const leavers = async () => { const l = await left(); return (Array.isArray(l) ? l : l.students).length; };
+  for (const inTime of [true, false]) {
+    sql(`delete from course_leavers; delete from school_change_log; delete from programs where id = '${PR}'; delete from school_archive; delete from schools where id = '${AR}';
+      delete from course_enrollments where course_id = '${u("cA")}' and student_id = '${u("s1")}';
+      insert into course_leavers (course_id, student_id, left_at, grades) values ('${u("cA")}', '${u("s1")}', ${at("now() - interval '365 days'", inTime)}, '{}') on conflict (course_id, student_id) do update set left_at = excluded.left_at, grades = '{}';
+      insert into programs (id, school_id, name, deleted_at, purge_after) values ('${PR}', '${u("sA")}', 'Science', now() - interval '10 days', ${at("now()", inTime)});
+      insert into schools (id, name, slug, is_active, deleted_at) values ('${AR}', 'Zed', 'zed', false, now() - interval '30 days');
+      insert into school_archive (school_id, school_data, restore_deadline) values ('${AR}', '{"name":"Zed"}', ${at("now()", inTime)});
+      insert into school_change_log (school_id, user_id, method, path, status, created_at) values ('${u("sA")}', '${u("adminA")}', 'POST', '/x', 200, ${at("now() - interval '90 days'", inTime)})`);
+    const code = ok(await call("POST", "/transcripts/shares", "s1", { label: "x", expiresInDays: 7 }), "a code");
+    sql(`update transcript_shares set expires_at = ${at("now()", inTime)}`);
+    expect((await call("POST", "/transcripts/verify", null, { code: code.code })).status === (inTime ? 200 : 404), `the code, ${inTime ? "in time" : "too late"}`);
+    expect((await leavers()) === (inTime ? 1 : 0), `shown in the gradebook, ${inTime ? "in time" : "too late"}`);
+    await cron(); sql(`select purge_deleted_programs(); select purge_expired_school_archives()`);
+    const kept = [`course_leavers`, `programs where id = '${PR}'`, `schools where id = '${AR}'`, `school_change_log where path = '/x'`].map((t) => n(`select count(*) from ${t}`)).join(" ");
+    expect(kept === (inTime ? "1 1 1 1" : "0 0 0 0"), `${inTime ? "taken a minute early" : "kept too long"}: ${kept}`);
+  }
+});
+
 await check("work: a whole course or program keeps the same copies, with who deleted it; a course where only quizzes were taken isn't called empty", async () => {
   quiz("cA2");
   const seen = await call("DELETE", "/courses/cA2", "tA2");
