@@ -1,4 +1,3 @@
-import { must } from "../lib/must";
 import { Router, type IRouter, type Response } from "express";
 import { supabaseAdmin } from "../lib/supabase";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
@@ -16,6 +15,7 @@ import {
   invalidatePendingCertificates,
 } from "../lib/certificates";
 import { getCourseProgressForStudents, type CourseProgress } from "../lib/courseProgress";
+import { must } from "../lib/must";
 import { fetchAllIn } from "../lib/studentProgress";
 
 const router: IRouter = Router();
@@ -159,11 +159,13 @@ async function computePendingCertificates(schoolId: string) {
     return { configured: settings.configured, enabled: settings.enabled, pending: [] };
   }
 
-  const { data: courses } = await supabaseAdmin
+  // Every read must answer: this list is kept for a minute, so one built from
+  // a failed read was shown as "nobody is waiting" long after the database was back.
+  const courses = must(await supabaseAdmin
     .from("courses")
     .select("id, title, code")
     .eq("school_id", schoolId)
-    .limit(500);
+    .limit(500));
   const courseIds = (courses ?? []).map((c) => c.id as string);
 
   type Row = Record<string, any>;
@@ -202,12 +204,12 @@ async function computePendingCertificates(schoolId: string) {
     const studentIds = Array.from(new Set(enrolledByCourse.get(courseId) ?? [])).filter((id) => !certified.has(id));
     if (studentIds.length === 0) continue;
 
-    const { data: subs } = await supabaseAdmin
+    const subs = must(await supabaseAdmin
       .from("submissions")
       .select("assignment_id, student_id, grade")
       .in("assignment_id", assignmentIds)
       .in("student_id", studentIds)
-      .not("grade", "is", null);
+      .not("grade", "is", null));
     const gradedCount = new Map<string, Set<string>>();
     for (const s of subs ?? []) {
       const sid = s.student_id as string;
@@ -233,10 +235,10 @@ async function computePendingCertificates(schoolId: string) {
     });
     if (passing.length === 0) continue;
 
-    const { data: profiles } = await supabaseAdmin
+    const profiles = must(await supabaseAdmin
       .from("profiles")
       .select("id, first_name, last_name, email, role, school_id")
-      .in("id", passing.map(([sid]) => sid));
+      .in("id", passing.map(([sid]) => sid)));
     const byId = new Map((profiles ?? []).map((p) => [p.id as string, p]));
     // Members of this school (they may be working in another of their schools right now).
     const rolesHere = await schoolRolesOf(passing.map(([sid]) => sid), schoolId);

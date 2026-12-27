@@ -191,13 +191,14 @@ function jsonResponse(first: Response, rows: unknown[], total: number | null): R
   return new Response(JSON.stringify(rows), { status: 200, statusText: "OK", headers });
 }
 
+
 /** A GET read, paged past the max-rows cap. */
 async function fetchAllPages(url: URL, init: RequestInit): Promise<{ res: Response; rows?: unknown[]; total: number | null }> {
   // An explicit limit above the cap ("up to 10,000 rows"): page up to it.
   const want = Number(url.searchParams.get("limit")) || Infinity;
-  const first = await fetchRest(url, init, "GET");
+  let first = await fetchRest(url, init, "GET");
   if (!first.ok) return { res: first, total: null };
-  const body = await first.text();
+  let body = await first.text();
   let rows: unknown;
   try {
     rows = JSON.parse(body);

@@ -107,6 +107,7 @@ router.get("/activity-log", requireAuth, async (req: AuthenticatedRequest, res):
     .select("*, profiles:performed_by(first_name, last_name, email)", { count: "exact" })
     .eq("school_id", req.schoolId)
     .order("created_at", { ascending: false })
+    .order("id")
     .range(offset, offset + limit - 1);
 
   // Who helped whom is the school's and the super admin's to read (as GET /help/log).

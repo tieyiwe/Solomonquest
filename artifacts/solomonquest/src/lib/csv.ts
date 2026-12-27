@@ -31,10 +31,10 @@ export function parseCsv(text: string): string[][] {
   return rows.filter((r) => r.some((cell) => cell.trim() !== ""));
 }
 
-/** Neutralises spreadsheet formula injection (=, +, -, @, tab, CR at the start). */
+/** Neutralises spreadsheet formula injection (=, +, -, @, tab, CR at the start) in text; a number (-5) stays a number. */
 function safeCell(v: unknown): string {
   let s = v == null ? "" : String(v);
-  if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`;
+  if (typeof v !== "number" && /^[=+\-@\t\r]/.test(s)) s = `'${s}`;
   return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 }
 

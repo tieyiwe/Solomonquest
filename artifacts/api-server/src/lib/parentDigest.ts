@@ -141,7 +141,9 @@ export function settingsToRow(s: DigestSettings): Row {
 
 export async function loadSettings(schoolId: string): Promise<DigestSettings> {
   const { data, error } = await supabaseAdmin.from("school_digest_settings").select("*").eq("school_id", schoolId).maybeSingle();
-  if (error || !data) return defaultSettings(schoolId);
+  // Settings that couldn't be read are not "none yet": saving over them reset the school's own.
+  if (error && error.code !== "42P01" && error.code !== "PGRST205") throw new Error(error.message);
+  if (!data) return defaultSettings(schoolId);
   return mapSettingsRow(data);
 }
 
@@ -593,6 +595,24 @@ async function updateRun(runId: string, fields: Row): Promise<void> {
 }
 
 /**
+ * What a run needs is read again a little later when the database didn't
+ * answer: nobody has been told anything yet, and a scheduled digest that
+ * failed isn't sent again until next week.
+ */
+const RETRY_MS = Math.max(0, Number(process.env.DIGEST_RETRY_MS ?? 20_000) || 0);
+async function withRetries<T>(what: () => Promise<T>, tries = 3): Promise<T> {
+  for (let n = 1; ; n++) {
+    try {
+      return await what();
+    } catch (err) {
+      if (n >= tries) throw err;
+      logger.warn({ err: (err as Error)?.message, try: n }, "[digest] a read failed; trying again");
+      await sleep(RETRY_MS * n);
+    }
+  }
+}
+
+/**
  * Delivers one run: resolves the audience, skips parents who turned the
  * digest off, writes every in-app notification, then sends emails one at a
  * time with a small pause so SMTP isn't flooded. Counts land on the
@@ -604,7 +624,7 @@ async function updateRun(runId: string, fields: Row): Promise<void> {
 export async function executeRun(runId: string, schoolId: string, settings: DigestSettings): Promise<"sent" | "not started" | "stopped"> {
   let sending = false;
   try {
-    const audience = await resolveAudience(schoolId, settings);
+    const audience = await withRetries(() => resolveAudience(schoolId, settings));
     const { deliver, optedOut } = partitionByOptOut(Array.from(audience.parents.values()));
     const childrenByParent = new Map<string, string[]>();
     for (const p of deliver) {
@@ -613,14 +633,14 @@ export async function executeRun(runId: string, schoolId: string, settings: Dige
     }
     await updateRun(runId, { recipients: childrenByParent.size, skipped_opted_out: optedOut.length });
 
-    const digests = await buildDigests({
+    const digests = await withRetries(() => buildDigests({
       schoolId,
       settings,
       childrenByParent,
       parentNames: new Map(deliver.map((p) => [p.id, p.first_name ?? ""])),
       students: audience.students,
       schoolCourses: audience.schoolCourses,
-    });
+    }));
 
     const rows = Array.from(digests.values()).map((d) => {
       const n = renderDigestInApp(d);

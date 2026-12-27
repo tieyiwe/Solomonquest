@@ -1,6 +1,5 @@
 import { must, mustIfThere } from "./must";
 import { supabaseAdmin } from "./supabase";
-import { logger } from "./logger";
 
 /**
  * Late-work rules and per-student extensions (late-work-and-alerts.sql).
@@ -72,6 +71,17 @@ export function mapExtension(r: Record<string, unknown>): Extension {
   };
 }
 
+/**
+ * An extension lookup that failed must not read as "no extension": the
+ * student was refused at the original deadline, or marked down for work
+ * handed in on time. Only a table that isn't there yet means none.
+ */
+function readable(error: { code?: string; message: string } | null): boolean {
+  if (!error) return true;
+  if (error.code === "42P01" || error.code === "PGRST205") return false;
+  throw new Error(error.message);
+}
+
 /** One student's extensions for these assignments, keyed by assignment id. */
 export async function getStudentExtensions(studentId: string, assignmentIds: string[]): Promise<Map<string, Extension>> {
   const map = new Map<string, Extension>();
@@ -82,7 +92,7 @@ export async function getStudentExtensions(studentId: string, assignmentIds: str
       .select("*")
       .eq("student_id", studentId)
       .in("assignment_id", assignmentIds.slice(i, i + 200));
-    if (error) return map; // table not created yet
+    if (!readable(error)) return map;
     for (const r of data ?? []) map.set(r.assignment_id as string, mapExtension(r));
   }
   return map;
@@ -96,7 +106,7 @@ export async function getExtensionsForAssignments(assignmentIds: string[]): Prom
       .from("assignment_extensions")
       .select("*")
       .in("assignment_id", assignmentIds.slice(i, i + 200));
-    if (error) return map;
+    if (!readable(error)) return map;
     for (const r of data ?? []) map.set(`${r.assignment_id}:${r.student_id}`, mapExtension(r));
   }
   return map;
@@ -223,7 +233,7 @@ export function parseLatePolicyInput(body: Record<string, unknown>): { updates: 
 /**
  * Recomputes one submission's lateness (and, if already graded, its
  * penalised grade + transcript row) after an extension changes. Throws when
- * it couldn't: the extension is saved, and saving it again puts this right.
+ * that couldn't be done: the mark would keep the old penalty without a word.
  */
 export async function recomputeSubmissionLateness(assignmentId: string, studentId: string): Promise<void> {
   const [assignment, sub] = (await Promise.all([
@@ -249,6 +259,6 @@ export async function recomputeSubmissionLateness(assignmentId: string, studentI
   if (updates.grade !== undefined) {
     const onTranscript = async () => (await supabaseAdmin.from("transcripts").update({ grade: String(updates.grade) }).eq("submission_id", sub.id as string)).error;
     const failed = (await onTranscript()) && (await onTranscript());
-    if (failed) logger.error({ err: failed.message, submissionId: sub.id }, "recomputeSubmissionLateness: the transcript keeps the old grade");
+    if (failed) throw new Error(`the transcript keeps the old grade: ${failed.message}`);
   }
 }

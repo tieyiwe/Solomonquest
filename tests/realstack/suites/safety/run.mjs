@@ -182,6 +182,7 @@ const cron = async () => {
   expect(r.status < 300, `scheduled work: ${r.status}`);
 };
 const n = (q) => Number(one(q));
+const id2 = (a) => alias(a);
 const pw = (who) => ({ password: `pw-${one(`select email from auth.users where id = '${u(who)}'`)}` });
 const entry = (school, student, cents, kind = "payment", more = {}) => sql(`insert into tuition_ledger_entries (school_id, student_id, amount_cents, kind, method, receipt_number, note, voided_at, void_reason) values ('${u(school)}', '${u(student)}', ${cents}, '${kind}', 'cash', ${more.receipt ? `'${more.receipt}'` : "null"}, 'a private note', ${more.void ? "now(), 'typed wrong'" : "null, null"})`);
 const bill = (school, student, cents) => sql(`insert into tuition_payments (school_id, student_id, amount_cents, payment_method, status) values ('${u(school)}', '${u(student)}', ${cents}, 'full', 'pending')`);
@@ -306,6 +307,24 @@ await check("books: the former owner keeps the books, also without a school: rig
   expect(n("select count(*) from school_money_records") === 0 && n("select count(*) from school_money_record_rows") === 0, "kept for more than 7 years");
 });
 
+await check("books: shown until the last minute of the seventh year and not after, also when the clean-up hasn't run; a 29 February takes nothing a day early", async () => {
+  settledBooks();
+  const id = await archived();
+  ok(await call("POST", `/super-admin/archive/${id}/delete-permanently`, "super", { confirmName: "gamma" }), "for good");
+  const rec = one("select id from school_money_records");
+  const seen = async () => [ok(await call("GET", "/me/school-records", "ownC"), "own").length, ok(await call("GET", "/super-admin/school-records", "super"), "all").length, (await call("GET", `/school-records/${rec}`, "ownC")).status, (await csv(`/school-records/${rec}/export?section=payments`, "ownC")).status].join(" ");
+  sql(`update school_money_records set deleted_at = now() - interval '7 years' + interval '2 minutes'`); await cron();
+  expect((await seen()) === "1 1 200 200", `the last minutes: ${await seen()}`);
+  sql(`update school_money_records set deleted_at = now() - interval '7 years' - interval '1 minute'`);
+  expect((await seen()) === "0 0 404 404", `past seven years: ${await seen()}`);
+  // On 29 February 2028 "seven years ago" is not 1 March 2021: that record has a day to go.
+  sql(`update school_money_records set deleted_at = '2021-03-01T01:00:00Z'`);
+  const Real = Date, at = Real.parse("2028-02-29T12:00:00Z");
+  globalThis.Date = class extends Real { constructor(...a) { a.length ? super(...a) : super(at); } static now() { return at; } };
+  try { await cron(); } finally { globalThis.Date = Real; }
+  expect(n("select count(*) from school_money_records") === 1, "deleted on 29 February, a day before its seven years were over");
+});
+
 await check("books: the balances kept are those the school saw, currency by currency; only its own admins and super admins download them before; a school without money leaves nothing", async () => {
   bill("sA", "s1", 10000); entry("sA", "s1", 3000); entry("sA", "s1", 1000, "discount"); entry("sA", "s1", -500, "adjustment"); entry("sA", "s1", 200, "adjustment"); entry("sA", "s1", 400, "refund"); entry("sA", "s1", 9999, "payment", { void: true });
   bill("sA", "s2", 2000); entry("sA", "s2", 2600);
@@ -407,6 +426,49 @@ await check("work: the copy has the questions, every student's answers, grade an
   expect(n("select count(*) from deleted_graded_work") === 0 && one("select string_agg(name, ',') from storage.objects where bucket_id = 'submission-files'") === `other/${u("s1")}/keep.pdf`, `after a year: ${one("select string_agg(name, ',') from storage.objects")}`);
 });
 
+await check("work: a copy is shown to the last minute of its year and not a minute longer, also on a day the clean-up hasn't run or fails", async () => {
+  assignment();
+  expect((await call("DELETE", `/assignments/${AS}`, "tA", pw("tA"))).status === 204, "assignment");
+  const id = one("select id from deleted_graded_work");
+  const seen = async () => [await call("GET", "/deleted-work", "adminA"), await call("GET", `/deleted-work/${id}`, "adminA"), await csv(`/deleted-work/${id}/export`, "adminA")];
+  sql(`update deleted_graded_work set deleted_at = now() - interval '365 days' + interval '2 minutes'`);
+  let [list, open, down] = await seen();
+  expect(list.json.length === 1 && open.status === 200 && down.status === 200 && Math.abs(Date.parse(list.json[0].keptUntil) - Date.now() - 120000) < 60000, `its last minutes: ${show(list)} ${open.status} ${down.status}`);
+  sql(`update deleted_graded_work set deleted_at = now() - interval '365 days' - interval '1 minute'`);
+  [list, open, down] = await seen();
+  expect(list.status === 200 && list.json.length === 0 && open.status === 404 && down.status === 404 && !/Sam One/.test(down.text), `past its year: ${show(list)} ${open.status} ${down.status}`);
+  // The clean-up can't remove the files today: the copy stays for tomorrow's run, and is still not shown.
+  gw.fault = (service) => (service === "storage" ? "fail" : null);
+  try { await cron(); } finally { gw.fault = null; }
+  [list, open, down] = await seen();
+  expect(n("select count(*) from deleted_graded_work") === 1 && list.json.length === 0 && open.status === 404 && down.status === 404, "after a clean-up that failed");
+  await cron();
+  expect(n("select count(*) from deleted_graded_work") === 0 && n(`select count(*) from storage.objects where name like '${AS}/%'`) === 0, "the clean-up");
+});
+
+await check("kept to the minute: a student who left a course (a year), a program in Deleted programs, an archived school, a transcript code, the change log (90 days)", async () => {
+  const at = (edge, side) => side ? `${edge} + interval '2 minutes'` : `${edge} - interval '1 minute'`;
+  const PR = "55555555-5555-4555-8555-555555555556", AR = "11111111-1111-4111-8111-111111111112";
+  const left = async () => ok(await call("GET", "/gradebook/left?course_id=cA", "adminA"), "who left");
+  const leavers = async () => { const l = await left(); return (Array.isArray(l) ? l : l.students).length; };
+  for (const inTime of [true, false]) {
+    sql(`delete from course_leavers; delete from school_change_log; delete from programs where id = '${PR}'; delete from school_archive; delete from schools where id = '${AR}';
+      delete from course_enrollments where course_id = '${u("cA")}' and student_id = '${u("s1")}';
+      insert into course_leavers (course_id, student_id, left_at, grades) values ('${u("cA")}', '${u("s1")}', ${at("now() - interval '365 days'", inTime)}, '{}') on conflict (course_id, student_id) do update set left_at = excluded.left_at, grades = '{}';
+      insert into programs (id, school_id, name, deleted_at, purge_after) values ('${PR}', '${u("sA")}', 'Science', now() - interval '10 days', ${at("now()", inTime)});
+      insert into schools (id, name, slug, is_active, deleted_at) values ('${AR}', 'Zed', 'zed', false, now() - interval '30 days');
+      insert into school_archive (school_id, school_data, restore_deadline) values ('${AR}', '{"name":"Zed"}', ${at("now()", inTime)});
+      insert into school_change_log (school_id, user_id, method, path, status, created_at) values ('${u("sA")}', '${u("adminA")}', 'POST', '/x', 200, ${at("now() - interval '90 days'", inTime)})`);
+    const code = ok(await call("POST", "/transcripts/shares", "s1", { label: "x", expiresInDays: 7 }), "a code");
+    sql(`update transcript_shares set expires_at = ${at("now()", inTime)}`);
+    expect((await call("POST", "/transcripts/verify", null, { code: code.code })).status === (inTime ? 200 : 404), `the code, ${inTime ? "in time" : "too late"}`);
+    expect((await leavers()) === (inTime ? 1 : 0), `shown in the gradebook, ${inTime ? "in time" : "too late"}`);
+    await cron(); sql(`select purge_deleted_programs(); select purge_expired_school_archives()`);
+    const kept = [`course_leavers`, `programs where id = '${PR}'`, `schools where id = '${AR}'`, `school_change_log where path = '/x'`].map((t) => n(`select count(*) from ${t}`)).join(" ");
+    expect(kept === (inTime ? "1 1 1 1" : "0 0 0 0"), `${inTime ? "taken a minute early" : "kept too long"}: ${kept}`);
+  }
+});
+
 await check("work: a whole course or program keeps the same copies, with who deleted it; a course where only quizzes were taken isn't called empty", async () => {
   quiz("cA2");
   const seen = await call("DELETE", "/courses/cA2", "tA2");
@@ -477,6 +539,136 @@ await check("account: every school and role is shown first; money open anywhere,
   sql(`alter function sq_money_owed(uuid, uuid) rename to smo_gone; create function sq_money_owed(p_school uuid default null, p_user uuid default null) returns table (school_id uuid, kind text, person text, amount_cents bigint, currency text) language plpgsql as 'begin raise exception ''down''; end'`);
   try { const r = await call("DELETE", "/super-admin/users/p2", "super"); expect(r.status === 500 && n(`select count(*) from profiles where id = '${u("p2")}'`) === 1, `couldn't look: ${show(r)}`); }
   finally { sql(`drop function sq_money_owed(uuid, uuid); alter function smo_gone(uuid, uuid) rename to sq_money_owed`); }
+});
+
+// ── one child, followed everywhere, then deleted ────────────────────────────
+// Everything that is about them: rows in every table, their files, their name
+// written into other tables. After the delete, what is left must be on the
+// short list below, each with its reason. A new table that keeps a deleted
+// child's data fails here until someone decides it should.
+const KID = "Zedekiah Quillfeather";
+await check("privacy: a school deleted for good takes its files with it (work, chat, courses, images), never another school's or a person's own", async () => {
+  const AS2 = "88888888-8888-4888-8888-888888888888", CH = "77777777-7777-4777-8777-777777777777", KEPT = "66666666-6666-4666-8666-666666666666";
+  const gone = [`submission-files:${AS}/${u("s3")}/essay.pdf`, `submission-files:${AS}/${u("s3")}/old/first.pdf`, `submission-files:${KEPT}/${u("s3")}/kept.pdf`, `chat-attachments:${CH}/photo.png`, `course-resources:courses/${id2("cC")}/book.pdf`, `course-resources:courses/${id2("cC")}/images/a.png`, `school-assets:school-logos/${u("sC")}/logo.png`];
+  const stays = [`submission-files:${AS2}/${u("s1")}/mine.pdf`, `course-resources:courses/${u("cA")}/theirs.pdf`, `school-assets:avatars/${u("s3")}/me.png`, `school-assets:school-logos/${u("sA")}/logo.png`];
+  sql(`insert into courses (id, school_id, title, is_published) values ('${id2("cC")}', '${u("sC")}', 'Gamma course', true);
+    insert into assignments (id, course_id, title, points_possible, is_published) values ('${AS}', '${id2("cC")}', 'Essay', 20, true), ('${AS2}', '${u("cA")}', 'Other', 20, true);
+    insert into submissions (assignment_id, student_id, status, file_url) values ('${AS}', '${u("s3")}', 'submitted', '${AS}/${u("s3")}/essay.pdf'), ('${AS2}', '${u("s1")}', 'submitted', '${AS2}/${u("s1")}/mine.pdf');
+    insert into deleted_graded_work (school_id, kind, item_id, title, source) values ('${u("sC")}', 'assignment', '${KEPT}', 'Gone', 'item');
+    insert into chat_channels (id, school_id, type, name) values ('${CH}', '${u("sC")}', 'public', 'Gamma');
+    insert into storage.buckets (id, name, public) select b, b, false from unnest(array['submission-files', 'chat-attachments', 'school-assets', 'course-resources']) b on conflict do nothing;
+    delete from storage.objects;
+    insert into storage.objects (bucket_id, name, created_at, updated_at) select split_part(f, ':', 1), split_part(f, ':', 2), now() - interval '40 days', now() - interval '40 days' from unnest(array[${[...gone, ...stays].map((f) => `'${f}'`).join(",")}]) f`);
+  const left = () => one("select coalesce(string_agg(bucket_id || ':' || name, ' ' order by bucket_id || ':' || name), '') from storage.objects").split(" ").sort().join(" ");
+  const id = await archived();
+  expect(left() === [...gone, ...stays].sort().join(" "), "archiving removes nothing: it can be restored");
+  ok(await call("POST", `/super-admin/archive/${id}/delete-permanently`, "super", { confirmName: "gamma" }), "for good");
+  expect(left() === [...stays].sort().join(" "), `left behind: ${left()}`);
+});
+
+const traced = () => {
+  const k = u("s3"), s = u("sA"), c = u("cA"), t = u("tA"), ad = u("adminA"), par = u("p1");
+  sql(`update profiles set first_name = 'Zedekiah', last_name = 'Quillfeather', email = 'zq-kid@trace.test', internal_email = 'zq-kid@alpha.sq', phone = '+15550001234' where id = '${k}';
+    update auth.users set email = 'zq-kid@trace.test' where id = '${k}';
+    insert into course_enrollments (course_id, student_id, status) values ('${c}', '${k}', 'active');
+    insert into parent_student_links (parent_id, student_id) values ('${par}', '${k}');
+    insert into assignments (id, course_id, title, points_possible, is_published) values ('${AS}', '${c}', 'Essay', 20, true);
+    insert into submissions (id, assignment_id, student_id, content, grade, feedback, status, file_url, file_name) values ('44444444-4444-4444-8444-444444444444', '${AS}', '${k}', 'by ${KID}', 17, 'Well done Zedekiah', 'graded', '${AS}/${k}/essay.pdf', 'quillfeather-essay.pdf'),
+      ('44444444-4444-4444-8444-444444444445', '${AS}', '${u("s1")}', 'mine', 12, null, 'graded', '${AS}/${u("s1")}/other.pdf', 'other.pdf');
+    insert into transcripts (student_id, school_id, course_id, assignment_id, submission_id, grade) values ('${k}', '${s}', '${c}', '${AS}', '44444444-4444-4444-8444-444444444444', '17');
+    insert into storage.buckets (id, name, public) values ('submission-files', 'submission-files', false), ('chat-attachments', 'chat-attachments', false), ('school-assets', 'school-assets', true) on conflict do nothing;
+    delete from storage.objects;
+    insert into storage.objects (bucket_id, name) values ('submission-files', '${AS}/${k}/essay.pdf'), ('submission-files', '${AS}/${k}/first-try.pdf'), ('submission-files', '99999999-9999-4999-8999-999999999999/${k}/old.pdf'),
+      ('school-assets', 'avatars/${k}/avatar.png'), ('chat-attachments', '77777777-7777-4777-8777-777777777777/${k}-photo.png'),
+      ('submission-files', '${AS}/${u("s1")}/other.pdf'), ('school-assets', 'avatars/${u("s1")}/avatar.png'), ('chat-attachments', '77777777-7777-4777-8777-777777777777/teacher.png');
+    insert into quizzes (id, course_id, title, is_published) values ('${Q}', '${c}', 'Cells', true);
+    insert into quiz_attempts (quiz_id, student_id, status, score, submitted_at, answers) values ('${Q}', '${k}', 'graded', 80, now(), '{"q":"my name is ${KID}"}');
+    insert into certificates (school_id, student_id, course_id, verification_code, student_name, course_name, school_name, title, body) values ('${s}', '${k}', '${c}', 'VER-1', '${KID}', 'Biology', 'Alpha', 'Certificate', 'awarded to ${KID}');
+    insert into transcript_shares (student_id, school_id, code_hash, label, created_by, expires_at) values ('${k}', '${s}', 'hash1', 'for the uncle of ${KID}', '${k}', now() + interval '5 days');
+    insert into tuition_payments (school_id, student_id, amount_cents, payment_method, status) values ('${s}', '${k}', 10000, 'full', 'paid');
+    insert into tuition_ledger_entries (school_id, student_id, amount_cents, kind, method, note) values ('${s}', '${k}', 10000, 'payment', 'cash', 'paid by the mother of ${KID}');
+    insert into tuition_reminders (school_id, student_id, sent_by, email_status) values ('${s}', '${k}', '${ad}', 'sent');
+    insert into payment_disputes (school_id, stripe_dispute_id, stripe_payment_intent_id, kind, student_id, person_name, amount_cents, status) values ('${s}', 'dp_k', 'pi_k', 'tuition', '${k}', '${KID}', 900, 'won');
+    insert into manual_payment_reports (school_id, payer_id, student_id, purpose, amount_cents, memo_code, status, reviewed_at, reviewed_by) values ('${s}', '${par}', '${k}', 'tuition', 800, 'SQ-9', 'confirmed', now(), '${ad}');
+    insert into student_applications (id, school_id, applicant_id, status, applicant_first_name, applicant_last_name, applicant_email) values ('66666666-6666-4666-8666-666666666666', '${s}', '${k}', 'approved', 'Zedekiah', 'Quillfeather', 'zq-kid@trace.test');
+    insert into application_sponsors (application_id, school_id, first_name, last_name, email, phone, relationship, percent, linked_student_id, access_note) values ('66666666-6666-4666-8666-666666666666', '${s}', 'Uncle', 'Bob', 'bob@x.test', '1', 'family', 100, '${k}', 'uncle of ${KID}');
+    insert into prior_course_grades (school_id, student_id, pending_email, student_key, course_title, course_key, term_name, term_key, final_percent, note, created_by) values ('${s}', '${k}', null, '${k}', 'Old course', 'old', 'T1', 't1', 80, 'transfer of ${KID}', '${ad}');
+    insert into archived_course_grades (school_id, student_id, course_id_snapshot, course_title, final_percent) values ('${s}', '${k}', gen_random_uuid(), 'Past', 90);
+    insert into course_leavers (course_id, student_id, left_at, grades) values ('${u("cA2")}', '${k}', now(), '{"note":"${KID}"}');
+    insert into deleted_graded_work (id, school_id, kind, item_id, title, course_title, students, graded, source) values ('55555555-5555-4555-8555-555555555555', '${s}', 'assignment', '99999999-9999-4999-8999-999999999999', 'Old essay', 'Biology', 1, 1, 'item');
+    insert into deleted_graded_work_students (work_id, student_id, student_name, data) values ('55555555-5555-4555-8555-555555555555', '${k}', '${KID}', '{}');
+    insert into attendance (course_id, student_id, session_date, status, marked_by, note) values ('${c}', '${k}', current_date, 'absent', '${t}', '${KID} was ill');
+    insert into attendance_alerts (school_id, course_id, student_id, condition) values ('${s}', '${c}', '${k}', 'consecutive_absences');
+    insert into agent_conversations (school_id, user_id, role, content) values ('${s}', '${k}', 'user', 'I am ${KID}, help me');
+    insert into reminders (school_id, created_by, target_user_id, message, send_at) values ('${s}', '${t}', '${k}', 'Zedekiah, hand it in', now() + interval '1 day');
+    insert into usage_events (user_id, school_id, event_type, metadata) values ('${k}', '${s}', 'login', '{"who":"${KID}"}');
+    insert into user_activity_days (user_id, school_id, day) values ('${k}', '${s}', current_date);
+    insert into help_sessions (school_id, helper_id, helped_id, helper_name, helped_name, kind, topic, expires_at) values ('${s}', '${ad}', '${k}', 'Ada Admin', '${KID}', 'request', 'cannot sign in', now());
+    insert into chat_channels (id, school_id, name, type, created_by) values ('77777777-7777-4777-8777-777777777777', '${s}', 'dm', 'direct', '${k}');
+    insert into chat_channel_members (channel_id, user_id) values ('77777777-7777-4777-8777-777777777777', '${k}'), ('77777777-7777-4777-8777-777777777777', '${t}');
+    insert into chat_messages (channel_id, sender_id, content, attachment_url, attachment_name) values ('77777777-7777-4777-8777-777777777777', '${k}', 'hi, I am ${KID}', '77777777-7777-4777-8777-777777777777/${k}-photo.png', 'photo.png'), ('77777777-7777-4777-8777-777777777777', '${t}', 'hello ${KID}', '77777777-7777-4777-8777-777777777777/teacher.png', 'teacher.png');
+    insert into internal_messages (school_id, from_user_id, to_user_id, subject, body) values ('${s}', '${k}', '${t}', 'hi', 'from ${KID}'), ('${s}', '${t}', '${par}', 'About your child', '${KID} is late');
+    insert into notes (owner_id, school_id, title, content) values ('${k}', '${s}', 'my note', 'diary of ${KID}'), ('${t}', '${s}', 'teacher note', 'worried about ${KID}');
+    insert into forum_topics (id, school_id, course_id, author_id, title, content) values ('88888888-8888-4888-8888-888888888888', '${s}', '${c}', '${k}', 'Question', 'from ${KID}');
+    insert into notifications (user_id, school_id, type, title, body, link) values ('${k}', '${s}', 'grade', 'Graded', 'Hello Zedekiah', null), ('${t}', '${s}', 'submission', 'New work', '${KID} handed in Essay', '/students/${k}'), ('${par}', '${s}', 'grade', 'Grade', '${KID} got 17/20', null);
+    insert into invitations (school_id, email, first_name, last_name, role, token, invited_by, expires_at) values ('${s}', 'zq-kid@trace.test', 'Zedekiah', 'Quillfeather', 'student', 'tok-trace', '${ad}', now() + interval '5 days');
+    insert into admission_payments (school_id, application_id, payer_kind, payer_name, payer_email, student_name, due_when, registration_cents, status, paid_at) values ('${s}', '66666666-6666-4666-8666-666666666666', 'applicant', 'Pat Parent', 'p1@x.test', '${KID}', 'approval', 5000, 'kept', now());
+    insert into donations (school_id, donor_name, donor_email, amount_cents, method, status, reference, message) values ('${s}', 'Pat Parent', 'p1@x.test', 500, 'other', 'received', 'D-9', 'in honour of ${KID}');
+    insert into platform_audit_log (action, performed_by, target_type, target_id, target_name, metadata) values ('user.updated', '${ad}', 'user', '${k}', '${KID}', '{"email":"zq-kid@trace.test"}');`);
+};
+/** Every table of the app, the sign-in service and the file store: rows that carry the child's id, name, address or phone. */
+const traces = () => {
+  const out = {};
+  for (const t of sql(`select n.nspname || '.' || c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace where c.relkind = 'r' and n.nspname in ('public', 'auth', 'storage') order by 1`).trim().split("\n")) {
+    const [schema, table] = t.split(".");
+    const hits = n(`select count(*) from "${schema}"."${table}" x where to_jsonb(x)::text ~* '${u("s3")}|quillfeather|zedekiah|zq-kid|15550001234'`);
+    if (hits) out[t.replace(/^public\./, "")] = hits;
+  }
+  return out;
+};
+// What may still name a child after they were deleted for good, and why.
+const MAY_STAY = {
+  platform_audit_log: "the platform's record of who changed and deleted whom",
+  school_change_log: "the school's change log (90 days)",
+  admission_payments: "the school's books: a payment it received and kept",
+  donations: "a donor's own message to the school",
+  chat_messages: "what somebody else wrote",
+  internal_messages: "what somebody else wrote",
+  notes: "somebody else's own note",
+  notifications: "notices in other people's lists",
+  help_sessions: "the school's list of who was helped, and by whom (400 days)",
+  invitations: "the school's list of whom it invited (closed, so it can't be used)",
+};
+for (const [way, del] of [
+  ["their school's admin", () => call("DELETE", "/users/s3", "adminA", { confirmPayments: true })],
+  ["a super admin", () => call("DELETE", "/super-admin/users/s3?confirmPayments=1", "super")],
+]) await check(`privacy: a child deleted for good by ${way} is followed through every table and the file store: only what has a reason stays, and their files go`, async () => {
+  traced();
+  const before = traces();
+  for (const t of ["profiles", "auth.users", "submissions", "quiz_attempts", "transcripts", "certificates", "transcript_shares", "tuition_ledger_entries", "payment_disputes", "student_applications", "application_sponsors", "prior_course_grades", "archived_course_grades", "course_leavers", "deleted_graded_work_students", "attendance", "agent_conversations", "usage_events", "help_sessions", "chat_messages", "notes", "forum_topics", "notifications", "storage.objects"]) {
+    expect(before[t] > 0, `nothing of the child in ${t} to begin with: the trace would prove nothing`);
+  }
+  expect(Object.keys(before).length >= 35, `only ${Object.keys(before).length} tables hold the child`);
+  ok(await del(), "the delete");
+  const after = traces();
+  const left = Object.keys(after).filter((t) => !MAY_STAY[t]);
+  expect(left.length === 0, `still about the child, with no reason given: ${left.map((t) => `${t} (${after[t]})`).join(", ")}`);
+  // Of what may stay, only other people's rows: nothing the child wrote or owned.
+  expect(n(`select (select count(*) from chat_messages where content ~ 'I am') + (select count(*) from notes where title = 'my note') + (select count(*) from internal_messages where subject = 'hi') + (select count(*) from notifications where title = 'Graded')`) === 0, "the child's own messages, notes or notices");
+  expect(n(`select count(*) from invitations where email = 'zq-kid@trace.test' and status = 'pending' and expires_at > now()`) === 0, "an invitation that still works");
+  // Their files: the essay (both uploads), the file of work already deleted, the photo, the chat picture. Nobody else's.
+  expect(one(`select string_agg(name, ' ' order by name) from storage.objects`) === [`${AS}/${u("s1")}/other.pdf`, "77777777-7777-4777-8777-777777777777/teacher.png", `avatars/${u("s1")}/avatar.png`].sort().join(" "), `files left: ${one(`select string_agg(bucket_id || ':' || name, ' ' order by name) from storage.objects`)}`);
+});
+
+await check("privacy: files that can't be looked up or removed never stop the delete; a delete that is refused removes no file", async () => {
+  traced();
+  bill("sB", "s3", 4000);
+  const no = await call("DELETE", "/super-admin/users/s3?confirmPayments=1", "super");
+  expect(no.status === 409 && n("select count(*) from storage.objects") === 8, `refused, yet files went: ${show(no)} ${n("select count(*) from storage.objects")}`);
+  sql("delete from tuition_payments where amount_cents = 4000");
+  gw.fault = (service) => (service === "storage" ? "fail" : null);
+  try { ok(await call("DELETE", "/super-admin/users/s3?confirmPayments=1", "super"), "the delete with the file store down"); } finally { gw.fault = null; }
+  expect(n(`select count(*) from profiles where id = '${u("s3")}'`) === 0, "the account stayed");
 });
 
 await check("people: the console lists nobody until two letters of a name or address are given; for super admins and supervisors", async () => {

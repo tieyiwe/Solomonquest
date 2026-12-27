@@ -6,7 +6,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { BulkActionBar } from "@/components/bulk/BulkActionBar";
 import { BulkRunDialog, postBulk, type BulkItem, type BulkItemResult } from "@/components/bulk/BulkRunDialog";
 import type { BulkSelection } from "@/components/bulk/useBulkSelection";
-import { downloadCsv } from "@/lib/authedApi";
+import { downloadCsv } from "@/lib/csv";
 import { formatDate } from "@/i18n/format";
 import { t } from "@/i18n";
 

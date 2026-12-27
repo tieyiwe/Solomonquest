@@ -2,9 +2,11 @@ import { paymentRecordsOf } from "../lib/paymentRecords";
 import { describePurgeError } from "../lib/purgeErrors";
 import { owedBySchool, refuseSchoolOwesMoney } from "../lib/moneyOwed";
 import { accountInSchools, purgeAccount } from "../lib/deleteAccount";
+import { filesOfPerson, removePersonFiles } from "../lib/personFiles";
 import { verifiedFor } from "../lib/accountEmail";
 import { Router, type IRouter, type Response } from "express";
 import { TtlCache } from "../lib/ttlCache";
+import { foldersOfSchool, removeSchoolFiles } from "../lib/schoolFiles";
 import { randomBytes, randomUUID } from "crypto";
 import { must } from "../lib/must";
 import { namedUuid } from "../lib/namedUuid";
@@ -357,6 +359,7 @@ router.delete(
 
       // An empty school has nothing to restore: delete it for good (before,
       // it was only marked deleted and kept showing in the list).
+      const folders = await foldersOfSchool(id);
       const { error: purgeErr } = await supabaseAdmin.rpc("purge_school", { p_school: id });
       if (purgeErr) {
         logger.error({ err: purgeErr.message, schoolId: id }, "[super-admin] quick delete purge_school failed");
@@ -365,6 +368,7 @@ router.delete(
         return;
       }
       invalidateCachedProfilesForSchool(id);
+      await removeSchoolFiles(folders, id);
 
       await auditLog({
         actorId: req.userId,
@@ -1009,6 +1013,7 @@ router.delete(
       // Remove the account and everything that belongs to it. A plain auth
       // delete fails as soon as the person has any activity (submissions,
       // messages, enrolments still point at them).
+      const uploads = await filesOfPerson(id);
       const purgeErr = await purgeAccount(id);
       if (purgeErr) {
         // Put the archived schools' owner back: nothing changed after all.
@@ -1022,6 +1027,7 @@ router.delete(
         res.status(answer.status).json({ error: answer.error, code: answer.code });
         return;
       }
+      await removePersonFiles(uploads, id);
       // An older invitation still in their mail would let them sign up and in again.
       await closeOpenInvitations(profile?.email as string | null | undefined, null);
       // The SQL removed the auth row; this only cleans up if it didn't.
@@ -1196,6 +1202,7 @@ router.get(
         .from("platform_audit_log")
         .select("id, actor_id, actor_email, performed_by, action, target_type, target_id, target_name, details, metadata, ip_address, created_at", { count: "exact" })
         .order("created_at", { ascending: false })
+        .order("id")
         .range(offset, offset + limitNum - 1);
 
       if (actor_id) {
@@ -1942,6 +1949,7 @@ router.post(
       let counts: unknown = null;
       if (school) {
         if (await refuseSchoolOwesMoney(res, school.id as string, true)) return;
+        const folders = await foldersOfSchool(school.id as string);
         const { data, error } = await supabaseAdmin.rpc("purge_school", { p_school: school.id });
         if (error) {
           req.log?.error?.({ err: error.message }, "purge_school failed");
@@ -1964,6 +1972,7 @@ router.post(
         } catch {
           /* storage cleanup is optional */
         }
+        await removeSchoolFiles(folders, school.id as string);
       }
 
       must(await supabaseAdmin

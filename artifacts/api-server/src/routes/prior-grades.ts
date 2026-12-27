@@ -242,6 +242,8 @@ router.get("/prior-grades/export", requireAuth, async (req: AuthenticatedRequest
       .select(PRIOR_COLUMNS)
       .eq("school_id", schoolId)
       .order("created_at", { ascending: true })
+      // An import's rows all carry the same time.
+      .order("id")
       .range(from, from + 999);
     if (error) { dbError(res, error, "Failed to export past grades"); return; }
     rows.push(...((data ?? []) as Record<string, unknown>[]));

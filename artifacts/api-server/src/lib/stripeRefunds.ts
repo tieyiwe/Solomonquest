@@ -3,7 +3,7 @@ import { logger } from "./logger";
 import { getStripe } from "./stripe";
 import { must } from "./must";
 import { inTurn } from "./checkoutGuard";
-import { isMissingRelation, recordLedgerEntry, voidLedgerEntry, type LedgerRow } from "./tuitionLedger";
+import { catchUpStatuses, isMissingRelation, recordLedgerEntry, StatusesBehindError, voidLedgerEntry, type LedgerRow } from "./tuitionLedger";
 import { alertAdmissions } from "./admissionsAlerts";
 import { applyDonationRefund } from "./donations";
 import { applyAdmissionPaymentRefund } from "./admissionPayments";
@@ -75,13 +75,22 @@ export async function applyStripeRefund(account: string | null | undefined, refu
     const currency = String(refund.currency || paid.currency || "usd").toLowerCase();
 
     if (refund.status === "failed" || refund.status === "canceled") {
-      if (!existing || existing.voided_at) return "ignored: nothing to undo";
-      await voidLedgerEntry(paid.school_id, existing.id, `Stripe refund ${refund.status}`, null);
+      if (!existing) return "ignored: nothing to undo";
+      if (existing.voided_at) {
+        if (await catchUpStatuses(existing)) await tell(paid, refund, currency, "failed");
+        return "ignored: nothing to undo";
+      }
+      await voidLedgerEntry(paid.school_id, existing.id, `Stripe refund ${refund.status}`, null, true);
       await tell(paid, refund, currency, "failed");
       return "refund undone";
     }
     if (refund.status !== "succeeded") return `ignored: refund ${refund.status ?? "unknown"}`;
-    if (existing) return "ignored: replay";
+    if (existing) {
+      // Said again, perhaps because the first time stopped half-way: what was
+      // left (the installments, the school's notice) is done now, once.
+      if (!existing.voided_at && (await catchUpStatuses(existing))) await tell(paid, refund, currency, "refunded");
+      return "ignored: replay";
+    }
     // The event is a picture of the past: sent again after "failed" (which
     // found nothing to undo yet), it booked a refund that never happened.
     const now = ((await getStripe().refunds.list({ payment_intent: pi, limit: 100 }, { stripeAccount: account })).data ?? []).find((r) => r.id === refund.id);
@@ -102,8 +111,11 @@ export async function applyStripeRefund(account: string | null | undefined, refu
         reference: refund.id,
         note: `Refunded in Stripe (payment ${pi})`,
         source: "stripe",
+        statusesToo: true,
       });
     } catch (err) {
+      // It is recorded; what must follow it isn't. Stripe says it again.
+      if (err instanceof StatusesBehindError) throw err;
       // Another server recorded it a moment ago (the unique index): done.
       const again = must(await supabaseAdmin.from("tuition_ledger_entries").select("id").eq("source", "stripe").eq("reference", refund.id).maybeSingle());
       if (again) return "ignored: replay";
@@ -124,9 +136,11 @@ export async function catchUpLatePayment(account: string, paymentIntentId: strin
 }
 
 async function tell(paid: LedgerRow, refund: RefundLike, currency: string, what: "refunded" | "failed"): Promise<void> {
-  const { data: who } = await supabaseAdmin.from("profiles").select("first_name, last_name").eq("id", paid.student_id).maybeSingle();
+  const who = must(await supabaseAdmin.from("profiles").select("first_name, last_name").eq("id", paid.student_id).maybeSingle());
   const name = [who?.first_name, who?.last_name].filter(Boolean).join(" ");
-  void alertAdmissions({
+  // Throws when nobody could be told: Stripe says it again, and the claim makes it once.
+  await alertAdmissions({
+    orThrow: true,
     schoolId: paid.school_id,
     type: what === "refunded" ? "tuition_refunded" : "tuition_refund_failed",
     titleKey: `notifications.${what === "refunded" ? "tuition_refunded" : "tuition_refund_failed"}.title`,

@@ -838,6 +838,7 @@
  "The file must come from the submission upload endpoint": "Le fichier doit être envoyé depuis la page du devoir",
  "The finish date can't be before the start date.": "La date de fin ne peut pas précéder la date de début.",
  "The forum is not enabled for your school.": "Le forum n'est pas activé pour votre école.",
+ "The extension was changed, but the student's mark couldn't be updated. Do it again in a moment.": "Le délai a été modifié, mais la note de l'élève n'a pas pu être mise à jour. Recommencez dans un instant.",
  "The grade could not be saved. Please try again.": "La note n'a pas pu être enregistrée. Réessayez.",
  "The grade is not on the student's transcript yet. Save it again in a moment.": "La note n'est pas encore sur le relevé de l'élève. Enregistrez-la à nouveau dans un instant.",
  "The helper hasn't asked for this.": "La personne qui aide n'a pas demandé cela.",

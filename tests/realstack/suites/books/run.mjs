@@ -512,6 +512,108 @@ await check("disputes of the other card payments: an application fee, a gift, a 
   const four = await dep(); await bankDisputes(four.pi, 20000); ok(await status(four.a.id, "rejected"), "decline"); await settle(300); expect(!(refunds.get(four.pi) ?? []).length, "refunded money the bank had already taken"); await agrees("declined");
 }));
 
+// ── Stripe's word about a refund or a dispute, with the database failing at each request ──
+// Each case: arrange() makes the payment (no faults) and returns what Stripe
+// then says, as [type, object] events. The books after it must be the same
+// whether the database failed at any one request (Stripe is answered 500 and
+// says it again) or not, and nobody is told twice.
+// Every request takes half an hour: each case tries every third one, starting
+// at another than the case before it. BOOKS_ALL=1 tries them all (do that
+// after changing lib/stripeRefunds, stripeDisputes, tuitionLedger or notifications).
+const EVERY = process.env.BOOKS_ALL ? 1 : 3;
+const stripeOn = () => sql(`update schools set stripe_connect_account_id='acct_alpha', stripe_connect_charges_enabled=true, owner_id='${u("adminA")}' where id='${u("sA")}';
+  update profiles p set email_verified_at = now(), email_verified_address = lower(x.email) from auth.users x where x.id = p.id and p.role = 'admin'`);
+const feeByCard = async () => {
+  const appId = one(`insert into student_applications (school_id, applicant_id, status, kind, fee_status, fee_amount_cents, fee_currency) values ('${u("sA")}', '${u("appl")}', 'received', 'application', 'awaiting_payment', 2500, 'usd') returning id`);
+  ok(await call("POST", `/applications/${appId}/fee-checkout`, "appl", {}), "checkout");
+  const s = pays(lastSession()); await event("checkout.session.completed", s);
+  return s.payment_intent;
+};
+const giftByCard = () => {
+  sql(`insert into donations (reference, school_id, donor_name, donor_email, amount_cents, currency, method, status, received_at, stripe_payment_intent_id) values ('GIFT-1', '${u("sA")}', 'Dora Donor', 'dora@x.test', 5000, 'usd', 'card', 'received', now(), 'pi_gift')`);
+  sessions.set("gift", { account: "acct_alpha", payment_status: "paid", payment_intent: "pi_gift", amount_total: 5000 });
+  return "pi_gift";
+};
+const depositByCard = async () => {
+  ok(await setRules({ applicantWhen: "application" }), "rules");
+  const a = await applies(); ok(await pay(a, "checkout"), "checkout");
+  const s = pays(lastSession()); await event("checkout.session.completed", s);
+  return s.payment_intent;
+};
+const refundSaid = (pi, amount) => {
+  const r = { id: `re_dash${++seq}`, object: "refund", amount, currency: "usd", status: "succeeded", payment_intent: pi };
+  refunds.set(pi, [...(refunds.get(pi) ?? []), r]);
+  return [["refund.created", r]];
+};
+const disputeSaid = (pi, amount) => {
+  const d = { id: `dp_${++seq}`, object: "dispute", amount, currency: "usd", reason: "fraudulent", status: "needs_response", payment_intent: pi, created: Math.floor(Date.now() / 1000), evidence_details: { due_by: Math.floor(Date.now() / 1000) + 7 * 86400 } };
+  disputes.set(d.id, d);
+  return [["charge.dispute.created", d]];
+};
+const closedSaid = async (pi, amount, how) => { const d = await bankDisputes(pi, amount); d.status = how; return [["charge.dispute.closed", d]]; };
+const stripeSays = {
+  "tuition refunded in part": async () => refundSaid((await tuitionByCard()).pi, 15000),
+  "an application fee refunded": async () => refundSaid(await feeByCard(), 2500),
+  "a gift refunded": async () => refundSaid(giftByCard(), 5000),
+  "a deposit refunded": async () => refundSaid(await depositByCard(), 20000),
+  "tuition disputed": async () => disputeSaid((await tuitionByCard()).pi, 40000),
+  "an application fee disputed": async () => disputeSaid(await feeByCard(), 2500),
+  "a gift disputed": async () => disputeSaid(giftByCard(), 5000),
+  "a deposit disputed": async () => disputeSaid(await depositByCard(), 20000),
+  "a tuition dispute won": async () => closedSaid((await tuitionByCard()).pi, 40000, "won"),
+  "a tuition dispute lost": async () => closedSaid((await tuitionByCard()).pi, 40000, "lost"),
+  "a gift's dispute won": async () => closedSaid(giftByCard(), 5000, "won"),
+};
+/** The money as the school sees it, without ids or times. */
+const moneyNow = () => one(`select json_build_object(
+  'ledger', (select coalesce(json_agg(json_build_array(kind, amount_cents, method, voided_at is not null) order by kind, amount_cents, method, voided_at is not null), '[]') from tuition_ledger_entries),
+  'installments', (select coalesce(json_agg(json_build_array(status, amount_cents) order by status, amount_cents), '[]') from tuition_installments),
+  'bills', (select coalesce(json_agg(json_build_array(status, amount_cents) order by status, amount_cents), '[]') from tuition_payments),
+  'disputes', (select coalesce(json_agg(json_build_array(kind, status, amount_cents, regexp_replace(person_name, '[0-9]+', ''), student_id is not null, closed_at is not null) order by kind, status), '[]') from payment_disputes),
+  'gifts', (select coalesce(json_agg(json_build_array(status, amount_cents, refunded_cents) order by status), '[]') from donations),
+  'fees', (select coalesce(json_agg(json_build_array(status, fee_status, fee_amount_cents, fee_refunded_cents) order by status, fee_status), '[]') from student_applications),
+  'deposits', (select coalesce(json_agg(json_build_array(status, registration_cents, refund_cents) order by status), '[]') from admission_payments),
+  'told', (select coalesce(json_agg(json_build_array(type, c) order by type), '[]') from (select type, count(*) c from notifications where type like 'payment_dispute%' or type like '%refund%' group by type) t))::text`);
+for (const [nth, [what, arrange]] of Object.entries(stripeSays).entries()) {
+  await check(`${what}, with the database failing at any one request or gone from any request on: Stripe is asked to say it again, and the books end the same, nobody told twice`, async () => {
+    ctx.allow500();
+    process.env.STRIPE_SECRET_KEY = "sk_test_books"; process.env.STRIPE_WEBHOOK_SECRET = WHSEC; refundMode = "succeeded";
+    const fresh = async () => { gw.failRest = null; ctx.seed(); sessions.clear(); refunds.clear(); idem.clear(); disputes.clear(); stripeOn(); const said = await arrange(); await settle(200); return said; };
+    const say = async (said) => { let worst = 200; for (const [type, object] of said) worst = Math.max(worst, await event(type, object)); await settle(250); return worst; };
+    const wrong = [];
+    try {
+      let said = await fresh();
+      const before = moneyNow();
+      let count = 0;
+      gw.failRest = () => { count++; return false; };
+      expect((await say(said)) === 200, "without a fault");
+      gw.failRest = null;
+      const steps = count, clean = moneyNow();
+      expect(steps > 2 && clean !== before, `Stripe's word changed nothing (${steps} requests): ${clean}`);
+      await agrees("without a fault");
+      for (const mode of ["blip", "down"]) {
+        for (let k = 1 + (nth % EVERY); k <= steps; k += EVERY) {
+          said = await fresh();
+          let i = 0, hit = "";
+          gw.failRest = (m, p) => { i++; const f = mode === "blip" ? i === k : i >= k; if (f && !hit) hit = `${m} ${p.split("?")[0]}`; return f; };
+          const first = await say(said);
+          gw.failRest = null;
+          if (!hit) continue;
+          const after = moneyNow();
+          if (first === 200 && after !== clean) { wrong.push(`${mode} at ${k} (${hit}): answered 200, so Stripe won't say it again, but the books are ${after}`); continue; }
+          if (first === 200) continue;
+          if (first !== 500) wrong.push(`${mode} at ${k} (${hit}): answered ${first}`);
+          const again = await say(said);
+          const end = moneyNow();
+          if (again !== 200 || end !== clean) wrong.push(`${mode} at ${k} (${hit}): first ${first}, said again ${again}: ${end}`);
+        }
+      }
+      if (wrong.length) wrong.push(`right is: ${clean}`);
+    } finally { gw.failRest = null; delete process.env.STRIPE_SECRET_KEY; delete process.env.STRIPE_WEBHOOK_SECRET; }
+    expect(!wrong.length, `${wrong.length - 1} wrong:\n    ` + wrong.slice(0, 14).join("\n    "));
+  });
+}
+
 await check("suspending the student: closed out of this school only, by this school's admins only, until lifted", () => withStripe(async () => {
   sql(`insert into school_memberships (user_id, school_id, role) values ('${u("s1")}', '${u("sB")}', 'student') on conflict do nothing`);
   const { pi } = await tuitionByCard(); const d = await bankDisputes(pi, 40000); const id = (await listed(d)).id;

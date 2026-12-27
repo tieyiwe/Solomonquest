@@ -341,17 +341,18 @@ router.get("/students/:id/progress-report", requireAuth, async (req: Authenticat
       .limit(5),
   ]);
   const inScope = new Set(courseIds);
-  const activity: { type: string; description: string; at: string }[] = [];
+  // (`title` for the page, which says it in the reader's language.)
+  const activity: { type: string; description: string; title: string | null; at: string }[] = [];
   for (const s of (subsRes.data ?? []) as Record<string, any>[]) {
     if (!s.assignments || !inScope.has(s.assignments.course_id)) continue;
-    activity.push({ type: "submission", description: `Submitted "${s.assignments.title}"`, at: s.submitted_at });
+    activity.push({ type: "submission", description: `Submitted "${s.assignments.title}"`, title: s.assignments.title ?? null, at: s.submitted_at });
   }
   for (const a of (attemptsRes.data ?? []) as Record<string, any>[]) {
     if (!a.quizzes || !inScope.has(a.quizzes.course_id) || !a.submitted_at) continue;
-    activity.push({ type: "quiz", description: `Completed quiz "${a.quizzes.title}"`, at: a.submitted_at });
+    activity.push({ type: "quiz", description: `Completed quiz "${a.quizzes.title}"`, title: a.quizzes.title ?? null, at: a.submitted_at });
   }
   if (scope === "full") {
-    for (const l of loginsRes.data ?? []) activity.push({ type: "login", description: "Signed in", at: l.created_at as string });
+    for (const l of loginsRes.data ?? []) activity.push({ type: "login", description: "Signed in", title: null, at: l.created_at as string });
   }
   activity.sort((a, b) => b.at.localeCompare(a.at));
 

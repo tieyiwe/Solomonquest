@@ -727,9 +727,10 @@ router.get("/accounting/export/balances", requireAuth, async (req: Authenticated
         ]);
       }
     }
-    res.setHeader("Content-Type", "text/csv");
+    res.setHeader("Content-Type", "text/csv; charset=utf-8");
     res.setHeader("Content-Disposition", `attachment; filename="student-balances-${todayUtc()}.csv"`);
-    res.send(out.map((row) => row.map(toCsvCell).join(",")).join("\n"));
+    // The mark at the start: without it Excel garbles the accents in names.
+    res.send("\uFEFF" + out.map((row) => row.map(toCsvCell).join(",")).join("\n"));
   } catch (err) {
     fail(res, err, "Failed to export balances");
   }

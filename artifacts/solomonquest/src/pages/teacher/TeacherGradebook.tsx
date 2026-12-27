@@ -109,14 +109,6 @@ function gradeColor(pct: number | null) {
   return "text-destructive font-semibold";
 }
 
-function calcAverage(grades: (number | null)[], maxPoints: (number | null)[]): number | null {
-  const valid = grades
-    .map((g, i) => (g != null && maxPoints[i] ? (g / maxPoints[i]!) * 100 : null))
-    .filter((v): v is number => v != null);
-  if (valid.length === 0) return null;
-  return Math.round(valid.reduce((a, b) => a + b, 0) / valid.length);
-}
-
 function exportCSV(
   students: { id: string; firstName?: string | null; lastName?: string | null; email?: string | null }[],
   assignments: { id: string; title: string; pointsPossible?: number | null }[],
@@ -128,9 +120,7 @@ function exportCSV(
   const headers = [t("common.roles.student"), ...(withEmail ? [t("teacher.gradebook.email")] : []), ...assignments.map((a) => a.title), t("teacher.gradebook.averagePct")];
   const rows = students.map((s) => {
     const grades = assignments.map((a) => submissionMap[s.id]?.[a.id]?.grade ?? null);
-    const avg = courseAverages.has(s.id)
-      ? courseAverages.get(s.id) ?? null
-      : calcAverage(grades, assignments.map((a) => a.pointsPossible ?? null));
+    const avg = courseAverages.get(s.id) ?? null;
     return [
       `${s.firstName || ""} ${s.lastName || ""}`.trim(),
       ...(withEmail ? [s.email || ""] : []),
@@ -473,6 +463,7 @@ function CourseGradebook({ courseId, courseTitle }: { courseId: string; courseTi
   >({});
 
   const [selectedCell, setSelectedCell] = useState<CellSelection | null>(null);
+  // Assignments whose grades have arrived: the export waits for all of them.
   const [loadedAssignments, setLoadedAssignments] = useState<Set<string>>(new Set());
 
   // Course averages from the server's grade engine (points-weighted, with
@@ -550,6 +541,9 @@ function CourseGradebook({ courseId, courseTitle }: { courseId: string; courseTi
   const studentList = students || [];
 
   // Build submission map from cache
+  // Exported before everything was there (or when a part never came), the file
+  // had empty cells for graded work and averages of the page's own making.
+  const exportReady = !!serverGradebook && assignmentList.every((a) => loadedAssignments.has(a.id));
   const handleExportCSV = () => {
     exportCSV(
       studentList,
@@ -572,6 +566,7 @@ function CourseGradebook({ courseId, courseTitle }: { courseId: string; courseTi
           key={a.id}
           assignmentId={a.id}
           onData={(subs) => {
+            setLoadedAssignments((prev) => (prev.has(a.id) ? prev : new Set(prev).add(a.id)));
             setSubmissionCache((prev) => {
               const next = { ...prev };
               for (const sub of subs) {
@@ -611,7 +606,7 @@ function CourseGradebook({ courseId, courseTitle }: { courseId: string; courseTi
             {t("teacher.gradebook.students", { count: studentList.length })} •{" "}
             {t("teacher.gradebook.assignments", { count: assignmentList.length })}
           </p>
-          <Button variant="outline" size="sm" onClick={handleExportCSV}>
+          <Button variant="outline" size="sm" onClick={handleExportCSV} disabled={!exportReady}>
             <Download className="h-3.5 w-3.5 mr-1.5" />
             {t("teacher.gradebook.exportCsv")}
           </Button>
@@ -673,14 +668,8 @@ function CourseGradebook({ courseId, courseTitle }: { courseId: string; courseTi
               <TableBody>
                 {studentList.map((student) => {
                   const studentSubs = submissionCache[student.id] || {};
-                  const grades = assignmentList.map((a) => studentSubs[a.id]?.grade ?? null);
-                  const serverAvg = courseAverages.get(student.id);
-                  const avg =
-                    serverAvg !== undefined
-                      ? serverAvg === null
-                        ? null
-                        : Math.round(serverAvg * 10) / 10
-                      : calcAverage(grades, assignmentList.map((a) => a.pointsPossible ?? null));
+                  // Only the school's own figure: none yet (or it can't be read) is "—".
+                  const avg = courseAverages.get(student.id) ?? null;
 
                   return (
                     <TableRow key={student.id} className="hover:bg-muted/10">

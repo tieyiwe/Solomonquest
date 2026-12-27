@@ -160,7 +160,7 @@ export async function computeStudentMetrics(opts: {
   if (inputCourseIds.length === 0) return result;
 
   let enrollments = await fetchAllIn<Row>(inputCourseIds, (part, from, to) =>
-    supabaseAdmin.from("course_enrollments").select("course_id, student_id").in("course_id", part).eq("status", "active").range(from, to)
+    supabaseAdmin.from("course_enrollments").select("course_id, student_id").in("course_id", part).eq("status", "active").order("course_id").order("student_id").range(from, to)
   );
   if (opts.studentIds) {
     const allow = new Set(opts.studentIds);
@@ -183,14 +183,14 @@ export async function computeStudentMetrics(opts: {
 
   const [courses, assignments, quizzes, attendance, logins] = await Promise.all([
     fetchAllIn<Row>(courseIds, (part, from, to) =>
-      supabaseAdmin.from("courses").select("id, title, teacher_id, attendance_weight_percent").in("id", part).range(from, to)
+      supabaseAdmin.from("courses").select("id, title, teacher_id, attendance_weight_percent").in("id", part).order("id").range(from, to)
     ),
     fetchAllIn<Row>(courseIds, (part, from, to) =>
-      supabaseAdmin.from("assignments").select("*").in("course_id", part).eq("is_published", true).range(from, to)
+      supabaseAdmin.from("assignments").select("*").in("course_id", part).eq("is_published", true).order("id").range(from, to)
     ),
     fetchAllIn<Row>(courseIds, (part, from, to) =>
       // Never an unpublished one, as with assignments (the shared grade engine's rule).
-      supabaseAdmin.from("quizzes").select("*").in("course_id", part).eq("is_published", true).range(from, to)
+      supabaseAdmin.from("quizzes").select("*").in("course_id", part).eq("is_published", true).order("id").range(from, to)
     ),
     fetchAllIn<Row>(courseIds, (part, from, to) =>
       ofFew(supabaseAdmin.from("attendance").select("course_id, student_id, status, session_date").in("course_id", part)).range(from, to)
@@ -203,6 +203,7 @@ export async function computeStudentMetrics(opts: {
         .in("performed_by", part)
         .gte("created_at", loginSince)
         .order("created_at", { ascending: false })
+        .order("id")
         .range(from, to)
     ),
   ]);
@@ -222,6 +223,7 @@ export async function computeStudentMetrics(opts: {
       ofFew(supabaseAdmin.from("quiz_attempts").select("quiz_id, student_id, earned_points, total_points, submitted_at").in("quiz_id", part))
         .in("status", ["submitted", "graded"])
         .order("submitted_at", { ascending: false })
+        .order("id")
         .range(from, to)
     ),
   ]);
@@ -297,7 +299,8 @@ export async function computeStudentMetrics(opts: {
     let lateCount = 0;
     // An assignment whose start date hasn't come yet can't be missing, late
     // or counted against the student (at-risk, digests, progress reports).
-    const courseAssignments = (assignmentsByCourse.get(courseId) ?? []).filter((a) => !isNotOpenYet(a, now.getTime()));
+    const published = assignmentsByCourse.get(courseId) ?? [];
+    const courseAssignments = published.filter((a) => !isNotOpenYet(a, now.getTime()));
     for (const a of courseAssignments) {
       const key = `${a.id}:${studentId}`;
       const sub = subByKey.get(key);
@@ -328,7 +331,12 @@ export async function computeStudentMetrics(opts: {
         metrics.missing.push(item);
         if (inWindow(due)) metrics.recentMissingCount += 1;
       }
-
+    }
+    // The grade: every published assignment that has a mark, as in the
+    // gradebook. One marked before its start date (moved, or given early)
+    // counted there and on the transcript but not here.
+    for (const a of published) {
+      const sub = subByKey.get(`${a.id}:${studentId}`);
       const possible = Number(a.points_possible ?? 0);
       if (possible > 0 && sub && sub.grade !== null && sub.grade !== undefined) {
         aEarned += Number(sub.grade);
@@ -367,7 +375,8 @@ export async function computeStudentMetrics(opts: {
       courseTitle,
       teacherId: (course?.teacher_id as string | null) ?? null,
       gradePercent: overall !== null ? round1(overall) : null,
-      letterGrade: percentToLetterGrade(overall),
+      // Of the rounded figure that is shown next to it: 89.96 is "90%, A" on the transcript too.
+      letterGrade: percentToLetterGrade(overall !== null ? round1(overall) : null),
       attendancePercent: attendancePercent !== null ? round1(attendancePercent) : null,
       attendance: att,
       absenceStreak: streak,

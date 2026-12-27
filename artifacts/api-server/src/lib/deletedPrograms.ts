@@ -229,6 +229,9 @@ function isHiddenRow(x: unknown, idx: HiddenIndex): boolean {
   if (!x || typeof x !== "object" || Array.isArray(x)) return false;
   const o = x as Record<string, unknown>;
   if (typeof o.id === "string" && idx.ids.has(o.id)) return true;
+  // A row that only names the work it is about: a parent's "recent grades"
+  // went on listing the marks of a deleted program's courses.
+  for (const k of ["submissionId", "submission_id", "assignmentId", "assignment_id", "quizId", "quiz_id"]) if (typeof o[k] === "string" && idx.ids.has(o[k] as string)) return true;
   const c = o.courseId ?? o.course_id ?? (o.course && typeof o.course === "object" ? (o.course as { id?: unknown }).id : undefined);
   return typeof c === "string" && idx.courseIds.has(c);
 }

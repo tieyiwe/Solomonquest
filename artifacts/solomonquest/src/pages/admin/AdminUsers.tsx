@@ -100,7 +100,7 @@ import { BackLink } from "@/components/layout/BackLink";
 import { useBulkSelection, type BulkSelection } from "@/components/bulk/useBulkSelection";
 import { BulkActionBar, BulkHeaderCheckbox, BulkRowCheckbox } from "@/components/bulk/BulkActionBar";
 import { BulkRunDialog, postBulk, type BulkItem } from "@/components/bulk/BulkRunDialog";
-import { downloadCsv } from "@/lib/authedApi";
+import { downloadCsv } from "@/lib/csv";
 
 function getInitials(firstName?: string | null, lastName?: string | null) {
   return `${firstName?.[0] || ""}${lastName?.[0] || ""}`.toUpperCase() || "U";
@@ -776,26 +776,7 @@ function UserTable({
       u.role ?? "",
       (u as any).uniqueStudentId ?? "",
     ]);
-    // Guard against CSV/formula injection: a cell that starts with =, +, -,
-    // @, tab, or CR is interpreted as a formula by Excel/Sheets when the
-    // exported file is opened, and these values (first/last name especially)
-    // are attacker-controlled — any user can set their own profile name.
-    // Prefixing with a leading apostrophe neutralizes the formula while
-    // keeping the value visible.
-    const sanitizeCell = (value: unknown) => {
-      const str = String(value);
-      return /^[=+\-@\t\r]/.test(str) ? `'${str}` : str;
-    };
-    const csv = [headers, ...rows]
-      .map((r) => r.map((cell) => `"${sanitizeCell(cell).replace(/"/g, '""')}"`).join(","))
-      .join("\n");
-    const blob = new Blob([csv], { type: "text/csv" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `${role ?? "users"}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
+    downloadCsv(`${role ?? "users"}.csv`, [headers, ...rows]);
   };
 
   const detailsFor = (u: UserLike) =>

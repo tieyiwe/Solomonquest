@@ -23,7 +23,8 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { authedApi, downloadCsv } from "@/lib/authedApi";
+import { authedApi } from "@/lib/authedApi";
+import { downloadCsv } from "@/lib/csv";
 import { cn } from "@/lib/utils";
 
 interface WorkItem {
@@ -74,7 +75,7 @@ interface ProgressReport {
   }[];
   missingWork: WorkItem[];
   lateWork: WorkItem[];
-  recentActivity: { type: string; description: string; at: string }[];
+  recentActivity: { type: string; description: string; title?: string | null; at: string }[];
 }
 
 const pct = (v: number | null | undefined) => (v === null || v === undefined ? "—" : `${v}%`);
@@ -90,6 +91,11 @@ const dt = (v: string | null | undefined, kind: DtKind = "date") => {
   if (kind === "long") return `${formatDateLong(v)} ${formatDate(v, { hour: "numeric", minute: "2-digit" })}`;
   return kind === "dateTime" ? formatDateTime(v) : formatDate(v);
 };
+/** The API says what was done in English; the page says it in the reader's language. */
+const activityText = (a: { type: string; description: string; title?: string | null }) =>
+  a.type === "login" ? t("reports.progress.activityLogin")
+  : a.title && (a.type === "submission" || a.type === "quiz") ? t(`reports.progress.${a.type === "quiz" ? "activityQuiz" : "activitySubmission"}`, { title: a.title })
+  : a.description;
 const daysLate = (mins: number) => Math.max(1, Math.ceil(mins / 1440));
 
 function gradeTone(v: number | null) {
@@ -223,7 +229,7 @@ export default function StudentProgressReport() {
       ...r.lateWork.map((w) => [w.title, w.courseTitle, w.dueDate, daysLate(w.minutesLate), w.latePenaltyPercent]),
       [],
       [h("csvRecentActivity"), h("csvWhen")],
-      ...r.recentActivity.map((a) => [a.description, a.at]),
+      ...r.recentActivity.map((a) => [activityText(a), a.at]),
     ];
     const safeName = r.student.name.replace(/[^a-z0-9]+/gi, "-").toLowerCase();
     downloadCsv(t("reports.progress.csvFilename", { name: safeName, date: formatPattern(new Date(), "yyyy-MM-dd") }), rows);
@@ -406,7 +412,7 @@ export default function StudentProgressReport() {
                     <ul className="divide-y">
                       {report.recentActivity.map((a, i) => (
                         <li key={i} className="py-2 flex items-center justify-between gap-3 text-sm">
-                          <span>{a.description}</span>
+                          <span>{activityText(a)}</span>
                           <span className="text-xs text-muted-foreground whitespace-nowrap" title={dt(a.at, "full")}>
                             {formatDistance(a.at, { addSuffix: true })}
                           </span>

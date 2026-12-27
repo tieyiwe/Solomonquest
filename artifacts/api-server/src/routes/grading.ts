@@ -5,6 +5,7 @@ import { dispatch, schoolMemberIds } from "../lib/notifications";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { gradeSubmission, computeCourseGrade, computeCourseGrades, resultsNotCounted, percentToLetterGrade } from "../lib/gradingEngine";
 import { loadArchivedCourseGrades } from "../lib/archivedGrades";
+import { hiddenIndex } from "../lib/deletedPrograms";
 import { loadPriorGrades, priorTranscriptEntry, summarizeTranscript } from "../lib/priorGrades";
 import { LEAVER_GRADES_DAYS, leaversOf, studentsNow } from "../lib/courseLeavers";
 import { schoolRoleOf, type SchoolRole } from "../lib/tenant";
@@ -252,7 +253,11 @@ router.get("/transcript/:student_id", requireAuth, async (req: AuthenticatedRequ
     // header names the school); a super admin sees everything.
     const scopeSchoolId = userRole !== "super_admin" ? req.schoolId ?? "" : null;
     const inScope = (schoolId: unknown) => scopeSchoolId === null || schoolId === scopeSchoolId;
-    const transcripts = (transcriptRows ?? []).filter((t: any) => inScope(t.courses?.school_id ?? t.school_id));
+    // Courses of a program in "Deleted programs" are dropped from the answer
+    // (lib/deletedPrograms.ts), so they can't be in its overall grade and GPA
+    // either: those were worked out with courses the page didn't show.
+    const hidden = (await hiddenIndex()).courseIds;
+    const transcripts = (transcriptRows ?? []).filter((t: any) => inScope(t.courses?.school_id ?? t.school_id) && !hidden.has(t.course_id));
 
     // transcripts.submission_id has no foreign key (it is only UNIQUE), so
     // PostgREST cannot embed submissions from it: the embed made this whole
@@ -328,7 +333,7 @@ router.get("/transcript/:student_id", requireAuth, async (req: AuthenticatedRequ
       .select("course_id")
       .eq("student_id", student_id)
       .eq("status", "active");
-    const extraIds = (enrolled ?? []).map((e: any) => e.course_id as string).filter((id) => id && !courseMap[id]);
+    const extraIds = (enrolled ?? []).map((e: any) => e.course_id as string).filter((id) => id && !courseMap[id] && !hidden.has(id));
     if (extraIds.length > 0) {
       const { data: extraCourses } = await supabaseAdmin
         .from("courses")

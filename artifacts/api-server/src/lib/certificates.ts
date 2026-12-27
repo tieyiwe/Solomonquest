@@ -93,11 +93,10 @@ export async function getCertificateSettings(schoolId: string): Promise<Certific
     supabaseAdmin.from("certificate_settings").select("*").eq("school_id", schoolId).maybeSingle(),
     supabaseAdmin.from("schools").select("logo_url").eq("id", schoolId).maybeSingle(),
   ]);
-  return mapSettings(
-    schoolId,
-    (settingsRes.data as Record<string, unknown> | null) ?? null,
-    (schoolRes.data?.logo_url as string | null) ?? null
-  );
+  // Not read is not "never set up": the student who just finished got no
+  // certificate, and the approval list said there was nobody (for a minute, cached).
+  const settings = settingsRes.error && ["42P01", "PGRST205"].includes(settingsRes.error.code) ? null : must(settingsRes);
+  return mapSettings(schoolId, settings as Record<string, unknown> | null, (must(schoolRes)?.logo_url as string | null) ?? null);
 }
 
 /** True when this school may issue certificates at all. */
@@ -150,21 +149,21 @@ export async function checkCourseEligibility(
   courseId: string,
   passPercent: number
 ): Promise<CourseEligibility> {
-  const { data: assignments } = await supabaseAdmin
+  const assignments = must(await supabaseAdmin
     .from("assignments")
     .select("id")
     .eq("course_id", courseId)
-    .eq("is_published", true);
+    .eq("is_published", true));
   const assignmentIds = (assignments ?? []).map((a) => a.id as string);
   if (assignmentIds.length === 0) {
     return { eligible: false, reason: "The course has no published assignments", finalPercent: null, publishedAssignments: 0, gradedAssignments: 0 };
   }
 
-  const { data: subs } = await supabaseAdmin
+  const subs = must(await supabaseAdmin
     .from("submissions")
     .select("assignment_id, grade")
     .eq("student_id", studentId)
-    .in("assignment_id", assignmentIds);
+    .in("assignment_id", assignmentIds));
   const graded = new Set(
     (subs ?? []).filter((s) => s.grade !== null && s.grade !== undefined).map((s) => s.assignment_id as string)
   );

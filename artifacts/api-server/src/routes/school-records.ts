@@ -6,7 +6,7 @@ import { requireSuperAdmin } from "../lib/platformPermissions";
 import { owedBySchool } from "../lib/moneyOwed";
 import { callerHasSchoolRole } from "../lib/tenant";
 import { viewedBy } from "../lib/viewAs";
-import { BOOK_SECTIONS, booksCsv, isBookSection, keptBooks, liveBooks, SCHOOL_RECORDS_YEARS, type BookSection } from "../lib/schoolRecords";
+import { BOOK_SECTIONS, booksCsv, isBookSection, keptBooks, liveBooks, SCHOOL_RECORDS_YEARS, schoolRecordsOver, type BookSection } from "../lib/schoolRecords";
 
 /**
  * The books of schools (lib/schoolRecords.ts): what a deleted school's former
@@ -43,7 +43,7 @@ async function notTheirOwn(req: AuthenticatedRequest): Promise<boolean> {
 async function mayOpen(req: AuthenticatedRequest, res: Response): Promise<RecordRow | null> {
   const id = String(req.params.id ?? "");
   if (UUID_RE.test(id) && !(await notTheirOwn(req))) {
-    const { data, error } = await supabaseAdmin.from("school_money_records").select(COLS).eq("id", id).maybeSingle();
+    const { data, error } = await supabaseAdmin.from("school_money_records").select(COLS).eq("id", id).gte("deleted_at", schoolRecordsOver()).maybeSingle();
     if (error && !notThere(error)) throw new Error(error.message);
     const r = data as RecordRow | null;
     if (r && (req.userRole === "super_admin" || (!!r.owner_id && r.owner_id === req.userId))) return r;
@@ -72,7 +72,7 @@ router.get("/me/school-records", requireAuthAnySchool, async (req: Authenticated
       res.json([]);
       return;
     }
-    const { data, error } = await supabaseAdmin.from("school_money_records").select(COLS).eq("owner_id", req.userId ?? "").order("deleted_at", { ascending: false }).limit(200);
+    const { data, error } = await supabaseAdmin.from("school_money_records").select(COLS).eq("owner_id", req.userId ?? "").gte("deleted_at", schoolRecordsOver()).order("deleted_at", { ascending: false }).limit(200);
     if (error && !notThere(error)) throw new Error(error.message);
     res.json(((data ?? []) as RecordRow[]).map(show));
   } catch (err) {
@@ -82,7 +82,7 @@ router.get("/me/school-records", requireAuthAnySchool, async (req: Authenticated
 
 router.get("/super-admin/school-records", requireAuth, requireSuperAdmin, async (_req: AuthenticatedRequest, res): Promise<void> => {
   try {
-    const { data, error } = await supabaseAdmin.from("school_money_records").select(COLS).order("deleted_at", { ascending: false }).limit(500);
+    const { data, error } = await supabaseAdmin.from("school_money_records").select(COLS).gte("deleted_at", schoolRecordsOver()).order("deleted_at", { ascending: false }).limit(500);
     if (error && !notThere(error)) throw new Error(error.message);
     res.json(((data ?? []) as RecordRow[]).map(show));
   } catch (err) {
