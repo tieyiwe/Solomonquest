@@ -105,13 +105,14 @@ export async function reachJourneys(env) {
   });
 
   await rcheck("keyboard only: the first Tab offers \"Skip to content\" and it lands in the page; a menu entry is one Tab stop, not two; the teacher's home page has the same menu as their other pages, one entry marked as current", async () => {
-    for (const [who, p] of [["own", "/dashboard/admin/users"], ["tA", "/dashboard/teacher"], ["tA", "/dashboard/teacher/gradebook"], ["sA1", "/dashboard/student"], ["pA", "/dashboard/parent"], ["superP", "/super_admin"], ["", "/"], ["", "/auth/login"]]) {
+    for (const [who, p] of [["own", "/dashboard/admin/users"], ["tA", "/dashboard/teacher"], ["tA", "/dashboard/teacher/gradebook"], ["sA1", "/dashboard/student"], ["pA", "/dashboard/parent"], ["superP", "/super_admin"], ["own", "/dashboard/admin/branding"], ["tA", "/messages"], ["sA1", "/dashboard/student/profile"], ["", "/"], ["", "/auth/login"]]) {
       const { c, page } = await open(who, p);
       const label = `${who || "visitor"} ${p}`;
       await page.keyboard.press("Tab");
       const first = await page.evaluate(() => ({ text: document.activeElement?.textContent?.trim(), shown: (document.activeElement?.getBoundingClientRect().width ?? 0) > 20 }));
       expect(/skip to content/i.test(first.text ?? "") && first.shown, `${label}: the first Tab stop is "${first.text}"`);
       expect((await page.locator('a:has-text("Skip to content")').count()) === 1, `${label}: ${await page.locator('a:has-text("Skip to content")').count()} skip links`);
+      expect((await page.locator("main, [role=main]").count()) === 1, `${label}: ${await page.locator("main, [role=main]").count()} main areas`);
       await page.keyboard.press("Enter");
       await page.keyboard.press("Tab");
       const where = await page.evaluate(() => {

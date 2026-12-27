@@ -418,7 +418,7 @@ export default function MessagesPage() {
     {/* The school (and the account), as at the top of every page. */}
     <SchoolTopBar title={t("nav.messages")} />
     <h1 className="sr-only">{t("nav.messages")}</h1>
-    <div
+    <main
       style={{
         display: "flex",
         flexDirection: isMobile ? "column" : "row",
@@ -1279,7 +1279,7 @@ export default function MessagesPage() {
         )}
       </div>
       )}
-    </div>
+    </main>
     </div>
   );
 }

@@ -125,7 +125,7 @@ export default function StudentProfilePage() {
     <div className="min-h-screen bg-background">
     {/* The school (and the account), as at the top of every page. */}
     <SchoolTopBar title={t("nav.profile")} />
-    <div className="p-6">
+    <main className="p-6">
       <div className="max-w-2xl mx-auto space-y-6 sq-wrap-buttons">
 
         {/* Profile Card */}
@@ -235,7 +235,7 @@ export default function StudentProfilePage() {
           </Card>
         )}
       </div>
-    </div>
+    </main>
     </div>
   );
 }

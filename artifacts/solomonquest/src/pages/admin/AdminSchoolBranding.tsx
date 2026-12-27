@@ -920,7 +920,7 @@ export default function AdminSchoolBranding() {
     />
     {/* The school (and the account), as at the top of every page. */}
     <SchoolTopBar title={t("admin.branding.title")} />
-    <div className="flex flex-col md:flex-row md:flex-1 md:min-h-0 md:overflow-hidden bg-muted/50">
+    <main className="flex flex-col md:flex-row md:flex-1 md:min-h-0 md:overflow-hidden bg-muted/50">
       {/* ── LEFT PANEL (60%) ── */}
       <div className="sq-wrap-buttons w-full md:w-[60%] flex flex-col md:h-full border-r border-border bg-card">
         <div className="flex flex-wrap items-center justify-between gap-3 px-4 sm:px-6 py-4 border-b border-border">
@@ -1797,7 +1797,7 @@ export default function AdminSchoolBranding() {
           </div>
         </div>
       </div>
-    </div>
+    </main>
     </div>
   );
 }
