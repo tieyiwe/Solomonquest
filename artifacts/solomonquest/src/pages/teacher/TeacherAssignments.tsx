@@ -1144,12 +1144,10 @@ export default function TeacherAssignments() {
   return (
     <TeacherLayout>
       <div className="hidden md:block px-6 pt-4 pb-0">
-        <Link href="/dashboard/teacher">
-          <button className="flex items-center gap-1.5 min-h-10 text-sm text-muted-foreground hover:text-foreground transition-colors">
+        <Link href="/dashboard/teacher" className="flex items-center gap-1.5 min-h-10 text-sm text-muted-foreground hover:text-foreground transition-colors">
             <ArrowLeft className="h-4 w-4" />
             {t("teacher.backToDashboard")}
-          </button>
-        </Link>
+          </Link>
       </div>
       <div className="space-y-6">
         {/* Header */}
@@ -1176,7 +1174,7 @@ export default function TeacherAssignments() {
               value={selectedCourseId || "__all__"}
               onValueChange={(v) => setSelectedCourseId(v === "__all__" ? "" : v)}
             >
-              <SelectTrigger className="w-64 max-w-full">
+              <SelectTrigger aria-label={t("assignment.list.filterByCourse")} className="w-64 max-w-full">
                 <SelectValue placeholder={t("assignment.list.allCourses")} />
               </SelectTrigger>
               <SelectContent>

@@ -449,7 +449,7 @@ export default function AdminResources() {
             />
           </div>
           <Select value={categoryFilter} onValueChange={setCategoryFilter}>
-            <SelectTrigger className="w-48">
+            <SelectTrigger aria-label={t("admin.resources.category")} className="w-48">
               <SelectValue placeholder={t("admin.resources.category")} />
             </SelectTrigger>
             <SelectContent>
@@ -463,7 +463,7 @@ export default function AdminResources() {
             value={visibilityFilter}
             onValueChange={(v) => setVisibilityFilter(v as "all" | Visibility)}
           >
-            <SelectTrigger className="w-40">
+            <SelectTrigger aria-label={t("admin.resources.visibility")} className="w-40">
               <SelectValue placeholder={t("admin.resources.visibility")} />
             </SelectTrigger>
             <SelectContent>

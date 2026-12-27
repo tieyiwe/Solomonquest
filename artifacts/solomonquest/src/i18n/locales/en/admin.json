@@ -915,7 +915,7 @@
     "auditRemoved": "{{actor}} removed {{teacher}} from this course",
     "backToDashboard": "Back to Dashboard",
     "builtBy": "Built by <b>{{name}}</b> on {{date}}",
-    "classDateTime": "Class Date & Time",
+    "classDay": "Class date",
     "colActions": "Actions",
     "colCodeTerm": "Code & Term",
     "colCourse": "Course",

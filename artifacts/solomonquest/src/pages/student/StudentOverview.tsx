@@ -141,11 +141,24 @@ function gradeColor(pct: number) {
 // courses.class_date is a DATE column ("YYYY-MM-DD"); the only time of day
 // is the free-text class_end_time. Formatting the date with "h:mm a" showed
 // every live class as starting at 12:00 AM.
+/**
+ * The end of a live class as a time of day ("3:00 PM", "15:00"). The form
+ * stores "15:00"; it used to store a whole "2026-03-01T15:00", which students
+ * were shown as it is. Anything else a school typed is shown unchanged.
+ */
+export function endTimeText(stored: string): string {
+  const m = /^(?:\d{4}-\d{2}-\d{2}[T ])?(\d{1,2}):(\d{2})(?::\d{2})?$/.exec(stored.trim());
+  if (!m) return stored;
+  const d = new Date();
+  d.setHours(Number(m[1]), Number(m[2]), 0, 0);
+  return formatTime(d);
+}
+
 function liveClassLabel(classDate?: string | null, classEndTime?: string | null): string | null {
   if (!classDate) return null;
   try {
     const d = parseISO(classDate);
-    const until = classEndTime ? t("student.overview.until", { time: classEndTime }) : "";
+    const until = classEndTime ? t("student.overview.until", { time: endTimeText(classEndTime) }) : "";
     if (classDate.length > 10) {
       return isToday(d)
         ? t("student.overview.todayAt", { time: formatTime(d) })

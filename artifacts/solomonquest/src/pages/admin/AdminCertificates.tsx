@@ -556,7 +556,7 @@ function IssueDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (v: 
           <div className="space-y-1.5">
             <Label>{kind === "course" ? t("admin.certificates.course") : t("admin.certificates.program")}</Label>
             <Select value={targetId} onValueChange={setTargetId}>
-              <SelectTrigger><SelectValue placeholder={kind === "course" ? t("admin.certificates.chooseCourse") : t("admin.certificates.chooseProgram")} /></SelectTrigger>
+              <SelectTrigger aria-label={kind === "course" ? t("admin.certificates.course") : t("admin.certificates.program")}><SelectValue placeholder={kind === "course" ? t("admin.certificates.chooseCourse") : t("admin.certificates.chooseProgram")} /></SelectTrigger>
               <SelectContent>
                 {kind === "course"
                   ? (courses.data ?? []).map((c) => <SelectItem key={c.id} value={c.id}>{c.title}{c.code ? ` (${c.code})` : ""}</SelectItem>)
@@ -567,7 +567,7 @@ function IssueDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (v: 
           <div className="space-y-1.5">
             <Label>{t("admin.certificates.student")}</Label>
             <Select value={studentId} onValueChange={setStudentId} disabled={kind === "course" && !targetId}>
-              <SelectTrigger><SelectValue placeholder={kind === "course" && !targetId ? t("admin.certificates.chooseCourseFirst") : t("admin.certificates.chooseStudent")} /></SelectTrigger>
+              <SelectTrigger aria-label={t("admin.certificates.student")}><SelectValue placeholder={kind === "course" && !targetId ? t("admin.certificates.chooseCourseFirst") : t("admin.certificates.chooseStudent")} /></SelectTrigger>
               <SelectContent>
                 {(students.data ?? []).map((p) => <SelectItem key={p.id} value={p.id}>{personName(p)}</SelectItem>)}
               </SelectContent>

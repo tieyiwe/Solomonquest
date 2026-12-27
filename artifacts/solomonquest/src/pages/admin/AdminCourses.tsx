@@ -107,6 +107,15 @@ interface CourseFormData {
   attendanceWeightPercent: string;
 }
 
+/**
+ * The live class's end as "HH:mm" for the time field. Older courses hold what
+ * the form used to send, a whole "2026-03-01T15:00": its time of day is kept.
+ */
+export function endTimeOfDay(stored: string | null | undefined): string {
+  const m = /(?:^|T|\s)(\d{1,2}):(\d{2})/.exec(String(stored ?? ""));
+  return m ? `${m[1].padStart(2, "0")}:${m[2]}` : "";
+}
+
 const defaultForm: CourseFormData = {
   title: "",
   code: "",
@@ -661,8 +670,9 @@ function CourseFormDialog({
           programId: (course as any).programId || "",
           isPublished: course.isPublished || false,
           isLive: (course as any).isLive || false,
-          classDate: (course as any).classDate || "",
-          classEndTime: (course as any).classEndTime || "",
+          // The day only (courses.class_date is a date), and the end as a time of day.
+          classDate: String((course as any).classDate || "").slice(0, 10),
+          classEndTime: endTimeOfDay((course as any).classEndTime),
           attendanceWeightPercent: String((course as any).attendanceWeightPercent ?? 0),
         }
       : defaultForm
@@ -1038,9 +1048,9 @@ function CourseFormDialog({
           {form.isLive && (
             <div className="space-y-3 rounded-lg border border-primary/30 bg-primary/10 p-3">
               <div className="space-y-1.5">
-                <Label htmlFor="admincourses-class-date-amp-time">{t("admin.courses.classDateTime")}</Label>
+                <Label htmlFor="admincourses-class-date-amp-time">{t("admin.courses.classDay")}</Label>
                 <Input id="admincourses-class-date-amp-time"
-                  type="datetime-local"
+                  type="date"
                   value={form.classDate}
                   onChange={(e) => set("classDate", e.target.value)}
                 />
@@ -1048,7 +1058,7 @@ function CourseFormDialog({
               <div className="space-y-1.5">
                 <Label htmlFor="admincourses-end-time">{t("admin.courses.endTime")}</Label>
                 <Input id="admincourses-end-time"
-                  type="datetime-local"
+                  type="time"
                   value={form.classEndTime}
                   onChange={(e) => set("classEndTime", e.target.value)}
                 />

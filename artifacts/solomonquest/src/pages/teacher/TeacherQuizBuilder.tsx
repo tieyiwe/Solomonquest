@@ -374,7 +374,9 @@ export function QuestionCard({
                   ? t("quiz.builder.expectedAnswer")
                   : t("quiz.builder.gradingNotes")}
               </Label>
-              <Textarea
+              <Textarea aria-label={question.type === "short_answer"
+                  ? t("quiz.builder.expectedAnswer")
+                  : t("quiz.builder.gradingNotes")}
                 value={question.correctAnswer || ""}
                 onChange={(e) => onUpdate({ ...question, correctAnswer: e.target.value })}
                 placeholder={
@@ -1331,7 +1333,7 @@ export default function TeacherQuizBuilder() {
                 <Skeleton className="h-9 w-full" />
               ) : (
                 <Select value={selectedCourseId} onValueChange={setSelectedCourseId}>
-                  <SelectTrigger>
+                  <SelectTrigger aria-label={t("teacher.attendance.course")}>
                     <SelectValue placeholder={t("teacher.attendance.selectCoursePlaceholder")} />
                   </SelectTrigger>
                   <SelectContent>

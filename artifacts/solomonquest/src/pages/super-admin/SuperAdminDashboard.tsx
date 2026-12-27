@@ -2309,12 +2309,14 @@ export default function SuperAdminDashboard() {
             <div>
               <div className="flex flex-wrap gap-3 mb-4">
                 <Input
+                  aria-label={t("admin.audit.from")}
                   type="date"
                   value={auditDateFrom}
                   onChange={(e) => setAuditDateFrom(e.target.value)}
                   className="bg-card border-border text-foreground w-44"
                 />
                 <Input
+                  aria-label={t("admin.audit.to")}
                   type="date"
                   value={auditDateTo}
                   onChange={(e) => setAuditDateTo(e.target.value)}
@@ -2474,7 +2476,7 @@ export default function SuperAdminDashboard() {
           <div className="space-y-3">
             <div>
               <label className="text-xs text-muted-foreground mb-1 block">{t("superAdmin.plan")}</label>
-              <select
+              <select aria-label={t("superAdmin.plan")}
                 value={subscriptionForm.plan}
                 onChange={(e) => setSubscriptionForm((f) => ({ ...f, plan: e.target.value }))}
                 className="w-full bg-background border border-input text-foreground rounded-md px-3 py-2 text-sm"
@@ -2487,7 +2489,7 @@ export default function SuperAdminDashboard() {
             </div>
             <div>
               <label className="text-xs text-muted-foreground mb-1 block">{t("superAdmin.status")}</label>
-              <select
+              <select aria-label={t("superAdmin.status")}
                 value={subscriptionForm.subscription_status}
                 onChange={(e) => setSubscriptionForm((f) => ({ ...f, subscription_status: e.target.value }))}
                 className="w-full bg-background border border-input text-foreground rounded-md px-3 py-2 text-sm"
@@ -2500,7 +2502,7 @@ export default function SuperAdminDashboard() {
             </div>
             <div>
               <label className="text-xs text-muted-foreground mb-1 block">{t("superAdmin.monthlyPriceUsd")}</label>
-              <Input
+              <Input aria-label={t("superAdmin.monthlyPriceUsd")}
                 type="number"
                 min="0"
                 step="0.01"
@@ -2511,7 +2513,7 @@ export default function SuperAdminDashboard() {
             </div>
             <div>
               <label className="text-xs text-muted-foreground mb-1 block">{t("superAdmin.trialEnds")}</label>
-              <Input
+              <Input aria-label={t("superAdmin.trialEnds")}
                 type="date"
                 value={subscriptionForm.trialEndsAt}
                 onChange={(e) => setSubscriptionForm((f) => ({ ...f, trialEndsAt: e.target.value }))}

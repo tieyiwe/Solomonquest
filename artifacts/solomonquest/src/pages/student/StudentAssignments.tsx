@@ -957,12 +957,10 @@ export default function StudentAssignments() {
   return (
     <StudentLayout>
       <div className="hidden md:block px-6 pt-4 pb-0">
-        <Link href="/dashboard/student">
-          <button className="flex items-center gap-1.5 min-h-10 text-sm text-muted-foreground hover:text-foreground transition-colors">
+        <Link href="/dashboard/student" className="flex items-center gap-1.5 min-h-10 text-sm text-muted-foreground hover:text-foreground transition-colors">
             <ArrowLeft className="h-4 w-4" />
             {t("student.backToDashboard")}
-          </button>
-        </Link>
+          </Link>
       </div>
       <div className="space-y-6 max-w-5xl mx-auto">
         <PageHeader

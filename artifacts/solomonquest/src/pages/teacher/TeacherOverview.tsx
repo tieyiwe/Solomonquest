@@ -1,6 +1,7 @@
 import { LoadFailed } from "@/components/common/States";
 import { useState, useEffect, useRef } from "react";
-import { useMyFeatures, withFeatures } from "@/lib/roleFeatures";
+import { useMyFeatures } from "@/lib/roleFeatures";
+import { TeacherSideNav } from "@/components/layout/TeacherSideNav";
 import { TeacherBottomNav } from "@/components/layout/TeacherLayout";
 import { APP_BAR_CLASS } from "@/components/layout/MobileAppBar";
 import { GlobalSearch } from "@/components/search/GlobalSearch";
@@ -116,19 +117,6 @@ function formatDate(raw?: string | null) {
 
 // ─── Sidebar ─────────────────────────────────────────────────────────────────
 
-const NAV_LINKS = [
-  { href: "/dashboard/teacher", label: "dashboard", icon: LayoutDashboard, exact: true },
-  { href: "/dashboard/teacher", label: "myCourses", icon: BookOpen, exact: true },
-  { href: "/dashboard/teacher/assignments", label: "assignments", icon: ClipboardList },
-  { href: "/dashboard/teacher/gradebook", label: "gradebook", icon: Star },
-  { href: "/dashboard/teacher/quizzes", label: "quizzes", icon: HelpCircle },
-  { href: "/dashboard/teacher/resources", label: "resources", icon: FolderOpen },
-  { href: "/forum", label: "forum", icon: MessageSquare },
-  { href: "/chat", label: "chat", icon: MessageCircle },
-  { href: "/messages", label: "messages", icon: MessageSquare },
-  { href: "/sops", label: "sops", icon: BookOpenCheck },
-];
-
 function Sidebar({ onClose, onOpenHelp }: { onClose?: () => void; onOpenHelp: () => void }) {
   const [location] = useLocation();
   const { signOut } = useAuth();
@@ -148,24 +136,7 @@ function Sidebar({ onClose, onOpenHelp }: { onClose?: () => void; onOpenHelp: ()
       </div>
 
       {/* Nav */}
-      <nav aria-label={t("teacher.nav.mainNavigation")} className="flex-1 overflow-y-auto py-3 px-3 space-y-0.5">
-        {withFeatures(NAV_LINKS).map(({ href, label, icon: Icon, exact }, idx) => {
-          const active = exact ? location === href : location.startsWith(href);
-          // Deduplicate My Courses / Dashboard — show Dashboard as first active match only
-          return (
-            <Link key={`${href}-${idx}`} href={href}>
-              <button
-                onClick={onClose}
-                aria-current={active ? "page" : undefined}
-                className={navItemClass(active)}
-              >
-                <Icon className={active ? navIconActive : navIconIdle} aria-hidden="true" />
-                <span className="flex-1 text-left">{t(`teacher.nav.${label}`)}</span>
-              </button>
-            </Link>
-          );
-        })}
-      </nav>
+      <TeacherSideNav onNavigate={onClose} />
 
       {/* Footer */}
       <div className="p-3 border-t border-sidebar-border shrink-0">
@@ -408,11 +379,9 @@ export default function TeacherOverview() {
                 <div className="flex items-center justify-between">
                   <h3 className="text-lg font-semibold text-foreground">{t("teacher.nav.myCourses")}</h3>
                   {features.assignments && (
-                    <Link href="/dashboard/teacher/assignments">
-                      <Button variant="ghost" size="sm" className="text-xs text-muted-foreground gap-1">
+                    <Button variant="ghost" size="sm" className="text-xs text-muted-foreground gap-1" asChild><Link href="/dashboard/teacher/assignments">
                         {t("teacher.overview.viewAssignments")} <ArrowRight className="h-3 w-3" />
-                      </Button>
-                    </Link>
+                      </Link></Button>
                   )}
                 </div>
 
@@ -520,11 +489,9 @@ export default function TeacherOverview() {
               {features.grades && <div className="space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-x-2">
                   <h3 className="text-lg font-semibold text-foreground">{t("teacher.analytics.recentSubmissions")}</h3>
-                  <Link href="/dashboard/teacher/gradebook">
-                    <Button variant="ghost" size="sm" className="text-xs text-muted-foreground gap-1">
+                  <Button variant="ghost" size="sm" className="text-xs text-muted-foreground gap-1" asChild><Link href="/dashboard/teacher/gradebook">
                       {t("teacher.nav.gradebook")} <ArrowRight className="h-3 w-3" />
-                    </Button>
-                  </Link>
+                    </Link></Button>
                 </div>
 
                 <Card>
@@ -553,15 +520,12 @@ export default function TeacherOverview() {
                                   </p>
                                 )}
                               </div>
-                              <Link href="/dashboard/teacher/gradebook">
-                                <Button
+                              <Button
                                   size="sm"
                                   variant="outline"
-                                  className="h-7 text-xs shrink-0"
-                                >
+                                  className="h-7 text-xs shrink-0" asChild><Link href="/dashboard/teacher/gradebook">
                                   {t("teacher.overview.grade")}
-                                </Button>
-                              </Link>
+                                </Link></Button>
                             </div>
                           );
                         })}

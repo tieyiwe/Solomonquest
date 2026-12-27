@@ -915,7 +915,7 @@
     "auditRemoved": "{{actor}} removeu {{teacher}} deste curso",
     "backToDashboard": "Voltar ao painel",
     "builtBy": "Criado por <b>{{name}}</b> em {{date}}",
-    "classDateTime": "Data e hora da aula",
+    "classDay": "Data da aula",
     "colActions": "Ações",
     "colCodeTerm": "Código e período",
     "colCourse": "Curso",

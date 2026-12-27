@@ -121,7 +121,7 @@ function AddFromBankDialog({
           <div className="space-y-1.5">
             <Label>{t("quiz.bank.bank")}</Label>
             <Select value={bankId} onValueChange={setBankId}>
-              <SelectTrigger><SelectValue placeholder={t("quiz.bank.chooseBank")} /></SelectTrigger>
+              <SelectTrigger aria-label={t("quiz.bank.bank")}><SelectValue placeholder={t("quiz.bank.chooseBank")} /></SelectTrigger>
               <SelectContent>
                 {banks.map((b) => <SelectItem key={b.id} value={b.id}>{b.name} ({b.questionCount})</SelectItem>)}
               </SelectContent>
@@ -130,7 +130,7 @@ function AddFromBankDialog({
           <div className="space-y-1.5">
             <Label>{t("quiz.bank.tag")}</Label>
             <Select value={tag} onValueChange={setTag}>
-              <SelectTrigger><SelectValue /></SelectTrigger>
+              <SelectTrigger aria-label={t("quiz.bank.tag")}><SelectValue /></SelectTrigger>
               <SelectContent>
                 <SelectItem value={ALL}>{t("quiz.bank.allTags")}</SelectItem>
                 {(bank.data?.tags ?? []).map((tg) => <SelectItem key={tg} value={tg}>{tg}</SelectItem>)}

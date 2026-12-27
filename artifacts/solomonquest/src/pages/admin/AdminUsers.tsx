@@ -368,7 +368,7 @@ function AddToProgramButton({
             {t("admin.users.addToProgramDesc")}
           </p>
           <Select value={programId} onValueChange={setProgramId}>
-            <SelectTrigger>
+            <SelectTrigger aria-label={t("admin.users.selectProgram")}>
               <SelectValue placeholder={t("admin.users.selectProgram")} />
             </SelectTrigger>
             <SelectContent>

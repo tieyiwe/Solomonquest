@@ -104,16 +104,13 @@ function NavLinks({ onClose }: { onClose?: () => void }) {
         ? location === "/dashboard/admin"
         : location.startsWith(link.href);
     return (
-      <Link key={link.href} href={link.href}>
-        <button
+      <Link key={link.href} href={link.href}
           onClick={onClose}
           aria-current={isActive ? "page" : undefined}
-          className={navItemClass(isActive)}
-        >
+          className={navItemClass(isActive)}>
           <Icon className={isActive ? navIconActive : navIconIdle} aria-hidden="true" />
           <span className="truncate">{link.label}</span>
-        </button>
-      </Link>
+        </Link>
     );
   };
 
@@ -128,12 +125,10 @@ function NavLinks({ onClose }: { onClose?: () => void }) {
       {mySchools?.canViewOverview && (
         <div className="flex flex-col gap-0.5">
           <p className={navSectionLabel}>{t("schools.nav.group")}</p>
-          <Link href="/dashboard/admin/schools">
-            <button onClick={onClose} aria-current={allSchoolsActive ? "page" : undefined} className={navItemClass(allSchoolsActive)} data-testid="nav-all-schools">
+          <Link href="/dashboard/admin/schools" onClick={onClose} aria-current={allSchoolsActive ? "page" : undefined} className={navItemClass(allSchoolsActive)} data-testid="nav-all-schools">
               <LayoutGrid className={allSchoolsActive ? navIconActive : navIconIdle} aria-hidden="true" />
               <span className="truncate">{t("schools.overview.title")}</span>
-            </button>
-          </Link>
+            </Link>
         </div>
       )}
       {NAV_GROUPS.map((group) => {
@@ -153,13 +148,11 @@ function NavLinks({ onClose }: { onClose?: () => void }) {
       {/* Settings group — always last, sub-items expand downward */}
       <div className="flex flex-col gap-0.5">
         <p className={navSectionLabel}>{t("nav.groups.school")}</p>
-        <Link href="/dashboard/admin/settings">
-          <button
+        <Link href="/dashboard/admin/settings"
             onClick={() => { setManualOpen(true); onClose?.(); }}
             aria-expanded={settingsOpen}
             aria-current={location === "/dashboard/admin/settings" ? "page" : undefined}
-            className={navItemClass(location === "/dashboard/admin/settings")}
-          >
+            className={navItemClass(location === "/dashboard/admin/settings")}>
             <Settings className={isInSettings ? navIconActive : navIconIdle} aria-hidden="true" />
             <span>{t("nav.settings")}</span>
             <span className="ml-auto">
@@ -167,8 +160,7 @@ function NavLinks({ onClose }: { onClose?: () => void }) {
                 ? <ChevronDown className="h-3.5 w-3.5 opacity-60" aria-hidden="true" />
                 : <ChevronRight className="h-3.5 w-3.5 opacity-60" aria-hidden="true" />}
             </span>
-          </button>
-        </Link>
+          </Link>
 
         <div
           className="overflow-hidden transition-all duration-200 ease-in-out"
@@ -179,16 +171,13 @@ function NavLinks({ onClose }: { onClose?: () => void }) {
               const Icon = link.icon;
               const isActive = location.startsWith(link.href);
               return (
-                <Link key={link.href} href={link.href}>
-                  <button
+                <Link key={link.href} href={link.href}
                     onClick={onClose}
                     aria-current={isActive ? "page" : undefined}
-                    className={navItemClass(isActive)}
-                  >
+                    className={navItemClass(isActive)}>
                     <Icon className={isActive ? navIconActive : navIconIdle} aria-hidden="true" />
                     <span>{link.label}</span>
-                  </button>
-                </Link>
+                  </Link>
               );
             })}
           </div>
@@ -197,12 +186,10 @@ function NavLinks({ onClose }: { onClose?: () => void }) {
 
       {user?.role === "super_admin" && (
         <div className="mt-2 pt-2 border-t border-sidebar-border">
-          <Link href="/super_admin">
-            <button onClick={onClose} className={navItemClass(false)}>
+          <Link href="/super_admin" onClick={onClose} className={navItemClass(false)}>
               <Shield className={navIconIdle} aria-hidden="true" />
               <span>{t("nav.platformAdmin")}</span>
-            </button>
-          </Link>
+            </Link>
         </div>
       )}
     </nav>

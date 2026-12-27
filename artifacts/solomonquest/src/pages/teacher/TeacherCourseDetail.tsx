@@ -599,6 +599,7 @@ export default function TeacherCourseDetail() {
                 {isEditingDescription ? (
                   <div className="space-y-3">
                     <Textarea
+                      aria-label={t("course.detail.courseDescription")}
                       value={editedDescription}
                       onChange={(e) => setEditedDescription(e.target.value)}
                       rows={5}
@@ -664,6 +665,7 @@ export default function TeacherCourseDetail() {
                 {isEditingBio ? (
                   <div className="space-y-3">
                     <Textarea
+                      aria-label={t("course.detail.bioTitle")}
                       value={editedBio}
                       onChange={(e) => setEditedBio(e.target.value)}
                       rows={4}
@@ -1228,6 +1230,7 @@ export default function TeacherCourseDetail() {
                             <TableCell>
                               <div className="flex items-center gap-1.5">
                                 <Input
+                                  aria-label={`${t("teacher.gradebook.gradeNoun")}: ${sub.studentName || sub.studentId}`}
                                   type="number"
                                   defaultValue={sub.grade ?? ""}
                                   className="h-7 w-16 text-sm"

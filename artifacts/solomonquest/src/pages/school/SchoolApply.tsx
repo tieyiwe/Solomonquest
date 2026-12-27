@@ -336,6 +336,7 @@ function FormFieldRenderer({
     case "text":
       return (
         <Input
+          id={field.id}
           placeholder={field.placeholder || t("schoolSite.apply.enterField", { field: field.label.toLowerCase() })}
           value={(value as string) || ""}
           onChange={(e) => onChange(e.target.value)}
@@ -345,6 +346,7 @@ function FormFieldRenderer({
     case "paragraph":
       return (
         <Textarea
+          id={field.id}
           placeholder={field.placeholder || t("schoolSite.apply.enterField", { field: field.label.toLowerCase() })}
           value={(value as string) || ""}
           onChange={(e) => onChange(e.target.value)}
@@ -355,7 +357,7 @@ function FormFieldRenderer({
     case "dropdown":
       return (
         <Select value={(value as string) || ""} onValueChange={(v) => onChange(v)}>
-          <SelectTrigger>
+          <SelectTrigger id={field.id}>
             <SelectValue placeholder={field.placeholder || t("schoolSite.apply.selectOption")} />
           </SelectTrigger>
           <SelectContent>
@@ -382,7 +384,7 @@ function FormFieldRenderer({
       );
     case "date":
       return (
-        <Input
+        <Input id={field.id}
           type="date"
           value={(value as string) || ""}
           onChange={(e) => onChange(e.target.value)}
@@ -392,6 +394,7 @@ function FormFieldRenderer({
     case "number":
       return (
         <Input
+          id={field.id}
           type="number"
           placeholder={field.placeholder || "0"}
           value={(value as string) || ""}

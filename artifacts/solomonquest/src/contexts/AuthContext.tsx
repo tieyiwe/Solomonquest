@@ -472,6 +472,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setHelpedSession(null);
     clearLinkedSchools();
     removeAllDrafts();
+    // Also here: with no signal the auth client doesn't announce the sign-out
+    // (see above), and what was typed in a chat box stayed for the next person.
+    clearChatDrafts();
     setExpectedSchool(null, null);
     queryClient.clear();
     setSession(null);

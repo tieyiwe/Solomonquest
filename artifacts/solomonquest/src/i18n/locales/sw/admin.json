@@ -915,7 +915,7 @@
     "auditRemoved": "{{actor}} alimwondoa {{teacher}} kwenye kozi hii",
     "backToDashboard": "Rudi kwenye dashibodi",
     "builtBy": "Iliundwa na <b>{{name}}</b> tarehe {{date}}",
-    "classDateTime": "Tarehe na saa ya darasa",
+    "classDay": "Tarehe ya darasa",
     "colActions": "Vitendo",
     "colCodeTerm": "Msimbo na muhula",
     "colCourse": "Kozi",
