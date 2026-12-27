@@ -12,6 +12,8 @@ import { SUBMISSIONS_BUCKET } from "./privateFiles";
  */
 /** How long a copy is kept: then the scheduled work deletes it, with the files handed in. */
 export const DELETED_WORK_DAYS = 365;
+/** Copies deleted before this moment are over: not shown any more, and removed by the daily clean-up. */
+export const deletedWorkOver = (): string => new Date(Date.now() - DELETED_WORK_DAYS * 86_400_000).toISOString();
 
 export type WorkKind = "quiz" | "assignment";
 const missingFn = (e: { code?: string } | null) => !!e && (e.code === "PGRST202" || e.code === "42883");
@@ -140,7 +142,7 @@ async function removeHandedInFiles(assignmentId: string): Promise<void> {
 
 /** The daily clean-up: files first, so a copy whose files couldn't go is tried again tomorrow. */
 export async function pruneDeletedWork(): Promise<void> {
-  const before = new Date(Date.now() - DELETED_WORK_DAYS * 86_400_000).toISOString();
+  const before = deletedWorkOver();
   const { data, error } = await supabaseAdmin.from("deleted_graded_work").select("id, kind, item_id").lt("deleted_at", before).order("deleted_at").limit(500);
   if (error) {
     logger.warn({ err: error.message }, "[retention] deleted work cleanup skipped");

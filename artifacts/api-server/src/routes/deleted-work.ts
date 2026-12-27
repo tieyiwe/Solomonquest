@@ -2,7 +2,7 @@ import { Router, type IRouter, type Response } from "express";
 import { supabaseAdmin } from "../lib/supabase";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { logger } from "../lib/logger";
-import { DELETED_WORK_DAYS } from "../lib/deletedWork";
+import { DELETED_WORK_DAYS, deletedWorkOver } from "../lib/deletedWork";
 import { signPaths, storedPathIn, SUBMISSIONS_BUCKET } from "../lib/privateFiles";
 import { callerHasSchoolRole } from "../lib/tenant";
 import { toCsvCell } from "../lib/tuitionLedgerCore";
@@ -10,7 +10,9 @@ import { toCsvCell } from "../lib/tuitionLedgerCore";
 /**
  * Copies of deleted quizzes and assignments with the students' work on them
  * (deleted-graded-work.sql). The admins and owner of that school only: not its
- * teachers, students or parents, and no other school.
+ * teachers, students or parents, and no other school. For a year: the daily
+ * clean-up removes them, and a copy past its year is not shown on the day
+ * (or days, when the clean-up fails) before it does.
  */
 const router: IRouter = Router();
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -40,7 +42,7 @@ router.get("/deleted-work", requireAuth, async (req: AuthenticatedRequest, res):
   const schoolId = adminSchool(req, res);
   if (!schoolId) return;
   try {
-    const { data, error } = await supabaseAdmin.from("deleted_graded_work").select(COLS).eq("school_id", schoolId).order("deleted_at", { ascending: false }).limit(500);
+    const { data, error } = await supabaseAdmin.from("deleted_graded_work").select(COLS).eq("school_id", schoolId).gte("deleted_at", deletedWorkOver()).order("deleted_at", { ascending: false }).limit(500);
     if (error && !notThere(error)) throw new Error(error.message);
     res.json((data ?? []).map((w) => show(w as Obj)));
   } catch (err) {
@@ -60,7 +62,7 @@ interface StudentWork { studentName: string; tries: { submittedAt: unknown; grad
 
 async function open(id: string, schoolId: string): Promise<{ work: Obj; questions: { question: string; right: string; points: unknown }[]; students: StudentWork[] } | null> {
   if (!UUID_RE.test(id)) return null;
-  const { data, error } = await supabaseAdmin.from("deleted_graded_work").select(`${COLS}, content`).eq("id", id).eq("school_id", schoolId).maybeSingle();
+  const { data, error } = await supabaseAdmin.from("deleted_graded_work").select(`${COLS}, content`).eq("id", id).eq("school_id", schoolId).gte("deleted_at", deletedWorkOver()).maybeSingle();
   if (error && !notThere(error)) throw new Error(error.message);
   if (!data) return null;
   const work = data as unknown as Obj;
