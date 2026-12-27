@@ -484,7 +484,7 @@ export default function TeacherCourseDetail() {
               </p>
             </div>
 
-            <div className="flex items-center gap-2 shrink-0">
+            <div className="flex flex-wrap items-center gap-2 md:shrink-0">
               <Button variant="outline" size="sm" asChild>
                 <Link href={`/dashboard/teacher/courses/${courseId}/assignments`}>
                   <ClipboardList className="mr-2 h-4 w-4" />
@@ -553,8 +553,8 @@ export default function TeacherCourseDetail() {
           {/* OVERVIEW TAB */}
           <TabsContent value="overview" className="space-y-4">
             <Card>
-              <CardHeader className="flex flex-row items-start justify-between gap-4">
-                <div>
+              <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-x-4 gap-y-2">
+                <div className="min-w-0 flex-1 basis-40">
                   <CardTitle>{t("course.detail.courseDescription")}</CardTitle>
                   <CardDescription>{t("course.detail.courseDescriptionHint")}</CardDescription>
                 </div>
@@ -618,8 +618,8 @@ export default function TeacherCourseDetail() {
             </Card>
 
             <Card>
-              <CardHeader className="flex flex-row items-start justify-between gap-4">
-                <div>
+              <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-x-4 gap-y-2">
+                <div className="min-w-0 flex-1 basis-40">
                   <CardTitle>{t("course.detail.bioTitle")}</CardTitle>
                   <CardDescription>{t("course.detail.bioHint")}</CardDescription>
                 </div>
