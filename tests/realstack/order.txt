@@ -103,3 +103,5 @@ chat-delete-for-me.sql
 course-leavers.sql
 parent-memberships.sql
 platform-controls.sql
+course-class-time.sql
+prerequisites.sql

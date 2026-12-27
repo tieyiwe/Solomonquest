@@ -211,6 +211,12 @@
       "button": "Tazama usajili wangu",
       "private": "Kiungo hiki ni cha faragha: yeyote aliye nacho anaweza kuona usajili wako. Tafadhali usikishiriki."
     },
+    "enrollment_waiting": {
+      "subject": "Tumepokea ombi lako la {{course}}",
+      "heading": "Shule inaangalia ombi lako",
+      "body": "Umeomba kujisajili katika {{course}} kwenye {{school}} bila kukamilisha {{prerequisite}}. Shule inaamua kama unaweza kujiunga. Hadi hapo hakuna cha kulipa.",
+      "status_intro": "Ukurasa wa usajili wako unaonyesha hali ilivyo:"
+    },
     "course_enrolled": {
       "subject": "Umesajiliwa katika {{course}}",
       "heading": "Karibu katika {{course}}",
@@ -962,6 +968,14 @@
     "help_still_open": {
       "title": "Bado haijatatuliwa",
       "body": "{{name}} anasema hili bado halijatatuliwa."
+    },
+    "enrollment_waiting": {
+      "title": "Idhini inahitajika: {{name}}",
+      "body": "{{name}} anataka kujisajili katika {{course}} kwenye {{school}} lakini hajakamilisha {{prerequisite}}. Fungua ombi ili umruhusu au ukatae."
+    },
+    "enrollment_allowed": {
+      "title": "Unaweza kujisajili katika {{course}}",
+      "body": "{{school}} imekuruhusu. Lipa {{amount}} ili ukamilishe usajili wako katika {{course}}."
     }
   },
   "zelle": {

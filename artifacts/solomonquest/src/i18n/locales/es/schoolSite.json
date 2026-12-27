@@ -306,5 +306,13 @@
     "title": "Esta escuela no está disponible temporalmente.",
     "body": "Su página, las solicitudes y las inscripciones están en pausa por ahora. Vuelva más tarde o contacte directamente con la escuela.",
     "preview": "Vista previa: esta escuela está suspendida. Solo el equipo de la plataforma ve esta página."
+  },
+  "prerequisite": {
+    "requires": "Requisito previo: {{name}}",
+    "canAsk": "¿No lo ha completado? Puede pedir entrar igualmente: la escuela decide, y no paga nada por este curso antes de que lo acepte.",
+    "canApply": "¿No lo ha completado? Puede presentar la solicitud igualmente: la escuela decide.",
+    "strict": "Podrá entrar cuando lo haya completado.",
+    "waiting": "Pendiente de la aprobación de la escuela",
+    "waitingBody": "{{school}} decide si puede entrar en {{course}} sin haber completado {{name}}. Hasta entonces no hay nada que pagar."
   }
 }

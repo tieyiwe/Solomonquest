@@ -1,3 +1,4 @@
+import type { PublicPrerequisite } from "@/components/public/PrerequisiteNote";
 import type { PaymentQuotes, PayerPayment } from "@/lib/admissionPayments";
 import { supabase } from "@/lib/supabase";
 import { failureText } from "@/lib/apiClient";
@@ -37,6 +38,7 @@ export interface PublicProgram {
   /** First and last day; null for older programs without dates. */
   startDate?: string | null;
   endDate?: string | null;
+  prerequisite?: PublicPrerequisite | null;
   price: ProgramPrice | null;
   applicationFee: FeeInfo;
   /** What completes an admission to this program (older servers omit it). */
@@ -100,7 +102,7 @@ export interface ApplicationSummary {
   kind?: "application" | "enrollment";
   /** The program closed after they applied and the school hasn't decided: nothing to pay now. */
   programClosed?: boolean;
-  enrollment?: { course: { id: string; title: string } | null; enrolled: boolean; declined: boolean } | null;
+  enrollment?: { course: { id: string; title: string } | null; enrolled: boolean; declined: boolean; waitingApproval?: boolean; prerequisite?: PublicPrerequisite | null } | null;
 }
 
 export function formatMoney(cents: number, currency?: string | null): string {

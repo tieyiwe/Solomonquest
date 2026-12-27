@@ -1,3 +1,4 @@
+import { PrerequisiteNote } from "@/components/public/PrerequisiteNote";
 import { useEffect, useState } from "react";
 import { useKeptState, useOnChange } from "@/lib/keptState";
 import { paymentCodeMessage } from "@/lib/paymentErrors";
@@ -29,7 +30,7 @@ interface EnrollResult {
   reference: string | null;
   statusToken: string | null;
   alreadyEnrolled?: boolean;
-  status: "enrolled" | "awaiting_payment" | "declined";
+  status: "enrolled" | "awaiting_payment" | "awaiting_approval" | "declined";
   dueCents: number;
   currency: string;
   course: { id: string; title: string };
@@ -266,6 +267,7 @@ export default function SchoolEnroll() {
               <CardContent className="pt-0 space-y-1 text-sm">
                 {course.teacherName && <p className="text-muted-foreground">{t("schoolSite.page.taughtBy", { name: course.teacherName })}</p>}
                 {course.description && <p className="text-muted-foreground line-clamp-4">{course.description}</p>}
+                <PrerequisiteNote value={course.prerequisite} detail="enroll" className="pt-1 text-foreground" />
               </CardContent>
             </Card>
 

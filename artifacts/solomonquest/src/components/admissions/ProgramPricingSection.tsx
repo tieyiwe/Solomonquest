@@ -1,3 +1,4 @@
+import { PrerequisiteNote } from "@/components/public/PrerequisiteNote";
 import { useEffect, useState } from "react";
 import { Layers } from "lucide-react";
 import { fetchPublicAdmissions, type PublicAdmissions } from "@/lib/admissions";
@@ -95,6 +96,7 @@ export function ProgramPricingSection({
                       {t("schoolSite.pricing.dates", { start: day(p.startDate), end: day(p.endDate) })}
                     </p>
                   )}
+                  <PrerequisiteNote value={p.prerequisite} className="text-sm text-ink-soft" />
                   <div className="mt-auto border-t border-hairline pt-4">
                     <p className={`font-serif text-3xl font-semibold sq-num ${paid ? "text-ink" : "text-verdant"}`}>
                       {priceText(p.price)}

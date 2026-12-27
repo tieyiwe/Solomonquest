@@ -69,6 +69,8 @@ type Application = BaseApplication & {
   /** "enrollment": a stand-alone course enrollment from the school page (standalone-enrollment.sql). */
   kind?: "application" | "enrollment";
   enrollCourseId?: string | null;
+  /** An enrollment without the prerequisite: "waiting" for the school, then "approved". */
+  prerequisiteState?: "waiting" | "approved" | null;
 };
 
 function SponsoredBadge({ app }: { app: Application }) {
@@ -96,6 +98,7 @@ function EnrollmentBadge({ app }: { app: Application }) {
 function enrollmentStatusText(app: Application): string {
   if (app.status === "approved") return t("admin.admissions.enrollment.enrolled");
   if (app.status === "rejected") return t("admin.admissions.enrollment.declined");
+  if (app.prerequisiteState === "waiting") return t("admin.prerequisite.waiting");
   return app.feeStatus === "awaiting_payment" ? t("admin.admissions.enrollment.waiting") : t("admin.admissions.enrollment.notEnrolledYet");
 }
 
@@ -116,6 +119,8 @@ interface StatusChangeOptions {
   sponsorConfirmed?: boolean;
   /** The admin knows the student's address already has an account. */
   existingAccountConfirmed?: boolean;
+  /** They haven't completed the prerequisite, and the school lets them in. */
+  prerequisiteOverride?: boolean;
 }
 
 /** PATCH /applications/:id/status when approving. */
@@ -214,7 +219,9 @@ import {
 } from "lucide-react";
 import { Link } from "wouter";
 import { toast } from "sonner";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { PrerequisiteAsk, prerequisiteMissing, type PrerequisiteMissing } from "@/components/admin/PrerequisiteFields";
+import type { PublicPrerequisite } from "@/components/public/PrerequisiteNote";
 import { BackLink } from "@/components/layout/BackLink";
 
 
@@ -309,6 +316,14 @@ function ApplicationDetailPanel({
   const [loadingSummary, setLoadingSummary] = useState(false);
   const [receivedOpen, setReceivedOpen] = useState(false);
   const [receivedRef, setReceivedRef] = useState("");
+  // What they still have to complete first; approving asks again, so a failed read says nothing here.
+  const openId = app && app.status !== "approved" && app.status !== "rejected" ? app.id : null;
+  const { data: summary } = useQuery({
+    queryKey: ["application-prerequisite", openId, app?.prerequisiteState ?? null],
+    queryFn: () => api<{ prerequisite?: PublicPrerequisite | null }>(`/applications/${openId}/summary`),
+    enabled: !!openId,
+  });
+  const prerequisite = openId ? (summary?.prerequisite ?? null) : null;
 
   if (!app) return null;
   const feeUnpaid = app.feeStatus === "awaiting_payment";
@@ -418,7 +433,7 @@ function ApplicationDetailPanel({
                 <BookOpen className="h-4 w-4 text-muted-foreground" />
                 <span className="text-sm">{app.programName || t("admin.admissions.generalAdmission")}</span>
               </div>
-              {enrolling && <p className="mt-1 text-xs text-muted-foreground">{t("admin.admissions.enrollment.explain")}</p>}
+              {enrolling && app.prerequisiteState !== "waiting" && <p className="mt-1 text-xs text-muted-foreground">{t("admin.admissions.enrollment.explain")}</p>}
             </div>
 
             {(app.courseTitles?.length ?? 0) > 0 && app.programId && (
@@ -467,6 +482,15 @@ function ApplicationDetailPanel({
                   </div>
                 )}
               </dl>
+            </div>
+          )}
+
+          {prerequisite && !isApproved && !isRejected && (
+            <div className="rounded-lg border border-warning/50 bg-warning/5 p-3 space-y-1" data-testid="prerequisite-panel">
+              <p className="text-sm font-medium break-words">{t("admin.prerequisite.panelTitle", { name: prerequisite.name })}</p>
+              <p className="text-xs text-muted-foreground">
+                {t(!prerequisite.canApprove ? "admin.prerequisite.panelStrict" : app.prerequisiteState === "waiting" ? "admin.prerequisite.waitingBody" : "admin.prerequisite.panelBody")}
+              </p>
             </div>
           )}
 
@@ -632,7 +656,7 @@ function ApplicationDetailPanel({
                 <Button className="w-full" onClick={() => onStatusChange(app.id, "approved", notes)} disabled={updating} data-testid="enroll-now">
                   {updating && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                   <CheckCircle2 className="mr-2 h-4 w-4" />
-                  {t("admin.admissions.enrollment.enrollNow")}
+                  {app.prerequisiteState === "waiting" && prerequisite ? t("admin.prerequisite.letIn") : t("admin.admissions.enrollment.enrollNow")}
                 </Button>
               )}
               <Button
@@ -814,6 +838,7 @@ export default function AdminAdmissions() {
   // filter); the tabs filter here, and the counts are over all of them.
   const { data: applications, isLoading } = useListApplications();
   const [updating, setUpdating] = useState(false);
+  const [prerequisiteAsk, setPrerequisiteAsk] = useState<(PrerequisiteMissing & { id: string; notes?: string; opts?: StatusChangeOptions; student: string }) | null>(null);
   // After an approval: the confirmation dialog, and the student it opens.
   const [admitted, setAdmitted] = useState<AdmissionResult | null>(null);
   const [admittedOpen, setAdmittedOpenState] = useState(false);
@@ -873,6 +898,7 @@ export default function AdminAdmissions() {
             ...(opts?.transferStudent ? { transferStudent: true } : {}),
             ...(opts?.sponsorConfirmed ? { sponsorConfirmed: true } : {}),
             ...(opts?.existingAccountConfirmed ? { existingAccountConfirmed: true } : {}),
+            ...(opts?.prerequisiteOverride ? { prerequisiteOverride: true } : {}),
           }),
         }
       );
@@ -889,7 +915,7 @@ export default function AdminAdmissions() {
       }
       const wasEnrollment = (applications as Application[] | undefined)?.find((a) => a.id === id)?.kind === "enrollment";
       if (wasEnrollment) {
-        toast.success(status === "approved" ? t("admin.admissions.enrollment.enrolledToast") : t("admin.admissions.enrollment.declinedToast"));
+        toast.success(result.awaitingPayment ? t("admin.prerequisite.allowedToast") : status === "approved" ? t("admin.admissions.enrollment.enrolledToast") : t("admin.admissions.enrollment.declinedToast"));
       } else if (result.awaitingPayment) {
         toast.success(t("admissionPayments.admin.approvedWaiting", { amount: formatMoney(result.admissionPayment?.amountCents ?? 0, result.admissionPayment?.currency) }));
       } else if (status === "approved" && result.congratsEmail?.status === "failed") {
@@ -911,6 +937,9 @@ export default function AdminAdmissions() {
                 status: result.awaitingPayment ? result.status : status,
                 admissionPayment: result.admissionPayment !== undefined ? result.admissionPayment : prev.admissionPayment,
                 feeStatus: (result.feeStatus as FeeStatus | undefined) ?? prev.feeStatus,
+                feeAmountCents: result.feeAmountCents ?? prev.feeAmountCents,
+                feeCurrency: result.feeCurrency ?? prev.feeCurrency,
+                prerequisiteState: result.prerequisiteState !== undefined ? result.prerequisiteState : prev.prerequisiteState,
                 congratsEmailStatus: result.congratsEmail?.status ?? result.congratsEmailStatus ?? prev.congratsEmailStatus,
                 congratsEmailError: result.congratsEmail?.error ?? result.congratsEmailError ?? null,
                 congratsEmailSentAt: result.congratsEmailSentAt ?? prev.congratsEmailSentAt,
@@ -921,7 +950,10 @@ export default function AdminAdmissions() {
         );
       }
     } catch (err) {
-      if (err instanceof ApiError && err.code === "fee_unpaid") {
+      const missing = err instanceof ApiError ? prerequisiteMissing(err.body) : null;
+      if (missing) {
+        setPrerequisiteAsk({ ...missing, id, notes, opts, student: (applications as Application[] | undefined)?.find((a) => a.id === id)?.applicantName || t("admin.admissions.confirm.theStudent") });
+      } else if (err instanceof ApiError && err.code === "fee_unpaid") {
         toast.error(t("admin.admissions.feeUnpaid"), { description: t("admin.admissions.feeUnpaidDesc") });
         const app = (applications as Application[] | undefined)?.find((a) => a.id === id);
         if (app) setSelectedApp(app);
@@ -1260,7 +1292,7 @@ export default function AdminAdmissions() {
           queryClient.invalidateQueries({ queryKey: getListApplicationsQueryKey() });
         }}
         onShowAdmission={showAdmission}
-        keepOpen={() => admittedOpen || !!viewStudentId || !!transferAsk || !!sponsorAsk || !!paymentAsk || Date.now() < holdPanelUntil.current}
+        keepOpen={() => admittedOpen || !!viewStudentId || !!transferAsk || !!sponsorAsk || !!paymentAsk || !!prerequisiteAsk || Date.now() < holdPanelUntil.current}
       />
 
       <AdmissionConfirmedDialog
@@ -1325,6 +1357,21 @@ export default function AdminAdmissions() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      <PrerequisiteAsk
+        ask={prerequisiteAsk}
+        student={prerequisiteAsk?.student ?? ""}
+        onClose={() => {
+          holdPanelUntil.current = Date.now() + 500;
+          setPrerequisiteAsk(null);
+        }}
+        onLetIn={() => {
+          const ask = prerequisiteAsk;
+          holdPanelUntil.current = Date.now() + 500;
+          setPrerequisiteAsk(null);
+          if (ask) handleStatusChange(ask.id, "approved", ask.notes, { ...ask.opts, prerequisiteOverride: true });
+        }}
+      />
 
       <AlertDialog
         open={!!paymentAsk}

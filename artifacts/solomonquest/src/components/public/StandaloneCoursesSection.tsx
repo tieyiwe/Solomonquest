@@ -1,3 +1,4 @@
+import { PrerequisiteNote } from "@/components/public/PrerequisiteNote";
 import { BookOpen } from "lucide-react";
 import { t } from "@/i18n";
 import { enrollPriceText, enrollRestText, type StandaloneList } from "@/lib/standalone";
@@ -61,6 +62,7 @@ export function StandaloneCoursesSection({
                   </h3>
                   {c.teacherName && <p className="text-sm text-ink-soft">{t("schoolSite.page.taughtBy", { name: c.teacherName })}</p>}
                   {c.description && <p className="line-clamp-3 text-sm leading-relaxed text-ink-soft">{c.description}</p>}
+                  <PrerequisiteNote value={c.prerequisite} className="text-sm text-ink-soft" />
                   <div className="mt-auto border-t border-hairline pt-4">
                     <p className={`font-serif text-2xl font-semibold sq-num ${free ? "text-verdant" : "text-ink"}`} data-testid="standalone-price">
                       {enrollPriceText(c.pricing)}

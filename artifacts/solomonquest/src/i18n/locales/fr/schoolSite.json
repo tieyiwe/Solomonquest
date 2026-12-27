@@ -306,5 +306,13 @@
     "title": "Cette école est momentanément indisponible.",
     "body": "Sa page, les candidatures et les inscriptions sont suspendues pour le moment. Revenez plus tard ou contactez directement l'école.",
     "preview": "Aperçu : cette école est suspendue. Seule l'équipe de la plateforme peut voir cette page."
+  },
+  "prerequisite": {
+    "requires": "Prérequis : {{name}}",
+    "canAsk": "Vous ne l'avez pas terminé ? Vous pouvez quand même demander : l'établissement décide, et vous ne payez rien pour ce cours avant son accord.",
+    "canApply": "Vous ne l'avez pas terminé ? Vous pouvez quand même postuler : l'établissement décide.",
+    "strict": "Vous pourrez vous inscrire une fois que vous l'aurez terminé.",
+    "waiting": "En attente de l'accord de l'établissement",
+    "waitingBody": "{{school}} décide si vous pouvez rejoindre {{course}} sans avoir terminé {{name}}. Il n'y a rien à payer d'ici là."
   }
 }

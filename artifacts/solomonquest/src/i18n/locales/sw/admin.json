@@ -915,7 +915,6 @@
     "auditRemoved": "{{actor}} alimwondoa {{teacher}} kwenye kozi hii",
     "backToDashboard": "Rudi kwenye dashibodi",
     "builtBy": "Iliundwa na <b>{{name}}</b> tarehe {{date}}",
-    "classDateTime": "Tarehe na saa ya darasa",
     "colActions": "Vitendo",
     "colCodeTerm": "Msimbo na muhula",
     "colCourse": "Kozi",
@@ -1065,7 +1064,14 @@
       "adminOnly": "Msimamizi ataweka jinsi watu wanavyolipia kozi hii (Ada).",
       "saveFailedDraft": "Kozi imeundwa kama rasimu kwa sababu bei yake haikuweza kuhifadhiwa. Weka bei katika Ada, kisha uichapishe.",
       "publishFailed": "Kozi na bei yake zimehifadhiwa, lakini haikuweza kuchapishwa. Ichapishe kutoka kwenye orodha ya kozi."
-    }
+    },
+    "noSemester": "Hakuna muhula",
+    "endBeforeStart": "Tarehe ya mwisho haiwezi kuwa kabla ya tarehe ya kuanza",
+    "classEndsBeforeStart": "Darasa lazima liishe baada ya kuanza",
+    "classDay": "Siku ya darasa",
+    "startTime": "Saa ya kuanza",
+    "noTermsYet": "Shule yako bado haina mihula, kwa hiyo hakuna cha kuchagua hapa.",
+    "addTermFirst": "Ongeza muhula"
   },
   "danger": {
     "areYouSure": "Una uhakika kabisa?",
@@ -2127,5 +2133,35 @@
     "changes_other": "Mabadiliko {{count}} yamefanywa.",
     "see": "Tazama kumbukumbu za ukaguzi",
     "dismiss": "Ondoa"
+  },
+  "prerequisite": {
+    "required": "Chagua kinachopaswa kukamilishwa kwanza, au ondoa alama kwenye kisanduku.",
+    "completedHint": "Kukamilisha maana yake ana cheti chake, au kazi zake zote zimepewa alama ya kufaulu ya shule yako.",
+    "approval": "Idhini inawezekana",
+    "approvalOn": "Mtu ambaye hajakamilisha bado anaweza kuomba, na shule yako inaamua kama ataingia, kwa mfano baada ya kuzungumza naye.",
+    "approvalOff": "Hakuna anayeingia kabla ya kukamilisha, hata kupitia msimamizi.",
+    "inProgram": "Kozi iliyo ndani ya programu hufuata sharti la awali la programu. Liweke kwenye programu.",
+    "askTitle": "Sharti la awali halijakamilika",
+    "askBody": "{{student}} hajakamilisha {{name}}, ambayo {{forName}} inahitaji. Umruhusu hata hivyo, kwa mfano kwa sababu mmezungumza?",
+    "strictBody": "{{student}} hajakamilisha {{name}}, na {{forName}} haimruhusu mtu yeyote bila hiyo. Ili kuruhusu ubaguzi, hariri {{forName}} na uweke alama \"Idhini inawezekana\".",
+    "letIn": "Mruhusu",
+    "panelTitle": "{{name}} bado haijakamilika",
+    "panelBody": "Utaombwa kuthibitisha utakapoidhinisha.",
+    "panelStrict": "Hakuna anayeingia bila hiyo. Ili kuruhusu ubaguzi, hariri programu au kozi na uweke alama \"Idhini inawezekana\".",
+    "waitingBody": "Anasubiri uamuzi wako. Hakuna kilicholipwa. Ukimruhusu, ataombwa kulipa anachodaiwa, au atasajiliwa mara moja kama hakuna cha kulipa.",
+    "waiting": "Inasubiri idhini yako",
+    "allowedToast": "Ameruhusiwa. Ameombwa kulipa.",
+    "program": {
+      "check": "Kuna sharti la awali: programu nyingine lazima ikamilishwe kwanza",
+      "pick": "Programu ya kukamilisha kwanza",
+      "choose": "Chagua programu",
+      "none": "Bado hakuna programu nyingine ya kuchagua."
+    },
+    "course": {
+      "check": "Kuna sharti la awali: kozi nyingine lazima ikamilishwe kwanza",
+      "pick": "Kozi ya kukamilisha kwanza",
+      "choose": "Chagua kozi",
+      "none": "Bado hakuna kozi nyingine ya kuchagua."
+    }
   }
 }

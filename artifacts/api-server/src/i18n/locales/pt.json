@@ -211,6 +211,12 @@
       "button": "Ver minha matrícula",
       "private": "Este link é pessoal: quem o tiver pode ver sua matrícula. Não o compartilhe."
     },
+    "enrollment_waiting": {
+      "subject": "Recebemos o seu pedido para {{course}}",
+      "heading": "A escola está analisando o seu pedido",
+      "body": "Você pediu para se matricular em {{course}} na {{school}} sem ter concluído {{prerequisite}}. A escola decide se você pode entrar. Até lá, não há nada a pagar.",
+      "status_intro": "A página da sua matrícula mostra em que pé está:"
+    },
     "course_enrolled": {
       "subject": "Você está matriculado em {{course}}",
       "heading": "Boas-vindas a {{course}}",
@@ -964,6 +970,14 @@
     "help_still_open": {
       "title": "Ainda por resolver",
       "body": "{{name}} diz que isto ainda não foi resolvido."
+    },
+    "enrollment_waiting": {
+      "title": "Aprovação necessária: {{name}}",
+      "body": "{{name}} quer se matricular em {{course}} na {{school}}, mas não concluiu {{prerequisite}}. Abra o pedido para aceitar ou recusar."
+    },
+    "enrollment_allowed": {
+      "title": "Você pode se matricular em {{course}}",
+      "body": "{{school}} aceitou você. Pague {{amount}} para concluir a matrícula em {{course}}."
     }
   },
   "zelle": {

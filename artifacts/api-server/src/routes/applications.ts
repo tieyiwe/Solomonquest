@@ -1,3 +1,4 @@
+import { missingPrerequisites, PREREQUISITE_LOOKUP_FAILED, prerequisiteRefusal, type Prerequisite } from "../lib/prerequisites";
 import { PROGRAM_CLOSED, closedAmong } from "../lib/closedPrograms";
 import { Router, type IRouter, type Response } from "express";
 import { randomUUID } from "node:crypto";
@@ -77,7 +78,7 @@ import { sendSponsorStatus, sendSponsorThankYou } from "../lib/givingEmails";
 import { deliver } from "../lib/notifications";
 import { studentLimit } from "../lib/platformLimits";
 import { schoolRoleOf, tenantLookupFailed } from "../lib/tenant";
-import { completeEnrollment, declineEnrollment, describeEnrollment, hasStandaloneEnrollment, loadEnrollableCourse } from "../lib/standaloneEnrollment";
+import { approveWaitingEnrollment, completeEnrollment, declineEnrollment, describeEnrollment, hasStandaloneEnrollment, loadEnrollableCourse } from "../lib/standaloneEnrollment";
 
 const router: IRouter = Router();
 
@@ -139,6 +140,7 @@ function formatApplication(a: Record<string, unknown>) {
     programId: a.program_id ?? null,
     kind: (a.kind as string | undefined) ?? "application",
     enrollCourseId: (a.enroll_course_id as string | null | undefined) ?? null,
+    prerequisiteState: (a.prerequisite_state as string | null | undefined) ?? null,
     ...formatFee(a),
   };
 }
@@ -554,6 +556,11 @@ router.post(
       });
       return;
     }
+    const needed = await prerequisiteFor(checked.prepared, userId);
+    if (needed) {
+      res.status(needed.status).json(needed.body);
+      return;
+    }
     const stored = await storeApplication(checked.prepared, { applicantId: userId });
     if (!stored.ok) {
       res.status(stored.status).json(stored.body);
@@ -562,6 +569,26 @@ router.post(
     res.status(201).json({ ...formatApplication(stored.application), ...submittedPayment(stored.payment, checked.prepared.fee.required) });
   }
 );
+
+/**
+ * The prerequisite someone applying hasn't completed, when the school doesn't
+ * let anyone in without it (it may otherwise approve them after a talk, so
+ * the application goes in and the reviewer is told). Not asked of a sponsor:
+ * the answer would tell them what a stranger's address has completed.
+ */
+async function prerequisiteFor(p: PreparedSubmission, studentId: string | null): Promise<Refusal | null> {
+  try {
+    return prerequisiteRefusal(await missingPrerequisites({ schoolId: p.schoolId, programIds: [p.chosenProgramId], courseIds: p.courseIds, studentId }), true);
+  } catch {
+    return { status: 503, body: PREREQUISITE_LOOKUP_FAILED };
+  }
+}
+
+/** What the person of this application still has to complete. */
+export async function missingForApplication(app: Record<string, unknown>, accountId: string | null): Promise<Prerequisite[]> {
+  const picks = must(await supabaseAdmin.from("application_course_selections").select("course_id").eq("application_id", app.id as string));
+  return missingPrerequisites({ schoolId: app.school_id as string, programIds: [app.program_id as string | null], courseIds: (picks ?? []).map((c) => c.course_id as string), studentId: accountId });
+}
 
 /**
  * Stores an application made by a sponsor (lib/sponsorship.ts) and thanks
@@ -884,6 +911,15 @@ router.post("/guest-applications", async (req, res): Promise<void> => {
     return;
   }
 
+  if (body.sponsorship === undefined) {
+    const account = await findAccountByEmail(ticket.email as string).then((a) => ({ id: a?.id ?? null }), () => null);
+    const needed = account ? await prerequisiteFor(checked.prepared, account.id) : { status: 503, body: PREREQUISITE_LOOKUP_FAILED };
+    if (needed) {
+      res.status(needed.status).json(needed.body);
+      return;
+    }
+  }
+
   // The ticket is single-use: claim it before writing (two submits at once can't both use it).
   const { data: claimed } = await supabaseAdmin
     .from("application_email_codes")
@@ -1053,6 +1089,7 @@ router.get(
         programId: a.program_id ?? null,
         kind: (a.kind as string | undefined) ?? "application",
         enrollCourseId: (a.enroll_course_id as string | null | undefined) ?? null,
+    prerequisiteState: (a.prerequisite_state as string | null | undefined) ?? null,
         feeStatus: (a.fee_status as string | undefined) ?? "not_required",
         feeAmountCents: a.fee_amount_cents ?? null,
         feeCurrency: a.fee_currency ?? null,
@@ -1078,7 +1115,7 @@ router.patch(
       return;
     }
 
-    const { status, notes, rejectionReason, waiveFee, waiverReason, transferStudent, sponsorConfirmed, existingAccountConfirmed, waivePayment: skipPayment } = req.body as {
+    const { status, notes, rejectionReason, waiveFee, waiverReason, transferStudent, sponsorConfirmed, existingAccountConfirmed, waivePayment: skipPayment, prerequisiteOverride } = req.body as {
       status?: string;
       notes?: string;
       rejectionReason?: string;
@@ -1092,6 +1129,8 @@ router.patch(
       sponsorConfirmed?: boolean;
       /** The person whose address the sponsor gave already has an account, and the admin knows. */
       existingAccountConfirmed?: boolean;
+      /** They haven't completed the prerequisite, and the school lets them in. */
+      prerequisiteOverride?: boolean;
     };
 
     if (!status || !VALID_STATUSES.includes(status as ApplicationStatus)) {
@@ -1124,7 +1163,7 @@ router.patch(
     // A stand-alone course enrollment has no review: Approve enrols (paid,
     // free, or with the fee waived here), Decline closes it.
     if (existing.kind === "enrollment") {
-      await changeEnrollmentStatus(req, res, existing as Record<string, unknown>, { status, rejectionReason, waiveFee, waiverReason });
+      await changeEnrollmentStatus(req, res, existing as Record<string, unknown>, { status, rejectionReason, waiveFee, waiverReason, prerequisiteOverride });
       return;
     }
 
@@ -1235,6 +1274,27 @@ router.patch(
       }
     }
 
+    // The prerequisite (lib/prerequisites.ts): the school decides by name to
+    // let in someone who hasn't completed it, and never when it said nobody may.
+    let prerequisiteApproved = false;
+    if (approving && !alreadyApproved) {
+      let missing: Prerequisite[];
+      try {
+        missing = await missingForApplication(existing, guest ? guestAccountId : (existing.applicant_id as string | null));
+      } catch {
+        res.status(503).json(PREREQUISITE_LOOKUP_FAILED);
+        return;
+      }
+      // Decided already, and paid for since: that decision stands.
+      const decided = existing.prerequisite_state === "approved";
+      const needed = decided ? null : prerequisiteRefusal(missing, prerequisiteOverride === true);
+      if (needed) {
+        res.status(needed.status).json(needed.body);
+        return;
+      }
+      prerequisiteApproved = missing.length > 0 && !decided;
+    }
+
     // A sponsored application: the school confirms with the sponsor first (who
     // they are, and that they will pay), and is told when the student's
     // address, which only the sponsor typed, is already someone's account.
@@ -1266,6 +1326,8 @@ router.patch(
     // An unpaid application fee blocks approval unless the admin waives it
     // here (recorded with who and when). See POST /applications/:id/waive-fee.
     const updatePayload: Record<string, unknown> = { status };
+    // Kept with an acceptance that waits for a payment too: whoever then pays is let in.
+    if (prerequisiteApproved) Object.assign(updatePayload, { prerequisite_state: "approved", prerequisite_approved_by: req.userId, prerequisite_approved_at: new Date().toISOString() });
     if (approving && !alreadyApproved) {
       // Paid by card, and Stripe hasn't told us yet: it is paid, not waived.
       if (existing.fee_status === "awaiting_payment" && existing.fee_stripe_session_id && (await confirmFeeCheckout(existing)) === "paid") {
@@ -1581,7 +1643,7 @@ async function changeEnrollmentStatus(
   req: AuthenticatedRequest,
   res: Response,
   existing: Record<string, unknown>,
-  body: { status: string; rejectionReason?: string; waiveFee?: boolean; waiverReason?: string },
+  body: { status: string; rejectionReason?: string; waiveFee?: boolean; waiverReason?: string; prerequisiteOverride?: boolean },
 ): Promise<void> {
   const id = existing.id as string;
   if (existing.status === "approved") {
@@ -1609,6 +1671,19 @@ async function changeEnrollmentStatus(
   if (existing.status === "rejected") {
     res.status(409).json({ code: "enrollment_declined", error: "This enrollment was declined. The person can enroll again from the school page." });
     return;
+  }
+  // Waiting for the school's word on the prerequisite: allowed in, then asked to pay (or enrolled, when nothing is due).
+  if (existing.prerequisite_state === "waiting") {
+    const allowed = await approveWaitingEnrollment(existing, { actorId: req.userId ?? null, override: body.prerequisiteOverride === true });
+    if (!allowed.ok) {
+      res.status(allowed.status).json(allowed.body);
+      return;
+    }
+    if (allowed.dueCents > 0) {
+      const { data: now } = await supabaseAdmin.from("student_applications").select("*").eq("id", id).single();
+      res.json({ ...formatApplication(now ?? existing), awaitingPayment: true, enrollment: await describeEnrollment((now as Record<string, unknown> | null) ?? existing) });
+      return;
+    }
   }
   // Paid by card, and Stripe hasn't told us yet: paid (and enrolled), not waived.
   if (existing.fee_status === "awaiting_payment" && existing.fee_stripe_session_id && (await confirmFeeCheckout(existing)) === "paid") existing.fee_status = "paid";

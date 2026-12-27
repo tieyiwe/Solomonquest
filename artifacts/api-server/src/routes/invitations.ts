@@ -1,3 +1,5 @@
+import { missingPrerequisites, PREREQUISITE_LOOKUP_FAILED, prerequisiteRefusal } from "../lib/prerequisites";
+import { findAccountByEmail } from "../lib/guestApplications";
 import { appUrl } from "../lib/appUrl";
 import { Router, type IRouter, type Response } from "express";
 import { supabaseAdmin } from "../lib/supabase";
@@ -121,6 +123,17 @@ export async function createInvitation(params: CreateInviteParams): Promise<Crea
   }
   // Accepting would enrol them: not into a closed program, or a course of one.
   if (role === "student" && (await anyClosed({ programId, courseIds }))) return { ok: false, email, ...PROGRAM_CLOSED.enroll };
+  // Inviting someone in is the school's own decision, so a prerequisite it may
+  // waive doesn't stop it; one it said nobody may skip does (lib/prerequisites.ts).
+  if (role === "student" && (programId || courseIds?.length)) {
+    let refused: ReturnType<typeof prerequisiteRefusal>;
+    try {
+      refused = prerequisiteRefusal(await missingPrerequisites({ schoolId, programIds: [programId], courseIds: courseIds ?? [], studentId: (await findAccountByEmail(email))?.id ?? null }), true);
+    } catch {
+      return { ok: false, email, ...PREREQUISITE_LOOKUP_FAILED };
+    }
+    if (refused) return { ok: false, email, code: refused.body.code, error: refused.body.error };
+  }
 
   if (studentId) {
     // A student of THIS school (school_memberships): the profile row is only

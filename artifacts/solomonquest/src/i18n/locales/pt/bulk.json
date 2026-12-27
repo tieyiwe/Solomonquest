@@ -67,7 +67,8 @@
     "sponsored_account_exists": "O estudante patrocinado já tem uma conta. Aprove a partir da inscrição.",
     "payment_unpaid": "O pagamento devido com esta inscrição ainda não foi recebido.",
     "payment_returned": "O que foi pago com esta inscrição foi devolvido.",
-    "payment_refund_open": "Um reembolso desta inscrição ainda está em andamento. Conclua-o antes de aprovar."
+    "payment_refund_open": "Um reembolso desta inscrição ainda está em andamento. Conclua-o antes de aprovar.",
+    "prerequisite_missing": "Não concluiu o pré-requisito. Adicione ou aprove individualmente para decidir."
   },
   "users": {
     "barLabel": "Ações em massa para pessoas",

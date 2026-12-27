@@ -1,4 +1,5 @@
 import { LoadFailed } from "@/components/common/States";
+import { PrerequisiteFields, prerequisiteProblem, readPrerequisite, type PrerequisiteValue } from "@/components/admin/PrerequisiteFields";
 import { okJson } from "@/lib/okJson";
 import { useState, useEffect } from "react";
 import { installmentProblem, paymentCodeMessage } from "@/lib/paymentErrors";
@@ -79,7 +80,7 @@ import {
 import { toast } from "sonner";
 import { useQueryClient } from "@tanstack/react-query";
 import type { Course } from "@workspace/api-client-react";
-import { generateSemesterOptions, CUSTOM_SEMESTER_VALUE } from "@/lib/semesters";
+import { generateSemesterOptions, CUSTOM_SEMESTER_VALUE, NO_SEMESTER_VALUE } from "@/lib/semesters";
 import { LoadingRows } from "@/components/common/States";
 import { Rich } from "@/components/accounting/Rich";
 import { DeleteCourseRecordsDialog, type CourseImpact, type CourseRecordsInfo } from "@/components/admin/DeleteCourseRecordsDialog";
@@ -103,8 +104,10 @@ interface CourseFormData {
   isPublished: boolean;
   isLive: boolean;
   classDate: string;
+  classStartTime: string;
   classEndTime: string;
   attendanceWeightPercent: string;
+  prerequisite: PrerequisiteValue;
 }
 
 const defaultForm: CourseFormData = {
@@ -120,8 +123,10 @@ const defaultForm: CourseFormData = {
   isPublished: false,
   isLive: false,
   classDate: "",
+  classStartTime: "",
   classEndTime: "",
   attendanceWeightPercent: "0",
+  prerequisite: readPrerequisite(null, true),
 };
 
 interface ScheduleTerm {
@@ -129,16 +134,24 @@ interface ScheduleTerm {
   name: string;
 }
 
-function useScheduleTerms() {
-  const [terms, setTerms] = useState<ScheduleTerm[]>([]);
+/** The school's terms, read each time the form opens (one may just have been added); null while they load, `failed` when they can't be read. */
+function useScheduleTerms(open: boolean) {
+  const [terms, setTerms] = useState<ScheduleTerm[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
+    if (!open) return;
+    setFailed(false);
     apiFetch("/api/terms")
-      .then((res) => (res.ok ? res.json() : []))
+      .then(okJson)
       .then((data) => setTerms((data ?? []).map((tm: any) => ({ id: tm.id, name: tm.name }))))
-      .catch(() => {});
-  }, []);
-  return terms;
+      .catch(() => setFailed(true));
+  }, [open, attempt]);
+  return { terms, failed, retry: () => setAttempt((n) => n + 1) };
 }
+
+/** A class time saved by an older version was a whole date and time ("2027-02-03T11:00"). */
+const timeOnly = (v?: string | null) => /(?:^|T)(\d{2}:\d{2})/.exec(v ?? "")?.[1] ?? "";
 
 async function apiFetch(path: string, options: RequestInit = {}) {
   const {
@@ -472,7 +485,7 @@ function CourseRosterTab({ courseId }: { courseId: string }) {
 
 async function updateLiveSettings(
   courseId: string,
-  payload: { is_live: boolean; class_date?: string; class_end_time?: string }
+  payload: { is_live: boolean; class_date?: string | null; class_start_time?: string | null; class_end_time?: string | null }
 ) {
   const {
     data: { session },
@@ -643,7 +656,7 @@ function CourseFormDialog({
   const updateCourse = useUpdateCourse();
   const { data: teachers } = useListUsers({ role: "teacher" });
   const { data: programs } = useListPrograms();
-  const scheduleTerms = useScheduleTerms();
+  const { terms: scheduleTerms, failed: termsFailed, retry: retryTerms } = useScheduleTerms(open);
 
   const semesterOptions = generateSemesterOptions(new Date().getFullYear());
 
@@ -661,12 +674,15 @@ function CourseFormDialog({
           programId: (course as any).programId || "",
           isPublished: course.isPublished || false,
           isLive: (course as any).isLive || false,
-          classDate: (course as any).classDate || "",
-          classEndTime: (course as any).classEndTime || "",
+          classDate: String((course as any).classDate || "").slice(0, 10),
+          classStartTime: timeOnly((course as any).classStartTime),
+          classEndTime: timeOnly((course as any).classEndTime),
           attendanceWeightPercent: String((course as any).attendanceWeightPercent ?? 0),
+          prerequisite: readPrerequisite(course.prerequisiteCourseId, course.prerequisiteApproval),
         }
       : defaultForm
   );
+  const { data: allCourses, isError: coursesFailed, refetch: refetchCourses } = useListCourses();
   const [isSaving, setIsSaving] = useState(false);
   // How people pay to enroll in a new stand-alone course (admins set prices).
   const { user } = useAuth();
@@ -697,7 +713,7 @@ function CourseFormDialog({
     (o) => o.label === form.term && o.startDate === form.termStartDate && o.endDate === form.termEndDate
   );
   const [semesterChoice, setSemesterChoice] = useState<string>(
-    form.term ? (matchingStandard ? matchingStandard.value : CUSTOM_SEMESTER_VALUE) : ""
+    form.term || form.termStartDate || form.termEndDate ? (matchingStandard ? matchingStandard.value : CUSTOM_SEMESTER_VALUE) : ""
   );
 
   const set = (key: keyof CourseFormData, value: string | boolean) =>
@@ -706,6 +722,11 @@ function CourseFormDialog({
   const handleSemesterChoice = (value: string) => {
     setSemesterChoice(value);
     if (value === CUSTOM_SEMESTER_VALUE) {
+      return;
+    }
+    if (value === NO_SEMESTER_VALUE) {
+      setSemesterChoice("");
+      setForm((f) => ({ ...f, term: "", termStartDate: "", termEndDate: "" }));
       return;
     }
     const option = semesterOptions.find((o) => o.value === value);
@@ -739,22 +760,43 @@ function CourseFormDialog({
       return;
     }
 
+    if (form.termStartDate && form.termEndDate && form.termEndDate < form.termStartDate) {
+      toast.error(t("admin.courses.endBeforeStart"));
+      return;
+    }
+    if (form.isLive && form.classStartTime && form.classEndTime && form.classEndTime <= form.classStartTime) {
+      toast.error(t("admin.courses.classEndsBeforeStart"));
+      return;
+    }
+
+    const needed = kind === "standalone" ? prerequisiteProblem(form.prerequisite) : null;
+    if (needed) {
+      toast.error(needed);
+      return;
+    }
+
+    // What was taken off an existing course is sent as null: a field left out
+    // changes nothing, so the old teacher, term or code used to stay.
+    const none = mode === "edit" ? (null as unknown as undefined) : undefined;
     const corePayload = {
-      title: form.title,
-      code: form.code || undefined,
-      term: form.term || undefined,
-      termStartDate: form.termStartDate || undefined,
-      termEndDate: form.termEndDate || undefined,
-      termId: form.termId || undefined,
-      description: form.description || undefined,
-      teacherId: form.teacherId || undefined,
+      title: form.title.trim(),
+      code: form.code || none,
+      term: form.term || none,
+      termStartDate: form.termStartDate || none,
+      termEndDate: form.termEndDate || none,
+      termId: form.termId || none,
+      description: form.description || none,
+      teacherId: form.teacherId || none,
       // Standalone on edit clears the program (null); on create it's just omitted.
       programId: kind === "program" ? form.programId : mode === "edit" ? (null as unknown as string) : undefined,
       isPublished: form.isPublished,
       isLive: form.isLive,
       classDate: form.isLive && form.classDate ? form.classDate : undefined,
+      classStartTime: form.isLive && form.classStartTime ? form.classStartTime : undefined,
       classEndTime: form.isLive && form.classEndTime ? form.classEndTime : undefined,
       attendanceWeightPercent,
+      prerequisiteCourseId: kind === "standalone" && form.prerequisite.on ? form.prerequisite.id : null,
+      prerequisiteApproval: form.prerequisite.approval,
     };
 
     const pricingFor = mode === "create" && kind === "standalone" && canPrice;
@@ -792,6 +834,7 @@ function CourseFormDialog({
             onOpenChange(false);
             setForm(defaultForm);
             setKind("");
+            setSemesterChoice(""); // the list went on showing the last semester over an empty form
             setPricing(defaultPricing);
           },
           onError: (err: any) => toast.error(err.message || t("admin.courses.createFailed")),
@@ -811,8 +854,8 @@ function CourseFormDialog({
         });
         await updateLiveSettings(course.id, {
           is_live: form.isLive,
-          class_date: form.isLive && form.classDate ? form.classDate : undefined,
-          class_end_time: form.isLive && form.classEndTime ? form.classEndTime : undefined,
+          // Switched off, the times stay for the next time it is switched on.
+          ...(form.isLive ? { class_date: form.classDate || null, class_start_time: form.classStartTime || null, class_end_time: form.classEndTime || null } : {}),
         });
         toast.success(t("admin.courses.updated"));
         queryClient.invalidateQueries({ queryKey: getListCoursesQueryKey() });
@@ -880,6 +923,7 @@ function CourseFormDialog({
                   </Select>
                 )}
                 <p className="text-xs text-muted-foreground">{t("admin.courses.programHint")}</p>
+                <p className="text-xs text-muted-foreground" data-testid="course-prerequisite-in-program">{t("admin.prerequisite.inProgram")}</p>
               </div>
             )}
             {kind === "standalone" && (
@@ -897,6 +941,15 @@ function CourseFormDialog({
               <p className="text-xs text-muted-foreground" data-testid="enroll-pricing-admin-only">{t("admin.courses.enrollPricing.adminOnly")}</p>
             ))}
           </fieldset>
+          {kind === "standalone" && (
+            <PrerequisiteFields
+              kind="course"
+              value={form.prerequisite}
+              onChange={(prerequisite) => setForm((f) => ({ ...f, prerequisite }))}
+              options={allCourses?.filter((c) => c.id !== course?.id).map((c) => ({ id: c.id, label: c.code ? `${c.title} (${c.code})` : c.title }))}
+              onRetry={coursesFailed ? () => void refetchCourses() : undefined}
+            />
+          )}
           <div className="space-y-1.5">
             <Label htmlFor="admincourses-course-title">{t("admin.courses.courseTitle")}</Label>
             <Input id="admincourses-course-title"
@@ -929,6 +982,7 @@ function CourseFormDialog({
                 <SelectValue placeholder={t("admin.courses.selectSemester")} />
               </SelectTrigger>
               <SelectContent>
+                {semesterChoice && <SelectItem value={NO_SEMESTER_VALUE}>{t("admin.courses.noSemester")}</SelectItem>}
                 {semesterOptions.map((o) => (
                   <SelectItem key={o.value} value={o.value}>
                     {o.label}
@@ -939,7 +993,8 @@ function CourseFormDialog({
             </Select>
             {semesterChoice === CUSTOM_SEMESTER_VALUE && (
               <div className="space-y-1.5 pt-1">
-                <Input
+                <Input id="admincourses-custom-term"
+                  aria-label={t("admin.courses.semesterTerm")}
                   placeholder={t("admin.courses.customPlaceholder")}
                   value={form.term}
                   onChange={(e) => set("term", e.target.value)}
@@ -947,7 +1002,7 @@ function CourseFormDialog({
               </div>
             )}
             {semesterChoice && (
-              <div className="grid grid-cols-2 gap-3 pt-1">
+              <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,8.5rem),1fr))] gap-3 pt-1">
                 <div className="space-y-1">
                   <Label htmlFor="admincourses-start-date" className="text-xs text-muted-foreground">{t("admin.courses.startDate")}</Label>
                   <Input id="admincourses-start-date"
@@ -992,7 +1047,7 @@ function CourseFormDialog({
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="">{t("admin.courses.notScheduled")}</SelectItem>
-                {scheduleTerms.map((tm) => (
+                {(scheduleTerms ?? []).map((tm) => (
                   <SelectItem key={tm.id} value={tm.id}>
                     {tm.name}
                   </SelectItem>
@@ -1002,6 +1057,13 @@ function CourseFormDialog({
             <p className="text-xs text-muted-foreground">
               {t("admin.courses.schedulingHint")}
             </p>
+            {termsFailed && <LoadFailed onRetry={retryTerms} />}
+            {!termsFailed && scheduleTerms?.length === 0 && (
+              <p className="text-xs text-muted-foreground" data-testid="course-no-terms">
+                {t("admin.courses.noTermsYet")}{" "}
+                <Link href="/dashboard/admin/terms" className="text-primary underline">{t("admin.courses.addTermFirst")}</Link>
+              </p>
+            )}
           </div>
 
           <div className="space-y-1.5">
@@ -1038,20 +1100,18 @@ function CourseFormDialog({
           {form.isLive && (
             <div className="space-y-3 rounded-lg border border-primary/30 bg-primary/10 p-3">
               <div className="space-y-1.5">
-                <Label htmlFor="admincourses-class-date-amp-time">{t("admin.courses.classDateTime")}</Label>
-                <Input id="admincourses-class-date-amp-time"
-                  type="datetime-local"
-                  value={form.classDate}
-                  onChange={(e) => set("classDate", e.target.value)}
-                />
+                <Label htmlFor="admincourses-class-date">{t("admin.courses.classDay")}</Label>
+                <Input id="admincourses-class-date" type="date" value={form.classDate} onChange={(e) => set("classDate", e.target.value)} />
               </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="admincourses-end-time">{t("admin.courses.endTime")}</Label>
-                <Input id="admincourses-end-time"
-                  type="datetime-local"
-                  value={form.classEndTime}
-                  onChange={(e) => set("classEndTime", e.target.value)}
-                />
+              <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,8.5rem),1fr))] gap-3">
+                <div className="space-y-1.5">
+                  <Label htmlFor="admincourses-start-time">{t("admin.courses.startTime")}</Label>
+                  <Input id="admincourses-start-time" type="time" value={form.classStartTime} onChange={(e) => set("classStartTime", e.target.value)} />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="admincourses-end-time">{t("admin.courses.endTime")}</Label>
+                  <Input id="admincourses-end-time" type="time" value={form.classEndTime} onChange={(e) => set("classEndTime", e.target.value)} />
+                </div>
               </div>
             </div>
           )}

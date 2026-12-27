@@ -1,3 +1,4 @@
+import { PrerequisiteAsk, prerequisiteMissing, type PrerequisiteMissing } from "@/components/admin/PrerequisiteFields";
 import { liftSuspension } from "@/components/accounting/DisputesTab";
 import { useState, useEffect } from "react";
 import { OwnerPowersCard } from "@/components/ownerPowers/ownerPowers";
@@ -321,8 +322,9 @@ function AddToProgramButton({
   const [programId, setProgramId] = useState("");
   const [loading, setLoading] = useState(false);
   const { data: programs } = useListPrograms({ query: { enabled: open } });
+  const [ask, setAsk] = useState<PrerequisiteMissing | null>(null);
 
-  const handleAdd = async () => {
+  const handleAdd = async (letIn = false) => {
     if (!programId) return;
     setLoading(true);
     try {
@@ -333,10 +335,15 @@ function AddToProgramButton({
           "Content-Type": "application/json",
           Authorization: `Bearer ${session?.access_token}`,
         },
-        body: JSON.stringify({ studentId }),
+        body: JSON.stringify({ studentId, ...(letIn ? { prerequisiteOverride: true } : {}) }),
       });
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
+        const missing = prerequisiteMissing(err);
+        if (missing) {
+          setAsk(missing);
+          return;
+        }
         throw new Error(programRefusal(err.code) ?? (err.error || t("admin.users.addToProgramFailed")));
       }
       toast.success(t("admin.users.enrolledInProgram", { name: studentName }));
@@ -384,11 +391,12 @@ function AddToProgramButton({
           <Button variant="outline" onClick={() => setOpen(false)} disabled={loading}>
             {t("common.cancel")}
           </Button>
-          <Button onClick={handleAdd} disabled={loading || !programId}>
+          <Button onClick={() => handleAdd()} disabled={loading || !programId} data-testid="add-to-program">
             {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
             {t("admin.users.add")}
           </Button>
         </DialogFooter>
+        <PrerequisiteAsk ask={ask} student={studentName} onClose={() => setAsk(null)} onLetIn={() => { setAsk(null); void handleAdd(true); }} />
       </DialogContent>
     </Dialog>
   );

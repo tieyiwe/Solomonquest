@@ -211,6 +211,12 @@
       "button": "View my enrollment",
       "private": "This link is private: anyone who has it can see your enrollment. Please don't share it."
     },
+    "enrollment_waiting": {
+      "subject": "We received your request for {{course}}",
+      "heading": "The school is looking at your request",
+      "body": "You asked to enroll in {{course}} at {{school}} without having completed {{prerequisite}}. The school decides whether you can join. There is nothing to pay until then.",
+      "status_intro": "Your enrollment page shows where things stand:"
+    },
     "course_enrolled": {
       "subject": "You're enrolled in {{course}}",
       "heading": "Welcome to {{course}}",
@@ -962,6 +968,14 @@
     "help_still_open": {
       "title": "Still to be sorted out",
       "body": "{{name}} says this isn't solved yet."
+    },
+    "enrollment_waiting": {
+      "title": "Approval needed: {{name}}",
+      "body": "{{name}} wants to enroll in {{course}} at {{school}} but hasn't completed {{prerequisite}}. Open the request to let them in or decline."
+    },
+    "enrollment_allowed": {
+      "title": "You can enroll in {{course}}",
+      "body": "{{school}} let you in. Pay {{amount}} to finish enrolling in {{course}}."
     }
   },
   "zelle": {

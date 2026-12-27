@@ -196,7 +196,7 @@ export default function ApplicationStatus() {
   // A stand-alone course enrollment: no review, enrolled once it's paid.
   const enrolling = app.kind === "enrollment";
   const statusLabel = enrolling
-    ? t(statusKey === "approved" ? "schoolSite.enroll.statuses.enrolled" : statusKey === "rejected" ? "schoolSite.enroll.statuses.declined" : "schoolSite.enroll.statuses.pending")
+    ? t(statusKey === "approved" ? "schoolSite.enroll.statuses.enrolled" : statusKey === "rejected" ? "schoolSite.enroll.statuses.declined" : app.enrollment?.waitingApproval ? "schoolSite.prerequisite.waiting" : "schoolSite.enroll.statuses.pending")
     : t(`schoolSite.status.statuses.${statusKey}`);
   const feeAmount = fee.amountCents != null ? formatMoneyCents(fee.amountCents, fee.currency ?? undefined) : null;
   // Card checkout unless the server says only Zelle is available.
@@ -228,7 +228,7 @@ export default function ApplicationStatus() {
               ? t("schoolSite.enroll.statusEnrolledSignedIn", { course: app.enrollment?.course?.title ?? "" })
               : statusKey === "rejected"
                 ? t("schoolSite.enroll.statusDeclined", { school: app.schoolName ?? "" })
-                : t("schoolSite.enroll.statusPending", { course: app.enrollment?.course?.title ?? "" })}
+                : app.enrollment?.waitingApproval ? t("schoolSite.prerequisite.waitingBody", { school: app.schoolName ?? "", course: app.enrollment?.course?.title ?? "", name: app.enrollment?.prerequisite?.name ?? "" }) : t("schoolSite.enroll.statusPending", { course: app.enrollment?.course?.title ?? "" })}
           </p>
         )}
 

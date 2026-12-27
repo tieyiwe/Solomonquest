@@ -915,7 +915,6 @@
     "auditRemoved": "{{actor}} quitó a {{teacher}} de este curso",
     "backToDashboard": "Volver al panel",
     "builtBy": "Creado por <b>{{name}}</b> el {{date}}",
-    "classDateTime": "Fecha y hora de la clase",
     "colActions": "Acciones",
     "colCodeTerm": "Código y periodo",
     "colCourse": "Curso",
@@ -1065,7 +1064,14 @@
       "adminOnly": "Un administrador decide cómo se paga este curso (Colegiaturas).",
       "saveFailedDraft": "El curso se creó como borrador porque no se pudo guardar su precio. Pon el precio en Colegiaturas y luego publícalo.",
       "publishFailed": "El curso y su precio se guardaron, pero no se pudo publicar. Publícalo desde la lista de cursos."
-    }
+    },
+    "noSemester": "Sin semestre",
+    "endBeforeStart": "La fecha de fin no puede ser anterior a la fecha de inicio",
+    "classEndsBeforeStart": "La clase debe terminar después de empezar",
+    "classDay": "Día de la clase",
+    "startTime": "Hora de inicio",
+    "noTermsYet": "Tu escuela todavía no tiene periodos, así que aquí no hay nada que elegir.",
+    "addTermFirst": "Añadir un periodo"
   },
   "danger": {
     "areYouSure": "¿Estás completamente seguro?",
@@ -2127,5 +2133,35 @@
     "changes_other": "Se hicieron {{count}} cambios.",
     "see": "Ver el registro de auditoría",
     "dismiss": "Descartar"
+  },
+  "prerequisite": {
+    "required": "Elige lo que debe completarse antes o desmarca la casilla.",
+    "completedHint": "Completado significa tener su certificado o tener todo el trabajo calificado con la nota mínima de tu escuela.",
+    "approval": "Aprobación posible",
+    "approvalOn": "Quien no lo haya completado puede pedirlo igualmente, y tu escuela decide si lo acepta, por ejemplo después de hablar con la persona.",
+    "approvalOff": "Nadie entra antes de completarlo, ni siquiera por medio de un administrador.",
+    "inProgram": "Un curso de un programa sigue el requisito previo del programa. Defínelo en el programa.",
+    "askTitle": "Requisito previo sin completar",
+    "askBody": "{{student}} no ha completado {{name}}, que {{forName}} exige. ¿Aceptar de todos modos, por ejemplo porque ya hablaste con la persona?",
+    "strictBody": "{{student}} no ha completado {{name}}, y {{forName}} no acepta a nadie sin eso. Para hacer excepciones, edita {{forName}} y marca \"Aprobación posible\".",
+    "letIn": "Aceptar",
+    "panelTitle": "{{name}} todavía sin completar",
+    "panelBody": "Tendrás que confirmarlo al aprobar.",
+    "panelStrict": "Nadie entra sin eso. Para hacer excepciones, edita el programa o el curso y marca \"Aprobación posible\".",
+    "waitingBody": "Espera tu decisión. No se ha pagado nada. Si aceptas, se le pide el pago pendiente, o queda matriculado al momento si no hay nada que pagar.",
+    "waiting": "Pendiente de tu aprobación",
+    "allowedToast": "Aceptado. Se le ha pedido el pago.",
+    "program": {
+      "check": "Hay un requisito previo: antes debe completarse otro programa",
+      "pick": "Programa que debe completarse antes",
+      "choose": "Elige un programa",
+      "none": "Todavía no hay otro programa para elegir."
+    },
+    "course": {
+      "check": "Hay un requisito previo: antes debe completarse otro curso",
+      "pick": "Curso que debe completarse antes",
+      "choose": "Elige un curso",
+      "none": "Todavía no hay otro curso para elegir."
+    }
   }
 }

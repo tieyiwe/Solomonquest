@@ -1,3 +1,4 @@
+import { missingPrerequisites, PREREQUISITE_LOOKUP_FAILED, prerequisiteRefusal } from "../lib/prerequisites";
 import { Router, type IRouter, type Response } from "express";
 import { hiddenIndex } from "../lib/deletedPrograms";
 import { supabaseAdmin } from "../lib/supabase";
@@ -393,6 +394,10 @@ async function commitStudents(req: AuthenticatedRequest, schoolId: string, rows:
         for (const c of pc ?? []) programCourses.push(c.id as string);
       }
       const wanted = Array.from(new Set([...v.courseIds, ...programCourses]));
+      // As for an invitation: only a prerequisite nobody may skip stops it.
+      const missing = wanted.length ? await missingPrerequisites({ schoolId, programIds: [v.programId], courseIds: v.courseIds, studentId: v.profileId }).catch(() => null) : [];
+      const refused = missing ? prerequisiteRefusal(missing, true) : { body: PREREQUISITE_LOOKUP_FAILED };
+      if (refused) { results.push({ row: v.row, label, success: false, code: refused.body.code, error: refused.body.error }); continue; }
       if (wanted.length) {
         const { data: current } = await supabaseAdmin.from("course_enrollments").select("course_id, status").eq("student_id", v.profileId).in("course_id", wanted);
         const active = new Set((current ?? []).filter((e) => e.status === "active").map((e) => e.course_id as string));

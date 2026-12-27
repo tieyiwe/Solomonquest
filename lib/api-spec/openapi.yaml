@@ -1106,6 +1106,10 @@ components:
           type: ["string", "null"]
         endDate:
           type: ["string", "null"]
+        prerequisiteProgramId:
+          type: ["string", "null"]
+        prerequisiteApproval:
+          type: boolean
 
     ProgramInput:
       type: object
@@ -1123,6 +1127,10 @@ components:
           type: string
         endDate:
           type: string
+        prerequisiteProgramId:
+          type: ["string", "null"]
+        prerequisiteApproval:
+          type: boolean
 
     ProgramUpdate:
       type: object
@@ -1141,6 +1149,10 @@ components:
           type: string
         endDate:
           type: string
+        prerequisiteProgramId:
+          type: ["string", "null"]
+        prerequisiteApproval:
+          type: boolean
 
     # ─── COURSE ──────────────────────────────────────────────────────────────
 
@@ -1170,6 +1182,10 @@ components:
           type: ["string", "null"]
         studentCount:
           type: ["integer", "null"]
+        prerequisiteCourseId:
+          type: ["string", "null"]
+        prerequisiteApproval:
+          type: boolean
 
     CourseInput:
       type: object
@@ -1187,6 +1203,10 @@ components:
           type: string
         description:
           type: string
+        prerequisiteCourseId:
+          type: ["string", "null"]
+        prerequisiteApproval:
+          type: boolean
 
     CourseUpdate:
       type: object
@@ -1204,6 +1224,10 @@ components:
         description:
           type: string
         isPublished:
+          type: boolean
+        prerequisiteCourseId:
+          type: ["string", "null"]
+        prerequisiteApproval:
           type: boolean
 
     Enrollment:

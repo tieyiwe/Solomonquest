@@ -211,6 +211,12 @@
       "button": "Voir mon inscription",
       "private": "Ce lien est personnel : toute personne qui l'a peut voir votre inscription. Ne le partagez pas."
     },
+    "enrollment_waiting": {
+      "subject": "Nous avons reçu votre demande pour {{course}}",
+      "heading": "L'établissement examine votre demande",
+      "body": "Vous avez demandé à vous inscrire à {{course}} chez {{school}} sans avoir terminé {{prerequisite}}. L'établissement décide si vous pouvez entrer. Il n'y a rien à payer d'ici là.",
+      "status_intro": "La page de votre inscription indique où vous en êtes :"
+    },
     "course_enrolled": {
       "subject": "Vous êtes inscrit à {{course}}",
       "heading": "Bienvenue dans {{course}}",
@@ -964,6 +970,14 @@
     "help_still_open": {
       "title": "Encore à régler",
       "body": "{{name}} indique que ce n'est pas encore résolu."
+    },
+    "enrollment_waiting": {
+      "title": "Approbation demandée : {{name}}",
+      "body": "{{name}} souhaite s'inscrire à {{course}} chez {{school}} mais n'a pas terminé {{prerequisite}}. Ouvrez la demande pour l'accepter ou la refuser."
+    },
+    "enrollment_allowed": {
+      "title": "Vous pouvez vous inscrire à {{course}}",
+      "body": "{{school}} vous a accepté. Payez {{amount}} pour terminer votre inscription à {{course}}."
     }
   },
   "zelle": {

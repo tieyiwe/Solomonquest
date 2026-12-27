@@ -67,7 +67,8 @@
     "sponsored_account_exists": "El estudiante patrocinado ya tiene una cuenta. Aprueba desde la solicitud.",
     "payment_unpaid": "El pago debido con esta solicitud aún no se ha recibido.",
     "payment_returned": "Lo pagado con esta solicitud se devolvió.",
-    "payment_refund_open": "Un reembolso de esta solicitud sigue en curso. Termínalo antes de aprobar."
+    "payment_refund_open": "Un reembolso de esta solicitud sigue en curso. Termínalo antes de aprobar.",
+    "prerequisite_missing": "No ha completado el requisito previo. Agrega o aprueba de uno en uno para decidir."
   },
   "users": {
     "barLabel": "Acciones masivas para personas",

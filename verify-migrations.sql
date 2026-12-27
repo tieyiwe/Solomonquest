@@ -109,6 +109,19 @@ select * from (values
   ('schema-drift-fixes.sql: courses.class_end_time',
     exists (select 1 from information_schema.columns
       where table_schema='public' and table_name='courses' and column_name='class_end_time')),
+  ('course-class-time.sql: courses.class_start_time',
+    exists (select 1 from information_schema.columns
+      where table_schema='public' and table_name='courses' and column_name='class_start_time')),
+
+  ('prerequisites.sql: programs, courses and applications',
+    (select count(*) from information_schema.columns
+      where table_schema='public' and ((table_name='programs' and column_name in ('prerequisite_program_id','prerequisite_approval'))
+        or (table_name='courses' and column_name in ('prerequisite_course_id','prerequisite_approval'))
+        or (table_name='student_applications' and column_name in ('prerequisite_state','prerequisite_approved_by','prerequisite_approved_at')))) = 7
+    and exists (select 1 from pg_constraint where conname = 'student_applications_prerequisite_state_check')
+    and to_regclass('public.programs_prerequisite_idx') is not null
+    and to_regclass('public.courses_prerequisite_idx') is not null
+    and to_regclass('public.student_applications_prerequisite_by_idx') is not null),
 
   ('schema-drift-fixes.sql: schools.applications_open + assignment_routing',
     exists (select 1 from information_schema.columns

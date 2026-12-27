@@ -1,4 +1,5 @@
 import { t } from "@/i18n";
+import type { PublicPrerequisite } from "@/components/public/PrerequisiteNote";
 import { publicFetch } from "@/lib/publicFetch";
 import { formatDate, formatMoneyCents } from "@/i18n/format";
 
@@ -29,6 +30,7 @@ export interface StandaloneCourse {
   term: string | null;
   teacherName: string | null;
   pricing: StandalonePricing;
+  prerequisite?: PublicPrerequisite | null;
 }
 
 export interface StandaloneList {

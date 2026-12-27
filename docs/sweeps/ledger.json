@@ -1196,7 +1196,12 @@
   "A form that opens but takes no typing": null,
   "An error shown as \"{}\"": null,
   "Labels cut only with a wide font": null,
-  "The page is rebuilt under someone's fingers": null
+  "The page is rebuilt under someone's fingers": null,
+  "A drop-down with a state of its own beside the form's": null,
+  "A box that asks for more than is kept": null,
+  "A new column that stops an old feature until its SQL has run": null,
+  "A rule on who may join, put on one door": null,
+  "A test copy whose install rewires the real one": null
  },
  "runs": [
   {

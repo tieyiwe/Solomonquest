@@ -915,7 +915,6 @@
     "auditRemoved": "{{actor}} removeu {{teacher}} deste curso",
     "backToDashboard": "Voltar ao painel",
     "builtBy": "Criado por <b>{{name}}</b> em {{date}}",
-    "classDateTime": "Data e hora da aula",
     "colActions": "Ações",
     "colCodeTerm": "Código e período",
     "colCourse": "Curso",
@@ -1065,7 +1064,14 @@
       "adminOnly": "Um administrador define como se paga este curso (Mensalidades).",
       "saveFailedDraft": "O curso foi criado como rascunho porque o preço não pôde ser salvo. Defina o preço em Mensalidades e depois publique.",
       "publishFailed": "O curso e o preço foram salvos, mas não foi possível publicá-lo. Publique-o pela lista de cursos."
-    }
+    },
+    "noSemester": "Sem semestre",
+    "endBeforeStart": "A data de término não pode ser anterior à data de início",
+    "classEndsBeforeStart": "A aula precisa terminar depois de começar",
+    "classDay": "Dia da aula",
+    "startTime": "Horário de início",
+    "noTermsYet": "Sua escola ainda não tem períodos, então não há nada para escolher aqui.",
+    "addTermFirst": "Adicionar um período"
   },
   "danger": {
     "areYouSure": "Tem certeza absoluta?",
@@ -2127,5 +2133,35 @@
     "changes_other": "{{count}} alterações foram feitas.",
     "see": "Ver o registro de auditoria",
     "dismiss": "Dispensar"
+  },
+  "prerequisite": {
+    "required": "Escolha o que precisa ser concluído antes ou desmarque a opção.",
+    "completedHint": "Concluído significa ter o certificado ou ter todas as atividades avaliadas com a nota mínima da sua escola.",
+    "approval": "Aprovação possível",
+    "approvalOn": "Quem não concluiu ainda pode pedir, e a sua escola decide se aceita, por exemplo depois de uma conversa.",
+    "approvalOff": "Ninguém entra antes de concluir, nem por meio de um administrador.",
+    "inProgram": "Um curso dentro de um programa segue o pré-requisito do programa. Defina-o no programa.",
+    "askTitle": "Pré-requisito não concluído",
+    "askBody": "{{student}} não concluiu {{name}}, exigido por {{forName}}. Aceitar mesmo assim, por exemplo porque vocês já conversaram?",
+    "strictBody": "{{student}} não concluiu {{name}}, e {{forName}} não aceita ninguém sem isso. Para abrir exceções, edite {{forName}} e marque \"Aprovação possível\".",
+    "letIn": "Aceitar",
+    "panelTitle": "{{name}} ainda não concluído",
+    "panelBody": "Você precisará confirmar ao aprovar.",
+    "panelStrict": "Ninguém entra sem isso. Para abrir exceções, edite o programa ou curso e marque \"Aprovação possível\".",
+    "waitingBody": "A pessoa aguarda a sua decisão. Nada foi pago. Se você aceitar, ela recebe o pedido de pagamento, ou é matriculada na hora quando não há nada a pagar.",
+    "waiting": "Aguardando a sua aprovação",
+    "allowedToast": "Aceito. O pagamento foi solicitado.",
+    "program": {
+      "check": "Há um pré-requisito: outro programa precisa ser concluído antes",
+      "pick": "Programa a concluir antes",
+      "choose": "Escolha um programa",
+      "none": "Ainda não há outro programa para escolher."
+    },
+    "course": {
+      "check": "Há um pré-requisito: outro curso precisa ser concluído antes",
+      "pick": "Curso a concluir antes",
+      "choose": "Escolha um curso",
+      "none": "Ainda não há outro curso para escolher."
+    }
   }
 }

@@ -100,7 +100,7 @@
       "category": "academics",
       "audience": "admin",
       "minutes": 15,
-      "updated": "2026-12-19",
+      "updated": "2026-12-27",
       "title": "Create terms and courses and assign teachers",
       "summary": "Set up the school year as terms, then create each course in the right term with its teacher.",
       "before": [
@@ -125,7 +125,8 @@
         { "q": "The teacher can't see the course.", "a": "Check Assign Teacher on the course. The teacher must have accepted their invitation first." },
         { "q": "I deleted a term by mistake.", "a": "Its courses are not deleted, only unlinked. Create the term again and set Scheduling Term on each course." },
         { "q": "I can't delete a course.", "a": "Deleting a course always asks for your password after you confirm, so a wrong click can't delete anything. If it still has students, assignments or attendance, you first see what is in it, and only a school admin can delete it; unpublish it instead to just hide it. There is no undo: its content, announcements and reminders are deleted with it. Students' final grades stay on their transcripts, and the deletion is recorded in the Audit Log." },
-        { "q": "A quiz or assignment with grades was deleted. Can I still see it?", "a": "Yes, for one year. Open Deleted work in the menu: each student's answers, grade and feedback are there, with who deleted it and when, and you can download them. Only the school's admins see this page. It can't be put back into the course." }
+        { "q": "A quiz or assignment with grades was deleted. Can I still see it?", "a": "Yes, for one year. Open Deleted work in the menu: each student's answers, grade and feedback are there, with who deleted it and when, and you can download them. Only the school's admins see this page. It can't be put back into the course." },
+        { "q": "Can a course require another one first?", "a": "Yes, for a stand-alone course: tick \"A prerequisite is required\" and choose the course to complete first. \"Approval possible\" lets your school admit someone who hasn't completed it; without it, nobody gets in. A course inside a program follows the program's prerequisite." }
       ],
       "related": ["admin-programs-pricing", "teacher-course-setup", "staff-terms-scheduling"]
     },
@@ -157,7 +158,8 @@
         { "q": "A program's finish date has passed. Does it close by itself?", "a": "No: classes may have been postponed, so you decide. We remind the school's admins the day after, then after 1, 2 and 4 weeks, on Home, on Programs and by notification. Tap Close program to stop applications (students keep everything), or Change finish date if it runs longer. After you close it, we ask for the next season's or year's dates; choose Later and we remind you." },
         { "q": "How do I delete a program?", "a": "Tap the bin icon in its row. Confirm, then enter your password: it is always asked, so a wrong click can't delete anything. If nobody is enrolled and it has no records, it is then deleted at once and its courses are kept as standalone courses. If it has students, teachers or records, you first see who will lose access, and it moves to Deleted programs for 10 days. Nothing is removed during those days. Five wrong passwords lock this for 15 minutes. If your account signs in without a password, type the program's name instead." },
         { "q": "I deleted a program by mistake.", "a": "Open Programs > Deleted programs and tap Restore. Everyone who had access gets it back with their work, grades and chat. After the countdown ends, the program and its courses are deleted permanently; tuition charges, payments, receipts, applications and issued certificates are kept, and each student's final course grades stay on their transcript." },
-        { "q": "What happens when I close a program?", "a": "Nobody new can apply to it, join it or be added to it, and applicants don't see it. Applications already sent can still be decided." }
+        { "q": "What happens when I close a program?", "a": "Nobody new can apply to it, join it or be added to it, and applicants don't see it. Applications already sent can still be decided." },
+        { "q": "Can a program require another one first?", "a": "Yes. In Create Program or Edit, tick \"A prerequisite is required\" and choose the program to complete first. Someone has completed it when they hold its certificate, or when all the work in its courses is graded at your school's passing mark. \"Approval possible\" lets your school admit someone who hasn't completed it, for example after talking to them. Without it, nobody gets in before completing it, not even through an admin. To change your mind, untick the box." }
       ],
       "related": ["admin-courses-terms", "admin-admissions-setup", "admin-record-payment"]
     },
@@ -356,7 +358,7 @@
       "category": "admissions",
       "audience": "admin",
       "minutes": 10,
-      "updated": "2026-12-24",
+      "updated": "2026-12-27",
       "title": "Review and approve applications",
       "summary": "Read each application, decide, and let approval send the congratulations email that doubles as the student's invitation.",
       "before": [
@@ -384,7 +386,8 @@
         { "q": "An applicant without an account lost the link to their application.", "a": "It is in their \"application received\" email, and in every status email you send them. Changing the status (for example to Under Review) sends a new email with the link." },
         { "q": "Someone needs a place but didn't apply online, or applications are closed.", "a": "Send them a student invitation instead: Admissions links to it under \"Admitting someone who didn't apply online?\"." },
         { "q": "The application has a Sponsored badge.", "a": "Someone applied for this student and promised to pay a share of the tuition. Call that sponsor before you approve: see Welcome a sponsor and approve the student." },
-        { "q": "Approving says the payment hasn't been received, or asks for payment first.", "a": "Your school asks for a payment to complete an admission. See Ask for payment to complete an admission." }
+        { "q": "Approving says the payment hasn't been received, or asks for payment first.", "a": "Your school asks for a payment to complete an admission. See Ask for payment to complete an admission." },
+        { "q": "The application says a prerequisite isn't completed.", "a": "The program or course requires another one first. If your school allows exceptions, talk to the applicant, then approve: you're asked to confirm, and your name is recorded. A course enrollment shows Waiting for your approval: tap Let them in, and they're asked to pay what is due, or are enrolled at once when nothing is. If there is no way to confirm, nobody may join without it; to allow exceptions, edit the program or course and tick \"Approval possible\"." }
       ],
       "related": ["admin-admissions-setup", "admin-record-payment", "admin-zelle-confirm", "admin-invite-users", "admin-sponsorships", "admin-admission-payments"]
     },

@@ -1,3 +1,6 @@
+import { findAccountByEmail } from "../lib/guestApplications";
+import { prerequisitesOf, publicPrerequisite } from "../lib/prerequisites";
+import { missingForApplication } from "./applications";
 import { linkWithSchool } from "../lib/notificationSchool";
 import { PROGRAM_CLOSED, applicationIsForClosed } from "../lib/closedPrograms";
 import { Router, type IRouter, type Response } from "express";
@@ -177,6 +180,8 @@ router.get("/schools/:id/admissions/public", optionalAuth, async (req: Authentic
     sponsor: basis?.giving.sponsorshipEnabled ? (basis.quote("sponsor", programId, programId ? ((planByProgram.get(programId) as unknown as PlanRow) ?? null) : null) ?? null) : null,
   });
 
+  const needs = await prerequisitesOf("program", programs ?? []).catch(() => new Map());
+
   res.json({
     admissionPayments: admissionPaymentsOf(null),
     applicationFee: { required: schoolFee.required, amountCents: schoolFee.amountCents, currency: schoolFee.currency },
@@ -194,6 +199,7 @@ router.get("/schools/:id/admissions/public", optionalAuth, async (req: Authentic
           level: p.level ?? null,
           startDate: p.start_date ?? null,
           endDate: p.end_date ?? null,
+          prerequisite: publicPrerequisite(needs.get(p.id as string)),
           price: mapPrice(planByProgram.get(p.id as string)),
           applicationFee: { required: fee.required, amountCents: fee.amountCents, currency: fee.currency },
           admissionPayments: admissionPaymentsOf(p.id as string),
@@ -476,6 +482,12 @@ export async function loadApplicationFor(req: AuthenticatedRequest, res: Respons
   return { app: app as Record<string, unknown>, isOwner, isSchoolAdmin };
 }
 
+/** What the applicant still has to complete, also when they applied by e-mail with an account of their own. */
+async function missingOf(app: Record<string, unknown>) {
+  const accountId = (app.applicant_id as string | null) ?? (app.applicant_email ? ((await findAccountByEmail(app.applicant_email as string))?.id ?? null) : null);
+  return missingForApplication(app, accountId);
+}
+
 async function summarize(app: Record<string, unknown>, includeAdminFields: boolean) {
   const schoolId = app.school_id as string;
   const programId = (app.program_id as string | null) ?? null;
@@ -525,6 +537,8 @@ async function summarize(app: Record<string, unknown>, includeAdminFields: boole
     ...(includeAdminFields
       ? {
           feeWaivedBy: app.fee_waived_by ?? null,
+          // What they still have to complete first (null: nothing, or it couldn't be read; approving asks again).
+          prerequisite: ["approved", "rejected"].includes(String(app.status)) || app.prerequisite_state === "approved" ? null : publicPrerequisite((await missingOf(app).catch(() => []))[0]),
           feeWaiverReason: app.fee_waiver_reason ?? null,
           congratsEmail: {
             status: app.congrats_email_status ?? null,

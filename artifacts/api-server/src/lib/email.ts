@@ -470,21 +470,24 @@ export interface EnrollmentPendingParams {
   studentName: string;
   schoolName: string;
   courseTitle: string;
-  /** What is due to enroll, formatted ("$25.00"). */
-  amount: string;
+  /** What is due to enroll, formatted ("$25.00"); null while the school decides about the prerequisite. */
+  amount: string | null;
+  /** What they haven't completed, when `amount` is null. */
+  prerequisite?: string;
   statusUrl: string;
 }
 
 /** "Pay X to finish enrolling" with the private status link (guests). */
-export async function sendEnrollmentPendingEmail({ to, studentName, schoolName, courseTitle, amount, statusUrl, locale: l = DEFAULT_LOCALE }: EnrollmentPendingParams): Promise<void> {
-  const subject = t(l, 'email.enrollment_pending.subject', { course: courseTitle });
+export async function sendEnrollmentPendingEmail({ to, studentName, schoolName, courseTitle, amount, prerequisite = "", statusUrl, locale: l = DEFAULT_LOCALE }: EnrollmentPendingParams): Promise<void> {
+  const waiting = amount === null;
+  const subject = t(l, waiting ? 'email.enrollment_waiting.subject' : 'email.enrollment_pending.subject', { course: courseTitle });
   const school = escapeHtml(schoolName);
   const course = escapeHtml(courseTitle);
   const body = `
-    ${heading(t(l, 'email.enrollment_pending.heading'))}
+    ${heading(t(l, waiting ? 'email.enrollment_waiting.heading' : 'email.enrollment_pending.heading'))}
     ${paragraph(greeting(l, studentName ? escapeHtml(studentName) : null))}
-    ${paragraph(t(l, 'email.enrollment_pending.body', { course: strong(course), school: strong(school), amount: strong(escapeHtml(amount)) }))}
-    ${paragraph(t(l, 'email.enrollment_pending.status_intro'))}
+    ${paragraph(t(l, waiting ? 'email.enrollment_waiting.body' : 'email.enrollment_pending.body', { course: strong(course), school: strong(school), amount: strong(escapeHtml(amount ?? '')), prerequisite: strong(escapeHtml(prerequisite)) }))}
+    ${paragraph(t(l, waiting ? 'email.enrollment_waiting.status_intro' : 'email.enrollment_pending.status_intro'))}
     <div style="text-align:center;margin-bottom:20px;">${button(escapeHtml(statusUrl), t(l, 'email.enrollment_pending.button'))}</div>
     <div style="margin-top:20px;padding:14px 16px;background:#fff8e1;border-left:4px solid #f59e0b;border-radius:0 4px 4px 0;">
       <p style="margin:0;color:#444444;font-size:13px;">${t(l, 'email.enrollment_pending.private')}</p>

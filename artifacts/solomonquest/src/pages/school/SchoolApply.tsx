@@ -1,3 +1,4 @@
+import { PrerequisiteNote } from "@/components/public/PrerequisiteNote";
 import { pressable } from "@/lib/pressable";
 import { okJson } from "@/lib/okJson";
 import { LoadFailed } from "@/components/common/States";
@@ -966,6 +967,7 @@ export default function SchoolApply() {
                           </div>
                         </div>
                         {p.description && <p className="text-sm text-muted-foreground mt-2 line-clamp-3">{p.description}</p>}
+                        <PrerequisiteNote value={p.prerequisite} detail={active ? "apply" : undefined} className="text-xs text-foreground mt-2" />
                         {p.price?.pricingNote && p.price.amountCents > 0 && (
                           <p className="text-xs text-muted-foreground mt-2">{p.price.pricingNote}</p>
                         )}

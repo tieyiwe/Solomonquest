@@ -306,5 +306,13 @@
     "title": "This school is temporarily unavailable.",
     "body": "Its page, applications and enrolment are paused for now. Please check back later or contact the school directly.",
     "preview": "Preview: this school is suspended. Only platform staff can see this page."
+  },
+  "prerequisite": {
+    "requires": "Requires: {{name}}",
+    "canAsk": "Haven't completed it? You can still ask to join: the school decides, and you pay nothing for this course before it says yes.",
+    "canApply": "Haven't completed it? You can still apply: the school decides.",
+    "strict": "You can join once you have completed it.",
+    "waiting": "Waiting for the school's approval",
+    "waitingBody": "{{school}} decides whether you can join {{course}} without having completed {{name}}. There is nothing to pay until then."
   }
 }

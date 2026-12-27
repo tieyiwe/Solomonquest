@@ -41,7 +41,7 @@ import { Dialog } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { isToday, isFuture, parseISO } from "date-fns";
 import { t, hasKey } from "@/i18n";
-import { formatDateTime, formatDayShort, formatTime, formatDate as fmtDate } from "@/i18n/format";
+import { formatDateTime, formatDayShort, formatClock, formatTime, formatDate as fmtDate } from "@/i18n/format";
 import AttendanceCheckin from "@/components/AttendanceCheckin";
 import { reportLiveSessionJoin } from "@/lib/attendance";
 import { formatScheduleDate } from "@/components/assignments/Schedule";
@@ -90,6 +90,7 @@ interface Course {
   // snake_case names were never sent, so live classes never showed here.
   isLive?: boolean;
   classDate?: string | null;
+  classStartTime?: string | null;
   classEndTime?: string | null;
 }
 
@@ -138,19 +139,17 @@ function gradeColor(pct: number) {
   return "text-destructive";
 }
 
-// courses.class_date is a DATE column ("YYYY-MM-DD"); the only time of day
-// is the free-text class_end_time. Formatting the date with "h:mm a" showed
-// every live class as starting at 12:00 AM.
-function liveClassLabel(classDate?: string | null, classEndTime?: string | null): string | null {
+// courses.class_date is a DATE column ("YYYY-MM-DD"); the times of day are
+// separate. Formatting the date with "h:mm a" showed every live class as
+// starting at 12:00 AM.
+function liveClassLabel(classDate?: string | null, classStartTime?: string | null, classEndTime?: string | null): string | null {
   if (!classDate) return null;
   try {
     const d = parseISO(classDate);
-    const until = classEndTime ? t("student.overview.until", { time: classEndTime }) : "";
-    if (classDate.length > 10) {
-      return isToday(d)
-        ? t("student.overview.todayAt", { time: formatTime(d) })
-        : t("student.overview.dayAt", { day: formatDayShort(d), time: formatTime(d) });
-    }
+    const end = formatClock(classEndTime);
+    const until = end ? t("student.overview.until", { time: end }) : "";
+    const start = formatClock(classStartTime) || (classDate.length > 10 ? formatTime(d) : "");
+    if (start) return (isToday(d) ? t("student.overview.todayAt", { time: start }) : t("student.overview.dayAt", { day: formatDayShort(d), time: start })) + until;
     return `${isToday(d) ? t("common.today") : formatDayShort(d)}${until}`;
   } catch {
     return classDate;
@@ -564,7 +563,7 @@ export default function StudentOverview() {
                 <div className="grid grid-cols-1 gap-3 sm:gap-4 sm:grid-cols-2">
                   {courses.map((course) => {
                     const activeRoom = activeSessions[course.id];
-                    const classDisplay = course.isLive ? liveClassLabel(course.classDate, course.classEndTime) : null;
+                    const classDisplay = course.isLive ? liveClassLabel(course.classDate, course.classStartTime, course.classEndTime) : null;
 
                     return (
                       <Card
@@ -655,7 +654,7 @@ export default function StudentOverview() {
                 <div className="space-y-3">
                   {upcomingLive.map((course) => {
                     const activeRoom = activeSessions[course.id];
-                    const classDisplay = liveClassLabel(course.classDate, course.classEndTime);
+                    const classDisplay = liveClassLabel(course.classDate, course.classStartTime, course.classEndTime);
                     return (
                       <Card
                         key={course.id}

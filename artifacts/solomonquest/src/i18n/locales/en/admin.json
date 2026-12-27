@@ -915,7 +915,6 @@
     "auditRemoved": "{{actor}} removed {{teacher}} from this course",
     "backToDashboard": "Back to Dashboard",
     "builtBy": "Built by <b>{{name}}</b> on {{date}}",
-    "classDateTime": "Class Date & Time",
     "colActions": "Actions",
     "colCodeTerm": "Code & Term",
     "colCourse": "Course",
@@ -1065,7 +1064,14 @@
       "adminOnly": "An admin sets how people pay for this course (Tuition).",
       "saveFailedDraft": "The course was created as a draft because its price couldn't be saved. Set the price in Tuition, then publish it.",
       "publishFailed": "The course and its price were saved, but it couldn't be published. Publish it from the course list."
-    }
+    },
+    "noSemester": "No semester",
+    "endBeforeStart": "The end date can't be before the start date",
+    "classEndsBeforeStart": "The class must end after it starts",
+    "classDay": "Class day",
+    "startTime": "Start time",
+    "noTermsYet": "Your school has no terms yet, so there is nothing to choose here.",
+    "addTermFirst": "Add a term"
   },
   "danger": {
     "areYouSure": "Are you absolutely sure?",
@@ -2127,5 +2133,35 @@
     "changes_other": "{{count}} changes were made.",
     "see": "See the audit log",
     "dismiss": "Dismiss"
+  },
+  "prerequisite": {
+    "required": "Choose what must be completed first, or untick the box.",
+    "completedHint": "Completed means they hold its certificate, or all its work is graded at your school's passing mark.",
+    "approval": "Approval possible",
+    "approvalOn": "Someone who hasn't completed it can still ask, and your school decides whether to let them in, for example after talking to them.",
+    "approvalOff": "Nobody gets in before completing it, not even through an admin.",
+    "inProgram": "A course in a program follows the program's prerequisite. Set it on the program.",
+    "askTitle": "Prerequisite not completed",
+    "askBody": "{{student}} hasn't completed {{name}}, which {{forName}} requires. Let them in anyway, for example because you've talked to them?",
+    "strictBody": "{{student}} hasn't completed {{name}}, and {{forName}} lets nobody in without it. To make exceptions, edit {{forName}} and tick \"Approval possible\".",
+    "letIn": "Let them in",
+    "panelTitle": "{{name}} not completed yet",
+    "panelBody": "You'll be asked to confirm when you approve.",
+    "panelStrict": "Nobody gets in without it. To make exceptions, edit the program or course and tick \"Approval possible\".",
+    "waitingBody": "They're waiting for your decision. Nothing has been paid. If you let them in, they're asked to pay what is due, or are enrolled at once when nothing is.",
+    "waiting": "Waiting for your approval",
+    "allowedToast": "Let in. They've been asked to pay.",
+    "program": {
+      "check": "A prerequisite is required: another program must be completed first",
+      "pick": "Program to complete first",
+      "choose": "Choose a program",
+      "none": "There is no other program to choose yet."
+    },
+    "course": {
+      "check": "A prerequisite is required: another course must be completed first",
+      "pick": "Course to complete first",
+      "choose": "Choose a course",
+      "none": "There is no other course to choose yet."
+    }
   }
 }

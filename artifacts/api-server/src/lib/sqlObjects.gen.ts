@@ -91,4 +91,6 @@ export const SQL_OBJECTS: Record<string, string> = {
   "chat-delete-for-me.sql": "t:chat_direct_hides f:sq_chat_not_cleared",
   "course-leavers.sql": "t:course_leavers f:sq_course_grades_now",
   "platform-controls.sql": "t:platform_announcements t:platform_announcement_people t:platform_health_log f:sq_note_health f:sq_health_summary f:sq_announcement_counts",
+  "course-class-time.sql": "c:courses.class_start_time",
+  "prerequisites.sql": "c:programs.prerequisite_program_id c:programs.prerequisite_approval c:courses.prerequisite_course_id c:courses.prerequisite_approval c:student_applications.prerequisite_state c:student_applications.prerequisite_approved_by c:student_applications.prerequisite_approved_at",
 };

@@ -67,7 +67,8 @@
     "sponsored_account_exists": "Mwanafunzi anayefadhiliwa tayari ana akaunti. Kubali kutoka kwenye maombi.",
     "payment_unpaid": "Malipo ya ombi hili bado hayajapokelewa.",
     "payment_returned": "Kilicholipwa na ombi hili kilirudishwa.",
-    "payment_refund_open": "Marejesho ya ombi hili bado yanaendelea. Yakamilishe kabla ya kukubali."
+    "payment_refund_open": "Marejesho ya ombi hili bado yanaendelea. Yakamilishe kabla ya kukubali.",
+    "prerequisite_missing": "Hajakamilisha sharti la awali. Ongeza au idhinisha mmoja mmoja ili uamue."
   },
   "users": {
     "barLabel": "Vitendo vya pamoja kwa watu",

@@ -1,3 +1,4 @@
+import { prerequisitesOf, publicPrerequisite } from "../lib/prerequisites";
 import { Router, type IRouter, type Response } from "express";
 import { supabaseAdmin } from "../lib/supabase";
 import { requireAuth, optionalAuth, type AuthenticatedRequest } from "../middlewares/auth";
@@ -64,7 +65,7 @@ router.get("/schools/:id/standalone-courses", optionalAuth, async (req: Authenti
   if (!(await publicSchoolVisible(req, res, school))) return;
   const { data: rows, error } = await supabaseAdmin
     .from("courses")
-    .select("id, title, code, description, term, teacher_id")
+    .select("*")
     .eq("school_id", schoolId)
     .eq("is_published", true)
     .is("program_id", null)
@@ -82,6 +83,7 @@ router.get("/schools/:id/standalone-courses", optionalAuth, async (req: Authenti
     teacherIds.length ? supabaseAdmin.from("profiles").select("id, first_name, last_name").in("id", teacherIds) : Promise.resolve({ data: [] as { id: string; first_name: string | null; last_name: string | null }[] }),
     hasStandaloneEnrollment(),
   ]);
+  const needs = await prerequisitesOf("course", courses).catch(() => new Map());
   const teacherName = new Map((teachers ?? []).map((tc) => [tc.id as string, [tc.first_name, tc.last_name].filter(Boolean).join(" ") || null]));
   res.json({
     enrollmentOpen,
@@ -94,6 +96,7 @@ router.get("/schools/:id/standalone-courses", optionalAuth, async (req: Authenti
       term: c.term ?? null,
       teacherName: c.teacher_id ? teacherName.get(c.teacher_id as string) ?? null : null,
       pricing: publicPricing(pricing.get(c.id as string)!),
+      prerequisite: publicPrerequisite(needs.get(c.id as string)),
     })),
   });
 });
@@ -109,7 +112,7 @@ function answer(res: Response, course: EnrollableCourse, made: CreatedEnrollment
     id: made.application.id,
     reference: applicationReference(made.application.id as string),
     statusToken: made.statusToken,
-    status: enrolled ? "enrolled" : made.application.status === "rejected" ? "declined" : "awaiting_payment",
+    status: enrolled ? "enrolled" : made.application.status === "rejected" ? "declined" : made.application.prerequisite_state === "waiting" ? "awaiting_approval" : "awaiting_payment",
     dueCents: enrolled ? 0 : made.dueCents,
     currency: made.currency,
     course: { id: course.id, title: course.title },

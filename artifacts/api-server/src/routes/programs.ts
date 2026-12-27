@@ -12,6 +12,7 @@ import { logger } from "../lib/logger";
 import { logPlatformAction } from "../lib/auditLog";
 import { invalidateHiddenIndex, isMissingSoftDeleteColumn, PROGRAM_DELETED } from "../lib/deletedPrograms";
 import { missingProgramDates, PROGRAM_DATES_SETUP, readProgramDates } from "../lib/programDates";
+import { missingPrerequisites, PREREQUISITE_LOOKUP_FAILED, PREREQUISITE_SETUP, prerequisiteRefusal, prerequisiteSetupMissing, readPrerequisite } from "../lib/prerequisites";
 import { accountHasPassword, reauthRetryAfterSeconds, verifyCurrentPassword } from "../lib/reauth";
 
 const router: IRouter = Router();
@@ -49,6 +50,11 @@ router.post("/programs", requireAuth, async (req: AuthenticatedRequest, res): Pr
     res.status(400).json({ code: dates.code, error: dates.error });
     return;
   }
+  const needs = await readPrerequisite("program", req.body, { id: null, schoolId: req.schoolId ?? null });
+  if (!needs.ok) {
+    res.status(400).json({ error: needs.error });
+    return;
+  }
 
   const { data, error } = await supabaseAdmin
     .from("programs")
@@ -60,12 +66,18 @@ router.post("/programs", requireAuth, async (req: AuthenticatedRequest, res): Pr
       level: level ?? null,
       is_active: true,
       ...dates.updates,
+      // Only when one is chosen: before prerequisites.sql has run, programs are made as before.
+      ...(needs.updates.prerequisite_program_id ? needs.updates : {}),
     })
     .select()
     .single();
 
   if (missingProgramDates(error)) {
     res.status(503).json(PROGRAM_DATES_SETUP);
+    return;
+  }
+  if (prerequisiteSetupMissing(error)) {
+    res.status(503).json(PREREQUISITE_SETUP);
     return;
   }
   if (error) {
@@ -267,6 +279,12 @@ router.patch("/programs/:id", requireAuth, async (req: AuthenticatedRequest, res
     return;
   }
   Object.assign(updates, dates.updates);
+  const needs = await readPrerequisite("program", req.body, { id, schoolId: current.school_id });
+  if (!needs.ok) {
+    res.status(400).json({ error: needs.error });
+    return;
+  }
+  if ("prerequisite_program_id" in current || needs.updates.prerequisite_program_id) Object.assign(updates, needs.updates);
   // Closing and reopening: the "next season's dates" reminders count from here.
   if (isActive !== undefined && "closed_at" in current && (isActive === false) !== (current.is_active === false)) {
     updates.closed_at = isActive === false ? new Date().toISOString() : null;
@@ -283,6 +301,10 @@ router.patch("/programs/:id", requireAuth, async (req: AuthenticatedRequest, res
 
   if (missingProgramDates(error)) {
     res.status(503).json(PROGRAM_DATES_SETUP);
+    return;
+  }
+  if (prerequisiteSetupMissing(error)) {
+    res.status(503).json(PREREQUISITE_SETUP);
     return;
   }
   if (error || !data) {
@@ -679,7 +701,7 @@ router.post(
     }
 
     const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
-    const { studentId } = req.body as { studentId?: string };
+    const { studentId, prerequisiteOverride } = req.body as { studentId?: string; prerequisiteOverride?: boolean };
 
     if (!studentId) {
       res.status(400).json({ error: "studentId is required" });
@@ -719,6 +741,19 @@ router.post(
       return;
     }
 
+    let missing: Awaited<ReturnType<typeof missingPrerequisites>>;
+    try {
+      missing = await missingPrerequisites({ schoolId: req.schoolId!, programIds: [id], studentId });
+    } catch {
+      res.status(503).json(PREREQUISITE_LOOKUP_FAILED);
+      return;
+    }
+    const needed = prerequisiteRefusal(missing, prerequisiteOverride === true);
+    if (needed) {
+      res.status(needed.status).json(needed.body);
+      return;
+    }
+
     const { data: courses, error: coursesError } = await supabaseAdmin
       .from("courses")
       .select("id")
@@ -750,6 +785,7 @@ router.post(
       dedupeWindowSeconds: 600,
     }).catch((err) => logger.error({ err }, "Failed to notify student of program enrollment"));
 
+    if (missing.length) void logPlatformAction({ action: "prerequisite.approved", performedBy: req.userId, targetType: "program", targetId: id, schoolId: req.schoolId ?? null, metadata: { studentId, prerequisite: missing[0].name } });
     res.json({ success: true, enrolledCourses: (courses ?? []).length });
   }
 );
@@ -765,6 +801,8 @@ function mapProgram(p: Record<string, unknown>) {
     isActive: p.is_active,
     startDate: p.start_date ?? null,
     endDate: p.end_date ?? null,
+    prerequisiteProgramId: p.prerequisite_program_id ?? null,
+    prerequisiteApproval: p.prerequisite_approval !== false,
   };
 }
 

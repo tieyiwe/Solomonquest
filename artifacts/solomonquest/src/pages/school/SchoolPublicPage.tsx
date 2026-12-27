@@ -18,7 +18,7 @@ import { Container, Eyebrow, PaperBackdrop, goldCta, quietCta } from "@/componen
 import { rich } from "@/components/public/RichText";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 import { t } from "@/i18n";
-import { formatDayShort, formatTime } from "@/i18n/format";
+import { formatDayShort, formatClock, formatTime } from "@/i18n/format";
 import {
   BookOpen,
   Users,
@@ -144,6 +144,7 @@ interface Course {
   teacherName?: string;
   isLive?: boolean;
   classDate?: string | null;
+  classStartTime?: string | null;
   term?: string;
 }
 
@@ -961,8 +962,8 @@ export default function SchoolPublicPage() {
                         {course.isLive && course.classDate && (
                           <p className="mt-2 text-sm font-medium text-primary">
                             {/* A class saved as a day only has no time to show (midnight UTC read as "5:00 PM"). */}
-                            {String(course.classDate).includes("T")
-                              ? t("schoolSite.page.nextClass", { date: formatDayShort(course.classDate), time: formatTime(course.classDate) })
+                            {course.classStartTime || String(course.classDate).includes("T")
+                              ? t("schoolSite.page.nextClass", { date: formatDayShort(course.classDate), time: formatClock(course.classStartTime) || formatTime(course.classDate) })
                               : t("schoolSite.page.nextClassDay", { date: formatDayShort(course.classDate) })}
                           </p>
                         )}

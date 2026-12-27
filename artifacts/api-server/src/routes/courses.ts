@@ -9,6 +9,8 @@ import { requireAuth, optionalAuth, type AuthenticatedRequest } from "../middlew
 import { publicSchoolVisible } from "../lib/publicSchool";
 import { courseLimit } from "../lib/platformLimits";
 import { schoolRoleOf, tenantLookupFailed, type SchoolRole } from "../lib/tenant";
+import { missingPrerequisites, PREREQUISITE_LOOKUP_FAILED, PREREQUISITE_SETUP, prerequisiteRefusal, prerequisiteSetupMissing, prerequisitesOf, publicPrerequisite, readPrerequisite } from "../lib/prerequisites";
+import { isCalendarDate } from "../lib/tuitionLedgerCore";
 import { enrollStudentInCourse } from "../lib/enrollment";
 import { PROGRAM_CLOSED, anyClosed, closedAmong } from "../lib/closedPrograms";
 import { activeCourseIdsOf, learnersOf } from "../lib/courseAccess";
@@ -150,6 +152,7 @@ router.get("/courses/public", optionalAuth, async (req: AuthenticatedRequest, re
   // (enrichCourses) also carried who created the course, the teacher's
   // account id and the grading weights, to anyone.
   const courses = await enrichCourses((data ?? []).filter((c) => !closed.has(String(c.program_id ?? ""))));
+  const needs = await prerequisitesOf("course", data ?? []).catch(() => new Map());
   res.json(
     courses.map((c) => ({
       id: c.id,
@@ -164,9 +167,11 @@ router.get("/courses/public", optionalAuth, async (req: AuthenticatedRequest, re
       isPublished: c.isPublished,
       isLive: c.isLive,
       classDate: c.classDate,
+      classStartTime: c.classStartTime,
       classEndTime: c.classEndTime,
       teacherName: c.teacherName,
       studentCount: c.studentCount,
+      prerequisite: publicPrerequisite(needs.get(String(c.id))),
     })),
   );
 });
@@ -279,6 +284,30 @@ router.get("/courses", requireAuth, async (req: AuthenticatedRequest, res): Prom
 });
 
 // Create course
+/** What is wrong with the days and times sent for a course, or null. Null and "" mean "none". */
+function courseDatesProblem(b: Record<string, unknown>, current?: { term_start_date?: string | null; term_end_date?: string | null }): string | null {
+  const given = (v: unknown) => v !== undefined && v !== null && v !== "";
+  for (const v of [b.termStartDate, b.termEndDate, b.classDate, b.class_date]) {
+    // An older page sends a class day with a time after it ("2027-02-03T09:30").
+    if (given(v) && (typeof v !== "string" || !isCalendarDate(v.slice(0, 10)))) return "Dates must be real dates (YYYY-MM-DD)";
+  }
+  const start = b.termStartDate !== undefined ? b.termStartDate : current?.term_start_date;
+  const end = b.termEndDate !== undefined ? b.termEndDate : current?.term_end_date;
+  if (given(start) && given(end) && String(end).slice(0, 10) < String(start).slice(0, 10)) return "The end date can't be before the start date";
+  const from = classTime(b.classStartTime ?? b.class_start_time);
+  const to = classTime(b.classEndTime ?? b.class_end_time);
+  if (from && to && to <= from) return "The class must end after it starts";
+  return null;
+}
+
+/** "09:30" out of "09:30", "09:30:00" or an older page's "2027-02-03T09:30"; null when there is none. */
+function classTime(v: unknown): string | null {
+  return (typeof v === "string" && /(?:^|T)([01]\d|2[0-3]):([0-5]\d)/.exec(v)?.[0].replace("T", "")) || null;
+}
+
+/** An emptied box is no value: "" in a date column is refused by the database. */
+const orNull = (v: unknown) => (v === "" || v === undefined ? null : v);
+
 router.post("/courses", requireAuth, async (req: AuthenticatedRequest, res): Promise<void> => {
   if (!canManageCourses(req.userRole)) {
     res.status(403).json({ error: "Forbidden" });
@@ -287,7 +316,7 @@ router.post("/courses", requireAuth, async (req: AuthenticatedRequest, res): Pro
 
   const {
     title, programId, teacherId, code, term, termStartDate, termEndDate, termId, description,
-    isPublished, attendanceWeightPercent, isLive, classDate, classEndTime,
+    isPublished, attendanceWeightPercent, isLive, classDate, classStartTime, classEndTime,
   } = req.body;
 
   if (!title) {
@@ -300,6 +329,12 @@ router.post("/courses", requireAuth, async (req: AuthenticatedRequest, res): Pro
     (typeof attendanceWeightPercent !== "number" || attendanceWeightPercent < 0 || attendanceWeightPercent > 100)
   ) {
     res.status(400).json({ error: "attendanceWeightPercent must be a number between 0 and 100" });
+    return;
+  }
+
+  const dates = courseDatesProblem(req.body);
+  if (dates) {
+    res.status(400).json({ error: dates });
     return;
   }
 
@@ -327,38 +362,53 @@ router.post("/courses", requireAuth, async (req: AuthenticatedRequest, res): Pro
     }
   }
 
+  const needs = await readPrerequisite("course", req.body, { id: null, schoolId: req.schoolId ?? null });
+  if (!needs.ok) {
+    res.status(400).json({ error: needs.error });
+    return;
+  }
+
   const full = req.schoolId ? await courseLimit(req.schoolId) : null;
   if (full) {
     res.status(full.status).json(full.body);
     return;
   }
 
+  const startsAt = isLive === true ? classTime(classStartTime) ?? classTime(String(classDate ?? "").slice(10)) : null;
   const { data, error } = await supabaseAdmin
     .from("courses")
     .insert({
       school_id: req.schoolId,
       title,
-      program_id: programId ?? null,
-      teacher_id: teacherId ?? null,
-      code: code ?? null,
-      term: term ?? null,
-      term_start_date: termStartDate ?? null,
-      term_end_date: termEndDate ?? null,
-      term_id: termId ?? null,
-      description: description ?? null,
+      program_id: orNull(programId),
+      teacher_id: orNull(teacherId),
+      code: orNull(code),
+      term: orNull(term),
+      term_start_date: orNull(termStartDate),
+      term_end_date: orNull(termEndDate),
+      term_id: orNull(termId),
+      description: orNull(description),
       // The create form sends Published / attendance weight / live-class
       // fields; they used to be dropped (every new course came out
       // unpublished, 0% attendance weight, not live) until a second edit.
       is_published: isPublished === true,
       attendance_weight_percent: attendanceWeightPercent ?? 0,
       is_live: isLive === true,
-      class_date: isLive === true && classDate ? classDate : null,
-      class_end_time: isLive === true && classEndTime ? classEndTime : null,
+      class_date: isLive === true && classDate ? String(classDate).slice(0, 10) : null,
+      // Only when there is one: before course-class-time.sql has run, every other course can still be made.
+      ...(startsAt ? { class_start_time: startsAt } : {}),
+      class_end_time: isLive === true ? classTime(classEndTime) : null,
       created_by: req.userId,
+      // A course inside a program has none of its own (lib/prerequisites.ts).
+      ...(needs.updates.prerequisite_course_id && !programId ? needs.updates : {}),
     })
     .select()
     .single();
 
+  if (prerequisiteSetupMissing(error)) {
+    res.status(503).json(PREREQUISITE_SETUP);
+    return;
+  }
   if (error) {
     res.status(400).json({ error: error.message });
     return;
@@ -432,6 +482,13 @@ router.patch("/courses/:id", requireAuth, async (req: AuthenticatedRequest, res)
 
   const { title, programId, teacherId, code, term, termStartDate, termEndDate, termId, description, isPublished, attendanceWeightPercent } = req.body;
 
+  const { data: datesNow } = await supabaseAdmin.from("courses").select("*").eq("id", id).maybeSingle();
+  const dates = courseDatesProblem(req.body, datesNow ?? undefined);
+  if (dates && (termStartDate !== undefined || termEndDate !== undefined)) {
+    res.status(400).json({ error: dates });
+    return;
+  }
+
   if (termId) {
     const { data: termRow } = await supabaseAdmin.from("terms").select("id").eq("id", termId).eq("school_id", req.schoolId ?? "").maybeSingle();
     if (!termRow && req.userRole !== "super_admin") {
@@ -466,16 +523,25 @@ router.patch("/courses/:id", requireAuth, async (req: AuthenticatedRequest, res)
 
   const updates: Record<string, unknown> = {};
   if (title !== undefined) updates.title = title;
-  if (programId !== undefined) updates.program_id = programId;
-  if (teacherId !== undefined) updates.teacher_id = teacherId;
-  if (code !== undefined) updates.code = code;
-  if (term !== undefined) updates.term = term;
-  if (termStartDate !== undefined) updates.term_start_date = termStartDate;
-  if (termEndDate !== undefined) updates.term_end_date = termEndDate;
-  if (termId !== undefined) updates.term_id = termId;
-  if (description !== undefined) updates.description = description;
+  if (programId !== undefined) updates.program_id = orNull(programId);
+  if (teacherId !== undefined) updates.teacher_id = orNull(teacherId);
+  if (code !== undefined) updates.code = orNull(code);
+  if (term !== undefined) updates.term = orNull(term);
+  if (termStartDate !== undefined) updates.term_start_date = orNull(termStartDate);
+  if (termEndDate !== undefined) updates.term_end_date = orNull(termEndDate);
+  if (termId !== undefined) updates.term_id = orNull(termId);
+  if (description !== undefined) updates.description = orNull(description);
   if (isPublished !== undefined) updates.is_published = isPublished;
   if (attendanceWeightPercent !== undefined) updates.attendance_weight_percent = attendanceWeightPercent;
+
+  const needs = await readPrerequisite("course", req.body, { id, schoolId: access.schoolId ?? null });
+  if (!needs.ok) {
+    res.status(400).json({ error: needs.error });
+    return;
+  }
+  // Moved into a program: the program's prerequisite is the one that counts.
+  if (programId) Object.assign(needs.updates, { prerequisite_course_id: null });
+  if (needs.updates.prerequisite_course_id || (datesNow && "prerequisite_course_id" in datesNow)) Object.assign(updates, needs.updates);
 
   // Capture the pre-update teacher so a reassignment can be logged with
   // both sides of the change — fetched before the write, not from
@@ -509,6 +575,10 @@ router.patch("/courses/:id", requireAuth, async (req: AuthenticatedRequest, res)
     if (teacherId) notifyTeacherAssigned(String(teacherId), data as Record<string, unknown>, req.userId ?? null);
   }
 
+  if (prerequisiteSetupMissing(error)) {
+    res.status(503).json(PREREQUISITE_SETUP);
+    return;
+  }
   if (error || !data) {
     res.status(404).json({ error: "Course not found" });
     return;
@@ -831,6 +901,19 @@ router.post("/courses/:id/enroll", requireAuth, async (req: AuthenticatedRequest
     return;
   }
 
+  let missing: Awaited<ReturnType<typeof missingPrerequisites>>;
+  try {
+    missing = await missingPrerequisites({ schoolId: access.schoolId!, courseIds: [id], studentId });
+  } catch {
+    res.status(503).json(PREREQUISITE_LOOKUP_FAILED);
+    return;
+  }
+  const needed = prerequisiteRefusal(missing, req.body?.prerequisiteOverride === true);
+  if (needed) {
+    res.status(needed.status).json(needed.body);
+    return;
+  }
+
   try {
     await enrollStudentInCourse(id, studentId);
   } catch (err) {
@@ -839,6 +922,7 @@ router.post("/courses/:id/enroll", requireAuth, async (req: AuthenticatedRequest
     return;
   }
 
+  if (missing.length) void logPlatformAction({ action: "prerequisite.approved", performedBy: req.userId, targetType: "course", targetId: id, schoolId: access.schoolId ?? null, metadata: { studentId, prerequisite: missing[0].name } });
   res.status(201).json({ courseId: id, studentId, status: "active" });
 });
 
@@ -858,12 +942,23 @@ router.put("/courses/:id/live-settings", requireAuth, async (req: AuthenticatedR
     return;
   }
 
-  const { is_live, class_date, class_end_time } = req.body;
+  const { is_live, class_date, class_start_time, class_end_time } = req.body;
+  const dates = courseDatesProblem(req.body);
+  if (dates) {
+    res.status(400).json({ error: dates });
+    return;
+  }
 
   const updates: Record<string, unknown> = {};
   if (is_live !== undefined) updates.is_live = is_live;
-  if (class_date !== undefined) updates.class_date = class_date;
-  if (class_end_time !== undefined) updates.class_end_time = class_end_time;
+  if (class_date !== undefined) updates.class_date = class_date ? String(class_date).slice(0, 10) : null;
+  if (class_start_time !== undefined) {
+    const at = classTime(class_start_time);
+    // Emptying it where the column isn't there yet (course-class-time.sql) is nothing to do.
+    const kept = at ? true : !(await supabaseAdmin.from("courses").select("class_start_time").limit(0)).error;
+    if (kept) updates.class_start_time = at;
+  }
+  if (class_end_time !== undefined) updates.class_end_time = classTime(class_end_time);
 
   const { data, error } = await supabaseAdmin
     .from("courses")
@@ -959,6 +1054,9 @@ async function enrichCourse(c: Record<string, unknown>) {
     // dashboard never showed a live class / check-in.
     isLive: c.is_live ?? false,
     classDate: c.class_date ?? null,
+    classStartTime: c.class_start_time ?? null,
+    prerequisiteCourseId: c.prerequisite_course_id ?? null,
+    prerequisiteApproval: c.prerequisite_approval !== false,
     classEndTime: c.class_end_time ?? null,
     teacherName,
     studentCount,
@@ -1018,6 +1116,9 @@ async function enrichCourses(rows: Record<string, unknown>[]) {
     isPublished: c.is_published,
     isLive: c.is_live ?? false,
     classDate: c.class_date ?? null,
+    classStartTime: c.class_start_time ?? null,
+    prerequisiteCourseId: c.prerequisite_course_id ?? null,
+    prerequisiteApproval: c.prerequisite_approval !== false,
     classEndTime: c.class_end_time ?? null,
     teacherName: c.teacher_id ? nameById.get(c.teacher_id as string) ?? null : null,
     studentCount: countByCourse.get(c.id as string) ?? 0,

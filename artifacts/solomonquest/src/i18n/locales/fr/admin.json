@@ -915,7 +915,6 @@
     "auditRemoved": "{{actor}} a retiré {{teacher}} de ce cours",
     "backToDashboard": "Retour au tableau de bord",
     "builtBy": "Créé par <b>{{name}}</b> le {{date}}",
-    "classDateTime": "Date et heure du cours",
     "colActions": "Actions",
     "colCodeTerm": "Code et période",
     "colCourse": "Cours",
@@ -1065,7 +1064,14 @@
       "adminOnly": "Un administrateur définit le paiement de ce cours (Frais de scolarité).",
       "saveFailedDraft": "Le cours a été créé en brouillon car son prix n'a pas pu être enregistré. Définissez le prix dans Frais de scolarité, puis publiez-le.",
       "publishFailed": "Le cours et son prix sont enregistrés, mais il n'a pas pu être publié. Publiez-le depuis la liste des cours."
-    }
+    },
+    "noSemester": "Aucun semestre",
+    "endBeforeStart": "La date de fin ne peut pas précéder la date de début",
+    "classEndsBeforeStart": "Le cours doit se terminer après avoir commencé",
+    "classDay": "Jour du cours",
+    "startTime": "Heure de début",
+    "noTermsYet": "Votre école n'a pas encore de période : il n'y a rien à choisir ici.",
+    "addTermFirst": "Ajouter une période"
   },
   "danger": {
     "areYouSure": "En êtes-vous vraiment sûr ?",
@@ -2127,5 +2133,35 @@
     "changes_other": "{{count}} modifications ont été faites.",
     "see": "Voir le journal d'audit",
     "dismiss": "Fermer"
+  },
+  "prerequisite": {
+    "required": "Choisissez ce qui doit être terminé d'abord, ou décochez la case.",
+    "completedHint": "Terminé signifie : le certificat a été obtenu, ou tout le travail est noté avec la note de passage de votre établissement.",
+    "approval": "Approbation possible",
+    "approvalOn": "Une personne qui ne l'a pas terminé peut quand même demander, et votre établissement décide de l'accepter ou non, par exemple après un entretien.",
+    "approvalOff": "Personne n'entre avant de l'avoir terminé, même par l'intermédiaire d'un administrateur.",
+    "inProgram": "Un cours d'un programme suit le prérequis du programme. Définissez-le dans le programme.",
+    "askTitle": "Prérequis non terminé",
+    "askBody": "{{student}} n'a pas terminé {{name}}, exigé par {{forName}}. L'accepter quand même, par exemple parce que vous lui avez parlé ?",
+    "strictBody": "{{student}} n'a pas terminé {{name}}, et {{forName}} n'accepte personne sans cela. Pour faire des exceptions, modifiez {{forName}} et cochez « Approbation possible ».",
+    "letIn": "Accepter",
+    "panelTitle": "{{name}} pas encore terminé",
+    "panelBody": "Une confirmation vous sera demandée au moment d'approuver.",
+    "panelStrict": "Personne n'entre sans cela. Pour faire des exceptions, modifiez le programme ou le cours et cochez « Approbation possible ».",
+    "waitingBody": "Cette personne attend votre décision. Rien n'a été payé. Si vous l'acceptez, le paiement dû lui est demandé, ou elle est inscrite aussitôt s'il n'y a rien à payer.",
+    "waiting": "En attente de votre approbation",
+    "allowedToast": "Accepté. Le paiement lui a été demandé.",
+    "program": {
+      "check": "Un prérequis est exigé : un autre programme doit être terminé d'abord",
+      "pick": "Programme à terminer d'abord",
+      "choose": "Choisissez un programme",
+      "none": "Il n'y a pas encore d'autre programme à choisir."
+    },
+    "course": {
+      "check": "Un prérequis est exigé : un autre cours doit être terminé d'abord",
+      "pick": "Cours à terminer d'abord",
+      "choose": "Choisissez un cours",
+      "none": "Il n'y a pas encore d'autre cours à choisir."
+    }
   }
 }

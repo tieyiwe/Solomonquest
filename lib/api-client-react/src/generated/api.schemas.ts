@@ -116,6 +116,8 @@ export interface Program {
   isActive: boolean;
   startDate?: string | null;
   endDate?: string | null;
+  prerequisiteProgramId?: string | null;
+  prerequisiteApproval?: boolean;
 }
 
 export interface ProgramInput {
@@ -125,6 +127,8 @@ export interface ProgramInput {
   level?: string;
   startDate: string;
   endDate: string;
+  prerequisiteProgramId?: string | null;
+  prerequisiteApproval?: boolean;
 }
 
 export interface ProgramUpdate {
@@ -135,6 +139,8 @@ export interface ProgramUpdate {
   isActive?: boolean;
   startDate?: string;
   endDate?: string;
+  prerequisiteProgramId?: string | null;
+  prerequisiteApproval?: boolean;
 }
 
 export interface Course {
@@ -160,6 +166,8 @@ export interface Course {
   teacherName?: string | null;
   /** @nullable */
   studentCount?: number | null;
+  prerequisiteCourseId?: string | null;
+  prerequisiteApproval?: boolean;
 }
 
 export interface CourseInput {
@@ -171,6 +179,8 @@ export interface CourseInput {
   termStartDate?: string;
   termEndDate?: string;
   description?: string;
+  prerequisiteCourseId?: string | null;
+  prerequisiteApproval?: boolean;
 }
 
 export interface CourseUpdate {
@@ -183,6 +193,8 @@ export interface CourseUpdate {
   termEndDate?: string;
   description?: string;
   isPublished?: boolean;
+  prerequisiteCourseId?: string | null;
+  prerequisiteApproval?: boolean;
 }
 
 export interface Enrollment {

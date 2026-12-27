@@ -67,7 +67,8 @@
     "sponsored_account_exists": "The sponsored student already has an account. Approve from the application.",
     "payment_unpaid": "The payment due with this application hasn't been received yet.",
     "payment_returned": "What was paid with this application was given back.",
-    "payment_refund_open": "A refund for this application is still under way. Finish it before approving."
+    "payment_refund_open": "A refund for this application is still under way. Finish it before approving.",
+    "prerequisite_missing": "Hasn't completed the prerequisite. Add or approve them one at a time to decide."
   },
   "users": {
     "barLabel": "Bulk actions for people",

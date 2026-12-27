@@ -306,5 +306,13 @@
     "title": "Shule hii haipatikani kwa muda.",
     "body": "Ukurasa wake, maombi na usajili vimesimamishwa kwa sasa. Tafadhali rudi baadaye au wasiliana na shule moja kwa moja.",
     "preview": "Onyesho: shule hii imesimamishwa. Ni wafanyakazi wa jukwaa pekee wanaoona ukurasa huu."
+  },
+  "prerequisite": {
+    "requires": "Sharti la awali: {{name}}",
+    "canAsk": "Hujakamilisha? Bado unaweza kuomba kujiunga: shule inaamua, na hulipi chochote kwa kozi hii kabla haijakubali.",
+    "canApply": "Hujakamilisha? Bado unaweza kutuma ombi: shule inaamua.",
+    "strict": "Unaweza kujiunga baada ya kukamilisha.",
+    "waiting": "Inasubiri idhini ya shule",
+    "waitingBody": "{{school}} inaamua kama unaweza kujiunga na {{course}} bila kukamilisha {{name}}. Hadi hapo hakuna cha kulipa."
   }
 }

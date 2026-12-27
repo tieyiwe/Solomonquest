@@ -217,7 +217,7 @@ export default function GuestApplicationStatus() {
   const enrolling = app.kind === "enrollment";
   const courseTitle = app.enrollment?.course?.title ?? "";
   const statusLabel = enrolling
-    ? t(statusKey === "approved" ? "schoolSite.enroll.statuses.enrolled" : statusKey === "rejected" ? "schoolSite.enroll.statuses.declined" : "schoolSite.enroll.statuses.pending")
+    ? t(statusKey === "approved" ? "schoolSite.enroll.statuses.enrolled" : statusKey === "rejected" ? "schoolSite.enroll.statuses.declined" : app.enrollment?.waitingApproval ? "schoolSite.prerequisite.waiting" : "schoolSite.enroll.statuses.pending")
     : t(`schoolSite.status.statuses.${statusKey}`);
 
   return (
@@ -263,7 +263,7 @@ export default function GuestApplicationStatus() {
             <CardContent className="p-5 text-sm text-muted-foreground">{sponsor ? t("giving.status.declined", { student: name, school }) : enrolling ? t("schoolSite.enroll.statusDeclined", { school }) : t("schoolSite.guestStatus.rejectedBody", { school })}</CardContent>
           </Card>
         ) : (
-          <p className="text-sm text-muted-foreground px-1" data-testid="guest-pending">{sponsor ? t("giving.status.pending", { student: name, school }) : enrolling ? t("schoolSite.enroll.statusPending", { course: courseTitle }) : t("schoolSite.guestStatus.pendingBody", { school })}</p>
+          <p className="text-sm text-muted-foreground px-1" data-testid="guest-pending">{sponsor ? t("giving.status.pending", { student: name, school }) : enrolling && app.enrollment?.waitingApproval ? t("schoolSite.prerequisite.waitingBody", { school, course: courseTitle, name: app.enrollment?.prerequisite?.name ?? "" }) : enrolling ? t("schoolSite.enroll.statusPending", { course: courseTitle }) : t("schoolSite.guestStatus.pendingBody", { school })}</p>
         )}
 
         {app.programClosed && (

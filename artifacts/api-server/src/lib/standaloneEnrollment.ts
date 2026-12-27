@@ -21,6 +21,7 @@ import { alertAdmissions } from "./admissionsAlerts";
 import { deliver } from "./notifications";
 import { logPlatformAction } from "./auditLog";
 import { inTurn } from "./checkoutGuard";
+import { missingPrerequisites, PREREQUISITE_LOOKUP_FAILED, PREREQUISITE_SETUP, prerequisiteRefusal, prerequisiteSetupMissing, prerequisitesOf, publicPrerequisite, type Prerequisite } from "./prerequisites";
 import { formatMoneyL, isLocale, recipientLocale, t, toLocale, type Locale } from "../i18n";
 
 /**
@@ -286,8 +287,26 @@ export async function createEnrollmentRequest(input: {
   const pricing = await standalonePricing(course.schoolId, course.id);
   const due = await dueNow(pricing, course.schoolId, input.accountId);
 
+  // The course's prerequisite. Where the school may let people in without it,
+  // the request waits for its word, and nothing is asked or paid before that.
+  let missing: Prerequisite[];
+  try {
+    missing = await missingPrerequisites({ schoolId: course.schoolId, courseIds: [course.id], studentId: input.accountId });
+  } catch {
+    return { ok: false, status: 503, body: PREREQUISITE_LOOKUP_FAILED };
+  }
+
   // The person's request for this course, if there is one already.
-  const existing = await findOpenRequest(course.id, input.accountId, input.guest?.email ?? null);
+  let existing = await findOpenRequest(course.id, input.accountId, input.guest?.email ?? null);
+  const refused = prerequisiteRefusal(missing, true);
+  // Not of someone who asked (and maybe paid) before the rule was there.
+  if (refused && (!existing || existing.prerequisite_state === "waiting")) return { ok: false, ...refused };
+  // Completed since they asked: no need to wait any more.
+  if (existing?.prerequisite_state === "waiting" && !missing.length) {
+    const released = await approveWaitingEnrollment(existing, { actorId: null, override: true });
+    if (!released.ok && released.status >= 500) return released;
+    existing = ((await supabaseAdmin.from("student_applications").select("*").eq("id", existing.id as string).maybeSingle()).data as Record<string, unknown> | null) ?? existing;
+  }
   if (existing) {
     const token = statusTokenFor(existing.id as string);
     if (!existing.status_token_hash) {
@@ -326,7 +345,9 @@ export async function createEnrollmentRequest(input: {
       email_verified_at: input.guest.verifiedAt,
     });
   }
-  if (due.amountCents > 0) {
+  const waiting = missing.length > 0;
+  if (waiting) row.prerequisite_state = "waiting";
+  if (due.amountCents > 0 && !waiting) {
     row.fee_status = "awaiting_payment";
     row.fee_amount_cents = due.amountCents;
     row.fee_currency = due.currency;
@@ -338,6 +359,7 @@ export async function createEnrollmentRequest(input: {
       const again = await findOpenRequest(course.id, input.accountId, input.guest?.email ?? null);
       if (again) return createEnrollmentRequest(input);
     }
+    if (prerequisiteSetupMissing(error)) return { ok: false, status: 503, body: PREREQUISITE_SETUP };
     if (enrollSetupMissing(error)) return { ok: false, status: 503, body: ENROLL_SETUP_ERROR };
     logger.error({ err: error }, "[enroll] could not store the enrollment request");
     return { ok: false, status: 500, body: { error: "Could not start the enrollment. Try again in a moment." } };
@@ -346,7 +368,22 @@ export async function createEnrollmentRequest(input: {
   await supabaseAdmin.from("application_course_selections").insert({ application_id: id, course_id: course.id });
 
   let completion: CompletionResult | null = null;
-  if (due.amountCents <= 0) {
+  if (waiting) {
+    void notifyAdminsWaiting(inserted as Record<string, unknown>, course, missing[0]);
+    if (input.guest) {
+      // Their only way back to the request.
+      sendEnrollmentPendingEmail({
+        to: input.guest.email,
+        studentName: `${input.guest.firstName} ${input.guest.lastName}`,
+        schoolName: course.schoolName,
+        courseTitle: course.title,
+        amount: null,
+        prerequisite: missing[0].name,
+        statusUrl: statusUrlFor(id),
+        locale: input.guest.locale,
+      }).catch((err) => logger.warn({ err: String(err?.message ?? err) }, "[enroll] waiting email not sent"));
+    }
+  } else if (due.amountCents <= 0) {
     completion = await completeEnrollment(id, {});
   } else {
     void notifyAdminsPending(inserted as Record<string, unknown>, course, due);
@@ -368,10 +405,74 @@ export async function createEnrollmentRequest(input: {
     application: (fresh as Record<string, unknown>) ?? (inserted as Record<string, unknown>),
     created: true,
     statusToken: token,
-    dueCents: due.amountCents,
+    dueCents: waiting ? 0 : due.amountCents,
     currency: due.currency,
     completion,
   };
+}
+
+/**
+ * The school lets in someone who hasn't completed the prerequisite (or they
+ * have completed it since): what is due is asked for now, and they are told.
+ * Once per request; with nothing due the caller enrols them.
+ */
+export async function approveWaitingEnrollment(
+  app: Record<string, unknown>,
+  opts: { actorId: string | null; override: boolean },
+): Promise<{ ok: true; dueCents: number } | ({ ok: false } & Refusal)> {
+  const loaded = await loadEnrollableCourse(app.enroll_course_id, { forCompletion: true });
+  if (!loaded.ok) return loaded;
+  const { course } = loaded;
+  let accountId = (app.applicant_id as string | null) ?? null;
+  let due: Awaited<ReturnType<typeof dueNow>>;
+  try {
+    if (!accountId && app.applicant_email) accountId = (await accountForProvedEmail(app.applicant_email as string))?.id ?? null;
+    const refused = prerequisiteRefusal(await missingPrerequisites({ schoolId: course.schoolId, courseIds: [course.id], studentId: accountId }), opts.override);
+    if (refused) return { ok: false, ...refused };
+    due = await dueNow(await standalonePricing(course.schoolId, course.id), course.schoolId, accountId);
+  } catch {
+    return { ok: false, status: 503, body: PREREQUISITE_LOOKUP_FAILED };
+  }
+  const { data: claimed, error } = await supabaseAdmin
+    .from("student_applications")
+    .update({
+      prerequisite_state: "approved",
+      prerequisite_approved_by: opts.actorId,
+      prerequisite_approved_at: new Date().toISOString(),
+      ...(due.amountCents > 0 ? { fee_status: "awaiting_payment", fee_amount_cents: due.amountCents, fee_currency: due.currency } : {}),
+    })
+    .eq("id", app.id as string)
+    .eq("prerequisite_state", "waiting")
+    .not("status", "in", "(approved,rejected)")
+    .select("*")
+    .maybeSingle();
+  if (error || !claimed) return { ok: false, status: error ? 503 : 409, body: { error: "This enrollment changed while you were working on it. Refresh and try again." } };
+  if (due.amountCents > 0 && opts.actorId) void tellAllowedIn(claimed as Record<string, unknown>, course, due);
+  return { ok: true, dueCents: due.amountCents };
+}
+
+/** "The school let you in: pay to enroll", to the address they applied with, or in the app. */
+async function tellAllowedIn(app: Record<string, unknown>, course: EnrollableCourse, due: { amountCents: number; currency: string }): Promise<void> {
+  try {
+    if (app.applicant_email) {
+      const locale = isLocale(app.applicant_locale) ? (app.applicant_locale as Locale) : course.schoolLocale;
+      await sendEnrollmentPendingEmail({ to: app.applicant_email as string, studentName: await personName(app), schoolName: course.schoolName, courseTitle: course.title, amount: formatMoneyL(due.amountCents, due.currency, locale), statusUrl: statusUrlFor(app.id as string), locale });
+    } else if (app.applicant_id) {
+      await deliver({
+        recipients: [{ userId: app.applicant_id as string }],
+        type: "enrollment_allowed",
+        category: "platform",
+        transactional: true,
+        title: (l: Locale) => t(l, "notifications.enrollment_allowed.title", { course: course.title }),
+        body: (l: Locale) => t(l, "notifications.enrollment_allowed.body", { course: course.title, school: course.schoolName, amount: formatMoneyL(due.amountCents, due.currency, l) }),
+        link: `/applications/${app.id as string}`,
+        schoolId: course.schoolId,
+        dedupeKey: `enrollment_allowed:${app.id as string}`,
+      });
+    }
+  } catch (err) {
+    logger.warn({ err: String((err as Error)?.message ?? err) }, "[enroll] could not tell them they were let in");
+  }
 }
 
 async function findOpenRequest(courseId: string, accountId: string | null, email: string | null): Promise<Record<string, unknown> | null> {
@@ -407,6 +508,18 @@ async function notifyAdminsPending(app: Record<string, unknown>, course: Enrolla
   });
 }
 
+async function notifyAdminsWaiting(app: Record<string, unknown>, course: EnrollableCourse, needed: Prerequisite): Promise<void> {
+  const name = await personName(app);
+  await alertAdmissions({
+    schoolId: course.schoolId,
+    applicationId: app.id as string,
+    type: "enrollment_waiting",
+    titleKey: "notifications.enrollment_waiting.title",
+    bodyKey: "notifications.enrollment_waiting.body",
+    params: () => ({ name, course: course.title, school: course.schoolName, prerequisite: needed.name }),
+  });
+}
+
 async function personName(app: Record<string, unknown>): Promise<string> {
   if (app.applicant_id) {
     const { data } = await supabaseAdmin.from("profiles").select("first_name, last_name").eq("id", app.applicant_id as string).maybeSingle();
@@ -432,6 +545,7 @@ export type CompletionResult =
   | { outcome: "enrolled"; studentId: string; accountCreated: boolean; ledgerEntryId: string | null; email: { status: "sent" | "failed"; accountKind: "sign_in" | "set_up" | null; error?: string } }
   | { outcome: "already_enrolled"; studentId: string | null; ledgerEntryId?: string | null }
   | { outcome: "awaiting_payment" }
+  | { outcome: "awaiting_approval" }
   | { outcome: "declined" }
   | { outcome: "blocked"; status: number; code: string; error: string }
   | { outcome: "error"; status: number; code: string; error: string };
@@ -459,6 +573,7 @@ async function completeEnrollmentNow(applicationId: string, opts: { payment?: En
   if (app.status === "approved") return paidForEnrolled(applicationId, opts.payment);
   if (app.status === "rejected") return { outcome: "declined" };
   if (app.fee_status === "awaiting_payment") return { outcome: "awaiting_payment" };
+  if (app.prerequisite_state === "waiting") return { outcome: "awaiting_approval" };
 
   const loaded = await loadEnrollableCourse(app.enroll_course_id, { forCompletion: true });
   if (!loaded.ok && loaded.status === 503) return LOOKUP_FAILED;
@@ -1030,13 +1145,16 @@ export async function declineEnrollment(app: Record<string, unknown>, reason: st
 export async function describeEnrollment(app: Record<string, unknown>): Promise<Record<string, unknown> | null> {
   if (app.kind !== "enrollment") return null;
   const courseId = (app.enroll_course_id as string | null) ?? null;
-  const { data: c } = courseId ? await supabaseAdmin.from("courses").select("id, title").eq("id", courseId).maybeSingle() : { data: null };
+  const { data: c } = courseId ? await supabaseAdmin.from("courses").select("*").eq("id", courseId).maybeSingle() : { data: null };
   const pricing = courseId ? await standalonePricing(app.school_id as string, courseId).catch(() => null) : null;
   return {
     course: c ? { id: c.id as string, title: c.title as string } : null,
     enrolled: app.status === "approved",
     declined: app.status === "rejected",
     pricing: pricing ? publicPricing(pricing) : null,
+    // Waiting for the school to let them in without the prerequisite.
+    waitingApproval: app.prerequisite_state === "waiting" && app.status !== "approved" && app.status !== "rejected",
+    prerequisite: c ? publicPrerequisite((await prerequisitesOf("course", [c]).catch(() => null))?.get(c.id as string)) : null,
   };
 }
 

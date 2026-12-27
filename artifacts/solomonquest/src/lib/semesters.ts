@@ -11,6 +11,8 @@ export interface SemesterOption {
 }
 
 export const CUSTOM_SEMESTER_VALUE = "__custom__";
+/** "No semester": takes one off a course again. */
+export const NO_SEMESTER_VALUE = "__none__";
 
 const STANDARD_SEASONS: { name: string; start: string; end: string }[] = [
   { name: "Spring", start: "01-15", end: "05-15" },

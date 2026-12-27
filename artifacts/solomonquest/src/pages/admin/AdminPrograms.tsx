@@ -54,6 +54,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ownFeeCents, RegistrationFeeFields, registrationFeeProblem, type RegistrationFeeValue } from "@/components/accounting/RegistrationFeeFields";
 import type { PricingResponse } from "@/components/accounting/FeesSetup";
 import { FinishedProgramsPrompt, hasFinished, ProgramSeasonDialog, type SeasonTask } from "@/components/admin/ProgramSeason";
+import { PrerequisiteFields, prerequisiteProblem, readPrerequisite, type PrerequisiteValue } from "@/components/admin/PrerequisiteFields";
 import { DeleteProgramDialog, DeletedProgramsList, useDeletedPrograms, type DeletedProgram } from "@/components/admin/DeleteProgramDialog";
 
 interface ProgramFormData {
@@ -64,6 +65,7 @@ interface ProgramFormData {
   isActive: boolean;
   startDate: string;
   endDate: string;
+  prerequisite: PrerequisiteValue;
 }
 
 const defaultForm: ProgramFormData = {
@@ -74,6 +76,7 @@ const defaultForm: ProgramFormData = {
   isActive: true,
   startDate: "",
   endDate: "",
+  prerequisite: readPrerequisite(null, true),
 };
 
 interface ProgramRosterStudent {
@@ -462,11 +465,13 @@ function ProgramFormDialog({
           isActive: program.isActive ?? true,
           startDate: program.startDate ?? "",
           endDate: program.endDate ?? "",
+          prerequisite: readPrerequisite(program.prerequisiteProgramId, program.prerequisiteApproval),
         }
       : defaultForm
   );
+  const { data: allPrograms, isError: programsFailed, refetch: refetchPrograms } = useListPrograms();
 
-  const set = (key: keyof ProgramFormData, value: string | boolean) =>
+  const set = (key: keyof ProgramFormData, value: string | boolean | PrerequisiteValue) =>
     setForm((f) => ({ ...f, [key]: value }));
 
   const handleSubmit = () => {
@@ -486,8 +491,15 @@ function ProgramFormDialog({
       toast.error(t("admin.programs.datesOrder"));
       return;
     }
+    const needed = prerequisiteProblem(form.prerequisite);
+    if (needed) {
+      toast.error(needed);
+      return;
+    }
 
     const payload = {
+      prerequisiteProgramId: form.prerequisite.on ? form.prerequisite.id : null,
+      prerequisiteApproval: form.prerequisite.approval,
       startDate: form.startDate,
       endDate: form.endDate,
       name: form.name,
@@ -557,6 +569,13 @@ function ProgramFormDialog({
             </div>
             <p className="text-xs text-muted-foreground">{t("admin.programs.datesHint")}</p>
           </div>
+          <PrerequisiteFields
+            kind="program"
+            value={form.prerequisite}
+            onChange={(v) => set("prerequisite", v)}
+            options={allPrograms?.filter((p) => p.id !== program?.id).map((p) => ({ id: p.id, label: p.name }))}
+            onRetry={programsFailed ? () => void refetchPrograms() : undefined}
+          />
           <div className="space-y-1.5">
             <Label htmlFor="adminprograms-description">{t("admin.programs.description")}</Label>
             <Textarea id="adminprograms-description"

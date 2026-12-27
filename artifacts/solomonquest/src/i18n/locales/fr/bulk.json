@@ -67,7 +67,8 @@
     "sponsored_account_exists": "L'étudiant parrainé a déjà un compte. Acceptez depuis la candidature.",
     "payment_unpaid": "Le paiement attendu avec cette candidature n'est pas encore arrivé.",
     "payment_returned": "Ce qui avait été payé avec cette candidature a été rendu.",
-    "payment_refund_open": "Un remboursement de cette candidature est encore en cours. Terminez-le avant d'accepter."
+    "payment_refund_open": "Un remboursement de cette candidature est encore en cours. Terminez-le avant d'accepter.",
+    "prerequisite_missing": "N'a pas terminé le prérequis. Ajoutez ou approuvez une personne à la fois pour décider."
   },
   "users": {
     "barLabel": "Actions groupées pour les personnes",

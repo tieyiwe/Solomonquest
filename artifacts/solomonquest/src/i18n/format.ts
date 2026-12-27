@@ -72,6 +72,12 @@ export function formatDayShort(d: DateIn): string {
   return formatDate(d, { weekday: "short", day: "numeric", month: "short" });
 }
 
+/** A time of day kept as text ("09:30", or an older "2027-02-03T09:30") in the reader's own way; "" when there is none. */
+export function formatClock(v: string | null | undefined): string {
+  const m = /(?:^|T)(\d{2}):(\d{2})/.exec(v ?? "");
+  return m ? formatTime(new Date(2000, 0, 1, Number(m[1]), Number(m[2]))) : "";
+}
+
 /** "3:05 PM" / "15:05" */
 export function formatTime(d: DateIn): string {
   return formatDate(d, { hour: "numeric", minute: "2-digit" });
