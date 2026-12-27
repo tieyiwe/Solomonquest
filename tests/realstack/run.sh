@@ -14,10 +14,10 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 REPO=$(cd "$HERE/../.." && pwd)
 cd "$HERE"
 export PGHOST=${PGHOST:-127.0.0.1} PGPORT=${PGPORT:-5432} PGUSER=${PGUSER:-postgres}
-export RS_DB=${RS_DB:-sq_realstack} RS_PGRST_PORT=${RS_PGRST_PORT:-54721}
+export RS_DB=${RS_DB:-sq_realstack} RS_PGRST_PORT=${RS_PGRST_PORT:-15721}
 export API_ROOT="$REPO/artifacts/api-server"
 POSTGREST_BIN=${POSTGREST_BIN:-postgrest}
-ALL="rc join giving admission-payments books help delete-users delete-errors schools courses quizzes records attendance-roll scale course-delete data-lifecycle rls attacks tenant tuition-flex student-isolation viewonly assist multi-owner notifications standalone money settings-grading public member-ids role-permissions chat-start privilege role-sweep owner-powers lifecycle isolation isolation-writes isolation-db ownership-transfer gates safety agreed-rules platform db-down db-down-money db-down-people"
+ALL="rc join giving admission-payments books help delete-users delete-errors schools courses quizzes records attendance-roll scale course-delete data-lifecycle rls attacks tenant tuition-flex student-isolation viewonly assist multi-owner notifications standalone money settings-grading public member-ids role-permissions chat-start privilege role-sweep owner-powers lifecycle isolation isolation-writes isolation-db ownership-transfer gates safety agreed-rules platform db-down db-down-money db-down-people db-down-content"
 SUITES=${*:-$ALL}
 mkdir -p logs out
 
@@ -69,8 +69,7 @@ for s in $SUITES; do
     courses)       cmd=(timeout 600 node suites/courses/run.mjs) ;;
     quizzes)       cmd=(timeout 900 node suites/quizzes/run.mjs) ;;
     attendance-roll) cmd=(timeout 600 node suites/attendance-roll/run.mjs) ;;
-    scale)         cmd=(env POST_SETTLE_MS=30 DIGEST_EMAIL_DELAY_MS=0 timeout 900 node suites/scale/run.mjs) ;;
-    scale)         cmd=(env POST_SETTLE_MS=30 DIGEST_EMAIL_DELAY_MS=0 timeout 900 node suites/scale/run.mjs) ;;
+    scale)         cmd=(env POST_SETTLE_MS=30 DIGEST_EMAIL_DELAY_MS=0 timeout 900 node suites/scale/run.mjs "${SCALE_FILTER:-}") ;;
     course-delete) cmd=(timeout 600 node suites/course-delete/run.mjs) ;;
     data-lifecycle) cmd=(env POST_SETTLE_MS=30 timeout 900 node suites/data-lifecycle/run.mjs) ;;
     rls)           cmd=(timeout 600 node suites/rls/run.mjs) ;;
@@ -105,6 +104,7 @@ for s in $SUITES; do
     db-down)       cmd=(env POST_SETTLE_MS=30 timeout 1800 node suites/db-down/run.mjs) ;;
     db-down-money) cmd=(env POST_SETTLE_MS=30 timeout 1800 node suites/db-down/money.mjs) ;;
     db-down-people) cmd=(env POST_SETTLE_MS=30 timeout 1800 node suites/db-down/people.mjs) ;;
+    db-down-content) cmd=(env POST_SETTLE_MS=30 timeout 1800 node suites/db-down/content.mjs) ;;
     # Opt-in (not in ALL): needs Playwright and `pnpm run build` (tests/ui/run.mjs).
     ui)            cmd=(timeout 5400 node ../ui/run.mjs "${UI_FILTER:-}") ;;
     ui-ownership)  cmd=(timeout 1200 node ../ui/ownership.mjs "${UI_FILTER:-}") ;;

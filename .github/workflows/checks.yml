@@ -87,6 +87,8 @@ jobs:
             suites: db-down-money
           - name: db-down-people
             suites: db-down-people
+          - name: db-down-content
+            suites: db-down-content
     services:
       postgres:
         image: postgres:16

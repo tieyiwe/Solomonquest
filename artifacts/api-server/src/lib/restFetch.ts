@@ -36,7 +36,7 @@ import { totalOrder } from "./tableKeys";
 const MAX_ROWS = Number(process.env.SUPABASE_MAX_ROWS ?? 1000) || 1000;
 const MAX_URL = 6000;
 /** A million rows. A longer list is refused, never cut short without a word. */
-const MAX_PAGES = Number(process.env.REST_MAX_PAGES) || 1000;
+const maxPages = () => Number(process.env.REST_MAX_PAGES) || 1000;
 
 type Json = Record<string, unknown>;
 
@@ -199,8 +199,8 @@ async function fetchAllPages(url: URL, init: RequestInit): Promise<{ res: Respon
   ordered.searchParams.set("order", totalOrder(url.pathname.split("/").pop() ?? "", url.searchParams.get("order")));
   const all: unknown[] = [];
   for (let n = 0; ; n++) {
-    if (n >= MAX_PAGES) {
-      const message = `A list of ${url.pathname} is longer than ${MAX_PAGES * MAX_ROWS} rows`;
+    if (n >= maxPages()) {
+      const message = `A list of ${url.pathname} is longer than ${maxPages() * MAX_ROWS} rows`;
       logger.error({ path: url.pathname }, `[rest] ${message}`);
       return { res: new Response(JSON.stringify({ code: "SQ_TOO_LONG", message }), { status: 500, headers: { "content-type": "application/json" } }), total: null };
     }

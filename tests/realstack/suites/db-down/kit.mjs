@@ -21,17 +21,28 @@ const UUIDS = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
 const settle = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /**
- * The ways the database can go wrong, each at request k:
- *   blip  k isn't answered;
- *   lost  k is done and the connection cut before its answer (writes only: a lost read is a blip);
- *   pair  k and k+1 (a write and what was to undo it);
- *   down  k and everything after it, until the person tries again.
+ * The ways the database can go wrong, each at request t of the healthy run:
+ *   blip  t isn't answered;
+ *   slow  the database gives t up after its time limit;
+ *   lost  t is done and the connection cut before its answer (writes only: a lost read is a blip);
+ *   pair  t and the next one (a write and what was to undo it);
+ *   down  t and everything after it, until the person tries again.
+ *
+ * t names the request (keyOf below), not its place in the row: requests sent
+ * side by side arrive in another order each time, and counting places tried
+ * some twice and others never, without a word.
  */
 const FAULTS = {
-  blip: (k) => (i) => i === k && "fail",
-  lost: (k) => (i, method) => i === k && method !== "GET" && method !== "HEAD" && "lose",
-  pair: (k) => (i) => (i === k || i === k + 1) && "fail",
-  down: (k) => (i) => i >= k && "fail",
+  blip: (t) => (i, method, key) => key === t && "fail",
+  slow: (t) => (i, method, key) => key === t && "slow",
+  lost: (t) => (i, method, key) => key === t && method !== "GET" && method !== "HEAD" && "lose",
+  pair: (t) => { let at = Infinity; return (i, method, key) => { if (key === t) at = i; return (i === at || i === at + 1) && "fail"; }; },
+  down: (t) => { let at = Infinity; return (i, method, key) => { if (key === t) at = i; return i >= at && "fail"; }; },
+};
+/** What a request asks, without its values: the table, the columns, the filters. */
+const shape = (method, path) => {
+  const [table, query = ""] = path.split("?");
+  return `${method} ${table} ${[...new URLSearchParams(query)].map(([k, v]) => (k === "select" || k === "order" ? `${k}=${v}` : k)).join("&")}`.replace(UUIDS, "ID");
 };
 
 /** `services`: which requests count (rest = the database, auth = sign-in, storage). */
@@ -77,19 +88,23 @@ export async function makeKit({ name, seedObject, afterSeed, services = ["rest"]
     await settle(opts.settle ?? 30);
     return r;
   }
-  /** Runs the action with `fault(i, method)` deciding about its i-th request. Says how many it made and what was hit. */
+  /** Runs the action with `fault(i, method, key)` deciding about each request. Says which it made (`order`) and what was hit. */
   async function under(sc, fault) {
     let n = 0;
-    const hit = [];
+    const hit = [], order = [], times = new Map();
     gw.fault = (service, m, p) => {
       if (!services.includes(service)) return null;
-      n += 1; // also without a fault: the first run counts them
-      const what = fault?.(n, m);
+      n += 1;
+      const s = shape(m, p), nth = (times.get(s) ?? 0) + 1;
+      times.set(s, nth);
+      const key = `${s} #${nth}`; // the second of the same kind is another request
+      order.push(key); // also without a fault: the first run says what there is to break
+      const what = fault?.(n, m, key);
       if (what) hit.push(`${what === "lose" ? "(done, answer lost) " : ""}${m} ${decodeURIComponent(p).slice(0, 110)}`);
       return what || null;
     };
     try {
-      return { r: await once(sc), get n() { return n; }, hit };
+      return { r: await once(sc), get n() { return n; }, hit, order };
     } finally {
       gw.fault = null;
     }
@@ -106,6 +121,7 @@ export async function makeKit({ name, seedObject, afterSeed, services = ["rest"]
    *   heals: true        it runs again by itself (the scheduled work): right after the next run;
    *   also: [...]        tables to compare besides the usual ones;
    *   ignore: [...]      tables not to compare;
+   *   accept: /.../      requests whose failure the answer itself reports (an e-mail that has gone can't be undone);
    *   modes: [...]       instead of the suite's own;
    *   send(ctx)          the request, when it isn't a plain call;
    *   settle             how long what it starts on the side needs.
@@ -123,13 +139,15 @@ export async function makeKit({ name, seedObject, afterSeed, services = ["rest"]
           before?.();
           const good = await under(sc);
           expect(good.r.status < 300, "without a fault: " + show(good.r));
-          const want = seen(), steps = good.n;
+          const want = seen(), steps = good.order.slice();
           const wrong = [];
-          for (let k = 1; k <= steps; k++) {
+          for (const [at, t] of steps.entries()) {
+            const k = at + 1;
             ctx.seed();
             before?.();
-            const { r, hit } = await under(sc, FAULTS[mode](k));
+            const { r, hit } = await under(sc, FAULTS[mode](t));
             if (!hit.length) continue;
+            if (opts.accept?.test(hit[0])) continue;
             const where = `#${k} ${hit[0]}`;
             if (RAW.test(r.text)) wrong.push(`${where}: tells ${r.text.slice(0, 120)}`);
             if (r.status >= 400 && r.status < 500) { wrong.push(`${where}: blamed: ${show(r)}`); continue; }
@@ -140,7 +158,7 @@ export async function makeKit({ name, seedObject, afterSeed, services = ["rest"]
             const now = seen(), d = mode === "down" || mode === "pair" ? diff(withoutHints(now), withoutHints(want)) : diff(now, want);
             if ((again.status >= 300 && !(opts.done ?? []).includes(again.status)) || d.length) wrong.push(`${where}: ${r.status}, then again ${show(again).slice(0, 160)} ${d.join("; ")}`);
           }
-          report(`${label} [${mode}]`, wrong, steps);
+          report(`${label} [${mode}]`, wrong, steps.length);
         });
       }
     }
@@ -157,13 +175,19 @@ export async function makeKit({ name, seedObject, afterSeed, services = ["rest"]
         const good = await under(sc);
         expect(good.r.status < 300, "without a fault: " + show(good.r));
         const want = state(), wrong = [];
-        for (let k = 1; k <= good.n; k++) {
+        const steps = good.order.slice();
+        for (const [at, t] of steps.entries()) {
+          const k = at + 1;
           ctx.seed();
           before?.();
-          let n = 0, hit = "", go, reached;
+          const times = new Map();
+          let hit = "", go, reached;
           const until = new Promise((r) => { go = r; }), waiting = new Promise((r) => { reached = r; });
           gw.fault = (service, m, p) => {
-            if (!services.includes(service) || ++n !== k || m === "GET" || m === "HEAD") return null;
+            if (!services.includes(service)) return null;
+            const s = shape(m, p), nth = (times.get(s) ?? 0) + 1;
+            times.set(s, nth);
+            if (`${s} #${nth}` !== t || m === "GET" || m === "HEAD") return null;
             hit = `${m} ${decodeURIComponent(p).slice(0, 110)}`; reached();
             return { hold: until };
           };
@@ -178,7 +202,7 @@ export async function makeKit({ name, seedObject, afterSeed, services = ["rest"]
           const d = diff(state(), want);
           if (![a, b].some((r) => r.status < 300) || d.length) wrong.push(`#${k} ${hit}: ${show(a).slice(0, 110)} and ${show(b).slice(0, 110)} ${d.join("; ")}`);
         }
-        report(`${label} [slow]`, wrong, good.n);
+        report(`${label} [slow]`, wrong, steps.length);
       });
     }
   }
@@ -193,13 +217,15 @@ export async function makeKit({ name, seedObject, afterSeed, services = ["rest"]
         const no = await under(sc);
         expect(no.r.status >= 400 && no.r.status < 500, "not refused to begin with: " + show(no.r));
         const wrong = [];
-        for (let k = 1; k <= no.n; k++) {
+        const steps = no.order.slice();
+        for (const [at, t] of steps.entries()) {
+          const k = at + 1;
           ctx.seed();
           sc[4]?.();
-          const { r, hit } = await under(sc, FAULTS.blip(k));
+          const { r, hit } = await under(sc, FAULTS.blip(t));
           if (hit.length && r.status < 400) wrong.push(`#${k} ${hit[0]}: let through: ${show(r).slice(0, 200)}`);
         }
-        report(`refused: ${label}`, wrong, no.n);
+        report(`refused: ${label}`, wrong, steps.length);
       });
     }
   }
@@ -223,17 +249,19 @@ export async function makeKit({ name, seedObject, afterSeed, services = ["rest"]
         const same = [...new Set([...Object.keys(a), ...Object.keys(b)])].filter((k) => a[k] === b[k]);
         const lost = (j) => { const x = leaves(j); return same.filter((k) => x[k] !== a[k]).slice(0, 5).map((k) => `${k}=${x[k]} (${a[k]})`).join(", "); };
         const wrong = [];
-        for (let k = 1; k <= good.n; k++) {
+        const steps = good.order.slice();
+        for (const [at, t] of steps.entries()) {
+          const k = at + 1;
           ctx.seed();
           before?.();
-          const { r, hit } = await under(get, slow ? (i) => i === k && "slow" : FAULTS.blip(k));
+          const { r, hit } = await under(get, slow ? FAULTS.slow(t) : FAULTS.blip(t));
           // What a page writes on the side (who was seen, the General channel joined) is done at the next look.
           if (!hit.length || !/^(GET|HEAD) |\/rpc\//.test(hit[0])) continue;
           if (RAW.test(r.text) && !RAW.test(good.r.text)) wrong.push(`#${k} ${hit[0]}: tells ${r.text.slice(0, 120)}`);
           if (r.status >= 400 && r.status < 500) wrong.push(`#${k} ${hit[0]}: blamed: ${show(r)}`);
           else if (r.status < 300 && lost(value(r))) wrong.push(`#${k} ${hit[0]}: 200 with ${lost(value(r))}`);
         }
-        report(`read: ${label}`, wrong, good.n);
+        report(`read: ${label}`, wrong, steps.length);
       });
     }
   }

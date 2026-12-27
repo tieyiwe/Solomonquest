@@ -135,6 +135,16 @@ await check("a list longer than one page is whole while people keep working: no 
   expect(!wrong.length, `${wrong.length} students are shown a wrong bill, such as ${wrong[0]?.studentName}: ${wrong[0]?.totalBilledCents} (1000)`);
 });
 
+await check("a list longer than the pager goes is refused, never cut short without a word", async () => {
+  moreStudents(2500);
+  process.env.REST_MAX_PAGES = "2";
+  ctx.allow500();
+  let r;
+  try { r = await call("GET", "/at-risk", "adminA"); } finally { delete process.env.REST_MAX_PAGES; }
+  expect(r.status === 500, `2,500 enrollments with room for 2,000: ${r.status}, ${r.json?.totalStudents} students`);
+  expect(ok(await call("GET", "/at-risk", "adminA"), "with room").totalStudents >= 2500, "with room: not everybody");
+});
+
 await check("the at-risk list reads long lists in one order too", async () => {
   moreStudents(1500);
   const had = Number(one(`select count(*) from course_enrollments e join courses c on c.id = e.course_id where c.school_id = '${u("sA")}' and e.status = 'active'`));
@@ -154,6 +164,41 @@ await check("every table's key is known to the pager (lib/tableKeys.ts)", async 
     where c.relnamespace = 'public'::regnamespace and c.relkind = 'r' group by 1) x where k <> 'id'`));
   const wrong = rows.filter(({ t, k }) => (ROW_KEYS[t] ?? "id") !== k).map(({ t, k }) => `${t}: "${k}"`);
   expect(!wrong.length, `add to ROW_KEYS in lib/tableKeys.ts: ${wrong.join(", ")}`);
+});
+
+await check("a roll of 200 with part of the class list unread is not half saved", async () => {
+  // 150 students to a request: when one of them fails, those marks were left out as
+  // "not enrolled" and the rest answered as saved.
+  const { gw } = await import("../../gateway.mjs");
+  moreStudents(200);
+  const id = (i) => `5ca1e000-0000-4000-a000-${i.toString(16).padStart(12, "0")}`;
+  const roll = { date: new Date().toISOString().slice(0, 10), entries: Array.from({ length: 200 }, (_, i) => ({ studentId: id(i + 1), status: "absent" })) };
+  let seen = 0;
+  gw.failRest = (m, p) => m === "GET" && /^\/course_enrollments\?/.test(p) && /student_id=in/.test(p) && ++seen === 2;
+  ctx.allow500();
+  let r;
+  try { r = await call("PUT", "/courses/cA/attendance/roll", "tA", roll); } finally { gw.failRest = null; }
+  const saved = () => Number(one("select count(*) from attendance where status = 'absent'"));
+  expect(seen >= 2, `only ${seen} reads of the class list`);
+  expect(r.status >= 500 && saved() === 0, `answered ${r.status} with ${r.json?.saved} saved, ${r.json?.notEnrolled?.length} "not enrolled"; ${saved()} in the database`);
+  ok(await call("PUT", "/courses/cA/attendance/roll", "tA", roll), "sent again");
+  expect(saved() === 200, `${saved()} saved the second time (200)`);
+});
+
+await check("one student's progress reads that student's work, not the whole class's", async () => {
+  moreStudents(400);
+  sql(`insert into assignments (id, course_id, title, is_published, due_date) select ('5ca1ea00-0000-4000-a000-' || lpad(a::text, 12, '0'))::uuid, '${u("cA")}', 'Work ' || a, true, now() - interval '3 days' from generate_series(1, 5) a;
+       insert into submissions (assignment_id, student_id, status, submitted_at) select ('5ca1ea00-0000-4000-a000-' || lpad(a::text, 12, '0'))::uuid, ('5ca1e000-0000-4000-a000-' || lpad(to_hex(i), 12, '0'))::uuid, 'submitted', now() from generate_series(1, 5) a, generate_series(1, 400) i;
+       insert into submissions (assignment_id, student_id, status, submitted_at) select ('5ca1ea00-0000-4000-a000-' || lpad(a::text, 12, '0'))::uuid, '${u("s1")}', 'submitted', now() from generate_series(1, 3) a;
+       insert into attendance (course_id, student_id, session_date, status) select '${u("cA")}', ('5ca1e000-0000-4000-a000-' || lpad(to_hex(i), 12, '0'))::uuid, current_date - d, 'present' from generate_series(1, 400) i, generate_series(1, 5) d;
+       insert into attendance (course_id, student_id, session_date, status) select '${u("cA")}', '${u("s1")}', current_date - d, case when d = 1 then 'absent' else 'present' end from generate_series(1, 4) d;`);
+  const wide = [];
+  onDbRequest = (href) => { if (/\/(attendance|submissions)\?/.test(href) && !/student_id=(in|eq)/.test(href)) wide.push(href.split("/rest/v1")[1].slice(0, 120)); };
+  let r;
+  try { r = ok(await call("GET", "/students/s1/progress-report", "adminA"), "Sam's progress"); } finally { onDbRequest = null; }
+  expect(!wide.length, `read for everybody: ${wide.join(" | ")}`);
+  const { attendancePercent, missingCount, lateCount } = r.summary;
+  expect(attendancePercent === 75 && missingCount === 2 && lateCount === 3, `3 of 4 days, 2 missing, 3 handed in late: ${JSON.stringify(r.summary)}`);
 });
 
 process.exit(ctx.finish() ? 1 : 0);
