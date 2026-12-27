@@ -35,6 +35,10 @@ import { apiFetch, errorMessage, normalizeChannel } from "./chatApi";
 import { isOnline, listTime, roleLabel } from "./format";
 import type { Channel, PersonResult } from "./types";
 import { t } from "@/i18n";
+import { useAuth } from "@/contexts/AuthContext";
+
+/** Students and parents make groups of this many people at most, themselves included (the server decides). */
+const LEARNER_GROUP_MAX = 20;
 
 function fullName(p: PersonResult) {
   return [p.first_name, p.last_name].filter(Boolean).join(" ") || p.internal_email || t("common.unknown");
@@ -89,6 +93,8 @@ export function NewConversationDialog({
   const [selected, setSelected] = useState<{ id: string; name: string }[]>([]);
   const [busy, setBusy] = useState(false);
   const { results, loading } = usePeopleSearch(query, open);
+  const role = useAuth().user?.role;
+  const groupMax = role === "student" || role === "parent" ? LEARNER_GROUP_MAX : null;
 
   useEffect(() => {
     if (open) {
@@ -102,6 +108,10 @@ export function NewConversationDialog({
   function toggle(u: { id: string; name: string }) {
     if (mode === "direct") {
       setSelected((prev) => (prev[0]?.id === u.id ? [] : [u]));
+      return;
+    }
+    if (groupMax && selected.length + 1 >= groupMax && !selected.some((x) => x.id === u.id)) {
+      toast.error(t("chat.newConv.groupFull", { count: groupMax }));
       return;
     }
     setSelected((prev) => (prev.some((x) => x.id === u.id) ? prev.filter((x) => x.id !== u.id) : [...prev, u]));
@@ -135,7 +145,10 @@ export function NewConversationDialog({
         method: "POST",
         body: JSON.stringify({ name, type: "private", memberIds: selected.map((u) => u.id) }),
       });
-      if (!res.ok) throw new Error(await errorMessage(res, t("chat.newConv.createFailed")));
+      if (!res.ok) {
+        const body = await res.clone().json().catch(() => null);
+        throw new Error(body?.code === "group_too_large" ? t("chat.newConv.groupFull", { count: body.max ?? LEARNER_GROUP_MAX }) : await errorMessage(res, t("chat.newConv.createFailed")));
+      }
       onCreated(normalizeChannel(await res.json()));
       onOpenChange(false);
     } catch (err) {
@@ -176,6 +189,11 @@ export function NewConversationDialog({
           </div>
           {mode === "private" && (
             <Input placeholder={t("chat.newConv.channelName")} value={channelName} onChange={(e) => setChannelName(e.target.value)} aria-label={t("chat.newConv.channelName")} />
+          )}
+          {mode === "private" && groupMax && (
+            <p className="text-xs text-muted-foreground" data-testid="group-size">
+              {t("chat.newConv.groupSize", { count: selected.length + 1, max: groupMax })}
+            </p>
           )}
           <div className="relative">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" aria-hidden="true" />
@@ -351,7 +369,7 @@ const ConversationRow = memo(function ConversationRow({
             <AlertDialogHeader>
               <AlertDialogTitle>{t("chat.list.deleteTitle", { name: ch.name })}</AlertDialogTitle>
               <AlertDialogDescription>
-                {t("chat.list.deleteDescription")}
+                {ch.type === "direct" ? t("chat.list.deleteDirectDescription", { name: ch.name }) : t("chat.list.deleteDescription")}
               </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>

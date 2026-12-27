@@ -17,6 +17,7 @@ import { schoolRoleOf, schoolRolesOf, tenantLookupFailed } from "../lib/tenant";
 import { isMembershipRole } from "../lib/memberships";
 import { inTurn } from "../lib/checkoutGuard";
 import { hiddenIndex } from "../lib/deletedPrograms";
+import { clearedAt, directHides, hideDirect, unhideDirect, writtenAfter } from "../lib/chatHidden";
 import {
   CHAT_ATTACHMENTS_BUCKET,
   SIGNED_URL_TTL_SECONDS,
@@ -106,6 +107,13 @@ export async function assertChannelMember(
   // a message id (attachment, reactions, edits) reached it.
   if ((await hiddenIndex()).ids.has(channelId)) return false;
   return programChannelOpenTo(rel, userId, viewer.role);
+}
+
+/** A message of a channel they are in, and not one they deleted for themselves with the conversation. */
+export async function canSeeMessage(message: { channel_id?: unknown; created_at?: unknown }, userId: string): Promise<boolean> {
+  const channelId = String(message.channel_id);
+  if (!(await assertChannelMember(channelId, userId))) return false;
+  return writtenAfter(message.created_at, await clearedAt(channelId, userId));
 }
 
 /**
@@ -198,6 +206,8 @@ export async function openDirectChannel(userId: string, otherId: string, schoolI
     };
     const reopen = async (c: ChannelRow) => {
       await ensureMembers(c.id);
+      // Deleted by them before: on their list again, without what was deleted. The other person's side stays as it is.
+      await unhideDirect(c.id, userId);
       if (c.is_archived) {
         await supabaseAdmin.from("chat_channels").update({ is_archived: false }).eq("id", c.id);
         c.is_archived = false;
@@ -236,6 +246,8 @@ export async function openDirectChannel(userId: string, otherId: string, schoolI
 const MAX_MESSAGE_CHARS = 10_000;
 const MAX_CHANNEL_NAME_CHARS = 100;
 const MAX_CHANNEL_MEMBERS = 500;
+/** A group made by a student or a parent: this many people in all, themselves included. Above it staff, teachers and admins only. */
+const MAX_LEARNER_GROUP = 20;
 const MAX_EMOJI_CHARS = 32;
 
 /** Validate that a value looks like a UUID v4. */
@@ -403,7 +415,17 @@ router.get(
       const channel = m.chat_channels as Record<string, unknown> | null;
       if (channel && !(await programChannelOpenTo(channel, req.userId ?? "", req.userRole))) closed.add(channel.id as string);
     }
-    const baseChannels = memberChannels.filter((c) => !closed.has(c.id as string));
+    const openChannels = memberChannels.filter((c) => !closed.has(c.id as string));
+    // Direct conversations they deleted for themselves: off the list until
+    // something is written in them again, and then with only that.
+    const hides = await directHides(req.userId ?? "");
+    const newer = new Map<string, boolean>();
+    await Promise.all(openChannels.filter((c) => hides.get(c.id as string)?.hidden).map(async (c) => {
+      const id = c.id as string;
+      const row = must(await supabaseAdmin.from("chat_messages").select("id").eq("channel_id", id).gt("created_at", hides.get(id)!.clearedAt).limit(1).maybeSingle());
+      newer.set(id, !!row);
+    }));
+    const baseChannels = openChannels.filter((c) => newer.get(c.id as string) !== false);
 
     // Unread count, last message preview and member count for the channel
     // list. Every query is scoped to channels this user is a member of (the
@@ -424,12 +446,14 @@ router.get(
     const summaries = await Promise.all(
       baseChannels.map(async (c) => {
         const channelId = c.id as string;
+        const cleared = hides.get(channelId)?.clearedAt ?? null;
         const [lastRes, unreadRes] = await Promise.all([
           supabaseAdmin
             .from("chat_messages")
             // `*` (not a column list) so this works before deleted_at exists.
             .select("*, profiles:sender_id ( first_name, last_name )")
             .eq("channel_id", channelId)
+            .gt("created_at", cleared ?? "-infinity")
             .is("thread_parent_id", null)
             .order("created_at", { ascending: false })
             .limit(1)
@@ -444,6 +468,7 @@ router.get(
             // A message deleted before it was read no longer counts as unread.
             if (softDelete) q = q.is("deleted_at", null);
             if (c._unreadSince) q = q.gt("created_at", c._unreadSince);
+            if (cleared) q = q.gt("created_at", cleared);
             return q;
           })(),
         ]);
@@ -625,11 +650,29 @@ router.delete(
     }
 
     const isMember = await assertChannelMember(channelId, req.userId!);
+
+    // A direct conversation goes for the person who deletes it, and only for
+    // them (whatever their role: they are one of the two in it).
+    if (channel.type === "direct") {
+      if (!isMember) {
+        res.status(403).json({ error: "You do not have permission to delete this channel" });
+        return;
+      }
+      if (!(await hideDirect(channel as { id: string; created_at: string }, req.userId!))) {
+        // Never the old way instead (gone for both): the page says "only for you".
+        res.status(503).json({ code: "not_set_up", error: "Deleting a conversation isn't available yet. Archive it for now." });
+        return;
+      }
+      // Its notification quotes the last message.
+      must(await supabaseAdmin.from("notifications").delete().eq("user_id", req.userId!).eq("metadata->>collapseKey", `chat:${channelId}`));
+      res.sendStatus(204);
+      return;
+    }
+
     const isOwner = channelCreator(channel) === req.userId;
     const isAdmin = req.userRole === "admin" || req.userRole === "super_admin";
-    // Anyone in a DM can delete it (there's no single "owner" of a direct
-    // message); private/public channels require the creator or an admin.
-    const canDelete = channel.type === "direct" ? isMember : isMember && (isOwner || isAdmin);
+    // Private/public channels require the creator or an admin.
+    const canDelete = isMember && (isOwner || isAdmin);
 
     if (!canDelete) {
       res.status(403).json({ error: "You do not have permission to delete this channel" });
@@ -800,6 +843,15 @@ router.post(
         });
         return;
       }
+      // Students and parents: small groups only. (Nobody is added to a group later: this is the only way in.)
+      if ((req.userRole === "student" || req.userRole === "parent") && otherMembers.size + 1 > MAX_LEARNER_GROUP) {
+        res.status(403).json({
+          error: `A group you make can have at most ${MAX_LEARNER_GROUP} people, you included. For a larger one, ask a teacher or the school.`,
+          code: "group_too_large",
+          max: MAX_LEARNER_GROUP,
+        });
+        return;
+      }
     }
 
     // Insert channel
@@ -876,6 +928,15 @@ router.get(
     );
     const before = req.query.before as string | undefined;
 
+    // What they deleted for themselves stays away. A new reply to a deleted
+    // message still arrives: its parent is listed as an empty placeholder.
+    const cleared = await clearedAt(channelId, req.userId!);
+    let answered: string[] = [];
+    if (cleared) {
+      const late = must(await supabaseAdmin.from("chat_messages").select("thread_parent_id").eq("channel_id", channelId).not("thread_parent_id", "is", null).gt("created_at", cleared).limit(500));
+      answered = Array.from(new Set((late ?? []).map((m) => m.thread_parent_id as string))).slice(0, 100);
+    }
+
     let query = supabaseAdmin
       .from("chat_messages")
       // `*` rather than a column list: picks up deleted_at once
@@ -898,6 +959,8 @@ router.get(
       // response order is unchanged.
       .order("created_at", { ascending: false })
       .limit(limit);
+
+    if (cleared) query = answered.length ? query.or(`created_at.gt."${cleared}",id.in.(${answered.join(",")})`) : query.gt("created_at", cleared);
 
     if (before) {
       // Fetch the created_at of the cursor message so we can paginate by timestamp
@@ -931,6 +994,7 @@ router.get(
       const { data: counts } = await supabaseAdmin
         .from("chat_messages")
         .select("thread_parent_id")
+        .gt("created_at", cleared ?? "-infinity")
         .in("thread_parent_id", messageIds);
 
       if (counts) {
@@ -947,7 +1011,7 @@ router.get(
     ]);
 
     const result = (messages ?? []).map((m: Record<string, unknown>) => {
-      if (isDeletedRow(m)) return deletedPlaceholder(m, channelId, replyCounts[m.id as string] ?? 0);
+      if (isDeletedRow(m) || !writtenAfter(m.created_at, cleared)) return deletedPlaceholder(m, channelId, replyCounts[m.id as string] ?? 0);
       const profile = m.profiles as Record<string, unknown> | null;
       return {
         id: m.id,
@@ -1335,6 +1399,7 @@ router.get(
       )
       .eq("channel_id", channelId)
       .eq("thread_parent_id", messageId)
+      .gt("created_at", (await clearedAt(channelId, req.userId!)) ?? "-infinity")
       .order("created_at", { ascending: true });
 
     if (error) {
@@ -1402,7 +1467,7 @@ router.get(
       .maybeSingle();
 
     // One answer for "no such message" and "not a member", so ids can't be probed.
-    if (!message || !(await assertChannelMember(message.channel_id as string, req.userId!))) {
+    if (!message || !(await canSeeMessage(message, req.userId!))) {
       res.status(404).json({ error: "Attachment not found" });
       return;
     }
@@ -1442,7 +1507,7 @@ router.get(
     // sibling below already gated on channel membership; do the same here.
     const { data: message } = await supabaseAdmin
       .from("chat_messages")
-      .select("channel_id")
+      .select("channel_id, created_at")
       .eq("id", messageId as string)
       .maybeSingle();
 
@@ -1451,7 +1516,7 @@ router.get(
       return;
     }
 
-    const isMember = await assertChannelMember(message.channel_id as string, req.userId!);
+    const isMember = await canSeeMessage(message, req.userId!);
     if (!isMember) {
       res.status(403).json({ error: "You are not a member of this channel" });
       return;
@@ -1492,7 +1557,7 @@ router.post(
       return;
     }
 
-    const isMember = await assertChannelMember(message.channel_id as string, req.userId!);
+    const isMember = await canSeeMessage(message, req.userId!);
     if (!isMember) {
       res.status(403).json({ error: "Not a member of this channel" });
       return;
@@ -1566,7 +1631,7 @@ router.patch(
       return;
     }
 
-    if (message.sender_id !== req.userId || !(await assertChannelMember(message.channel_id as string, req.userId!))) {
+    if (message.sender_id !== req.userId || !(await canSeeMessage(message, req.userId!))) {
       res.status(403).json({ error: "You can only edit your own messages" });
       return;
     }
@@ -1643,7 +1708,7 @@ router.delete(
     const channelId = message.channel_id as string;
     const [{ data: channel }, isMember] = await Promise.all([
       supabaseAdmin.from("chat_channels").select("*").eq("id", channelId).maybeSingle(),
-      assertChannelMember(channelId, req.userId!),
+      canSeeMessage(message, req.userId!),
     ]);
 
     if (!channel) {
@@ -1741,7 +1806,7 @@ router.get(
       return;
     }
 
-    const isMember = await assertChannelMember(message.channel_id as string, req.userId!);
+    const isMember = await canSeeMessage(message, req.userId!);
     if (!isMember) {
       res.status(403).json({ error: "Not a member of this channel" });
       return;

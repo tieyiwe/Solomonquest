@@ -278,10 +278,11 @@ export default function ChatPage() {
   async function deleteChannel(ch: Channel) {
     try {
       const res = await apiFetch(`/api/chat/channels/${ch.id}`, { method: "DELETE" });
+      if (res.status === 503) throw new Error(t("chat.errors.deleteNotReady"));
       if (!res.ok) throw new Error(await errorMessage(res, t("chat.errors.requestFailed")));
       setChannels((prev) => prev.filter((c) => c.id !== ch.id));
       if (activeChannelRef.current?.id === ch.id) leaveDeletedOrArchived(ch.id);
-      toast.success(t("chat.page.deleted", { name: ch.name }));
+      toast.success(ch.type === "direct" ? t("chat.page.deletedForYou", { name: ch.name }) : t("chat.page.deleted", { name: ch.name }));
     } catch (err) {
       toast.error(err instanceof Error ? err.message : t("chat.errors.deleteChannel"));
     }
@@ -539,6 +540,16 @@ export default function ChatPage() {
 
   // … and one for the page's lifetime: unread counts / previews for every
   // conversation, and incoming-call ringing.
+  const listTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  function refreshListSoon() {
+    if (listTimer.current) return;
+    listTimer.current = setTimeout(() => {
+      listTimer.current = null;
+      void fetchChannels();
+    }, 400);
+  }
+  useEffect(() => () => { if (listTimer.current) clearTimeout(listTimer.current); }, []);
+
   useEffect(() => {
     const sub = supabase
       .channel("chat-user-global")
@@ -552,8 +563,13 @@ export default function ChatPage() {
           attachment_name?: string | null;
           thread_parent_id?: string | null;
         };
+        // Not on the list: a conversation started just now, or one deleted
+        // for oneself that was written in again. The server says what it shows.
+        if (!channelsRef.current.some((c) => c.id === msg.channel_id)) {
+          refreshListSoon();
+          return;
+        }
         if (msg.thread_parent_id) return; // threads don't badge or preview
-        if (!channelsRef.current.some((c) => c.id === msg.channel_id)) return;
         const isActive = msg.channel_id === activeChannelRef.current?.id;
         const fromOther = msg.sender_id !== currentUserId;
         patchChannel(msg.channel_id, (c) => ({
@@ -578,9 +594,12 @@ export default function ChatPage() {
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "chat_calls" }, (payload) => {
         const call = payload.new as { id: string; channel_id: string; jitsi_room: string; status: string; started_by?: string | null };
         if (call.status !== "active" || call.started_by === currentUserId) return;
-        const channel = channelsRef.current.find((c) => c.id === call.channel_id);
-        if (!channel) return;
-        setIncomingCall({ id: call.id, jitsiRoom: call.jitsi_room, channelId: call.channel_id, channelName: channel.name });
+        const ring = (list: Channel[] | null) => {
+          const channel = list?.find((c) => c.id === call.channel_id);
+          if (channel) setIncomingCall({ id: call.id, jitsiRoom: call.jitsi_room, channelId: call.channel_id, channelName: channel.name });
+          return !!channel;
+        };
+        if (!ring(channelsRef.current)) void fetchChannels().then(ring);
       })
       .on("postgres_changes", { event: "UPDATE", schema: "public", table: "chat_calls" }, (payload) => {
         const call = payload.new as { id: string; status: string };

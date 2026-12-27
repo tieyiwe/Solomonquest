@@ -4,20 +4,21 @@ import { requireSchoolFeature } from "../lib/featureFlags";
 import { supabaseAdmin } from "../lib/supabase";
 import { CHAT_LANGS, translateMessages, type ChatLang } from "../lib/chatTranslate";
 import { assertChannelMember } from "./chat";
+import { directHides, writtenAfter } from "../lib/chatHidden";
 
 const router = Router();
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-type Row = { id: string; channel_id: string; content: string; lang?: string | null; deleted_at?: string | null };
+type Row = { id: string; channel_id: string; content: string; created_at: string; lang?: string | null; deleted_at?: string | null };
 
 async function loadMessages(ids: string[]): Promise<Row[]> {
   const full = await supabaseAdmin
     .from("chat_messages")
-    .select("id, channel_id, content, lang, deleted_at")
+    .select("id, channel_id, content, created_at, lang, deleted_at")
     .in("id", ids);
   if (!full.error) return (full.data ?? []) as Row[];
   // Before chat-translations.sql / chat-message-delete.sql are run, those columns don't exist.
-  const basic = await supabaseAdmin.from("chat_messages").select("id, channel_id, content").in("id", ids);
+  const basic = await supabaseAdmin.from("chat_messages").select("id, channel_id, content, created_at").in("id", ids);
   return (basic.data ?? []) as Row[];
 }
 
@@ -48,7 +49,9 @@ router.post("/chat/translate", requireAuth, requireSchoolFeature("chat"), async 
   const channelIds = [...new Set(rows.map((r) => r.channel_id))];
   const open = await Promise.all(channelIds.map((id) => assertChannelMember(id, req.userId!)));
   const allowed = new Set(channelIds.filter((_, i) => open[i]));
-  const readable = rows.filter((r) => allowed.has(r.channel_id) && !r.deleted_at);
+  // ...and not what they deleted for themselves with the conversation.
+  const hides = await directHides(req.userId!, channelIds);
+  const readable = rows.filter((r) => allowed.has(r.channel_id) && !r.deleted_at && writtenAfter(r.created_at, hides.get(r.channel_id)?.clearedAt ?? null));
 
   const outcome = await translateMessages(
     readable.map((r) => ({ id: r.id, content: r.content, lang: r.lang ?? null })),
