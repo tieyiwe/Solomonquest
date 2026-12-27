@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { withFeatures } from "@/lib/roleFeatures";
+import { TeacherSideNav } from "@/components/layout/TeacherSideNav";
 import { TeacherBottomNav } from "@/components/layout/TeacherLayout";
 import { APP_BAR_CLASS } from "@/components/layout/MobileAppBar";
 import { HeaderBack } from "@/components/layout/HeaderBack";
@@ -123,19 +123,6 @@ function gradeBadge(g: number | null) {
 
 // ─── Sidebar ──────────────────────────────────────────────────────────────────
 
-const NAV_LINKS = [
-  { href: "/dashboard/teacher", label: "dashboard", icon: LayoutDashboard, exact: true },
-  { href: "/dashboard/teacher", label: "myCourses", icon: BookOpen },
-  { href: "/dashboard/teacher/assignments", label: "assignments", icon: ClipboardList },
-  { href: "/dashboard/teacher/gradebook", label: "gradebook", icon: Star },
-  { href: "/dashboard/teacher/quizzes", label: "quizzes", icon: HelpCircle },
-  { href: "/dashboard/teacher/resources", label: "resources", icon: FolderOpen },
-  { href: "/forum", label: "forum", icon: MessageSquare },
-  { href: "/chat", label: "chat", icon: MessageCircle },
-  { href: "/dashboard/teacher/analytics", label: "analytics", icon: BarChart2 },
-  { href: "/sops", label: "sops", icon: BookOpenCheck },
-];
-
 function Sidebar({ onClose }: { onClose?: () => void }) {
   const [location] = useLocation();
   const { user, signOut } = useAuth();
@@ -153,23 +140,7 @@ function Sidebar({ onClose }: { onClose?: () => void }) {
         )}
       </div>
 
-      <nav aria-label={t("teacher.nav.mainNavigation")} className="flex-1 overflow-y-auto py-3 px-3 space-y-0.5">
-        {withFeatures(NAV_LINKS).map(({ href, label, icon: Icon, exact }) => {
-          const active = exact ? location === href : location.startsWith(href);
-          return (
-            <Link key={href} href={href}>
-              <button
-                onClick={onClose}
-                aria-current={active ? "page" : undefined}
-                className={navItemClass(active)}
-              >
-                <Icon className={active ? navIconActive : navIconIdle} aria-hidden="true" />
-                <span className="flex-1 text-left">{t(`teacher.nav.${label}`)}</span>
-              </button>
-            </Link>
-          );
-        })}
-      </nav>
+      <TeacherSideNav onNavigate={onClose} />
 
       <div className="p-3 border-t border-sidebar-border shrink-0">
         <div className="flex items-center gap-2.5 px-2 py-2 mb-1">
@@ -269,12 +240,10 @@ export default function TeacherAnalytics() {
 
         <main className="flex-1 overflow-y-auto has-bottom-nav md:pb-0">
           <div className="hidden md:block px-6 pt-4 pb-0">
-            <Link href="/dashboard/teacher">
-              <button className="flex items-center gap-1.5 min-h-10 text-sm text-muted-foreground hover:text-foreground transition-colors">
+            <Link href="/dashboard/teacher" className="flex items-center gap-1.5 min-h-10 text-sm text-muted-foreground hover:text-foreground transition-colors">
                 <ArrowLeft className="h-4 w-4" />
                 {t("teacher.backToDashboard")}
-              </button>
-            </Link>
+              </Link>
           </div>
           <div className="max-w-6xl mx-auto p-4 md:p-6 lg:p-8 space-y-8">
 

@@ -9,7 +9,9 @@ import { TeacherLayout } from "@/components/layout/TeacherLayout";
 import { StudentDetailDialog } from "@/components/StudentDetailDialog";
 import { MessagePersonButton } from "@/components/chat/MessagePerson";
 import { useAuth } from "@/contexts/AuthContext";
+import { apiJson } from "@/lib/apiClient";
 import {
+  getGetMeQueryKey,
   useGetCourse,
   useGetCourseStudents,
   useListAssignments,
@@ -107,6 +109,12 @@ function submissionStatusLabel(status: string): string {
   return SUBMISSION_STATUSES.includes(status) ? t(`assignment.status.${status}`) : status;
 }
 
+/** The score the teacher gave, before any late penalty. */
+function rawGradeOf(sub: { grade?: number | null }): number | null {
+  const v = (sub as { rawGrade?: number | null }).rawGrade ?? sub.grade;
+  return v == null ? null : Number(v);
+}
+
 export default function TeacherCourseDetail() {
   const params = useParams();
   const courseId = params.id || "";
@@ -114,7 +122,8 @@ export default function TeacherCourseDetail() {
   const searchParams = new URLSearchParams(searchStr);
   const defaultTab = searchParams.get("tab") || "overview";
 
-  const { session } = useAuth();
+  const { session, user } = useAuth();
+  const bio = ((user as { bio?: string | null } | null)?.bio ?? "").trim();
   const queryClient = useQueryClient();
 
   const [viewStudentId, setViewStudentId] = useState<string | null>(null);
@@ -122,6 +131,7 @@ export default function TeacherCourseDetail() {
   const [editedDescription, setEditedDescription] = useState("");
   const [isEditingBio, setIsEditingBio] = useState(false);
   const [editedBio, setEditedBio] = useState("");
+  const [savingBio, setSavingBio] = useState(false);
   const [isCreateAssignmentOpen, setIsCreateAssignmentOpen] = useState(false);
   const [selectedAssignmentId, setSelectedAssignmentId] = useState<string | null>(null);
   const [videoRoomUrl, setVideoRoomUrl] = useState<string | null>(null);
@@ -208,9 +218,21 @@ export default function TeacherCourseDetail() {
     );
   };
 
-  const handleSaveBio = () => {
-    toast.success(t("course.detail.bioUpdated"));
-    setIsEditingBio(false);
+  // The bio is the person's own, the one on My Profile. This card used to say
+  // "Bio updated" without sending anything, and always showed "no bio yet".
+  const handleSaveBio = async () => {
+    if (!user?.id) return;
+    setSavingBio(true);
+    try {
+      await apiJson(`/api/users/${user.id}`, { method: "PATCH", json: { bio: editedBio.trim() } });
+      await queryClient.invalidateQueries({ queryKey: getGetMeQueryKey() });
+      toast.success(t("course.detail.bioUpdated"));
+      setIsEditingBio(false);
+    } catch {
+      toast.error(t("profile.saveFailed"));
+    } finally {
+      setSavingBio(false);
+    }
   };
 
   const handleCreateAssignment = (data: AssignmentFormValues) => {
@@ -324,7 +346,7 @@ export default function TeacherCourseDetail() {
     }
   };
 
-  const handleGradeSubmission = (submissionId: string, grade: number, feedback?: string) => {
+  const handleGradeSubmission = (submissionId: string, grade: number, feedback?: string, onRefused?: () => void) => {
     gradeSubmission.mutate(
       { id: submissionId, data: { grade, feedback } },
       {
@@ -332,7 +354,10 @@ export default function TeacherCourseDetail() {
           toast.success(t("teacher.gradebook.gradeSaved"));
           refreshGraded(queryClient);
         },
-        onError: () => toast.error(t("teacher.gradebook.gradeSaveError")),
+        onError: () => {
+          onRefused?.();
+          toast.error(t("teacher.gradebook.gradeSaveError"));
+        },
       }
     );
   };
@@ -599,6 +624,7 @@ export default function TeacherCourseDetail() {
                 {isEditingDescription ? (
                   <div className="space-y-3">
                     <Textarea
+                      aria-label={t("course.detail.courseDescription")}
                       value={editedDescription}
                       onChange={(e) => setEditedDescription(e.target.value)}
                       rows={5}
@@ -651,7 +677,7 @@ export default function TeacherCourseDetail() {
                     variant="ghost"
                     size="sm"
                     onClick={() => {
-                      setEditedBio("");
+                      setEditedBio(bio);
                       setIsEditingBio(true);
                     }}
                   >
@@ -664,6 +690,7 @@ export default function TeacherCourseDetail() {
                 {isEditingBio ? (
                   <div className="space-y-3">
                     <Textarea
+                      aria-label={t("course.detail.bioTitle")}
                       value={editedBio}
                       onChange={(e) => setEditedBio(e.target.value)}
                       rows={4}
@@ -671,7 +698,7 @@ export default function TeacherCourseDetail() {
                       placeholder={t("course.detail.bioPlaceholder")}
                     />
                     <div className="flex gap-2">
-                      <Button size="sm" onClick={handleSaveBio}>
+                      <Button size="sm" onClick={() => void handleSaveBio()} disabled={savingBio}>
                         <Check className="h-3.5 w-3.5 mr-1.5" />
                         {t("common.save")}
                       </Button>
@@ -682,9 +709,13 @@ export default function TeacherCourseDetail() {
                     </div>
                   </div>
                 ) : (
-                  <p className="text-muted-foreground italic text-sm">
-                    {t("course.detail.noBio")}
-                  </p>
+                  bio ? (
+                    <p className="whitespace-pre-line break-words text-sm text-foreground/80">{bio}</p>
+                  ) : (
+                    <p className="text-muted-foreground italic text-sm">
+                      {t("course.detail.noBio")}
+                    </p>
+                  )
                 )}
               </CardContent>
             </Card>
@@ -1227,14 +1258,25 @@ export default function TeacherCourseDetail() {
                             </TableCell>
                             <TableCell>
                               <div className="flex items-center gap-1.5">
+                                {/* As in TeacherAssignments: the score the teacher gave, not the one
+                                    after the late penalty (saving that took the penalty off again each
+                                    time), and only a changed score is saved, not every Tab through. */}
                                 <Input
+                                  key={`${sub.id}:${rawGradeOf(sub) ?? ""}`}
+                                  aria-label={t("assignment.scoreFor", { name: sub.studentName || t("assignment.extensions.studentLower") })}
                                   type="number"
-                                  defaultValue={sub.grade ?? ""}
+                                  defaultValue={rawGradeOf(sub) ?? ""}
                                   className="h-7 w-16 text-sm"
+                                  onKeyDown={(e) => {
+                                    if (e.key === "Enter") e.currentTarget.blur();
+                                  }}
                                   onBlur={(e) => {
-                                    if (e.target.value !== "") {
-                                      handleGradeSubmission(sub.id, Number(e.target.value));
-                                    }
+                                    const was = rawGradeOf(sub);
+                                    const box = e.target;
+                                    const back = () => { box.value = was == null ? "" : String(was); };
+                                    // An emptied box isn't a grade: the one that counts is shown again.
+                                    if (box.value === "") back();
+                                    else if (Number(box.value) !== was) handleGradeSubmission(sub.id, Number(box.value), undefined, back);
                                   }}
                                 />
                                 <span className="text-xs text-muted-foreground">

@@ -52,6 +52,7 @@
       "partlyPaid": "Pagado en parte"
     },
     "enterField": "Ingrese {{field}}",
+    "fileLinkHint": "Pegue un enlace a su archivo (por ejemplo, de Google Drive o Dropbox) o escriba que lo enviará a la escuela.",
     "selectOption": "Seleccione una opción",
     "submitFailed": "No se pudo enviar la solicitud",
     "paymentOpenFailed": "No se pudo abrir el pago. Puede pagar desde la página de su solicitud.",

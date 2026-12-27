@@ -1668,6 +1668,7 @@
     "noStaff": "No se encontró personal. Agrega personal primero.",
     "options": "Opciones (una por línea)",
     "optionsPlaceholder": "Opción A\nOpción B\nOpción C",
+    "optionsRequired": "Pon al menos una opción en cada pregunta de lista desplegable",
     "permissionFailed": "No se pudo actualizar el permiso",
     "reminderScheduled": "Recordatorio programado",
     "removeFieldFailed": "No se pudo quitar un campo",

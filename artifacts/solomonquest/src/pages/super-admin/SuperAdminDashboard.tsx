@@ -1252,24 +1252,20 @@ export default function SuperAdminDashboard() {
             <div className="flex md:block gap-1 md:mb-4">
               <p className="hidden md:block text-[11px] text-sidebar-foreground/50 font-semibold uppercase tracking-wider px-4 py-2">{t("superAdmin.groups.COMMUNICATION")}</p>
               {([["/chat", "chat", MessageSquare], ["/messages", "messages", Mail], ["/sops", "sops", BookOpenCheck]] as const).map(([href, key, Icon]) => (
-                <Link key={href} href={href}>
-                  <a data-testid={`console-${key}`} className="md:w-full shrink-0 whitespace-nowrap flex items-center gap-3 px-3 md:px-4 py-2 md:py-2.5 text-sm rounded-md md:rounded-none text-sidebar-foreground/75 hover:bg-sidebar-accent/60 hover:text-sidebar-accent-foreground transition-colors">
+                <Link key={href} href={href} data-testid={`console-${key}`} className="md:w-full shrink-0 whitespace-nowrap flex items-center gap-3 px-3 md:px-4 py-2 md:py-2.5 text-sm rounded-md md:rounded-none text-sidebar-foreground/75 hover:bg-sidebar-accent/60 hover:text-sidebar-accent-foreground transition-colors">
                     <Icon size={16} />
                     <span>{t(`nav.${key}`)}</span>
-                  </a>
-                </Link>
+                  </Link>
               ))}
             </div>
           )}
         </nav>
         <div className="hidden md:block p-4 border-t border-sidebar-border space-y-1">
           {isSuper && !!user?.schoolId && (
-            <Link href="/dashboard/admin">
-              <a className="flex items-center gap-2 py-1.5 text-sidebar-foreground/70 hover:text-sidebar-accent-foreground text-sm transition-colors w-full">
+            <Link href="/dashboard/admin" className="flex items-center gap-2 py-1.5 text-sidebar-foreground/70 hover:text-sidebar-accent-foreground text-sm transition-colors w-full">
                 <ArrowLeftRight size={16} />
                 {t("superAdmin.backToRegularDashboard")}
-              </a>
-            </Link>
+              </Link>
           )}
           <button
             onClick={() => signOut?.()}
@@ -1911,7 +1907,9 @@ export default function SuperAdminDashboard() {
                                 supervisors are managed from Platform team. */}
                             {can("users.change_role") && user.role !== "platform_supervisor" && (isSuper || user.role !== "super_admin") && (
                             <select
-                              defaultValue={user.role}
+                              // The person's real role until the change is confirmed and saved: a
+                              // cancelled or refused one stayed on show, and couldn't be chosen again.
+                              value={user.role}
                               aria-label={t("superAdmin.role")}
                               className="bg-muted border border-input text-foreground rounded px-2 py-1 text-xs"
                               onChange={(e) => setChangeRoleUser({ user, role: e.target.value })}
@@ -1920,6 +1918,8 @@ export default function SuperAdminDashboard() {
                               <option value="admin">{t("superAdmin.codes.admin")}</option>
                               <option value="teacher">{t("superAdmin.codes.teacher")}</option>
                               <option value="student">{t("superAdmin.codes.student")}</option>
+                              {/* Staff and parents: without their own role in the list the first one, "Super admin", was shown. */}
+                              {!["super_admin", "admin", "teacher", "student"].includes(user.role) && <option value={user.role} disabled>{codeLabel(user.role)}</option>}
                             </select>
                             )}
                             {isSuper && (user.role === "teacher" || user.role === "staff" || user.role === "student" || user.role === "admin") && (
@@ -2309,12 +2309,14 @@ export default function SuperAdminDashboard() {
             <div>
               <div className="flex flex-wrap gap-3 mb-4">
                 <Input
+                  aria-label={t("admin.audit.from")}
                   type="date"
                   value={auditDateFrom}
                   onChange={(e) => setAuditDateFrom(e.target.value)}
                   className="bg-card border-border text-foreground w-44"
                 />
                 <Input
+                  aria-label={t("admin.audit.to")}
                   type="date"
                   value={auditDateTo}
                   onChange={(e) => setAuditDateTo(e.target.value)}
@@ -2474,7 +2476,7 @@ export default function SuperAdminDashboard() {
           <div className="space-y-3">
             <div>
               <label className="text-xs text-muted-foreground mb-1 block">{t("superAdmin.plan")}</label>
-              <select
+              <select aria-label={t("superAdmin.plan")}
                 value={subscriptionForm.plan}
                 onChange={(e) => setSubscriptionForm((f) => ({ ...f, plan: e.target.value }))}
                 className="w-full bg-background border border-input text-foreground rounded-md px-3 py-2 text-sm"
@@ -2487,7 +2489,7 @@ export default function SuperAdminDashboard() {
             </div>
             <div>
               <label className="text-xs text-muted-foreground mb-1 block">{t("superAdmin.status")}</label>
-              <select
+              <select aria-label={t("superAdmin.status")}
                 value={subscriptionForm.subscription_status}
                 onChange={(e) => setSubscriptionForm((f) => ({ ...f, subscription_status: e.target.value }))}
                 className="w-full bg-background border border-input text-foreground rounded-md px-3 py-2 text-sm"
@@ -2500,7 +2502,7 @@ export default function SuperAdminDashboard() {
             </div>
             <div>
               <label className="text-xs text-muted-foreground mb-1 block">{t("superAdmin.monthlyPriceUsd")}</label>
-              <Input
+              <Input aria-label={t("superAdmin.monthlyPriceUsd")}
                 type="number"
                 min="0"
                 step="0.01"
@@ -2511,7 +2513,7 @@ export default function SuperAdminDashboard() {
             </div>
             <div>
               <label className="text-xs text-muted-foreground mb-1 block">{t("superAdmin.trialEnds")}</label>
-              <Input
+              <Input aria-label={t("superAdmin.trialEnds")}
                 type="date"
                 value={subscriptionForm.trialEndsAt}
                 onChange={(e) => setSubscriptionForm((f) => ({ ...f, trialEndsAt: e.target.value }))}
@@ -2537,7 +2539,7 @@ export default function SuperAdminDashboard() {
       <Dialog open={!!featureFlagsDialog} onOpenChange={() => setFeatureFlagsDialog(null)}>
         <DialogContent className="bg-card border-border text-foreground">
           <DialogHeader>
-            <DialogTitle>Feature Flags — {featureFlagsDialog?.name}</DialogTitle>
+            <DialogTitle>{t("superAdmin.featureFlagsTitle", { name: featureFlagsDialog?.name })}</DialogTitle>
           </DialogHeader>
           <div className="space-y-3">
             {[
@@ -2552,6 +2554,7 @@ export default function SuperAdminDashboard() {
               <div key={f.key} className="flex items-center justify-between py-1">
                 <span className="text-sm text-foreground/80">{f.label}</span>
                 <Switch
+                  aria-label={f.label}
                   checked={featureFlagsDialog?.features[f.key] !== false}
                   onCheckedChange={(v) =>
                     setFeatureFlagsDialog((prev) => (prev ? { ...prev, features: { ...prev.features, [f.key]: v } } : prev))

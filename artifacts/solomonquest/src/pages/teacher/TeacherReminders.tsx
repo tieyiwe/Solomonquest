@@ -245,12 +245,10 @@ export default function TeacherReminders() {
   return (
     <TeacherLayout>
       <div className="hidden md:block px-6 pt-4 pb-0">
-        <Link href="/dashboard/teacher">
-          <button className="flex items-center gap-1.5 min-h-10 text-sm text-muted-foreground hover:text-foreground transition-colors">
+        <Link href="/dashboard/teacher" className="flex items-center gap-1.5 min-h-10 text-sm text-muted-foreground hover:text-foreground transition-colors">
             <ArrowLeft className="h-4 w-4" />
             {t("teacher.backToDashboard")}
-          </button>
-        </Link>
+          </Link>
       </div>
       <div className="space-y-6">
         {/* Header */}
@@ -278,7 +276,7 @@ export default function TeacherReminders() {
                   value={selectedCourseId}
                   onValueChange={(v) => { setSelectedCourseId(v); setSelectedStudentId(null); setStudentSearch(""); }}
                 >
-                  <SelectTrigger>
+                  <SelectTrigger aria-label={t("teacher.attendance.course")}>
                     <SelectValue placeholder={t("teacher.attendance.selectCoursePlaceholder")} />
                   </SelectTrigger>
                   <SelectContent>
@@ -296,7 +294,7 @@ export default function TeacherReminders() {
                   value={targetType}
                   onValueChange={(v) => { setTargetType(v as "all" | "specific"); setSelectedStudentId(null); setStudentSearch(""); }}
                 >
-                  <SelectTrigger>
+                  <SelectTrigger aria-label={t("teacher.reminders.target")}>
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -315,7 +313,7 @@ export default function TeacherReminders() {
                   )}
                   <div className="relative">
                     <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                    <Input
+                    <Input aria-label={t("teacher.reminders.searchStudent")}
                       className="pl-9"
                       placeholder={t("teacher.reminders.searchPlaceholder")}
                       value={studentSearch}

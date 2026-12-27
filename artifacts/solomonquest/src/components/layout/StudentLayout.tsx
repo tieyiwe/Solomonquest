@@ -230,12 +230,6 @@ export function StudentLayout({ children, focus = false }: StudentLayoutProps) {
 
   return (
     <div className="min-h-screen bg-background flex">
-      <a
-        href="#main-content"
-        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-3 focus:z-[60] focus:rounded-md focus:bg-card focus:px-4 focus:py-2.5 focus:text-sm focus:font-medium focus:shadow-lg focus:ring-2 focus:ring-ring"
-      >
-        {t("public.nav.skipToContent")}
-      </a>
       <aside className="hidden md:flex w-64 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground h-screen sticky top-0 shrink-0">
         <SidebarContent />
       </aside>

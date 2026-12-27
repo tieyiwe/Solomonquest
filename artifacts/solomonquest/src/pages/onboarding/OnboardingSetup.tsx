@@ -603,6 +603,7 @@ export default function OnboardingSetup() {
                               inputMode="url"
                               autoCapitalize="none"
                               spellCheck={false}
+                              aria-label={t("auth.setup.slug")}
                               aria-describedby="slug-status"
                               data-testid="slug-input"
                               className="h-full min-w-0 flex-1 bg-transparent px-4 text-ink outline-none sm:px-3"

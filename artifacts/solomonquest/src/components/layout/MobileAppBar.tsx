@@ -6,7 +6,7 @@ import { t } from "@/i18n";
 type TitledLink = { href: string; label: string; exact?: boolean };
 
 /** Pages every role shares, so the phone app bar can name them too. */
-function sharedPages(): TitledLink[] {
+export function sharedPages(): TitledLink[] {
   return [
     { href: "/calendar", label: t("nav.calendar") },
     { href: "/chat", label: t("nav.chat") },

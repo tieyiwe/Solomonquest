@@ -55,7 +55,7 @@ import { useKeptState, useOnChange } from "@/lib/keptState";
 interface ApplicationFormField {
   id: string;
   label: string;
-  type: "text" | "paragraph" | "dropdown" | "checkbox" | "date" | "number";
+  type: "text" | "paragraph" | "dropdown" | "checkbox" | "date" | "number" | "file";
   required?: boolean;
   placeholder?: string;
   options?: string[];
@@ -337,6 +337,7 @@ function FormFieldRenderer({
     case "text":
       return (
         <Input
+          id={field.id}
           placeholder={field.placeholder || t("schoolSite.apply.enterField", { field: field.label.toLowerCase() })}
           value={(value as string) || ""}
           onChange={(e) => onChange(e.target.value)}
@@ -346,6 +347,7 @@ function FormFieldRenderer({
     case "paragraph":
       return (
         <Textarea
+          id={field.id}
           placeholder={field.placeholder || t("schoolSite.apply.enterField", { field: field.label.toLowerCase() })}
           value={(value as string) || ""}
           onChange={(e) => onChange(e.target.value)}
@@ -356,7 +358,7 @@ function FormFieldRenderer({
     case "dropdown":
       return (
         <Select value={(value as string) || ""} onValueChange={(v) => onChange(v)}>
-          <SelectTrigger>
+          <SelectTrigger id={field.id}>
             <SelectValue placeholder={field.placeholder || t("schoolSite.apply.selectOption")} />
           </SelectTrigger>
           <SelectContent>
@@ -368,7 +370,27 @@ function FormFieldRenderer({
           </SelectContent>
         </Select>
       );
-    case "checkbox":
+    case "checkbox": {
+      // With options: tick any of them (they were never shown, only one bare
+      // box, so what the school asked could not be answered). One per line.
+      const options = field.options ?? [];
+      if (options.length) {
+        const chosen = typeof value === "string" ? value.split("\n") : [];
+        return (
+          <div role="group" aria-labelledby={`${field.id}-label`} className="space-y-2">
+            {options.map((opt, i) => (
+              <div key={opt} className="flex items-center gap-2">
+                <Checkbox
+                  id={`${field.id}-${i}`}
+                  checked={chosen.includes(opt)}
+                  onCheckedChange={(on) => onChange(options.filter((o) => (o === opt ? !!on : chosen.includes(o))).join("\n"))}
+                />
+                <label htmlFor={`${field.id}-${i}`} className="text-sm text-foreground cursor-pointer">{opt}</label>
+              </div>
+            ))}
+          </div>
+        );
+      }
       return (
         <div className="flex items-center gap-2">
           <Checkbox
@@ -381,9 +403,27 @@ function FormFieldRenderer({
           </label>
         </div>
       );
+    }
+    case "file":
+      // Applicants have nowhere to upload to yet. Nothing at all was shown
+      // here, and when the school required it nobody could apply.
+      return (
+        <>
+          <Input
+            id={field.id}
+            inputMode="url"
+            maxLength={1000}
+            aria-describedby={`${field.id}-hint`}
+            value={(value as string) || ""}
+            onChange={(e) => onChange(e.target.value)}
+            required={field.required}
+          />
+          <p id={`${field.id}-hint`} className="text-xs text-muted-foreground">{t("schoolSite.apply.fileLinkHint")}</p>
+        </>
+      );
     case "date":
       return (
-        <Input
+        <Input id={field.id}
           type="date"
           value={(value as string) || ""}
           onChange={(e) => onChange(e.target.value)}
@@ -393,6 +433,7 @@ function FormFieldRenderer({
     case "number":
       return (
         <Input
+          id={field.id}
           type="number"
           placeholder={field.placeholder || "0"}
           value={(value as string) || ""}
@@ -1129,7 +1170,7 @@ export default function SchoolApply() {
               <div className="space-y-5">
                 {formConfig.fields.map((field) => (
                   <div key={field.id} className="space-y-1.5">
-                    <Label htmlFor={field.id} className="text-sm font-medium">
+                    <Label id={`${field.id}-label`} htmlFor={field.id} className="text-sm font-medium">
                       {field.label}
                       {field.required && <span className="text-destructive ml-1">*</span>}
                     </Label>
@@ -1293,7 +1334,7 @@ export default function SchoolApply() {
                         <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">
                           {field.label}
                         </p>
-                        <p className="text-sm text-foreground mt-0.5">
+                        <p className="text-sm text-foreground mt-0.5 whitespace-pre-line break-words">
                           {val === undefined || val === ""
                             ? t("schoolSite.apply.notAnswered")
                             : typeof val === "boolean"

@@ -398,13 +398,14 @@ export default function AdminDangerZone() {
 
                 <div className="space-y-4 pt-2">
                   <div className="space-y-1.5">
-                    <Label>
+                    <Label htmlFor="danger-school-name">
                       <Rich
                         text={t("admin.danger.typeToConfirm", { name: school?.name ?? t("admin.danger.yourSchoolName") })}
                         tags={{ b: (s) => <span className="font-semibold text-foreground">{s}</span> }}
                       />
                     </Label>
                     <Input
+                      id="danger-school-name"
                       value={nameInput}
                       onChange={(e) => setNameInput(e.target.value)}
                       placeholder={school?.name ?? ""}
@@ -440,6 +441,7 @@ export default function AdminDangerZone() {
 
                 <div className="space-y-4 pt-2">
                   <Textarea
+                    aria-label={t("admin.danger.whyTitle")}
                     value={reason}
                     onChange={(e) => setReason(e.target.value)}
                     placeholder={t("admin.danger.reasonPlaceholder")}

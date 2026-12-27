@@ -1668,6 +1668,7 @@
     "noStaff": "Nenhum funcionário encontrado. Adicione funcionários primeiro.",
     "options": "Opções (uma por linha)",
     "optionsPlaceholder": "Opção A\nOpção B\nOpção C",
+    "optionsRequired": "Indique pelo menos uma opção em cada pergunta de lista suspensa",
     "permissionFailed": "Não foi possível atualizar a permissão",
     "reminderScheduled": "Lembrete agendado",
     "removeFieldFailed": "Não foi possível remover um campo",

@@ -361,7 +361,7 @@ function GradingPanel({
                 {selection!.rubric!.map((c) => (
                   <div key={c.id} className="flex items-center gap-3">
                     <span className="text-sm flex-1 truncate">{c.name}</span>
-                    <Input
+                    <Input aria-label={c.name}
                       type="number"
                       min={0}
                       max={c.maxPoints}
@@ -813,12 +813,10 @@ export default function TeacherGradebook() {
   return (
     <TeacherLayout>
       <div className="hidden md:block px-6 pt-4 pb-0">
-        <Link href="/dashboard/teacher">
-          <button className="flex items-center gap-1.5 min-h-10 text-sm text-muted-foreground hover:text-foreground transition-colors">
+        <Link href="/dashboard/teacher" className="flex items-center gap-1.5 min-h-10 text-sm text-muted-foreground hover:text-foreground transition-colors">
             <ArrowLeft className="h-4 w-4" />
             {t("teacher.backToDashboard")}
-          </button>
-        </Link>
+          </Link>
       </div>
       <div className="space-y-6">
         {/* Header */}
@@ -849,7 +847,7 @@ export default function TeacherGradebook() {
                 value={selectedCourseId || ""}
                 onValueChange={(v) => setSelectedCourseId(v || null)}
               >
-                <SelectTrigger className="w-72 max-w-full">
+                <SelectTrigger aria-label={t("teacher.gradebook.courseLabel")} className="w-72 max-w-full">
                   <SelectValue placeholder={t("teacher.attendance.selectCoursePlaceholder")} />
                 </SelectTrigger>
                 <SelectContent>

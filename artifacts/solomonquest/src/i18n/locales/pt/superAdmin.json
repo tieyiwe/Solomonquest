@@ -12,6 +12,7 @@
   "failedToLoadSubscriptions": "Não foi possível carregar as assinaturas",
   "subscriptionUpdated": "Assinatura atualizada",
   "failedToLoadFeatureFlags": "Não foi possível carregar os recursos",
+  "featureFlagsTitle": "Recursos de {{name}}",
   "featureFlagsUpdated": "Recursos atualizados",
   "failedToUpdateFeatureFlags": "Não foi possível atualizar os recursos",
   "domainApprovedTheSchoolAdminHas": "Domínio aprovado — o admin da escola foi avisado para concluir a verificação",

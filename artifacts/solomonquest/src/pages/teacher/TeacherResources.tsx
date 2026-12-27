@@ -264,12 +264,10 @@ export default function TeacherResources() {
   return (
     <TeacherLayout>
       <div className="hidden md:block px-6 pt-4 pb-0">
-        <Link href="/dashboard/teacher">
-          <button className="flex items-center gap-1.5 min-h-10 text-sm text-muted-foreground hover:text-foreground transition-colors">
+        <Link href="/dashboard/teacher" className="flex items-center gap-1.5 min-h-10 text-sm text-muted-foreground hover:text-foreground transition-colors">
             <ArrowLeft className="h-4 w-4" />
             {t("teacher.backToDashboard")}
-          </button>
-        </Link>
+          </Link>
       </div>
       <div className="space-y-6 sq-wrap-buttons">
         <div>

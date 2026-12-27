@@ -12,6 +12,7 @@
   "failedToLoadSubscriptions": "No se pudieron cargar las suscripciones",
   "subscriptionUpdated": "Suscripción actualizada",
   "failedToLoadFeatureFlags": "No se pudieron cargar las funciones",
+  "featureFlagsTitle": "Funciones de {{name}}",
   "featureFlagsUpdated": "Funciones actualizadas",
   "failedToUpdateFeatureFlags": "No se pudieron actualizar las funciones",
   "domainApprovedTheSchoolAdminHas": "Dominio aprobado: se avisó al administrador de la escuela para completar la verificación",

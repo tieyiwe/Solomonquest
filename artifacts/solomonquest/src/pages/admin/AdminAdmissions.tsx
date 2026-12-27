@@ -105,7 +105,7 @@ function enrollmentStatusText(app: Application): string {
 /** A stored answer as the admin reads it (checkboxes are stored as "true"/"false"). */
 function answerText(a: { type: string | null; value: string }): string {
   if (a.type === "checkbox" && (a.value === "true" || a.value === "false")) return a.value === "true" ? t("common.yes") : t("common.no");
-  return a.value;
+  return a.type === "checkbox" ? a.value.split("\n").join(", ") : a.value;
 }
 
 interface StatusChangeOptions {

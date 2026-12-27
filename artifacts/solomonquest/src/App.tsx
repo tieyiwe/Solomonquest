@@ -26,6 +26,8 @@ import { SchoolThemeSync } from "@/hooks/useSchoolTheme";
 import { I18nProvider, LocaleFromProfile } from "@/i18n/I18nProvider";
 import { LanguageWelcome } from "@/components/onboarding/LanguageWelcome";
 import { PresenceHeartbeat } from "@/components/PresenceHeartbeat";
+import { SkipLink } from "@/components/layout/SkipLink";
+import { DocumentTitle } from "@/components/layout/DocumentTitle";
 import { OtherSchoolNotice, SchoolChangeWatcher, SchoolFromLink, SchoolSwitchCover } from "@/components/schools/SchoolChangeWatcher";
 
 /** HTTP status carried by a failed query's error, if any (ApiError from the
@@ -173,9 +175,11 @@ function App() {
               <LocaleFromProfile />
               <I18nProvider>
                 <NotesProvider>
+                  <SkipLink />
                   <ImpersonationBanner />
                   <ViewOnlyBanner />
                   <HelpBar />
+                  <DocumentTitle />
                   <SchoolScopedRouter />
                   <DeepLinks />
                   {!helping && <LanguageWelcome />}

@@ -219,7 +219,7 @@ function BankFormDialog({
             <div className="space-y-1.5">
               <Label>{t("questionBank.belongsTo")}</Label>
               <Select value={belongs} onValueChange={setScope}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectTrigger aria-label={t("questionBank.belongsTo")}><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value={SHARED}>{t("questionBank.sharedWholeSchool")}</SelectItem>
                   {courses.map((c) => <SelectItem key={c.id} value={c.id}>{c.title}{c.code ? ` (${c.code})` : ""}</SelectItem>)}
@@ -297,7 +297,7 @@ function ImportQuizDialog({
           <div className="space-y-1.5">
             <Label>{t("teacher.attendance.course")}</Label>
             <Select value={courseId} onValueChange={(v) => { setCourseId(v); setQuizId(""); }} disabled={!!bank.courseId}>
-              <SelectTrigger><SelectValue placeholder={t("questionBank.chooseCourse")} /></SelectTrigger>
+              <SelectTrigger aria-label={t("teacher.attendance.course")}><SelectValue placeholder={t("questionBank.chooseCourse")} /></SelectTrigger>
               <SelectContent>
                 {courses.map((c) => <SelectItem key={c.id} value={c.id}>{c.title}</SelectItem>)}
               </SelectContent>
@@ -306,7 +306,7 @@ function ImportQuizDialog({
           <div className="space-y-1.5">
             <Label>{t("course.modules.itemType.quiz")}</Label>
             <Select value={quizId} onValueChange={setQuizId} disabled={!courseId}>
-              <SelectTrigger><SelectValue placeholder={quizzes.data?.length === 0 ? t("questionBank.noQuizzes") : t("questionBank.chooseQuiz")} /></SelectTrigger>
+              <SelectTrigger aria-label={t("course.modules.itemType.quiz")}><SelectValue placeholder={quizzes.data?.length === 0 ? t("questionBank.noQuizzes") : t("questionBank.chooseQuiz")} /></SelectTrigger>
               <SelectContent>
                 {(quizzes.data ?? []).map((q) => <SelectItem key={q.id} value={q.id}>{q.title}</SelectItem>)}
               </SelectContent>

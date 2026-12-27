@@ -151,7 +151,10 @@ function useScheduleTerms(open: boolean) {
 }
 
 /** A class time saved by an older version was a whole date and time ("2027-02-03T11:00"). */
-const timeOnly = (v?: string | null) => /(?:^|T)(\d{2}:\d{2})/.exec(v ?? "")?.[1] ?? "";
+const timeOnly = (v?: string | null) => {
+  const m = /(?:^|T|\s)(\d{1,2}):(\d{2})/.exec(v ?? "");
+  return m ? `${m[1].padStart(2, "0")}:${m[2]}` : "";
+};
 
 async function apiFetch(path: string, options: RequestInit = {}) {
   const {

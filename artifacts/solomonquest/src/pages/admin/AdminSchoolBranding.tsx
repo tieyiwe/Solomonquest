@@ -289,13 +289,14 @@ function ColorPickerRow({
   return (
     <div className="flex items-center gap-3 mb-4">
       <label className="text-sm font-medium w-44 shrink-0 text-foreground/80">{label}</label>
-      <input
+      <input aria-label={label}
         type="color"
         value={value}
         onChange={(e) => onChange(e.target.value)}
         className="w-10 h-10 rounded cursor-pointer border border-border"
       />
       <Input
+        aria-label={label}
         value={value}
         onChange={(e) => onChange(e.target.value)}
         className="w-32 font-mono text-sm"
@@ -1497,7 +1498,7 @@ export default function AdminSchoolBranding() {
                       <Label className="text-sm text-muted-foreground mb-1 block">
                         {t("admin.branding.bannerText", { count: branding.announcement_text.length })}
                       </Label>
-                      <Textarea
+                      <Textarea aria-label={t("admin.branding.bannerText", { count: branding.announcement_text.length })}
                         placeholder={t("admin.branding.bannerPlaceholder")}
                         value={branding.announcement_text}
                         onChange={(e) => update("announcement_text", e.target.value.slice(0, 200))}

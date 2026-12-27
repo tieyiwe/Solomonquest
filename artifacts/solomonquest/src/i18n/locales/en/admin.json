@@ -1668,6 +1668,7 @@
     "noStaff": "No staff members found. Add staff first.",
     "options": "Options (one per line)",
     "optionsPlaceholder": "Option A\nOption B\nOption C",
+    "optionsRequired": "Give each drop-down question at least one option",
     "permissionFailed": "Failed to update permission",
     "reminderScheduled": "Reminder scheduled",
     "removeFieldFailed": "Failed to remove a field",

@@ -1098,7 +1098,7 @@ export default function MessagesPage() {
                 >
                   {t("messages.toLabel")}
                 </label>
-                <Input
+                <Input aria-label={t("messages.toLabel")}
                   placeholder={t("messages.searchPeople")}
                   value={composeTo}
                   onChange={(e) => handleUserSearch(e.target.value)}
@@ -1216,7 +1216,7 @@ export default function MessagesPage() {
                 >
                   {t("messages.subject")}
                 </label>
-                <Input
+                <Input aria-label={t("messages.subject")}
                   placeholder={t("messages.subject")}
                   value={composeSubject}
                   onChange={(e) => setComposeSubject(e.target.value)}
@@ -1236,7 +1236,7 @@ export default function MessagesPage() {
                 >
                   {t("messages.message")}
                 </label>
-                <Textarea
+                <Textarea aria-label={t("messages.message")}
                   placeholder={t("messages.writePlaceholder")}
                   value={composeBody}
                   onChange={(e) => setComposeBody(e.target.value)}

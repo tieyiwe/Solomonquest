@@ -12,6 +12,7 @@
   "failedToLoadSubscriptions": "Impossible de charger les abonnements",
   "subscriptionUpdated": "Abonnement mis à jour",
   "failedToLoadFeatureFlags": "Impossible de charger les fonctionnalités",
+  "featureFlagsTitle": "Fonctionnalités de {{name}}",
   "featureFlagsUpdated": "Fonctionnalités mises à jour",
   "failedToUpdateFeatureFlags": "Impossible de mettre à jour les fonctionnalités",
   "domainApprovedTheSchoolAdminHas": "Domaine approuvé — l'administrateur de l'école a été invité à finaliser la vérification",

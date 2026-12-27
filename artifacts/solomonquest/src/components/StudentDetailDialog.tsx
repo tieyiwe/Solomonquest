@@ -202,12 +202,10 @@ export function StudentDetailDialog({
               />
             )}
 
-            <Link href={`/dashboard/admin/students/${studentId}/transcript`}>
-              <Button variant="outline" size="sm" className="w-full gap-2" onClick={() => onOpenChange(false)}>
+            <Button variant="outline" size="sm" className="w-full gap-2" onClick={() => onOpenChange(false)} asChild><Link href={`/dashboard/admin/students/${studentId}/transcript`}>
                 <ScrollText className="h-3.5 w-3.5" />
                 {t("people.viewTranscript")}
-              </Button>
-            </Link>
+              </Link></Button>
           </div>
         )}
       </DialogContent>

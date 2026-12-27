@@ -1,3 +1,5 @@
+// Before everything: what an older phone's browser lacks (lib/olderBrowsers.ts).
+import "./lib/olderBrowsers";
 // First of all: every request says which language the page is in, so what the
 // server answers can be read by the person (lib/apiLanguage.ts).
 import "./lib/apiLanguage";

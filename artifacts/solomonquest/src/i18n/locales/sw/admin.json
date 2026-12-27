@@ -1668,6 +1668,7 @@
     "noStaff": "Hakuna wafanyakazi waliopatikana. Ongeza wafanyakazi kwanza.",
     "options": "Chaguo (moja kwa kila mstari)",
     "optionsPlaceholder": "Chaguo A\nChaguo B\nChaguo C",
+    "optionsRequired": "Weka angalau chaguo moja kwa kila swali la orodha ya kuchagua",
     "permissionFailed": "Imeshindwa kusasisha ruhusa",
     "reminderScheduled": "Kikumbusho kimepangwa",
     "removeFieldFailed": "Imeshindwa kuondoa sehemu",

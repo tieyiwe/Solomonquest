@@ -143,7 +143,7 @@ export default function AdminAuditLog() {
 
         <div className="flex flex-col sm:flex-row gap-3 sm:items-end flex-wrap">
           <div className="space-y-1.5">
-            <label className="text-xs font-medium text-muted-foreground">{t("admin.audit.action")}</label>
+            <label htmlFor="audit-action" className="text-xs font-medium text-muted-foreground">{t("admin.audit.action")}</label>
             <Select
               value={actionFilter}
               onValueChange={(v) => {
@@ -151,7 +151,7 @@ export default function AdminAuditLog() {
                 setPage(0);
               }}
             >
-              <SelectTrigger className="w-[220px]">
+              <SelectTrigger id="audit-action" className="w-[220px]">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -165,8 +165,9 @@ export default function AdminAuditLog() {
             </Select>
           </div>
           <div className="space-y-1.5">
-            <label className="text-xs font-medium text-muted-foreground">{t("admin.audit.actorName")}</label>
+            <label htmlFor="audit-actor" className="text-xs font-medium text-muted-foreground">{t("admin.audit.actorName")}</label>
             <Input
+              id="audit-actor"
               className="w-[200px]"
               placeholder={t("admin.audit.searchByName")}
               value={actorSearch}
@@ -174,8 +175,9 @@ export default function AdminAuditLog() {
             />
           </div>
           <div className="space-y-1.5">
-            <label className="text-xs font-medium text-muted-foreground">{t("admin.audit.from")}</label>
+            <label htmlFor="audit-from" className="text-xs font-medium text-muted-foreground">{t("admin.audit.from")}</label>
             <Input
+              id="audit-from"
               type="date"
               className="w-[160px]"
               value={fromDate}
@@ -186,8 +188,9 @@ export default function AdminAuditLog() {
             />
           </div>
           <div className="space-y-1.5">
-            <label className="text-xs font-medium text-muted-foreground">{t("admin.audit.to")}</label>
+            <label htmlFor="audit-to" className="text-xs font-medium text-muted-foreground">{t("admin.audit.to")}</label>
             <Input
+              id="audit-to"
               type="date"
               className="w-[160px]"
               value={toDate}

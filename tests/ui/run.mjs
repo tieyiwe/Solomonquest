@@ -23,6 +23,8 @@ import { keepJourneys } from "./keep.mjs";
 import { agreedJourneys } from "./agreed.mjs";
 import { controlsJourneys } from "./platform-controls.mjs";
 import { wordsJourneys } from "./words.mjs";
+import { reachJourneys } from "./reach.mjs";
+import { formsJourneys } from "./forms.mjs";
 import { quizJourneys, attendanceJourneys, viewAsJourneys, quizSeed } from "./nothing-lost.mjs";
 
 const HERE = path.dirname(new URL(import.meta.url).pathname);
@@ -994,6 +996,8 @@ await keepJourneys(env);
 await agreedJourneys(env);
 await controlsJourneys(env);
 await wordsJourneys(env);
+await reachJourneys(env);
+await formsJourneys(env);
 
 await browser.close();
 preview.kill();

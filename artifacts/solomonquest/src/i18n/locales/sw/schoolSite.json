@@ -52,6 +52,7 @@
       "partlyPaid": "Imelipwa sehemu"
     },
     "enterField": "Weka {{field}}",
+    "fileLinkHint": "Bandika kiungo cha faili lako (kwa mfano kutoka Google Drive au Dropbox), au andika kwamba utalituma shuleni.",
     "selectOption": "Chagua chaguo",
     "submitFailed": "Imeshindikana kutuma ombi",
     "paymentOpenFailed": "Imeshindikana kufungua malipo. Unaweza kulipa kwenye ukurasa wa ombi lako.",
