@@ -400,9 +400,12 @@ let clock = 0;
 const realNow = Date.now;
 /** The page's own memory (20 seconds) put behind us. */
 const health = async () => { clock += 21_000; Date.now = () => realNow() + clock; try { return Object.fromEntries(ok(await call("GET", "/super-admin/health", "super"), "health").items.map((i) => [i.id, i])); } finally { Date.now = realNow; } };
+// The app writes its counts up to 5 seconds later: those of the checks before are let in, then cleared.
+const logQuiet = async () => { await new Promise((r) => setTimeout(r, 5600)); sql(`delete from platform_health_log`); };
 const note = (kind, name, ago, count = 1) => sql(`insert into platform_health_log (kind, name, hour, count, last_at) values ('${kind}', '${name}', date_trunc('hour', now() - interval '${ago}'), ${count}, now() - interval '${ago}')`);
 
 await check("health: all well, then each thing going wrong says so; names only, no person or address anywhere", async () => {
+  await logQuiet();
   process.env.STRIPE_SECRET_KEY = "sk_test_x"; process.env.STRIPE_WEBHOOK_SECRET = WHSEC;
   try {
     note("email_ok", "smtp", "1 hour"); note("job_ok", "reminders", "10 minutes"); note("stripe", "heard", "2 hours");
@@ -423,6 +426,7 @@ await check("health: all well, then each thing going wrong says so; names only, 
 });
 
 await check("health is told by the app itself: e-mails sent, a webhook heard or refused, a failed route by its pattern, scheduled work; kept 30 days", async () => {
+  await logQuiet();
   ctx.allow500();
   process.env.STRIPE_SECRET_KEY = "sk_test_x"; process.env.STRIPE_WEBHOOK_SECRET = WHSEC;
   try {
