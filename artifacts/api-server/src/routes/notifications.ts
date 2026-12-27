@@ -112,6 +112,11 @@ router.get("/notifications/unread-count", requireAuth, async (req: Authenticated
 
 router.put("/notifications/:id/read", requireAuth, async (req: AuthenticatedRequest, res): Promise<void> => {
   const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
+  // Not an id at all: no such notification.
+  if (!/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id)) {
+    res.status(404).json({ error: "Notification not found" });
+    return;
+  }
 
   const { error } = await supabaseAdmin
     .from("notifications")
@@ -119,11 +124,6 @@ router.put("/notifications/:id/read", requireAuth, async (req: AuthenticatedRequ
     .eq("id", id)
     .eq("user_id", req.userId ?? "");
 
-  // Not an id at all (22P02): no such notification, not a database error.
-  if (error && (error.code === "22P02" || /invalid input syntax/i.test(error.message ?? ""))) {
-    res.status(404).json({ error: "Notification not found" });
-    return;
-  }
   if (error) {
     req.log?.error?.({ err: error.message }, "mark notification read failed");
     res.status(500).json({ error: "Could not mark the notification read" });
