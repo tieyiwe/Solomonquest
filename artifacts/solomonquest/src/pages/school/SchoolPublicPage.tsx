@@ -340,7 +340,7 @@ function HeroCarousel({
                   <a
                     href={ctaHref}
                     tabIndex={active ? undefined : -1}
-                    className="mt-8 inline-flex h-12 items-center rounded-full px-7 text-base font-semibold shadow-lg transition-transform duration-200 hover:-translate-y-px"
+                    className="mt-8 inline-flex min-h-12 py-2 text-center items-center rounded-full px-7 text-base font-semibold shadow-lg transition-transform duration-200 hover:-translate-y-px"
                     style={{ background: primaryColor, color: textOn(primaryColor) }}
                   >
                     {ctaLabel}
@@ -350,7 +350,7 @@ function HeroCarousel({
                     type="button"
                     onClick={onApply}
                     tabIndex={active ? undefined : -1}
-                    className="mt-8 inline-flex h-12 items-center rounded-full px-7 text-base font-semibold shadow-lg transition-transform duration-200 hover:-translate-y-px"
+                    className="mt-8 inline-flex min-h-12 py-2 text-center items-center rounded-full px-7 text-base font-semibold shadow-lg transition-transform duration-200 hover:-translate-y-px"
                     style={{ background: primaryColor, color: textOn(primaryColor) }}
                   >
                     {ctaLabel}
@@ -718,7 +718,7 @@ export default function SchoolPublicPage() {
               <button
                 type="button"
                 onClick={handleApply}
-                className="ml-2 inline-flex h-11 items-center rounded-full px-5 text-sm font-semibold shadow-sm transition-[transform,opacity] duration-200 hover:-translate-y-px hover:opacity-95 dark:ring-1 dark:ring-white/15"
+                className="ml-2 inline-flex min-h-11 py-2 text-center items-center rounded-full px-5 text-sm font-semibold shadow-sm transition-[transform,opacity] duration-200 hover:-translate-y-px hover:opacity-95 dark:ring-1 dark:ring-white/15"
                 style={{ background: primaryColor, color: onPrimary }}
               >
                 {t("schoolSite.page.applyNow")}
@@ -769,7 +769,7 @@ export default function SchoolPublicPage() {
                   setMobileMenuOpen(false);
                   handleApply();
                 }}
-                className="mt-4 inline-flex h-12 w-full items-center justify-center rounded-full text-base font-semibold"
+                className="mt-4 inline-flex min-h-12 py-2 text-center w-full items-center justify-center rounded-full text-base font-semibold"
                 style={{ background: primaryColor, color: onPrimary }}
               >
                 {t("schoolSite.page.applyNow")}
@@ -823,14 +823,14 @@ export default function SchoolPublicPage() {
                   <button
                     type="button"
                     onClick={handleApply}
-                    className="inline-flex h-12 items-center justify-center rounded-full px-8 text-base font-semibold shadow-lg transition-transform duration-200 hover:-translate-y-px"
+                    className="inline-flex min-h-12 py-2 text-center items-center justify-center rounded-full px-8 text-base font-semibold shadow-lg transition-transform duration-200 hover:-translate-y-px"
                     style={{ background: accentColor, color: onAccent }}
                   >
                     {t("schoolSite.page.applyNow")}
                   </button>
                   <a
                     href={hasStandalone && programCourses.length === 0 ? "#standalone" : "#courses"}
-                    className="inline-flex h-12 items-center justify-center rounded-full border px-8 text-base font-medium transition-colors"
+                    className="inline-flex min-h-12 py-2 text-center items-center justify-center rounded-full border px-8 text-base font-medium transition-colors"
                     style={{ borderColor: "currentColor" }}
                   >
                     {t("schoolSite.page.exploreCourses")}
@@ -971,7 +971,7 @@ export default function SchoolPublicPage() {
                         <button
                           type="button"
                           onClick={handleApply}
-                          className={`h-11 w-full text-sm font-semibold ${borderRadiusClass} transition-opacity hover:opacity-90 dark:ring-1 dark:ring-white/15`}
+                          className={`min-h-11 px-3 py-2 w-full text-sm font-semibold ${borderRadiusClass} transition-opacity hover:opacity-90 dark:ring-1 dark:ring-white/15`}
                           style={{ background: primaryColor, color: onPrimary }}
                         >
                           {standaloneIds ? t("schoolSite.pricing.apply") : t("schoolSite.page.enroll")}
@@ -1128,7 +1128,7 @@ export default function SchoolPublicPage() {
               <button
                 type="button"
                 onClick={handleApply}
-                className="mt-9 inline-flex h-12 items-center rounded-full px-9 text-base font-semibold shadow-xl transition-transform duration-200 hover:-translate-y-px"
+                className="mt-9 inline-flex min-h-12 py-2 text-center max-w-full items-center rounded-full px-6 text-base sm:px-9 font-semibold shadow-xl transition-transform duration-200 hover:-translate-y-px"
                 style={{ background: accentColor, color: onAccent }}
               >
                 {t("schoolSite.page.applyNow")}

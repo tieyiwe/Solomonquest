@@ -20,6 +20,7 @@ import { staffJourneys } from "./staff.mjs";
 import { keepJourneys } from "./keep.mjs";
 import { agreedJourneys } from "./agreed.mjs";
 import { controlsJourneys } from "./platform-controls.mjs";
+import { wordsJourneys } from "./words.mjs";
 import { quizJourneys, attendanceJourneys, viewAsJourneys, quizSeed } from "./nothing-lost.mjs";
 
 const HERE = path.dirname(new URL(import.meta.url).pathname);
@@ -146,7 +147,7 @@ async function wire(c) {
     if (/\.supabase\.co$/.test(url.hostname)) {
       if (req.method() === "OPTIONS") return route.fulfill({ status: 200, headers: CORS, body: "" });
       if (url.pathname.startsWith("/realtime")) return route.abort();
-      try { const resp = await route.fetch({ url: GW + url.pathname + url.search }); return route.fulfill({ response: resp, headers: { ...resp.headers(), ...CORS } }); } catch { return route.abort(); }
+      try { const resp = await route.fetch({ url: GW + url.pathname + url.search }); return await route.fulfill({ response: resp, headers: { ...resp.headers(), ...CORS } }); } catch { return route.abort().catch(() => {}); }
     }
     return route.abort();
   });
@@ -988,6 +989,7 @@ await staffJourneys(env);
 await keepJourneys(env);
 await agreedJourneys(env);
 await controlsJourneys(env);
+await wordsJourneys(env);
 
 await browser.close();
 preview.kill();

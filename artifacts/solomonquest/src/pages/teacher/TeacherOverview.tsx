@@ -473,7 +473,7 @@ export default function TeacherOverview() {
                                 {t("teacher.overview.nextClass", { date: formatDate(nextClass) })}
                               </div>
                             )}
-                            <div className="flex items-center justify-between pt-2 border-t">
+                            <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t">
                               <Button
                                 size="sm"
                                 className="h-7 text-xs gap-1 bg-success hover:bg-success/90"

@@ -112,7 +112,7 @@ export function DashboardRail({ role }: { role?: string | null }) {
               href={link.href}
               title={!expanded ? t(link.labelKey) : undefined}
               aria-label={t(link.labelKey)}
-              className={`flex items-center gap-2.5 px-2.5 h-10 rounded-lg transition-colors text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring ${
+              className={`flex items-center gap-2.5 px-2.5 py-1 min-h-10 rounded-lg transition-colors text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring ${
                 isActive
                   ? "bg-sidebar-accent text-sidebar-accent-foreground"
                   : "text-sidebar-foreground/60 hover:text-sidebar-accent-foreground hover:bg-sidebar-accent/70"
@@ -155,11 +155,11 @@ export function IncomingCallBanner({ call, onAccept, onDecline }: { call: Incomi
           </div>
         </div>
         <div className="flex border-t">
-          <button onClick={onDecline} className="flex-1 flex items-center justify-center gap-2 h-12 text-sm font-medium text-destructive hover:bg-destructive/10 transition-colors">
+          <button onClick={onDecline} className="flex-1 flex items-center justify-center gap-2 min-h-12 min-w-0 px-2 py-2 text-sm font-medium text-destructive hover:bg-destructive/10 transition-colors">
             <X className="h-4 w-4" />
             {t("chat.call.decline")}
           </button>
-          <button onClick={onAccept} autoFocus className="flex-1 flex items-center justify-center gap-2 h-12 text-sm font-medium text-success-foreground bg-success hover:bg-success/90 transition-colors">
+          <button onClick={onAccept} autoFocus className="flex-1 flex items-center justify-center gap-2 min-h-12 min-w-0 px-2 py-2 text-sm font-medium text-success-foreground bg-success hover:bg-success/90 transition-colors">
             <Phone className="h-4 w-4" />
             {t("chat.call.join")}
           </button>

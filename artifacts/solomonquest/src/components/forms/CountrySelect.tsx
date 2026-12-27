@@ -54,7 +54,7 @@ export function CountrySelect({
           <ChevronsUpDown className="h-4 w-4 shrink-0 opacity-50" aria-hidden="true" />
         </button>
       </PopoverTrigger>
-      <PopoverContent className="w-[var(--radix-popover-trigger-width)] min-w-[16rem] p-0" align="start">
+      <PopoverContent className="w-[var(--radix-popover-trigger-width)] min-w-[min(16rem,calc(100vw-1rem))] p-0" align="start">
         <Command>
           <CommandInput placeholder={t("common.countrySearch")} />
           <CommandList className="max-h-64">

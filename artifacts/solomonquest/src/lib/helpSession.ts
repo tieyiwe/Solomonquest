@@ -88,6 +88,7 @@ export function setHelpedSession(id: string | null): void {
   window.dispatchEvent(new Event(HELPED_EVENT));
 }
 
+// (lib/apiLanguage.ts has already put the page's language under it.)
 const plainFetch: typeof fetch = typeof window !== "undefined" ? window.fetch.bind(window) : fetch;
 
 /** A call made with the helper's OWN account, from their helping tab (the session itself, never the other person's data). */

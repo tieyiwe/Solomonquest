@@ -116,7 +116,7 @@ export default function SchoolDonate() {
 
   const record = school as unknown as Record<string, unknown> & { name: string; slug: string };
   const backLink = (
-    <Button variant="ghost" size="sm" asChild className="-ml-2 mb-6 h-11 text-ink-soft hover:text-ink">
+    <Button variant="ghost" size="sm" asChild className="-ml-2 mb-6 min-h-11 text-ink-soft hover:text-ink">
       <Link href={`/${school.slug}`}><ArrowLeft className="mr-2 h-4 w-4" />{t("schoolSite.apply.backTo", { school: school.name })}</Link>
     </Button>
   );

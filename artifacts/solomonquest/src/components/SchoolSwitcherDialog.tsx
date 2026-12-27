@@ -218,10 +218,10 @@ export function SchoolSwitcherDialog({
               </Label>
             </div>
             <div className="flex gap-2">
-              <Button type="button" variant="outline" className="flex-1" onClick={() => setShowLoginForm(false)}>
+              <Button type="button" variant="outline" className="min-w-0 flex-1" onClick={() => setShowLoginForm(false)}>
                 {t("common.back")}
               </Button>
-              <Button type="submit" className="flex-1" disabled={loggingIn}>
+              <Button type="submit" className="min-w-0 flex-1" disabled={loggingIn}>
                 {loggingIn && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
                 {t("layout.switcher.loginSwitch")}
               </Button>

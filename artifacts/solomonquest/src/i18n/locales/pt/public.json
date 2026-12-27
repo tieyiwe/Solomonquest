@@ -260,6 +260,10 @@
   "slides": {
     "label": "Como é o SolomonQuest",
     "choose": "Escolher um slide",
+    "pause": "Pausar",
+    "play": "Reproduzir",
+    "pauseLabel": "Pausar a apresentação de slides",
+    "playLabel": "Reproduzir a apresentação de slides",
     "previous": "Slide anterior",
     "next": "Próximo slide",
     "position": "Slide {{n}} de {{total}}: {{name}}",

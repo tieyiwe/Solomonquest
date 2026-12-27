@@ -108,8 +108,7 @@ export async function gradeSubmission(params: GradeSubmissionParams): Promise<Gr
       grade < 0 ||
       (typeof pointsPossible === "number" && grade > pointsPossible)
     ) {
-      const bound = typeof pointsPossible === "number" ? ` and ${pointsPossible}` : "";
-      return { ok: false, status: 400, error: `Grade must be a number between 0${bound}` };
+      return { ok: false, status: 400, error: typeof pointsPossible === "number" ? `Grade must be a number between 0 and ${pointsPossible}` : "Grade must be a number, 0 or more" };
     }
     updates.grade = grade;
     updates.rubric_scores = null;

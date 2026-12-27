@@ -633,13 +633,13 @@ function AssignmentFormDialog({
           {/* Assignment Type Selector */}
           <div className="space-y-1.5">
             <Label>{t("assignment.form.type")}</Label>
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,8rem),1fr))] gap-2">
               {(["standard", "video"] as const).map((type) => (
                 <button
                   key={type}
                   type="button"
                   onClick={() => setForm((f) => ({ ...f, assignment_type: type }))}
-                  className={`flex items-center gap-2 px-3 py-2.5 rounded-lg border text-sm font-medium transition-colors ${
+                  className={`flex min-h-11 min-w-0 items-center gap-2 px-3 py-2.5 rounded-lg border text-left text-sm font-medium transition-colors ${
                     form.assignment_type === type
                       ? "border-primary bg-primary/5 text-primary"
                       : "border-border text-muted-foreground hover:border-primary/50"

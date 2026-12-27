@@ -74,7 +74,7 @@ export function StandaloneCoursesSection({
                     type="button"
                     onClick={() => onEnroll(c.id)}
                     disabled={!data.enrollmentOpen}
-                    className={`h-11 w-full text-sm font-semibold ${radiusClass} transition-opacity hover:opacity-90 disabled:opacity-50 dark:ring-1 dark:ring-white/15`}
+                    className={`min-h-11 px-3 py-2 w-full text-sm font-semibold ${radiusClass} transition-opacity hover:opacity-90 disabled:opacity-50 dark:ring-1 dark:ring-white/15`}
                     style={{ background: primaryColor, color: buttonTextColor }}
                     data-testid="standalone-enroll"
                   >

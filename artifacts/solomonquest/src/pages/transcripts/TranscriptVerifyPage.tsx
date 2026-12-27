@@ -248,7 +248,7 @@ export default function TranscriptVerifyPage() {
                 )}
                 <button
                   type="button"
-                  className="inline-flex h-12 w-full items-center justify-center rounded-full border border-ink/20 font-medium text-ink transition-colors hover:border-ink/45"
+                  className="inline-flex min-h-12 py-2 text-center w-full items-center justify-center rounded-full border border-ink/20 font-medium text-ink transition-colors hover:border-ink/45"
                   onClick={() => {
                     setResult(null);
                     setCode("");

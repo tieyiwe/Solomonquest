@@ -50,11 +50,11 @@
   "notSet": "Sin definir",
   "comingSoon": "Próximamente",
   "errors": {
-    "generic": "Algo salió mal. Inténtelo de nuevo.",
-    "network": "No se puede conectar con el servidor. Revise su conexión e inténtelo de nuevo.",
+    "generic": "Algo salió mal. Inténtalo de nuevo.",
+    "network": "No se puede conectar con el servidor. Revisa tu conexión e inténtalo de nuevo.",
     "notFound": "No encontramos lo que busca.",
-    "forbidden": "No tiene acceso a esto.",
-    "sessionExpired": "Su sesión terminó. Vuelva a iniciar sesión."
+    "forbidden": "No tienes acceso a esto.",
+    "sessionExpired": "Tu sesión terminó. Vuelve a iniciar sesión."
   },
   "offline": {
     "title": "No tienes conexión",

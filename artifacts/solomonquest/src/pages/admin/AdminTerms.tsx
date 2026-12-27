@@ -171,7 +171,7 @@ function TermFormDialog({
               onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
             />
           </div>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,8.5rem),1fr))] gap-3">
             <div className="space-y-1.5">
               <Label htmlFor="adminterms-start-date">{t("admin.terms.startDate")}</Label>
               <Input id="adminterms-start-date"

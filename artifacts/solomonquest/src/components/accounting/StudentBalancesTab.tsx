@@ -233,7 +233,7 @@ export function StudentBalancesTab({ onDataChanged, onOpenSettings }: { onDataCh
               <Label htmlFor="bf-max">{t("accounting.balances.owesAtMost")}</Label>
               <Input id="bf-max" inputMode="decimal" placeholder={t("accounting.balances.any")} value={maxOwed} onChange={(e) => setMaxOwed(e.target.value)} />
             </div>
-            <label className="flex items-center gap-2 text-sm h-10 cursor-pointer">
+            <label className="flex items-center gap-2 text-sm min-h-10 cursor-pointer">
               <Checkbox checked={overdueOnly} onCheckedChange={(v) => setOverdueOnly(v === true)} aria-label={t("accounting.balances.overdueOnly")} />
               {t("accounting.balances.overdueOnly")}
             </label>
@@ -360,9 +360,9 @@ export function StudentBalancesTab({ onDataChanged, onOpenSettings }: { onDataCh
                     {" · "}{t("accounting.balances.lastPaid", { date: day(r.lastPaymentAt) })}{" · "}{t("accounting.balances.remindedWhen", { when: relTime(r.lastRemindedAt).toLowerCase() })}
                   </p>
                   <div className="flex gap-2">
-                    <Button size="sm" variant="outline" className="flex-1" onClick={() => setRecordFor(r)}><Plus className="h-3.5 w-3.5 mr-1" />{t("accounting.balances.payment")}</Button>
+                    <Button size="sm" variant="outline" className="min-w-0 flex-1" onClick={() => setRecordFor(r)}><Plus className="h-3.5 w-3.5 mr-1" />{t("accounting.balances.payment")}</Button>
                     {r.balanceCents > 0 && (
-                      <Button size="sm" variant="outline" className="flex-1" onClick={() => setRemind({ ids: [r.studentId], title: t("accounting.balances.remindName", { name: r.studentName }) })}><Bell className="h-3.5 w-3.5 mr-1" />{t("accounting.balances.remind")}</Button>
+                      <Button size="sm" variant="outline" className="min-w-0 flex-1" onClick={() => setRemind({ ids: [r.studentId], title: t("accounting.balances.remindName", { name: r.studentName }) })}><Bell className="h-3.5 w-3.5 mr-1" />{t("accounting.balances.remind")}</Button>
                     )}
                   </div>
                 </CardContent>

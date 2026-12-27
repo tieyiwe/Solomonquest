@@ -90,20 +90,20 @@
   "admin": {
     "title": "Pago para completar la admisión",
     "hint": {
-      "accepted": "Usted la aprobó. {{name}} ha recibido la solicitud de pago; el estudiante queda inscrito en cuanto llegue.",
-      "due": "Podrá aprobar cuando esto esté pagado. Los pagos con tarjeta se marcan solos; marque los de Zelle y otros cuando lleguen.",
-      "later": "Cuando apruebe, se pedirá a {{name}} que pague esto. El estudiante queda inscrito cuando llegue."
+      "accepted": "La aprobaste. {{name}} ha recibido la solicitud de pago; el estudiante queda inscrito en cuanto llegue.",
+      "due": "Podrás aprobar cuando esto esté pagado. Los pagos con tarjeta se marcan solos; marca los de Zelle y otros cuando lleguen.",
+      "later": "Cuando apruebes, se pedirá a {{name}} que pague esto. El estudiante queda inscrito cuando llegue."
     },
     "credited": "Pagado {{when}} ({{method}}) y en la cuenta de cuotas del estudiante.",
-    "held": "Pagado {{when}} ({{method}}). Pasa a la cuenta de cuotas cuando el estudiante se inscriba, o vuelve a quien pagó si usted rechaza.",
+    "held": "Pagado {{when}} ({{method}}). Pasa a la cuenta de cuotas cuando el estudiante se inscriba, o vuelve a quien pagó si rechazas.",
     "waived": "No hace falta por adelantado. Los cargos siguen en la cuenta de cuotas del estudiante.",
     "reasonIs": "Motivo: {{reason}}",
-    "refund_owed": "Todavía hay que devolver {{amount}} a quien pagó. Vea «Reembolsos por enviar» en la página de admisiones.",
+    "refund_owed": "Todavía hay que devolver {{amount}} a quien pagó. Mira «Reembolsos por enviar» en la página de admisiones.",
     "refunding": "Hay un reembolso con tarjeta de {{amount}} en curso.",
     "refunded": "Se devolvieron {{amount}}.",
-    "kept": "Usted conserva la cuota de inscripción de {{amount}}: quien pagó aceptó que no es reembolsable.",
+    "kept": "Conservas la cuota de inscripción de {{amount}}: quien pagó aceptó que no es reembolsable.",
     "termsAgreed": "Aceptó que la cuota de inscripción no es reembolsable, {{when}}.",
-    "termsNotAgreed": "Aún no ha aceptado que la cuota de inscripción no es reembolsable. Sin eso, se devuelve todo si usted rechaza.",
+    "termsNotAgreed": "Aún no ha aceptado que la cuota de inscripción no es reembolsable. Sin eso, se devuelve todo si rechazas.",
     "received": "Marcar como recibido",
     "receivedConfirm": "Recibí {{amount}}",
     "remind": "Enviar recordatorio",
@@ -124,21 +124,21 @@
     "ask": {
       "payment_unpaid": {
         "title": "Esto aún no está pagado",
-        "body": "El pago debido con esta solicitud no ha llegado. Puede esperarlo, o aprobar ahora sin él: los cargos siguen en la cuenta de cuotas del estudiante."
+        "body": "El pago debido con esta solicitud no ha llegado. Puedes esperarlo, o aprobar ahora sin él: los cargos siguen en la cuenta de cuotas del estudiante."
       },
       "payment_returned": {
         "title": "El pago fue devuelto",
-        "body": "Lo pagado con esta solicitud se devolvió. Puede aprobar sin ello: los cargos estarán en la cuenta de cuotas del estudiante."
+        "body": "Lo pagado con esta solicitud se devolvió. Puedes aprobar sin ello: los cargos estarán en la cuenta de cuotas del estudiante."
       },
       "confirm": "Aprobar sin él"
     }
   },
   "refunds": {
     "title": "Reembolsos por enviar",
-    "desc": "Estas personas pagaron por una solicitud rechazada. Devuelva el dinero y márquelo como enviado.",
+    "desc": "Estas personas pagaron por una solicitud rechazada. Devuelve el dinero y márcalo como enviado.",
     "for": "para {{name}}",
     "underWay": "El reembolso con tarjeta está en curso. No hay nada que hacer.",
-    "failed": "El reembolso con tarjeta no se completó. Revise su saldo de Stripe e inténtelo de nuevo, o envíelo de otra forma.",
+    "failed": "El reembolso con tarjeta no se completó. Revisa tu saldo de Stripe e inténtalo de nuevo, o envíalo de otra forma.",
     "retry": "Reintentar la tarjeta",
     "sent": "Ya lo devolví",
     "sentConfirm": "Marcar como enviado",
@@ -191,20 +191,20 @@
     "setUpWays": "Configurar cómo cobra"
   },
   "errors": {
-    "unknown": "No funcionó. Inténtelo de nuevo.",
+    "unknown": "No funcionó. Hay que volver a intentarlo.",
     "terms_required": "Marque la casilla para confirmar que la cuota de inscripción no es reembolsable y luego pague.",
     "not_yet": "Todavía no hay nada que pagar. La escuela le avisará cuando decida.",
     "nothing_due": "No queda nada que pagar.",
     "declined": "Esta solicitud fue rechazada, por lo que no se puede pagar.",
     "card_unavailable": "Esta escuela no puede cobrar con tarjeta ahora. Contacte con la escuela.",
     "not_due": "Ahora no hay ningún pago pendiente aquí.",
-    "reminded_recently": "La solicitud de pago se envió hace unos minutos. Inténtelo más tarde.",
-    "email_failed": "No se pudo enviar el correo. Inténtelo en un momento.",
+    "reminded_recently": "La solicitud de pago se envió hace unos minutos. Se podrá enviar otra más tarde.",
+    "email_failed": "No se pudo enviar el correo. Se puede volver a intentar en un momento.",
     "no_way_to_pay": "Primero hace falta una forma de pagarle: Stripe, Zelle o instrucciones de pago.",
     "payment_unpaid": "El pago debido con esta solicitud aún no se ha recibido.",
     "payment_returned": "Lo pagado con esta solicitud se devolvió.",
-    "payment_refund_open": "Un reembolso de esta solicitud sigue en curso. Termínelo antes de aprobar.",
-    "paid_by_card": "Esto se pagó con tarjeta hace un momento y ya consta como pagado. Si también llegó dinero por otra vía, devuélvalo.",
+    "payment_refund_open": "Un reembolso de esta solicitud sigue en curso. Hay que terminarlo antes de aprobar.",
+    "paid_by_card": "Esto se pagó con tarjeta hace un momento y ya consta como pagado. Si también llegó dinero por otra vía, hay que devolverlo.",
     "admission_payments_unavailable": "Estos pagos aún no están configurados en la plataforma."
   }
 }

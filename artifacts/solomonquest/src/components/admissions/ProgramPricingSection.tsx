@@ -120,7 +120,7 @@ export function ProgramPricingSection({
                     type="button"
                     onClick={() => onApply(p.id)}
                     data-testid={`public-program-apply-${p.id}`}
-                    className={`h-11 w-full text-sm font-semibold ${radiusClass} transition-opacity hover:opacity-90 dark:ring-1 dark:ring-white/15`}
+                    className={`min-h-11 px-3 py-2 w-full text-sm font-semibold ${radiusClass} transition-opacity hover:opacity-90 dark:ring-1 dark:ring-white/15`}
                     style={{ background: primaryColor, color: buttonTextColor }}
                   >
                     {t("schoolSite.pricing.apply")}

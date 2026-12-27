@@ -199,7 +199,7 @@ export default function SchoolEnroll() {
   return (
     <SchoolShell school={schoolRecord}>
       <div className="container mx-auto px-4 py-10 sm:py-14 max-w-2xl">
-        <Button variant="ghost" size="sm" asChild className="mb-6 -ml-2 h-11 text-ink-soft hover:text-ink">
+        <Button variant="ghost" size="sm" asChild className="mb-6 -ml-2 min-h-11 text-ink-soft hover:text-ink">
           <Link href={`/${school.slug}`}>
             <ArrowLeft className="mr-2 h-4 w-4" />
             {t("schoolSite.apply.backTo", { school: school.name })}

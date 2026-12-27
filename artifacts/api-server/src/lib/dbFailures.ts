@@ -1,6 +1,7 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import type { NextFunction, Request, Response } from "express";
 import { logger } from "./logger";
+import { errorLang, translateError } from "../i18n/errors";
 
 /**
  * "The database didn't answer" is never the person's mistake.
@@ -100,7 +101,7 @@ export function honestFailures(req: Request, res: Response, next: NextFunction):
     return true;
   };
   // Files made from what was read (CSV exports, calendars). res.json() ends here too, already decided.
-  res.send = (body: unknown) => (incomplete() ? res.type("json") && send(JSON.stringify({ error: PLAIN_FAILURE })) : send(body));
+  res.send = (body: unknown) => (incomplete() ? res.type("json") && send(JSON.stringify({ error: translateError(PLAIN_FAILURE, errorLang(req) ?? "en") })) : send(body));
   res.json = (body: unknown) => {
     if (incomplete()) return json({ error: PLAIN_FAILURE });
     if (!f.what || res.statusCode < 400 || res.statusCode === 429) return json(body);

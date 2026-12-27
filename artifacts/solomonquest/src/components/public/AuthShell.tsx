@@ -51,7 +51,7 @@ export function AuthShell({
           <div className="absolute -left-40 -top-48 h-[30rem] w-[30rem] rounded-full bg-[radial-gradient(closest-side,rgba(201,160,84,0.12),transparent)] dark:bg-[radial-gradient(closest-side,rgba(201,160,84,0.07),transparent)]" />
           <div className="sq-grain absolute inset-0 opacity-[0.03] mix-blend-multiply dark:opacity-[0.05] dark:mix-blend-screen" />
         </div>
-        <header className="flex items-center justify-between px-4 pt-[max(1.25rem,env(safe-area-inset-top))] sm:px-8 lg:px-12">
+        <header className="flex flex-wrap items-center justify-between gap-x-2 px-4 pt-[max(1.25rem,env(safe-area-inset-top))] sm:px-8 lg:px-12">
           <Link href="/" className="flex items-center gap-2.5 rounded-md" aria-label={t("public.nav.home")}>
             <BrandTile className="h-9 w-9" rounded="rounded-[10px]" />
             <span className="font-serif text-[1.35rem] font-semibold tracking-tight" translate="no">
@@ -62,7 +62,7 @@ export function AuthShell({
             <LanguageSwitcher className="hidden text-ink-soft sm:inline-flex [&_option]:bg-paper [&_option]:text-ink [&_select:hover]:text-ink" />
             <Link
               href="/"
-              className="inline-flex h-11 items-center gap-1.5 rounded-full px-3 text-sm text-ink-soft transition-colors hover:text-ink"
+              className="inline-flex min-h-11 py-2 text-center items-center gap-1.5 rounded-full px-3 text-sm text-ink-soft transition-colors hover:text-ink"
             >
               <ArrowLeft className="h-4 w-4" aria-hidden="true" />
               <span className="hidden sm:inline">{t("public.cta.backToHome")}</span>

@@ -282,7 +282,9 @@ function StudentRow({
           <MessagePersonButton iconOnly variant="ghost" className="ml-auto text-muted-foreground" target={{ id: s.studentId, name: s.name, role: "student" }} />
         </div>
         <div className="flex items-center gap-2">
-          <div role="radiogroup" aria-labelledby={`${groupId}-name`} className="grid flex-1 grid-cols-4 gap-1.5 md:w-[22rem] md:flex-none">
+          <div className="@container min-w-0 flex-1 md:w-[22rem] md:flex-none">
+          {/* Four in a row when the words fit, else two by two ("Justificada" on a 320px phone, or large text). */}
+          <div role="radiogroup" aria-labelledby={`${groupId}-name`} className={cn("grid grid-cols-1 gap-1.5 @[8.25rem]:grid-cols-2", STATUSES.some((st) => statusLabel(st).length > 9) ? "@[17.75rem]:grid-cols-4" : "@[13.5rem]:grid-cols-4")}>
             {STATUSES.map((st) => {
               const on = s.status === st;
               return (
@@ -294,7 +296,7 @@ function StudentRow({
                   data-testid={`mark-${st}`}
                   onClick={() => onStatus(st)}
                   className={cn(
-                    "min-h-11 rounded-lg border px-1 text-xs font-semibold transition-colors sm:text-sm",
+                    "min-h-11 rounded-lg border px-0.5 text-[0.6875rem] font-semibold max-sm:@[19rem]:text-xs transition-colors sm:text-sm",
                     "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1",
                     on ? STATUS_STYLE[st].on : "bg-background text-muted-foreground hover:bg-muted hover:text-foreground"
                   )}
@@ -303,6 +305,7 @@ function StudentRow({
                 </button>
               );
             })}
+          </div>
           </div>
           <Button
             type="button"
@@ -964,7 +967,7 @@ export default function TeacherAttendance() {
             )}
 
             <Tabs value={tab} onValueChange={setTab}>
-              <TabsList className="grid w-full grid-cols-3 sm:inline-flex sm:w-auto">
+              <TabsList className="flex w-full sm:inline-flex sm:w-auto [&>button]:flex-1 sm:[&>button]:flex-none">
                 <TabsTrigger value="roll" className="min-h-9">{t("attendance.tabs.roll")}</TabsTrigger>
                 <TabsTrigger value="summary" className="min-h-9">{t("attendance.tabs.summary")}</TabsTrigger>
                 <TabsTrigger value="changes" className="min-h-9">{t("attendance.tabs.changes")}</TabsTrigger>

@@ -230,9 +230,9 @@ function StepsEditor({ steps, onChange, idPrefix }: { steps: NextStep[]; onChang
     <div className="space-y-3">
       {steps.map((s, i) => (
         <div key={i} className="rounded-lg border p-3 space-y-2" data-testid="next-step">
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <span className="h-6 w-6 rounded-full bg-primary text-primary-foreground text-xs font-semibold flex items-center justify-center shrink-0">{i + 1}</span>
-            <Input aria-label={t("admin.admissionSettings.stepTitle", { n: i + 1 })} id={`${idPrefix}-title-${i}`} placeholder={t("admin.admissionSettings.stepTitlePlaceholder")} maxLength={120} value={s.title} onChange={(e) => update(i, { title: e.target.value })} />
+            <Input className="w-auto min-w-0 flex-1 basis-24" aria-label={t("admin.admissionSettings.stepTitle", { n: i + 1 })} id={`${idPrefix}-title-${i}`} placeholder={t("admin.admissionSettings.stepTitlePlaceholder")} maxLength={120} value={s.title} onChange={(e) => update(i, { title: e.target.value })} />
             <Button type="button" variant="ghost" size="icon" className="h-8 w-8 shrink-0" disabled={i === 0} onClick={() => move(i, -1)} aria-label={t("admin.admissionSettings.moveUp")}>
               <ArrowUp className="h-3.5 w-3.5" />
             </Button>

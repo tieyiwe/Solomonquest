@@ -46,8 +46,9 @@ jobs:
         run: node scripts/web-dist-check.mjs
       - name: i18n, help, SOP and video-link checks
         run: |
-          (cd artifacts/api-server && node scripts/i18n-check.mjs && node scripts/sop-check.mjs && node scripts/app-url-check.mjs)
+          (cd artifacts/api-server && node scripts/i18n-check.mjs && node scripts/error-texts-check.mjs && node scripts/sop-check.mjs && node scripts/app-url-check.mjs)
           (cd artifacts/solomonquest && node scripts/i18n-check.mjs && node scripts/help-i18n-check.mjs && node scripts/video-url-check.mjs && node scripts/covers-check.mjs && node scripts/phone-columns-check.mjs && node scripts/phone-password-check.mjs)
+          node scripts/spanish-register-check.mjs
       - name: Every security suite runs on GitHub
         run: node scripts/ci-suites-check.mjs
       - name: Every migration object is checked by verify-migrations.sql

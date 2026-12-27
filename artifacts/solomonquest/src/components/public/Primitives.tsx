@@ -32,19 +32,19 @@ export function Eyebrow({
 
 /** One primary action per view: gold fill, ink text (6.9:1). */
 export const goldCta =
-  "inline-flex items-center justify-center gap-2 h-12 px-6 rounded-full bg-gold-fill text-[#141d33] text-[0.95rem] font-semibold tracking-[0.01em] shadow-[0_1px_0_rgba(255,255,255,0.35)_inset,0_10px_30px_-12px_rgba(201,160,84,0.75)] transition-[transform,box-shadow,background-color] duration-200 hover:bg-[#d3ad66] hover:-translate-y-px active:translate-y-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c9a054]";
+  "inline-flex items-center justify-center gap-2 min-h-12 px-6 py-2 text-center max-w-full [&_svg]:shrink-0 rounded-full bg-gold-fill text-[#141d33] text-[0.95rem] font-semibold tracking-[0.01em] shadow-[0_1px_0_rgba(255,255,255,0.35)_inset,0_10px_30px_-12px_rgba(201,160,84,0.75)] transition-[transform,box-shadow,background-color] duration-200 hover:bg-[#d3ad66] hover:-translate-y-px active:translate-y-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c9a054]";
 
 /** Quiet secondary action on paper. */
 export const quietCta =
-  "inline-flex items-center justify-center gap-2 h-12 px-6 rounded-full border border-ink/20 text-ink text-[0.95rem] font-medium transition-colors duration-200 hover:border-ink/45 hover:bg-ink/[0.03] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c9a054]";
+  "inline-flex items-center justify-center gap-2 min-h-12 px-6 py-2 text-center max-w-full [&_svg]:shrink-0 rounded-full border border-ink/20 text-ink text-[0.95rem] font-medium transition-colors duration-200 hover:border-ink/45 hover:bg-ink/[0.03] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c9a054]";
 
 /** Ink-filled action (used where gold is already the view's primary). */
 export const inkCta =
-  "inline-flex items-center justify-center gap-2 h-12 px-6 rounded-full bg-ink text-paper text-[0.95rem] font-semibold transition-[opacity,transform] duration-200 hover:opacity-90 hover:-translate-y-px focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c9a054]";
+  "inline-flex items-center justify-center gap-2 min-h-12 px-6 py-2 text-center max-w-full [&_svg]:shrink-0 rounded-full bg-ink text-paper text-[0.95rem] font-semibold transition-[opacity,transform] duration-200 hover:opacity-90 hover:-translate-y-px focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c9a054]";
 
 /** Secondary action on the always-dark bands. */
 export const nightCta =
-  "inline-flex items-center justify-center gap-2 h-12 px-6 rounded-full border border-white/25 text-[#f4efe3] text-[0.95rem] font-medium transition-colors duration-200 hover:border-[#c9a054]/70 hover:bg-white/[0.04] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c9a054]";
+  "inline-flex items-center justify-center gap-2 min-h-12 px-6 py-2 text-center max-w-full [&_svg]:shrink-0 rounded-full border border-white/25 text-[#f4efe3] text-[0.95rem] font-medium transition-colors duration-200 hover:border-[#c9a054]/70 hover:bg-white/[0.04] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c9a054]";
 
 /** Text link in body copy: ink with a gold underline. */
 export const inlineLink =

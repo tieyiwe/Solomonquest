@@ -1188,7 +1188,10 @@
   "A cover, a lock or a gate over something with a clock": null,
   "A test that waits for everybody, when one may rightly stay away": null,
   "A new database helper nobody reviewed for direct calls": null,
-  "A test that starts before the last one's late work has landed": null
+  "A test that starts before the last one's late work has landed": null,
+  "A message in one language only": null,
+  "Labels measured in English": null,
+  "Two ways of speaking to one person": null
  },
  "runs": [
   {

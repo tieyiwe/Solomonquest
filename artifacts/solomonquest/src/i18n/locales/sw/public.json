@@ -260,6 +260,10 @@
   "slides": {
     "label": "SolomonQuest inavyoonekana",
     "choose": "Chagua slaidi",
+    "pause": "Sitisha",
+    "play": "Cheza",
+    "pauseLabel": "Sitisha onyesho la slaidi",
+    "playLabel": "Cheza onyesho la slaidi",
     "previous": "Slaidi iliyotangulia",
     "next": "Slaidi inayofuata",
     "position": "Slaidi {{n}} kati ya {{total}}: {{name}}",

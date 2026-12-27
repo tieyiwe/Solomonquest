@@ -269,6 +269,10 @@
 }
 
 @layer base {
+  /* An icon beside a long label keeps its shape. */
+  svg.lucide { flex-shrink: 0; }
+  /* A group of fields never gets wider than its window (browsers give it the width of its longest word or list). */
+  fieldset { min-width: 0; }
   * {
     @apply border-border;
   }
@@ -482,8 +486,13 @@ html, body {
   a.inline-flex:not(.sq-no-min), a.flex:not(.sq-no-min),
   button[role="combobox"]:not(.sq-no-min), [role="radiogroup"] > button[role="radio"]:not(.sq-no-min),
   input:is([type="text"], [type="search"], [type="email"], [type="tel"], [type="number"], [type="password"], [type="url"], [type="date"], [type="time"], :not([type])):not(.sq-no-min) { min-height: 2.5rem; }
-  button:not([role]):not(.sq-no-min):has(> svg:only-child),
-  a:not(.sq-no-min):has(> svg:only-child) { min-width: 2.5rem; }
+  /* A control that asks for more (the main buttons, 44px and up) gets it. */
+  :is(button, a, [role]):not(.sq-no-min):not(.sq-no-min)[class*="min-h-11"] { min-height: 2.75rem; }
+  :is(button, a, [role]):not(.sq-no-min):not(.sq-no-min)[class*="min-h-12"] { min-height: 3rem; }
+  :is(button, a, [role]):not(.sq-no-min):not(.sq-no-min)[class*="min-h-14"] { min-height: 3.5rem; }
+  /* Only a nameless picture button: one with words next to its icon would be allowed to shrink narrower than its words. */
+  button:not([role]):not(.sq-no-min):is([aria-label], [title]):has(> svg:only-child),
+  a:not(.sq-no-min):is([aria-label], [title]):has(> svg:only-child) { min-width: 2.5rem; }
   input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]),
   select, textarea { font-size: max(16px, 1em); }
 }
@@ -852,9 +861,9 @@ html:focus-within { scroll-behavior: smooth; }
 }
 
 /* Small phones, often with larger text: on pages marked sq-wrap-buttons a long
-   button label takes a second line instead of pushing its card off the screen. */
+   button label takes a second line instead of pushing its card off the screen (never narrower than its longest word). */
 @media (max-width: 400px) {
-  .sq-wrap-buttons .whitespace-nowrap:not([role="tab"], td, th) { white-space: normal; min-width: 0; max-width: 100%; }
+  .sq-wrap-buttons .whitespace-nowrap:not([role="tab"], td, th) { white-space: normal; max-width: 100%; }
 }
 
 /* SOP hub print: just the procedure. The role layouts' sidebars, top bars,

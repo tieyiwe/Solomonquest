@@ -701,7 +701,7 @@ export default function StudentQuizTake() {
       if (!res.ok) {
         const body = await res.json().catch(() => ({}));
         throw new Error(
-          body?.code === "attempt_limit" || (res.status === 400 && /limit/i.test(String(body.error ?? "")))
+          body?.code === "attempt_limit"
             ? t("student.quiz.noAttemptsLeft")
             : body?.code === "not_open_yet"
             ? t("assignment.schedule.quizLockedUntil", { date: formatScheduleDate(body.opensAt) })
@@ -1362,7 +1362,7 @@ export default function StudentQuizTake() {
           <div className="flex items-center gap-2">
             <Button
               variant="outline"
-              className="min-h-12 flex-1"
+              className="min-h-12 min-w-0 flex-1"
               onClick={() => goTo(Math.max(0, currentIndex - 1))}
               disabled={currentIndex === 0}
             >
@@ -1370,12 +1370,12 @@ export default function StudentQuizTake() {
               {t("common.previous")}
             </Button>
             {!isLast ? (
-              <Button className="min-h-12 flex-1" onClick={() => goTo(Math.min(questions.length - 1, currentIndex + 1))}>
+              <Button className="min-h-12 min-w-0 flex-1" onClick={() => goTo(Math.min(questions.length - 1, currentIndex + 1))}>
                 {t("common.next")}
                 <ChevronRight className="h-4 w-4" aria-hidden="true" />
               </Button>
             ) : (
-              <Button className="min-h-12 flex-1" onClick={() => submitQuiz(answers)} disabled={submitting}>
+              <Button className="min-h-12 min-w-0 flex-1" onClick={() => submitQuiz(answers)} disabled={submitting}>
                 {submitting ? t("student.quiz.submitting") : t("student.quiz.submit")}
               </Button>
             )}

@@ -1,9 +1,9 @@
 {
   "owed": {
     "titleSchool": "Esta escuela todavía debe o guarda dinero",
-    "leadSchool": "Resuelva esto primero. Hasta entonces, la escuela no se puede eliminar.",
+    "leadSchool": "Resuelve esto primero. Hasta entonces, la escuela no se puede eliminar.",
     "titlePerson": "Todavía hay dinero pendiente",
-    "leadPerson": "Resuélvalo primero con cada escuela. Hasta entonces, esta cuenta no se puede eliminar.",
+    "leadPerson": "Resuélvelo primero con cada escuela. Hasta entonces, esta cuenta no se puede eliminar.",
     "kinds": {
       "balance": "Matrícula todavía sin pagar",
       "credit": "Pagado de más, por devolver o usar",
@@ -15,9 +15,9 @@
     "people": "De: {{names}}"
   },
   "books": {
-    "title": "Descargue primero las cuentas",
+    "title": "Descarga primero las cuentas",
     "note": "Cuando la escuela se elimine para siempre, su dueño podrá abrir y descargar estas cuentas durante {{years}} años. Todo lo demás desaparece.",
-    "failed": "La descarga no funcionó. Inténtelo de nuevo.",
+    "failed": "La descarga no funcionó. Inténtalo de nuevo.",
     "sections": {
       "payments": "Pagos y recibos",
       "charges": "Matrícula cobrada",
@@ -70,15 +70,15 @@
     "has_other": "{{count}} estudiantes tienen trabajo en él ({{graded}} calificados).",
     "gone": "Sus respuestas, notas y comentarios desaparecen del curso y del libro de notas. Los administradores de la escuela guardan una copia durante un año.",
     "empty": "Esto no se puede deshacer.",
-    "password": "Su contraseña",
-    "typeTitle": "Escriba \"{{title}}\" para confirmar",
+    "password": "Tu contraseña",
+    "typeTitle": "Escribe \"{{title}}\" para confirmar",
     "delete": "Eliminar",
     "done": "Se eliminó \"{{title}}\".",
     "errors": {
       "password": "Esa contraseña no es correcta.",
       "title": "Ese no es el título.",
-      "tooMany": "Demasiadas contraseñas incorrectas. Espere 15 minutos e inténtelo de nuevo.",
-      "unavailable": "No pudimos comprobar su contraseña. Inténtelo de nuevo en un minuto.",
+      "tooMany": "Demasiadas contraseñas incorrectas. Espera 15 minutos e inténtalo de nuevo.",
+      "unavailable": "No pudimos comprobar tu contraseña. Inténtalo de nuevo en un minuto.",
       "failed": "No se pudo eliminar. No cambió nada."
     }
   },
@@ -118,12 +118,12 @@
     "noSchools": "{{name}} no está en ninguna escuela.",
     "owner": "Dueño",
     "archived": "eliminada, todavía se puede restaurar",
-    "owns": "Esta persona es dueña de una escuela. Pase la escuela a otro dueño, o elimínela, antes de eliminar la cuenta."
+    "owns": "Esta persona es dueña de una escuela. Pasa la escuela a otro dueño, o elimínala, antes de eliminar la cuenta."
   },
   "people": {
-    "hint": "Escriba al menos 2 letras de un nombre o correo.",
+    "hint": "Escribe al menos 2 letras de un nombre o correo.",
     "hintBody": "Las personas solo aparecen cuando las busca.",
-    "more": "Solo se muestran los primeros 100. Escriba más del nombre."
+    "more": "Solo se muestran los primeros 100. Escribe más del nombre."
   },
   "archive": {
     "owes": "Sigue aquí porque debe o guarda dinero. Restáurela para resolverlo."

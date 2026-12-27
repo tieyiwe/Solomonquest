@@ -177,7 +177,7 @@ function ThreadChip({ count, onOpen, align }: { count: number; onOpen: () => voi
           e.stopPropagation();
           onOpen();
         }}
-        className="mt-1 inline-flex items-center gap-1.5 h-8 md:h-7 px-2 -ml-2 rounded-md text-xs font-semibold text-primary dark:text-gold hover:bg-muted"
+        className="mt-1 inline-flex items-center gap-1.5 min-h-8 md:min-h-7 py-1 text-left px-2 -ml-2 rounded-md text-xs font-semibold text-primary dark:text-gold hover:bg-muted"
       >
         <MessageSquare className="w-3.5 h-3.5" aria-hidden="true" />
         {t("chat.row.replies", { count })}
@@ -191,10 +191,10 @@ function FailedNotice({ msg, onRetry, onDiscard, align }: { msg: ChatMessage; on
     <div className={`flex items-center gap-1 mt-1 text-xs text-destructive ${align === "end" ? "justify-end" : ""}`} role="alert">
       <AlertCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
       <span className="truncate">{msg._failed || t("chat.row.notSent")}</span>
-      <button type="button" onClick={onRetry} className="inline-flex items-center gap-1 h-8 px-2 rounded-md font-semibold hover:bg-destructive/10">
+      <button type="button" onClick={onRetry} className="inline-flex items-center gap-1 min-h-8 py-1 px-2 rounded-md font-semibold hover:bg-destructive/10">
         <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" /> {t("chat.row.retry")}
       </button>
-      <button type="button" onClick={onDiscard} className="inline-flex items-center gap-1 h-8 px-2 rounded-md hover:bg-destructive/10" aria-label={t("chat.row.discard")}>
+      <button type="button" onClick={onDiscard} className="inline-flex items-center gap-1 min-h-8 py-1 px-2 rounded-md hover:bg-destructive/10" aria-label={t("chat.row.discard")}>
         <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
       </button>
     </div>

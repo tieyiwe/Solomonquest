@@ -1,3 +1,4 @@
+import "@/lib/apiLanguage"; // before the window.fetch kept below
 import { toast } from "sonner";
 import { t } from "@/i18n";
 import { waitForUnlock } from "@/lib/idleLock";

@@ -25,5 +25,5 @@
   "creditSuffix": " (saldo a favor de {{amount}})",
   "note": "Nota: {{note}}",
   "recordedBy": "Registrado por {{name}}.",
-  "footer": "Saldo mostrado a la fecha de este recibo. Conserva este recibo para tus registros."
+  "footer": "Saldo mostrado a la fecha de este recibo. Conserve este recibo para sus registros."
 }
