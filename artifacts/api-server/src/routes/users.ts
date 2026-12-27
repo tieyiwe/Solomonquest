@@ -16,6 +16,7 @@ import { has, msg, recipientLocale, t, type Locale } from "../i18n";
 import { logPlatformAction } from "../lib/auditLog";
 import { becameOwner, OWNS_SCHOOL, refuseOwnerDemotion } from "../lib/ownerRole";
 import { closeOpenInvitations, isMembershipRole, removeMembership, setMemberRole, unassignFromSchoolCourses, upsertMembership } from "../lib/memberships";
+import { studentLimit } from "../lib/platformLimits";
 import { otherSchoolsOf, refuseIfOwnerAccount, schoolRoleOf, schoolRolesOf, tenantLookupFailed, type SchoolRole } from "../lib/tenant";
 import { invalidateCachedProfile } from "../lib/profileCache";
 import { memberNumberOf, memberNumbersIn, usersWithMemberNumberLike } from "../lib/memberNumbers";
@@ -1071,6 +1072,13 @@ router.patch("/users/:id/role", requireAuth, async (req: AuthenticatedRequest, r
     // they work here. Before, someone working here had profiles.role written
     // without naming the school, so a switch landing between the check above
     // and the write changed their role in the OTHER school.
+    if (role === "student" && membershipHere?.role !== "student") {
+      const full = await studentLimit(req.schoolId!, { accountId: id });
+      if (full) {
+        res.status(full.status).json(full.body);
+        return;
+      }
+    }
     let changedFrom: string | null;
     try {
       changedFrom = await setMemberRole(id, req.schoolId!, role);

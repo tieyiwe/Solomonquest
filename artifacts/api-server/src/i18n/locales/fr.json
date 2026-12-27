@@ -317,6 +317,18 @@
         "other": "La candidature a été refusée : {{school}} vous rendra {{amount}}. L'école vous l'enverra directement.",
         "kept": "Les frais d'inscription de {{kept}} ne sont pas rendus : ils n'étaient pas remboursables, comme vous l'avez confirmé avant de payer."
       }
+    },
+    "platform_announcement": {
+      "open_link": "Ouvrir le lien",
+      "open_app": "Ouvrir SolomonQuest",
+      "reason": "Vous recevez ce message parce que vous gérez une école sur SolomonQuest.",
+      "written_in": {
+        "en": "Ce message est en anglais.",
+        "pt": "Ce message est en portugais.",
+        "fr": "Ce message est en français.",
+        "es": "Ce message est en espagnol.",
+        "sw": "Ce message est en swahili."
+      }
     }
   },
   "tuition": {

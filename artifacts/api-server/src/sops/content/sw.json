@@ -1292,7 +1292,8 @@
         { "action": "Endesha amri ulizopewa za sasisho hili, moja baada ya nyingine, na usubiri ujenzi umalizike bila makosa.", "where": "Replit > Shell" },
         { "action": "Chagua Redeploy na usubiri hadi iseme kuwa iko hewani.", "where": "Replit > Deploy" },
         { "action": "Fungua tovuti kwenye simu na kompyuta. Ingia, fungua shule na kozi moja." },
-        { "action": "Kwenye dashibodi, ukiwa kwenye kompyuta, hakiki toleo na tarehe ya ujenzi chini ya jina la dashibodi.", "where": "Msimamizi wa jukwaa", "tip": "Waambie shule zako kilichobadilika." }
+        { "action": "Kwenye dashibodi, ukiwa kwenye kompyuta, hakiki toleo na tarehe ya ujenzi chini ya jina la dashibodi.", "where": "Msimamizi wa jukwaa", "tip": "Waambie shule zako kilichobadilika." },
+        { "action": "Fungua Afya ya jukwaa: Faili za SQL na Hifadhidata lazima ziseme Inafanya kazi.", "where": "Msimamizi wa jukwaa > Afya ya jukwaa" }
       ],
       "done": [
         "Kila mstari wa uhakiki unasema true.",
@@ -1351,6 +1352,81 @@
         { "q": "Kikao kimeisha chenyewe.", "a": "Huisha muda unapokwisha, mmoja wenu anapopata jukumu lingine, na mwanafunzi anapoacha kozi yako." },
         { "q": "Inasema imesitishwa.", "a": "Mwanafunzi ameondoka kwenye ukurasa au amepoteza muunganisho. Huendelea akirudi." },
         { "q": "Siwezi kuwasilisha kazi wala kufanya jaribio kwa niaba yake.", "a": "Ni kwa makusudi. Mwonyeshe ukurasa na umwache afanye mwenyewe." }
+      ]
+    },
+    "super-announce": {
+      "title": "Tuma tangazo kwa shule",
+      "summary": "Waarifu kwa mara moja wamiliki na wasimamizi wa shule zote, au baadhi, na uone wangapi wamesoma.",
+      "before": [
+        "Unajua wanapaswa kufanya nini, na kufikia lini."
+      ],
+      "steps": [
+        { "action": "Andika kichwa kifupi na maandishi rahisi. Chagua lugha unayoandika; ongeza lugha nyingine ukiweza.", "where": "Msimamizi wa jukwaa > Matangazo", "tip": "Mtu ambaye lugha yake haipo hupata ya kwanza, na maelezo ya lugha hiyo ni ipi." },
+        { "action": "Chagua nani anapata: wamiliki, au wamiliki na wasimamizi; shule zote, au unazochagua. Weka tarehe ya mwisho kama ni muhimu hadi wakati huo tu.", "warning": "Walimu, wafanyakazi, wanafunzi na wazazi hawapati kamwe." },
+        { "action": "Weka alama ya barua pepe tu kama haiwezi kusubiri hadi wafungue programu.", "warning": "Barua pepe iliyotumwa haiwezi kurudishwa." },
+        { "action": "Gusa Tuma, soma inaenda kwa nani, kisha thibitisha." }
+      ],
+      "done": [
+        "Liko kwenye orodha ya yaliyotumwa, pamoja na idadi ya walioliona."
+      ],
+      "problems": [
+        { "q": "Lina kosa.", "a": "Gusa Ondoa: linatoka kwenye dashibodi zote na arifa. Kisha tuma lililosahihishwa." },
+        { "q": "Baada ya kutuma hakukuwa na jibu.", "a": "Gusa Tuma tena bila kubadilisha chochote. Halitumwi mara mbili kamwe." }
+      ]
+    },
+    "super-maintenance": {
+      "title": "Funga jukwaa kwa matengenezo na ulifungue tena",
+      "summary": "Kwa kazi ambayo wakati wake hakuna anayepaswa kubadilisha chochote. Sasisho la kawaida halihitaji hili.",
+      "before": [
+        "Wewe ni msimamizi mkuu. Wasimamizi wasaidizi wa jukwaa hawawezi kufanya hivi.",
+        "Shule zinajua siku moja kabla: tuma tangazo."
+      ],
+      "steps": [
+        { "action": "Chini ya Hali ya matengenezo andika unatarajia kurudi lini.", "where": "Msimamizi wa jukwaa > Mipangilio ya jukwaa", "tip": "Maandishi haya huonyeshwa kama ulivyoandika. Sehemu nyingine iko katika lugha ya kila mtu." },
+        { "action": "Gusa Funga jukwaa na uthibitishe. Huchukua hadi nusu dakika kumfikia kila mtu.", "warning": "Shule zote zinafungwa, pamoja na madarasa ya moja kwa moja. Majaribio yanayoendelea bado yanaweza kumalizwa." },
+        { "action": "Fanya kazi yako. Wewe na wasimamizi wakuu wengine mnaweza kutumia na kukagua kila kitu." },
+        { "action": "Gusa Fungua jukwaa tena. Kurasa za watu hufunguka zenyewe, na walichoandika bado kipo." }
+      ],
+      "done": [
+        "Mstari wa njano juu ya dashibodi yako umetoweka."
+      ],
+      "problems": [
+        { "q": "Siwezi kufungua dashibodi kwa sababu jukwaa limefungwa.", "a": "Nenda kwenye ukurasa wa kuingia (Timu ya jukwaa: ingia, kwenye taarifa) na uingie kama msimamizi mkuu." },
+        { "q": "Je, malipo hupotea wakati huo?", "a": "Hapana. Ujumbe wa Stripe na kazi zilizopangwa huendelea." }
+      ]
+    },
+    "super-health": {
+      "title": "Hakikisha kila kitu kinafanya kazi",
+      "summary": "Angalia ukurasa wa Afya ya jukwaa mara moja kwa wiki na baada ya kila sasisho.",
+      "before": [],
+      "steps": [
+        { "action": "Soma mstari wa juu. Kama kila kitu kinafanya kazi, nenda kwenye hatua ya nakala rudufu.", "where": "Msimamizi wa jukwaa > Afya ya jukwaa" },
+        { "action": "Anza na kinachosema Tatizo. Kila kadi inasema kwa sentensi moja la kufanya." },
+        { "action": "Faili za SQL zilizokosekana: ziendeshe kwa mpangilio ulioonyeshwa.", "where": "Supabase > SQL Editor" },
+        { "action": "Angalia nakala rudufu mwenyewe: programu haiwezi kuiona. Lazima kuwe na uendeshaji wa kijani kila siku.", "where": "GitHub > Actions" }
+      ],
+      "done": [
+        "Hakuna kinachosema Tatizo, na nakala rudufu ya jana ni ya kijani."
+      ],
+      "problems": [
+        { "q": "Hitilafu ileile ya seva inaendelea kuongezeka.", "a": "Tuma picha ya kadi kwa anayetunza programu. Haina majina wala anwani." }
+      ]
+    },
+    "super-settings": {
+      "title": "Weka mipaka na kanuni za jukwaa",
+      "summary": "Mipaka ya shule, shule mpya, nywila, ukubwa wa faili, msaidizi wa AI na anwani ya usaidizi.",
+      "before": [],
+      "steps": [
+        { "action": "Weka mtu anaweza kumiliki shule ngapi, na shule inaweza kuwa na wanafunzi na kozi ngapi. 0 maana yake bila kikomo.", "where": "Msimamizi wa jukwaa > Mipangilio ya jukwaa", "tip": "Hakuna aliyepo anayeondolewa. Kikomo huzuia wapya tu." },
+        { "action": "Zima usajili wa shule wakati huwezi kupokea shule mpya. Maombi yaliyokwishatumwa bado yanaweza kuamuliwa." },
+        { "action": "Weka barua pepe ya usaidizi, muda programu inaweza kukaa bila kutumika kabla ya kujifunga, nywila fupi zaidi, faili kubwa zaidi, na ujumbe wa AI.", "where": "Msimamizi wa jukwaa > Mipangilio ya kina", "warning": "Ongeza urefu wa nywila kwenye Supabase pia: Authentication > Sign In / Providers > Email. Uthibitisho wa barua pepe pia huwekwa hapo." },
+        { "action": "Chagua vipengele ambavyo shule mpya huanza navyo. Shule zilizopo zinabaki na vyao." }
+      ],
+      "done": [
+        "Chini ya kila mpangilio uliobadilisha kuna jina lako na tarehe ya leo."
+      ],
+      "problems": [
+        { "q": "Mstari wa njano unasema thamani ya zamani haitumiki.", "a": "Ilihifadhiwa kabla mpangilio huo haujafanya kazi. Ihifadhi tena ukiitaka; vinginevyo iache." }
       ]
     },
     "super-messages": {

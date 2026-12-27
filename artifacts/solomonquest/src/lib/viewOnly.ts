@@ -1,6 +1,7 @@
 import { toast } from "sonner";
 import { t } from "@/i18n";
 import { waitForUnlock } from "@/lib/idleLock";
+import { withPlatform } from "@/lib/platformStatus";
 import { getHelpState, HELP_HEADER, helpFetch, isHelping } from "@/lib/helpSession";
 
 /**
@@ -210,7 +211,7 @@ function refused(): Response {
 export function installViewOnlyFetch(): void {
   if (typeof window === "undefined" || (window as { __sqViewFetch?: boolean }).__sqViewFetch) return;
   (window as { __sqViewFetch?: boolean }).__sqViewFetch = true;
-  window.fetch = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+  const send = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
     // Locked (lib/idleLock.ts): it goes out once the password was entered.
     const waiting = waitForUnlock(input, init, supabaseOrigin);
     if (waiting) return waiting;
@@ -250,6 +251,8 @@ export function installViewOnlyFetch(): void {
     }
     return nativeFetch(input, init);
   };
+  // Closed for maintenance: it waits and goes out again (lib/platformStatus.ts).
+  window.fetch = (input: RequestInfo | URL, init?: RequestInit) => withPlatform(input, init, send);
   // Uploads with a progress bar use XMLHttpRequest, which fetch() above never
   // sees: from such a tab they went out as this account's own (a helper's
   // file in the helper's name, a viewer's change past the read-only guard).

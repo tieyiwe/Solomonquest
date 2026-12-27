@@ -92,7 +92,7 @@ export const POPULAR: Record<Audience, string[]> = {
   teacher: ["teacher-gradebook-rubrics", "teacher-quiz-builder", "teacher-create-assignment", "teacher-modules-and-lessons", "teacher-attendance", "teacher-at-risk"],
   parent: ["parent-getting-linked", "parent-dashboard", "parent-notifications", "change-password"],
   admin: ["admin-invite-people", "admin-bulk-import", "admin-courses", "admin-stripe-connect", "admin-accounting", "admin-certificate-settings"],
-  super_admin: ["super-console-tour", "super-schools", "super-feature-flags", "super-usage-analytics", "super-advanced-settings"],
+  super_admin: ["super-console-tour", "super-schools", "super-feature-flags", "super-announcements", "super-health", "super-advanced-settings"],
 };
 
 /** A guide only for the platform console (written for super admins alone). */

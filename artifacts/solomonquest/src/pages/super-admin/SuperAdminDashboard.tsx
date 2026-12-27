@@ -69,6 +69,8 @@ import {
   ShieldCheck,
   Loader2,
   KeyRound,
+  HeartPulse,
+  Megaphone,
 } from "lucide-react";
 import { getLocale, hasKey, t } from "@/i18n";
 import { formatDate, formatDateTime, formatMoneyCents, formatNumber, formatTime } from "@/i18n/format";
@@ -82,6 +84,10 @@ import { queryClient } from "@/App";
 import { PLATFORM_PERMISSIONS } from "@/lib/platformPermissions";
 import PlatformTeam, { RiskBadge } from "./PlatformTeam";
 import PlatformAnalytics from "./PlatformAnalytics";
+import PlatformSettings, { MaintenanceNotice } from "./PlatformSettings";
+import AdvancedSettings from "./AdvancedSettings";
+import PlatformAnnouncements from "./PlatformAnnouncements";
+import PlatformHealth from "./PlatformHealth";
 import { startViewOnly, takeViewFlash } from "@/lib/viewOnly";
 import { AssistDialog, SchoolAssist, type AssistTarget } from "./SchoolAssist";
 
@@ -115,6 +121,8 @@ type Section =
   | "usage"
   | "archive"
   | "audit-log"
+  | "platform-announcements"
+  | "health"
   | "platform-settings"
   | "advanced-settings"
   | "platform-team"
@@ -137,6 +145,8 @@ const SECTION_PERMISSION: Record<Section, string | "super" | null> = {
   usage: "usage.view",
   archive: "archive.restore",
   "audit-log": "audit_log.view",
+  "platform-announcements": "super",
+  health: "super",
   "platform-settings": "platform_settings.manage",
   "advanced-settings": "super",
   "platform-team": "super",
@@ -144,7 +154,7 @@ const SECTION_PERMISSION: Record<Section, string | "super" | null> = {
 };
 const SECTION_ORDER: Section[] = [
   "dashboard", "analytics", "schools", "school-assist", "school-requests", "users", "deletion-requests", "domain-requests",
-  "subscriptions", "usage", "archive", "audit-log", "platform-team", "platform-settings", "advanced-settings", "profile",
+  "subscriptions", "usage", "archive", "audit-log", "platform-announcements", "health", "platform-team", "platform-settings", "advanced-settings", "profile",
 ];
 
 interface DashboardData {
@@ -318,41 +328,6 @@ interface AuditLog {
   details: string;
   timestamp: string;
 }
-
-interface PlatformSettings {
-  maxSchoolsPerAdmin: number;
-  maxStudentsPerSchool: number;
-  maxCoursesPerSchool: number;
-  allowSchoolRegistration: boolean;
-  maintenanceMode: boolean;
-  maintenanceMessage: string;
-}
-
-interface AdvancedSettings {
-  sessionTimeoutMinutes: number;
-  passwordMinLength: number;
-  requireEmailVerification: boolean;
-  maxUploadSizeMb: number;
-  aiMessagesPer10Min: number;
-  defaultEnabledFeatures: Record<string, boolean>;
-  supportEmail: string;
-  platformName: string;
-  integrations: {
-    smtpConfigured: boolean;
-    stripeConfigured: boolean;
-  };
-}
-
-/** Feature key → translation key (translated at render). */
-const ADVANCED_FEATURE_LABELS: Record<string, string> = {
-  chat: "superAdmin.featureNames.chat",
-  video_calls: "superAdmin.featureNames.video_calls",
-  forum: "superAdmin.featureNames.forum",
-  ai_agent: "superAdmin.featureNames.ai_agent",
-  custom_domain: "superAdmin.featureNames.custom_domain",
-  notes: "superAdmin.featureNames.notes",
-  tuition: "superAdmin.featureNames.tuition",
-};
 
 const ROLE_COLORS: Record<string, string> = {
   super_admin: "bg-destructive/10 text-destructive",
@@ -714,17 +689,6 @@ export default function SuperAdminDashboard() {
   const [expandedAudit, setExpandedAudit] = useState<string | null>(null);
 
   // Platform Settings
-  const [settings, setSettings] = useState<PlatformSettings | null>(null);
-  const [settingsLoading, setSettingsLoading] = useState(false);
-  const [savingField, setSavingField] = useState<string | null>(null);
-
-  // Advanced Settings
-  const [advSettings, setAdvSettings] = useState<AdvancedSettings | null>(null);
-  const [advSettingsLoading, setAdvSettingsLoading] = useState(false);
-  const [savingAdvField, setSavingAdvField] = useState<string | null>(null);
-  const [testEmailTo, setTestEmailTo] = useState("");
-  const [sendingTestEmail, setSendingTestEmail] = useState(false);
-
   // Fetch helpers
   const fetchDashboard = useCallback(async () => {
     setDashboardLoading(true);
@@ -953,73 +917,6 @@ export default function SuperAdminDashboard() {
     }
   }, [auditDateFrom, auditDateTo, auditActionFilter]);
 
-  const fetchSettings = useCallback(async () => {
-    setSettingsLoading(true);
-    try {
-      const res = await apiFetch("/api/super-admin/platform-settings");
-      if (!res.ok) throw new Error();
-      setSettings(await res.json());
-    } catch {
-      toast.error(t("superAdmin.failedToLoadPlatformSettings"));
-    } finally {
-      setSettingsLoading(false);
-    }
-  }, []);
-
-  const fetchAdvSettings = useCallback(async () => {
-    setAdvSettingsLoading(true);
-    try {
-      const res = await apiFetch("/api/super-admin/advanced-settings");
-      if (!res.ok) throw new Error();
-      setAdvSettings(await res.json());
-    } catch {
-      toast.error(t("superAdmin.failedToLoadAdvancedSettings"));
-    } finally {
-      setAdvSettingsLoading(false);
-    }
-  }, []);
-
-  const handleSaveAdvSetting = async (field: string, value: unknown) => {
-    setSavingAdvField(field);
-    try {
-      const res = await apiFetch("/api/super-admin/advanced-settings", {
-        method: "PUT",
-        body: JSON.stringify({ key: field, value }),
-      });
-      if (!res.ok) {
-        const body = (await res.json().catch(() => ({}))) as { code?: string };
-        throw new Error(body.code === "idle_lock_range" ? t("superAdmin.idleLockRange") : "");
-      }
-      toast.success(t("superAdmin.settingSaved"));
-    } catch (e) {
-      const said = e instanceof Error && e.message === t("superAdmin.idleLockRange");
-      toast.error(said ? t("superAdmin.idleLockRange") : t("superAdmin.failedToSaveSetting"));
-    } finally {
-      setSavingAdvField(null);
-    }
-  };
-
-  const handleSendTestEmail = async () => {
-    if (!testEmailTo.trim()) {
-      toast.error(t("superAdmin.enterAnEmailAddress"));
-      return;
-    }
-    setSendingTestEmail(true);
-    try {
-      const res = await apiFetch("/api/super-admin/advanced-settings/test-email", {
-        method: "POST",
-        body: JSON.stringify({ to: testEmailTo.trim() }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.error ?? t("superAdmin.failedToSend"));
-      toast.success(t("superAdmin.t.testEmailSent", { email: testEmailTo.trim() }));
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : t("superAdmin.t.testEmailFailed"));
-    } finally {
-      setSendingTestEmail(false);
-    }
-  };
-
   useEffect(() => {
     if (!canSee(activeSection)) return;
     if (activeSection === "dashboard") fetchDashboard();
@@ -1028,12 +925,10 @@ export default function SuperAdminDashboard() {
     if (activeSection === "school-requests") fetchSchoolRequests();
     if (activeSection === "deletion-requests") fetchDeletionRequests();
     if (activeSection === "domain-requests") fetchDomainRequests();
-    if (activeSection === "advanced-settings") fetchAdvSettings();
     if (activeSection === "subscriptions") fetchSubscriptions();
     if (activeSection === "usage") fetchUsage(usageDays);
     if (activeSection === "archive") fetchArchive();
     if (activeSection === "audit-log") fetchAuditLogs();
-    if (activeSection === "platform-settings") fetchSettings();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeSection]);
 
@@ -1252,22 +1147,6 @@ export default function SuperAdminDashboard() {
     }
   };
 
-  const handleSaveSetting = async (field: string, value: unknown) => {
-    setSavingField(field);
-    try {
-      const res = await apiFetch("/api/super-admin/platform-settings", {
-        method: "PUT",
-        body: JSON.stringify({ key: field, value }),
-      });
-      if (!res.ok) throw new Error();
-      toast.success(t("superAdmin.settingSaved"));
-    } catch {
-      toast.error(t("superAdmin.failedToSaveSetting"));
-    } finally {
-      setSavingField(null);
-    }
-  };
-
   // Nav items
   const allNavItems: Array<{ section: Section; label: string; icon: React.ReactNode; group: string }> = [
     { section: "dashboard", label: t("superAdmin.dashboard"), icon: <LayoutDashboard size={16} />, group: "OVERVIEW" },
@@ -1282,6 +1161,8 @@ export default function SuperAdminDashboard() {
     { section: "usage", label: t("superAdmin.usageCosts"), icon: <Activity size={16} />, group: "MANAGEMENT" },
     { section: "archive", label: t("superAdmin.archive"), icon: <Archive size={16} />, group: "MANAGEMENT" },
     { section: "audit-log", label: t("superAdmin.auditLog"), icon: <FileText size={16} />, group: "SYSTEM" },
+    { section: "platform-announcements", label: t("superAdmin.announce.nav"), icon: <Megaphone size={16} />, group: "MANAGEMENT" },
+    { section: "health", label: t("superAdmin.health.nav"), icon: <HeartPulse size={16} />, group: "SYSTEM" },
     { section: "platform-team", label: t("superAdmin.team.nav"), icon: <UserCog size={16} />, group: "SYSTEM" },
     { section: "platform-settings", label: t("superAdmin.platformSettings"), icon: <Settings size={16} />, group: "SYSTEM" },
     { section: "advanced-settings", label: t("superAdmin.advancedSettings"), icon: <SlidersHorizontal size={16} />, group: "SYSTEM" },
@@ -1427,8 +1308,8 @@ export default function SuperAdminDashboard() {
               if (activeSection === "usage") fetchUsage(usageDays);
               if (activeSection === "archive") fetchArchive();
               if (activeSection === "audit-log") fetchAuditLogs();
-              if (activeSection === "platform-settings") fetchSettings();
-              if (activeSection === "platform-team") setTeamRefresh((n) => n + 1);
+              // These load their own data, also when asked again.
+              setTeamRefresh((n) => n + 1);
             }}
             aria-label={t("superAdmin.refresh")}
             title={t("superAdmin.refresh")}
@@ -1442,6 +1323,7 @@ export default function SuperAdminDashboard() {
 
         {/* Content */}
         <main className="flex-1 overflow-y-auto p-4 md:p-6 bg-background">
+          <MaintenanceNotice onOpen={canSee("platform-settings") && activeSection !== "platform-settings" ? () => setActiveSection("platform-settings") : null} />
 
           {/* DASHBOARD */}
           {activeSection === "dashboard" && (
@@ -2506,269 +2388,13 @@ export default function SuperAdminDashboard() {
             </div>
           )}
 
-          {/* PLATFORM SETTINGS */}
-          {activeSection === "platform-settings" && (
-            <div>
-              {settingsLoading && <LoadingRows />}
-              {settings && (
-                <div className="space-y-4 max-w-2xl">
-                  <SettingNumberCard
-                    label={t("superAdmin.maxSchoolsPerAdmin")}
-                    value={settings.maxSchoolsPerAdmin}
-                    onChange={(v) => setSettings({ ...settings, maxSchoolsPerAdmin: v })}
-                    onSave={() => handleSaveSetting("maxSchoolsPerAdmin", settings.maxSchoolsPerAdmin)}
-                    saving={savingField === "maxSchoolsPerAdmin"}
-                  />
-                  <SettingNumberCard
-                    label={t("superAdmin.maxStudentsPerSchool")}
-                    value={settings.maxStudentsPerSchool}
-                    onChange={(v) => setSettings({ ...settings, maxStudentsPerSchool: v })}
-                    onSave={() => handleSaveSetting("maxStudentsPerSchool", settings.maxStudentsPerSchool)}
-                    saving={savingField === "maxStudentsPerSchool"}
-                  />
-                  <SettingNumberCard
-                    label={t("superAdmin.maxCoursesPerSchool")}
-                    value={settings.maxCoursesPerSchool}
-                    onChange={(v) => setSettings({ ...settings, maxCoursesPerSchool: v })}
-                    onSave={() => handleSaveSetting("maxCoursesPerSchool", settings.maxCoursesPerSchool)}
-                    saving={savingField === "maxCoursesPerSchool"}
-                  />
-                  <div className="bg-card rounded-lg border border-border p-4">
-                    <div className="flex items-center justify-between mb-3">
-                      <div>
-                        <p className="text-foreground font-medium">{t("superAdmin.allowSchoolRegistration")}</p>
-                        <p className="text-xs text-muted-foreground mt-0.5">{t("superAdmin.enableOrDisableNewSchoolSign")}</p>
-                      </div>
-                      <Switch
-                        checked={settings.allowSchoolRegistration}
-                        onCheckedChange={(v) => setSettings({ ...settings, allowSchoolRegistration: v })}
-                      />
-                    </div>
-                    <Button
-                      size="sm"
-                      className="bg-primary hover:bg-primary/90 text-primary-foreground"
-                      onClick={() => handleSaveSetting("allowSchoolRegistration", settings.allowSchoolRegistration)}
-                      disabled={savingField === "allowSchoolRegistration"}
-                    >
-                      {savingField === "allowSchoolRegistration" ? t("superAdmin.saving") : t("superAdmin.save")}
-                    </Button>
-                  </div>
-                  <div className="bg-card rounded-lg border border-border p-4">
-                    <div className="flex items-center justify-between mb-3">
-                      <div>
-                        <p className="text-foreground font-medium">{t("superAdmin.maintenanceMode")}</p>
-                        <p className="text-xs text-muted-foreground mt-0.5">{t("superAdmin.showMaintenancePageToAllUsers")}</p>
-                      </div>
-                      <Switch
-                        checked={settings.maintenanceMode}
-                        onCheckedChange={(v) => setSettings({ ...settings, maintenanceMode: v })}
-                      />
-                    </div>
-                    {settings.maintenanceMode && (
-                      <textarea
-                        value={settings.maintenanceMessage}
-                        onChange={(e) => setSettings({ ...settings, maintenanceMessage: e.target.value })}
-                        placeholder={t("superAdmin.maintenanceMessageShownToUsers")}
-                        rows={3}
-                        className="w-full bg-muted border border-input rounded text-foreground text-sm p-2 mb-3 resize-none"
-                      />
-                    )}
-                    <Button
-                      size="sm"
-                      className="bg-primary hover:bg-primary/90 text-primary-foreground"
-                      onClick={() => handleSaveSetting("maintenanceMode", { mode: settings.maintenanceMode, message: settings.maintenanceMessage })}
-                      disabled={savingField === "maintenanceMode"}
-                    >
-                      {savingField === "maintenanceMode" ? t("superAdmin.saving") : t("superAdmin.save")}
-                    </Button>
-                  </div>
-                </div>
-              )}
-            </div>
-          )}
-
-          {/* ADVANCED SETTINGS */}
+          {activeSection === "platform-settings" && <PlatformSettings isSuper={isSuper} refreshKey={teamRefresh} />}
+          {activeSection === "advanced-settings" && isSuper && <AdvancedSettings refreshKey={teamRefresh} />}
+          {activeSection === "platform-announcements" && isSuper && <PlatformAnnouncements refreshKey={teamRefresh} />}
+          {activeSection === "health" && isSuper && <PlatformHealth refreshKey={teamRefresh} />}
           {/* PLATFORM TEAM (super admin only) */}
           {activeSection === "school-assist" && isSuper && <SchoolAssist schools={schools} loading={schoolsLoading} onAssist={setAssistSchool} />}
           {activeSection === "platform-team" && isSuper && <PlatformTeam refreshKey={teamRefresh} />}
-
-          {activeSection === "advanced-settings" && isSuper && (
-            <div>
-              {advSettingsLoading && <LoadingRows />}
-              {advSettings && (
-                <div className="space-y-6 max-w-2xl">
-                  {/* Integrations status */}
-                  <div className="bg-card rounded-lg border border-border p-4">
-                    <p className="text-foreground font-medium mb-3 flex items-center gap-2">
-                      <Bot size={16} /> {t("superAdmin.integrations")}
-                    </p>
-                    <div className="flex flex-wrap gap-3">
-                      <span className={`text-xs px-3 py-1.5 rounded-full border ${advSettings.integrations.smtpConfigured ? "bg-success/10 text-success border-success/30" : "bg-muted text-muted-foreground border-input"}`}>
-                        {t(advSettings.integrations.smtpConfigured ? "superAdmin.integrationConnected" : "superAdmin.integrationNotConfigured", { name: "SMTP" })}
-                      </span>
-                      <span className={`text-xs px-3 py-1.5 rounded-full border ${advSettings.integrations.stripeConfigured ? "bg-success/10 text-success border-success/30" : "bg-muted text-muted-foreground border-input"}`}>
-                        {t(advSettings.integrations.stripeConfigured ? "superAdmin.integrationConnected" : "superAdmin.integrationNotConfigured", { name: "Stripe" })}
-                      </span>
-                    </div>
-                  </div>
-
-                  {/* General */}
-                  <div className="bg-card rounded-lg border border-border p-4 space-y-3">
-                    <p className="text-foreground font-medium flex items-center gap-2">
-                      <SlidersHorizontal size={16} /> {t("superAdmin.general")}
-                    </p>
-                    <div>
-                      <label className="text-xs text-muted-foreground">{t("superAdmin.platformName")}</label>
-                      <div className="flex gap-2 mt-1">
-                        <Input
-                          value={advSettings.platformName}
-                          onChange={(e) => setAdvSettings({ ...advSettings, platformName: e.target.value })}
-                          className="bg-muted border-input text-foreground"
-                        />
-                        <Button
-                          size="sm"
-                          className="bg-primary hover:bg-primary/90 text-primary-foreground shrink-0"
-                          onClick={() => handleSaveAdvSetting("platformName", advSettings.platformName)}
-                          disabled={savingAdvField === "platformName"}
-                        >
-                          {savingAdvField === "platformName" ? t("superAdmin.saving") : t("superAdmin.save")}
-                        </Button>
-                      </div>
-                    </div>
-                    <div>
-                      <label className="text-xs text-muted-foreground">{t("superAdmin.supportEmail")}</label>
-                      <div className="flex gap-2 mt-1">
-                        <Input
-                          value={advSettings.supportEmail}
-                          onChange={(e) => setAdvSettings({ ...advSettings, supportEmail: e.target.value })}
-                          placeholder={t("superAdmin.supportYourdomainCom")}
-                          className="bg-muted border-input text-foreground"
-                        />
-                        <Button
-                          size="sm"
-                          className="bg-primary hover:bg-primary/90 text-primary-foreground shrink-0"
-                          onClick={() => handleSaveAdvSetting("supportEmail", advSettings.supportEmail)}
-                          disabled={savingAdvField === "supportEmail"}
-                        >
-                          {savingAdvField === "supportEmail" ? t("superAdmin.saving") : t("superAdmin.save")}
-                        </Button>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Security */}
-                  <div className="bg-card rounded-lg border border-border p-4 space-y-3">
-                    <p className="text-foreground font-medium flex items-center gap-2">
-                      <Lock size={16} /> {t("superAdmin.security")}
-                    </p>
-                    <SettingNumberCard
-                      label={t("superAdmin.sessionTimeoutMinutes0None")}
-                      hint={t("superAdmin.idleLockHint")}
-                      value={advSettings.sessionTimeoutMinutes}
-                      onChange={(v) => setAdvSettings({ ...advSettings, sessionTimeoutMinutes: v })}
-                      onSave={() => handleSaveAdvSetting("sessionTimeoutMinutes", advSettings.sessionTimeoutMinutes)}
-                      saving={savingAdvField === "sessionTimeoutMinutes"}
-                    />
-                    <SettingNumberCard
-                      label={t("superAdmin.minimumPasswordLength")}
-                      value={advSettings.passwordMinLength}
-                      onChange={(v) => setAdvSettings({ ...advSettings, passwordMinLength: v })}
-                      onSave={() => handleSaveAdvSetting("passwordMinLength", advSettings.passwordMinLength)}
-                      saving={savingAdvField === "passwordMinLength"}
-                    />
-                    <div className="flex items-center justify-between pt-1">
-                      <div>
-                        <p className="text-foreground text-sm">{t("superAdmin.requireEmailVerification")}</p>
-                        <p className="text-xs text-muted-foreground mt-0.5">{t("superAdmin.newAccountsMustVerifyEmailBefore")}</p>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <Switch
-                          checked={advSettings.requireEmailVerification}
-                          onCheckedChange={(v) => {
-                            setAdvSettings({ ...advSettings, requireEmailVerification: v });
-                            handleSaveAdvSetting("requireEmailVerification", v);
-                          }}
-                        />
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Limits */}
-                  <div className="bg-card rounded-lg border border-border p-4 space-y-3">
-                    <p className="text-foreground font-medium flex items-center gap-2">
-                      <UploadCloud size={16} /> {t("superAdmin.limits")}
-                    </p>
-                    <SettingNumberCard
-                      label={t("superAdmin.maxFileUploadSizeMb")}
-                      value={advSettings.maxUploadSizeMb}
-                      onChange={(v) => setAdvSettings({ ...advSettings, maxUploadSizeMb: v })}
-                      onSave={() => handleSaveAdvSetting("maxUploadSizeMb", advSettings.maxUploadSizeMb)}
-                      saving={savingAdvField === "maxUploadSizeMb"}
-                    />
-                    <SettingNumberCard
-                      label={t("superAdmin.aiAssistantMessagesPer10Minutes")}
-                      value={advSettings.aiMessagesPer10Min}
-                      onChange={(v) => setAdvSettings({ ...advSettings, aiMessagesPer10Min: v })}
-                      onSave={() => handleSaveAdvSetting("aiMessagesPer10Min", advSettings.aiMessagesPer10Min)}
-                      saving={savingAdvField === "aiMessagesPer10Min"}
-                    />
-                  </div>
-
-                  {/* Default features for new schools */}
-                  <div className="bg-card rounded-lg border border-border p-4 space-y-3">
-                    <p className="text-foreground font-medium flex items-center gap-2">
-                      <ToggleLeft size={16} /> {t("superAdmin.defaultFeatures")}
-                    </p>
-                    <p className="text-xs text-muted-foreground">
-                      {t("superAdmin.defaultFeaturesHint")}
-                    </p>
-                    <div className="space-y-2">
-                      {Object.entries(ADVANCED_FEATURE_LABELS).map(([key, label]) => (
-                        <div key={key} className="flex items-center justify-between">
-                          <span className="text-sm text-foreground/80">{t(label)}</span>
-                          <Switch
-                            checked={advSettings.defaultEnabledFeatures[key] !== false}
-                            onCheckedChange={(v) => {
-                              const next = { ...advSettings.defaultEnabledFeatures, [key]: v };
-                              setAdvSettings({ ...advSettings, defaultEnabledFeatures: next });
-                              handleSaveAdvSetting("defaultEnabledFeatures", next);
-                            }}
-                          />
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-
-                  {/* Email test */}
-                  <div className="bg-card rounded-lg border border-border p-4 space-y-3">
-                    <p className="text-foreground font-medium flex items-center gap-2">
-                      <Mail size={16} /> {t("superAdmin.sendTestEmail")}
-                    </p>
-                    <p className="text-xs text-muted-foreground">{t("superAdmin.confirmSmtpIsActuallyWorkingWithout")}</p>
-                    <div className="flex gap-2">
-                      <Input
-                        value={testEmailTo}
-                        onChange={(e) => setTestEmailTo(e.target.value)}
-                        placeholder={t("superAdmin.youExampleCom")}
-                        className="bg-muted border-input text-foreground"
-                      />
-                      <Button
-                        size="sm"
-                        className="bg-primary hover:bg-primary/90 text-primary-foreground shrink-0"
-                        onClick={handleSendTestEmail}
-                        disabled={sendingTestEmail || !advSettings.integrations.smtpConfigured}
-                      >
-                        {sendingTestEmail ? t("superAdmin.sending") : t("superAdmin.send")}
-                      </Button>
-                    </div>
-                    {!advSettings.integrations.smtpConfigured && (
-                      <p className="text-xs text-warning">{t("superAdmin.smtpIsnTConfiguredOnThe")}</p>
-                    )}
-                  </div>
-                </div>
-              )}
-            </div>
-          )}
 
           {/* PROFILE */}
           {activeSection === "profile" && (
@@ -3389,45 +3015,5 @@ function StatusBadge({ status }: { status: string }) {
   };
   return (
     <span className={`text-xs px-2 py-0.5 rounded-full ${colors[status] ?? "bg-muted text-foreground/80"}`}>{codeLabel(status)}</span>
-  );
-}
-
-function SettingNumberCard({
-  label,
-  hint,
-  value,
-  onChange,
-  onSave,
-  saving,
-}: {
-  label: string;
-  hint?: string;
-  value: number;
-  onChange: (v: number) => void;
-  onSave: () => void;
-  saving: boolean;
-}) {
-  return (
-    <div className="bg-card rounded-lg border border-border p-4">
-      <p className="text-foreground font-medium mb-3">{label}</p>
-      {hint && <p className="-mt-2 mb-3 text-xs text-muted-foreground">{hint}</p>}
-      <div className="flex items-center gap-3">
-        <Input
-          type="number"
-          value={value}
-          onChange={(e) => onChange(Number(e.target.value))}
-          className="w-32 bg-muted border-input text-foreground"
-          min={0}
-        />
-        <Button
-          size="sm"
-          className="bg-primary hover:bg-primary/90 text-primary-foreground"
-          onClick={onSave}
-          disabled={saving}
-        >
-          {saving ? t("superAdmin.saving") : t("superAdmin.save")}
-        </Button>
-      </div>
-    </div>
   );
 }

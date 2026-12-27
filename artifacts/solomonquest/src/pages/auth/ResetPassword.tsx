@@ -16,14 +16,15 @@ import { inlineLink } from "@/components/public/Primitives";
 import { rich } from "@/components/public/RichText";
 import { t } from "@/i18n";
 import { authErrorMessage } from "./authErrors";
-import { isStrongPassword } from "@/lib/passwordRules";
+import { usePlatformStatus } from "@/lib/platformStatus";
+import { isStrongPassword, passwordMinLength } from "@/lib/passwordRules";
 import { PasswordChecklist } from "@/components/forms/PasswordChecklist";
 
 // Built at render so validation messages are in the current language.
 const makeResetPasswordSchema = () =>
   z
     .object({
-      password: z.string().refine(isStrongPassword, t("auth.validation.passwordWeak")),
+      password: z.string().refine(isStrongPassword, t("auth.validation.passwordWeak", { count: passwordMinLength() })),
       confirmPassword: z.string().min(1, t("auth.validation.passwordsMatch")),
     })
     .refine((data) => data.password === data.confirmPassword, {
@@ -127,7 +128,7 @@ export default function ResetPassword() {
   return (
     <AuthShell>
       <AuthHeading eyebrow={t("auth.accountHelp")} title={t("auth.reset.title")}>
-        {t("auth.reset.lead")}
+        {t("auth.reset.lead", { count: usePlatformStatus().passwordMinLength })}
       </AuthHeading>
 
       {/* Loading state while we determine session validity */}

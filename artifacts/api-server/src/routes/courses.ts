@@ -7,6 +7,7 @@ import { formatDateTimeUtcL, msg, recipientLocales, t, type Locale } from "../i1
 import { dispatchNotifications } from "../lib/notifyAudience";
 import { requireAuth, optionalAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { publicSchoolVisible } from "../lib/publicSchool";
+import { courseLimit } from "../lib/platformLimits";
 import { schoolRoleOf, tenantLookupFailed, type SchoolRole } from "../lib/tenant";
 import { enrollStudentInCourse } from "../lib/enrollment";
 import { PROGRAM_CLOSED, anyClosed, closedAmong } from "../lib/closedPrograms";
@@ -324,6 +325,12 @@ router.post("/courses", requireAuth, async (req: AuthenticatedRequest, res): Pro
       res.status(400).json({ error: programError });
       return;
     }
+  }
+
+  const full = req.schoolId ? await courseLimit(req.schoolId) : null;
+  if (full) {
+    res.status(full.status).json(full.body);
+    return;
   }
 
   const { data, error } = await supabaseAdmin

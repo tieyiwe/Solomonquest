@@ -16,7 +16,7 @@ export const NAV: Record<MockChrome, string[]> = {
   ],
   super_admin: [
     "Dashboard", "Analytics", "Schools", "School assist", "School Requests", "All Users", "Deletion Requests", "Domain Requests",
-    "Subscriptions", "Usage & Costs", "Archive", "Audit Log", "Platform team", "Platform Settings", "Advanced Settings",
+    "Subscriptions", "Usage & Costs", "Archive", "Announcements", "Health", "Audit Log", "Platform team", "Platform Settings", "Advanced Settings",
   ],
   parent: [],
   public: [],

@@ -58,3 +58,13 @@ export { supabaseUrl };
 export function newAnonAuthClient(): SupabaseClient {
   return makeClient(supabaseUrl, supabaseAnonKey);
 }
+
+/** Supabase's own list of the tables, columns and functions the API can see: one small read for the Health page (lib/platformHealth.ts). */
+export async function schemaList(signal: AbortSignal): Promise<{ definitions?: Record<string, { properties?: Record<string, unknown> }>; paths?: Record<string, unknown> }> {
+  const res = await fetch(`${supabaseUrl.replace(/\/+$/, "")}/rest/v1/`, {
+    headers: { apikey: supabaseServiceKey, Authorization: `Bearer ${supabaseServiceKey}`, Accept: "application/openapi+json" },
+    signal,
+  });
+  if (!res.ok) throw new Error(`schema list ${res.status}`);
+  return (await res.json()) as never;
+}

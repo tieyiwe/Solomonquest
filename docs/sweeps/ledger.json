@@ -1181,7 +1181,11 @@
   "One rule, twelve lists": null,
   "A link read as a membership": null,
   "A newer rule undone by running an older file again": null,
-  "\"Delete everything so far\" that takes what hasn't been seen": null
+  "\"Delete everything so far\" that takes what hasn't been seen": null,
+  "A dead switch brought to life with its old value": null,
+  "A job that logs its own failure and ends well": null,
+  "A claim that filters on the column it changes": null,
+  "A cover, a lock or a gate over something with a clock": null
  },
  "runs": [
   {

@@ -75,8 +75,9 @@ async function startView(who, school = "sA") {
 }
 
 // Every public table, every column: what changed between two snapshots.
-// scheduled_job_runs is the background job clock (lib/scheduledJobs.ts), not a request's doing.
-const SNAP_SKIP = new Set(["scheduled_job_runs"]);
+// scheduled_job_runs is the background job clock (lib/scheduledJobs.ts), not a request's doing;
+// platform_health_log counts jobs, mail and server errors for the console's Health page (lib/healthLog.ts).
+const SNAP_SKIP = new Set(["scheduled_job_runs", "platform_health_log"]);
 const allTables = one(`select string_agg(table_name, ',' order by table_name) from information_schema.tables where table_schema = 'public' and table_type = 'BASE TABLE'`).split(",").filter((t) => t && !SNAP_SKIP.has(t));
 function snapshot() {
   const q = allTables.map((t) => `select '${t}' t, coalesce(md5(string_agg(x::text, '|' order by x::text)), '-') h from public."${t}" x`).join("\nunion all ");
@@ -202,7 +203,7 @@ await check("GET sweep: viewing gets every GET the school's admin gets, in that 
     if (a < 300 && r.status >= 300 && !refusedByDesign) missing.push(`${line} -> admin ${a}, viewing ${r.status} ${r.text.slice(0, 100)}`);
     if (a >= 300 && r.status < 300 && !/^GET \/(auth\/me|me\/schools)/.test(line)) extra.push(`${line} -> admin ${a}, viewing ${r.status}`);
     // Public pages list every school by design; everything else must stay inside Alpha.
-    const isPublic = /^GET \/(schools(\/:slug|\/slug\/:slug|\/by-domain\/:domain)?$|schools\/:id\/admissions\/public|courses\/public|application-form|certificates\/verify|transcripts\/verify|invitations\/accept|platform-settings\/public|help|sops)/.test(line) || line.trim() === "GET /schools";
+    const isPublic = /^GET \/(schools(\/:slug|\/slug\/:slug|\/by-domain\/:domain)?$|schools\/:id\/admissions\/public|courses\/public|application-form|certificates\/verify|transcripts\/verify|invitations\/accept|platform\/status|help|sops)/.test(line) || line.trim() === "GET /schools";
     if (r.status < 300 && !isPublic) {
       const hit = r.text.match(BETA);
       if (hit) leaks.push(`${line}: ${hit[0]} in ${r.text.slice(0, 160)}`);

@@ -4,12 +4,11 @@ import { FileText, Loader2, Paperclip, Pencil, SendHorizontal, Smile, X } from "
 import { toast } from "sonner";
 import { EmojiPopover } from "./EmojiPicker";
 import { fileExtension, formatFileSize } from "./format";
-import { ATTACHMENT_MAX_BYTES, ATTACHMENT_MAX_LABEL } from "@/lib/uploadPolicy";
+import { attachmentMaxBytes, attachmentMaxLabel } from "@/lib/uploadPolicy";
+import { usePlatformStatus } from "@/lib/platformStatus";
 import { t } from "@/i18n";
 import { tRich } from "@/components/common/RichText";
 
-// 10 MB, same as the server (api-server lib/uploadLimits.ts).
-export const MAX_ATTACHMENT_BYTES = ATTACHMENT_MAX_BYTES;
 const MAX_PENDING = 6;
 const ACCEPT = "image/*,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.rtf";
 
@@ -69,6 +68,7 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
   },
   ref
 ) {
+  usePlatformStatus(); // the size limit
   const [text, setText] = useState(() => drafts.get(channelKey) ?? "");
   const [pending, setPending] = useState<Pending[]>([]);
   const [saving, setSaving] = useState(false);
@@ -122,8 +122,8 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
       if (!allowAttachments || editing) return;
       const ok: Pending[] = [];
       for (const f of files) {
-        if (f.size > MAX_ATTACHMENT_BYTES) {
-          toast.error(t("chat.composer.tooLarge", { name: f.name, max: ATTACHMENT_MAX_LABEL }));
+        if (f.size > attachmentMaxBytes()) {
+          toast.error(t("chat.composer.tooLarge", { name: f.name, max: attachmentMaxLabel() }));
           continue;
         }
         ok.push({

@@ -4,6 +4,7 @@ import { supabaseAdmin } from "../lib/supabase";
 import { memberIdsWithRole } from "../lib/memberships";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { createInvitation, linkOrInviteParents } from "./invitations";
+import { courseLimit } from "../lib/platformLimits";
 import { schoolRolesOf } from "../lib/tenant";
 import { memberNumberKey, usersByMemberNumbers } from "../lib/memberNumbers";
 import { logPlatformAction } from "../lib/auditLog";
@@ -328,7 +329,7 @@ async function validateStudents(schoolId: string, rows: Record<string, unknown>[
   });
 }
 
-type CommitRow = { row: number; label: string; success: boolean; skipped?: boolean; error?: string; id?: string; action?: string; invitationId?: string; held?: boolean };
+type CommitRow = { row: number; label: string; success: boolean; skipped?: boolean; error?: string; code?: string; id?: string; action?: string; invitationId?: string; held?: boolean };
 
 async function commitStudents(req: AuthenticatedRequest, schoolId: string, rows: Record<string, unknown>[], sendEmail: boolean): Promise<CommitRow[]> {
   const validated = await validateStudents(schoolId, rows);
@@ -355,7 +356,7 @@ async function commitStudents(req: AuthenticatedRequest, schoolId: string, rows:
       });
       results.push(r.ok
         ? { row: v.row, label, success: true, id: r.invitation.id as string, invitationId: r.invitation.id as string, action: "invited", held: !sendEmail }
-        : { row: v.row, label, success: false, error: r.error });
+        : { row: v.row, label, success: false, error: r.error, ...(r.code ? { code: r.code } : {}) });
       continue;
     }
 
@@ -654,6 +655,8 @@ router.post("/bulk-import/:kind/commit", requireAuth, async (req: AuthenticatedR
       const validated = await validateCourses(schoolId, rows);
       for (const v of validated) {
         if (v.errors.length > 0) { results.push({ row: v.row, label: v.code || v.title, success: false, skipped: true, error: v.errors.join("; ") }); continue; }
+        const full = await courseLimit(schoolId);
+        if (full) { results.push({ row: v.row, label: v.code || v.title, success: false, error: full.body.error, code: full.body.code }); continue; }
         const { data, error } = await supabaseAdmin
           .from("courses")
           .insert({

@@ -4,10 +4,16 @@
  * on the profile). Signing in is NOT checked against it, so accounts made
  * before the rule keep working.
  *
- * At least 8 characters, an uppercase letter, a lowercase letter and a number.
+ * At least 8 characters (or more, when the platform asks for more), an uppercase letter, a lowercase letter and a number.
  * Letters count in any alphabet (É, Ç, Ñ…), digits in any script.
  */
-export const PASSWORD_MIN_LENGTH = 8;
+const PASSWORD_MIN_LENGTH = 8;
+let minLength = PASSWORD_MIN_LENGTH;
+/** The console (Advanced Settings) can ask for longer ones (lib/platformStatus.ts), never for shorter. */
+export const passwordMinLength = (): number => minLength;
+export function setPasswordMinLength(n: number): void {
+  minLength = Number.isInteger(n) ? Math.max(PASSWORD_MIN_LENGTH, n) : PASSWORD_MIN_LENGTH;
+}
 
 export type PasswordRule = "length" | "upper" | "lower" | "number";
 
@@ -15,7 +21,7 @@ export const PASSWORD_RULES: PasswordRule[] = ["length", "upper", "lower", "numb
 
 export function passwordChecks(pw: string): Record<PasswordRule, boolean> {
   return {
-    length: [...pw].length >= PASSWORD_MIN_LENGTH,
+    length: [...pw].length >= minLength,
     upper: /\p{Lu}/u.test(pw),
     lower: /\p{Ll}/u.test(pw),
     number: /\p{Nd}/u.test(pw),

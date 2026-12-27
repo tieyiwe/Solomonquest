@@ -8,6 +8,8 @@ import { schoolMemberIds } from "../lib/notifications";
 import { isFeatureEnabled } from "../lib/featureFlags";
 import { isHiddenCourse } from "../lib/deletedPrograms";
 import { featureOffBody, roleFeatureAllowed, type RoleFeature } from "../lib/roleFeatures";
+import { controls } from "../lib/platformControls";
+import { outsideRequest } from "../lib/dbFailures";
 import { logUsageEvent } from "../lib/usageTracking";
 import type Anthropic from "@anthropic-ai/sdk";
 
@@ -36,10 +38,11 @@ function isStaff(role?: string): boolean {
 // Center already answers — past the threshold, redirect there instead of
 // burning another model call (protects cost, not just UX).
 const RATE_WINDOW_MS = 10 * 60 * 1000;
-const RATE_LIMIT = 15;
 const rateLog = new Map<string, number[]>();
 
-function isRateLimited(userId: string): boolean {
+/** Advanced Settings, "AI messages per 10 minutes": on this instance, and (from usage_events) on all of them together. */
+async function isRateLimited(userId: string): Promise<boolean> {
+  const limit = (await controls()).aiMessagesPer10Min;
   const now = Date.now();
   const timestamps = (rateLog.get(userId) ?? []).filter((t) => now - t < RATE_WINDOW_MS);
   timestamps.push(now);
@@ -55,7 +58,15 @@ function isRateLimited(userId: string): boolean {
     }
   }
 
-  return timestamps.length > RATE_LIMIT;
+  if (timestamps.length > limit) return true;
+  const { count, error } = await outsideRequest(async () =>
+    await supabaseAdmin
+      .from("usage_events")
+      .select("id", { count: "exact", head: true })
+      .eq("user_id", userId)
+      .eq("event_type", "ai_chat")
+      .gte("created_at", new Date(now - RATE_WINDOW_MS).toISOString()));
+  return !error && (count ?? 0) >= limit;
 }
 
 // Per-school daily ceiling on model calls, shared by every server instance
@@ -410,7 +421,7 @@ router.post(
         return;
       }
 
-      if (isRateLimited(userId!)) {
+      if (await isRateLimited(userId!)) {
         await supabaseAdmin.from("agent_conversations").insert([
           { school_id: schoolId, user_id: userId, role: "user", content: message.trim() },
           { school_id: schoolId, user_id: userId, role: "assistant", content: RATE_LIMIT_MESSAGE },

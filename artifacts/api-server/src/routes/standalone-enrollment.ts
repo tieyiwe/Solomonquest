@@ -4,6 +4,7 @@ import { requireAuth, optionalAuth, type AuthenticatedRequest } from "../middlew
 import { publicSchoolVisible } from "../lib/publicSchool";
 import { isStripeConfigured } from "../lib/stripe";
 import { loadZelleSettings } from "../lib/zellePayments";
+import { studentLimit } from "../lib/platformLimits";
 import { tenantLookupFailed } from "../lib/tenant";
 import { applicationReference, cleanName, accountForProvedEmail, guestSetupMissing, GUEST_SETUP_ERROR, isTokenShaped, sha256Hex } from "../lib/guestApplications";
 import {
@@ -169,6 +170,12 @@ router.post("/standalone-enrollments", requireAuth, async (req: AuthenticatedReq
     await alreadyIn(res, course, { switchSchool: req.schoolId !== course.schoolId, paymentOptions: await paymentOptions(course.schoolId) });
     return;
   }
+  // Before anything is asked or paid. Whoever has paid is enrolled whatever the limit.
+  const full = await studentLimit(course.schoolId, { accountId: req.userId! });
+  if (full) {
+    res.status(full.status).json(full.body);
+    return;
+  }
   const made = await createEnrollmentRequest({ course, accountId: req.userId!, guest: null });
   if (!made.ok) {
     res.status(made.status).json(made.body);
@@ -240,6 +247,12 @@ router.post("/guest-enrollments", async (req, res): Promise<void> => {
     }
   } catch {
     tenantLookupFailed(res);
+    return;
+  }
+
+  const full = await studentLimit(course.schoolId, { accountId });
+  if (full) {
+    res.status(full.status).json(full.body);
     return;
   }
 

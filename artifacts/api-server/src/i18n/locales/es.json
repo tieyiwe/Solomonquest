@@ -317,6 +317,18 @@
         "other": "La solicitud fue rechazada, así que {{school}} le devolverá {{amount}}. La escuela se lo enviará directamente.",
         "kept": "La cuota de inscripción de {{kept}} no se devuelve: no era reembolsable, como usted confirmó antes de pagar."
       }
+    },
+    "platform_announcement": {
+      "open_link": "Abrir el enlace",
+      "open_app": "Abrir SolomonQuest",
+      "reason": "Recibes este mensaje porque administras una escuela en SolomonQuest.",
+      "written_in": {
+        "en": "Este mensaje está en inglés.",
+        "pt": "Este mensaje está en portugués.",
+        "fr": "Este mensaje está en francés.",
+        "es": "Este mensaje está en español.",
+        "sw": "Este mensaje está en suajili."
+      }
     }
   },
   "tuition": {

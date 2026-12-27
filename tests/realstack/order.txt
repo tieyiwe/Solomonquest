@@ -102,3 +102,4 @@ unpublished-quizzes.sql
 chat-delete-for-me.sql
 course-leavers.sql
 parent-memberships.sql
+platform-controls.sql

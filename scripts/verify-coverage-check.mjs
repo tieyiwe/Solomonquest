@@ -10,6 +10,7 @@
 import { readFileSync, readdirSync, existsSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
+import { upToDate } from "./sql-objects.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const verify = readFileSync(join(root, "verify-migrations.sql"), "utf8").toLowerCase();
@@ -42,6 +43,10 @@ if (stale.length) console.log(`note: ${stale.length} allow-list entr${stale.leng
 if (missing.length) {
   console.error(`verify-migrations.sql doesn't check ${missing.length} object(s) created by migrations:\n  ${missing.join("\n  ")}`);
   console.error("Add them to that file's row in verify-migrations.sql (to_regprocedure / to_regclass).");
+  process.exit(1);
+}
+if (!upToDate()) {
+  console.error("artifacts/api-server/src/lib/sqlObjects.gen.ts is out of date (the Health page's list of SQL files): run node scripts/sql-objects.mjs");
   process.exit(1);
 }
 console.log("verify coverage OK");

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { ATTACHMENT_MAX_BYTES, ATTACHMENT_MAX_LABEL } from "@/lib/uploadPolicy";
+import { attachmentMaxBytes, attachmentMaxLabel } from "@/lib/uploadPolicy";
+import { usePlatformStatus } from "@/lib/platformStatus";
 import { readAssignmentDraft, writeAssignmentDraft } from "@/lib/deviceDrafts";
 import { useAuth } from "@/contexts/AuthContext";
 import { Link } from "wouter";
@@ -228,6 +229,7 @@ export function SubmitDialog({
   assignment: Assignment;
   onClose: () => void;
 }) {
+  usePlatformStatus(); // the size limit
   const queryClient = useQueryClient();
   const submitAssignment = useSubmitAssignment();
   const { user } = useAuth();
@@ -273,8 +275,8 @@ export function SubmitDialog({
   const handleFile = async (file: File | undefined) => {
     if (!file) return;
     setUploadError(null);
-    if (file.size > ATTACHMENT_MAX_BYTES) {
-      setUploadError({ message: t("student.assignments.fileTooBig", { max: ATTACHMENT_MAX_LABEL }), file: null });
+    if (file.size > attachmentMaxBytes()) {
+      setUploadError({ message: t("student.assignments.fileTooBig", { max: attachmentMaxLabel() }), file: null });
       return;
     }
     if (typeof navigator !== "undefined" && navigator.onLine === false) {
@@ -298,7 +300,7 @@ export function SubmitDialog({
         const code = typeof body.code === "string" ? body.code : null;
         const message =
           status === 413
-            ? t("student.assignments.fileTooBig", { max: ATTACHMENT_MAX_LABEL })
+            ? t("student.assignments.fileTooBig", { max: attachmentMaxLabel() })
             : status === 422
             ? t("student.assignments.fileRejected")
             : code && SUBMIT_ERROR_CODES.includes(code)
@@ -570,7 +572,7 @@ export function SubmitDialog({
             <Label htmlFor="submission_file" className="flex flex-wrap items-center gap-1.5">
               <Upload className="h-3.5 w-3.5" aria-hidden="true" />
               {t("student.assignments.uploadFile")}
-              <span className="text-muted-foreground font-normal text-xs">{t("student.assignments.optionalMax", { max: ATTACHMENT_MAX_LABEL })}</span>
+              <span className="text-muted-foreground font-normal text-xs">{t("student.assignments.optionalMax", { max: attachmentMaxLabel() })}</span>
             </Label>
             {/* One file input; the buttons below open it as a file picker or
                 straight to the camera. */}
@@ -616,7 +618,7 @@ export function SubmitDialog({
                   className="h-auto min-h-14 flex-col gap-0.5 border-dashed py-3 whitespace-normal"
                 >
                   <span className="flex items-center gap-2 font-semibold"><Upload className="h-4 w-4" aria-hidden="true" /> {t("student.assignments.chooseFile")}</span>
-                  <span className="text-xs font-normal text-muted-foreground">{t("student.assignments.chooseFileHint", { max: ATTACHMENT_MAX_LABEL })}</span>
+                  <span className="text-xs font-normal text-muted-foreground">{t("student.assignments.chooseFileHint", { max: attachmentMaxLabel() })}</span>
                 </Button>
                 {touch && (
                   <Button

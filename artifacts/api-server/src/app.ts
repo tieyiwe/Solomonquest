@@ -17,6 +17,8 @@ import { verifyAccessToken } from "./lib/verifyToken";
 import { assistGuard, viewOnlyGuard } from "./lib/viewSession";
 import { isVerifiedSchoolOrigin } from "./lib/customDomainOrigin";
 import { canonicalIds } from "./lib/canonicalIds";
+import { countServerErrors } from "./lib/healthLog";
+import { maintenanceGate } from "./lib/maintenance";
 import { onAnswered } from "./lib/onAnswered";
 import { plainUrl } from "./lib/plainUrl";
 import { isDevelopment } from "./lib/runMode";
@@ -363,6 +365,12 @@ app.use("/api", (req, res, next) => {
 
 // A database that didn't answer is a 500, never "not found" or "refused" (lib/dbFailures.ts).
 app.use("/api", honestFailures);
+
+// Server errors, counted for the console's Health page (lib/healthLog.ts).
+app.use("/api", countServerErrors);
+
+// Maintenance mode (Platform Settings): super admins and a few others only (lib/maintenance.ts).
+app.use("/api", maintenanceGate);
 
 // Programs in "Deleted programs" (10-day bin): their courses and everything
 // in them are refused and scrubbed from lists for everyone, in one place

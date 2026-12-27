@@ -19,6 +19,7 @@ import { ThemeColorSync } from "@/components/pwa/ThemeColorSync";
 import { ResponsiveTables } from "@/components/layout/ResponsiveTables";
 import { DeepLinks } from "@/components/search/DeepLinks";
 import { registerServiceWorker } from "@/lib/pwa";
+import { MaintenanceScreen } from "@/components/MaintenanceScreen";
 import { LockScreen } from "@/components/LockScreen";
 import { isSignInPage } from "@/lib/idleLock";
 import { SchoolThemeSync } from "@/hooks/useSchoolTheme";
@@ -157,6 +158,7 @@ function App() {
                   {!helping && <SchoolFromLink />}
                   {!helping && <OtherSchoolNotice />}
                   <SchoolSwitchCover />
+                  <MaintenanceScreen />
                   <LockScreen />
                   {!helping && <InstallPrompt />}
                   <Toaster />

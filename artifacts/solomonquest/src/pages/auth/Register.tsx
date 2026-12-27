@@ -22,7 +22,8 @@ import { rich } from "@/components/public/RichText";
 import { t } from "@/i18n";
 import { authErrorMessage } from "./authErrors";
 import { START_SCHOOL_PATH } from "@/lib/joinSchool";
-import { isStrongPassword } from "@/lib/passwordRules";
+import { isStrongPassword, passwordMinLength } from "@/lib/passwordRules";
+import { platformRefusal, usePlatformStatus } from "@/lib/platformStatus";
 import { phoneDigitCount } from "@/lib/phoneFormat";
 import { PasswordChecklist } from "@/components/forms/PasswordChecklist";
 import { PhoneInput } from "@/components/forms/PhoneInput";
@@ -34,7 +35,7 @@ const makeRegisterSchema = () =>
     lastName: z.string().min(2, t("auth.validation.lastName")),
     email: z.string().email(t("auth.validation.email")),
     phone: z.string().refine((v) => phoneDigitCount(v) >= 7, t("auth.validation.phone")),
-    password: z.string().refine(isStrongPassword, t("auth.validation.passwordWeak")),
+    password: z.string().refine(isStrongPassword, t("auth.validation.passwordWeak", { count: passwordMinLength() })),
   });
 
 type RegisterFormValues = z.infer<ReturnType<typeof makeRegisterSchema>>;
@@ -49,6 +50,7 @@ type RegisterFormValues = z.infer<ReturnType<typeof makeRegisterSchema>>;
  * sent where they belong.
  */
 export default function Register() {
+  const { registrationOpen } = usePlatformStatus();
   const [, setLocation] = useLocation();
   const search = useSearch();
   const params = new URLSearchParams(search);
@@ -67,7 +69,7 @@ export default function Register() {
   if (redirect) return null;
 
   if (intent !== "school") return <JoinGate next={safeNext} />;
-  return <StartSchoolSignUp />;
+  return registrationOpen ? <StartSchoolSignUp /> : <SignUpClosed />;
 }
 
 /** Where to go instead of creating an account: apply, an invitation, or start a school. */
@@ -135,6 +137,18 @@ function JoinGate({ next }: { next: string | null }) {
           ),
         })}
       </p>
+    </AuthShell>
+  );
+}
+
+/** New schools are switched off (Platform Settings): said before anyone makes an account for nothing. */
+function SignUpClosed() {
+  return (
+    <AuthShell aside={{ eyebrow: t("auth.gate.aside.eyebrow"), title: t("auth.gate.aside.titleLine1"), points: [t("auth.gate.aside.point1"), t("auth.gate.aside.point2"), t("auth.gate.aside.point3")], note: t("auth.gate.aside.note") }}>
+      <AuthHeading eyebrow={t("auth.gate.start.title")} title={t("platform.registrationClosedTitle")}>
+        {platformRefusal("registration_closed")}
+      </AuthHeading>
+      <Link href="/" className={inlineLink} data-testid="signup-closed">{t("common.back")}</Link>
     </AuthShell>
   );
 }

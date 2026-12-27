@@ -1,0 +1,39 @@
+{
+  "refused": {
+    "maintenance": "SolomonQuest está cerrado por mantenimiento. Inténtalo de nuevo dentro de un rato.",
+    "studentLimit": "Esta escuela llegó al número máximo de estudiantes que puede tener en la plataforma. El equipo de la plataforma puede subir el límite.",
+    "courseLimit": "Esta escuela llegó al número máximo de cursos que puede tener en la plataforma. El equipo de la plataforma puede subir el límite.",
+    "schoolLimit": "Ya tienes el número máximo de escuelas que una persona puede tener en la plataforma. El equipo de la plataforma puede subir el límite.",
+    "registrationClosed": "Por ahora no se pueden registrar escuelas nuevas. Inténtalo más tarde.",
+    "requesterSchoolLimit": "Esta persona ya tiene el número máximo de escuelas que permite el límite de la plataforma. Sube el límite en Configuración de la plataforma para aprobar esta.",
+    "fileTooBig": "Este archivo es demasiado grande. El máximo es {{max}}.",
+    "contact": "¿Preguntas? Escribe a {{email}}."
+  },
+  "maintenance": {
+    "title": "Volvemos enseguida",
+    "body": "SolomonQuest está cerrado un rato por mantenimiento. Esta página se abrirá sola otra vez.",
+    "kept": "Lo que escribiste en esta página sigue aquí. Deja la página abierta y podrás seguir donde estabas.",
+    "again": "Intentar de nuevo",
+    "signOut": "Cerrar sesión",
+    "team": "Equipo de la plataforma: iniciar sesión",
+    "help": "¿Nos necesitas? Escribe a"
+  },
+  "notice": {
+    "label": "Mensajes de SolomonQuest",
+    "from": "Del equipo de SolomonQuest",
+    "more": "Leer todo",
+    "less": "Mostrar menos",
+    "open": "Abrir el enlace",
+    "dismiss": "Quitar \"{{title}}\"",
+    "dismissShort": "Quitar",
+    "dismissFailed": "No funcionó. Inténtalo de nuevo."
+  },
+  "writtenIn": {
+    "en": "Escrito en inglés",
+    "pt": "Escrito en portugués",
+    "fr": "Escrito en francés",
+    "es": "Escrito en español",
+    "sw": "Escrito en suajili"
+  },
+  "registrationClosedTitle": "Escuelas nuevas: cerrado por ahora"
+}
