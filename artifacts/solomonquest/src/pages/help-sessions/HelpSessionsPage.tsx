@@ -356,7 +356,7 @@ function Start({ canOffer, reload, staff, draft }: { canOffer: boolean; reload: 
       </CardHeader>
       <CardContent className="space-y-4">
         {canOffer ? (
-          <div className="grid grid-cols-2 gap-1 rounded-lg bg-muted p-1" role="group" aria-label={t("helpSessions.title")}>
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,7.5rem),1fr))] gap-1 rounded-lg bg-muted p-1" role="group" aria-label={t("helpSessions.title")}>
             {(["request", "offer"] as const).map((k) => (
               <button key={k} type="button" aria-pressed={kind === k} data-testid={`help-kind-${k}`} onClick={() => { setKind(k); setPerson(null); }} className={`min-h-11 rounded-md px-3 text-sm font-medium ${kind === k ? "bg-card text-foreground shadow-sm" : "text-muted-foreground"}`}>{t(k === "request" ? "helpSessions.start.ask" : "helpSessions.start.offer")}</button>
             ))}

@@ -38,6 +38,10 @@ const buttons = (page) => page.evaluate(() => {
     const [a, b] = two.map((x) => x.getBoundingClientRect());
     if (Math.abs(a.width - b.width) > 1.5 || (Math.abs(a.top - b.top) < 2 && Math.abs(a.height - b.height) > 1.5)) bad.add(`"${name(two[0])}" (${Math.round(a.width)}x${Math.round(a.height)}) and "${name(two[1])}" (${Math.round(b.width)}x${Math.round(b.height)}) side by side aren't the same size`);
   }
+  // Tabs scroll or wrap; their words never run into the next one.
+  for (const el of document.querySelectorAll("[role=tab]")) if (seen(el) && el.scrollWidth > el.clientWidth + 1) bad.add(`the tab "${name(el)}" is ${el.scrollWidth - el.clientWidth}px too narrow for its words`);
+  // A window's contents stay inside it (a group of fields used to run off its side).
+  for (const d of document.querySelectorAll("[role=dialog],[role=alertdialog]")) if (seen(d) && d.scrollWidth > d.clientWidth + 1 && getComputedStyle(d).overflowX !== "visible") bad.add(`the window is ${d.scrollWidth - d.clientWidth}px wider than its frame`);
   return [...bad].slice(0, 8);
 });
 
@@ -123,7 +127,8 @@ export async function wordsJourneys(env) {
         await page.waitForFunction(() => location.pathname.startsWith("/auth/login"), null, { timeout: 20000 }).catch(() => {});
         await page.getByText(SAID[lang]).first().waitFor({ timeout: 10000 }).catch(() => {});
         const text = await page.evaluate(() => document.body.innerText);
-        expect(SAID[lang].test(text) && !/HTTP \d|Forbidden/.test(text), `${lang}: a closed school: ${text.slice(0, 300)}`);
+        if (!SAID[lang].test(text)) await page.screenshot({ path: path.join(SHOTS, `words-closed-${lang}.png`) }).catch(() => {});
+        expect(SAID[lang].test(text) && !/HTTP \d|Forbidden/.test(text), `${lang}: a closed school, at ${new URL(page.url()).pathname}: ${text.slice(0, 300)}`);
         // An upload with a progress bar doesn't go through fetch().
         const [xhr] = await Promise.all([page.waitForRequest(/\/api\/healthz\?xhr/), page.evaluate(() => { const x = new XMLHttpRequest(); x.open("GET", "/api/healthz?xhr"); x.send(); })]);
         expect((xhr.headers()["x-sq-lang"] ?? "en") === lang, `${lang}: an upload doesn't say the language`);

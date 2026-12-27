@@ -322,7 +322,7 @@ export default function TeacherResources() {
                   />
                 </div>
 
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2">
                   <Button
                     variant={addType === "link" ? "default" : "outline"}
                     size="sm"

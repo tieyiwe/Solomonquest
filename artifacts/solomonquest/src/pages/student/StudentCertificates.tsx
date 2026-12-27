@@ -29,7 +29,7 @@ export default function StudentCertificates() {
                 <CertificateView data={certificateToData(c)} className="transition-transform hover:-translate-y-0.5" />
               </Link>
               <div className="flex flex-wrap items-center gap-2">
-                <div className="min-w-0 flex-1">
+                <div className="min-w-0 flex-1 basis-32">
                   <div className="truncate font-medium">{awardName(c)}</div>
                   <div className="text-xs text-muted-foreground">{t("certificates.issued", { date: formatCertDate(c.issuedAt) })}</div>
                 </div>

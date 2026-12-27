@@ -970,15 +970,15 @@ export default function StudentAssignments() {
         />
 
         {/* Summary Stats */}
-        <div className="grid grid-cols-3 gap-4">
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(5.25rem,1fr))] gap-3 sm:gap-4">
           <Card className="border-destructive/30 bg-destructive/5">
-            <CardContent className="p-4 text-center">
+            <CardContent className="px-2 py-4 text-center sm:px-4">
               <p className="text-2xl font-bold text-destructive">{pendingFailed ? "—" : overdueAssignments.length}</p>
               <p className="text-xs text-muted-foreground mt-0.5">{t("student.assignments.overdue")}</p>
             </CardContent>
           </Card>
           <Card className="border-warning/30 bg-warning/10  ">
-            <CardContent className="p-4 text-center">
+            <CardContent className="px-2 py-4 text-center sm:px-4">
               <p className="text-2xl font-bold text-warning ">
                 {pendingFailed ? "—" : upcomingAssignments.length}
               </p>
@@ -986,7 +986,7 @@ export default function StudentAssignments() {
             </CardContent>
           </Card>
           <Card>
-            <CardContent className="p-4 text-center">
+            <CardContent className="px-2 py-4 text-center sm:px-4">
               <p className="text-2xl font-bold text-foreground">{pendingFailed ? "—" : pendingAssignments?.length ?? 0}</p>
               <p className="text-xs text-muted-foreground mt-0.5">{t("student.assignments.totalPending")}</p>
             </CardContent>

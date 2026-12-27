@@ -143,7 +143,7 @@ async function wire(c) {
     if (/\.supabase\.co$/.test(url.hostname)) {
       if (req.method() === "OPTIONS") return route.fulfill({ status: 200, headers: CORS, body: "" });
       if (url.pathname.startsWith("/realtime")) return route.abort();
-      try { const resp = await route.fetch({ url: GW + url.pathname + url.search }); return route.fulfill({ response: resp, headers: { ...resp.headers(), ...CORS } }); } catch { return route.abort(); }
+      try { const resp = await route.fetch({ url: GW + url.pathname + url.search }); return await route.fulfill({ response: resp, headers: { ...resp.headers(), ...CORS } }); } catch { return route.abort().catch(() => {}); }
     }
     return route.abort();
   });

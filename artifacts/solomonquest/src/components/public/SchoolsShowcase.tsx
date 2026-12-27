@@ -176,7 +176,7 @@ export function SchoolsHeroButton({ schools }: { schools: ShowcaseSchool[] }) {
     <a
       href="#explore"
       data-testid="hero-see-schools"
-      className="sq-rise mt-7 flex w-full max-w-md items-center gap-3 rounded-2xl border border-[#c9a054]/60 bg-[#141d33] p-3 text-[#f4efe3] shadow-[0_18px_40px_-22px_rgba(20,29,51,0.9)] transition-transform duration-300 hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#c9a054]"
+      className="sq-rise mt-7 flex w-full max-w-md flex-wrap items-center gap-3 rounded-2xl border border-[#c9a054]/60 bg-[#141d33] p-3 text-[#f4efe3] shadow-[0_18px_40px_-22px_rgba(20,29,51,0.9)] transition-transform duration-300 hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#c9a054]"
       style={{ ["--i" as string]: 3 }}
     >
       <span className="flex shrink-0 -space-x-3" aria-hidden="true">
@@ -194,7 +194,8 @@ export function SchoolsHeroButton({ schools }: { schools: ShowcaseSchool[] }) {
           </span>
         ))}
       </span>
-      <span className="min-w-0 flex-1">
+      {/* The words go under the logos when large text leaves them no room beside. */}
+      <span className="min-w-0 flex-1 !basis-28">
         <span className="block break-words font-semibold leading-snug">{t("public.nav.explore")}</span>
         <span className="block break-words text-sm leading-snug text-[#d6b673]">{t("public.home.schools.title")}</span>
       </span>

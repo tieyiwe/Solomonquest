@@ -107,7 +107,7 @@ export function BottomNav({ links, more, hidden }: BottomNavProps) {
                 <Icon className="h-[22px] w-[22px]" strokeWidth={isActive ? 2.3 : 1.8} aria-hidden="true" />
               </span>
               {/* A label too long for its tab ("Carnet de notes" on a 320px phone) takes a second line instead of being cut. */}
-              <span className={`text-[11px] leading-[1.15] line-clamp-2 text-center break-words max-w-full px-0.5 ${isActive ? "font-semibold" : "font-medium"}`}>
+              <span className={`text-[clamp(10px,3.05vw,11px)] leading-[1.15] line-clamp-2 text-center break-words hyphens-auto max-w-full ${isActive ? "font-semibold" : "font-medium"}`}>
                 {link.shortLabel ?? link.label}
               </span>
             </Link>
@@ -126,7 +126,7 @@ export function BottomNav({ links, more, hidden }: BottomNavProps) {
             <span className={pill(moreActive)}>
               <MoreHorizontal className="h-[22px] w-[22px]" strokeWidth={moreActive ? 2.3 : 1.8} aria-hidden="true" />
             </span>
-            <span className={`text-[11px] leading-[1.15] ${moreActive ? "font-semibold" : "font-medium"}`}>{t("layout.more")}</span>
+            <span className={`text-[clamp(10px,3.05vw,11px)] leading-[1.15] ${moreActive ? "font-semibold" : "font-medium"}`}>{t("layout.more")}</span>
           </button>
         )}
       </nav>

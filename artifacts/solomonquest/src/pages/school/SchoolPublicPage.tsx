@@ -1128,7 +1128,7 @@ export default function SchoolPublicPage() {
               <button
                 type="button"
                 onClick={handleApply}
-                className="mt-9 inline-flex min-h-12 py-2 text-center items-center rounded-full px-9 text-base font-semibold shadow-xl transition-transform duration-200 hover:-translate-y-px"
+                className="mt-9 inline-flex min-h-12 py-2 text-center max-w-full items-center rounded-full px-6 text-base sm:px-9 font-semibold shadow-xl transition-transform duration-200 hover:-translate-y-px"
                 style={{ background: accentColor, color: onAccent }}
               >
                 {t("schoolSite.page.applyNow")}

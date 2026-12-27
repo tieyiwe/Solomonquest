@@ -10,7 +10,7 @@ import { cn } from "@/lib/utils"
 // A fixed height (h-8, h-11) only holds from `sm` up; min-h-* keeps the tap
 // size. In a table, which scrolls by itself, actions stay on one line.
 const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-2 text-center whitespace-nowrap max-sm:whitespace-normal max-sm:max-w-full max-sm:text-balance max-sm:break-words [td_&]:whitespace-nowrap rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0" +
+  "inline-flex items-center justify-center gap-2 text-center whitespace-nowrap max-sm:whitespace-normal max-sm:max-w-full max-sm:text-balance max-sm:break-words [td_&]:whitespace-nowrap rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 max-sm:[&>svg[class*='mr-']]:mr-0" +
 " hover-elevate active-elevate-2",
   {
     variants: {

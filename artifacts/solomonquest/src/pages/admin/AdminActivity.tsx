@@ -113,7 +113,7 @@ function DailyChart({ report, loading }: { report?: ActivityReport; loading: boo
         ))}
       </figcaption>
       {/* Screen readers get the numbers as a table */}
-      <table className="sr-only">
+      <div className="sr-only"><table>
         <caption>{t("admin.activity.chartLabel")}</caption>
         <thead>
           <tr><th>{t("admin.activity.colDay")}</th><th>{t("admin.activity.role.student")}</th><th>{t("admin.activity.role.teacher")}</th><th>{t("admin.activity.total")}</th></tr>
@@ -123,7 +123,7 @@ function DailyChart({ report, loading }: { report?: ActivityReport; loading: boo
             <tr key={d.day}><td>{d.day}</td><td>{d.byRole.student}</td><td>{d.byRole.teacher}</td><td>{d.total}</td></tr>
           ))}
         </tbody>
-      </table>
+      </table></div>
     </figure>
   );
 }
@@ -215,7 +215,7 @@ export default function AdminActivity() {
           </section>
 
           {/* Period */}
-          <section className="sq-card overflow-hidden" aria-labelledby="period-heading">
+          <section className="sq-card @container overflow-hidden" aria-labelledby="period-heading">
             <div className="flex flex-col gap-4 border-b border-border/70 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
               <div role="radiogroup" aria-label={t("admin.activity.rangeLabel")} className="inline-flex max-w-full flex-wrap self-start rounded-3xl border border-border bg-muted/50 p-1">
                 {(["day", "week", "month"] as Range[]).map((r) => (
@@ -238,7 +238,7 @@ export default function AdminActivity() {
                 <Button variant="ghost" size="icon" className="h-9 w-9 rounded-full" onClick={() => setDate((d) => shift(d, range, -1))} aria-label={t("admin.activity.previous")}>
                   <ChevronLeft className="h-4 w-4" />
                 </Button>
-                <h2 id="period-heading" className="min-w-0 px-1 text-center text-sm font-medium text-foreground first-letter:uppercase" aria-live="polite">
+                <h2 id="period-heading" className="min-w-0 flex-1 px-1 sm:flex-none text-center text-sm font-medium text-foreground first-letter:uppercase" aria-live="polite">
                   {data ? periodLabel(range, data.from, data.to) : "…"}
                 </h2>
                 <Button
@@ -263,7 +263,7 @@ export default function AdminActivity() {
               <p className="m-5 rounded-xl bg-muted/50 px-4 py-3 text-sm text-muted-foreground sm:m-6">{t("admin.activity.notAvailable")}</p>
             ) : (
               <>
-                <dl className={cn("grid grid-cols-1 divide-y divide-border/70 border-b min-[360px]:grid-cols-3 min-[360px]:divide-x min-[360px]:divide-y-0 border-border/70 transition-opacity", isFetching && !isLoading && "opacity-70")}>
+                <dl className={cn("grid grid-cols-1 divide-y divide-border/70 border-b @[19rem]:grid-cols-3 @[19rem]:divide-x @[19rem]:divide-y-0 border-border/70 transition-opacity", isFetching && !isLoading && "opacity-70")}>
                   <Figure label={t("admin.activity.studentsActive")} value={data?.active.byRole.student ?? 0} before={data?.previous.byRole.student ?? 0} range={range} loading={isLoading} />
                   <Figure label={t("admin.activity.teachersActive")} value={data?.active.byRole.teacher ?? 0} before={data?.previous.byRole.teacher ?? 0} range={range} loading={isLoading} />
                   <Figure label={t("admin.activity.everyoneActive")} value={data?.active.total ?? 0} before={data?.previous.total ?? 0} range={range} loading={isLoading} />
