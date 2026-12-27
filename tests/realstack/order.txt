@@ -96,3 +96,6 @@ help-sessions.sql
 platform-feature-analytics.sql
 help-sessions-safety.sql
 unpublished-quizzes.sql
+chat-delete-for-me.sql
+course-leavers.sql
+parent-memberships.sql

@@ -833,6 +833,31 @@ select * from (values
     and not coalesce(has_function_privilege('anon', to_regprocedure('public.platform_feature_figures(uuid[], date, date)'), 'execute'), true)),
 
   ('unpublished-quizzes.sql: an unpublished quiz counts in no kept grade (archive_course_grades)',
-    exists (select 1 from pg_proc where oid = to_regprocedure('public.archive_course_grades(uuid[],text)') and prosrc like '%q.is_published is true%'))
+    exists (select 1 from pg_proc where oid = to_regprocedure('public.archive_course_grades(uuid[],text)') and prosrc like '%q.is_published is true%')),
+
+  ('chat-delete-for-me.sql: a direct conversation is deleted for oneself only (server-only table, read rule for realtime)',
+    coalesce((select relrowsecurity from pg_class where oid = to_regclass('public.chat_direct_hides')), false)
+    and coalesce(not has_table_privilege('authenticated', to_regclass('public.chat_direct_hides'), 'select, insert, update, delete'), false)
+    and coalesce(not has_table_privilege('anon', to_regclass('public.chat_direct_hides'), 'select, insert, update, delete'), false)
+    and exists (select 1 from pg_policies where schemaname='public' and tablename='chat_messages' and policyname='lockdown_chat_messages_select_member' and qual like '%sq_chat_not_cleared%')),
+
+  ('course-leavers.sql: the grades of a student who left a course, kept for a year (server only)',
+    coalesce((select relrowsecurity from pg_class where oid = to_regclass('public.course_leavers')), false)
+    and coalesce(not has_table_privilege('authenticated', to_regclass('public.course_leavers'), 'select, insert, update, delete'), false)
+    and coalesce(not has_table_privilege('anon', to_regclass('public.course_leavers'), 'select, insert, update, delete'), false)
+    and exists (select 1 from pg_trigger where tgname = 'course_leaver_kept' and tgrelid = to_regclass('public.course_enrollments'))
+    and not coalesce(has_function_privilege('authenticated', to_regprocedure('public.sq_course_grades_now(uuid, uuid)'), 'execute'), true)),
+
+  ('parent-memberships.sql: parents who accepted a school''s invitation belong to it',
+    not exists (
+      select 1 from public.parent_student_links l
+        join public.profiles p on p.id = l.parent_id and coalesce(p.role, '') not in ('super_admin', 'platform_supervisor')
+        join public.invitations i on lower(i.email) = lower(p.email) and i.role = 'parent' and i.status = 'accepted'
+         and (i.student_id is null or i.student_id = l.student_id)
+        join public.school_memberships c on c.user_id = l.student_id and c.school_id = i.school_id and c.role = 'student'
+       where not exists (select 1 from public.school_memberships m where m.user_id = p.id and m.school_id = i.school_id)
+         and not exists (select 1 from public.platform_audit_log a
+              where a.action = 'user.removed_from_school' and a.target_id::text = p.id::text
+                and a.metadata ->> 'schoolId' = i.school_id::text and a.created_at >= coalesce(i.accepted_at, i.created_at))))
 ) as checks(migration, ok)
 order by ok asc, migration;

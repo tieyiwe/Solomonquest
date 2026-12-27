@@ -1,3 +1,4 @@
+import { studentsNow } from "../lib/courseLeavers";
 import { Router, type IRouter } from "express";
 import { supabaseAdmin } from "../lib/supabase";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
@@ -538,9 +539,12 @@ router.get("/courses/:courseId/attendance/audit", requireAuth, async (req: Authe
     res.status(500).json({ error: error.message });
     return;
   }
-  const people = await profilesById([...(data ?? []).map((r) => r.student_id as string), ...(data ?? []).map((r) => r.changed_by as string)]);
+  // A teacher's list is about the students who take the course now, as the summary is.
+  const now = await studentsNow(req.userRole, [access.course.id]);
+  const rows = (data ?? []).filter((r) => now(access.course.id, r.student_id));
+  const people = await profilesById([...rows.map((r) => r.student_id as string), ...rows.map((r) => r.changed_by as string)]);
   res.json(
-    (data ?? []).map((r) => ({
+    rows.map((r) => ({
       id: r.id,
       studentId: r.student_id,
       studentName: fullName(people.get(r.student_id as string)),
@@ -569,10 +573,12 @@ router.get("/courses/:courseId/attendance/export.csv", requireAuth, async (req: 
   const access = await loadMarkableCourse(req, param(req.params.courseId));
   if (!access.ok) return fail(res, access);
   const course = access.course;
-  const [records, { data: sessions }] = await Promise.all([
+  const [all, { data: sessions }, now] = await Promise.all([
     allRecords(course.id),
     supabaseAdmin.from("attendance_sessions").select("session_date, starts_at").eq("course_id", course.id),
+    studentsNow(req.userRole, [course.id]),
   ]);
+  const records = all.filter((r) => now(course.id, r.student_id));
   const startOf = new Map((sessions ?? []).map((s) => [s.session_date as string, s.starts_at as string | null]));
   const people = await profilesById([...records.map((r) => r.student_id as string), ...records.map((r) => r.marked_by as string)]);
   const numbers = await memberNumbersIn(course.school_id as string, records.map((r) => r.student_id as string));
@@ -721,7 +727,8 @@ router.get("/students/:id/attendance", requireAuth, async (req: AuthenticatedReq
 router.get("/courses/:courseId/attendance", requireAuth, async (req: AuthenticatedRequest, res): Promise<void> => {
   const access = await loadMarkableCourse(req, param(req.params.courseId));
   if (!access.ok) return fail(res, access);
-  const records = await allRecords(access.course.id);
+  const now = await studentsNow(req.userRole, [access.course.id]);
+  const records = (await allRecords(access.course.id)).filter((r) => now(access.course.id, r.student_id));
   const people = await profilesById([...records.map((r) => r.student_id as string), ...records.map((r) => r.marked_by as string)]);
   res.json(
     records.map((a) => ({

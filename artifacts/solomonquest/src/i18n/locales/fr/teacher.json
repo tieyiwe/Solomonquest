@@ -218,6 +218,16 @@
     "notAssigned": "Vous n'êtes affecté à aucun cours pour l'instant. Contactez votre administrateur.",
     "gradeNoun": "Note",
     "gradeRange": "Saisissez une note de 0 à {{max}}.",
-    "openFile": "Ouvrir le fichier remis"
+    "openFile": "Ouvrir le fichier remis",
+    "left": {
+      "title_one": "{{count}} élève parti",
+      "title_other": "{{count}} élèves partis",
+      "note": "Leurs notes telles qu'elles étaient le jour où ils ont quitté le cours. Elles ne sont pas modifiables ici et restent visibles un an après le départ.",
+      "dates": "Départ le {{left}} · visible jusqu'au {{until}}",
+      "notKept": "Aucune copie des notes n'a pu être conservée. Demandez à un administrateur de l'école.",
+      "noWork": "Aucun travail noté au moment du départ.",
+      "notGraded": "Non noté",
+      "attendance": "Assiduité"
+    }
   }
 }

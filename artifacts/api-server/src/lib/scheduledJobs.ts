@@ -1,3 +1,4 @@
+import { pruneCourseLeavers } from "./courseLeavers";
 import { endExpired, SHOT_TTL_MS } from "./helpSessions";
 import { supabaseAdmin } from "./supabase";
 import { logger } from "./logger";
@@ -94,6 +95,8 @@ async function runApiCleanupIfDue(): Promise<void> {
   await pruneNotificationEvents();
   await pruneChangeLog();
   await pruneHelp();
+  const leavers = await pruneCourseLeavers();
+  if (leavers) logger.warn({ err: leavers.message }, "[retention] course_leavers cleanup skipped");
 }
 
 /** user_activity_days keeps 13 months (user-activity.sql); a missing table is fine. */

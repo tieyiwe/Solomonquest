@@ -2,6 +2,7 @@ import { Router, type IRouter } from "express";
 import { supabaseAdmin } from "../lib/supabase";
 import { must } from "../lib/must";
 import { resultsNotCounted } from "../lib/gradingEngine";
+import { STUDENT_LEFT, studentsNow, teacherOfFormerStudent } from "../lib/courseLeavers";
 import { courseHere } from "../lib/courseAccess";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { lockedItemError } from "../lib/courseProgress";
@@ -1532,6 +1533,13 @@ router.get(
           if (timed && (await finalizeExpiredAttempts(timed, data ?? [])).size > 0) ({ data, error } = await readAll());
         }
 
+        // A teacher's list is about the students who take the course now.
+        if (req.userRole === "teacher" && (data ?? []).length > 0) {
+          const courseId = await quizCourseId(id);
+          const now = await studentsNow(req.userRole, courseId ? [courseId] : []);
+          data = (data ?? []).filter((a) => now(courseId, a.student_id));
+        }
+
         // Names for the grading screen.
         const studentIds = Array.from(new Set((data ?? []).map((a) => a.student_id as string)));
         const { data: profiles } = studentIds.length
@@ -1646,6 +1654,10 @@ router.patch(
       .maybeSingle();
     if (!attempt) {
       res.status(404).json({ error: "Attempt not found" });
+      return;
+    }
+    if (await teacherOfFormerStudent(req.userRole, await quizCourseId(id), attempt.student_id)) {
+      res.status(409).json(STUDENT_LEFT);
       return;
     }
     if (attempt.status === "in_progress") {
@@ -1765,7 +1777,9 @@ router.get(
         return;
       }
 
-      const attemptList = attempts ?? [];
+      const courseId = req.userRole === "teacher" ? await quizCourseId(String(id)) : null;
+      const now = await studentsNow(req.userRole, courseId ? [courseId] : []);
+      const attemptList = (attempts ?? []).filter((a) => now(courseId, a.student_id));
       const attemptCount = attemptList.length;
 
       const averageScore =

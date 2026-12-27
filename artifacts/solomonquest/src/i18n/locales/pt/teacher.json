@@ -218,6 +218,16 @@
     "notAssigned": "Você ainda não está atribuído a nenhum curso. Fale com o administrador.",
     "gradeNoun": "Nota",
     "gradeRange": "Insira uma nota de 0 a {{max}}.",
-    "openFile": "Abrir o arquivo enviado"
+    "openFile": "Abrir o arquivo enviado",
+    "left": {
+      "title_one": "{{count}} aluno que saiu",
+      "title_other": "{{count}} alunos que saíram",
+      "note": "As notas como estavam no dia em que saíram do curso. Não podem ser alteradas aqui e ficam visíveis por um ano após a saída.",
+      "dates": "Saiu em {{left}} · visível até {{until}}",
+      "notKept": "Não foi possível guardar uma cópia das notas. Fale com um administrador da escola.",
+      "noWork": "Nenhum trabalho com nota quando saiu.",
+      "notGraded": "Sem nota",
+      "attendance": "Frequência"
+    }
   }
 }

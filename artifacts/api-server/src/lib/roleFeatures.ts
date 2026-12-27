@@ -99,7 +99,7 @@ const FEATURE_ROUTES: Rule[] = [
   { feature: "attendance", path: /^\/students\/[^/]+\/attendance$/ },
   { feature: "classmates", path: /^\/courses\/[^/]+\/students$/, methods: ["GET"] },
   { feature: "grades", path: /^\/submissions$/, methods: ["GET"] },
-  { feature: "grades", path: /^\/gradebook$/ },
+  { feature: "grades", path: /^\/gradebook(\/left)?$/ },
   { feature: "grades", path: /^\/transcript\/[^/]+$/ },
   { feature: "grades", path: /^\/transcripts\/(release|shares)(\/|$)/ },
   { feature: "grades", path: /^\/grades\/recent$/ },

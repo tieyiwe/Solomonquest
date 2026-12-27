@@ -1,3 +1,4 @@
+import { studentsNow } from "../lib/courseLeavers";
 import { Router, type IRouter } from "express";
 import { featuresFor } from "../lib/roleFeatures";
 import { supabaseAdmin } from "../lib/supabase";
@@ -412,11 +413,14 @@ async function searchSubmissions(req: AuthenticatedRequest, q: string): Promise<
   );
 
   const needle = q.toLowerCase();
+  // A teacher finds the work of the students who take the course now.
+  const now = await studentsNow(req.userRole, rows.map((r) => (r.assignments as unknown as { course_id?: string } | null)?.course_id ?? ""));
 
   const matches: SubmissionResult[] = [];
   for (const row of rows) {
     type CourseRel = { id: string; title: string; school_id?: string | null };
     const assignment = row.assignments as unknown as { id: string; title: string; course_id: string; courses: CourseRel | CourseRel[] | null } | null;
+    if (!now(assignment?.course_id, row.student_id)) continue;
     const assignmentTitle = assignment?.title ?? "";
     const studentName = row.student_id ? nameById.get(row.student_id as string) ?? "" : "";
     const courseRel = Array.isArray(assignment?.courses) ? assignment?.courses[0] : assignment?.courses;

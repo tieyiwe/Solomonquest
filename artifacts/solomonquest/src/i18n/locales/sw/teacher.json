@@ -218,6 +218,16 @@
     "notAssigned": "Bado hujapewa kozi yoyote. Wasiliana na msimamizi wako.",
     "gradeNoun": "Alama",
     "gradeRange": "Weka alama kuanzia 0 hadi {{max}}.",
-    "openFile": "Fungua faili lililowasilishwa"
+    "openFile": "Fungua faili lililowasilishwa",
+    "left": {
+      "title_one": "Mwanafunzi {{count}} aliyeondoka",
+      "title_other": "Wanafunzi {{count}} walioondoka",
+      "note": "Alama zao kama zilivyokuwa siku walipoondoka kwenye kozi. Haziwezi kubadilishwa hapa, na zinaonekana kwa mwaka mmoja baada ya kuondoka.",
+      "dates": "Aliondoka {{left}} · inaonekana hadi {{until}}",
+      "notKept": "Nakala ya alama haikuweza kuhifadhiwa. Muulize msimamizi wa shule.",
+      "noWork": "Hakukuwa na kazi yenye alama alipoondoka.",
+      "notGraded": "Haijapewa alama",
+      "attendance": "Mahudhurio"
+    }
   }
 }

@@ -1,3 +1,5 @@
+import { studentsNow } from "../lib/courseLeavers";
+import { fetchAllIn } from "../lib/studentProgress";
 import { Router, type IRouter } from "express";
 import { supabaseAdmin } from "../lib/supabase";
 import { computeCourseGrade } from "../lib/gradingEngine";
@@ -143,19 +145,20 @@ router.get("/dashboard/teacher/stats", requireAuth, async (req: AuthenticatedReq
   if (courseIds.length > 0 && assignmentsOn) {
     const { data: assignmentData } = await supabaseAdmin
       .from("assignments")
-      .select("id")
+      .select("id, course_id")
       .in("course_id", courseIds);
+    const courseOf = new Map((assignmentData ?? []).map((a) => [a.id as string, a.course_id as string]));
 
     const assignmentIds = (assignmentData ?? []).map((a: Record<string, unknown>) => a.id as string);
 
     if (assignmentIds.length > 0) {
-      const { count: pendingCount } = await supabaseAdmin
-        .from("submissions")
-        .select("*", { count: "exact", head: true })
-        .in("assignment_id", assignmentIds)
-        .eq("status", "submitted");
-
-      pendingGrading = pendingCount ?? 0;
+      // Of the students who take the course now: nobody marks the work of one who left.
+      const [waiting, now] = await Promise.all([
+        fetchAllIn<{ assignment_id: string; student_id: string }>(assignmentIds, (part, from, to) =>
+          supabaseAdmin.from("submissions").select("assignment_id, student_id").in("assignment_id", part).eq("status", "submitted").order("id").range(from, to)),
+        studentsNow("teacher", courseIds),
+      ]);
+      pendingGrading = waiting.filter((s) => now(courseOf.get(s.assignment_id), s.student_id)).length;
     }
 
     const now = new Date();

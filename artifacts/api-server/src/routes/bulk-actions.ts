@@ -1,3 +1,4 @@
+import { STUDENT_LEFT, studentsNow } from "../lib/courseLeavers";
 import { Router, type IRouter, type Response } from "express";
 import rateLimit from "express-rate-limit";
 import { must } from "../lib/must";
@@ -556,6 +557,7 @@ bulkRoute("/bulk/submissions/grade", {
     const courseOfAssignment = new Map((assignments ?? []).map((a) => [a.id as string, a.course_id as string]));
     const b = body(req);
     const feedback = typeof b.feedback === "string" && b.feedback.trim() ? b.feedback.trim() : undefined;
+    const now = await studentsNow(req.userRole, courseIds);
     const out = new Map<string, ItemResult | null>();
     for (const s of subs ?? []) {
       const id = s.id as string;
@@ -563,6 +565,10 @@ bulkRoute("/bulk/submissions/grade", {
       if (!course) continue; // another school's submission: reported as not found
       if (req.userRole === "teacher" && course.teacher_id !== req.userId) {
         out.set(id, skip(id, "forbidden", "You do not teach this course"));
+        continue;
+      }
+      if (!now(course.id, s.student_id)) {
+        out.set(id, skip(id, "student_left", STUDENT_LEFT.error));
         continue;
       }
       const current = (s.raw_grade ?? s.grade) as number | null | undefined;

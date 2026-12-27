@@ -1,3 +1,4 @@
+import { StudentsWhoLeft } from "@/components/gradebook/StudentsWhoLeft";
 import { pressable } from "@/lib/pressable";
 import { downloadCsv } from "@/lib/csv";
 import { useState, useCallback, useEffect, useRef } from "react";
@@ -765,6 +766,8 @@ function CourseGradebook({ courseId, courseTitle }: { courseId: string; courseTi
             </Table>
           </div>
         )}
+
+        <StudentsWhoLeft key={courseId} courseId={courseId} />
 
         {/* Legend */}
         <div className="flex items-center gap-4 text-xs text-muted-foreground">
