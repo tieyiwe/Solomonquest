@@ -645,7 +645,8 @@
       "body": "Msimamizi amekuwashia Hali ya majaribio — tafuta \"Badilisha wasifu\" ili kujaribu mionekano mingine ya akaunti."
     },
     "chat_message": {
-      "title": "Ujumbe mpya kutoka kwa {{name}}"
+      "title": "Ujumbe mpya kutoka kwa {{name}}",
+      "file": "Ametuma faili: {{name}}"
     },
     "school_request": {
       "title": "Ombi jipya la shule",

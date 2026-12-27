@@ -479,6 +479,12 @@ await check("side door: what a role is switched off, and what someone is suspend
     await act(`After the suspension: ${name}`); await ctx.quiet(300);
     expect(about("s1") === 0 && mailed("s1") === 0, `suspended by the school, ${name}: ${about("s1")} notice(s), ${mailed("s1")} e-mail(s)`);
   }
+  // The AI assistant's broadcast sends its own e-mails and messages.
+  ctx.emails.length = 0; sql("delete from internal_messages");
+  for (const method of ["email", "chat"]) ok(await call("POST", "/agent/execute-action", "adminA", { tool: "send_broadcast", input: { target_role: "student", method, subject: "Trip", message: "Bring a coat" } }), `broadcast by ${method}`);
+  await ctx.quiet(300);
+  expect(ctx.emails.length > 0 && mailed("s1") === 0, `broadcast to someone suspended: ${mailed("s1")} of ${ctx.emails.length} e-mail(s)`);
+  expect(sql(`select count(*) filter (where to_user_id = '${u("s1")}') || '/' || (count(*) > 0) from internal_messages`).trim() === "0/true", "a broadcast message was stored for someone suspended");
 });
 
 process.exit(ctx.finish() ? 1 : 0);

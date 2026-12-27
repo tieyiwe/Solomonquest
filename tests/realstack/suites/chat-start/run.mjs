@@ -21,7 +21,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { makeCtx } from "../../realctx.mjs";
-import { alias } from "../../harness.mjs";
+import { alias, tokenFor } from "../../harness.mjs";
 import { seedObject as coreSeed } from "../seed-core.mjs";
 
 const HERE = path.dirname(new URL(import.meta.url).pathname);
@@ -482,6 +482,39 @@ await check("a reaction is an emoji: words, tags and invisible text are refused,
   expect(codes.slice(0, 20).every((c) => c === 200) && codes.slice(20).every((c) => c === 409), codes.join());
   expect((await react(offered[0])).status === 200, "one is taken back at the limit");
   expect((await react("👍", "adminA")).status === 200, "the other person");
+});
+
+await check("a file keeps its name (accents, Arabic, an endless one is cut, nothing invisible in it), and its notice is in the reader's language; so is homework's", async () => {
+  const dm = ok(await start("adminA", "s1"), "start");
+  const send = async (name) => {
+    const f = new FormData();
+    f.append("file", new Blob(["hello"], { type: "text/plain" }), name);
+    const r = await fetch(`${ctx.base}/chat/channels/${A.toU.get(dm.id) ?? dm.id}/attachments`, { method: "POST", headers: { Authorization: `Bearer ${tokenFor(u("adminA"))}` }, body: f });
+    expect(r.status === 201, `${name.slice(0, 30)}: ${r.status}`);
+    return r.json();
+  };
+  sql(`update profiles set locale = 'fr' where id = '${u("s1")}'; delete from notifications`);
+  for (const [name, want] of [["Redação às 9h.txt", "Redação às 9h.txt"], ["Re\u0301sume\u0301.txt", "Résumé.txt"], ["واجب.txt", "واجب.txt"], ["photo\u202Egnp.exe.txt", "photognp.exe.txt"]]) {
+    await send(name);
+    const got = one("select attachment_name from chat_messages order by created_at desc limit 1");
+    expect(got === want, `sent ${JSON.stringify(name)}, kept ${JSON.stringify(got)}`);
+  }
+  await ctx.quiet(200);
+  const notice = one(`select body from notifications where user_id = '${u("s1")}' and type = 'chat_message' limit 1`);
+  expect(/^A envoyé un fichier : /.test(notice), `the notice to a French reader: ${notice}`);
+  await send("n".repeat(3000) + ".txt");
+  const long = one("select attachment_name from chat_messages order by created_at desc limit 1");
+  expect(long.length <= 151 && long.endsWith("….txt"), `a name of 3,000 letters was kept with ${long.length}`);
+});
+
+await check("a text cut in the middle of an emoji is still saved: the notice of a message with one at the 140th character arrives", async () => {
+  const dm = ok(await start("adminA", "s1"), "start");
+  sql("delete from notifications");
+  const text = "a".repeat(139) + "🎉" + " and the rest of it";
+  ok(await call("POST", `/chat/channels/${dm.id}/messages`, "adminA", { content: text }), "message");
+  await ctx.quiet(300);
+  const body = one(`select body from notifications where user_id = '${u("s1")}' and type = 'chat_message'`);
+  expect(body === "a".repeat(139) + "…", `the notice says: ${JSON.stringify(body)}`);
 });
 
 process.exit(ctx.finish() ? 1 : 0);

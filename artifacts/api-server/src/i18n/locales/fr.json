@@ -647,7 +647,8 @@
       "body": "Un administrateur a activé le mode test pour vous — utilisez « Changer de profil » pour essayer d'autres vues de compte."
     },
     "chat_message": {
-      "title": "Nouveau message de {{name}}"
+      "title": "Nouveau message de {{name}}",
+      "file": "A envoyé un fichier : {{name}}"
     },
     "school_request": {
       "title": "Nouvelle demande d'école",

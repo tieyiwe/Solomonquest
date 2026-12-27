@@ -11,7 +11,7 @@ import { logUsageEvent } from "../lib/usageTracking";
 import { scanFile } from "../lib/fileScan";
 import { logger } from "../lib/logger";
 import { claimNotificationEvent, notifyUsers } from "../lib/notifications";
-import { msg } from "../i18n";
+import { msg, type Localized } from "../i18n";
 import { takesProgram, whoTakesProgram } from "../lib/courseAccess";
 import { schoolRoleOf, schoolRolesOf, tenantLookupFailed } from "../lib/tenant";
 import { isMembershipRole } from "../lib/memberships";
@@ -1199,7 +1199,7 @@ async function notifyOtherChannelMembers(
   channelId: string,
   senderId: string,
   senderName: string,
-  content: string
+  content: string | Localized
 ): Promise<void> {
   const [{ data: members }, { data: channel }] = await Promise.all([
     supabaseAdmin.from("chat_channel_members").select("user_id").eq("channel_id", channelId),
@@ -1244,7 +1244,7 @@ async function notifyOtherChannelMembers(
 
   if (recipientIds.length === 0) return;
 
-  const preview = content.length > 140 ? `${content.slice(0, 140)}…` : content;
+  const preview = typeof content === "string" && content.length > 140 ? `${content.slice(0, 140)}…` : content;
 
   await notifyUsers({
     userIds: recipientIds,
@@ -1391,7 +1391,7 @@ router.post(
 
     const senderName =
       [profile?.first_name, profile?.last_name].filter(Boolean).join(" ") || "Someone";
-    notifyOtherChannelMembers(channelId, req.userId!, senderName, `Sent an attachment: ${req.file.originalname}`).catch(
+    notifyOtherChannelMembers(channelId, req.userId!, senderName, msg("notifications.chat_message.file", { name: req.file.originalname })).catch(
       (err) => logger.error({ err }, "Failed to notify channel members of new chat attachment")
     );
   }
