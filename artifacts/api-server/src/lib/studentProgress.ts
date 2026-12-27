@@ -1,3 +1,4 @@
+import { mustIfThere } from "./must";
 import { appendAll } from "./appendAll";
 import { hiddenIndex } from "./deletedPrograms";
 import { supabaseAdmin } from "./supabase";
@@ -46,8 +47,9 @@ export const RECENT_WORK_WINDOW_DAYS = 14;
 
 export async function getRiskThresholds(schoolId: string | null | undefined): Promise<RiskThresholds & { stored: boolean }> {
   if (!schoolId) return { ...DEFAULT_RISK_THRESHOLDS, stored: false };
-  const { data, error } = await supabaseAdmin.from("school_risk_settings").select("*").eq("school_id", schoolId).maybeSingle();
-  if (error || !data) return { ...DEFAULT_RISK_THRESHOLDS, stored: false };
+  // A failure isn't "nothing set": saving one limit wrote the defaults over the others.
+  const data = mustIfThere(await supabaseAdmin.from("school_risk_settings").select("*").eq("school_id", schoolId).maybeSingle());
+  if (!data) return { ...DEFAULT_RISK_THRESHOLDS, stored: false };
   return {
     minGradePercent: Number(data.min_grade_percent ?? DEFAULT_RISK_THRESHOLDS.minGradePercent),
     minAttendancePercent: Number(data.min_attendance_percent ?? DEFAULT_RISK_THRESHOLDS.minAttendancePercent),
@@ -110,12 +112,16 @@ export interface StudentMetrics {
 const PAGE = 1000;
 const ID_CHUNK = 150;
 
-/** Pages through a PostgREST query (default max 1000 rows per response). */
+/**
+ * Pages through a PostgREST query (default max 1000 rows per response).
+ * Throws when a page can't be read: with what had arrived so far, a digest
+ * told parents that nothing was missing and their child was never absent.
+ */
 export async function fetchAll<T>(make: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: unknown }>): Promise<T[]> {
   const out: T[] = [];
   for (let from = 0; ; from += PAGE) {
     const { data, error } = await make(from, from + PAGE - 1);
-    if (error || !data) break;
+    if (!mustIfThere({ data, error: error as { message: string; code?: string } | null }) || !data) break;
     appendAll(out, data);
     if (data.length < PAGE) break;
   }
