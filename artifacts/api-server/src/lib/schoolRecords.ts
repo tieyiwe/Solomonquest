@@ -66,10 +66,17 @@ export async function liveBooks(schoolId: string, section: BookSection): Promise
 export const keptBooks = (recordId: string, section: BookSection): Promise<BookRow[]> =>
   all((from, to) => supabaseAdmin.from("school_money_record_rows").select("row").eq("record_id", recordId).eq("section", section).order("n").range(from, to));
 
+/** Records of a school deleted before this moment are over (seven years ago; on 29 February, from the 28th). */
+export function schoolRecordsOver(now = new Date()): string {
+  const before = new Date(now);
+  before.setUTCFullYear(before.getUTCFullYear() - SCHOOL_RECORDS_YEARS);
+  // 29 February in a year without one becomes 1 March: records of that day went a day early.
+  if (before.getUTCDate() !== now.getUTCDate()) before.setUTCDate(0);
+  return before.toISOString();
+}
+
 /** Deletes the records kept for SCHOOL_RECORDS_YEARS (the daily clean-up; a missing table is fine). */
 export async function pruneSchoolRecords(): Promise<void> {
-  const before = new Date();
-  before.setUTCFullYear(before.getUTCFullYear() - SCHOOL_RECORDS_YEARS);
-  const { error } = await supabaseAdmin.from("school_money_records").delete().lt("deleted_at", before.toISOString());
+  const { error } = await supabaseAdmin.from("school_money_records").delete().lt("deleted_at", schoolRecordsOver());
   if (error) logger.warn({ err: error.message }, "[retention] school money records cleanup skipped");
 }

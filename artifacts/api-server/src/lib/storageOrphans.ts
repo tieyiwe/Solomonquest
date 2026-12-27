@@ -56,10 +56,11 @@ export function parseGraceDays(raw: unknown): number | null {
   return n;
 }
 
-export async function findOrphanFiles(graceDays: number): Promise<FindResult> {
+export async function findOrphanFiles(graceDays: number, limit?: number): Promise<FindResult> {
   const { data, error } = await supabaseAdmin.rpc("find_orphan_storage", {
     p_dry_run: true,
     p_grace_days: graceDays,
+    ...(limit ? { p_limit: limit } : {}),
   });
   if (error) {
     const message = String(error.message ?? "");

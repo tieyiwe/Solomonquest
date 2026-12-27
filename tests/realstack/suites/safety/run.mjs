@@ -182,6 +182,7 @@ const cron = async () => {
   expect(r.status < 300, `scheduled work: ${r.status}`);
 };
 const n = (q) => Number(one(q));
+const id2 = (a) => alias(a);
 const pw = (who) => ({ password: `pw-${one(`select email from auth.users where id = '${u(who)}'`)}` });
 const entry = (school, student, cents, kind = "payment", more = {}) => sql(`insert into tuition_ledger_entries (school_id, student_id, amount_cents, kind, method, receipt_number, note, voided_at, void_reason) values ('${u(school)}', '${u(student)}', ${cents}, '${kind}', 'cash', ${more.receipt ? `'${more.receipt}'` : "null"}, 'a private note', ${more.void ? "now(), 'typed wrong'" : "null, null"})`);
 const bill = (school, student, cents) => sql(`insert into tuition_payments (school_id, student_id, amount_cents, payment_method, status) values ('${u(school)}', '${u(student)}', ${cents}, 'full', 'pending')`);
@@ -304,6 +305,24 @@ await check("books: the former owner keeps the books, also without a school: rig
   expect(n("select count(*) from school_money_records") === 1, "gone too early");
   sql(`update school_money_records set deleted_at = now() - interval '7 years 1 day'`); await cron();
   expect(n("select count(*) from school_money_records") === 0 && n("select count(*) from school_money_record_rows") === 0, "kept for more than 7 years");
+});
+
+await check("books: shown until the last minute of the seventh year and not after, also when the clean-up hasn't run; a 29 February takes nothing a day early", async () => {
+  settledBooks();
+  const id = await archived();
+  ok(await call("POST", `/super-admin/archive/${id}/delete-permanently`, "super", { confirmName: "gamma" }), "for good");
+  const rec = one("select id from school_money_records");
+  const seen = async () => [ok(await call("GET", "/me/school-records", "ownC"), "own").length, ok(await call("GET", "/super-admin/school-records", "super"), "all").length, (await call("GET", `/school-records/${rec}`, "ownC")).status, (await csv(`/school-records/${rec}/export?section=payments`, "ownC")).status].join(" ");
+  sql(`update school_money_records set deleted_at = now() - interval '7 years' + interval '2 minutes'`); await cron();
+  expect((await seen()) === "1 1 200 200", `the last minutes: ${await seen()}`);
+  sql(`update school_money_records set deleted_at = now() - interval '7 years' - interval '1 minute'`);
+  expect((await seen()) === "0 0 404 404", `past seven years: ${await seen()}`);
+  // On 29 February 2028 "seven years ago" is not 1 March 2021: that record has a day to go.
+  sql(`update school_money_records set deleted_at = '2021-03-01T01:00:00Z'`);
+  const Real = Date, at = Real.parse("2028-02-29T12:00:00Z");
+  globalThis.Date = class extends Real { constructor(...a) { a.length ? super(...a) : super(at); } static now() { return at; } };
+  try { await cron(); } finally { globalThis.Date = Real; }
+  expect(n("select count(*) from school_money_records") === 1, "deleted on 29 February, a day before its seven years were over");
 });
 
 await check("books: the balances kept are those the school saw, currency by currency; only its own admins and super admins download them before; a school without money leaves nothing", async () => {
@@ -505,6 +524,25 @@ await check("account: every school and role is shown first; money open anywhere,
 // short list below, each with its reason. A new table that keeps a deleted
 // child's data fails here until someone decides it should.
 const KID = "Zedekiah Quillfeather";
+await check("privacy: a school deleted for good takes its files with it (work, chat, courses, images), never another school's or a person's own", async () => {
+  const AS2 = "88888888-8888-4888-8888-888888888888", CH = "77777777-7777-4777-8777-777777777777", KEPT = "66666666-6666-4666-8666-666666666666";
+  const gone = [`submission-files:${AS}/${u("s3")}/essay.pdf`, `submission-files:${AS}/${u("s3")}/old/first.pdf`, `submission-files:${KEPT}/${u("s3")}/kept.pdf`, `chat-attachments:${CH}/photo.png`, `course-resources:courses/${id2("cC")}/book.pdf`, `course-resources:courses/${id2("cC")}/images/a.png`, `school-assets:school-logos/${u("sC")}/logo.png`];
+  const stays = [`submission-files:${AS2}/${u("s1")}/mine.pdf`, `course-resources:courses/${u("cA")}/theirs.pdf`, `school-assets:avatars/${u("s3")}/me.png`, `school-assets:school-logos/${u("sA")}/logo.png`];
+  sql(`insert into courses (id, school_id, title, is_published) values ('${id2("cC")}', '${u("sC")}', 'Gamma course', true);
+    insert into assignments (id, course_id, title, points_possible, is_published) values ('${AS}', '${id2("cC")}', 'Essay', 20, true), ('${AS2}', '${u("cA")}', 'Other', 20, true);
+    insert into submissions (assignment_id, student_id, status, file_url) values ('${AS}', '${u("s3")}', 'submitted', '${AS}/${u("s3")}/essay.pdf'), ('${AS2}', '${u("s1")}', 'submitted', '${AS2}/${u("s1")}/mine.pdf');
+    insert into deleted_graded_work (school_id, kind, item_id, title, source) values ('${u("sC")}', 'assignment', '${KEPT}', 'Gone', 'item');
+    insert into chat_channels (id, school_id, type, name) values ('${CH}', '${u("sC")}', 'public', 'Gamma');
+    insert into storage.buckets (id, name, public) select b, b, false from unnest(array['submission-files', 'chat-attachments', 'school-assets', 'course-resources']) b on conflict do nothing;
+    delete from storage.objects;
+    insert into storage.objects (bucket_id, name, created_at, updated_at) select split_part(f, ':', 1), split_part(f, ':', 2), now() - interval '40 days', now() - interval '40 days' from unnest(array[${[...gone, ...stays].map((f) => `'${f}'`).join(",")}]) f`);
+  const left = () => one("select coalesce(string_agg(bucket_id || ':' || name, ' ' order by bucket_id || ':' || name), '') from storage.objects").split(" ").sort().join(" ");
+  const id = await archived();
+  expect(left() === [...gone, ...stays].sort().join(" "), "archiving removes nothing: it can be restored");
+  ok(await call("POST", `/super-admin/archive/${id}/delete-permanently`, "super", { confirmName: "gamma" }), "for good");
+  expect(left() === [...stays].sort().join(" "), `left behind: ${left()}`);
+});
+
 const traced = () => {
   const k = u("s3"), s = u("sA"), c = u("cA"), t = u("tA"), ad = u("adminA"), par = u("p1");
   sql(`update profiles set first_name = 'Zedekiah', last_name = 'Quillfeather', email = 'zq-kid@trace.test', internal_email = 'zq-kid@alpha.sq', phone = '+15550001234' where id = '${k}';
