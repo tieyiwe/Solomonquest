@@ -82,14 +82,6 @@ function percentToGpa(pct: number): number {
   return 0.0;
 }
 
-function calcCourseAverage(assignments: TranscriptAssignment[]): number | null {
-  const valid = assignments
-    .filter((a) => a.grade != null && a.pointsPossible)
-    .map((a) => (a.grade! / a.pointsPossible!) * 100);
-  if (valid.length === 0) return null;
-  return Math.round(valid.reduce((s, v) => s + v, 0) / valid.length);
-}
-
 function gradeColor(pct: number | null) {
   if (pct == null) return "text-muted-foreground";
   if (pct >= 90) return "text-success";
@@ -148,7 +140,9 @@ function letterColor(letter: string | null | undefined) {
 }
 
 function CourseTranscriptCard({ course }: { course: TranscriptCourse }) {
-  const average = course.courseAverage ?? calcCourseAverage(course.assignments);
+  // Only the API's figure: a course with none (its graded work was unpublished)
+  // showed a grade worked out here that the GPA above it didn't count.
+  const average = course.courseAverage;
   const gpa = course.gpaPoints !== undefined ? course.gpaPoints : average != null ? percentToGpa(average) : null;
   // A prior record keeps the letter it was given (B+ stays B+).
   const letter = course.priorRecord && course.letterGrade ? course.letterGrade : letterGrade(average);
@@ -323,7 +317,7 @@ export function TranscriptDocument({ studentId: studentIdProp, bare }: StudentTr
       return { overallPct: transcript.overallPercent ?? null, gpa: transcript.gpa };
     }
     const averages = transcript.courses
-      .map((c) => c.courseAverage ?? calcCourseAverage(c.assignments))
+      .map((c) => c.courseAverage)
       .filter((v): v is number => v != null);
     if (averages.length === 0) return null;
     const overallPct = averages.reduce((s, v) => s + v, 0) / averages.length;
