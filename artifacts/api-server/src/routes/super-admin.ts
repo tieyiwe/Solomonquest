@@ -18,7 +18,7 @@ import { closeOpenInvitations, isMembershipRole, memberIdsWithRole, schoolHeadco
 import { invalidateCachedProfile, invalidateCachedProfilesForSchool } from "../lib/profileCache";
 import { invalidateFeatureCache } from "../lib/featureFlags";
 import { isMissingRelation } from "../lib/tuitionLedger";
-import { estimateCostCents } from "../lib/usageTracking";
+import { estimateCostCents, roundCosts } from "../lib/usageTracking";
 import { requirePlatformPermission, requireSuperAdmin, invalidateSupervisorPermissions } from "../lib/platformPermissions";
 import { memberNumbersIn } from "../lib/memberNumbers";
 
@@ -95,9 +95,10 @@ router.get(
           .from("profiles")
           .select("id", { count: "exact", head: true })
           .eq("role", "teacher"),
-        supabaseAdmin.from("courses").select("id", { count: "exact", head: true }),
-        supabaseAdmin.from("course_enrollments").select("student_id", { count: "exact", head: true }),
-        supabaseAdmin.from("student_applications").select("id", { count: "exact", head: true }),
+        // ...and so did its courses, enrolments and applications, which the Analytics page leaves out.
+        supabaseAdmin.from("courses").select("id, schools!inner(id)", { count: "exact", head: true }).is("schools.deleted_at", null),
+        supabaseAdmin.from("course_enrollments").select("student_id, courses!inner(schools!inner(id))", { count: "exact", head: true }).is("courses.schools.deleted_at", null),
+        supabaseAdmin.from("student_applications").select("id, schools!inner(id)", { count: "exact", head: true }).is("schools.deleted_at", null),
         supabaseAdmin
           .from("schools")
           .select("id", { count: "exact", head: true })
@@ -2111,7 +2112,7 @@ router.get(
         .map(([schoolId, stats]) => ({
           schoolId,
           schoolName: schoolNameById.get(schoolId) ?? "Unknown school",
-          ...stats,
+          ...roundCosts(stats),
           money: Array.from(stats.money, ([currency, m]) => ({ currency, ...m, netCents: m.tuitionRevenueCents - m.expensesCents })).sort((a, b) => a.currency.localeCompare(b.currency)),
         }))
         .sort((a, b) => b.estimatedCostCents - a.estimatedCostCents);
@@ -2204,7 +2205,7 @@ router.get(
             userId,
             userName: profile ? `${profile.first_name ?? ""} ${profile.last_name ?? ""}`.trim() || "Unknown user" : "Unknown user",
             role: profile?.role ?? null,
-            ...stats,
+            ...roundCosts(stats),
           };
         })
         .sort((a, b) => b.estimatedCostCents - a.estimatedCostCents);

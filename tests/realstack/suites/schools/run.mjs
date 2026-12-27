@@ -120,4 +120,26 @@ await check("platform usage: each school's money per currency, refunds taken off
   expect(by.usd === "30000,10000,20000" && by.ghs === "700000,300000,400000", `usage: ${JSON.stringify(row)}`);
 });
 
+await check("platform usage: what the AI cost is added up before it is rounded (each message is a fraction of a cent), per school and per person", async () => {
+  const K = ctx.A.toU.get("sKeep"), a = ctx.A.toU.get("adminK");
+  sql(`insert into usage_events (school_id, user_id, event_type, ai_model, input_tokens, output_tokens) select '${K}', '${a}', 'ai_chat', 'claude-haiku-4-5-20251001', 1000, 100 from generate_series(1, 200)`);
+  const school = (await call("GET", "/super-admin/usage?days=7", "super")).json.schools.find((x) => x.schoolName === "Keep School");
+  expect(school.aiMessages === 200 && school.estimatedCostCents === 30, `200 messages of 0.15 cents: ${JSON.stringify(school)}`);
+  const person = (await call("GET", "/super-admin/usage/schools/sKeep/users?days=7", "super")).json.users.find((x) => x.aiMessages === 200);
+  expect(person?.estimatedCostCents === 30, `per person: ${JSON.stringify(person)}`);
+});
+
+await check("the console's overview leaves out the courses, enrolments and applications of archived schools, as it does the schools (and as Analytics does)", async () => {
+  sql("update schools set deleted_at = null");
+  const K = ctx.A.toU.get("sKeep"), st = ctx.A.toU.get("stuK"), c = "00000000-0000-4000-8000-00000000c0de";
+  const before = await stats();
+  sql(`insert into courses (id, school_id, title) values ('${c}', '${K}', 'Archived with its school'); insert into course_enrollments (course_id, student_id) values ('${c}', '${st}'); insert into student_applications (school_id, applicant_id, status) values ('${K}', '${st}', 'submitted')`);
+  const counted = await stats();
+  for (const k of ["activeCourses", "totalEnrollments", "totalApplications"]) expect(counted[k] === before[k] + 1, `${k}: ${before[k]} then ${counted[k]}`);
+  sql(`update schools set deleted_at = now() where id = '${K}'`);
+  const after = await stats();
+  sql(`update schools set deleted_at = null where id = '${K}'`);
+  for (const k of ["activeCourses", "totalEnrollments", "totalApplications"]) expect(after[k] === before[k], `${k} with the school archived: ${after[k]}, expected ${before[k]}`);
+});
+
 process.exit(ctx.finish() ? 1 : 0);
