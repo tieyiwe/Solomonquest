@@ -1,3 +1,4 @@
+import { must } from "../lib/must";
 import { studentsNow } from "../lib/courseLeavers";
 import { Router, type IRouter } from "express";
 import { supabaseAdmin } from "../lib/supabase";
@@ -122,12 +123,12 @@ function courseJson(c: CourseScheduleRow) {
 async function activeStudentIds(courseId: string): Promise<string[]> {
   const out: string[] = [];
   for (let from = 0; ; from += 1000) {
-    const { data } = await supabaseAdmin
+    const data = must(await supabaseAdmin
       .from("course_enrollments")
       .select("student_id")
       .eq("course_id", courseId)
       .eq("status", "active")
-      .range(from, from + 999);
+      .range(from, from + 999));
     out.push(...(data ?? []).map((e) => e.student_id as string));
     if (!data || data.length < 1000) break;
   }
@@ -235,11 +236,12 @@ router.put("/courses/:courseId/attendance/roll", requireAuth, async (req: Authen
   if (body.markAllPresent === true) {
     // Everyone not yet marked becomes present; marks already made stand.
     const ids = await activeStudentIds(access.course.id);
-    const { data: marked } = await supabaseAdmin
+    // (Not known isn't "nobody is marked": the absent became present.)
+    const marked = must(await supabaseAdmin
       .from("attendance")
       .select("student_id")
       .eq("course_id", access.course.id)
-      .eq("session_date", d.date);
+      .eq("session_date", d.date));
     const done = new Set((marked ?? []).map((r) => r.student_id as string));
     entries = ids.filter((id) => !done.has(id)).map((studentId) => ({ studentId, status: "present" as const }));
   } else {
@@ -439,13 +441,14 @@ router.get("/attendance/my-today", requireAuth, async (req: AuthenticatedRequest
 async function allRecords(courseId: string): Promise<Row[]> {
   const out: Row[] = [];
   for (let from = 0; ; from += 1000) {
-    const { data, error } = await supabaseAdmin
+    // A page that can't be read fails: the summary and the export were
+    // otherwise given out with part of the marks, as if that were all.
+    const data = must(await supabaseAdmin
       .from("attendance")
       .select(RECORD_COLUMNS)
       .eq("course_id", courseId)
       .order("session_date", { ascending: false })
-      .range(from, from + 999);
-    if (error || !data) break;
+      .range(from, from + 999)) ?? [];
     out.push(...data);
     if (data.length < 1000) break;
   }
