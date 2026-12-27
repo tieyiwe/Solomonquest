@@ -5,6 +5,7 @@
 //
 //   node suites/records/run.mjs [filter]
 import { makeCtx } from "../../realctx.mjs";
+import { gw } from "../../gateway.mjs";
 import { alias } from "../../harness.mjs";
 import { seedObject as coreSeed } from "../seed-core.mjs";
 
@@ -147,9 +148,22 @@ await check("transcript code: a failed lookup answers 'try again', never a trans
 
 await check("transcript code: at most 25 live at a time, thirty requests at once included", async () => {
   sql(`insert into transcript_shares (student_id, school_id, code_hash, expires_at) select '${u("s1")}', '${u("sA")}', 'h' || g, now() + interval '5 days' from generate_series(1, 20) g`);
+  const live = () => count(`select count(*) from transcript_shares where student_id='${u("s1")}' and revoked_at is null`);
   await Promise.all(Array.from({ length: 30 }, () => call("POST", "/transcripts/shares", "s1", {})));
-  const n = count(`select count(*) from transcript_shares where student_id='${u("s1")}' and revoked_at is null`);
-  expect(n > 20 && n <= 25, `${n} live codes`);
+  expect(live() > 20 && live() <= 25, `${live()} live codes`);
+  // All of them saved before any looks again (every answer is held until then): the free places are still given out.
+  sql(`delete from transcript_shares where code_hash not like 'h%'`);
+  let saved = 0, go;
+  const all = new Promise((r) => { go = r; });
+  gw.fault = (service, m, p) => {
+    if (m !== "POST" || !/transcript_shares/.test(p) || saved >= 8) return null;
+    if (++saved === 8) setTimeout(go, 300);
+    return { hold: all };
+  };
+  const rs = await Promise.all(Array.from({ length: 8 }, () => call("POST", "/transcripts/shares", "s1", {})));
+  gw.fault = null;
+  const got = rs.filter((r) => r.status === 201).length;
+  expect(saved === 8 && got >= 1 && got <= 5 && live() === 20 + got && rs.every((r) => [201, 409].includes(r.status)), `answers ${rs.map((r) => r.status)}, ${live()} live`);
 });
 
 // ── parent digest ───────────────────────────────────────────────────────────

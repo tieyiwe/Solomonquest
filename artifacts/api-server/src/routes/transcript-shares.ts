@@ -196,7 +196,7 @@ router.post("/transcripts/shares", requireAuth, async (req: AuthenticatedRequest
   const expiresAt = new Date(now.getTime() + days * DAY_MS).toISOString();
 
   // A collision on the unique code_hash is astronomically unlikely; retry anyway.
-  for (let attempt = 0; attempt < 3; attempt++) {
+  for (let attempt = 0; attempt < 6; attempt++) {
     const code = generateShareCode();
     const { data, error } = await supabaseAdmin
       .from("transcript_shares")
@@ -214,10 +214,17 @@ router.post("/transcripts/shares", requireAuth, async (req: AuthenticatedRequest
 
     if (!error && data) {
       // Counted again now that it is in: requests at the same moment all
-      // passed the check above. One over the limit takes itself back.
-      const { data: now25 } = await liveShares();
-      if ((now25 ?? []).filter((s) => isLive(s)).length > SHARE_MAX_ACTIVE) {
-        await supabaseAdmin.from("transcript_shares").delete().eq("id", data.id as string);
+      // passed the check above. One over the limit takes itself back, then
+      // looks once more after a moment of its own: when all of them did so at
+      // once, the places that were free stayed empty and everyone was refused.
+      const { data: after } = await liveShares();
+      if ((after ?? []).filter((s) => isLive(s)).length > SHARE_MAX_ACTIVE) {
+        const { error: backError } = await supabaseAdmin.from("transcript_shares").delete().eq("id", data.id as string);
+        if (!backError) {
+          await new Promise((r) => setTimeout(r, 50 + Math.random() * 400));
+          const { data: again, error: againError } = await liveShares();
+          if (!againError && (again ?? []).filter((s) => isLive(s)).length < SHARE_MAX_ACTIVE) continue;
+        }
         tooMany();
         return;
       }
@@ -231,7 +238,7 @@ router.post("/transcripts/shares", requireAuth, async (req: AuthenticatedRequest
     res.status(500).json({ error: "Failed to create a share code" });
     return;
   }
-  res.status(500).json({ error: "Failed to create a share code" });
+  res.status(503).json({ error: "Failed to create a share code" });
 });
 
 // ─── DELETE /transcripts/shares/:id ──────────────────────────────────────────
