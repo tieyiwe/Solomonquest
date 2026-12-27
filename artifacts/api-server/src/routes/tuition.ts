@@ -313,12 +313,12 @@ router.post("/tuition-plans", requireAuth, requireSchoolFeature("tuition"), asyn
     return;
   }
 
-  const { data: existing } = await supabaseAdmin
+  const existing = must(await supabaseAdmin
     .from("tuition_plans")
     .select("*")
     .eq(scopeColumn, scopeId as string)
     .eq("school_id", req.schoolId ?? "")
-    .maybeSingle();
+    .maybeSingle());
 
   // Part of the price: the fee must fit in it, and what's left must still split into payable installments.
   const included = !!programId && amountCents > 0 && (registrationIncluded ?? (existing?.registration_included === true));
@@ -517,21 +517,21 @@ router.post("/tuition-payments", requireAuth, async (req: AuthenticatedRequest, 
   // existing payment instead — the caller already handles "next unpaid
   // installment" / "already fully paid" from there.
   const existingCharge = async () => {
-    const { data: existingPayment } = await supabaseAdmin
+    const existingPayment = must(await supabaseAdmin
       .from("tuition_payments")
       .select("*")
       .eq("student_id", req.userId ?? "")
       .eq("tuition_plan_id", plan.id)
       .order("created_at", { ascending: false })
       .limit(1)
-      .maybeSingle();
+      .maybeSingle());
     if (!existingPayment) return null;
     await finishCharge(existingPayment.id as string);
-    const { data: existingInstallments } = await supabaseAdmin
+    const existingInstallments = must(await supabaseAdmin
       .from("tuition_installments")
       .select("*")
       .eq("payment_id", existingPayment.id)
-      .order("installment_number", { ascending: true });
+      .order("installment_number", { ascending: true }));
     return mapPayment(existingPayment, existingInstallments ?? []);
   };
 

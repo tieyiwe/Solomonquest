@@ -1,5 +1,6 @@
 import { missingPrerequisites, PREREQUISITE_LOOKUP_FAILED, prerequisiteRefusal } from "../lib/prerequisites";
 import { Router, type IRouter, type Response } from "express";
+import { must, mustIfThere } from "../lib/must";
 import { hiddenIndex } from "../lib/deletedPrograms";
 import { supabaseAdmin } from "../lib/supabase";
 import { memberIdsWithRole } from "../lib/memberships";
@@ -96,8 +97,11 @@ function splitList(v: string): string[] {
   return v.split(/[;|]/).map((x) => x.trim()).filter(Boolean);
 }
 
+// Every lookup of an import must be answered (must): "not known" read as "not
+// here yet" made a second course of the same code, and invited everybody again.
+
 async function programLookup(schoolId: string) {
-  const [{ data }, hidden] = await Promise.all([supabaseAdmin.from("programs").select("id, name, code, is_active").eq("school_id", schoolId), hiddenIndex()]);
+  const [data, hidden] = await Promise.all([supabaseAdmin.from("programs").select("id, name, code, is_active").eq("school_id", schoolId).then(must), hiddenIndex()]);
   const map = new Map<string, { id: string; name: string; closed: boolean }>();
   // Last season's (closed) never stands in for this season's of the same name.
   const put = (k: string, v: { id: string; name: string; closed: boolean }) => {
@@ -155,10 +159,10 @@ async function studentsOfSchool(schoolId: string, profiles: FoundProfile[]): Pro
 async function profilesBy(column: "email" | "id", values: string[]): Promise<FoundProfile[]> {
   const out: FoundProfile[] = [];
   for (let i = 0; i < values.length; i += 200) {
-    const { data } = await supabaseAdmin
+    const data = must(await supabaseAdmin
       .from("profiles")
       .select("id, email, school_id, role")
-      .in(column, values.slice(i, i + 200));
+      .in(column, values.slice(i, i + 200)));
     out.push(...((data ?? []) as FoundProfile[]));
   }
   return out;
@@ -189,9 +193,9 @@ async function pendingInvitesBy(schoolId: string, emails: string[], withExtra: b
     const chunk = emails.slice(i, i + 200);
     const q = (cols: string) =>
       supabaseAdmin.from("invitations").select(cols).eq("school_id", schoolId).eq("status", "pending").in("email", chunk);
-    let { data, error } = await q(withExtra ? "id, email, role, expires_at, email_status, parent_emails, course_ids, program_id" : "id, email, role, expires_at");
+    let data = mustIfThere(await q(withExtra ? "id, email, role, expires_at, email_status, parent_emails, course_ids, program_id" : "id, email, role, expires_at"));
     // prior-grades.sql not run yet: no held invitations or parent emails.
-    if (error && withExtra) ({ data, error } = await q("id, email, role, expires_at, course_ids, program_id"));
+    if (!data && withExtra) data = must(await q("id, email, role, expires_at, course_ids, program_id"));
     for (const inv of (data ?? []) as unknown as (PendingInvite & { expires_at: string | null })[]) {
       if (inv.email && (!inv.expires_at || Date.parse(inv.expires_at) > now)) out.set(key(inv.email), inv);
     }
@@ -201,7 +205,7 @@ async function pendingInvitesBy(schoolId: string, emails: string[], withExtra: b
 
 async function validateStudents(schoolId: string, rows: Record<string, unknown>[]): Promise<StudentRowResult[]> {
   const programs = await programLookup(schoolId);
-  const { data: courseRows } = await supabaseAdmin.from("courses").select("id, title, code, program_id").eq("school_id", schoolId);
+  const courseRows = must(await supabaseAdmin.from("courses").select("id, title, code, program_id").eq("school_id", schoolId));
   const courseByKey = new Map<string, { id: string; title: string; closed: boolean }[]>();
   const closedPrograms = await closedAmong((courseRows ?? []).map((c) => c.program_id as string | null));
   const hiddenCourses = (await hiddenIndex()).courseIds;
@@ -362,7 +366,7 @@ async function commitStudents(req: AuthenticatedRequest, schoolId: string, rows:
     }
 
     if (v.action === "update_invitation" && v.invitationId) {
-      const { data: inv } = await supabaseAdmin.from("invitations").select("*").eq("id", v.invitationId).eq("school_id", schoolId).maybeSingle();
+      const inv = must(await supabaseAdmin.from("invitations").select("*").eq("id", v.invitationId).eq("school_id", schoolId).maybeSingle());
       if (!inv) { results.push({ row: v.row, label, success: false, error: "Invitation not found" }); continue; }
       const rec = inv as Record<string, unknown>;
       const prevCourses = Array.isArray(rec.course_ids) ? (rec.course_ids as unknown[]).map(String) : [];
@@ -388,9 +392,10 @@ async function commitStudents(req: AuthenticatedRequest, schoolId: string, rows:
       // New enrolments only: the program's courses and the listed courses the
       // student isn't in yet (enrollStudentInCourse is what a manual enrol does).
       let added = 0;
+      let notAdded = 0;
       const programCourses: string[] = [];
       if (v.programId) {
-        const { data: pc } = await supabaseAdmin.from("courses").select("id").eq("program_id", v.programId).eq("school_id", schoolId);
+        const pc = must(await supabaseAdmin.from("courses").select("id").eq("program_id", v.programId).eq("school_id", schoolId));
         for (const c of pc ?? []) programCourses.push(c.id as string);
       }
       const wanted = Array.from(new Set([...v.courseIds, ...programCourses]));
@@ -399,18 +404,20 @@ async function commitStudents(req: AuthenticatedRequest, schoolId: string, rows:
       const refused = missing ? prerequisiteRefusal(missing, true) : { body: PREREQUISITE_LOOKUP_FAILED };
       if (refused) { results.push({ row: v.row, label, success: false, code: refused.body.code, error: refused.body.error }); continue; }
       if (wanted.length) {
-        const { data: current } = await supabaseAdmin.from("course_enrollments").select("course_id, status").eq("student_id", v.profileId).in("course_id", wanted);
+        const current = must(await supabaseAdmin.from("course_enrollments").select("course_id, status").eq("student_id", v.profileId).in("course_id", wanted));
         const active = new Set((current ?? []).filter((e) => e.status === "active").map((e) => e.course_id as string));
         // One course of the program is enough: enrolment cascades to the rest.
         const firstProgramCourse = programCourses.find((c) => !active.has(c));
         const todo = Array.from(new Set([...(firstProgramCourse ? [firstProgramCourse] : []), ...v.courseIds.filter((c) => !active.has(c))]));
         for (const cid of todo) {
-          try { await enrollStudentInCourse(cid, v.profileId); added++; } catch { /* left as it was */ }
+          try { await enrollStudentInCourse(cid, v.profileId); added++; } catch { notAdded++; }
         }
       }
       const parents = v.parents.length
         ? await linkOrInviteParents({ studentId: v.profileId, schoolId, emails: v.parents, invitedBy, sendEmail })
         : [];
+      // Said, and importing the file again puts it right (it was reported as "unchanged").
+      if (notAdded) { results.push({ row: v.row, label, success: false, error: "Could not be saved", id: v.profileId }); continue; }
       const changed = added > 0 || parents.some((p) => p.outcome === "linked" || p.outcome === "invited");
       results.push({ row: v.row, label, success: true, id: v.profileId, action: changed ? "student_updated" : "unchanged" });
     }
@@ -470,7 +477,7 @@ async function validatePriorGrades(schoolId: string, rows: Record<string, unknow
   const names = new Map<string, string>();
   const ids = Array.from(new Set([...byEmail.values(), ...bySid.values()].map((p) => p.id)));
   for (let i = 0; i < ids.length; i += 200) {
-    const { data } = await supabaseAdmin.from("profiles").select("id, first_name, last_name").in("id", ids.slice(i, i + 200));
+    const data = must(await supabaseAdmin.from("profiles").select("id, first_name, last_name").in("id", ids.slice(i, i + 200)));
     for (const p of data ?? []) names.set(p.id as string, [p.first_name, p.last_name].filter(Boolean).join(" "));
   }
 
@@ -683,7 +690,7 @@ router.post("/bulk-import/:kind/commit", requireAuth, async (req: AuthenticatedR
           })
           .select("id")
           .single();
-        if (error || !data) { results.push({ row: v.row, label: v.code || v.title, success: false, error: error?.message ?? "Insert failed" }); continue; }
+        if (error || !data) { results.push({ row: v.row, label: v.code || v.title, success: false, error: "Could not be saved" }); continue; }
         supabaseAdmin
           .from("course_audit_log")
           .insert({ course_id: data.id, action: "created", performed_by: req.userId ?? null, new_teacher_id: v.teacherId })
@@ -732,26 +739,26 @@ async function schoolTeachers(schoolId: string): Promise<{ data: TeacherRow[] }>
   if (ids.length === 0) return { data: [] };
   const out: TeacherRow[] = [];
   for (let i = 0; i < ids.length; i += 150) {
-    const { data } = await supabaseAdmin.from("profiles").select("id, email, first_name, last_name").in("id", ids.slice(i, i + 150));
+    const data = must(await supabaseAdmin.from("profiles").select("id, email, first_name, last_name").in("id", ids.slice(i, i + 150)));
     out.push(...((data ?? []) as TeacherRow[]));
   }
   return { data: out };
 }
 
 async function validateCourses(schoolId: string, rows: Record<string, unknown>[]): Promise<CourseRowResult[]> {
-  const [programs, coursesRes, teachersRes, termsRes] = await Promise.all([
+  const [programs, courses, teachersRes, termRows] = await Promise.all([
     programLookup(schoolId),
-    supabaseAdmin.from("courses").select("title, code").eq("school_id", schoolId),
+    supabaseAdmin.from("courses").select("title, code").eq("school_id", schoolId).then(must),
     schoolTeachers(schoolId),
-    supabaseAdmin.from("terms").select("id, name, start_date, end_date").eq("school_id", schoolId),
+    supabaseAdmin.from("terms").select("id, name, start_date, end_date").eq("school_id", schoolId).then(must),
   ]);
-  const existingCodes = new Set((coursesRes.data ?? []).map((c) => (c.code ? key(c.code as string) : "")).filter(Boolean));
-  const existingTitles = new Set((coursesRes.data ?? []).map((c) => key((c.title as string) ?? "")));
+  const existingCodes = new Set((courses ?? []).map((c) => (c.code ? key(c.code as string) : "")).filter(Boolean));
+  const existingTitles = new Set((courses ?? []).map((c) => key((c.title as string) ?? "")));
   const teachers = new Map(
     (teachersRes.data ?? []).filter((t) => t.email).map((t) => [key(t.email as string), { id: t.id as string, name: `${t.first_name ?? ""} ${t.last_name ?? ""}`.trim() }])
   );
   const terms = new Map(
-    (termsRes.data ?? []).map((t) => [key(t.name as string), { id: t.id as string, name: t.name as string, start: (t.start_date as string | null) ?? null, end: (t.end_date as string | null) ?? null }])
+    (termRows ?? []).map((t) => [key(t.name as string), { id: t.id as string, name: t.name as string, start: (t.start_date as string | null) ?? null, end: (t.end_date as string | null) ?? null }])
   );
 
   const seenCodes = new Map<string, number>();

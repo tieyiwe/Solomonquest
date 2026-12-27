@@ -56,6 +56,9 @@ const WRITES = {
   "admissions: approve an application": ["adminA", "PATCH", "/applications/ap1/status", { status: "approved" }],
   "admissions: decline an application": ["adminA", "PATCH", "/applications/ap1/status", { status: "rejected" }],
   "admissions: apply": ["newS", "POST", "/applications", { schoolId: "sA", programId: "prog1", formResponses: [{ fieldId: "ff1", value: "Because" }], responses: [{ fieldId: "ff1", value: "Because" }] }, () => sql(`delete from student_applications`)],
+  "admissions: apply, with a fee": ["newS", "POST", "/applications", { schoolId: "sA", programId: "prog1", formResponses: [{ fieldId: "ff1", value: "Because" }] }, () => sql(`delete from student_applications;
+    insert into school_admission_settings (school_id, application_fee_enabled, application_fee_cents, application_fee_currency) values ('${u("sA")}', true, 2500, 'usd');
+    insert into program_admission_settings (program_id, school_id, application_fee_cents) values ('${u("prog1")}', '${u("sA")}', 4000)`)],
   "admissions: a question for the form": ["adminA", "POST", "/schools/sA/application-form/fields", { label: "Age?", fieldType: "text" }],
   "enrolment: a student into a course": ["adminA", "POST", "/courses/cA2/enroll", { studentId: "s3" }],
   "enrolment: a student into a program": ["adminA", "POST", "/programs/prog1/enroll-student", { studentId: "s3" }],

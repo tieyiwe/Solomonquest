@@ -3,7 +3,7 @@ import { linkWithSchool } from "./notificationSchool";
 import type Stripe from "stripe";
 import { supabaseAdmin } from "./supabase";
 import { logger } from "./logger";
-import { must } from "./must";
+import { must, mustIfThere } from "./must";
 import { enrollStudentInCourse } from "./enrollment";
 import { ensureMembership, upsertMembership } from "./memberships";
 import { invalidateCachedProfile } from "./profileCache";
@@ -46,28 +46,23 @@ export const APP_URL = appUrl();
 
 /** The school's admission settings row, or null (never configured, or the migration hasn't run). */
 export async function loadSchoolAdmissionSettings(schoolId: string): Promise<Record<string, unknown> | null> {
-  const { data, error } = await supabaseAdmin
+  const data = mustIfThere(await supabaseAdmin
     .from("school_admission_settings")
     .select("*")
     .eq("school_id", schoolId)
-    .maybeSingle();
-  if (error) {
-    logger.warn({ err: error }, "[admissions] could not read school_admission_settings (run admissions-pricing.sql?)");
-    return null;
-  }
-  return (data as Record<string, unknown>) ?? null;
+    .maybeSingle());
+  return (data as Record<string, unknown> | null) ?? null;
 }
 
 export async function loadProgramOverride(programId: string | null | undefined, schoolId: string): Promise<Record<string, unknown> | null> {
   if (!programId) return null;
-  const { data, error } = await supabaseAdmin
+  const data = mustIfThere(await supabaseAdmin
     .from("program_admission_settings")
     .select("*")
     .eq("program_id", programId)
     .eq("school_id", schoolId)
-    .maybeSingle();
-  if (error) return null;
-  return (data as Record<string, unknown>) ?? null;
+    .maybeSingle());
+  return (data as Record<string, unknown> | null) ?? null;
 }
 
 export function feeConfigFromRow(row: Record<string, unknown> | null): SchoolFeeConfig | null {

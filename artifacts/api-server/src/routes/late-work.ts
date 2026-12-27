@@ -129,9 +129,7 @@ router.put("/assignments/:id/extensions/:studentId", requireAuth, async (req: Au
     return;
   }
 
-  await recomputeSubmissionLateness(assignment.id, studentId).catch((err) =>
-    logger.warn({ err }, "recompute lateness after extension failed")
-  );
+  await recomputeSubmissionLateness(assignment.id, studentId);
 
   const dueAt = data.extended_due_at as string;
   dispatchNotifications({
@@ -168,9 +166,7 @@ router.delete("/assignments/:id/extensions/:studentId", requireAuth, async (req:
     res.status(400).json({ error: error.message });
     return;
   }
-  await recomputeSubmissionLateness(access.assignment.id, studentId).catch((err) =>
-    logger.warn({ err }, "recompute lateness after extension removal failed")
-  );
+  await recomputeSubmissionLateness(access.assignment.id, studentId);
   res.sendStatus(204);
 });
 

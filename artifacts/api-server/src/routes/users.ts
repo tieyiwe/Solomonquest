@@ -186,7 +186,7 @@ router.put("/users/me/notification-prefs", requireAuth, async (req: Authenticate
   // and read as "on"), merged into what is saved: a key this page doesn't
   // send is kept, not wiped. A missing key means on (lib/notifications.ts).
   const body = (req.body ?? {}) as Record<string, unknown>;
-  const { data: current } = await supabaseAdmin.from("profiles").select("notification_prefs").eq("id", req.userId).maybeSingle();
+  const current = must(await supabaseAdmin.from("profiles").select("notification_prefs").eq("id", req.userId).maybeSingle());
   const saved = ((current?.notification_prefs as Record<string, unknown> | null) ?? {});
   const notification_prefs: Record<string, boolean> = {};
   for (const key of NOTIFICATION_PREF_KEYS) {
@@ -1121,7 +1121,7 @@ router.patch("/users/:id/role", requireAuth, async (req: AuthenticatedRequest, r
   // A super admin (not tied to a school): the role in the school the person
   // is working in. A school role goes through the same one-step change, named
   // for that school, so a switch at the same moment can't move it elsewhere.
-  const { data: before } = await supabaseAdmin.from("profiles").select("role, school_id").eq("id", id).maybeSingle();
+  const before = must(await supabaseAdmin.from("profiles").select("role, school_id").eq("id", id).maybeSingle());
   if (await refuseOwnerDemotion(res, id, role, (before?.school_id as string | null) ?? null)) return;
   if (before?.school_id && isMembershipRole(role) && isMembershipRole(before.role)) {
     try {

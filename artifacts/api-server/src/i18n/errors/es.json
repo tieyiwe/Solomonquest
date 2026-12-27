@@ -464,7 +464,6 @@
  "I'm not sure how to respond to that.": "No sé bien cómo responder a eso.",
  "Images in custom CSS must be files uploaded to your school (Branding > Upload). This one isn't: {{1}}": "Las imágenes del CSS personalizado deben ser archivos subidos a tu escuela (Identidad visual > Subir). Esta no lo es: {{1}}",
  "Import failed": "La importación falló",
- "Insert failed": "No se pudo guardar esta fila",
  "Installment payment is not offered for this plan": "Este plan no ofrece pago a plazos",
  "Internal server error": "Algo salió mal. Conviene intentarlo de nuevo.",
  "Invalid attachment": "Archivo adjunto no válido",

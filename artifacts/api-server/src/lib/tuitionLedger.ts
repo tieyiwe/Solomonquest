@@ -1,3 +1,4 @@
+import { appendAll } from "./appendAll";
 import { randomUUID } from "node:crypto";
 import { supabaseAdmin } from "./supabase";
 import { logger } from "./logger";
@@ -201,7 +202,7 @@ export async function loadStudentLedgers(
         .eq("school_id", schoolId)
         .in("student_id", part);
       if (error) throw new Error(error.message);
-      payments.push(...((data ?? []) as unknown as PaymentRow[]));
+      appendAll(payments, (data ?? []) as unknown as PaymentRow[]);
     }
   } else {
     const { data, error } = await supabaseAdmin
@@ -220,7 +221,7 @@ export async function loadStudentLedgers(
       .select("id, payment_id, installment_number, amount_cents, due_date, status, paid_at")
       .in("payment_id", part);
     if (error) throw new Error(error.message);
-    installments.push(...((data ?? []) as InstallmentRow[]));
+    appendAll(installments, (data ?? []) as InstallmentRow[]);
   }
 
   // Ledger rows. A missing table (migration not run yet) falls back to the
@@ -229,7 +230,7 @@ export async function loadStudentLedgers(
   let legacy = false;
   {
     let q = supabaseAdmin.from("tuition_ledger_entries").select("*").eq("school_id", schoolId);
-    if (opts.studentIds) q = q.in("student_id", Array.from(new Set(opts.studentIds)).slice(0, 1000));
+    if (opts.studentIds) q = q.in("student_id", Array.from(new Set(opts.studentIds)));
     const { data, error } = await q.order("recorded_at", { ascending: true });
     if (error) {
       if (!isMissingRelation(error)) throw new Error(error.message);
@@ -244,11 +245,11 @@ export async function loadStudentLedgers(
   const programIds = Array.from(new Set(payments.map((p) => p.program_id).filter(Boolean) as string[]));
   const titles = new Map<string, string>();
   for (const part of chunk(courseIds, ID_CHUNK)) {
-    const { data } = await supabaseAdmin.from("courses").select("id, title").in("id", part);
+    const data = must(await supabaseAdmin.from("courses").select("id, title").in("id", part));
     for (const c of data ?? []) titles.set(c.id as string, (c.title as string) || "Course");
   }
   for (const part of chunk(programIds, ID_CHUNK)) {
-    const { data } = await supabaseAdmin.from("programs").select("id, name").in("id", part);
+    const data = must(await supabaseAdmin.from("programs").select("id, name").in("id", part));
     for (const p of data ?? []) titles.set(p.id as string, (p.name as string) || "Program");
   }
 
@@ -546,10 +547,11 @@ export async function getLedgerRow(entryId: string): Promise<LedgerRow | null> {
 export async function lastRemindedMap(schoolId: string, studentIds?: string[]): Promise<Map<string, string>> {
   const out = new Map<string, string>();
   let q = supabaseAdmin.from("tuition_reminders").select("student_id, sent_at").eq("school_id", schoolId);
-  if (studentIds) q = q.in("student_id", studentIds.slice(0, 1000));
+  if (studentIds) q = q.in("student_id", studentIds);
   const { data, error } = await q.order("sent_at", { ascending: false }).limit(5000);
   if (error) {
-    if (!isMissingRelation(error)) logger.warn({ err: error }, "tuition ledger: reminder history lookup failed");
+    // "Never reminded" would send everybody the same reminder again.
+    if (!isMissingRelation(error)) throw new Error(error.message);
     return out;
   }
   for (const r of data ?? []) {

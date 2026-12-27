@@ -1,3 +1,4 @@
+import { appendAll } from "../lib/appendAll";
 import { Router, type IRouter } from "express";
 import { withoutHiddenCourses } from "../lib/deletedPrograms";
 import { TtlCache } from "../lib/ttlCache";
@@ -169,7 +170,7 @@ async function computeAtRisk(schoolId: string, courseIds: string[], courses: Rec
       .from("profiles")
       .select("id, first_name, last_name, email, avatar_url, role, school_id")
       .in("id", ids.slice(i, i + 150));
-    profiles.push(...(data ?? []));
+    appendAll(profiles, data);
   }
   // Only actual students of this school (enrollments can outlive a role
   // change), including those working in another of their schools right now.

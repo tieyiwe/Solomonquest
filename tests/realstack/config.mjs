@@ -21,7 +21,7 @@ export const PG = {
   password: process.env.PGPASSWORD || undefined,
 };
 export const DB = process.env.RS_DB || process.env.PGDB || "sq_realstack";
-export const PGRST_PORT = Number(process.env.RS_PGRST_PORT || 54721);
+export const PGRST_PORT = Number(process.env.RS_PGRST_PORT || 15721);
 export const PGRST = process.env.PGRST || `http://127.0.0.1:${PGRST_PORT}`;
 export const GW_PORT_BASE = Number(process.env.RS_GW_PORT_BASE || 57100);
 export const JWT_SECRET = process.env.JWT_SECRET || "realstack-super-secret-jwt-key-for-testing-only-0123456789";

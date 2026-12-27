@@ -516,14 +516,21 @@ router.get(
     // course's teacher, and its actively-enrolled students/staff — a
     // student shouldn't see another class's forum just by knowing/guessing
     // its courseId.
+    // Asked once per course or program, not once per topic: a school with a
+    // few thousand topics made thousands of lookups for every student who
+    // opened the forum (12 seconds for 2,000 topics).
+    const scopeOk = new Map<string, Promise<boolean>>();
     const visible: Record<string, unknown>[] = [];
     for (const topic of data ?? []) {
-      const ok = await canAccessForumScope(
-        req,
-        (topic.course_id as string | null) ?? null,
-        (topic.program_id as string | null) ?? null
-      );
-      if (ok) visible.push(topic);
+      const courseId = (topic.course_id as string | null) ?? null;
+      const programId = (topic.program_id as string | null) ?? null;
+      const key = `${courseId ?? ""}|${programId ?? ""}`;
+      let ok = scopeOk.get(key);
+      if (!ok) {
+        ok = canAccessForumScope(req, courseId, programId);
+        scopeOk.set(key, ok);
+      }
+      if (await ok) visible.push(topic);
     }
 
     const topics = await enrichTopics(visible, req.userId);

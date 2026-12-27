@@ -1,3 +1,4 @@
+import { appendAll } from "./appendAll";
 import { must } from "./must";
 import { appUrl } from "./appUrl";
 import { hiddenIndex } from "./deletedPrograms";
@@ -247,7 +248,7 @@ async function inChunks<T>(ids: string[], fn: (part: string[]) => PromiseLike<{ 
   for (let i = 0; i < unique.length; i += CHUNK) {
     const { data, error } = await fn(unique.slice(i, i + CHUNK));
     if (error) throw error;
-    out.push(...(data ?? []));
+    appendAll(out, data);
   }
   return out;
 }
@@ -369,7 +370,7 @@ interface School {
 }
 
 async function loadSchool(schoolId: string): Promise<School> {
-  const { data } = await supabaseAdmin.from("schools").select("name, logo_url").eq("id", schoolId).maybeSingle();
+  const data = must(await supabaseAdmin.from("schools").select("name, logo_url").eq("id", schoolId).maybeSingle());
   return { name: (data?.name as string) || "Your school", logoUrl: (data?.logo_url as string | null) ?? null };
 }
 
@@ -449,13 +450,13 @@ export async function buildDigests(opts: {
   let announcements: Row[] = [];
   if (settings.include.announcements) {
     const since = new Date(now.getTime() - periodDays(settings.frequency) * 86_400_000).toISOString();
-    const { data } = await supabaseAdmin
+    const data = must(await supabaseAdmin
       .from("announcements")
       .select("title, course_id, created_at")
       .eq("school_id", opts.schoolId)
       .gte("created_at", since)
       .order("created_at", { ascending: false })
-      .limit(100);
+      .limit(100));
     announcements = data ?? [];
   }
 
@@ -596,8 +597,12 @@ async function updateRun(runId: string, fields: Row): Promise<void> {
  * digest off, writes every in-app notification, then sends emails one at a
  * time with a small pause so SMTP isn't flooded. Counts land on the
  * digest_runs row as it goes.
+ *
+ * "not started" when it failed before anybody was sent anything: a scheduled
+ * run is then tried again (digestDispatcher).
  */
-export async function executeRun(runId: string, schoolId: string, settings: DigestSettings): Promise<void> {
+export async function executeRun(runId: string, schoolId: string, settings: DigestSettings): Promise<"sent" | "not started" | "stopped"> {
+  let sending = false;
   try {
     const audience = await resolveAudience(schoolId, settings);
     const { deliver, optedOut } = partitionByOptOut(Array.from(audience.parents.values()));
@@ -630,6 +635,7 @@ export async function executeRun(runId: string, schoolId: string, settings: Dige
       };
     });
     let inApp = 0;
+    sending = true;
     for (let i = 0; i < rows.length; i += 500) {
       const part = rows.slice(i, i + 500);
       const { error } = await supabaseAdmin.from("notifications").insert(part);
@@ -657,6 +663,7 @@ export async function executeRun(runId: string, schoolId: string, settings: Dige
       if (EMAIL_DELAY_MS) await sleep(EMAIL_DELAY_MS);
     }
     await updateRun(runId, { emails_sent: sent, emails_failed: failed, status: "completed", finished_at: new Date().toISOString() });
+    return "sent";
   } catch (err) {
     logger.error({ err, runId, schoolId }, "[digest] run failed");
     await updateRun(runId, {
@@ -664,5 +671,6 @@ export async function executeRun(runId: string, schoolId: string, settings: Dige
       error: (err as Error)?.message?.slice(0, 500) ?? "Unknown error",
       finished_at: new Date().toISOString(),
     });
+    return sending ? "stopped" : "not started";
   }
 }

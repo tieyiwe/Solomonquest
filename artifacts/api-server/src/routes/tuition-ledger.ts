@@ -1,3 +1,4 @@
+import { must } from "../lib/must";
 import { isSupportedCurrency } from "../lib/admissions";
 import { Router, type IRouter, type Response } from "express";
 import { supabaseAdmin } from "../lib/supabase";
@@ -622,11 +623,11 @@ router.post("/tuition/receipts/:entryId/email", requireAuth, async (req: Authent
     const receiptPath = linkWithSchool(`/receipts/${entry.id}`, entry.school_id) ?? `/receipts/${entry.id}`;
     if (receipt.studentEmail) recipients.push({ id: entry.student_id, email: receipt.studentEmail, path: receiptPath });
     if (req.body?.includeParents === true) {
-      const { data: links } = await supabaseAdmin.from("parent_student_links").select("parent_id").eq("student_id", entry.student_id);
+      const links = must(await supabaseAdmin.from("parent_student_links").select("parent_id").eq("student_id", entry.student_id));
       // Only parents at this school: a parent linked by another school isn't told this school's balance.
       const pids = await parentsForSchool((links ?? []).map((l) => l.parent_id as string), entry.student_id, entry.school_id);
       if (pids.length) {
-        const { data: parents } = await supabaseAdmin.from("profiles").select("id, email").in("id", pids);
+        const parents = must(await supabaseAdmin.from("profiles").select("id, email").in("id", pids));
         for (const p of parents ?? []) if (p.email) recipients.push({ id: p.id as string, email: p.email as string, path: receiptPath });
       }
     }

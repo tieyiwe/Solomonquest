@@ -6,7 +6,7 @@ import { Router, type IRouter } from "express";
 import { supabaseAdmin } from "../lib/supabase";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { requireSchoolFeature } from "../lib/featureFlags";
-import { tuitionRevenueForRange, ledgerEntriesInRange, profileNames } from "../lib/tuitionLedger";
+import { tuitionRevenueForRange, ledgerEntriesInRange, isMissingRelation, profileNames } from "../lib/tuitionLedger";
 import { buildBalanceRows } from "../lib/tuitionBalances";
 import { sendReminders } from "../lib/tuitionReminders";
 import { isCalendarDate, MAX_MONEY_CENTS, METHOD_LABEL, toCsvCell, type PaymentMethod } from "../lib/tuitionLedgerCore";
@@ -286,13 +286,18 @@ router.get("/accounting/summary", requireAuth, async (req: AuthenticatedRequest,
       // payment stays until its refund in Stripe is seen; money that came
       // another way is given back outside the app and no longer counted.
       if (!r.error) return ((r.data ?? []) as unknown as Record<string, unknown>[]).filter((x) => x.kind !== "enrollment" || (x.status !== undefined && x.status !== "approved" && (x.status !== "rejected" || !!x.fee_stripe_payment_intent_id)));
+      // Only a column this database doesn't have yet asks for less. Any other
+      // failure (a slow query) made the school's fees disappear from the figures.
+      if (!isMissingRelation(r.error)) throw new Error(r.error.message);
     }
     return [];
   };
   const [paidFees, deposits, donations] = await Promise.all([feeRows(), admissionDepositsInRange(schoolId, `${from}T00:00:00.000Z`, toExcl), donationsInRange(schoolId, `${from}T00:00:00.000Z`, toExcl)]);
 
-  const ledgerRevenue = await tuitionRevenueForRange(schoolId, from, to).catch(() => null);
-  const ledgerEntries = ledgerRevenue ? await ledgerEntriesInRange(schoolId, from, to).catch(() => null) : null;
+  // null: no ledger in this database yet. A ledger that can't be read fails:
+  // falling back to the installments then left out every cash payment.
+  const ledgerRevenue = await tuitionRevenueForRange(schoolId, from, to);
+  const ledgerEntries = ledgerRevenue ? await ledgerEntriesInRange(schoolId, from, to) : null;
 
   const norm = (c: unknown) => String(c || "usd").toLowerCase();
   const by = new Map<string, CurrencyPL>();
@@ -435,7 +440,7 @@ router.get("/accounting/export/payments", requireAuth, async (req: Authenticated
 
   // A date that isn't a real day (?from=2026-02-30) failed the query and the
   // export silently fell back to the old one-row-per-plan format: ignore it.
-  const ledger = await ledgerEntriesInRange(schoolId, isCalendarDate(q.from) ? q.from : "1900-01-01", isCalendarDate(q.to) ? q.to : "2999-12-31").catch(() => null);
+  const ledger = await ledgerEntriesInRange(schoolId, isCalendarDate(q.from) ? q.from : "1900-01-01", isCalendarDate(q.to) ? q.to : "2999-12-31");
   if (ledger) {
     const names = await profileNames([...ledger.map((e) => e.student_id), ...ledger.map((e) => e.recorded_by ?? "")]);
     const ids = Array.from(new Set(ledger.map((e) => e.student_id)));

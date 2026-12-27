@@ -1,3 +1,4 @@
+import { must } from "../lib/must";
 import { Router, type IRouter, type Response } from "express";
 import { supabaseAdmin } from "../lib/supabase";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
@@ -98,11 +99,11 @@ router.put("/certificates/settings", requireAuth, async (req: AuthenticatedReque
   }
 
   try {
-    const { data: existing } = await supabaseAdmin
+    const existing = must(await supabaseAdmin
       .from("certificate_settings")
       .select("configured_at")
       .eq("school_id", schoolId)
-      .maybeSingle();
+      .maybeSingle());
     const now = new Date().toISOString();
     const { error } = await supabaseAdmin.from("certificate_settings").upsert(
       {

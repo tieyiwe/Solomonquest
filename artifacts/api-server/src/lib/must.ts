@@ -5,7 +5,17 @@
  * event was then answered 200 and never sent again. Throwing instead makes
  * the webhook answer 500, so Stripe asks again.
  */
-export function must<T>(r: { data: T; error: { message: string } | null }): T {
-  if (r.error) throw new Error(r.error.message);
+export function must<T>(r: { data: T; error: DbError | null }): T {
+  if (r.error) throw Object.assign(new Error(r.error.message), { dbCode: r.error.code });
   return r.data;
+}
+
+type DbError = { message: string; code?: string };
+
+/** A table or column this database doesn't have yet: its SQL file wasn't run. */
+export const notThere = (code: string | undefined): boolean => ["42P01", "PGRST205", "42703", "PGRST204"].includes(code ?? "");
+
+/** must(), for a table that may not be there yet: null then. */
+export function mustIfThere<T>(r: { data: T; error: DbError | null }): T | null {
+  return r.error && notThere(r.error.code) ? null : must(r);
 }

@@ -1,3 +1,4 @@
+import { must } from "./must";
 import { supabaseAdmin } from "./supabase";
 import { teacherOfRecordLink } from "./staffLinks";
 import { memberIdsWithRole } from "./memberships";
@@ -191,12 +192,13 @@ async function activeEnrolled(courseId: string, studentIds: string[]): Promise<S
   const out = new Set<string>();
   const unique = Array.from(new Set(studentIds.filter(Boolean)));
   for (let i = 0; i < unique.length; i += 150) {
-    const { data } = await supabaseAdmin
+    // Not answered isn't "not enrolled": these marks were dropped, with "saved" for the rest.
+    const data = must(await supabaseAdmin
       .from("course_enrollments")
       .select("student_id")
       .eq("course_id", courseId)
       .eq("status", "active")
-      .in("student_id", unique.slice(i, i + 150));
+      .in("student_id", unique.slice(i, i + 150)));
     for (const e of data ?? []) out.add(e.student_id as string);
   }
   return out;

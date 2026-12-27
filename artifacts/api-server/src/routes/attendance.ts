@@ -1,3 +1,4 @@
+import { must } from "../lib/must";
 import { studentsNow } from "../lib/courseLeavers";
 import { Router, type IRouter } from "express";
 import { supabaseAdmin } from "../lib/supabase";
@@ -122,12 +123,12 @@ function courseJson(c: CourseScheduleRow) {
 async function activeStudentIds(courseId: string): Promise<string[]> {
   const out: string[] = [];
   for (let from = 0; ; from += 1000) {
-    const { data } = await supabaseAdmin
+    const data = must(await supabaseAdmin
       .from("course_enrollments")
       .select("student_id")
       .eq("course_id", courseId)
       .eq("status", "active")
-      .range(from, from + 999);
+      .range(from, from + 999));
     out.push(...(data ?? []).map((e) => e.student_id as string));
     if (!data || data.length < 1000) break;
   }
@@ -235,11 +236,12 @@ router.put("/courses/:courseId/attendance/roll", requireAuth, async (req: Authen
   if (body.markAllPresent === true) {
     // Everyone not yet marked becomes present; marks already made stand.
     const ids = await activeStudentIds(access.course.id);
-    const { data: marked } = await supabaseAdmin
+    // (Not known isn't "nobody is marked": the absent became present.)
+    const marked = must(await supabaseAdmin
       .from("attendance")
       .select("student_id")
       .eq("course_id", access.course.id)
-      .eq("session_date", d.date);
+      .eq("session_date", d.date));
     const done = new Set((marked ?? []).map((r) => r.student_id as string));
     entries = ids.filter((id) => !done.has(id)).map((studentId) => ({ studentId, status: "present" as const }));
   } else {
@@ -439,13 +441,14 @@ router.get("/attendance/my-today", requireAuth, async (req: AuthenticatedRequest
 async function allRecords(courseId: string): Promise<Row[]> {
   const out: Row[] = [];
   for (let from = 0; ; from += 1000) {
-    const { data, error } = await supabaseAdmin
+    // A page that can't be read fails: the summary and the export were
+    // otherwise given out with part of the marks, as if that were all.
+    const data = must(await supabaseAdmin
       .from("attendance")
       .select(RECORD_COLUMNS)
       .eq("course_id", courseId)
       .order("session_date", { ascending: false })
-      .range(from, from + 999);
-    if (error || !data) break;
+      .range(from, from + 999)) ?? [];
     out.push(...data);
     if (data.length < 1000) break;
   }
@@ -619,6 +622,7 @@ router.get("/courses/:courseId/attendance/export.csv", requireAuth, async (req: 
 
 // ─── A student's own history ──────────────────────────────────────────────────
 
+const RECORDS_LISTED = 1000;
 router.get("/students/:id/attendance", requireAuth, async (req: AuthenticatedRequest, res): Promise<void> => {
   const rawId = param(req.params.id);
   const studentId = rawId === "me" ? req.userId ?? "" : rawId;
@@ -680,13 +684,18 @@ router.get("/students/:id/attendance", requireAuth, async (req: AuthenticatedReq
   }
   const [{ data: courses }, { data: records }, { data: sessions }, thresholds] = await Promise.all([
     supabaseAdmin.from("courses").select(COURSE_SCHEDULE_COLUMNS).in("id", courseIds),
-    supabaseAdmin.from("attendance").select(RECORD_COLUMNS).eq("student_id", studentId).in("course_id", courseIds).order("session_date", { ascending: false }).limit(1000),
+    // Every mark, however many: the counts and percentages below are of all
+    // of them. With only the newest 1,000 a student of a few years had the
+    // older courses counted in part, and a wrong overall percentage.
+    supabaseAdmin.from("attendance").select(RECORD_COLUMNS).eq("student_id", studentId).in("course_id", courseIds).order("session_date", { ascending: false }).order("id", { ascending: true }),
     supabaseAdmin.from("attendance_sessions").select("course_id, session_date, starts_at").in("course_id", courseIds).order("session_date", { ascending: false }).limit(2000),
     getRiskThresholds(role === "super_admin" ? (student.school_id as string | null) : req.schoolId ?? null),
   ]);
   const courseById = new Map(((courses ?? []) as unknown as CourseScheduleRow[]).map((c) => [c.id, c]));
   const startOf = new Map((sessions ?? []).map((s) => [`${s.course_id}:${s.session_date}`, s.starts_at as string | null]));
-  const people = await profilesById((records ?? []).map((r: Row) => r.marked_by as string));
+  // The list itself stays at the newest 1,000 marks (the page shows recent ones).
+  const listed = (records ?? []).slice(0, RECORDS_LISTED);
+  const people = await profilesById(listed.map((r: Row) => r.marked_by as string));
   const perCourse = courseIds
     .filter((id) => courseById.has(id))
     .map((id) => {
@@ -709,7 +718,7 @@ router.get("/students/:id/attendance", requireAuth, async (req: AuthenticatedReq
     thresholds: { minAttendancePercent: thresholds.minAttendancePercent, maxConsecutiveAbsences: thresholds.maxConsecutiveAbsences },
     overall: { ...overall, percent: overallPct === null ? null : round1(overallPct) },
     courses: perCourse,
-    records: (records ?? []).map((r: Row) => {
+    records: listed.map((r: Row) => {
       const c = courseById.get(r.course_id as string);
       return {
         courseId: r.course_id,

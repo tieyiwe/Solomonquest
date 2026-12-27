@@ -72,7 +72,7 @@ jobs:
           - name: core
             suites: rc join delete-users delete-errors schools courses course-delete rls attacks tenant tuition-flex student-isolation public
           - name: records
-            suites: quizzes records attendance-roll data-lifecycle
+            suites: quizzes records attendance-roll scale data-lifecycle
           - name: multi-owner
             suites: multi-owner viewonly assist notifications
           - name: enrollment
@@ -87,6 +87,8 @@ jobs:
             suites: db-down-money
           - name: db-down-people
             suites: db-down-people
+          - name: db-down-content
+            suites: db-down-content
     services:
       postgres:
         image: postgres:16

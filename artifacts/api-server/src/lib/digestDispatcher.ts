@@ -18,6 +18,8 @@ import { executeRun, mapSettingsRow, scheduleFor } from "./parentDigest";
  * Disabled schools, manual-only schedules and suspended schools are skipped.
  */
 const BATCH = 20;
+/** A run that failed before anything went out is tried again for this long. */
+const RETRY_MS = 6 * 3_600_000;
 
 export async function dispatchDueDigests(now = new Date()): Promise<number> {
   const { data: due, error } = await supabaseAdmin
@@ -41,6 +43,10 @@ export async function dispatchDueDigests(now = new Date()): Promise<number> {
     const slot = row.next_run_at as string;
     const next = scheduleFor(settings, now, new Date(slot));
 
+    // Asked before the slot is taken: without an answer the next tick tries again.
+    const { data: school, error: schoolError } = await supabaseAdmin.from("schools").select("is_active").eq("id", settings.schoolId).maybeSingle();
+    if (schoolError) continue;
+
     const { data: claimed } = await supabaseAdmin
       .from("school_digest_settings")
       .update({ next_run_at: next, last_run_at: now.toISOString() })
@@ -50,7 +56,6 @@ export async function dispatchDueDigests(now = new Date()): Promise<number> {
       .maybeSingle();
     if (!claimed) continue; // another instance took it (or settings changed)
 
-    const { data: school } = await supabaseAdmin.from("schools").select("is_active").eq("id", settings.schoolId).maybeSingle();
     if (school && school.is_active === false) continue;
 
     const { data: run, error: runError } = await supabaseAdmin
@@ -69,7 +74,13 @@ export async function dispatchDueDigests(now = new Date()): Promise<number> {
     }
     started++;
     // Await so one instance works through due schools one at a time.
-    await executeRun(run.id as string, settings.schoolId, settings);
+    const outcome = await executeRun(run.id as string, settings.schoolId, settings);
+    // The database didn't answer while it was being written: nobody got
+    // anything, and nobody would until next week. The slot is given back.
+    if (outcome === "not started" && now.getTime() - new Date(slot).getTime() < RETRY_MS) {
+      const { error: undo } = await supabaseAdmin.from("digest_runs").delete().eq("id", run.id as string);
+      if (!undo) await supabaseAdmin.from("school_digest_settings").update({ next_run_at: slot, last_run_at: row.last_run_at ?? null }).eq("school_id", settings.schoolId).eq("next_run_at", next as string);
+    }
   }
   return started;
 }

@@ -1,3 +1,4 @@
+import { must } from "./must";
 import { supabaseAdmin } from "./supabase";
 import { schoolRoleOf, schoolRolesOf } from "./tenant";
 
@@ -13,7 +14,7 @@ import { schoolRoleOf, schoolRolesOf } from "./tenant";
  */
 export async function parentBooksSchool(parentSchoolId: string | null | undefined, studentId: string): Promise<string | null> {
   if (parentSchoolId) return (await schoolRoleOf(studentId, parentSchoolId)) ? parentSchoolId : null;
-  const { data } = await supabaseAdmin.from("profiles").select("school_id").eq("id", studentId).maybeSingle();
+  const data = must(await supabaseAdmin.from("profiles").select("school_id").eq("id", studentId).maybeSingle());
   return (data?.school_id as string | null | undefined) ?? null;
 }
 
@@ -33,7 +34,7 @@ export async function parentsForSchoolMany(links: ReadonlyMap<string, readonly s
   const activeSchool = new Map<string, string | null>();
   const everyone = [...parentIds, ...studentIds];
   for (let i = 0; i < everyone.length; i += 200) {
-    const { data } = await supabaseAdmin.from("profiles").select("id, school_id").in("id", everyone.slice(i, i + 200));
+    const data = must(await supabaseAdmin.from("profiles").select("id, school_id").in("id", everyone.slice(i, i + 200)));
     for (const r of data ?? []) activeSchool.set(r.id as string, (r.school_id as string | null) ?? null);
   }
   for (const [sid, pids] of links) {

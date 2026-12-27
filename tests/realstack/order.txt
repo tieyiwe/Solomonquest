@@ -106,3 +106,4 @@ platform-controls.sql
 course-class-time.sql
 prerequisites.sql
 view-as-standing.sql
+foreign-key-indexes-2.sql

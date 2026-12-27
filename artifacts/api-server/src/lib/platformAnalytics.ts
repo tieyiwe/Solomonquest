@@ -1,3 +1,4 @@
+import { appendAll } from "./appendAll";
 import { supabaseAdmin } from "./supabase";
 import { logger } from "./logger";
 import { computeStatement, normCurrency, type BillItem, type LedgerEntryLite } from "./tuitionLedgerCore";
@@ -222,7 +223,7 @@ export async function loadTuitionFigures(schoolIds: string[], from: string, to: 
       .in("payment_id", payments.map((p) => p.id))
       .order("id", { ascending: true });
     if (error) throw new Error(error.message);
-    installments.push(...((data ?? []) as InstallmentRow[]));
+    appendAll(installments, (data ?? []) as InstallmentRow[]);
   }
 
   let entries: LedgerRow[] = [];

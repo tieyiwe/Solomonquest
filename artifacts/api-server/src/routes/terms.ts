@@ -1,3 +1,4 @@
+import { must } from "../lib/must";
 import { Router, type IRouter } from "express";
 import { supabaseAdmin } from "../lib/supabase";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
@@ -147,7 +148,7 @@ router.patch("/terms/:id", requireAuth, async (req: AuthenticatedRequest, res): 
     return;
   }
   if (startDate !== undefined || endDate !== undefined) {
-    const { data: current } = await supabaseAdmin.from("terms").select("start_date, end_date").eq("id", id).maybeSingle();
+    const current = must(await supabaseAdmin.from("terms").select("start_date, end_date").eq("id", id).maybeSingle());
     const start = String(startDate ?? current?.start_date ?? "").slice(0, 10);
     const end = String(endDate ?? current?.end_date ?? "").slice(0, 10);
     if (start && end && end < start) {

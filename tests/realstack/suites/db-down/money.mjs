@@ -75,6 +75,7 @@ const MORE = {
   "settings: payment instructions": ["adminA", "PUT", "/accounting/payment-instructions", { paymentInstructions: "At the office" }],
   "an expense": ["adminA", "POST", "/accounting/expenses", { category: "Rent", amountCents: 5000, expenseDate: day, description: "May", requestId: "5a1e0000-0000-4000-8000-000000000001" }, undefined, { modes: all }],
   "reminders sent": ["adminA", "POST", "/accounting/reminders/send", { studentIds: ["s1"] }],
+  "reminders sent to the parents as well": ["adminA", "POST", "/accounting/reminders/send", { studentIds: ["s1"], notifyParents: true }, undefined, { also: ["tuition_reminders"], accept: /^POST \/(notifications|tuition_reminders)/, settle: 100 }],
   "donation: promised": [null, "POST", "/schools/sA/donations", { name: "Dan Donor", email: "dan@x.test", amountCents: 5000, method: "other", locale: "en", requestId: "5a1e0000-0000-4000-8000-000000000002" }, undefined, { modes: all }],
   "giving settings": ["adminA", "PUT", "/giving/settings", { sponsorshipEnabled: true, minPercent: 60, sponsorshipMessage: null, donationsEnabled: true, donationMessage: null, donationInstructions: "Bring a cheque.", amounts: [2500], currency: "usd", programMinimums: [{ programId: "prog1", minPercent: 75 }] }],
   "sponsorship: a new share": ["adminA", "PATCH", "/giving/sponsorships/apSp", { percent: 80, contacted: true }],
@@ -112,10 +113,14 @@ const READS = {
   "giving settings": ["adminA", "/giving/settings"],
   "payment instructions": ["adminA", "/accounting/payment-instructions"],
   "disputed payments": ["adminA", "/accounting/disputes"],
+  "public: courses and what they cost": [null, "/schools/sA/standalone-courses"],
+  "public: programs and what applying costs": [null, "/schools/sA/admissions/public"],
 };
 await writes(BOOKS, ["blip", "lost"]);
 await writes(MORE);
 await twiceWhileSlow({ "zelle: reported payment confirmed": BOOKS["zelle: reported payment confirmed"], "zelle: application fee confirmed": BOOKS["zelle: application fee confirmed"], "a charge started in installments": BOOKS["a charge started in installments"], "marked paid": BOOKS["marked paid"], "marked paid: a charge without installments": BOOKS["marked paid: a charge without installments"], "a payment voided": BOOKS["a payment voided"], "donation: received": BOOKS["donation: received"] });
 await guards(GUARDS);
 await reads(READS);
+// A read given up for taking too long: elsewhere a page may go on without it, never where it says what money there is.
+await reads(READS, { slow: true });
 process.exit(ctx.finish() ? 1 : 0);

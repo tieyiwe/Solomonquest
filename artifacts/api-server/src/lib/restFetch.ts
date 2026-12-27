@@ -6,7 +6,9 @@
  *     (1000 by default), silently. A read without an explicit limit/range
  *     (a course roster, a school's students, a fan-out audience, a ledger)
  *     stopped at 1000 rows for a bigger school. Such reads are now paged
- *     (limit/offset) until a short page comes back.
+ *     (limit/offset) until a short page comes back, in one fixed order
+ *     (lib/tableKeys.ts): without it a row saved meanwhile moved, was read
+ *     twice, and another was missing from the balances.
  *
  *  2. URL length. `.in("id", ids)` puts every id in the query string; a few
  *     hundred uuids exceed the gateway's URL/header limit and the request
@@ -22,16 +24,19 @@
  *     .single() its usual "0 rows" error). Writes keep the error.
  *
  * Only plain table reads/writes are touched: single-object reads
- * (.single()), .range(), a .limit() within the cap, HEAD counts, CSV and RPC calls
+ * (.single()), .range() (given a fixed order), a .limit() within the cap, HEAD counts, CSV and RPC calls
  * go straight through.
  */
 
+import { appendAll } from "./appendAll";
 import { logger } from "./logger";
 import { noteFailure } from "./dbFailures";
+import { totalOrder } from "./tableKeys";
 
 const MAX_ROWS = Number(process.env.SUPABASE_MAX_ROWS ?? 1000) || 1000;
 const MAX_URL = 6000;
-const MAX_PAGES = 200;
+/** A million rows. A longer list is refused, never cut short without a word. */
+const maxPages = () => Number(process.env.REST_MAX_PAGES) || 1000;
 
 type Json = Record<string, unknown>;
 
@@ -185,18 +190,29 @@ async function fetchAllPages(url: URL, init: RequestInit): Promise<{ res: Respon
     return { res: new Response(body, { status: first.status, statusText: first.statusText, headers: first.headers }), total: null };
   }
   if (!Array.isArray(rows)) return { res: new Response(body, { status: first.status, statusText: first.statusText, headers: first.headers }), total: null };
-  const all: unknown[] = rows;
-  let page = rows as unknown[];
-  for (let n = 1; page.length >= MAX_ROWS && all.length < want && n < MAX_PAGES; n++) {
-    const next = new URL(url.toString());
+  // One page: the whole list came at once.
+  if (rows.length < MAX_ROWS || rows.length >= want) return { res: first, rows, total: totalFrom(first) };
+  // More: from the start again, now in an order no change can disturb. (Not
+  // asked of the first read: sorting by key can make the database walk a
+  // whole table to find a school's few rows.)
+  const ordered = new URL(url.toString());
+  ordered.searchParams.set("order", totalOrder(url.pathname.split("/").pop() ?? "", url.searchParams.get("order")));
+  const all: unknown[] = [];
+  for (let n = 0; ; n++) {
+    if (n >= maxPages()) {
+      const message = `A list of ${url.pathname} is longer than ${maxPages() * MAX_ROWS} rows`;
+      logger.error({ path: url.pathname }, `[rest] ${message}`);
+      return { res: new Response(JSON.stringify({ code: "SQ_TOO_LONG", message }), { status: 500, headers: { "content-type": "application/json" } }), total: null };
+    }
+    const next = new URL(ordered.toString());
     next.searchParams.set("limit", String(Math.min(MAX_ROWS, want - all.length)));
     next.searchParams.set("offset", String(n * MAX_ROWS));
     const r = await fetchRest(next, init, "GET");
     if (!r.ok) return { res: r, total: null };
-    page = (await r.json()) as unknown[];
-    all.push(...page);
+    const page = (await r.json()) as unknown[];
+    appendAll(all, page);
+    if (page.length < MAX_ROWS || all.length >= want) break;
   }
-  if (all.length > want) all.length = want;
   return { res: first, rows: all, total: totalFrom(first) };
 }
 
@@ -213,6 +229,11 @@ async function send(input: string | URL | Request, init: RequestInit, href: stri
     return fetch(input, init);
   }
   const url = new URL(href);
+  // .range(): a page of a list. The same rule as below: one fixed order.
+  if (method === "GET" && url.searchParams.has("offset")) {
+    url.searchParams.set("order", totalOrder(url.pathname.split("/").pop() ?? "", url.searchParams.get("order")));
+    return fetchRest(url, init, method);
+  }
   const headers = new Headers(init.headers);
   const accept = headers.get("accept") ?? "";
   // A limit above the cap was cut at the cap without a word: an export "of up
@@ -221,7 +242,6 @@ async function send(input: string | URL | Request, init: RequestInit, href: stri
   const pageable =
     method === "GET" &&
     (!url.searchParams.has("limit") || overCap) &&
-    !url.searchParams.has("offset") &&
     !headers.has("range") &&
     !accept.includes("vnd.pgrst") &&
     !accept.includes("text/csv");
@@ -255,7 +275,7 @@ async function send(input: string | URL | Request, init: RequestInit, href: stri
       if (text) {
         try {
           const j = JSON.parse(text);
-          if (Array.isArray(j)) rows.push(...j);
+          if (Array.isArray(j)) appendAll(rows, j);
         } catch {
           /* not JSON: nothing to merge */
         }
@@ -285,7 +305,7 @@ async function send(input: string | URL | Request, init: RequestInit, href: stri
       got.total = totalFrom(got.res);
     }
     first ??= got.res;
-    all.push(...rows!);
+    appendAll(all, rows!);
     total = total !== null && got.total !== null ? total + got.total : null;
   }
   const order = url.searchParams.get("order");
