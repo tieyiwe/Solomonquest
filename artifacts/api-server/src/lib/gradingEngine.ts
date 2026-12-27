@@ -120,7 +120,13 @@ export async function gradeSubmission(params: GradeSubmissionParams): Promise<Gr
   // consistent. Lateness is re-measured now against the student's effective
   // due date (an extension may have been granted after they handed in).
   if (assignment && hasLateColumns(assignment) && "raw_grade" in existing) {
-    const ext = existing.student_id ? await getExtension(existing.assignment_id as string, existing.student_id as string) : null;
+    let ext: Awaited<ReturnType<typeof getExtension>>;
+    try {
+      ext = existing.student_id ? await getExtension(existing.assignment_id as string, existing.student_id as string) : null;
+    } catch (err) {
+      console.warn("[gradingEngine] extension lookup failed:", (err as Error)?.message);
+      return { ok: false, status: 500, error: "The grade could not be saved. Please try again." };
+    }
     const due = effectiveDueDate(assignment.due_date as string | null, ext);
     const mins = minutesLate(existing.submitted_at as string | null, due);
     const pct = penaltyPercent(latePolicyOf(assignment), mins, ext?.waivePenalty === true);

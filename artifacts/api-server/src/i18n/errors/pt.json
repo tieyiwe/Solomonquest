@@ -831,6 +831,7 @@
  "The file must come from the submission upload endpoint": "O arquivo precisa ser enviado pela própria página da tarefa",
  "The finish date can't be before the start date.": "A data de término não pode ser antes da data de início.",
  "The forum is not enabled for your school.": "O fórum não está ativado para a sua escola.",
+ "The extension was changed, but the student's mark couldn't be updated. Do it again in a moment.": "O prazo foi alterado, mas a nota do estudante não pôde ser atualizada. Faça de novo daqui a pouco.",
  "The grade could not be saved. Please try again.": "Não foi possível salvar a nota. Tente novamente.",
  "The grade is not on the student's transcript yet. Save it again in a moment.": "A nota ainda não está no histórico do aluno. Salve de novo em instantes.",
  "The helper hasn't asked for this.": "Quem ajuda não pediu isto.",

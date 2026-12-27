@@ -831,6 +831,7 @@
  "The file must come from the submission upload endpoint": "Faili lazima ipakiwe kupitia ukurasa wa kazi",
  "The finish date can't be before the start date.": "Tarehe ya kumaliza haiwezi kuwa kabla ya tarehe ya kuanza.",
  "The forum is not enabled for your school.": "Jukwaa la majadiliano halijawashwa kwa shule yako.",
+ "The extension was changed, but the student's mark couldn't be updated. Do it again in a moment.": "Muda wa ziada umebadilishwa, lakini alama ya mwanafunzi haikuweza kusasishwa. Fanya tena baada ya muda mfupi.",
  "The grade could not be saved. Please try again.": "Alama haikuweza kuhifadhiwa. Jaribu tena.",
  "The grade is not on the student's transcript yet. Save it again in a moment.": "Alama bado haipo kwenye nakala ya alama ya mwanafunzi. Ihifadhi tena baada ya muda mfupi.",
  "The helper hasn't asked for this.": "Msaidizi hajaomba hili.",

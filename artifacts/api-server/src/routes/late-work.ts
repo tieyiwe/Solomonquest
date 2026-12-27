@@ -1,4 +1,4 @@
-import { Router, type IRouter } from "express";
+import { Router, type IRouter, type Response } from "express";
 import { supabaseAdmin } from "../lib/supabase";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { mapExtension, recomputeSubmissionLateness } from "../lib/lateWork";
@@ -129,9 +129,7 @@ router.put("/assignments/:id/extensions/:studentId", requireAuth, async (req: Au
     return;
   }
 
-  await recomputeSubmissionLateness(assignment.id, studentId).catch((err) =>
-    logger.warn({ err }, "recompute lateness after extension failed")
-  );
+  if (!(await remarked(res, assignment.id, studentId))) return;
 
   const dueAt = data.extended_due_at as string;
   dispatchNotifications({
@@ -152,6 +150,18 @@ router.put("/assignments/:id/extensions/:studentId", requireAuth, async (req: Au
   res.json(mapExtension(data));
 });
 
+/** The penalty of work already handed in follows the extension; if it can't, that is said (doing the same again puts it right). */
+async function remarked(res: Response, assignmentId: string, studentId: string): Promise<boolean> {
+  try {
+    await recomputeSubmissionLateness(assignmentId, studentId);
+    return true;
+  } catch (err) {
+    logger.error({ err: (err as Error)?.message, assignmentId, studentId }, "recompute lateness after an extension change failed");
+    res.status(500).json({ error: "The extension was changed, but the student's mark couldn't be updated. Do it again in a moment." });
+    return false;
+  }
+}
+
 router.delete("/assignments/:id/extensions/:studentId", requireAuth, async (req: AuthenticatedRequest, res): Promise<void> => {
   const access = await loadManagedAssignment(req, param(req.params.id));
   if (!access.ok) {
@@ -168,9 +178,7 @@ router.delete("/assignments/:id/extensions/:studentId", requireAuth, async (req:
     res.status(400).json({ error: error.message });
     return;
   }
-  await recomputeSubmissionLateness(access.assignment.id, studentId).catch((err) =>
-    logger.warn({ err }, "recompute lateness after extension removal failed")
-  );
+  if (!(await remarked(res, access.assignment.id, studentId))) return;
   res.sendStatus(204);
 });
 
