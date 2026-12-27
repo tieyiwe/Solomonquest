@@ -291,6 +291,20 @@ await check("a parent from another school can't open the child's receipts at thi
   }
 });
 
+await check("two admins (or a double click) sending the same balance reminder at once: each student hears once", async () => {
+  ok(await setPlan({ courseId: "cS", amountCents: 50000, currency: "usd", allowFullPayment: true, allowInstallments: false }), "price", 201);
+  ok(await enroll("cS", "s1"), "enrol", 201);
+  await ctx.settle(300);
+  emails.length = 0;
+  sql(`delete from notifications; delete from tuition_reminders`);
+  const both = await Promise.all([1, 2, 3].map(() => call("POST", "/accounting/reminders/send", "adminA", { studentIds: [u("s1")] })));
+  const got = both.map((r) => ok(r, "reminder"));
+  await ctx.settle(200);
+  const mails = emails.filter((m) => m.to === "s1@x.test").length;
+  expect(mails === 1 && one(`select count(*) from notifications where type = 'tuition_reminder'`) === "1", `${mails} e-mails, ${one(`select count(*) from notifications where type = 'tuition_reminder'`)} notices`);
+  expect(got.filter((r) => r.sent === 1).length === 1 && got.filter((r) => r.skippedRecent === 1).length === 2, JSON.stringify(got.map((r) => [r.sent, r.skippedRecent])));
+});
+
 await check("emailing a receipt or a balance reminder to parents reaches only parents at that school", async () => {
   ok(await setPlan({ courseId: "cS", amountCents: 50000, currency: "usd", allowFullPayment: true, allowInstallments: false }), "price", 201);
   ok(await enroll("cS", "s1"), "enrol", 201);

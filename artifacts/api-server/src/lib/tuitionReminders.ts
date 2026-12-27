@@ -1,3 +1,4 @@
+import { inTurn } from "./checkoutGuard";
 import { must } from "./must";
 import { supabaseAdmin } from "./supabase";
 import { logger } from "./logger";
@@ -185,7 +186,16 @@ export interface ReminderResult {
 
 const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-export async function sendReminders(req: ReminderRequest) {
+/**
+ * One send at a time per school: a double click, or two admins, each found
+ * nobody reminded yet and everyone got the same reminder twice. The second
+ * now sees the first one's history and leaves those students out.
+ */
+export function sendReminders(req: ReminderRequest) {
+  return inTurn(`reminders:${req.schoolId}`, () => sendRemindersNow(req));
+}
+
+async function sendRemindersNow(req: ReminderRequest) {
   const prep = await prepare(req);
   const smtp = isSmtpConfigured();
   const studentIds = prep.eligible.map((e) => e.studentId);
