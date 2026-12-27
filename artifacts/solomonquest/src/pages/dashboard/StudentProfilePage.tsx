@@ -189,7 +189,7 @@ export default function StudentProfilePage() {
               <div className="space-y-2">
                 {courses.map((c) => (
                   <Link key={c.id} href={`/dashboard/student/courses/${c.id}`}>
-                    <div className="flex items-center justify-between p-3 rounded-lg border hover:bg-muted transition-colors cursor-pointer">
+                    <div className="flex flex-wrap items-center justify-between gap-2 p-3 rounded-lg border hover:bg-muted transition-colors cursor-pointer">
                       <span className="font-medium text-sm">{c.title}</span>
                       {c.status && (
                         <Badge variant="outline" className="text-xs capitalize">{hasKey(`profile.student.courseStatus.${c.status}`) ? t(`profile.student.courseStatus.${c.status}`) : c.status}</Badge>
@@ -214,7 +214,7 @@ export default function StudentProfilePage() {
             <CardContent>
               <div className="space-y-2">
                 {applications.map((app) => (
-                  <div key={app.id} className="flex items-center justify-between p-3 rounded-lg border">
+                  <div key={app.id} className="flex flex-wrap items-center justify-between gap-2 p-3 rounded-lg border">
                     <span className="text-sm text-muted-foreground">
                       {app.createdAt ? formatDate(app.createdAt, {}) : t("profile.student.application")}
                     </span>
