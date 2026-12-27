@@ -893,7 +893,7 @@ router.post(
           );
           if (insertError) throw insertError;
           result = { recipientCount: recipients.length };
-          summary = `Message "${subject}" sent to ${everyone > recipients.length ? `${recipients.length} of ${everyone}` : recipients.length} ${target_role}${everyone === 1 ? "" : "s"} via in-app chat.`;
+          summary = `Message "${subject}" sent to ${recipients.length} of ${everyone} ${target_role}${everyone === 1 ? "" : "s"} via in-app chat.`;
         }
       } else {
         res.status(400).json({ error: `Unknown tool: ${tool}` });
