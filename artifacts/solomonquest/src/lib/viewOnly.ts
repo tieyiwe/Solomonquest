@@ -208,6 +208,16 @@ function refused(): Response {
   });
 }
 
+/** "View as" someone, ended by the server: back to one's own account (lib/impersonation.ts). */
+async function whenViewIsOver(res: Response, input: RequestInfo | URL, init: RequestInit | undefined): Promise<void> {
+  const body = (await res.json().catch(() => null)) as { code?: string } | null;
+  if (body?.code && body.code !== "view_over") return;
+  const sent = new Headers(init?.headers ?? (input instanceof Request ? input.headers : undefined)).get("Authorization");
+  if (!sent) return;
+  const { leaveEndedView } = await import("@/lib/impersonation");
+  await leaveEndedView(sent.replace(/^Bearer /i, ""), body?.code === "view_over");
+}
+
 /** Wraps window.fetch for viewing tabs (see the comment at the top). Idempotent. */
 export function installViewOnlyFetch(): void {
   if (typeof window === "undefined" || (window as { __sqViewFetch?: boolean }).__sqViewFetch) return;
@@ -219,7 +229,11 @@ export function installViewOnlyFetch(): void {
     const help = getHelpState();
     if (help) return helpFetch(help, input, init, nativeFetch);
     const v = getViewState();
-    if (!v) return nativeFetch(input, init);
+    if (!v) {
+      const res = await nativeFetch(input, init);
+      if (res.status === 401 && urlOf(input)?.pathname.startsWith("/api/")) void whenViewIsOver(res.clone(), input, init);
+      return res;
+    }
     const url = urlOf(input);
     const method = (init?.method ?? (input instanceof Request ? input.method : "GET")).toUpperCase();
     if (url && url.origin === window.location.origin && /^\/api\//.test(url.pathname)) {

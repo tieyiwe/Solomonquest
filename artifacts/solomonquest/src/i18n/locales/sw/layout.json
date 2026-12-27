@@ -46,7 +46,11 @@
     "staff": "Mfanyakazi",
     "platform_supervisor": "Msimamizi wa jukwaa"
   },
+  "linkForAnother": "Kiungo hicho ni cha kuingia kama {{email}}. Bado uko kwenye akaunti yako: toka kwanza ili ukitumie.",
   "impersonation": {
+    "returnFirst": "Unaona akaunti ya mtu mwingine. Rudi kwanza kwenye akaunti yako.",
+    "ended": "Mwonekano huu umeisha. Umerudi kwenye akaunti yako.",
+    "doneBy": "Imefanywa na {{viewer}}, akiona kama {{name}}",
     "viewingAs": "Unaona kama {{name}} ({{role}})",
     "returnFailed": "Imeshindikana kurudi kwenye akaunti yako. Angalia mtandao kisha ujaribu tena.",
     "otherTab": "Ulifungua mwonekano huu kwenye kichupo kingine. Rudi kwenye kichupo hicho ili urejee kwenye akaunti yako.",

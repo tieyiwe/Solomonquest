@@ -1,5 +1,6 @@
 import { authErrorMessage } from "@/pages/auth/authErrors";
 import { supabase } from "./supabase";
+import { isViewingAs } from "@/lib/impersonation";
 import { t } from "@/i18n";
 import { dashboardPathForRole } from "@/lib/roleHome";
 
@@ -83,6 +84,16 @@ async function fetchMe(accessToken: string): Promise<{ id: string; role: string;
   return { id: data.id, role: data.role, email: data.email };
 }
 
+/**
+ * Not from a "View as": the account being left was saved as one of this
+ * person's own, so the viewed person's sign-in stayed on this device, in the
+ * place of the viewer's own for that school, and the view was never ended.
+ */
+async function notWhileViewing(): Promise<void> {
+  const { data: { session } } = await supabase.auth.getSession();
+  if (isViewingAs(session?.user.id)) throw new Error(t("layout.impersonation.returnFirst"));
+}
+
 /** Saves the CURRENTLY active session as a linked school, so switching back to it is instant too. */
 export async function linkCurrentSession(): Promise<void> {
   const { data: { session } } = await supabase.auth.getSession();
@@ -102,6 +113,7 @@ export async function linkCurrentSession(): Promise<void> {
 
 /** Instantly switches into a previously-linked school's saved session. */
 export async function switchToLinkedSchool(schoolId: string): Promise<void> {
+  await notWhileViewing();
   const entry = readLinked().find((s) => s.schoolId === schoolId);
   if (!entry) throw new Error(t("ui.lib.schoolNotLinked"));
 
@@ -135,6 +147,7 @@ export async function loginToSchool(
   password: string,
   remember: boolean
 ): Promise<{ schoolName: string; role: string }> {
+  await notWhileViewing();
   await linkCurrentSession().catch(() => {});
 
   const { data, error } = await supabase.auth.signInWithPassword({ email, password });

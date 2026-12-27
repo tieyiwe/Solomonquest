@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
 import { Eye, X } from "lucide-react";
-import { getImpersonationTarget, returnToOrigin, viewStartedElsewhere, type ImpersonationTarget } from "@/lib/impersonation";
+import { getImpersonationTarget, returnToOrigin, takeViewEnded, viewStartedElsewhere, type ImpersonationTarget } from "@/lib/impersonation";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
+import { refusedLinkFor } from "@/lib/supabase";
 import { t } from "@/i18n";
 import { tRich } from "@/components/common/RichText";
 import { roleLabel } from "@/lib/roleHome";
@@ -27,6 +28,18 @@ export function ImpersonationBanner() {
     window.addEventListener("storage", read);
     return () => window.removeEventListener("storage", read);
   }, [sessionUserId]);
+
+  // Said once the app has started (a notice given while it starts is lost: the
+  // Toaster isn't listening yet): it came back by itself because the server
+  // ended the view, or a link for another account was opened.
+  useEffect(() => {
+    const ended = takeViewEnded();
+    if (!ended && refusedLinkFor === null) return;
+    setTimeout(() => {
+      if (ended) toast.info(t("layout.impersonation.ended"), { duration: 10000 });
+      if (refusedLinkFor !== null) toast.info(t("layout.linkForAnother", { email: refusedLinkFor || "?" }), { duration: 15000 });
+    }, 500);
+  }, []);
 
   const target = own ?? elsewhere;
   if (!target) return null;

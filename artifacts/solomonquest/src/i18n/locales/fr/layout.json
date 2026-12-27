@@ -46,7 +46,11 @@
     "staff": "Personnel",
     "platform_supervisor": "Superviseur de la plateforme"
   },
+  "linkForAnother": "Ce lien sert à se connecter en tant que {{email}}. Vous êtes toujours sur votre propre compte : déconnectez-vous d'abord pour l'utiliser.",
   "impersonation": {
+    "returnFirst": "Vous consultez le compte d'une autre personne. Revenez d'abord à votre compte.",
+    "ended": "Cette vue est terminée. Vous êtes de retour sur votre compte.",
+    "doneBy": "Fait par {{viewer}}, en affichage en tant que {{name}}",
     "viewingAs": "Affichage en tant que {{name}} ({{role}})",
     "returnFailed": "Impossible de revenir à votre compte. Vérifiez la connexion et réessayez.",
     "otherTab": "Vous avez ouvert cette vue dans un autre onglet. Retournez-y pour revenir à votre compte.",

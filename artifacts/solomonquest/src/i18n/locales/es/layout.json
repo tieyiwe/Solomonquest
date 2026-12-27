@@ -46,7 +46,11 @@
     "staff": "Personal",
     "platform_supervisor": "Supervisor de la plataforma"
   },
+  "linkForAnother": "Ese enlace es para entrar como {{email}}. Sigues en tu propia cuenta: cierra sesión primero para usarlo.",
   "impersonation": {
+    "returnFirst": "Estás viendo la cuenta de otra persona. Vuelve primero a tu cuenta.",
+    "ended": "Esta vista ha terminado. Has vuelto a tu cuenta.",
+    "doneBy": "Hecho por {{viewer}}, viendo como {{name}}",
     "viewingAs": "Viendo como {{name}} ({{role}})",
     "returnFailed": "No se pudo volver a tu cuenta. Comprueba la conexión e inténtalo de nuevo.",
     "otherTab": "Abriste esta vista desde otra pestaña. Vuelve a esa pestaña para regresar a tu cuenta.",

@@ -46,7 +46,11 @@
     "staff": "Staff",
     "platform_supervisor": "Platform Supervisor"
   },
+  "linkForAnother": "That link signs in {{email}}. You are still signed in to your own account: sign out first to use it.",
   "impersonation": {
+    "returnFirst": "You are viewing someone else's account. Go back to your own account first.",
+    "ended": "This view has ended. You are back in your own account.",
+    "doneBy": "Done by {{viewer}}, viewing as {{name}}",
     "viewingAs": "Viewing as {{name}} ({{role}})",
     "returnFailed": "Couldn't return to your account. Check your connection and try again.",
     "otherTab": "You opened this view from another tab. Go back to that tab to return to your account.",
