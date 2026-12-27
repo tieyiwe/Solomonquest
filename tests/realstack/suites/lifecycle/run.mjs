@@ -771,7 +771,9 @@ await check("the database functions behind memberships are closed to the browser
   // sq_chat_not_cleared: read by the chat_messages policy; it only answers about the caller.
   const allowed = ["can_view_chat_message", "sq_chat_not_cleared", "can_view_forum_topic", "chat_typing_channel_id", "current_user_role", "current_user_school_id", "is_channel_member",
     // Yes/no about the caller themselves: the role switches (role-permission-rls.sql) and what they may upload (storage-buckets.sql).
-    "role_feature_on", "sq_storage_can_manage_course", "sq_storage_can_manage_school"];
+    "role_feature_on", "sq_storage_can_manage_course", "sq_storage_can_manage_school",
+    // Yes/no about the caller's own sign-in: is it a view that ended (view-as-standing.sql).
+    "sq_sign_in_open"];
   const extra = open.filter((f) => !allowed.includes(f));
   expect(extra.length === 0, "functions the browser can call: " + extra.join(", "));
   // And really called, with the right arguments, as a student and as a visitor: refused, nothing changed.
