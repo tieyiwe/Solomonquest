@@ -1961,6 +1961,30 @@ export async function journeys(env) {
     return { c, page };
   };
 
+  await jcheck("choosing the first password: with a slow server, what is typed stays when the person's profile arrives, and a new student is asked for their language after it, not on top of it", async () => {
+    const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+    sql(`update profiles set locale = null where id in ('${u("sA1")}', '${u("pw")}')`);
+    for (const [who, home, dev, wait] of [["sA1", "/dashboard/student", "iPhone SE", 0], ["sA1", "/dashboard/student", "iPhone 13", 1500], ["pw", "/dashboard/parent", "iPhone 13", 1500]]) {
+      const made = await fetch(`${process.env.SUPABASE_URL}/auth/v1/admin/generate_link`, { method: "POST", headers: { "content-type": "application/json", apikey: key, authorization: `Bearer ${key}` }, body: JSON.stringify({ type: "recovery", email: `${who.toLowerCase()}@x.test`, redirectTo: `https://app.test/auth/reset-password?next=${home}` }) });
+      const landing = (await fetch((await made.json()).action_link, { redirect: "manual" })).headers.get("location");
+      const c = await newContext(dev, { lang: "en" });
+      const page = await newPage(c);
+      if (wait) await page.route("**/api/auth/me", async (r) => { await new Promise((ok) => setTimeout(ok, wait)); await r.fallback().catch(() => {}); });
+      await page.goto(landing.replace("https://app.test", BASE), { waitUntil: "load" });
+      const boxes = page.locator("input[type=password]");
+      await boxes.first().waitFor({ timeout: 15000 });
+      for (const i of [0, 1]) await boxes.nth(i).fill(PASSWORD);
+      await page.waitForTimeout(wait + 900); // the profile is there by now
+      const kept = await boxes.evaluateAll((x) => x.map((y) => y.value.length));
+      expect(kept.length === 2 && kept.every((n) => n === PASSWORD.length), `${who} ${wait}ms: typed ${PASSWORD.length} characters, the boxes hold ${kept}`);
+      expect((await page.getByTestId("language-welcome").count()) === 0, `${who} ${wait}ms: asked for a language on top of the password`);
+      await tap(page.locator("button[type=submit]").last(), "Update password");
+      await page.waitForFunction((h) => location.pathname.startsWith(h), home, { timeout: 20000 });
+      if (who === "sA1") await page.getByTestId("language-welcome").waitFor({ timeout: 10000 });
+      await c.close();
+    }
+  });
+
   await jcheck("sponsoring: the owner turns it on with a smallest share, a visitor sponsors a student on a 320px phone, the student hears nothing until the owner has spoken with the sponsor and approves; then both set up their accounts and see the share; ending it takes the access away", async () => {
     await activate("own", "sA");
     const prog = u("progA");

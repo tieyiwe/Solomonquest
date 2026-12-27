@@ -1195,7 +1195,8 @@
   "A sweep that blames the next request": null,
   "A form that opens but takes no typing": null,
   "An error shown as \"{}\"": null,
-  "Labels cut only with a wide font": null
+  "Labels cut only with a wide font": null,
+  "The page is rebuilt under someone's fingers": null
  },
  "runs": [
   {

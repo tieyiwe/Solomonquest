@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useLocation } from "wouter";
 import { Check, Globe } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -33,6 +34,7 @@ export function languageChoicePending(user: MaybeProfile): boolean {
 export function LanguageWelcome() {
   const { user } = useAuth() as { user?: MaybeProfile };
   const [open, setOpen] = useState(false);
+  const [path] = useLocation();
   // English unless the school chose a default language for its people.
   const schoolDefault = SUPPORTED_LANGUAGES.find((l) => l.ready && l.code === user?.schoolDefaultLocale)?.code;
   const [choice, setChoice] = useState<Locale>(schoolDefault ?? "en");
@@ -42,7 +44,9 @@ export function LanguageWelcome() {
     setOpen(languageChoicePending(user));
   }, [user?.id, user?.role, user?.locale]);
 
-  if (!open || !user?.id) return null;
+  // Someone choosing their first password is signed in already: ask once they are past it,
+  // not on top of the boxes they are typing in.
+  if (!open || !user?.id || /^\/(auth|invite)\//.test(path)) return null;
   const userId = user.id;
 
   const confirm = async () => {

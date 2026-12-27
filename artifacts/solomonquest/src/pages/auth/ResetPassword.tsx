@@ -6,6 +6,7 @@ import { safeRedirectPath } from "@/lib/roleHome";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
+import { useAuth } from "@/contexts/AuthContext";
 import { openedFromRecoveryLink, supabase } from "@/lib/supabase";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
@@ -37,8 +38,18 @@ type ResetPasswordFormValues = z.infer<ReturnType<typeof makeResetPasswordSchema
 export default function ResetPassword() {
   const [isLoading, setIsLoading] = useState(false);
   const [isValidSession, setIsValidSession] = useState<boolean | null>(null);
+  const passwordMin = usePlatformStatus().passwordMinLength;
   const [_, setLocation] = useLocation();
   const queryClient = useQueryClient();
+  // The link signs the person in, and every page starts afresh once their profile is there:
+  // boxes shown before that lost what was typed. Six seconds at most, for a server that doesn't answer.
+  const { isLoading: profileComing } = useAuth();
+  const [settled, setSettled] = useState(false);
+  useEffect(() => {
+    if (!profileComing) { setSettled(true); return; }
+    const timer = window.setTimeout(() => setSettled(true), 6000);
+    return () => window.clearTimeout(timer);
+  }, [profileComing]);
   // Where to go once the password is set (e.g. an admitted student's set-up
   // link carries ?next=/dashboard/student). Same site only.
   const next = safeRedirectPath(new URLSearchParams(useSearch()).get("next"));
@@ -128,11 +139,11 @@ export default function ResetPassword() {
   return (
     <AuthShell>
       <AuthHeading eyebrow={t("auth.accountHelp")} title={t("auth.reset.title")}>
-        {t("auth.reset.lead", { count: usePlatformStatus().passwordMinLength })}
+        {t("auth.reset.lead", { count: passwordMin })}
       </AuthHeading>
 
       {/* Loading state while we determine session validity */}
-      {isValidSession === null && (
+      {(isValidSession === null || (isValidSession && !settled)) && (
         <div className="flex items-center justify-center py-8" role="status" aria-label={t("auth.reset.checking")}>
           <Loader2 className="h-6 w-6 animate-spin text-ink-soft" />
         </div>
@@ -161,7 +172,7 @@ export default function ResetPassword() {
       )}
 
       {/* Valid recovery session — show the form */}
-      {isValidSession === true && (
+      {isValidSession === true && settled && (
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-5" noValidate>
             <FormField
@@ -172,7 +183,7 @@ export default function ResetPassword() {
                   <FormLabel className={authLabel}>{t("auth.reset.newPassword")}</FormLabel>
                   <FormControl>
                     <Input
-                      placeholder={t("auth.fields.atLeastChars", { count: 8 })}
+                      placeholder={t("auth.fields.atLeastChars", { count: passwordMin })}
                       type="password"
                       autoComplete="new-password"
                       aria-describedby="reset-password-rules"

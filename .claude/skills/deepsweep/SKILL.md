@@ -609,3 +609,5 @@ Each entry is a kind of bug that was missed before. Check every one on every swe
 - **An error shown as "{}":** when a service answers 5xx, its library can give an object printed as text for a message, and the page showed exactly that. Make every outside service answer 500 once and read what the person sees.
 
 - **Labels cut only with a wide font:** the small-phone layout checks passed on one machine and failed on GitHub's, four labels in three runs, because its font is wider (as some phones' is). Run the `buttons,` checks of every role with `FONTCONFIG_FILE=$PWD/tests/ui/wide-font.conf` before pushing a layout change.
+
+- **The page is rebuilt under someone's fingers:** a set-up link signs the person in, and when their profile arrived a moment later the page started afresh and the language window opened on top: the password being typed was gone. It showed as a rare "slow" test failure on GitHub. A test that fails now and then is a finding until proven otherwise; type early with the server's answers delayed (`/api/auth/me` by 1.5 s) on every page a signed-in person can open from a link.
