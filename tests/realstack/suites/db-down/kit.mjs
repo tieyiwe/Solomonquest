@@ -43,6 +43,9 @@ export async function makeKit({ name, seedObject, afterSeed, services = ["rest"]
   const picked = (n) => only.split("|").some((o) => n.includes(o));
   const alsoCompared = new Set(compared);
   const tables = sql(`select table_name from information_schema.tables where table_schema='public' and table_type='BASE TABLE' order by 1`).trim().split("\n").filter((t) => alsoCompared.has(t) || (!NOISE.has(t) && !HEALS.has(t) && !/log$|logs$|activity|usage|_runs$|heartbeat/.test(t)));
+  // "Today" is another day once a run passes midnight: every day from the start of the run until now reads the same.
+  const began = Date.now();
+  const isToday = (v) => { for (let d = began; ; d += 86400000) { const day = new Date(Math.min(d, Date.now())).toISOString().slice(0, 10); if (v === day) return true; if (d >= Date.now()) return false; } };
   function state(also = []) {
     // Ids as the seed names them, also where they are keys (a quiz's answers).
     const raw = JSON.parse(sql(`select json_object_agg(t, r) from (${[...tables, ...also].map((t) => `select '${t}' t, (select coalesce(json_agg(x order by x::text), '[]') from (select to_jsonb(y) x from "${t}" y) z) r`).join(" union all ")}) q`).replace(UUIDS, (m) => A.toA.get(m.toLowerCase()) ?? "NEW"));
@@ -50,6 +53,7 @@ export async function makeKit({ name, seedObject, afterSeed, services = ["rest"]
     for (const [t, rows] of Object.entries(raw)) {
       out[t] = rows.map((r) => JSON.stringify(r, (key, v) => (PRESENCE.test(key) ? undefined : typeof v !== "string" ? v
         : /^\d{4}-\d\d-\d\d[T ]\d\d:/.test(v) ? "T"
+        : isToday(v) ? "TODAY"
         : /token|hash|code|receipt|reference|member_number|cipher|^iv$|^tag$/.test(key) ? "R"
         : v))).sort();
     }
