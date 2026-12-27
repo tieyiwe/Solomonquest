@@ -1170,7 +1170,11 @@
   "A how-to that names a button that isn't there": null,
   "A test label shown to real people": null,
   "A test that reads the clock twice": null,
-  "A fix that opens a door another refusal kept shut": null
+  "A fix that opens a door another refusal kept shut": null,
+  "A dead switch brought to life with its old value": null,
+  "A job that logs its own failure and ends well": null,
+  "A claim that filters on the column it changes": null,
+  "A cover, a lock or a gate over something with a clock": null
  },
  "runs": [
   {

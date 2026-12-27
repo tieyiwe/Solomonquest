@@ -202,7 +202,7 @@ await check("GET sweep: viewing gets every GET the school's admin gets, in that 
     if (a < 300 && r.status >= 300 && !refusedByDesign) missing.push(`${line} -> admin ${a}, viewing ${r.status} ${r.text.slice(0, 100)}`);
     if (a >= 300 && r.status < 300 && !/^GET \/(auth\/me|me\/schools)/.test(line)) extra.push(`${line} -> admin ${a}, viewing ${r.status}`);
     // Public pages list every school by design; everything else must stay inside Alpha.
-    const isPublic = /^GET \/(schools(\/:slug|\/slug\/:slug|\/by-domain\/:domain)?$|schools\/:id\/admissions\/public|courses\/public|application-form|certificates\/verify|transcripts\/verify|invitations\/accept|platform-settings\/public|help|sops)/.test(line) || line.trim() === "GET /schools";
+    const isPublic = /^GET \/(schools(\/:slug|\/slug\/:slug|\/by-domain\/:domain)?$|schools\/:id\/admissions\/public|courses\/public|application-form|certificates\/verify|transcripts\/verify|invitations\/accept|platform\/status|help|sops)/.test(line) || line.trim() === "GET /schools";
     if (r.status < 300 && !isPublic) {
       const hit = r.text.match(BETA);
       if (hit) leaks.push(`${line}: ${hit[0]} in ${r.text.slice(0, 160)}`);
