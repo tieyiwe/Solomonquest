@@ -395,7 +395,7 @@ await check("translation: everything sent to the model today counts for the scho
   process.env.ANTHROPIC_API_KEY = "test"; process.env.ANTHROPIC_BASE_URL = `http://127.0.0.1:${stub.address().port}`;
   try {
     const r = ok(await start("adminA", "s1"), "start");
-    const text = (n) => `Lesson ${n} ` + "words and more words ".repeat(50);
+    const text = (n) => `Lesson ${n} ` + "words and more words ".repeat(50).trim();
     const m = ok(await call("POST", `/chat/channels/${r.id}/messages`, "s1", { content: text(0) }), "message");
     const used = () => Number(one(`select coalesce(sum(chars), 0) from chat_message_translations where school_id = '${u("sA")}' and created_at >= date_trunc('day', now() at time zone 'utc') at time zone 'utc'`));
     const translate = async (ids = [m.id]) => ok(await call("POST", "/chat/translate", "adminA", { messageIds: ids, target: "pt" }), "translate");
@@ -462,6 +462,26 @@ await check("a student or parent makes ten groups an hour at most (each new grou
   ok(await start("s1", "s2"), "a direct conversation");
   ok(await call("POST", "/chat/channels", "s2", { name: "Mine", type: "private", memberIds: [u("s1"), u("tA")] }), "another student");
   for (let i = 0; i < 12; i++) ok(await call("POST", "/chat/channels", "tA", { name: `Class ${i}`, type: "private", memberIds: [u("s1"), u("s2")] }), `a teacher's group ${i}`);
+});
+
+await check("a reaction is an emoji: words, tags and invisible text are refused, every emoji the app offers and any other works, at most 20 different ones each", async () => {
+  const r = ok(await start("adminA", "s1"), "start");
+  const m = ok(await call("POST", `/chat/channels/${r.id}/messages`, "adminA", { content: "Well done" }), "message");
+  const react = (emoji, who = "s1") => call("POST", `/chat/messages/${m.id}/reactions`, who, { emoji });
+  for (const bad of ["you are stupid", "u ugly 👎", "👍👍", "👍 ", "1", "#", "<b>x</b>", "\u202e", "\u200d", "é", "http://a.b"]) expect((await react(bad)).status === 400, `${JSON.stringify(bad)} was taken`);
+  const picker = fs.readFileSync(new URL("../../../../artifacts/solomonquest/src/components/chat/EmojiPicker.tsx", import.meta.url), "utf8");
+  const offered = [...new Set([...picker.matchAll(/"([^"\n]{1,16})"/g)].map((x) => x[1]).filter((x) => /\p{Extended_Pictographic}/u.test(x)))];
+  expect(offered.length >= 30, `found ${offered.length} emojis in the picker`);
+  for (const e of [...offered, "👨‍👩‍👧‍👦", "👍🏿", "🇧🇷", "3️⃣", "🏴‍☠️", "👩🏽‍💻", "🏴\u{E0067}\u{E0062}\u{E0065}\u{E006E}\u{E0067}\u{E007F}"]) {
+    expect((await react(e)).status === 200, `${e} was refused`);
+    expect((await react(e)).status === 200, `${e} couldn't be taken back`);
+  }
+  expect(Number(one(`select count(*) from chat_message_reactions where message_id = '${m.id}'`)) === 0, "taken back");
+  const codes = [];
+  for (const e of offered.slice(0, 22)) codes.push((await react(e)).status);
+  expect(codes.slice(0, 20).every((c) => c === 200) && codes.slice(20).every((c) => c === 409), codes.join());
+  expect((await react(offered[0])).status === 200, "one is taken back at the limit");
+  expect((await react("👍", "adminA")).status === 200, "the other person");
 });
 
 process.exit(ctx.finish() ? 1 : 0);

@@ -251,6 +251,10 @@ const MAX_LEARNER_GROUP = 20;
 /** New groups a student or parent can make in an hour. */
 const MAX_LEARNER_GROUPS_PER_HOUR = 10;
 const MAX_EMOJI_CHARS = 32;
+/** One emoji (with its skin tone, joined parts, flag or keycap) and nothing else. */
+const EMOJI = /^(?:\p{Regional_Indicator}{2}|[0-9#*]\uFE0F?\u20E3|\p{Extended_Pictographic}(?:\uFE0F|\p{Emoji_Modifier})?(?:\u{200D}\p{Extended_Pictographic}(?:\uFE0F|\p{Emoji_Modifier})?)*[\u{E0020}-\u{E007F}]*)$/u;
+/** Different reactions one person can put on one message. */
+const MAX_REACTIONS_EACH = 20;
 
 /** Validate that a value looks like a UUID v4. */
 function isUUID(value: unknown): value is string {
@@ -1568,6 +1572,12 @@ router.post(
       res.status(400).json({ error: "emoji is too long" });
       return;
     }
+    // Any 32 characters were taken: words under somebody's message that no
+    // teacher or admin could remove, in no notification and no history.
+    if (!EMOJI.test(emoji)) {
+      res.status(400).json({ error: "Choose an emoji", code: "not_an_emoji" });
+      return;
+    }
 
     const { data: message } = await supabaseAdmin
       .from("chat_messages")
@@ -1602,6 +1612,11 @@ router.post(
     if (existing) {
       must(await supabaseAdmin.from("chat_message_reactions").delete().eq("id", existing.id));
     } else {
+      const { count } = await supabaseAdmin.from("chat_message_reactions").select("id", { count: "exact", head: true }).eq("message_id", messageId).eq("user_id", req.userId!);
+      if ((count ?? 0) >= MAX_REACTIONS_EACH) {
+        res.status(409).json({ error: "You have reacted to this message many times already", code: "too_many_reactions" });
+        return;
+      }
       // Two taps at once: the first one's row is there already.
       const { error } = await supabaseAdmin
         .from("chat_message_reactions")

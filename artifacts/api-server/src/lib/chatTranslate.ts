@@ -138,9 +138,9 @@ const USAGE_PAGES = 30;
 
 /**
  * Characters sent for translation today, for the school. Read to the end, or
- * until the limit is reached: one read returns at most 1,000 rows, so a busy
- * day of short messages counted as far less than it was and the limit never
- * came. Largest first; past 30,000 rows the rest count one character each.
+ * until the limit is reached: it stopped at 5,000 messages, in no order, so a
+ * busy day of short ones never reached the limit. Largest first; past 30,000
+ * rows the rest count one character each.
  * When it can't be read, the day counts as used up: nothing is sent to the
  * model on a guess.
  */
