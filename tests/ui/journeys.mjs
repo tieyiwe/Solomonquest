@@ -485,6 +485,19 @@ export async function journeys(env) {
       await tap(page.getByRole("button", { name: /send/i }), "Send reset link");
       await page.getByText("sent@x.test").waitFor({ timeout: 8000 });
       expect(asked.length === 1 && asked[0] === "sent@x.test", `${dev}: asked for ${asked}`);
+      // The service can't send it (a wrong mail password in Supabase): said in words, not "{}".
+      await page.unroute("**/auth/v1/recover*");
+      await page.route("**/auth/v1/recover*", (r) => r.fulfill({ status: 500, contentType: "application/json", headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "*" }, body: '{"code":500,"error_code":"unexpected_failure","msg":"Error sending recovery email"}' }));
+      await tap(page.getByRole("button", { name: /return to sign in/i }), "Return to sign in");
+      await tap(page.getByRole("button", { name: /forgot password/i }), "Forgot password? third time");
+      await type("sent@x.test", "reset, third time");
+      await tap(page.getByRole("button", { name: /send/i }), "Send, and it fails");
+      const said = page.locator("[data-sonner-toast]").last();
+      await said.waitFor({ timeout: 8000 });
+      const words = (await said.innerText()).trim();
+      expect(/failed to send reset email/i.test(words), `${dev}: it says "${words}"`);
+      expect((await box.inputValue()) === "sent@x.test", "the address is gone after the failure");
+      c.__problems.length = 0;
       await c.close();
     }
   });

@@ -1,3 +1,4 @@
+import { authErrorMessage } from "@/pages/auth/authErrors";
 import { supabase } from "./supabase";
 import { t } from "@/i18n";
 import { dashboardPathForRole } from "@/lib/roleHome";
@@ -138,7 +139,7 @@ export async function loginToSchool(
 
   const { data, error } = await supabase.auth.signInWithPassword({ email, password });
   if (error || !data.session) {
-    throw new Error(error?.message ?? t("ui.lib.invalidCredentials"));
+    throw new Error(authErrorMessage(error, t("ui.lib.invalidCredentials")));
   }
 
   const [me, school] = await Promise.all([

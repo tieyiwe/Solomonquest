@@ -1,3 +1,4 @@
+import { authErrorMessage } from "@/pages/auth/authErrors";
 import { LoadFailed } from "@/components/common/States";
 import { okJson } from "@/lib/okJson";
 import { useEffect, useRef, useState } from "react";
@@ -77,7 +78,7 @@ function ChangePasswordCard({ email }: { email: string }) {
     setSaving(true);
     try {
       const { error: verifyError } = await supabase.auth.signInWithPassword({ email, password: current });
-      if (verifyError) throw new Error(t("profile.password.currentIncorrect"));
+      if (verifyError) throw verifyError.status === 400 ? new Error(t("profile.password.currentIncorrect")) : verifyError;
       const { error } = await supabase.auth.updateUser({ password: next });
       if (error) throw error;
       setCurrent("");
@@ -85,7 +86,7 @@ function ChangePasswordCard({ email }: { email: string }) {
       setConfirm("");
       toast.success(t("profile.password.changed"));
     } catch (err: any) {
-      toast.error(err.message ?? t("profile.password.failed"));
+      toast.error(authErrorMessage(err, t("profile.password.failed")));
     } finally {
       setSaving(false);
     }
@@ -173,7 +174,7 @@ function ChangeEmailCard({ email }: { email: string }) {
     setSaving(true);
     try {
       const { error: verifyError } = await supabase.auth.signInWithPassword({ email, password });
-      if (verifyError) throw new Error(t("profile.email.passwordIncorrect"));
+      if (verifyError) throw verifyError.status === 400 ? new Error(t("profile.email.passwordIncorrect")) : verifyError;
       // A new address is refused while someone is viewing this account: end that first.
       await authedFetch("/api/me/end-views", { method: "POST" }).catch(() => {});
       const { error } = await supabase.auth.updateUser(
@@ -186,7 +187,7 @@ function ChangeEmailCard({ email }: { email: string }) {
       setNextEmail("");
       toast.success(t("profile.email.checkInbox"));
     } catch (err: any) {
-      toast.error(err.message ?? t("profile.email.failed"));
+      toast.error(authErrorMessage(err, t("profile.email.failed")));
     } finally {
       setSaving(false);
     }

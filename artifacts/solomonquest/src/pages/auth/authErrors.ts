@@ -16,7 +16,8 @@ const KNOWN: [RegExp, string][] = [
 export function authErrorMessage(error: unknown, fallback: string): string {
   const msg =
     error instanceof Error && error.message ? error.message : typeof error === "string" && error ? error : "";
-  if (!msg) return fallback;
+  // The sign-in service fell over (it couldn't send the e-mail, say): its library then gives "{}" for a message.
+  if (!msg || /^\s*([[{<]|\[object)/.test(msg)) return fallback;
   if (getLocale() === "en" && !NETWORK.test(msg.trim())) return msg;
   for (const [re, key] of KNOWN) if (re.test(msg.trim())) return t(key);
   return msg;
