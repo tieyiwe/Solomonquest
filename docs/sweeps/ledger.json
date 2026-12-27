@@ -1185,7 +1185,9 @@
   "A dead switch brought to life with its old value": null,
   "A job that logs its own failure and ends well": null,
   "A claim that filters on the column it changes": null,
-  "A cover, a lock or a gate over something with a clock": null
+  "A cover, a lock or a gate over something with a clock": null,
+  "A test that waits for everybody, when one may rightly stay away": null,
+  "A new database helper nobody reviewed for direct calls": null
  },
  "runs": [
   {

@@ -85,7 +85,7 @@ await check("PostgREST writes: no table takes an insert, update or delete from a
 await check("functions: only the RLS helpers can be called, they answer no for another school's ids, and every SECURITY DEFINER function is pinned to public, pg_temp", async () => {
   const unpinned = one(`select coalesce(string_agg(p.oid::regprocedure::text, ', '), '') from pg_proc p where p.pronamespace = 'public'::regnamespace and p.prosecdef and not coalesce(p.proconfig::text, '') like '%search_path=public, pg_temp%'`);
   expect(!unpinned, "SECURITY DEFINER without a pinned search_path: " + unpinned);
-  const ALLOWED = ["can_view_chat_message", "can_view_forum_topic", "chat_typing_channel_id", "current_user_role", "current_user_school_id", "is_channel_member", "role_feature_on", "sq_storage_can_manage_school", "sq_storage_can_manage_course"];
+  const ALLOWED = ["can_view_chat_message", "can_view_forum_topic", "chat_typing_channel_id", "current_user_role", "current_user_school_id", "is_channel_member", "role_feature_on", "sq_storage_can_manage_school", "sq_storage_can_manage_course", "sq_chat_not_cleared"];
   const open = one(`select coalesce(string_agg(distinct p.proname, ','), '') from pg_proc p where p.pronamespace = 'public'::regnamespace and p.prorettype <> 'trigger'::regtype
                     and (has_function_privilege('authenticated', p.oid, 'execute') or has_function_privilege('anon', p.oid, 'execute'))`).split(",").filter(Boolean);
   const extra = open.filter((f) => !ALLOWED.includes(f));
@@ -95,6 +95,9 @@ await check("functions: only the RLS helpers can be called, they answer no for a
   // mx administers Alpha and is working at Beta as a teacher: Alpha's ids answer no.
   await switchTo("mx", "sB");
   const rpc = async (who, fn, args) => (await rest("POST", `rpc/${fn}`, who, args)).json;
+  // Hidden by one person: only that person's own answer changes.
+  sql(`insert into chat_direct_hides (channel_id, user_id, cleared_at) values ('${u("chGrp_sA")}', '${u("own")}', now())`);
+  const old = { p_channel: u("chGrp_sA"), p_created: "2020-01-01T00:00:00Z" };
   for (const [who, fn, args, want] of [
     ["mx", "current_user_school_id", {}, u("sB")], ["mx", "current_user_role", {}, "teacher"],
     ["own", "is_channel_member", { p_channel_id: u("chGrp_sB") }, false], // own is working at Alpha
@@ -108,6 +111,7 @@ await check("functions: only the RLS helpers can be called, they answer no for a
     ["mx", "sq_storage_can_manage_school", { p_school_id: u("sA") }, false], ["mx", "sq_storage_can_manage_course", { p_course_id: u("cA1") }, false],
     ["mx", "sq_storage_can_manage_course", { p_course_id: u("cB2") }, true], ["adminB", "sq_storage_can_manage_school", { p_school_id: u("sB") }, true],
     ["adminB", "sq_storage_can_manage_school", { p_school_id: u("sA") }, false], ["susp", "sq_storage_can_manage_school", { p_school_id: u("sA") }, false],
+    ["own", "sq_chat_not_cleared", old, false], ["mx", "sq_chat_not_cleared", old, true], ["adminB", "sq_chat_not_cleared", old, true], [null, "sq_chat_not_cleared", old, "refused"],
     [null, "sq_storage_can_manage_school", { p_school_id: u("sA") }, "refused"],
   ]) {
     const got = await rpc(who, fn, args);

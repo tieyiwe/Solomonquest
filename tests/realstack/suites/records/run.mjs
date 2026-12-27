@@ -155,17 +155,18 @@ await check("transcript code: at most 25 live at a time, thirty requests at once
   expect(live() > 20 && live() <= 25, `${live()} live codes`);
   // All of them saved before any looks again (every answer is held until then): the free places are still given out.
   sql(`delete from transcript_shares where code_hash not like 'h%'`);
-  let saved = 0, go;
-  const all = new Promise((r) => { go = r; });
+  // They all count first (a slow one would else see it full, never save, and leave the others waiting for it).
+  const meet = (ms) => { let n = 0, go; const all = new Promise((r) => { go = r; }); return { n: () => n, hold: () => { if (++n === 8) setTimeout(go, ms); return { hold: all }; } }; };
+  const counted = meet(0), stored = meet(300);
   gw.fault = (service, m, p) => {
-    if (m !== "POST" || !/transcript_shares/.test(p) || saved >= 8) return null;
-    if (++saved === 8) setTimeout(go, 300);
-    return { hold: all };
+    if (!/transcript_shares/.test(p)) return null;
+    const at = m === "POST" ? stored : m === "GET" ? counted : null;
+    return at && at.n() < 8 ? at.hold() : null;
   };
   const rs = await Promise.all(Array.from({ length: 8 }, () => call("POST", "/transcripts/shares", "s1", {})));
   gw.fault = null;
   const got = rs.filter((r) => r.status === 201).length;
-  expect(saved === 8 && got >= 1 && got <= 5 && live() === 20 + got && rs.every((r) => [201, 409].includes(r.status)), `answers ${rs.map((r) => r.status)}, ${live()} live`);
+  expect(counted.n() === 8 && stored.n() === 8 && got >= 1 && got <= 5 && live() === 20 + got && rs.every((r) => [201, 409].includes(r.status)), `answers ${rs.map((r) => r.status)}, ${live()} live`);
 });
 
 // ── parent digest ───────────────────────────────────────────────────────────
