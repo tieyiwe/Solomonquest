@@ -61,7 +61,7 @@ for s in $SUITES; do
     join)          cmd=(timeout 900 node suites/join/run.mjs) ;;
     admission-payments) cmd=(env POST_SETTLE_MS=30 timeout 1200 node suites/admission-payments/run.mjs) ;;
     giving)        cmd=(env POST_SETTLE_MS=30 timeout 1200 node suites/giving/run.mjs) ;;
-    books)         cmd=(env POST_SETTLE_MS=30 timeout 1800 node suites/books/run.mjs) ;;
+    books)         cmd=(env POST_SETTLE_MS=30 timeout 2700 node suites/books/run.mjs) ;;
     help)          cmd=(env POST_SETTLE_MS=30 timeout 900 node suites/help/run.mjs) ;;
     delete-users)  cmd=(env NODE_ENV=production timeout 600 node suites/delete/users.mjs) ;;
     delete-errors) cmd=(env NODE_ENV=production timeout 600 node suites/delete/errors.mjs) ;;

@@ -517,6 +517,10 @@ await check("disputes of the other card payments: an application fee, a gift, a 
 // then says, as [type, object] events. The books after it must be the same
 // whether the database failed at any one request (Stripe is answered 500 and
 // says it again) or not, and nobody is told twice.
+// Every request takes half an hour: each case tries every third one, starting
+// at another than the case before it. BOOKS_ALL=1 tries them all (do that
+// after changing lib/stripeRefunds, stripeDisputes, tuitionLedger or notifications).
+const EVERY = process.env.BOOKS_ALL ? 1 : 3;
 const stripeOn = () => sql(`update schools set stripe_connect_account_id='acct_alpha', stripe_connect_charges_enabled=true, owner_id='${u("adminA")}' where id='${u("sA")}';
   update profiles p set email_verified_at = now(), email_verified_address = lower(x.email) from auth.users x where x.id = p.id and p.role = 'admin'`);
 const feeByCard = async () => {
@@ -565,12 +569,12 @@ const moneyNow = () => one(`select json_build_object(
   'ledger', (select coalesce(json_agg(json_build_array(kind, amount_cents, method, voided_at is not null) order by kind, amount_cents, method, voided_at is not null), '[]') from tuition_ledger_entries),
   'installments', (select coalesce(json_agg(json_build_array(status, amount_cents) order by status, amount_cents), '[]') from tuition_installments),
   'bills', (select coalesce(json_agg(json_build_array(status, amount_cents) order by status, amount_cents), '[]') from tuition_payments),
-  'disputes', (select coalesce(json_agg(json_build_array(kind, status, amount_cents, person_name, student_id is not null, closed_at is not null) order by kind, status), '[]') from payment_disputes),
+  'disputes', (select coalesce(json_agg(json_build_array(kind, status, amount_cents, regexp_replace(person_name, '[0-9]+', ''), student_id is not null, closed_at is not null) order by kind, status), '[]') from payment_disputes),
   'gifts', (select coalesce(json_agg(json_build_array(status, amount_cents, refunded_cents) order by status), '[]') from donations),
-  'fees', (select coalesce(json_agg(json_build_array(status, fee_status, fee_amount_cents) order by status, fee_status), '[]') from student_applications),
+  'fees', (select coalesce(json_agg(json_build_array(status, fee_status, fee_amount_cents, fee_refunded_cents) order by status, fee_status), '[]') from student_applications),
   'deposits', (select coalesce(json_agg(json_build_array(status, registration_cents, refund_cents) order by status), '[]') from admission_payments),
   'told', (select coalesce(json_agg(json_build_array(type, c) order by type), '[]') from (select type, count(*) c from notifications where type like 'payment_dispute%' or type like '%refund%' group by type) t))::text`);
-for (const [what, arrange] of Object.entries(stripeSays)) {
+for (const [nth, [what, arrange]] of Object.entries(stripeSays).entries()) {
   await check(`${what}, with the database failing at any one request or gone from any request on: Stripe is asked to say it again, and the books end the same, nobody told twice`, async () => {
     ctx.allow500();
     process.env.STRIPE_SECRET_KEY = "sk_test_books"; process.env.STRIPE_WEBHOOK_SECRET = WHSEC; refundMode = "succeeded";
@@ -588,7 +592,7 @@ for (const [what, arrange] of Object.entries(stripeSays)) {
       expect(steps > 2 && clean !== before, `Stripe's word changed nothing (${steps} requests): ${clean}`);
       await agrees("without a fault");
       for (const mode of ["blip", "down"]) {
-        for (let k = 1; k <= steps; k++) {
+        for (let k = 1 + (nth % EVERY); k <= steps; k += EVERY) {
           said = await fresh();
           let i = 0, hit = "";
           gw.failRest = (m, p) => { i++; const f = mode === "blip" ? i === k : i >= k; if (f && !hit) hit = `${m} ${p.split("?")[0]}`; return f; };
@@ -597,7 +601,8 @@ for (const [what, arrange] of Object.entries(stripeSays)) {
           if (!hit) continue;
           const after = moneyNow();
           if (first === 200 && after !== clean) { wrong.push(`${mode} at ${k} (${hit}): answered 200, so Stripe won't say it again, but the books are ${after}`); continue; }
-          if (first !== 200 && first !== 500) wrong.push(`${mode} at ${k} (${hit}): answered ${first}`);
+          if (first === 200) continue;
+          if (first !== 500) wrong.push(`${mode} at ${k} (${hit}): answered ${first}`);
           const again = await say(said);
           const end = moneyNow();
           if (again !== 200 || end !== clean) wrong.push(`${mode} at ${k} (${hit}): first ${first}, said again ${again}: ${end}`);

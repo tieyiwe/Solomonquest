@@ -2,8 +2,9 @@ import type Stripe from "stripe";
 import { supabaseAdmin } from "./supabase";
 import { logger } from "./logger";
 import { getStripe } from "./stripe";
+import { must } from "./must";
 import { inTurn } from "./checkoutGuard";
-import { recordLedgerEntry, syncStudentStatuses, voidLedgerEntry, type LedgerRow } from "./tuitionLedger";
+import { catchUpStatuses, recordLedgerEntry, syncStudentStatuses, voidLedgerEntry, type LedgerRow } from "./tuitionLedger";
 import { alertAdmissions } from "./admissionsAlerts";
 import { applyDonationRefund } from "./donations";
 import { formatMoneyL, formatShortDateTzL, t } from "../i18n";
@@ -89,7 +90,8 @@ async function byIntent(table: string, column: string, pi: string): Promise<Reco
 async function findPaid(pi: string): Promise<Paid | null> {
   const entry = (await byIntent("tuition_ledger_entries", "reference", pi)) as unknown as LedgerRow | null;
   if (entry) {
-    const { data: who } = await supabaseAdmin.from("profiles").select("first_name, last_name").eq("id", entry.student_id).maybeSingle();
+    // Throws: unread, the dispute was kept for good without the student's name.
+    const who = must(await supabaseAdmin.from("profiles").select("first_name, last_name").eq("id", entry.student_id).maybeSingle());
     return { schoolId: entry.school_id, kind: "tuition", studentId: entry.student_id, personName: nameOf(who), applicationId: null, entry };
   }
   const deposit = await byIntent("admission_payments", "stripe_payment_intent_id", pi);
@@ -97,7 +99,7 @@ async function findPaid(pi: string): Promise<Paid | null> {
     // A sponsor's payment: the student didn't dispute it.
     let studentId: string | null = null;
     if (deposit.payer_kind === "applicant" && deposit.application_id) {
-      const { data: app } = await supabaseAdmin.from("student_applications").select("applicant_id").eq("id", deposit.application_id as string).maybeSingle();
+      const app = must(await supabaseAdmin.from("student_applications").select("applicant_id").eq("id", deposit.application_id as string).maybeSingle());
       studentId = (app?.applicant_id as string | null) ?? null;
     }
     return { schoolId: deposit.school_id as string, kind: "admission_payment", studentId, personName: String(deposit.payer_name ?? ""), applicationId: (deposit.application_id as string | null) ?? null };
@@ -119,7 +121,8 @@ async function syncTuition(d: DisputeRow, entry: LedgerRow): Promise<void> {
   if (error) throw new Error(error.message);
   const mine = data as LedgerRow | null;
   if (!d.money_taken) {
-    if (mine && !mine.voided_at) await voidLedgerEntry(d.school_id, mine.id, "The school won the dispute", null);
+    if (mine && !mine.voided_at) await voidLedgerEntry(d.school_id, mine.id, "The school won the dispute", null, true);
+    else if (mine) await catchUpStatuses(mine);
     return;
   }
   if (!mine) {
@@ -135,13 +138,14 @@ async function syncTuition(d: DisputeRow, entry: LedgerRow): Promise<void> {
       reference: d.stripe_dispute_id,
       note: `Disputed with the bank: ${t("en", `disputes.reason.${reasonKey(d.reason)}`)}`,
       source: "stripe",
+      statusesToo: true,
     });
   } else if (mine.voided_at) {
     // Won, then taken again by the bank.
     const { error: again } = await supabaseAdmin.from("tuition_ledger_entries").update({ voided_at: null, voided_by: null, void_reason: null }).eq("id", mine.id);
     if (again) throw new Error(again.message);
-    await syncStudentStatuses(d.school_id, entry.student_id, { downgradeFor: { entryId: mine.id, removed: false } });
-  }
+    await syncStudentStatuses(d.school_id, entry.student_id, { downgradeFor: { entryId: mine.id, removed: false }, orThrow: true });
+  } else await catchUpStatuses(mine);
 }
 
 async function syncBooks(d: DisputeRow, paid: Paid, account: string): Promise<void> {
@@ -165,7 +169,7 @@ export async function carryDisputesToLedger(entry: LedgerRow): Promise<void> {
     throw new Error(error.message);
   }
   for (const d of (data ?? []) as DisputeRow[]) {
-    await supabaseAdmin.from("payment_disputes").update({ kind: "tuition", student_id: d.student_id ?? entry.student_id }).eq("id", d.id);
+    must(await supabaseAdmin.from("payment_disputes").update({ kind: "tuition", student_id: d.student_id ?? entry.student_id }).eq("id", d.id));
     await syncTuition(d, entry);
   }
 }
@@ -236,6 +240,7 @@ async function tell(d: DisputeRow): Promise<void> {
   const step = d.status === "won" || d.status === "lost" ? d.status : d.status === "warning_closed" || d.status === "prevented" ? null : d.money_taken ? "opened" : "question";
   if (!step) return;
   await alertAdmissions({
+    orThrow: true, // nobody told: Stripe says it again
     schoolId: d.school_id,
     type: `payment_dispute_${step}`,
     titleKey: `notifications.payment_dispute_${step}.title`,

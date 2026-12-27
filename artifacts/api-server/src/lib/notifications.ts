@@ -234,11 +234,25 @@ export async function deliver(n: DeliveryOptions): Promise<DeliveryResult> {
       if (!(err instanceof NothingSent)) throw err;
       if (attempt >= 2) {
         logger.error({ err: err.message, type: n.type }, "[notifications] could not be sent");
+        // Nobody heard of it: said again later, it must not count as told.
+        if (progress.claimed && n.dedupeKey) await giveBack(n.dedupeKey);
         if (n.orThrow) throw err;
         return { inApp: 0, emailed: 0, recipients: 0 };
       }
       await new Promise((r) => setTimeout(r, 200 * (attempt + 1)));
     }
+  }
+}
+
+/** Claims of notices nobody got, that could not be given back (the database was still away): given back before the next try. */
+const toGiveBack = new Set<string>();
+async function giveBack(key: string): Promise<void> {
+  try {
+    await releaseEvents([key]);
+    toGiveBack.delete(key);
+  } catch {
+    if (toGiveBack.size > 5_000) toGiveBack.clear();
+    toGiveBack.add(key);
   }
 }
 
@@ -307,6 +321,10 @@ async function deliverOnce(n: DeliveryOptions, progress: { claimed: boolean }): 
   }
 
   // Exactly once (after the cheap checks, so a skipped event doesn't use its key).
+  if (n.dedupeKey && !progress.claimed && toGiveBack.has(n.dedupeKey)) {
+    await giveBack(n.dedupeKey);
+    if (toGiveBack.has(n.dedupeKey)) throw new NothingSent("an earlier claim could not be given back");
+  }
   if (n.dedupeKey && !progress.claimed && !(await claimNotificationEvent(n.dedupeKey, n.dedupeWindowSeconds))) return none;
   progress.claimed = true;
 

@@ -34,6 +34,9 @@ export class LedgerUnavailableError extends Error {
   }
 }
 
+/** The entry is in the ledger, but the installments and charges could not be brought in line with it. */
+export class StatusesBehindError extends Error {}
+
 function chunk<T>(items: T[], size: number): T[][] {
   const out: T[][] = [];
   for (let i = 0; i < items.length; i += size) out.push(items.slice(i, i + size));
@@ -357,6 +360,8 @@ export interface RecordLedgerInput {
   paidOn?: string | null;
   source?: "manual" | "stripe" | "simulated" | "backfill";
   recordedBy?: string | null;
+  /** Throw StatusesBehindError when the statuses can't follow: for callers that are asked again (Stripe). */
+  statusesToo?: boolean;
 }
 
 /**
@@ -422,7 +427,7 @@ export async function recordLedgerEntry(input: RecordLedgerInput): Promise<Ledge
 
   // Refunds and charges can reopen installments; let them.
   const reduces = kind === "refund" || (kind === "adjustment" && input.amountCents < 0);
-  await syncStudentStatuses(input.schoolId, input.studentId, { downgradeFor: reduces ? { entryId: id, removed: false } : undefined, paidOn });
+  await syncStudentStatuses(input.schoolId, input.studentId, { downgradeFor: reduces ? { entryId: id, removed: false } : undefined, paidOn, orThrow: input.statusesToo });
   return data as LedgerRow;
 }
 
@@ -451,7 +456,7 @@ export async function withdrawLedgerEntry(schoolId: string, studentId: string, e
 export async function syncStudentStatuses(
   schoolId: string,
   studentId: string,
-  opts: { downgradeFor?: { entryId: string; removed: boolean }; paidOn?: string } = {}
+  opts: { downgradeFor?: { entryId: string; removed: boolean }; paidOn?: string; orThrow?: boolean } = {}
 ): Promise<void> {
   // Tried a few times: a voided payment's installment that stayed "paid" is
   // never looked at again (only the entry that changed may lower a status).
@@ -461,6 +466,7 @@ export async function syncStudentStatuses(
     } catch (err) {
       if (attempt >= 2) {
         logger.error({ err, studentId }, "tuition ledger: status sync failed");
+        if (opts.orThrow) throw new StatusesBehindError((err as Error)?.message);
         return;
       }
       await new Promise((r) => setTimeout(r, 150 * (attempt + 1)));
@@ -505,11 +511,27 @@ async function syncStatusesOnce(schoolId: string, studentId: string, opts: { dow
   }
 }
 
+/**
+ * Stripe says again what is in the ledger already. When the first time was
+ * moments ago (Stripe asks again for up to three days after an error), the
+ * statuses may still be behind it: they are brought in line now, or this
+ * throws and Stripe asks once more. An old entry is left alone: a status set
+ * by hand since then stays.
+ */
+export async function catchUpStatuses(entry: LedgerRow): Promise<boolean> {
+  const at = Date.parse(String(entry.voided_at ?? entry.recorded_at ?? ""));
+  if (!(Date.now() - at < 4 * 86_400_000)) return false;
+  await syncStudentStatuses(entry.school_id, entry.student_id, { downgradeFor: { entryId: entry.id, removed: !!entry.voided_at }, orThrow: true });
+  return true;
+}
+
 export async function voidLedgerEntry(
   schoolId: string,
   entryId: string,
   reason: string,
-  voidedBy: string | null
+  voidedBy: string | null,
+  /** See RecordLedgerInput.statusesToo. */
+  statusesToo = false
 ): Promise<LedgerRow | null> {
   const at = new Date();
   let { data, error } = await supabaseAdmin
@@ -529,7 +551,7 @@ export async function voidLedgerEntry(
   if (!data) return null;
   const row = data as LedgerRow;
   // Voiding a credit can reopen installments; voiding a debit only closes them.
-  await syncStudentStatuses(schoolId, row.student_id, { downgradeFor: { entryId: row.id, removed: true } });
+  await syncStudentStatuses(schoolId, row.student_id, { downgradeFor: { entryId: row.id, removed: true }, orThrow: statusesToo });
   return row;
 }
 

@@ -1,5 +1,6 @@
 import { supabaseAdmin } from "./supabase";
 import { logger } from "./logger";
+import { must } from "./must";
 import { deliver, type NotificationCategory } from "./notifications";
 import { memberIdsWithRole } from "./memberships";
 import { t, type Locale } from "../i18n";
@@ -15,10 +16,12 @@ import { t, type Locale } from "../i18n";
  * application has been updated"), with no link to the application.
  */
 export async function admissionsRecipients(schoolId: string): Promise<string[]> {
-  const [{ data: school }, admins] = await Promise.all([
-    supabaseAdmin.from("schools").select("owner_id").eq("id", schoolId).maybeSingle(),
+  // Asked again when the database doesn't answer: one moment without it and
+  // the school never heard of a payment, a refund it owes or a dispute.
+  const [school, admins] = await threeTries(async () => Promise.all([
+    supabaseAdmin.from("schools").select("owner_id").eq("id", schoolId).maybeSingle().then(must),
     memberIdsWithRole(schoolId, "admin"),
-  ]);
+  ]));
   const ids = new Set(admins);
   const owner = (school?.owner_id as string | null) ?? null;
   if (owner) ids.add(owner);
@@ -26,6 +29,17 @@ export async function admissionsRecipients(schoolId: string): Promise<string[]> 
   const { data: profiles, error } = await supabaseAdmin.from("profiles").select("id, is_suspended").in("id", Array.from(ids));
   if (error) return Array.from(ids);
   return (profiles ?? []).filter((p) => p.is_suspended !== true).map((p) => p.id as string);
+}
+
+async function threeTries<T>(read: () => Promise<T>): Promise<T> {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await read();
+    } catch (err) {
+      if (attempt >= 2) throw err;
+      await new Promise((r) => setTimeout(r, 200 * (attempt + 1)));
+    }
+  }
 }
 
 /** The application or enrollment in Admissions (deliver() adds `?school=<id>`, so it opens in that school). */
@@ -36,7 +50,8 @@ export const admissionsLink = (applicationId: string) => `/dashboard/admin/admis
  * shared delivery (lib/notifications.ts: preferences, members only, the
  * school's name and link, once per event), each in their own language.
  * Money that needs a refund or a decision is `transactional` (sent whatever
- * the person's choices, like payment receipts). Never throws.
+ * the person's choices, like payment receipts). Never throws, unless `orThrow`
+ * (for what is asked again after an error, as Stripe's events are).
  */
 export async function alertAdmissions(opts: {
   schoolId: string;
@@ -53,6 +68,8 @@ export async function alertAdmissions(opts: {
   /** Defaults to the application in Admissions. */
   link?: string;
   metadata?: Record<string, unknown>;
+  /** Throws when nobody could be told. */
+  orThrow?: boolean;
 }): Promise<void> {
   try {
     const userIds = await admissionsRecipients(opts.schoolId);
@@ -67,10 +84,12 @@ export async function alertAdmissions(opts: {
       link: opts.link ?? (opts.applicationId ? admissionsLink(opts.applicationId) : "/dashboard/admin/admissions"),
       schoolId: opts.schoolId,
       membersOnly: true,
+      orThrow: opts.orThrow,
       dedupeKey: opts.dedupeKey ?? (opts.applicationId ? `admissions:${opts.type}:${opts.applicationId}` : undefined),
       metadata: { ...(opts.applicationId ? { applicationId: opts.applicationId } : {}), ...(opts.metadata ?? {}) },
     });
   } catch (err) {
     logger.error({ err: String((err as Error)?.message ?? err) }, "[admissions] could not tell the school's admins");
+    if (opts.orThrow) throw err;
   }
 }
