@@ -100,6 +100,7 @@ interface AudienceCount {
   parents: number;
   students: number;
   optedOut: number;
+  notMembers?: number;
 }
 
 type Form = Pick<
@@ -749,6 +750,7 @@ export default function AdminParentDigest() {
                           />
                         </p>
                         {audience.optedOut > 0 && <p>{t("admin.digest.parentsOptedOut", { count: audience.optedOut })}</p>}
+                        {(audience.notMembers ?? 0) > 0 && <p data-testid="digest-not-members">{t("admin.digest.notMembers", { count: audience.notMembers })}</p>}
                         <p>{settings.smtpConfigured ? t("admin.digest.viaBoth") : t("admin.digest.viaApp")}</p>
                       </>
                     ) : (

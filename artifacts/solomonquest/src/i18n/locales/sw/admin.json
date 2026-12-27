@@ -886,7 +886,10 @@
     "valid": "Halali",
     "view": "Tazama",
     "wording": "Maneno",
-    "yourSchool": "Shule yako"
+    "yourSchool": "Shule yako",
+    "droppedTitle": "Mwanafunzi huyu aliacha",
+    "droppedDesc": "{{name}} hajaandikishwa tena. Cheti kinasema alimaliza, na mtu yeyote anaweza kukithibitisha. Ukitoe hata hivyo?",
+    "droppedConfirm": "Kitoe hata hivyo"
   },
   "courseModules": {
     "course": "Kozi",
@@ -1177,6 +1180,8 @@
     "parentsN_other": "wazazi {{count}}",
     "parentsOptedOut_one": "Mzazi {{count}} amezima muhtasari na hataupata.",
     "parentsOptedOut_other": "Wazazi {{count}} wamezima muhtasari na hawataupata.",
+    "notMembers_one": "Mzazi {{count}} aliyeunganishwa si wa shule yako, kwa hiyo hataupata. Mwalike kama mzazi ikiwa anapaswa kuupata.",
+    "notMembers_other": "Wazazi {{count}} waliounganishwa si wa shule yako, kwa hiyo hawataupata. Waalike kama wazazi ikiwa wanapaswa kuupata.",
     "personalMessage": "Ujumbe binafsi kutoka shuleni (si lazima)",
     "preview": "Onyesho",
     "previewDesc": "Chagua mwanafunzi uone hasa mzazi wake atapata nini, pamoja na mabadiliko yako.",

@@ -886,7 +886,10 @@
     "valid": "Valide",
     "view": "Voir",
     "wording": "Texte",
-    "yourSchool": "Votre école"
+    "yourSchool": "Votre école",
+    "droppedTitle": "Cet élève a abandonné",
+    "droppedDesc": "{{name}} n'est plus inscrit(e). Un certificat indique que la formation est terminée, et tout le monde peut le vérifier. Le délivrer quand même ?",
+    "droppedConfirm": "Délivrer quand même"
   },
   "courseModules": {
     "course": "Cours",
@@ -1177,6 +1180,8 @@
     "parentsN_other": "{{count}} parents",
     "parentsOptedOut_one": "{{count}} parent a désactivé le récapitulatif et ne le recevra pas.",
     "parentsOptedOut_other": "{{count}} parents ont désactivé le récapitulatif et ne le recevront pas.",
+    "notMembers_one": "{{count}} parent lié ne fait pas partie de votre école et ne le recevra pas. Invitez-le comme parent si besoin.",
+    "notMembers_other": "{{count}} parents liés ne font pas partie de votre école et ne le recevront pas. Invitez-les comme parents si besoin.",
     "personalMessage": "Message personnel de l'école (facultatif)",
     "preview": "Aperçu",
     "previewDesc": "Choisissez un élève pour voir exactement ce que recevrait son parent, avec vos modifications.",

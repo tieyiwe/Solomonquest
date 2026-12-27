@@ -26,7 +26,10 @@ import {
   Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
 } from "@/components/ui/dialog";
 import { supabase } from "@/lib/supabase";
-import { apiJson } from "@/lib/apiClient";
+import { ApiError, apiJson } from "@/lib/apiClient";
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { CertificateView, formatCertDate, renderCertificateTemplate, verifyUrlFor } from "@/components/certificates/CertificateView";
 import type { CertificateSignatory } from "@/components/certificates/CertificateView";
 import {
@@ -400,6 +403,28 @@ function SettingsTab({ settings }: { settings: CertificateSettings }) {
   );
 }
 
+/** The student dropped it (they may have since the page was opened): said clearly, and asked before a certificate is made. */
+const saysDropped = (e: unknown) => e instanceof ApiError && (e.body as { code?: string } | null)?.code === "student_dropped";
+
+function DroppedDialog({ name, busy, onConfirm, onClose }: { name: string | null; busy: boolean; onConfirm: () => void; onClose: () => void }) {
+  return (
+    <AlertDialog open={name !== null} onOpenChange={(v) => !v && !busy && onClose()}>
+      <AlertDialogContent data-testid="certificate-dropped-dialog">
+        <AlertDialogHeader>
+          <AlertDialogTitle>{t("admin.certificates.droppedTitle")}</AlertDialogTitle>
+          <AlertDialogDescription>{t("admin.certificates.droppedDesc", { name: name ?? "" })}</AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel disabled={busy}>{t("common.cancel")}</AlertDialogCancel>
+          <AlertDialogAction disabled={busy} onClick={(e) => { e.preventDefault(); onConfirm(); }}>
+            {busy && <Loader2 className="mr-2 h-4 w-4 animate-spin" />} {t("admin.certificates.droppedConfirm")}
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  );
+}
+
 // ---------------------------------------------------------------------------
 // Pending approval
 // ---------------------------------------------------------------------------
@@ -407,6 +432,7 @@ function SettingsTab({ settings }: { settings: CertificateSettings }) {
 function PendingTab({ ready }: { ready: boolean }) {
   const qc = useQueryClient();
   const [busy, setBusy] = useState<string | null>(null);
+  const [asking, setAsking] = useState<PendingCertificate | null>(null);
   const { data, isLoading, error } = useQuery({
     queryKey: ["cert-pending"],
     queryFn: () => apiJson<{ pending: PendingCertificate[] }>("/api/certificates/pending"),
@@ -421,16 +447,18 @@ function PendingTab({ ready }: { ready: boolean }) {
     return <EmptyState icon={CheckCircle2} title={t("admin.certificates.nothingPending")} description={t("admin.certificates.nothingPendingDesc")} />;
   }
 
-  const approve = async (p: PendingCertificate) => {
+  const approve = async (p: PendingCertificate, confirmDropped = false) => {
     const k = `${p.studentId}:${p.courseId}`;
     setBusy(k);
     try {
-      await apiJson("/api/certificates/issue", { method: "POST", json: { studentId: p.studentId, courseId: p.courseId, approved: true } });
+      await apiJson("/api/certificates/issue", { method: "POST", json: { studentId: p.studentId, courseId: p.courseId, approved: true, confirmDropped } });
+      setAsking(null);
       toast.success(t("admin.certificates.issuedTo", { name: p.studentName }));
       qc.invalidateQueries({ queryKey: ["cert-pending"] });
       qc.invalidateQueries({ queryKey: ["cert-list"] });
     } catch (e) {
-      toast.error((e as Error).message);
+      if (saysDropped(e)) setAsking(p);
+      else toast.error((e as Error).message);
     } finally {
       setBusy(null);
     }
@@ -456,6 +484,7 @@ function PendingTab({ ready }: { ready: boolean }) {
           </div>
         );
       })}
+      <DroppedDialog name={asking?.studentName ?? null} busy={!!busy} onConfirm={() => asking && void approve(asking, true)} onClose={() => setAsking(null)} />
     </div>
   );
 }
@@ -474,6 +503,7 @@ function IssueDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (v: 
   const [targetId, setTargetId] = useState("");
   const [studentId, setStudentId] = useState("");
   const [saving, setSaving] = useState(false);
+  const [asking, setAsking] = useState<string | null>(null);
   const courses = useQuery({ queryKey: ["cert-courses"], queryFn: () => apiJson<CourseLite[]>("/api/courses"), enabled: open });
   const programs = useQuery({ queryKey: ["cert-programs"], queryFn: () => apiJson<ProgramLite[]>("/api/programs"), enabled: open });
   const students = useQuery({
@@ -488,19 +518,22 @@ function IssueDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (v: 
   useEffect(() => { setStudentId(""); }, [kind, targetId]);
   useEffect(() => { if (!open) { setTargetId(""); setStudentId(""); } }, [open]);
 
-  const submit = async () => {
+  const submit = async (confirmDropped = false) => {
     setSaving(true);
     try {
       await apiJson("/api/certificates/issue", {
         method: "POST",
-        json: kind === "course" ? { studentId, courseId: targetId } : { studentId, programId: targetId },
+        json: { studentId, confirmDropped, ...(kind === "course" ? { courseId: targetId } : { programId: targetId }) },
       });
+      setAsking(null);
       toast.success(t("admin.certificates.issued"));
       qc.invalidateQueries({ queryKey: ["cert-list"] });
       qc.invalidateQueries({ queryKey: ["cert-pending"] });
       onOpenChange(false);
     } catch (e) {
-      toast.error((e as Error).message);
+      const who = (students.data ?? []).find((p) => p.id === studentId);
+      if (saysDropped(e)) setAsking(who ? personName(who) : t("admin.certificates.student"));
+      else toast.error((e as Error).message);
     } finally {
       setSaving(false);
     }
@@ -546,10 +579,11 @@ function IssueDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (v: 
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>{t("common.cancel")}</Button>
-          <Button onClick={submit} disabled={!studentId || !targetId || saving}>
+          <Button onClick={() => void submit()} disabled={!studentId || !targetId || saving}>
             {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />} {t("admin.certificates.issueCertificate")}
           </Button>
         </DialogFooter>
+        <DroppedDialog name={asking} busy={saving} onConfirm={() => void submit(true)} onClose={() => setAsking(null)} />
       </DialogContent>
     </Dialog>
   );

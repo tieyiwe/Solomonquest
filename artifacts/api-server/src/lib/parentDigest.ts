@@ -1,3 +1,4 @@
+import { must } from "./must";
 import { appUrl } from "./appUrl";
 import { hiddenIndex } from "./deletedPrograms";
 import { supabaseAdmin } from "./supabase";
@@ -265,6 +266,8 @@ export interface ResolvedAudience {
   childrenByParent: Map<string, string[]>;
   parents: Map<string, ParentProfile>;
   students: Map<string, { id: string; first_name: string | null; last_name: string | null }>;
+  /** Linked parents who don't belong to this school: they get nothing, and the admin is told how many. */
+  notMembers: number;
 }
 
 export async function schoolCourses(schoolId: string): Promise<{ id: string; title: string; program_id: string | null }[]> {
@@ -278,9 +281,11 @@ export async function schoolCourses(schoolId: string): Promise<{ id: string; tit
 /**
  * Parents the digest goes to under `settings.audience`, with every child of
  * theirs at this school (siblings outside the selected programs/courses are
- * still included, so each parent gets one complete digest). Only profiles
- * with role student + this school_id count as children, and only role
- * parent as recipients.
+ * still included, so each parent gets one complete digest). Only students of
+ * this school count as children, and only parents OF THIS SCHOOL get it: a
+ * link says whose child it is, the membership says the school may write to
+ * them (owner's decision, 2026-12-26; parent-memberships.sql gives older
+ * parents the membership they are missing).
  */
 export async function resolveAudience(schoolId: string, settings: DigestSettings): Promise<ResolvedAudience> {
   const courses = await schoolCourses(schoolId);
@@ -292,7 +297,7 @@ export async function resolveAudience(schoolId: string, settings: DigestSettings
     const set = new Set(settings.audienceCourseIds);
     scoped = courses.filter((c) => set.has(c.id));
   }
-  const empty: ResolvedAudience = { schoolCourses: courses, childrenByParent: new Map(), parents: new Map(), students: new Map() };
+  const empty: ResolvedAudience = { schoolCourses: courses, childrenByParent: new Map(), parents: new Map(), students: new Map(), notMembers: 0 };
   if (scoped.length === 0) return empty;
 
   const enrollments = await inChunks<Row>(scoped.map((c) => c.id), (part) =>
@@ -330,32 +335,30 @@ export async function resolveAudience(schoolId: string, settings: DigestSettings
   const parentRows = await inChunks<Row>(Array.from(viaAudience), (part) =>
     supabaseAdmin.from("profiles").select("id, first_name, last_name, email, notification_prefs, role, is_suspended").in("id", part)
   );
-  // A parent by their role in THIS school, or on their profile (a parent of
-  // another school, or with none). The profile alone left out a parent of
-  // this school who is working in another of their schools under another
-  // role right now (a parent here, staff there).
-  const parentsHere = await schoolRolesOf(parentRows.map((p) => p.id as string), schoolId).catch(() => new Map<string, string>());
+  // By their role in THIS school, wherever they are working right now. A
+  // lookup that fails stops the run (it is tried again) rather than guessing.
+  const parentsHere = await schoolRolesOf(parentRows.map((p) => p.id as string), schoolId);
   // Closed out by this school (payment-disputes.sql): not by e-mail either.
   const closedOut = await suspendedInSchool(schoolId);
   const parents = new Map<string, ParentProfile>(
     // Not a suspended account: it is locked out of the app, so no digest by e-mail either.
     parentRows
-      .filter((p) => (p.role === "parent" || parentsHere.get(p.id as string) === "parent") && p.is_suspended !== true && !closedOut.has(p.id as string))
+      .filter((p) => parentsHere.get(p.id as string) === "parent" && p.is_suspended !== true && !closedOut.has(p.id as string))
       .map((p) => [p.id as string, p as ParentProfile])
   );
   const grouped = groupChildrenByParent(
     allLinks.filter((l) => parents.has(l.parent_id)).map((l) => ({ parentId: l.parent_id as string, studentId: l.student_id as string })),
     new Set(students.keys())
   );
-  return { schoolCourses: courses, childrenByParent: grouped, parents, students };
+  return { schoolCourses: courses, childrenByParent: grouped, parents, students, notMembers: parentRows.filter((p) => !parentsHere.has(p.id as string)).length };
 }
 
-export async function audienceSummary(schoolId: string, settings: DigestSettings): Promise<{ parents: number; students: number; optedOut: number }> {
+export async function audienceSummary(schoolId: string, settings: DigestSettings): Promise<{ parents: number; students: number; optedOut: number; notMembers: number }> {
   const a = await resolveAudience(schoolId, settings);
   const { deliver, optedOut } = partitionByOptOut(Array.from(a.parents.values()));
   const kids = new Set<string>();
   for (const p of deliver) for (const k of a.childrenByParent.get(p.id) ?? []) kids.add(k);
-  return { parents: deliver.length, students: kids.size, optedOut: optedOut.length };
+  return { parents: deliver.length, students: kids.size, optedOut: optedOut.length, notMembers: a.notMembers };
 }
 
 // ─── Building digests ───────────────────────────────────────────────────────
@@ -524,7 +527,7 @@ export async function previewForStudent(
     .maybeSingle();
   if (!student || (await schoolRoleOf(studentId, schoolId)) !== "student") return null;
 
-  const { data: links } = await supabaseAdmin.from("parent_student_links").select("parent_id").eq("student_id", studentId);
+  const links = must(await supabaseAdmin.from("parent_student_links").select("parent_id").eq("student_id", studentId));
   const parentIds = (links ?? []).map((l) => l.parent_id as string);
   let parent: ParentProfile | null = null;
   let parentCount = 0;
@@ -536,7 +539,7 @@ export async function previewForStudent(
     // The same people a send reaches (resolveAudience): a parent here who is
     // working in another school under another role was "no parent linked".
     const [rolesHere, closedOut] = await Promise.all([schoolRolesOf(parentIds, schoolId), suspendedInSchool(schoolId)]);
-    const parents = (ps ?? []).filter((p) => (p.role === "parent" || rolesHere.get(p.id as string) === "parent") && p.is_suspended !== true && !closedOut.has(p.id as string)) as (ParentProfile & { role: string })[];
+    const parents = (ps ?? []).filter((p) => rolesHere.get(p.id as string) === "parent" && p.is_suspended !== true && !closedOut.has(p.id as string)) as (ParentProfile & { role: string })[];
     parentCount = parents.length;
     parent = parents.sort((a, b) => (a.first_name ?? "").localeCompare(b.first_name ?? ""))[0] ?? null;
   }

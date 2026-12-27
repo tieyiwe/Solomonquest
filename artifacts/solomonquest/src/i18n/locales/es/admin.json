@@ -886,7 +886,10 @@
     "valid": "Válido",
     "view": "Ver",
     "wording": "Texto",
-    "yourSchool": "Su escuela"
+    "yourSchool": "Su escuela",
+    "droppedTitle": "Este estudiante abandonó",
+    "droppedDesc": "{{name}} ya no está inscrito. Un certificado dice que lo completó, y cualquiera puede verificarlo. ¿Emitirlo de todos modos?",
+    "droppedConfirm": "Emitir de todos modos"
   },
   "courseModules": {
     "course": "Curso",
@@ -1177,6 +1180,8 @@
     "parentsN_other": "{{count}} padres",
     "parentsOptedOut_one": "{{count}} padre desactivó el resumen y no lo recibirá.",
     "parentsOptedOut_other": "{{count}} padres desactivaron el resumen y no lo recibirán.",
+    "notMembers_one": "{{count}} padre vinculado no pertenece a tu escuela y no lo recibirá. Invítalo como padre si corresponde.",
+    "notMembers_other": "{{count}} padres vinculados no pertenecen a tu escuela y no lo recibirán. Invítalos como padres si corresponde.",
     "personalMessage": "Mensaje personal de la escuela (opcional)",
     "preview": "Vista previa",
     "previewDesc": "Elija un estudiante para ver exactamente lo que recibiría su padre o madre, con sus cambios aplicados.",

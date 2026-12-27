@@ -886,7 +886,10 @@
     "valid": "Valid",
     "view": "View",
     "wording": "Wording",
-    "yourSchool": "Your School"
+    "yourSchool": "Your School",
+    "droppedTitle": "This student dropped it",
+    "droppedDesc": "{{name}} is no longer enrolled. A certificate says they completed it, and anyone can verify it. Issue it anyway?",
+    "droppedConfirm": "Issue it anyway"
   },
   "courseModules": {
     "course": "Course",
@@ -1177,6 +1180,8 @@
     "parentsN_other": "{{count}} parents",
     "parentsOptedOut_one": "{{count}} parent has turned the digest off and won't get it.",
     "parentsOptedOut_other": "{{count}} parents have turned the digest off and won't get it.",
+    "notMembers_one": "{{count}} linked parent doesn't belong to your school, so they won't get it. Invite them as a parent if they should.",
+    "notMembers_other": "{{count}} linked parents don't belong to your school, so they won't get it. Invite them as parents if they should.",
     "personalMessage": "Personal message from the school (optional)",
     "preview": "Preview",
     "previewDesc": "Pick a student to see exactly what their parent would get, with your changes applied.",

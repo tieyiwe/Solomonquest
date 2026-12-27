@@ -3,6 +3,8 @@ import { supabaseAdmin } from "../lib/supabase";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { logger } from "../lib/logger";
 import { memberIdsWithRole, memberProfiles } from "../lib/memberships";
+import { parentsOfStudents } from "../lib/notifyAudience";
+import { schoolRolesOf, tenantLookupFailed } from "../lib/tenant";
 import { isSmtpConfigured, sendRenderedEmail } from "../lib/email";
 import { recipientLocale } from "../i18n";
 import {
@@ -146,10 +148,15 @@ router.get("/parent-digest/options", requireAuth, async (req: AuthenticatedReque
     schoolCourses(schoolId),
   ]);
   const ids = (students ?? []).map((s) => s.id as string);
+  // Counted as a send does: linked, and a parent of this school.
   const linked = new Map<string, number>();
-  for (let i = 0; i < ids.length; i += 150) {
-    const { data } = await supabaseAdmin.from("parent_student_links").select("student_id").in("student_id", ids.slice(i, i + 150));
-    for (const l of data ?? []) linked.set(l.student_id as string, (linked.get(l.student_id as string) ?? 0) + 1);
+  try {
+    const links = await parentsOfStudents(ids);
+    const roles = await schoolRolesOf(links.map((l) => l.parentId), schoolId);
+    for (const l of links) if (roles.get(l.parentId) === "parent") linked.set(l.studentId, (linked.get(l.studentId) ?? 0) + 1);
+  } catch {
+    tenantLookupFailed(res);
+    return;
   }
   res.json({
     students: (students ?? []).map((s) => ({

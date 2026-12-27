@@ -886,7 +886,10 @@
     "valid": "Válido",
     "view": "Ver",
     "wording": "Texto",
-    "yourSchool": "Sua escola"
+    "yourSchool": "Sua escola",
+    "droppedTitle": "Este aluno desistiu",
+    "droppedDesc": "{{name}} não está mais na turma. O certificado diz que a pessoa concluiu, e qualquer um pode verificá-lo. Emitir mesmo assim?",
+    "droppedConfirm": "Emitir mesmo assim"
   },
   "courseModules": {
     "course": "Curso",
@@ -1177,6 +1180,8 @@
     "parentsN_other": "{{count}} responsáveis",
     "parentsOptedOut_one": "{{count}} responsável desativou o resumo e não o receberá.",
     "parentsOptedOut_other": "{{count}} responsáveis desativaram o resumo e não o receberão.",
+    "notMembers_one": "{{count}} responsável vinculado não faz parte da sua escola e não o receberá. Convide-o como responsável se for o caso.",
+    "notMembers_other": "{{count}} responsáveis vinculados não fazem parte da sua escola e não o receberão. Convide-os como responsáveis se for o caso.",
     "personalMessage": "Mensagem pessoal da escola (opcional)",
     "preview": "Prévia",
     "previewDesc": "Escolha um aluno para ver exatamente o que o responsável receberia, com suas alterações aplicadas.",

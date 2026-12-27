@@ -40,7 +40,7 @@ export interface AudienceNotification {
   /** The school it is about (looked up from courseId / metadata.courseId when missing). */
   schoolId?: string | null;
   courseId?: string | null;
-  /** Only current members of that school (parents: while their child is). */
+  /** Only current members of that school (a parent told about a child: both of them). */
   membersOnly?: boolean | readonly SchoolRole[];
   dedupeKey?: string;
   dedupeWindowSeconds?: number;

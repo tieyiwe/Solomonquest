@@ -262,8 +262,8 @@ async function computePendingCertificates(schoolId: string) {
 // ---------------------------------------------------------------------------
 
 router.post("/certificates/issue", requireAuth, async (req: AuthenticatedRequest, res): Promise<void> => {
-  const { studentId, courseId, programId, approved } = (req.body ?? {}) as {
-    studentId?: string; courseId?: string; programId?: string; approved?: boolean;
+  const { studentId, courseId, programId, approved, confirmDropped } = (req.body ?? {}) as {
+    studentId?: string; courseId?: string; programId?: string; approved?: boolean; confirmDropped?: boolean;
   };
   if (!studentId || (!courseId && !programId)) {
     res.status(400).json({ error: "studentId and a courseId or programId are required" });
@@ -300,8 +300,9 @@ router.post("/certificates/issue", requireAuth, async (req: AuthenticatedRequest
       issuedBy: req.userId ?? null,
       method: approved === true ? "approved" : "manual",
       finalPercent,
+      confirmDropped: confirmDropped === true,
     });
-    if (!result.ok) { res.status(result.status).json({ error: result.error }); return; }
+    if (!result.ok) { res.status(result.status).json({ error: result.error, ...(result.code ? { code: result.code } : {}) }); return; }
     res.status(201).json(mapCertificate(result.certificate));
   } catch (err: any) {
     res.status(500).json({ error: err?.message ?? "Failed to issue certificate" });
