@@ -1201,7 +1201,8 @@
   "A box that asks for more than is kept": null,
   "A new column that stops an old feature until its SQL has run": null,
   "A rule on who may join, put on one door": null,
-  "A test copy whose install rewires the real one": null
+  "A test copy whose install rewires the real one": null,
+  "A drop-down that looks empty until its list arrives": null
  },
  "runs": [
   {

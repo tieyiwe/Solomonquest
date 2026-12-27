@@ -5,6 +5,14 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { LoadFailed } from "@/components/common/States";
 import { t } from "@/i18n";
 
+/**
+ * The choice already saved, while its list is still on the way (or no longer
+ * has it): without an entry of its own the box looked empty, as if nothing had
+ * been chosen.
+ */
+export const savedChoice = (value: string, list: readonly { id: string }[] | null | undefined, name?: string | null) =>
+  value && !list?.some((o) => o.id === value) ? <SelectItem value={value}>{name || (list ? "—" : t("common.loading"))}</SelectItem> : null;
+
 /** What a program or course form keeps about its prerequisite (api-server lib/prerequisites.ts). */
 export interface PrerequisiteValue {
   on: boolean;
@@ -48,6 +56,7 @@ export function PrerequisiteFields({ kind, value, onChange, options, onRetry }: 
                   <SelectValue placeholder={t(`admin.prerequisite.${kind}.choose`)} />
                 </SelectTrigger>
                 <SelectContent>
+                  {savedChoice(value.id, options)}
                   {(options ?? []).map((o) => (
                     <SelectItem key={o.id} value={o.id}>{o.label}</SelectItem>
                   ))}

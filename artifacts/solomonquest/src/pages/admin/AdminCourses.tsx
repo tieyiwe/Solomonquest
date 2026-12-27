@@ -1,5 +1,5 @@
 import { LoadFailed } from "@/components/common/States";
-import { PrerequisiteFields, prerequisiteProblem, readPrerequisite, type PrerequisiteValue } from "@/components/admin/PrerequisiteFields";
+import { PrerequisiteFields, prerequisiteProblem, readPrerequisite, savedChoice, type PrerequisiteValue } from "@/components/admin/PrerequisiteFields";
 import { okJson } from "@/lib/okJson";
 import { useState, useEffect } from "react";
 import { installmentProblem, paymentCodeMessage } from "@/lib/paymentErrors";
@@ -654,8 +654,8 @@ function CourseFormDialog({
   const queryClient = useQueryClient();
   const createCourse = useCreateCourse();
   const updateCourse = useUpdateCourse();
-  const { data: teachers } = useListUsers({ role: "teacher" });
-  const { data: programs } = useListPrograms();
+  const { data: teachers, isError: teachersFailed } = useListUsers({ role: "teacher" });
+  const { data: programs, isError: programsFailed } = useListPrograms();
   const { terms: scheduleTerms, failed: termsFailed, retry: retryTerms } = useScheduleTerms(open);
 
   const semesterOptions = generateSemesterOptions(new Date().getFullYear());
@@ -903,7 +903,7 @@ function CourseFormDialog({
             {kind === "program" && (
               <div className="space-y-1.5 pt-1">
                 <Label htmlFor="admincourses-program">{t("admin.courses.program")}</Label>
-                {(programs ?? []).length === 0 ? (
+                {programs?.length === 0 ? (
                   <p className="text-sm text-muted-foreground" data-testid="course-kind-no-programs">
                     {t("admin.courses.noProgramsYet")}{" "}
                     <Link href="/dashboard/admin/programs" className="text-primary underline">{t("admin.courses.createProgramFirst")}</Link>
@@ -914,6 +914,7 @@ function CourseFormDialog({
                       <SelectValue placeholder={t("admin.courses.chooseProgram")} />
                     </SelectTrigger>
                     <SelectContent>
+                      {savedChoice(form.programId, programs ?? (programsFailed ? [] : null))}
                       {(programs ?? []).map((p) => (
                         <SelectItem key={p.id} value={p.id}>
                           {p.name}
@@ -1030,6 +1031,7 @@ function CourseFormDialog({
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="">{t("admin.courses.noTeacher")}</SelectItem>
+                {savedChoice(form.teacherId, teachers ?? (teachersFailed ? [] : null), form.teacherId === course?.teacherId ? course?.teacherName : null)}
                 {(teachers ?? []).map((tc) => (
                   <SelectItem key={tc.id} value={tc.id}>
                     {tc.firstName} {tc.lastName} {tc.email ? `(${tc.email})` : ""}
@@ -1047,6 +1049,7 @@ function CourseFormDialog({
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="">{t("admin.courses.notScheduled")}</SelectItem>
+                {savedChoice(form.termId, scheduleTerms ?? (termsFailed ? [] : null))}
                 {(scheduleTerms ?? []).map((tm) => (
                   <SelectItem key={tm.id} value={tm.id}>
                     {tm.name}

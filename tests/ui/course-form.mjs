@@ -70,6 +70,7 @@ export async function courseFormJourneys(env) {
         same("created", row("QXF One"), want);
         expect(new RegExp(String(Y)).test(row("QXF One").term) && row("QXF One").term_id, "the semester or the scheduling term wasn't saved");
         await edit(page, "QXF One");
+        for (let i = 0; i < 40 && !(/QX_A_program/.test(await shown(page, "admincourses-program")) && /ta@x\.test/i.test(await shown(page, "admincourses-assign-teacher")) && /QXF Quarter 1/.test(await shown(page, "admincourses-scheduling-term"))); i++) await settle(page, 250);
         expect(/QX_A_program/.test(await shown(page, "admincourses-program")) && new RegExp(String(Y)).test(await shown(page, "admincourses-semester-term")) && /ta@x\.test/i.test(await shown(page, "admincourses-assign-teacher")) && /QXF Quarter 1/.test(await shown(page, "admincourses-scheduling-term")), "opened again, a drop-down doesn't show what was chosen");
         for (const [id, v] of [["class-date", `${Y}-02-03`], ["start-time", "09:30"], ["end-time", "11:00"], ["course-code", "QXF101"]]) { const got = await page.locator(`#admincourses-${id}`).inputValue(); expect(got === v, `opened again, ${id} shows "${got}", not "${v}"`); }
         await save(page); // saved again without touching anything
@@ -139,6 +140,30 @@ export async function courseFormJourneys(env) {
       same("own term", row("QXF Own"), { term: "Trimester 1", term_start_date: `${Y}-05-01`, term_end_date: `${Y}-08-01` });
       await edit(page, "QXF Own");
       expect((await page.locator("#admincourses-custom-term").inputValue()) === "Trimester 1", "opened again, the own term isn't there");
+    });
+  });
+
+  await check("course form: on a slow connection the lists that arrive late lose nothing: shown once there, and saving before that changes nothing", async () => {
+    reset();
+    sql(`insert into courses (school_id, title, term, term_start_date, term_end_date, term_id, teacher_id, program_id) select '${u("sA")}', 'QXF Slow', 'Spring ${Y}', '${Y}-01-15', '${Y}-05-15', id, '${u("tA")}', '${u("progA")}' from terms where name = 'QXF Quarter 1'`);
+    const want = { term: `Spring ${Y}`, term_id: row("QXF Slow").term_id, teacher_id: u("tA"), program_id: u("progA") };
+    await open("iPhone SE", "en", async (page) => {
+      await page.route(/\/api\/(users|terms|programs)(\?|$)/, async (r) => { await new Promise((x) => setTimeout(x, 6000)); await r.fallback().catch(() => {}); });
+      await edit(page, "QXF Slow");
+      const early = await shown(page, "admincourses-assign-teacher");
+      expect(early !== "", "while the teachers load the box is blank, as if none was chosen");
+      await save(page);
+      same("saved before the lists arrived", row("QXF Slow"), want);
+      await edit(page, "QXF Slow");
+      let all = [];
+      for (let i = 0; i < 40; i++) {
+        all = await Promise.all(["assign-teacher", "scheduling-term", "program"].map((x) => shown(page, `admincourses-${x}`)));
+        if (/ta@x\.test/i.test(all[0]) && /QXF Quarter 1/.test(all[1]) && /QX_A_program/.test(all[2])) break;
+        await settle(page, 500);
+      }
+      expect(/ta@x\.test/i.test(all[0]) && /QXF Quarter 1/.test(all[1]) && /QX_A_program/.test(all[2]), "the late lists don't show what was chosen: " + all.join(" | "));
+      await save(page);
+      same("saved after", row("QXF Slow"), want);
     });
   });
 }
