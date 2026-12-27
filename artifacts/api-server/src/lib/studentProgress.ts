@@ -164,6 +164,14 @@ export async function computeStudentMetrics(opts: {
   if (studentIds.length === 0) return result;
   const courseIds = Array.from(new Set(enrollments.map((e) => e.course_id as string)));
 
+  // One student's report (or a parent's few children) reads those students'
+  // rows only. Without this it read the whole class's attendance, attempts
+  // and handed-in work (text included) to keep one student's: 56 pages of
+  // attendance for a single report in a school with three years behind it.
+  const few = opts.studentIds && studentIds.length <= 5 ? studentIds : null;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const ofFew = (q: any): any => (few ? q.in("student_id", few) : q);
+
   const lookbackDays = opts.loginLookbackDays ?? 90;
   const loginSince = new Date(now.getTime() - lookbackDays * 86400000).toISOString();
 
@@ -179,7 +187,7 @@ export async function computeStudentMetrics(opts: {
       supabaseAdmin.from("quizzes").select("*").in("course_id", part).eq("is_published", true).range(from, to)
     ),
     fetchAllIn<Row>(courseIds, (part, from, to) =>
-      supabaseAdmin.from("attendance").select("course_id, student_id, status, session_date").in("course_id", part).range(from, to)
+      ofFew(supabaseAdmin.from("attendance").select("course_id, student_id, status, session_date").in("course_id", part)).range(from, to)
     ),
     fetchAllIn<Row>(studentIds, (part, from, to) =>
       supabaseAdmin
@@ -199,16 +207,13 @@ export async function computeStudentMetrics(opts: {
 
   const [submissions, extensionRows, attempts] = await Promise.all([
     fetchAllIn<Row>(assignmentIds, (part, from, to) =>
-      supabaseAdmin.from("submissions").select("*").in("assignment_id", part).range(from, to)
+      ofFew(supabaseAdmin.from("submissions").select("*").in("assignment_id", part)).range(from, to)
     ),
     fetchAllIn<Row>(assignmentIds, (part, from, to) =>
-      supabaseAdmin.from("assignment_extensions").select("*").in("assignment_id", part).range(from, to)
+      ofFew(supabaseAdmin.from("assignment_extensions").select("*").in("assignment_id", part)).range(from, to)
     ),
     fetchAllIn<Row>(quizIds, (part, from, to) =>
-      supabaseAdmin
-        .from("quiz_attempts")
-        .select("quiz_id, student_id, earned_points, total_points, submitted_at")
-        .in("quiz_id", part)
+      ofFew(supabaseAdmin.from("quiz_attempts").select("quiz_id, student_id, earned_points, total_points, submitted_at").in("quiz_id", part))
         .in("status", ["submitted", "graded"])
         .order("submitted_at", { ascending: false })
         .range(from, to)
