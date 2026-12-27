@@ -81,4 +81,28 @@ await check("the forum list asks about each course once, not once per topic", as
   }
 });
 
+await check("deleting a course with a long chat doesn't read every school's chat once per message: every foreign key column has an index", async () => {
+  const missing = one(`select coalesce(string_agg(c.conrelid::regclass || '.' || a.attname, ', ' order by 1), '')
+    from pg_constraint c join pg_class cl on cl.oid = c.conrelid and cl.relkind = 'r'
+    join pg_attribute a on a.attrelid = c.conrelid and a.attnum = c.conkey[1]
+    where c.contype = 'f' and c.connamespace = 'public'::regnamespace and array_length(c.conkey, 1) = 1
+      and not exists (select 1 from pg_index i where i.indrelid = c.conrelid and i.indkey[0] = c.conkey[1])`);
+  expect(missing === "", `foreign key columns without an index (add one in the file that adds the key, or run foreign-key-indexes-2.sql after it): ${missing.slice(0, 600)}`);
+  // And it is used: 4,000 messages in Biology's channel among 60,000 of another school's.
+  sql(`insert into chat_channels (id, school_id, course_id, name, channel_type, type, created_by) values
+         ('5ca1e001-0000-4000-a000-000000000001', '${u("sA")}', '${u("cA")}', 'Biology', 'course', 'course', '${u("tA")}'),
+         ('5ca1e001-0000-4000-a000-000000000002', '${u("sB")}', '${u("cB")}', 'Beta', 'course', 'course', '${u("tB")}');
+       insert into chat_messages (channel_id, sender_id, content) select '5ca1e001-0000-4000-a000-000000000001', '${u("s1")}', 'hello ' || i from generate_series(1, 4000) i;
+       insert into chat_messages (channel_id, sender_id, content) select '5ca1e001-0000-4000-a000-000000000002', '${u("sB1")}', 'beta ' || i from generate_series(1, 60000) i;
+       analyze chat_messages;`);
+  const started = Date.now();
+  // What DELETE /courses/:id runs once the password is confirmed (suite course-delete).
+  sql(`select public.purge_course('${u("cA")}')`);
+  const took = Date.now() - started;
+  expect(one(`select count(*) from chat_messages where channel_id = '5ca1e001-0000-4000-a000-000000000001'`) === "0", "the course's messages are still there");
+  expect(one(`select count(*) from chat_messages`) === "60000", "another school's messages were touched");
+  // Without the index: 4,000 x 64,000 rows read, some 15 seconds. With it: well under one.
+  expect(took < 5000, `deleting a course with 4,000 chat messages took ${took} ms`);
+});
+
 process.exit(ctx.finish() ? 1 : 0);

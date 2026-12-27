@@ -903,5 +903,11 @@ select * from (values
          and not exists (select 1 from public.platform_audit_log a
               where a.action = 'user.removed_from_school' and a.target_id::text = p.id::text
                 and a.metadata ->> 'schoolId' = i.school_id::text and a.created_at >= coalesce(i.accepted_at, i.created_at))))
+  , ('foreign-key-indexes-2.sql: every foreign key column in public leads an index (deleting a row no longer reads whole tables; run it again after any later file that adds a foreign key)',
+    not exists (
+      select 1 from pg_constraint c
+        join pg_class cl on cl.oid = c.conrelid and cl.relkind = 'r'
+       where c.contype = 'f' and c.connamespace = 'public'::regnamespace and array_length(c.conkey, 1) = 1
+         and not exists (select 1 from pg_index i where i.indrelid = c.conrelid and i.indkey[0] = c.conkey[1])))
 ) as checks(migration, ok)
 order by ok asc, migration;
