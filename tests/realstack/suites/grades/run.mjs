@@ -200,4 +200,16 @@ await check("quiz with written answers: parents aren't told a score before the t
   expect(Number(one(`select earned_points from quiz_attempts where id='${aid}'`)) === 7, "7 points");
 });
 
+// ── more than one page of rows ──────────────────────────────────────────────
+await check("long lists: three thousand rows made at the same moment are each read once, on every page of the read", async () => {
+  sql(`insert into tuition_payments (school_id, student_id, amount_cents, payment_method, created_at) select '${u("sA")}', '${u("s1")}', g, 'full', now() - (g % 3) * interval '1 day' from generate_series(1, 3000) g;
+       insert into announcements (school_id, title, created_at) select '${u("sA")}', 'News ' || g, now() - (g % 2) * interval '1 day' from generate_series(1, 2500) g`);
+  for (const [path, who, want] of [["/tuition-payments", "adminA", 3000], ["/tuition-payments/me", "s1", 3000], ["/announcements", "tA", 2500]]) {
+    const rows = ok(await call("GET", path, who), path), ids = new Set(rows.map((r) => r.id));
+    expect(rows.length === want && ids.size === want, `${path}: ${rows.length} rows, ${ids.size} different ones of ${want}`);
+    const at = rows.map((r) => String(r.createdAt ?? r.created_at));
+    expect(at.every((x, i) => !i || at[i - 1] >= x), `${path}: no longer newest first`);
+  }
+});
+
 process.exit(ctx.finish() ? 1 : 0);

@@ -46,7 +46,9 @@ export const RECENT_WORK_WINDOW_DAYS = 14;
 export async function getRiskThresholds(schoolId: string | null | undefined): Promise<RiskThresholds & { stored: boolean }> {
   if (!schoolId) return { ...DEFAULT_RISK_THRESHOLDS, stored: false };
   const { data, error } = await supabaseAdmin.from("school_risk_settings").select("*").eq("school_id", schoolId).maybeSingle();
-  if (error || !data) return { ...DEFAULT_RISK_THRESHOLDS, stored: false };
+  // Not read is not "never set": a digest would judge children by other limits than the school's.
+  if (error && error.code !== "42P01" && error.code !== "PGRST205") throw new Error(error.message);
+  if (!data) return { ...DEFAULT_RISK_THRESHOLDS, stored: false };
   return {
     minGradePercent: Number(data.min_grade_percent ?? DEFAULT_RISK_THRESHOLDS.minGradePercent),
     minAttendancePercent: Number(data.min_attendance_percent ?? DEFAULT_RISK_THRESHOLDS.minAttendancePercent),
@@ -109,12 +111,23 @@ export interface StudentMetrics {
 const PAGE = 1000;
 const ID_CHUNK = 150;
 
-/** Pages through a PostgREST query (default max 1000 rows per response). */
+/**
+ * Pages through a PostgREST query (default max 1000 rows per response); give
+ * the query an order no two rows share. A read that failed throws: what it
+ * should have brought was silently left out, and parents were e-mailed that
+ * work was missing or a grade was gone. A table whose SQL file has not been
+ * run yet has no rows.
+ */
 export async function fetchAll<T>(make: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: unknown }>): Promise<T[]> {
   const out: T[] = [];
   for (let from = 0; ; from += PAGE) {
     const { data, error } = await make(from, from + PAGE - 1);
-    if (error || !data) break;
+    if (error) {
+      const e = error as { code?: string; message?: string };
+      if (e.code === "42P01" || e.code === "PGRST205") break;
+      throw new Error(e.message);
+    }
+    if (!data) break;
     out.push(...data);
     if (data.length < PAGE) break;
   }
@@ -153,7 +166,7 @@ export async function computeStudentMetrics(opts: {
   if (inputCourseIds.length === 0) return result;
 
   let enrollments = await fetchAllIn<Row>(inputCourseIds, (part, from, to) =>
-    supabaseAdmin.from("course_enrollments").select("course_id, student_id").in("course_id", part).eq("status", "active").range(from, to)
+    supabaseAdmin.from("course_enrollments").select("course_id, student_id").in("course_id", part).eq("status", "active").order("course_id").order("student_id").range(from, to)
   );
   if (opts.studentIds) {
     const allow = new Set(opts.studentIds);
@@ -168,17 +181,17 @@ export async function computeStudentMetrics(opts: {
 
   const [courses, assignments, quizzes, attendance, logins] = await Promise.all([
     fetchAllIn<Row>(courseIds, (part, from, to) =>
-      supabaseAdmin.from("courses").select("id, title, teacher_id, attendance_weight_percent").in("id", part).range(from, to)
+      supabaseAdmin.from("courses").select("id, title, teacher_id, attendance_weight_percent").in("id", part).order("id").range(from, to)
     ),
     fetchAllIn<Row>(courseIds, (part, from, to) =>
-      supabaseAdmin.from("assignments").select("*").in("course_id", part).eq("is_published", true).range(from, to)
+      supabaseAdmin.from("assignments").select("*").in("course_id", part).eq("is_published", true).order("id").range(from, to)
     ),
     fetchAllIn<Row>(courseIds, (part, from, to) =>
       // Never an unpublished one, as with assignments (the shared grade engine's rule).
-      supabaseAdmin.from("quizzes").select("*").in("course_id", part).eq("is_published", true).range(from, to)
+      supabaseAdmin.from("quizzes").select("*").in("course_id", part).eq("is_published", true).order("id").range(from, to)
     ),
     fetchAllIn<Row>(courseIds, (part, from, to) =>
-      supabaseAdmin.from("attendance").select("course_id, student_id, status, session_date").in("course_id", part).range(from, to)
+      supabaseAdmin.from("attendance").select("course_id, student_id, status, session_date").in("course_id", part).order("id").range(from, to)
     ),
     fetchAllIn<Row>(studentIds, (part, from, to) =>
       supabaseAdmin
@@ -188,6 +201,7 @@ export async function computeStudentMetrics(opts: {
         .in("performed_by", part)
         .gte("created_at", loginSince)
         .order("created_at", { ascending: false })
+        .order("id")
         .range(from, to)
     ),
   ]);
@@ -198,10 +212,10 @@ export async function computeStudentMetrics(opts: {
 
   const [submissions, extensionRows, attempts] = await Promise.all([
     fetchAllIn<Row>(assignmentIds, (part, from, to) =>
-      supabaseAdmin.from("submissions").select("*").in("assignment_id", part).range(from, to)
+      supabaseAdmin.from("submissions").select("*").in("assignment_id", part).order("id").range(from, to)
     ),
     fetchAllIn<Row>(assignmentIds, (part, from, to) =>
-      supabaseAdmin.from("assignment_extensions").select("*").in("assignment_id", part).range(from, to)
+      supabaseAdmin.from("assignment_extensions").select("*").in("assignment_id", part).order("id").range(from, to)
     ),
     fetchAllIn<Row>(quizIds, (part, from, to) =>
       supabaseAdmin
@@ -210,6 +224,7 @@ export async function computeStudentMetrics(opts: {
         .in("quiz_id", part)
         .in("status", ["submitted", "graded"])
         .order("submitted_at", { ascending: false })
+        .order("id")
         .range(from, to)
     ),
   ]);
@@ -285,7 +300,8 @@ export async function computeStudentMetrics(opts: {
     let lateCount = 0;
     // An assignment whose start date hasn't come yet can't be missing, late
     // or counted against the student (at-risk, digests, progress reports).
-    const courseAssignments = (assignmentsByCourse.get(courseId) ?? []).filter((a) => !isNotOpenYet(a, now.getTime()));
+    const published = assignmentsByCourse.get(courseId) ?? [];
+    const courseAssignments = published.filter((a) => !isNotOpenYet(a, now.getTime()));
     for (const a of courseAssignments) {
       const key = `${a.id}:${studentId}`;
       const sub = subByKey.get(key);
@@ -316,7 +332,12 @@ export async function computeStudentMetrics(opts: {
         metrics.missing.push(item);
         if (inWindow(due)) metrics.recentMissingCount += 1;
       }
-
+    }
+    // The grade: every published assignment that has a mark, as in the
+    // gradebook. One marked before its start date (moved, or given early)
+    // counted there and on the transcript but not here.
+    for (const a of published) {
+      const sub = subByKey.get(`${a.id}:${studentId}`);
       const possible = Number(a.points_possible ?? 0);
       if (possible > 0 && sub && sub.grade !== null && sub.grade !== undefined) {
         aEarned += Number(sub.grade);
@@ -355,7 +376,8 @@ export async function computeStudentMetrics(opts: {
       courseTitle,
       teacherId: (course?.teacher_id as string | null) ?? null,
       gradePercent: overall !== null ? round1(overall) : null,
-      letterGrade: percentToLetterGrade(overall),
+      // Of the rounded figure that is shown next to it: 89.96 is "90%, A" on the transcript too.
+      letterGrade: percentToLetterGrade(overall !== null ? round1(overall) : null),
       attendancePercent: attendancePercent !== null ? round1(attendancePercent) : null,
       attendance: att,
       absenceStreak: streak,

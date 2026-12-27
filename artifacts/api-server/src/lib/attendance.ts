@@ -4,7 +4,7 @@ import { memberIdsWithRole } from "./memberships";
 import { logger } from "./logger";
 import { invalidateSchoolCaches } from "./ttlCache";
 import { isValidTimezone, localParts, zonedTimeToUtc } from "./digestSchedule";
-import { getRiskThresholds } from "./studentProgress";
+import { DEFAULT_RISK_THRESHOLDS, getRiskThresholds } from "./studentProgress";
 import { dispatchNotifications, type AudienceRecipient } from "./notifyAudience";
 import { msg } from "../i18n";
 
@@ -387,7 +387,8 @@ export async function recordArrival(
   const date = localDate(courseTimezone(course), new Date(joinedAt));
   const sourceForSession = method === "self" ? "checkin" : method;
   const session = await ensureSession(course, date, { source: sourceForSession, startedBy: null, startsAt: opts.startsAt ?? null });
-  const thresholds = await getRiskThresholds(course.school_id);
+  // The arrival is written down either way: a grace period that can't be read is the usual one.
+  const thresholds = await getRiskThresholds(course.school_id).catch(() => DEFAULT_RISK_THRESHOLDS);
   const startsAt = session?.starts_at ?? opts.startsAt ?? scheduledStart(course, date);
   const status: AttendanceStatus = isLateArrival(joinedAt, startsAt, thresholds.lateGraceMinutes) ? "late" : "present";
 

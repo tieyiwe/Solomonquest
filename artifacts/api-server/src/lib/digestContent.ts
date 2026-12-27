@@ -64,6 +64,8 @@ export interface DigestChildSection {
   missing?: DigestWorkLine[];
   late?: DigestWorkLine[];
   upcoming?: DigestWorkLine[];
+  /** How many there are in all: the lists above stop at five. */
+  totals?: { missing: number; late: number; upcoming: number };
   /** App path of the full report, e.g. /reports/students/<id>. */
   reportPath: string;
 }
@@ -273,6 +275,11 @@ export function buildChildSection(input: {
     const at = attendanceTone(a.percent, thresholds, loc);
     section.attendance = { percent: a.percent, present: a.present, absent: a.absent, late: a.late, excused: a.excused ?? 0, total: a.total, tone: at.tone, toneLabel: at.label };
   }
+  section.totals = {
+    missing: toggles.missingLate ? m?.missing.length ?? 0 : 0,
+    late: toggles.missingLate ? m?.late.length ?? 0 : 0,
+    upcoming: toggles.upcoming ? input.upcoming.length : 0,
+  };
   if (toggles.missingLate) {
     section.missing = (m?.missing ?? []).slice(0, max).map(workLine);
     section.late = (m?.late ?? []).slice(0, max).map(workLine);
@@ -325,8 +332,8 @@ export function renderDigestInApp(d: ParentDigest): { title: string; body: strin
     const bits = [`${c.firstName}: ${c.statusLabel}`];
     if (c.averageGrade !== null) bits.push(t(loc, "digest.inapp.average_grade", { percent: pct(c.averageGrade) }));
     if (c.attendance && c.attendance.percent !== null) bits.push(t(loc, "digest.inapp.attendance", { percent: pct(c.attendance.percent) }));
-    if (c.missing) bits.push(t(loc, "digest.inapp.missing", { count: c.missing.length }));
-    if (c.upcoming) bits.push(t(loc, "digest.inapp.upcoming", { count: c.upcoming.length }));
+    if (c.missing) bits.push(t(loc, "digest.inapp.missing", { count: c.totals?.missing ?? c.missing.length }));
+    if (c.upcoming) bits.push(t(loc, "digest.inapp.upcoming", { count: c.totals?.upcoming ?? c.upcoming.length }));
     lines.push(bits.join(" · "));
   }
   if (d.message) lines.push(t(loc, "digest.inapp.message", { school: d.schoolName, message: d.message.length > 200 ? d.message.slice(0, 197) + "…" : d.message }));
@@ -421,8 +428,8 @@ function childHtml(c: DigestChildSection, d: ParentDigest, appUrl: string): stri
   if (c.missing && c.late) {
     parts.push(H3(t(loc, "digest.email.missing_late")));
     if (c.missing.length === 0 && c.late.length === 0) parts.push(P(t(loc, "digest.email.nothing_missing")));
-    if (c.missing.length) parts.push(P(`<strong>${t(loc, "digest.email.missing_count", { count: c.missing.length })}</strong>`, "margin-bottom:4px;") + workList(c.missing, d.timezone, "digest.email.was_due_date", loc));
-    if (c.late.length) parts.push(P(`<strong>${t(loc, "digest.email.late_count", { count: c.late.length })}</strong>`, "margin-bottom:4px;") + workList(c.late, d.timezone, "digest.email.was_due_date", loc));
+    if (c.missing.length) parts.push(P(`<strong>${t(loc, "digest.email.missing_count", { count: c.totals?.missing ?? c.missing.length })}</strong>`, "margin-bottom:4px;") + workList(c.missing, d.timezone, "digest.email.was_due_date", loc));
+    if (c.late.length) parts.push(P(`<strong>${t(loc, "digest.email.late_count", { count: c.totals?.late ?? c.late.length })}</strong>`, "margin-bottom:4px;") + workList(c.late, d.timezone, "digest.email.was_due_date", loc));
   }
 
   if (c.upcoming) {
