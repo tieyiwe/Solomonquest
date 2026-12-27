@@ -1,3 +1,4 @@
+import { must, mustIfThere } from "./must";
 import { supabaseAdmin } from "./supabase";
 import { logger } from "./logger";
 
@@ -102,14 +103,14 @@ export async function getExtensionsForAssignments(assignmentIds: string[]): Prom
 }
 
 export async function getExtension(assignmentId: string, studentId: string): Promise<Extension | null> {
-  const { data, error } = await supabaseAdmin
+  // A failure isn't "no extension": the work was marked late and lost points.
+  const data = mustIfThere(await supabaseAdmin
     .from("assignment_extensions")
     .select("*")
     .eq("assignment_id", assignmentId)
     .eq("student_id", studentId)
-    .maybeSingle();
-  if (error || !data) return null;
-  return mapExtension(data);
+    .maybeSingle());
+  return data ? mapExtension(data) : null;
 }
 
 export function effectiveDueDate(dueDate: string | null | undefined, ext: Extension | null | undefined): string | null {
@@ -221,13 +222,14 @@ export function parseLatePolicyInput(body: Record<string, unknown>): { updates: 
 
 /**
  * Recomputes one submission's lateness (and, if already graded, its
- * penalised grade + transcript row) after an extension changes.
+ * penalised grade + transcript row) after an extension changes. Throws when
+ * it couldn't: the extension is saved, and saving it again puts this right.
  */
 export async function recomputeSubmissionLateness(assignmentId: string, studentId: string): Promise<void> {
-  const [{ data: assignment }, { data: sub }] = await Promise.all([
+  const [assignment, sub] = (await Promise.all([
     supabaseAdmin.from("assignments").select("*").eq("id", assignmentId).maybeSingle(),
     supabaseAdmin.from("submissions").select("*").eq("assignment_id", assignmentId).eq("student_id", studentId).maybeSingle(),
-  ]);
+  ])).map(must);
   if (!assignment || !sub || !hasLateColumns(assignment) || !("raw_grade" in sub)) return;
   if (sub.status !== "submitted" && sub.status !== "graded") return;
 
@@ -243,11 +245,7 @@ export async function recomputeSubmissionLateness(assignmentId: string, studentI
     updates.grade = applyPenalty(Number(raw), pct);
   }
 
-  const { error } = await supabaseAdmin.from("submissions").update(updates).eq("id", sub.id as string);
-  if (error) {
-    logger.warn({ err: error }, "recomputeSubmissionLateness update failed");
-    return;
-  }
+  must(await supabaseAdmin.from("submissions").update(updates).eq("id", sub.id as string));
   if (updates.grade !== undefined) {
     const onTranscript = async () => (await supabaseAdmin.from("transcripts").update({ grade: String(updates.grade) }).eq("submission_id", sub.id as string)).error;
     const failed = (await onTranscript()) && (await onTranscript());
