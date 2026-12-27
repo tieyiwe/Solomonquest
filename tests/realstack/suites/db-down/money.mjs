@@ -118,4 +118,6 @@ await writes(MORE);
 await twiceWhileSlow({ "zelle: reported payment confirmed": BOOKS["zelle: reported payment confirmed"], "zelle: application fee confirmed": BOOKS["zelle: application fee confirmed"], "a charge started in installments": BOOKS["a charge started in installments"], "marked paid": BOOKS["marked paid"], "marked paid: a charge without installments": BOOKS["marked paid: a charge without installments"], "a payment voided": BOOKS["a payment voided"], "donation: received": BOOKS["donation: received"] });
 await guards(GUARDS);
 await reads(READS);
+// A read given up for taking too long: elsewhere a page may go on without it, never where it says what money there is.
+await reads(READS, { slow: true });
 process.exit(ctx.finish() ? 1 : 0);

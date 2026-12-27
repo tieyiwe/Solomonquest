@@ -306,15 +306,16 @@ async function handleStorage(req, res, path, url) {
 /**
  * Test hook for all three services: gw.fault(service, method, path) says what
  * becomes of a request: null (nothing), "fail" (not done, answered 500),
+ * "slow" (the same, given up for taking too long),
  * "lose" (done, and the connection cut before the answer), { hold: promise }
  * (done, answered when the promise is). True when the request ends here.
  */
 async function faulty(service, req, res, path) {
   const what = gw.fault?.(service, req.method, path);
   if (!what) return false;
-  if (what === "fail") {
+  if (what === "fail" || what === "slow") {
     if (!["GET", "HEAD"].includes(req.method)) await readBody(req);
-    if (service === "rest") send(res, 500, { code: "XX000", message: "temporary failure (test)", details: null, hint: null });
+    if (service === "rest") send(res, 500, what === "slow" ? { code: "57014", message: "canceling statement due to statement timeout", details: null, hint: null } : { code: "XX000", message: "temporary failure (test)", details: null, hint: null });
     else authErr(res, 500, "temporary failure (test)");
     return true;
   }

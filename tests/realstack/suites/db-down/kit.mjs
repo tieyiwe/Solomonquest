@@ -204,9 +204,10 @@ export async function makeKit({ name, seedObject, afterSeed, services = ["rest"]
     }
   }
 
-  /** name: [who, path, before?] */
-  async function reads(cases) {
-    for (const [label, [who, path, before]] of Object.entries(cases)) {
+  /** name: [who, path, before?]. `slow`: the read is given up by the database after its time limit (57014) instead of failing at once. */
+  async function reads(cases, { slow = false } = {}) {
+    for (const [label0, [who, path, before]] of Object.entries(cases)) {
+      const label = slow ? `${label0} (too slow)` : label0;
       if (!picked(`read: ${label}`)) continue;
       const get = [who, "GET", path, undefined, undefined, { settle: 0 }];
       await check(`read: ${label}: a list that can't be read says so instead of showing nothing`, async () => {
@@ -225,7 +226,7 @@ export async function makeKit({ name, seedObject, afterSeed, services = ["rest"]
         for (let k = 1; k <= good.n; k++) {
           ctx.seed();
           before?.();
-          const { r, hit } = await under(get, FAULTS.blip(k));
+          const { r, hit } = await under(get, slow ? (i) => i === k && "slow" : FAULTS.blip(k));
           // What a page writes on the side (who was seen, the General channel joined) is done at the next look.
           if (!hit.length || !/^(GET|HEAD) |\/rpc\//.test(hit[0])) continue;
           if (RAW.test(r.text) && !RAW.test(good.r.text)) wrong.push(`#${k} ${hit[0]}: tells ${r.text.slice(0, 120)}`);

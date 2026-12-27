@@ -209,7 +209,7 @@ export async function donationsInRange(schoolId: string, from: string, toExclusi
     .gte("received_at", from)
     .lt("received_at", toExclusive);
   if (error) {
-    if (!givingTableMissing(error)) logger.warn({ err: error.message }, "[donations] not included in the summary");
+    if (!givingTableMissing(error)) throw new Error(error.message);
     return [];
   }
   return (data ?? [])

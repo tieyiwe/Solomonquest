@@ -230,7 +230,7 @@ export async function loadStudentLedgers(
   let legacy = false;
   {
     let q = supabaseAdmin.from("tuition_ledger_entries").select("*").eq("school_id", schoolId);
-    if (opts.studentIds) q = q.in("student_id", Array.from(new Set(opts.studentIds)).slice(0, 1000));
+    if (opts.studentIds) q = q.in("student_id", Array.from(new Set(opts.studentIds)));
     const { data, error } = await q.order("recorded_at", { ascending: true });
     if (error) {
       if (!isMissingRelation(error)) throw new Error(error.message);
@@ -547,10 +547,11 @@ export async function getLedgerRow(entryId: string): Promise<LedgerRow | null> {
 export async function lastRemindedMap(schoolId: string, studentIds?: string[]): Promise<Map<string, string>> {
   const out = new Map<string, string>();
   let q = supabaseAdmin.from("tuition_reminders").select("student_id, sent_at").eq("school_id", schoolId);
-  if (studentIds) q = q.in("student_id", studentIds.slice(0, 1000));
+  if (studentIds) q = q.in("student_id", studentIds);
   const { data, error } = await q.order("sent_at", { ascending: false }).limit(5000);
   if (error) {
-    if (!isMissingRelation(error)) logger.warn({ err: error }, "tuition ledger: reminder history lookup failed");
+    // "Never reminded" would send everybody the same reminder again.
+    if (!isMissingRelation(error)) throw new Error(error.message);
     return out;
   }
   for (const r of data ?? []) {

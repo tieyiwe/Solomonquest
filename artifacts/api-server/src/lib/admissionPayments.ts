@@ -968,7 +968,7 @@ export async function admissionDepositsInRange(schoolId: string, from: string, t
     .gte("paid_at", from)
     .lt("paid_at", toExclusive);
   if (error) {
-    if (!paymentsTableMissing(error)) logger.warn({ err: error.message }, "[admission-payments] not included in the summary");
+    if (!paymentsTableMissing(error)) throw new Error(error.message);
     return [];
   }
   return (data ?? [])

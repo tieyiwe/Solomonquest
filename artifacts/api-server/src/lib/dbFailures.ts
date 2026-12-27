@@ -30,7 +30,14 @@ interface Failures {
   messages: string[];
   /** Table reads that failed and weren't made up for. */
   reads: number;
+  /** A page about money: a read given up for taking too long counts as well. */
+  money?: boolean;
 }
+/**
+ * Where a figure that is missing is a wrong figure: the balances said nobody
+ * had paid, and income and expenses 0.00, when the ledger was slow to answer.
+ */
+const MONEY = /^\/api\/(accounting|tuition|zelle|giving)(\/|-|$)/;
 const requests = new AsyncLocalStorage<Failures>();
 
 export const PLAIN_FAILURE = "Something went wrong. Please try again.";
@@ -59,8 +66,8 @@ export async function noteFailure(path: string, method: string, run: () => Promi
   if (r.status >= 500 && requests.getStore()) {
     const text = await r.clone().text().catch(() => "");
     let message = text;
-    // One slow optional lookup (a statement timeout) must not close a whole page for good.
-    if (!text.includes('"57014"')) read();
+    // One slow optional lookup (a statement timeout) must not close a whole page for good; except where it is money.
+    if (!text.includes('"57014"') || requests.getStore()?.money) read();
     try {
       message = String((JSON.parse(text) as { message?: unknown }).message ?? text);
     } catch {
@@ -90,7 +97,7 @@ export async function failedDuring<T>(fn: () => Promise<T>): Promise<{ value: T;
 }
 
 export function honestFailures(req: Request, res: Response, next: NextFunction): void {
-  const f: Failures = { what: null, messages: [], reads: 0 };
+  const f: Failures = { what: null, messages: [], reads: 0, money: MONEY.test(req.originalUrl) };
   const json = res.json.bind(res);
   const send = res.send.bind(res);
   const incomplete = () => {
