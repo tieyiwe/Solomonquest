@@ -6,7 +6,10 @@
  *     (1000 by default), silently. A read without an explicit limit/range
  *     (a course roster, a school's students, a fan-out audience, a ledger)
  *     stopped at 1000 rows for a bigger school. Such reads are now paged
- *     (limit/offset) until a short page comes back.
+ *     (limit/offset) until a short page comes back, in an order that ends in
+ *     the table's own key: rows that tie (same date, same name) or a read with
+ *     no order at all may come in another order for each page, and then some
+ *     rows were read twice and others not at all.
  *
  *  2. URL length. `.in("id", ids)` puts every id in the query string; a few
  *     hundred uuids exceed the gateway's URL/header limit and the request
@@ -171,13 +174,42 @@ function jsonResponse(first: Response, rows: unknown[], total: number | null): R
   return new Response(JSON.stringify(rows), { status: 200, statusText: "OK", headers });
 }
 
+/** Tables whose rows are told apart by something else than an `id`. */
+const ROW_KEYS: Record<string, string[]> = {
+  course_enrollments: ["course_id", "student_id"],
+  course_leavers: ["course_id", "student_id"],
+  school_memberships: ["user_id", "school_id"],
+  school_member_suspensions: ["user_id", "school_id"],
+  school_member_numbers: ["school_id", "user_id"],
+  school_presence: ["user_id", "school_id"],
+  school_owner_power_grants: ["school_id", "user_id", "power"],
+  chat_channel_members: ["channel_id", "user_id"],
+  chat_direct_hides: ["channel_id", "user_id"],
+  chat_message_translations: ["message_id", "lang"],
+  platform_announcement_people: ["announcement_id", "user_id"],
+  platform_supervisor_permissions: ["user_id"],
+  school_money_record_rows: ["record_id", "section", "n"],
+  user_activity_days: ["user_id", "day"],
+};
+
+/** The same read in an order no two rows share, or null when it already is. */
+function inFixedOrder(url: URL): URL | null {
+  const order = url.searchParams.get("order");
+  const have = new Set((order ?? "").split(",").map((part) => part.split(".")[0]));
+  const missing = (ROW_KEYS[url.pathname.split("/").pop() ?? ""] ?? ["id"]).filter((col) => !have.has(col));
+  if (!missing.length) return null;
+  const next = new URL(url.toString());
+  next.searchParams.set("order", [...(order ? [order] : []), ...missing].join(","));
+  return next;
+}
+
 /** A GET read, paged past the max-rows cap. */
 async function fetchAllPages(url: URL, init: RequestInit): Promise<{ res: Response; rows?: unknown[]; total: number | null }> {
   // An explicit limit above the cap ("up to 10,000 rows"): page up to it.
   const want = Number(url.searchParams.get("limit")) || Infinity;
-  const first = await fetchRest(url, init, "GET");
+  let first = await fetchRest(url, init, "GET");
   if (!first.ok) return { res: first, total: null };
-  const body = await first.text();
+  let body = await first.text();
   let rows: unknown;
   try {
     rows = JSON.parse(body);
@@ -185,7 +217,20 @@ async function fetchAllPages(url: URL, init: RequestInit): Promise<{ res: Respon
     return { res: new Response(body, { status: first.status, statusText: first.statusText, headers: first.headers }), total: null };
   }
   if (!Array.isArray(rows)) return { res: new Response(body, { status: first.status, statusText: first.statusText, headers: first.headers }), total: null };
-  const all: unknown[] = rows;
+  // More than one page: from the start again, in an order that is the same for every page.
+  const ordered = rows.length >= MAX_ROWS && rows.length < want ? inFixedOrder(url) : null;
+  if (ordered) {
+    const again = await fetchRest(ordered, init, "GET");
+    if (again.status >= 500) return { res: again, total: null };
+    // Refused (a table or view without that column): as it was.
+    if (again.ok) {
+      url = ordered;
+      first = again;
+      body = await again.text();
+      rows = JSON.parse(body) as unknown[];
+    }
+  }
+  const all = rows as unknown[];
   let page = rows as unknown[];
   for (let n = 1; page.length >= MAX_ROWS && all.length < want && n < MAX_PAGES; n++) {
     const next = new URL(url.toString());
