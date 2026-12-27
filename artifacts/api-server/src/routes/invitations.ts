@@ -163,7 +163,8 @@ export async function createInvitation(params: CreateInviteParams): Promise<Crea
     .single();
 
   if (insertError || !invitation) {
-    return { ok: false, email, error: insertError?.message ?? "Failed to create invitation" };
+    console.error("[invitations] insert failed:", insertError?.message);
+    return { ok: false, email, error: "Failed to create invitation" };
   }
 
   if (sendEmail) await sendInvitationEmail(invitation, invitedBy);
