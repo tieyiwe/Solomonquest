@@ -838,7 +838,7 @@ select * from (values
         and not has_table_privilege('authenticated', c.oid, 'select, insert, update, delete')
         and not has_table_privilege('anon', c.oid, 'select, insert, update, delete')) = 3
     and (select count(*) from unnest(array[to_regprocedure('public.sq_note_health(jsonb)'), to_regprocedure('public.sq_health_summary(timestamptz)'), to_regprocedure('public.sq_announcement_counts(uuid[])')]) f(p)
-      where p is not null and not has_function_privilege('authenticated', p, 'execute') and not has_function_privilege('anon', p, 'execute')) = 3)
+      where p is not null and not has_function_privilege('authenticated', p, 'execute') and not has_function_privilege('anon', p, 'execute')) = 3),
 
   ('view-as-credentials.sql: no new password or e-mail while someone views the account; views end by themselves',
     exists (select 1 from pg_trigger where tgname='sq_no_new_credentials_in_view' and tgrelid=to_regclass('auth.users') and tgenabled <> 'D' and tgdeferrable and tginitdeferred)
