@@ -1227,7 +1227,13 @@
   "A failure test that picks requests by their position": null,
   "\"Was this sent recently?\" asked before a send without a lock": null,
   "A list cut at a safety limit without a word": null,
-  "Public prices when the price can't be read": null
+  "Public prices when the price can't be read": null,
+  "A question type nobody can answer": null,
+  "An inline box that saves when it is left, holding a worked-out value": null,
+  "A drop-down that keeps a refused or cancelled choice": null,
+  "Text tidied while it is being typed": null,
+  "`keepalive` requests over 64 KB fail,": null,
+  "A count on a button that isn't what is sent,": null
  },
  "runs": [
   {

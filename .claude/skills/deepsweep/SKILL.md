@@ -642,3 +642,9 @@ Each entry is a kind of bug that was missed before. Check every one on every swe
 - **"Was this sent recently?" asked before a send without a lock:** two people, or a double click, both got "no" and every student got each reminder twice. Claim the send first; test by sending twice at once, and with two copies of the server.
 - **A list cut at a safety limit without a word:** totals were worked out on the part that fitted. Past the limit, refuse and say so.
 - **Public prices when the price can't be read:** a paid course was shown as free. Public price pages follow the rules of money pages: say that it can't be shown.
+- **A question type nobody can answer:** an admin could add a "File upload" question, required, and the applicant was shown nothing to fill in, so nobody could apply. Every kind of question, field or choice an admin can set is answered once by the person it is for, required and optional.
+- **An inline box that saves when it is left, holding a worked-out value:** the grade box held the mark after the late penalty and saved it again on every Tab, so the penalty was taken twice. A box holds the stored raw value and saves only when the person changed it.
+- **A drop-down that keeps a refused or cancelled choice:** the role shown wasn't the role held. After a refusal or a cancel it goes back to the real value.
+- **Text tidied while it is being typed:** splitting and trimming on each key ate spaces and new lines. Tidy when saving.
+- **`keepalive` requests over 64 KB fail,** so a long note was never saved. Test saving at the largest allowed size.
+- **A count on a button that isn't what is sent,** and "Saved" with no request behind it: compare both with the request itself.
