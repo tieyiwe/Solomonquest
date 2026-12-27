@@ -219,7 +219,7 @@ function UpNext() {
   if (!assignmentsOn) return null;
   return (
     <section aria-labelledby="up-next-title" className="space-y-3" data-testid="up-next">
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 id="up-next-title" className="text-lg font-semibold text-foreground flex items-center gap-2">
           <ClipboardList className="h-5 w-5 text-primary" aria-hidden="true" />
           {t("student.overview.upNext")}
@@ -264,7 +264,7 @@ function UpNext() {
                 return (
                   <li key={a.id} className="flex items-center gap-3 px-4 py-3 min-h-[64px]" data-testid="up-next-locked">
                     <span className="min-w-0 flex-1">
-                      {a.courseTitle && <span className="block text-xs font-medium text-muted-foreground truncate">{a.courseTitle}</span>}
+                      {a.courseTitle && <span className="block text-xs font-medium text-muted-foreground break-words">{a.courseTitle}</span>}
                       <span className="block font-semibold text-foreground/80 leading-snug break-words">{a.title}</span>
                       <span className="mt-0.5 flex items-center gap-1 text-xs font-medium text-muted-foreground" data-testid="opens-label">
                         <Lock className="h-3 w-3 shrink-0" aria-hidden="true" />
@@ -285,7 +285,7 @@ function UpNext() {
                     )}
                   >
                     <span className="min-w-0 flex-1">
-                      {a.courseTitle && <span className="block text-xs font-medium text-primary truncate">{a.courseTitle}</span>}
+                      {a.courseTitle && <span className="block text-xs font-medium text-primary break-words">{a.courseTitle}</span>}
                       <span className="block font-semibold text-foreground leading-snug break-words">{a.title}</span>
                       <span className="mt-0.5 block">
                         {closed ? (
@@ -572,8 +572,8 @@ export default function StudentOverview() {
                         className="relative hover:border-primary/50 transition-colors flex flex-col"
                       >
                         <CardHeader className="pb-2 p-4 sm:p-6 sm:pb-2">
-                          <div className="flex items-start justify-between gap-2">
-                            <div className="min-w-0">
+                          <div className="flex flex-wrap items-start justify-between gap-2">
+                            <div className="min-w-0 flex-1 basis-36 break-words">
                               <CardTitle className="text-base font-semibold leading-snug line-clamp-2">
                                 {/* The whole card opens the course (stretched link). */}
                                 <Link href={`/dashboard/student/courses/${course.id}`} className="after:absolute after:inset-0 after:rounded-xl after:content-[''] focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-ring">

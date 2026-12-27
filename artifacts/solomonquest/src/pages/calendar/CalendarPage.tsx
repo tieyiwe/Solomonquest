@@ -151,7 +151,7 @@ function CalendarContent() {
                               {formatTime(event.date)}
                             </p>
                             {/* Phones: the type under the title, so the title gets the full width. */}
-                            <Badge variant="outline" className={`sm:hidden mt-1.5 text-xs ${meta.color}`}>
+                            <Badge variant="outline" className={`sm:hidden mt-1.5 max-w-full whitespace-normal break-words text-xs ${meta.color}`}>
                               {t(meta.label)}
                             </Badge>
                           </div>

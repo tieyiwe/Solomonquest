@@ -29,22 +29,29 @@ export async function againJourneys(env) {
     await settle(page, 2600);
   };
 
-  await acheck("wide font: 150% and 125% text on a 320px phone where only a wide font is installed (Portuguese, French): the no-school page, Analytics, the parents' digest: nothing is cut or runs off the screen", async () => {
+  /** A 320px phone with large text where only a wide font is installed: nothing is cut or runs off the screen. */
+  const wideFont = async (langs, pages) => {
     const issues = [];
-    for (const [lang, pct] of [["pt", 150], ["fr", 150], ["pt", 125]]) {
-      for (const [who, p] of [["orphan", "/dashboard/student"], ["own", "/dashboard/admin/analytics"], ["own", "/dashboard/admin/parent-digest"]]) {
+    for (const [lang, pct] of langs) {
+      for (const [who, p] of pages) {
         const { c, page } = await open(who, p, { dev: "iPhone SE", lang });
         await page.addStyleTag({ content: `html { font-size: ${pct}% !important; } * { font-family: "DejaVu Sans", Verdana, sans-serif !important; }` });
         await settle(page, 700);
         const m = await measure(page);
         const bad = [...(m.overflow > 2 ? [`sideways scroll ${m.overflow}px`] : []), ...m.off];
         await page.screenshot({ path: path.join(SHOTS, `wide-${lang}-${pct}-${who}-${p.split("/").pop()}.png`), fullPage: true }).catch(() => {});
-        if (bad.length) issues.push(`${lang} ${pct}% ${p}: ${bad.join(" | ")}`);
+        if (bad.length) issues.push(`${lang} ${pct}% ${who} ${p}: ${bad.join(" | ")}`);
         c.__problems.length = 0;
         await c.close();
       }
     }
     expect(issues.length === 0, issues.join("\n     "));
+  };
+  await acheck("wide font, offices: 150% and 125% text on a 320px phone (Portuguese, French): the no-school page, Analytics, the parents' digest: nothing is cut or runs off the screen", () =>
+    wideFont([["pt", 150], ["fr", 150], ["pt", 125]], [["orphan", "/dashboard/student"], ["own", "/dashboard/admin/analytics"], ["own", "/dashboard/admin/parent-digest"]]));
+  await acheck("wide font, classes: 150% and 125% text on a 320px phone (Portuguese, French, Spanish): a student's home on a day with a live class, the student's and the teacher's calendar: nothing is cut or runs off the screen", async () => {
+    sql(`update courses set is_live = true, class_date = current_date where id in ('${u("cA1")}', '${u("cA2")}')`);
+    await wideFont([["pt", 150], ["fr", 150], ["pt", 125], ["es", 150]], [["sA1", "/dashboard/student"], ["sA1", "/calendar"], ["tA", "/calendar"]]);
   });
 
   await acheck("coming back to a tab while the server doesn't answer: what was on the page stays (it was replaced by \"didn't load\"), and so does what is being typed", async () => {
