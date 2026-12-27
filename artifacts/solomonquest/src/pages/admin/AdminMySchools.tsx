@@ -141,13 +141,14 @@ function SchoolCard({ s, membership, index }: { s: OverviewSchool; membership?: 
       aria-labelledby={`school-${s.schoolId}`}
       data-testid={`overview-school-${s.slug ?? s.schoolId}`}
     >
-      <header className="flex items-start gap-3.5 px-5 pt-5 sm:px-6 sm:pt-6">
+      {/* Large text on a small phone: the name goes under the logo and gets the full width. */}
+      <header className="flex flex-wrap items-start gap-3.5 px-5 pt-5 sm:px-6 sm:pt-6">
         <SchoolMark school={s} className="h-12 w-12" />
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 flex-1 basis-40">
           <h3 id={`school-${s.schoolId}`} className="font-serif text-[1.45rem] font-semibold leading-tight text-foreground break-words">{s.name}</h3>
           <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
             {s.active && (
-              <span className="rounded-full border border-gold/50 bg-gold/15 px-2 py-0.5 text-[0.68rem] font-semibold uppercase tracking-[0.1em] text-foreground">
+              <span className="max-w-full break-words rounded-full border border-gold/50 bg-gold/15 px-2 py-0.5 text-[0.68rem] font-semibold uppercase tracking-[0.1em] text-foreground">
                 {t("schools.switcher.current")}
               </span>
             )}
@@ -157,7 +158,7 @@ function SchoolCard({ s, membership, index }: { s: OverviewSchool; membership?: 
               </span>
             )}
             {s.suspended && (
-              <span className="rounded-full border border-destructive/30 bg-destructive/10 px-2 py-0.5 text-[0.68rem] font-semibold uppercase tracking-[0.1em] text-destructive">
+              <span className="max-w-full break-words rounded-full border border-destructive/30 bg-destructive/10 px-2 py-0.5 text-[0.68rem] font-semibold uppercase tracking-[0.1em] text-destructive">
                 {t("schools.switcher.suspended")}
               </span>
             )}
