@@ -1,3 +1,4 @@
+import { must } from "./must";
 import { supabaseAdmin } from "./supabase";
 import { logger } from "./logger";
 import { isSmtpConfigured, sendEmailStrict } from "./email";
@@ -38,10 +39,10 @@ interface ProfileRow {
 async function loadProfiles(ids: string[]): Promise<Map<string, ProfileRow>> {
   const out = new Map<string, ProfileRow>();
   for (let i = 0; i < ids.length; i += 200) {
-    const { data } = await supabaseAdmin
+    const data = must(await supabaseAdmin
       .from("profiles")
       .select("id, first_name, last_name, email, notification_prefs")
-      .in("id", ids.slice(i, i + 200));
+      .in("id", ids.slice(i, i + 200)));
     for (const p of (data ?? []) as ProfileRow[]) out.set(p.id, p);
   }
   return out;
@@ -51,14 +52,11 @@ async function loadProfiles(ids: string[]): Promise<Map<string, ProfileRow>> {
 async function parentLinks(studentIds: string[], schoolId: string): Promise<Map<string, string[]>> {
   const out = new Map<string, string[]>();
   for (let i = 0; i < studentIds.length; i += 200) {
-    const { data, error } = await supabaseAdmin
+    // Before anything is sent: without an answer the parents were left out, with "sent".
+    const data = must(await supabaseAdmin
       .from("parent_student_links")
       .select("parent_id, student_id")
-      .in("student_id", studentIds.slice(i, i + 200));
-    if (error) {
-      logger.warn({ err: error }, "tuition reminders: parent lookup failed");
-      continue;
-    }
+      .in("student_id", studentIds.slice(i, i + 200)));
     for (const l of data ?? []) {
       const list = out.get(l.student_id as string) ?? [];
       list.push(l.parent_id as string);

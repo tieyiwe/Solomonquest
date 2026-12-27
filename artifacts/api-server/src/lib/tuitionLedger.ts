@@ -245,11 +245,11 @@ export async function loadStudentLedgers(
   const programIds = Array.from(new Set(payments.map((p) => p.program_id).filter(Boolean) as string[]));
   const titles = new Map<string, string>();
   for (const part of chunk(courseIds, ID_CHUNK)) {
-    const { data } = await supabaseAdmin.from("courses").select("id, title").in("id", part);
+    const data = must(await supabaseAdmin.from("courses").select("id, title").in("id", part));
     for (const c of data ?? []) titles.set(c.id as string, (c.title as string) || "Course");
   }
   for (const part of chunk(programIds, ID_CHUNK)) {
-    const { data } = await supabaseAdmin.from("programs").select("id, name").in("id", part);
+    const data = must(await supabaseAdmin.from("programs").select("id, name").in("id", part));
     for (const p of data ?? []) titles.set(p.id as string, (p.name as string) || "Program");
   }
 
