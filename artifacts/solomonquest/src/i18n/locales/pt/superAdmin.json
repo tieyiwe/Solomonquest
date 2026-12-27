@@ -779,7 +779,7 @@
     "maxCoursesHint": "Quantos cursos uma escola pode ter. No limite, não dá para criar nem importar cursos novos; os que existem ficam.",
     "registrationHint": "Desligado: ninguém pode pedir uma nova escola, e a página avisa. Os pedidos já feitos ainda podem ser decididos aqui.",
     "maintenanceSuperOnly": "Só um superadministrador pode ligar ou desligar o modo de manutenção.",
-    "maintenanceHint": "Fecha a plataforma para todos, menos superadministradores. As pessoas veem um aviso, não perdem o que digitaram e continuam quando acabar. Testes em andamento podem ser terminados; pagamentos e tarefas programadas continuam.",
+    "maintenanceHint": "Fecha a plataforma para todos, menos superadministradores. As pessoas veem um aviso, não perdem o que digitaram e continuam quando acabar. Questionários em andamento podem ser terminados; pagamentos e tarefas programadas continuam.",
     "maintenanceIsOn": "A plataforma está fechada",
     "maintenanceIsOff": "A plataforma está aberta",
     "maintenanceMessage": "Mensagem para as pessoas (opcional)",

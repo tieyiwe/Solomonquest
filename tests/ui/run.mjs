@@ -16,6 +16,7 @@ import { journeys } from "./journeys.mjs";
 import { againJourneys } from "./again.mjs";
 import { docsJourneys } from "./docs.mjs";
 import { lockJourneys } from "./lock.mjs";
+import { controlsJourneys } from "./platform-controls.mjs";
 import { quizJourneys, attendanceJourneys, viewAsJourneys, quizSeed } from "./nothing-lost.mjs";
 
 const HERE = path.dirname(new URL(import.meta.url).pathname);
@@ -980,6 +981,7 @@ await journeys(env);
 await againJourneys(env);
 await docsJourneys(env);
 await lockJourneys(env);
+await controlsJourneys(env);
 
 await browser.close();
 preview.kill();

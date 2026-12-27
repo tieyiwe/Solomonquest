@@ -359,8 +359,9 @@ export default function StudentQuizTake() {
   startedRef.current = started;
   // Thinking about a question isn't being away.
   useKeepAwake(started && !submitted);
-  // Nor is it broken off when the platform closes for maintenance.
-  useFinishFirst(started && !submitted);
+  // Nor is a quiz broken off when the platform closes for maintenance: its time
+  // runs on, so it can also be resumed after a reload.
+  useFinishFirst((started || !!attemptInfo?.in_progress_attempt_id) && !submitted);
   // Before the quiz's start date the API answers 403 not_open_yet.
   const [notOpen, setNotOpen] = useState<{ title: string; opensAt: string | null } | null>(null);
 

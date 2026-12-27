@@ -1680,7 +1680,8 @@
         { "action": "Run the commands you were given for this update, one after the other, and wait for the build to finish without errors.", "where": "Replit > Shell" },
         { "action": "Choose Redeploy and wait until it says the deployment is live.", "where": "Replit > Deploy" },
         { "action": "Open the site on your phone and on a computer. Sign in, open a school and one course." },
-        { "action": "In the console on a computer, check the version and build date under the console's name.", "where": "Platform Admin", "link": "/super_admin", "tip": "Tell your schools what changed." }
+        { "action": "In the console on a computer, check the version and build date under the console's name.", "where": "Platform Admin", "link": "/super_admin", "tip": "Tell your schools what changed." },
+        { "action": "Open Health: SQL files and Database must say Works.", "where": "Platform Admin > Health", "link": "/super_admin?section=health" }
       ],
       "done": [
         "Every verify row is true.",
@@ -1691,6 +1692,105 @@
         { "q": "The build stops with an error.", "a": "Don't redeploy. The live site keeps working: send the error to support." }
       ],
       "related": ["super-assist-school"]
+    },
+    {
+      "id": "super-announce",
+      "category": "platform",
+      "audience": "super_admin",
+      "minutes": 5,
+      "updated": "2026-12-27",
+      "title": "Send an announcement to schools",
+      "summary": "Tell the owners and admins of all schools, or of some, something once, and see who has read it.",
+      "before": [
+        "You know what they should do, and by when."
+      ],
+      "steps": [
+        { "action": "Write a short title and a plain text. Choose the language you are writing in; add other languages if you can.", "where": "Platform Admin > Announcements", "link": "/super_admin?section=platform-announcements", "tip": "Someone whose language is missing gets the first one, with a note saying which language it is." },
+        { "action": "Choose who gets it: owners, or owners and admins; every school, or schools you choose. Add an end date if it only matters until then.", "warning": "Teachers, staff, students and parents never get it." },
+        { "action": "Tick the e-mail box only when it can't wait until they next open the app.", "warning": "An e-mail that was sent can't be taken back." },
+        { "action": "Tap Send, read who it goes to, and confirm." }
+      ],
+      "done": [
+        "It is in the list of sent ones, with how many have seen it."
+      ],
+      "problems": [
+        { "q": "There is a mistake in it.", "a": "Tap Withdraw: it leaves every dashboard and the notifications. Then send a corrected one." },
+        { "q": "The answer never came after sending.", "a": "Tap Send again without changing anything. It is never sent twice." }
+      ],
+      "related": ["super-messages", "super-maintenance"]
+    },
+    {
+      "id": "super-maintenance",
+      "category": "platform",
+      "audience": "super_admin",
+      "minutes": 5,
+      "updated": "2026-12-27",
+      "title": "Close the platform for maintenance and open it again",
+      "summary": "For work during which nobody should change anything. An ordinary update doesn't need it.",
+      "before": [
+        "You are a super admin. Platform supervisors can't do this.",
+        "Schools know it a day ahead: send an announcement."
+      ],
+      "steps": [
+        { "action": "Under Maintenance Mode write when you expect to be back.", "where": "Platform Admin > Platform Settings", "link": "/super_admin?section=platform-settings", "tip": "This text is shown as you write it. The rest of the notice is in each person's language." },
+        { "action": "Tap Close the platform and confirm. It takes up to half a minute to reach everyone.", "warning": "Every school is closed, live classes included. Quizzes in progress can still be finished." },
+        { "action": "Do your work. You and other super admins can use everything and check it." },
+        { "action": "Tap Open the platform again. People's pages open by themselves, and what they had typed is still there." }
+      ],
+      "done": [
+        "The yellow line at the top of your console is gone."
+      ],
+      "problems": [
+        { "q": "I can't open the console because the platform is closed.", "a": "Go to the sign-in page (Platform team: sign in, on the notice) and sign in as a super admin." },
+        { "q": "Do payments get lost meanwhile?", "a": "No. Stripe's messages and the scheduled work go on." }
+      ],
+      "related": ["super-announce", "super-release-update"]
+    },
+    {
+      "id": "super-health",
+      "category": "platform",
+      "audience": "super_admin",
+      "minutes": 3,
+      "updated": "2026-12-27",
+      "title": "Check that everything works",
+      "summary": "A look at the Health page once a week and after every update.",
+      "before": [],
+      "steps": [
+        { "action": "Read the line at the top. If everything works, go to the backup step.", "where": "Platform Admin > Health", "link": "/super_admin?section=health" },
+        { "action": "Start with what says Problem. Each card says in one sentence what to do." },
+        { "action": "SQL files listed as missing: run them in the order shown.", "where": "Supabase > SQL Editor" },
+        { "action": "Look at the backup yourself: the app can't see it. There must be a green run every day.", "where": "GitHub > Actions" }
+      ],
+      "done": [
+        "Nothing says Problem, and yesterday's backup is green."
+      ],
+      "problems": [
+        { "q": "The same server error keeps growing.", "a": "Send a screenshot of the card to whoever maintains the app. It holds no names or addresses." }
+      ],
+      "related": ["super-release-update", "super-maintenance"]
+    },
+    {
+      "id": "super-settings",
+      "category": "platform",
+      "audience": "super_admin",
+      "minutes": 5,
+      "updated": "2026-12-27",
+      "title": "Set the platform's limits and rules",
+      "summary": "School limits, new schools, passwords, file size, the AI assistant and the support address.",
+      "before": [],
+      "steps": [
+        { "action": "Set how many schools one person may own, and how many students and courses a school may have. 0 means no limit.", "where": "Platform Admin > Platform Settings", "link": "/super_admin?section=platform-settings", "tip": "Nobody who is already there is removed. A limit only stops new ones." },
+        { "action": "Switch school registration off while you can't take new schools. Requests already made can still be decided." },
+        { "action": "Set the support e-mail, how long the app may stay unused before it locks, the shortest password, the biggest file, and AI messages.", "where": "Platform Admin > Advanced Settings", "link": "/super_admin?section=advanced-settings", "warning": "Raise the password length in Supabase too: Authentication > Sign In / Providers > Email. Whether an e-mail must be confirmed is also set there." },
+        { "action": "Choose which features new schools start with. Schools that exist keep theirs." }
+      ],
+      "done": [
+        "Under each setting you changed stands your name and today's date."
+      ],
+      "problems": [
+        { "q": "A yellow line says that an older value is not in use.", "a": "It was saved before that setting did anything. Save it again if you want it; otherwise leave it." }
+      ],
+      "related": ["super-maintenance", "super-approve-school"]
     },
     {
       "id": "super-messages",

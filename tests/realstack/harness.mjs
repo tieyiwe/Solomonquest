@@ -56,7 +56,8 @@ for (const line of sql(`select table_name, column_name, udt_name from informatio
   meta.required.get(t).push([c, u]);
 }
 let autoSeq = 0;
-const savedPlatformSettings = sql(`select coalesce(json_agg(p), '[]') from platform_settings p`).trim();
+// (Whoever set one in an earlier run is gone by now.)
+const savedPlatformSettings = sql(`select coalesce(json_agg(to_jsonb(p) || '{"updated_by": null}'), '[]') from platform_settings p`).trim();
 const allTables = [...meta.cols.keys()].filter((t) => !["keepalive"].includes(t));
 const isTable = (t) => meta.cols.has(t);
 

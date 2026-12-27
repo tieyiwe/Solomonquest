@@ -248,7 +248,7 @@ function Composer({ emailReady, onSent }: { emailReady: boolean; onSent: () => v
         <legend className="text-sm font-medium">{t("superAdmin.announce.who")}</legend>
         {(["admins", "owners"] as const).map((a) => (
           <label key={a} className="flex min-h-9 items-center gap-2 text-sm">
-            <input type="radio" name="announce-audience" className="h-4 w-4 accent-primary" checked={audience === a} onChange={() => setAudience(a)} /> {t(`superAdmin.announce.to.${a}`)}
+            <input type="radio" name="announce-audience" className="h-6 w-6 shrink-0 accent-primary" checked={audience === a} onChange={() => setAudience(a)} /> {t(`superAdmin.announce.to.${a}`)}
           </label>
         ))}
         <p className="text-xs text-muted-foreground">{t("superAdmin.announce.neverTo")}</p>
@@ -258,7 +258,7 @@ function Composer({ emailReady, onSent }: { emailReady: boolean; onSent: () => v
         <legend className="text-sm font-medium">{t("superAdmin.announce.where")}</legend>
         {[false, true].map((v) => (
           <label key={String(v)} className="flex min-h-9 items-center gap-2 text-sm">
-            <input type="radio" name="announce-where" className="h-4 w-4 accent-primary" checked={some === v} onChange={() => setSome(v)} /> {t(v ? "superAdmin.announce.chosenSchools" : "superAdmin.announce.everySchool")}
+            <input type="radio" name="announce-where" className="h-6 w-6 shrink-0 accent-primary" checked={some === v} onChange={() => setSome(v)} /> {t(v ? "superAdmin.announce.chosenSchools" : "superAdmin.announce.everySchool")}
           </label>
         ))}
         {some && <SchoolPicker chosen={chosen} onChange={setChosen} />}

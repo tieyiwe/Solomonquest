@@ -1283,7 +1283,8 @@
         { "action": "Execute os comandos desta atualização, um depois do outro, e espere a compilação terminar sem erros.", "where": "Replit > Shell" },
         { "action": "Escolha Redeploy e espere até aparecer que a publicação está no ar.", "where": "Replit > Deploy" },
         { "action": "Abra o site no celular e no computador. Entre, abra uma escola e um curso." },
-        { "action": "No console, em um computador, confira a versão e a data de compilação abaixo do nome do console.", "where": "Admin da plataforma", "tip": "Conte às escolas o que mudou." }
+        { "action": "No console, em um computador, confira a versão e a data de compilação abaixo do nome do console.", "where": "Admin da plataforma", "tip": "Conte às escolas o que mudou." },
+        { "action": "Abra Saúde da plataforma: Arquivos SQL e Banco de dados devem dizer Funciona.", "where": "Admin da plataforma > Saúde da plataforma" }
       ],
       "done": [
         "Todas as linhas da verificação dizem true.",
@@ -1342,6 +1343,81 @@
         { "q": "A sessão terminou sozinha.", "a": "Ela termina quando o tempo acaba, quando um de vocês muda de função e quando o aluno sai do seu curso." },
         { "q": "Aparece que está em pausa.", "a": "O aluno saiu da página ou perdeu a conexão. Continua quando ele voltar." },
         { "q": "Não consigo entregar a tarefa nem fazer o questionário por ele.", "a": "É de propósito. Mostre a página e deixe que o aluno faça." }
+      ]
+    },
+    "super-announce": {
+      "title": "Enviar um comunicado às escolas",
+      "summary": "Avise de uma vez os donos e administradores de todas as escolas, ou de algumas, e veja quantos leram.",
+      "before": [
+        "Você sabe o que eles devem fazer, e até quando."
+      ],
+      "steps": [
+        { "action": "Escreva um título curto e um texto simples. Escolha o idioma em que está escrevendo; acrescente outros se puder.", "where": "Admin da plataforma > Comunicados", "tip": "Quem não encontra o seu idioma recebe o primeiro, com um aviso de qual idioma é." },
+        { "action": "Escolha quem recebe: donos, ou donos e administradores; todas as escolas, ou as que você escolher. Coloque uma data final se só importa até lá.", "warning": "Professores, funcionários, alunos e responsáveis nunca recebem." },
+        { "action": "Marque a opção de e-mail só quando não dá para esperar até abrirem o app.", "warning": "Um e-mail enviado não pode ser desfeito." },
+        { "action": "Toque em Enviar, leia para quem vai e confirme." }
+      ],
+      "done": [
+        "Ele está na lista de enviados, com quantos já viram."
+      ],
+      "problems": [
+        { "q": "Tem um erro nele.", "a": "Toque em Retirar: ele sai de todos os painéis e das notificações. Depois envie um corrigido." },
+        { "q": "Depois de enviar, não veio resposta.", "a": "Toque em Enviar de novo sem mudar nada. Nunca é enviado duas vezes." }
+      ]
+    },
+    "super-maintenance": {
+      "title": "Fechar a plataforma para manutenção e abrir de novo",
+      "summary": "Para um trabalho durante o qual ninguém deve mudar nada. Uma atualização comum não precisa disso.",
+      "before": [
+        "Você é superadministrador. Supervisores da plataforma não podem fazer isso.",
+        "As escolas sabem com um dia de antecedência: envie um comunicado."
+      ],
+      "steps": [
+        { "action": "Em Modo de manutenção, escreva quando espera voltar.", "where": "Admin da plataforma > Configurações da plataforma", "tip": "Esse texto aparece como você escrever. O resto do aviso fica no idioma de cada pessoa." },
+        { "action": "Toque em Fechar a plataforma e confirme. Leva até meio minuto para chegar a todos.", "warning": "Todas as escolas ficam fechadas, inclusive aulas ao vivo. Questionários em andamento ainda podem ser terminados." },
+        { "action": "Faça o seu trabalho. Você e outros superadministradores podem usar e conferir tudo." },
+        { "action": "Toque em Abrir a plataforma de novo. As páginas das pessoas abrem sozinhas, com o que elas tinham digitado." }
+      ],
+      "done": [
+        "A faixa amarela no topo do seu console sumiu."
+      ],
+      "problems": [
+        { "q": "Não consigo abrir o console porque a plataforma está fechada.", "a": "Vá à página de entrada (Equipe da plataforma: entrar, no aviso) e entre como superadministrador." },
+        { "q": "Pagamentos se perdem nesse meio-tempo?", "a": "Não. As mensagens do Stripe e as tarefas programadas continuam." }
+      ]
+    },
+    "super-health": {
+      "title": "Conferir se tudo funciona",
+      "summary": "Uma olhada na página Saúde da plataforma uma vez por semana e depois de cada atualização.",
+      "before": [],
+      "steps": [
+        { "action": "Leia a linha de cima. Se tudo funciona, vá para o passo do backup.", "where": "Admin da plataforma > Saúde da plataforma" },
+        { "action": "Comece pelo que diz Problema. Cada cartão diz em uma frase o que fazer." },
+        { "action": "Arquivos SQL que faltam: execute na ordem mostrada.", "where": "Supabase > SQL Editor" },
+        { "action": "Veja o backup você mesmo: o app não consegue ver. Tem que haver uma execução verde por dia.", "where": "GitHub > Actions" }
+      ],
+      "done": [
+        "Nada diz Problema, e o backup de ontem está verde."
+      ],
+      "problems": [
+        { "q": "O mesmo erro do servidor continua crescendo.", "a": "Envie uma captura do cartão a quem cuida do app. Ele não tem nomes nem endereços." }
+      ]
+    },
+    "super-settings": {
+      "title": "Definir os limites e as regras da plataforma",
+      "summary": "Limites das escolas, novas escolas, senhas, tamanho de arquivos, assistente de IA e e-mail de suporte.",
+      "before": [],
+      "steps": [
+        { "action": "Defina quantas escolas uma pessoa pode ter, e quantos alunos e cursos uma escola pode ter. 0 quer dizer sem limite.", "where": "Admin da plataforma > Configurações da plataforma", "tip": "Ninguém que já está lá é removido. O limite só impede novos." },
+        { "action": "Desligue o cadastro de escolas enquanto não puder receber novas. Os pedidos já feitos ainda podem ser decididos." },
+        { "action": "Defina o e-mail de suporte, quanto tempo o app pode ficar parado antes de bloquear, o tamanho mínimo da senha, o maior arquivo e as mensagens de IA.", "where": "Admin da plataforma > Configurações avançadas", "warning": "Aumente o tamanho da senha no Supabase também: Authentication > Sign In / Providers > Email. A confirmação de e-mail também é definida lá." },
+        { "action": "Escolha com quais recursos as novas escolas começam. As que já existem ficam como estão." }
+      ],
+      "done": [
+        "Embaixo de cada configuração que você mudou aparece o seu nome e a data de hoje."
+      ],
+      "problems": [
+        { "q": "Uma faixa amarela diz que um valor antigo não está em uso.", "a": "Foi salvo antes de essa opção funcionar. Salve de novo se quiser; senão, deixe como está." }
       ]
     },
     "super-messages": {
