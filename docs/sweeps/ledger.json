@@ -1194,7 +1194,8 @@
   "Two ways of speaking to one person": null,
   "A sweep that blames the next request": null,
   "A form that opens but takes no typing": null,
-  "An error shown as \"{}\"": null
+  "An error shown as \"{}\"": null,
+  "Labels cut only with a wide font": null
  },
  "runs": [
   {
