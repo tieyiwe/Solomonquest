@@ -496,12 +496,12 @@ await check("figures on open pages wait for the yes too: marks and feedback on a
 
 await check("a change that breaks off with a server error is in the log, marked as failed; one that was refused isn't there", async () => {
   sql(`insert into help_settings (school_id, areas) values ('${u("sA")}', '{"settings":"open"}')`); const s = await start("adminA", "ad2");
-  sql(`insert into assignments (id, course_id, title, is_published) values (gen_random_uuid(), '${u("cA")}', 'Breaks', true); insert into submissions (assignment_id, student_id, status) select id, '${u("s1")}', 'submitted' from assignments where title='Breaks'`);
+  sql(`insert into assignments (id, course_id, title, is_published) values (gen_random_uuid(), '${u("cA")}', 'Breaks', true)`);
   const id = one("select id from assignments where title='Breaks'"); await permit(s, "ad2", "adminA", "delete");
-  // The work handed in is deleted first; then the assignment itself can't be.
+  // An assignment goes with everything in it or not at all (deleted-graded-work.sql).
   ctx.allow500(); sql(`create or replace function qx_break() returns trigger language plpgsql as $f$ begin raise exception 'broken for a test'; end $f$; create trigger qx_break before delete on assignments for each row execute function qx_break()`);
   let r; try { r = await as(s.token, "DELETE", `/assignments/${id}`, "ad2"); } finally { sql("drop trigger qx_break on assignments; drop function qx_break()"); }
-  expect(r.status >= 500 && one(`select count(*) from submissions where assignment_id='${id}'`) === "0", "not a change that broke off partway: " + show(r)); expect((await as(s.token, "POST", "/terms", "ad2", {})).status === 400, "an empty term"); ok(await as(s.token, "POST", "/terms", "ad2", { name: "Fine", startDate: "2027-01-01", endDate: "2027-03-01" }), "fine", 201); await new Promise((z) => setTimeout(z, 300));
+  expect(r.status >= 500 && one(`select count(*) from assignments where id='${id}'`) === "1", "not a change that broke off: " + show(r)); expect((await as(s.token, "POST", "/terms", "ad2", {})).status === 400, "an empty term"); ok(await as(s.token, "POST", "/terms", "ad2", { name: "Fine", startDate: "2027-01-01", endDate: "2027-03-01" }), "fine", 201); await new Promise((z) => setTimeout(z, 300));
   const acts = ok(await call("GET", `/help/sessions/${s.id}/watch`, "adminA"), "watch").actions; expect(acts.length === 2 && acts[1].failed === true && acts[0].failed === false, "what the person sees: " + JSON.stringify(acts));
   const log = ok(await call("GET", "/help/log", "own"), "log").sessions[0].actions; expect(log.length === 2 && log[0].failed === true && log[1].failed === false, "the school's log: " + JSON.stringify(log));
   expect(one("select count(*) from platform_audit_log where action='help_change' and metadata->>'failed'='true'") === "1", "the activity log");

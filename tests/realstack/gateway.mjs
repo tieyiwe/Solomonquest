@@ -29,9 +29,35 @@ function verifyJwt(tok) {
   return payload;
 }
 
+// Sign-ins, as Supabase Auth keeps them (auth.sessions): one row each, gone
+// when it ends. Only those opened here are known; most tests sign their own tokens.
+const opened = new Set();
+async function openSession(userId, sid = crypto.randomUUID()) {
+  opened.add(sid);
+  await pool.query("insert into auth.sessions (id, user_id) values ($1, $2)", [sid, userId]);
+  return sid;
+}
+const sessionOver = async (p) => !!p?.session_id && opened.has(p.session_id) && !(await pool.query("select 1 from auth.sessions where id = $1", [p.session_id])).rows.length;
+/**
+ * One change to an account, in one transaction. A new password ends every
+ * other sign-in of the person in the same transaction (every one when an
+ * administrator does it), as in GoTrue: models.User.UpdatePassword.
+ */
+async function changeUser(id, sets, vals, { password = false, keep = null } = {}) {
+  const c = await pool.connect();
+  try {
+    await c.query("begin");
+    const { rows } = await c.query(`update auth.users set ${sets.join(",")} where id=$1 returning *`, [id, ...vals]);
+    if (password) await c.query("delete from auth.sessions where user_id = $1 and ($2::uuid is null or id <> $2::uuid)", [id, keep]);
+    if (gw.beforeCommit) await gw.beforeCommit();
+    await c.query("commit");
+    return rows[0];
+  } catch (e) { await c.query("rollback").catch(() => {}); throw e; } finally { c.release(); }
+}
+
 const stats = { rest: 0, auth: 0, storage: 0 };
 // Test hooks (used when the gateway runs in-process with a scenario harness).
-export const gw = { generatedLinks: [], generateLinkFails: false, storageLog: [], port: PORT, linkTokens: new Map(), hashedTokens: new Map(), logouts: [] };
+export const gw = { generatedLinks: [], generateLinkFails: false, storageLog: [], port: PORT, linkTokens: new Map(), hashedTokens: new Map(), logouts: [], authErrors: [], beforeCommit: null };
 function send(res, status, body, headers = {}) {
   res.writeHead(status, { "content-type": "application/json", ...headers });
   res.end(body === undefined ? "" : JSON.stringify(body));
@@ -80,6 +106,7 @@ async function handleAuth(req, res, path, url) {
   if (path === "/user" && req.method === "GET") {
     const p = verifyJwt((req.headers.authorization || "").replace(/^Bearer /i, ""));
     if (!p || !p.sub) return authErr(res, 403, "invalid JWT: unable to parse or verify signature", "bad_jwt");
+    if (await sessionOver(p)) return authErr(res, 403, "Session from session_id claim in JWT does not exist", "session_not_found");
     const u = await getUser(p.sub);
     if (!u) return authErr(res, 403, "User from sub claim in JWT does not exist", "user_not_found");
     return send(res, 200, userJson(u));
@@ -99,6 +126,7 @@ async function handleAuth(req, res, path, url) {
     const m = /^r:([0-9a-f-]{36})(?::([0-9a-f-]{36}))?$/i.exec(String(json.refresh_token ?? ""));
     const u = m ? await getUser(m[1]) : null;
     if (!u) return authErr(res, 400, "Invalid Refresh Token: Refresh Token Not Found", "refresh_token_not_found");
+    if (m[2] && (await sessionOver({ session_id: m[2] }))) return authErr(res, 400, "Invalid Refresh Token: Session Expired", "session_expired");
     const exp = Math.floor(Date.now() / 1000) + 3600;
     const token = signJwt({ sub: u.id, role: "authenticated", aud: "authenticated", email: u.email, exp, iat: Math.floor(Date.now() / 1000), jti: crypto.randomUUID(), ...(m[2] ? { session_id: m[2] } : {}) });
     return send(res, 200, { access_token: token, token_type: "bearer", expires_in: 3600, expires_at: exp, refresh_token: json.refresh_token, user: userJson(u) });
@@ -109,14 +137,17 @@ async function handleAuth(req, res, path, url) {
     if (!u || u.encrypted_password !== crypto.createHash("sha256").update(json.password || "").digest("hex"))
       return authErr(res, 400, "Invalid login credentials", "invalid_credentials");
     await pool.query("update auth.users set last_sign_in_at=now() where id=$1", [u.id]);
-    const token = signJwt({ sub: u.id, role: "authenticated", aud: "authenticated", email: u.email, exp: Math.floor(Date.now() / 1000) + 3600, session_id: crypto.randomUUID() });
+    const token = signJwt({ sub: u.id, role: "authenticated", aud: "authenticated", email: u.email, exp: Math.floor(Date.now() / 1000) + 3600, session_id: await openSession(u.id) });
     return send(res, 200, { access_token: token, token_type: "bearer", expires_in: 3600, expires_at: Math.floor(Date.now() / 1000) + 3600, refresh_token: "r", user: userJson(u) });
   }
   // Sign-out: remembered with its scope ("global" ends the person's sessions
   // on all their devices, "local" only this one), so a test can tell them apart.
   if (path === "/logout") {
     const p = verifyJwt((req.headers.authorization || "").replace(/^Bearer /i, ""));
-    gw.logouts.push({ userId: p?.sub ?? null, scope: url.searchParams.get("scope") || "global" });
+    const scope = url.searchParams.get("scope") || "global";
+    gw.logouts.push({ userId: p?.sub ?? null, scope });
+    if (p?.sub && scope === "global") await pool.query("delete from auth.sessions where user_id = $1", [p.sub]);
+    else if (p?.session_id && scope === "local") await pool.query("delete from auth.sessions where id = $1", [p.session_id]);
     return send(res, 204);
   }
   // A one-time token redeemed by the page itself (View as / Test Mode: verifyOtp({ token_hash })).
@@ -128,7 +159,7 @@ async function handleAuth(req, res, path, url) {
     if (!u) return authErr(res, 403, "User not found", "user_not_found");
     const exp = Math.floor(Date.now() / 1000) + 3600;
     // Every sign-in has an id of its own, kept through renewals, as in GoTrue.
-    const sid = crypto.randomUUID();
+    const sid = await openSession(u.id);
     const token = signJwt({ sub: u.id, role: "authenticated", aud: "authenticated", email: u.email, exp, session_id: sid });
     return send(res, 200, { access_token: token, token_type: "bearer", expires_in: 3600, expires_at: exp, refresh_token: `r:${u.id}:${sid}`, user: userJson(u) });
   }
@@ -148,8 +179,15 @@ async function handleAuth(req, res, path, url) {
   if (path === "/user" && req.method === "PUT") {
     const p = verifyJwt((req.headers.authorization || "").replace(/^Bearer /i, ""));
     if (!p || !p.sub) return authErr(res, 403, "invalid JWT", "bad_jwt");
-    if (json.password) await pool.query("update auth.users set encrypted_password=$2, updated_at=now() where id=$1", [p.sub, crypto.createHash("sha256").update(json.password).digest("hex")]);
-    if (json.data) await pool.query("update auth.users set raw_user_meta_data=coalesce(raw_user_meta_data,'{}')||$2 where id=$1", [p.sub, json.data]);
+    if (await sessionOver(p)) return authErr(res, 403, "Session from session_id claim in JWT does not exist", "session_not_found");
+    const sets = ["updated_at=now()"], vals = [];
+    const set = (col, v) => { vals.push(v); sets.push(`${col}=$${vals.length + 1}`); };
+    if (json.password) set("encrypted_password", crypto.createHash("sha256").update(json.password).digest("hex"));
+    // Only asked for: the address changes when the link sent to it is opened.
+    if (json.email) set("email_change", String(json.email).toLowerCase());
+    if (json.data) { vals.push(json.data); sets.push(`raw_user_meta_data=coalesce(raw_user_meta_data,'{}')||$${vals.length + 1}`); }
+    try { await changeUser(p.sub, sets, vals, { password: !!json.password, keep: p.session_id ?? "00000000-0000-0000-0000-000000000000" }); }
+    catch (e) { gw.authErrors.push(e.message); return authErr(res, 500, "Error updating user"); }
     return send(res, 200, userJson(await getUser(p.sub)));
   }
   if (!isService(req)) return authErr(res, 401, "This endpoint requires a valid Bearer token", "no_authorization");
@@ -181,8 +219,7 @@ async function handleAuth(req, res, path, url) {
       }
       sets.push("updated_at=now()");
       try {
-        const { rows } = await pool.query(`update auth.users set ${sets.join(",")} where id=$1 returning *`, vals);
-        return send(res, 200, userJson(rows[0]));
+        return send(res, 200, userJson(await changeUser(u.id, sets, vals.slice(1), { password: !!json.password })));
       } catch (e) { return authErr(res, 422, e.message); }
     }
     if (req.method === "DELETE") {
@@ -238,8 +275,14 @@ async function handleStorage(req, res, path, url) {
   m = path.match(/^\/object\/list\/([^/]+)$/);
   if (m && req.method === "POST") {
     const prefix = (json.prefix || "").replace(/\/$/, "");
-    const { rows } = await pool.query("select name, id, created_at, updated_at, metadata from storage.objects where bucket_id=$1 and name like $2 limit $3", [m[1], prefix + "/%", json.limit || 100]);
-    return send(res, 200, rows.map((r) => ({ ...r, name: r.name.slice(prefix.length + 1) })));
+    const { rows } = await pool.query("select name, id, created_at, updated_at, metadata from storage.objects where bucket_id=$1 and name like $2 order by name", [m[1], prefix + "/%"]);
+    // As Supabase Storage: what is directly in the folder; a folder in it once, without an id.
+    const here = new Map();
+    for (const r of rows) {
+      const [name, ...deeper] = r.name.slice(prefix.length + 1).split("/");
+      if (!here.has(name)) here.set(name, deeper.length ? { name, id: null, created_at: null, updated_at: null, metadata: null } : { ...r, name });
+    }
+    return send(res, 200, [...here.values()].slice(0, json.limit || 100));
   }
   m = path.match(/^\/object\/([^/]+)$/);
   if (m && req.method === "DELETE") {

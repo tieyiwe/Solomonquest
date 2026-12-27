@@ -1,3 +1,4 @@
+import { deleteWork } from "../lib/deletedWork";
 import { Router, type IRouter } from "express";
 import { supabaseAdmin } from "../lib/supabase";
 import { checkNewVideoLink } from "../lib/videoLinks";
@@ -498,34 +499,11 @@ router.delete("/assignments/:id", requireAuth, async (req: AuthenticatedRequest,
     return;
   }
 
-  // submissions.assignment_id has no ON DELETE CASCADE, so deleting an
-  // assignment anyone had handed in failed with a foreign-key error (a 500)
-  // even though the confirm dialog promises to remove its submissions. Their
-  // transcript rows (keyed by submission, not cascaded) go with them.
-  const { data: subs } = await supabaseAdmin.from("submissions").select("id").eq("assignment_id", id);
-  const subIds = (subs ?? []).map((r) => r.id as string);
-  for (let i = 0; i < subIds.length; i += 200) {
-    const part = subIds.slice(i, i + 200);
-    const { error: tErr } = await supabaseAdmin.from("transcripts").delete().in("submission_id", part);
-    if (tErr) {
-      res.status(500).json({ error: tErr.message });
-      return;
-    }
-  }
-  if (subIds.length > 0) {
-    const { error: sErr } = await supabaseAdmin.from("submissions").delete().eq("assignment_id", id);
-    if (sErr) {
-      res.status(500).json({ error: sErr.message });
-      return;
-    }
-  }
-
-  const { error } = await supabaseAdmin.from("assignments").delete().eq("id", id);
-
-  if (error) {
-    res.status(500).json({ error: error.message });
-    return;
-  }
+  // Asks for the password when students have handed something in, and keeps a
+  // copy for the school's admins (lib/deletedWork.ts). Their submissions and
+  // transcript rows (neither cascades) go with it.
+  const done = await deleteWork(req, res, "assignment", id, String(existing.title ?? ""));
+  if (!done) return;
 
   // Admin > Audit log: deleting an assignment deletes its submissions and grades.
   void logPlatformAction({
@@ -534,7 +512,7 @@ router.delete("/assignments/:id", requireAuth, async (req: AuthenticatedRequest,
     targetType: "assignment",
     targetId: id,
     targetName: (existing.title as string | undefined) ?? undefined,
-    metadata: { courseId: existing.course_id, submissionsDeleted: subIds.length },
+    metadata: { courseId: existing.course_id, students: done.students, copyKept: done.copied },
   });
   res.sendStatus(204);
 });

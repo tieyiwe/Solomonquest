@@ -113,11 +113,7 @@
     },
     "orderError": "Impossible d'enregistrer le nouvel ordre des questions. Réessayez.",
     "deleteQuestionError": "Impossible de supprimer la question. Réessayez.",
-    "deleteQuiz": "Supprimer le quiz",
-    "deleteQuizTitle": "Supprimer « {{title}} » ?",
-    "deleteQuizBody": "Le quiz, ses questions et toutes les tentatives et notes des élèves sont supprimés. Cette action est irréversible.",
-    "deleteQuizDone": "« {{title}} » supprimé",
-    "deleteQuizError": "Impossible de supprimer le quiz. Réessayez."
+    "deleteQuiz": "Supprimer le quiz"
   },
   "attempts": {
     "tab": "Tentatives et correction",

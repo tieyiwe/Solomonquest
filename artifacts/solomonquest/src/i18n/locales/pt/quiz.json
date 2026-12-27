@@ -113,11 +113,7 @@
     },
     "orderError": "Não foi possível salvar a nova ordem das perguntas. Tente de novo.",
     "deleteQuestionError": "Não foi possível excluir a pergunta. Tente de novo.",
-    "deleteQuiz": "Excluir questionário",
-    "deleteQuizTitle": "Excluir \"{{title}}\"?",
-    "deleteQuizBody": "O questionário, suas perguntas e todas as tentativas e notas dos alunos nele serão excluídos. Isso não pode ser desfeito.",
-    "deleteQuizDone": "\"{{title}}\" excluído",
-    "deleteQuizError": "Não foi possível excluir o questionário. Tente de novo."
+    "deleteQuiz": "Excluir questionário"
   },
   "attempts": {
     "tab": "Tentativas e correção",

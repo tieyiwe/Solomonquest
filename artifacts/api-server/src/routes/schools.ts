@@ -1,3 +1,4 @@
+import { refuseSchoolOwesMoney } from "../lib/moneyOwed";
 import { appUrl, OWN_ORIGINS } from "../lib/appUrl";
 import { Router, type IRouter } from "express";
 import { randomBytes } from "crypto";
@@ -846,6 +847,9 @@ router.post("/schools/:id/request-deletion", requireAuth, async (req: Authentica
     res.status(200).json({ message: "A deletion request for this school is already waiting for review.", request_id: waiting, already: true });
     return;
   }
+
+  // The books go with the school: not while it owes or holds someone's money.
+  if (await refuseSchoolOwesMoney(res, id, true)) return;
 
   // Insert deletion request
   const { data: deletionRequest, error: insertErr } = await supabaseAdmin

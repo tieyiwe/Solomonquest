@@ -44,6 +44,12 @@ begin
     v_counts := v_counts || jsonb_build_object('archived_course_grades (kept)', coalesce(v_n, 0));
   end if;
 
+  -- Every student's work on its quizzes and assignments is kept for the
+  -- school's admins for a year (deleted-graded-work.sql).
+  if to_regprocedure('public.keep_graded_work_of_courses(uuid[],text,uuid)') is not null then
+    execute 'select public.keep_graded_work_of_courses($1, $2, null)' using array[p_course], 'course';
+  end if;
+
   -- Money: keep every charge, detach it (and its plan) from the course.
   select coalesce(array_agg(distinct pl.id), '{}') into v_plans_with_charges
   from public.tuition_plans pl

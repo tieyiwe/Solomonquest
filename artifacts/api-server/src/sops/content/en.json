@@ -124,7 +124,8 @@
       "problems": [
         { "q": "The teacher can't see the course.", "a": "Check Assign Teacher on the course. The teacher must have accepted their invitation first." },
         { "q": "I deleted a term by mistake.", "a": "Its courses are not deleted, only unlinked. Create the term again and set Scheduling Term on each course." },
-        { "q": "I can't delete a course.", "a": "Deleting a course always asks for your password after you confirm, so a wrong click can't delete anything. If it still has students, assignments or attendance, you first see what is in it, and only a school admin can delete it; unpublish it instead to just hide it. There is no undo: its content, announcements and reminders are deleted with it. Students' final grades stay on their transcripts, and the deletion is recorded in the Audit Log." }
+        { "q": "I can't delete a course.", "a": "Deleting a course always asks for your password after you confirm, so a wrong click can't delete anything. If it still has students, assignments or attendance, you first see what is in it, and only a school admin can delete it; unpublish it instead to just hide it. There is no undo: its content, announcements and reminders are deleted with it. Students' final grades stay on their transcripts, and the deletion is recorded in the Audit Log." },
+        { "q": "A quiz or assignment with grades was deleted. Can I still see it?", "a": "Yes, for one year. Open Deleted work in the menu: each student's answers, grade and feedback are there, with who deleted it and when, and you can download them. Only the school's admins see this page. It can't be put back into the course." }
       ],
       "related": ["admin-programs-pricing", "teacher-course-setup", "staff-terms-scheduling"]
     },
@@ -930,7 +931,7 @@
         { "action": "Open Danger Zone.", "where": "Settings > Danger Zone", "link": "/dashboard/admin/danger-zone" },
         { "action": "To hand over the school, go to Transfer school ownership: choose the new owner and confirm with your password. They accept with their own password and your school's transfer code (see Transfer school ownership safely).", "warning": "Only the school's owner can do this, and both of you must have confirmed your email. You keep admin access." },
         { "action": "To close the school, resolve every item listed under School Deletion (active students, teachers, courses)." },
-        { "action": "Tap Request Deletion, add a reason and Submit Request.", "warning": "If the platform team approves, the school is archived and nobody can use it. It can be restored for 30 days; after that the school and all its data are deleted permanently and automatically." },
+        { "action": "Tap Request Deletion, add a reason and Submit Request.", "warning": "If the platform team approves, the school is archived and nobody can use it. It can be restored for 30 days; after that the school and all its data are deleted permanently and automatically. Only its money records are kept, for 7 years: the owner can open them from their profile." },
         { "action": "Wait for the platform team. They contact you within 1–2 business days to confirm." }
       ],
       "done": [
@@ -938,7 +939,8 @@
       ],
       "problems": [
         { "q": "I changed my mind after requesting deletion.", "a": "Contact the platform team at once, using the email on the Danger Zone page. An archived school can only be restored within its 30 days; after that it is gone for good." },
-        { "q": "It says only the school owner, or an admin they allow, can change this.", "a": "Only the school's owner, or an admin the owner allows, can ask for the school to be deleted. Only the owner can transfer ownership." }
+        { "q": "It says only the school owner, or an admin they allow, can change this.", "a": "Only the school's owner, or an admin the owner allows, can ask for the school to be deleted. Only the owner can transfer ownership." },
+        { "q": "It says the school still owes or holds money.", "a": "Give the refunds back, decide the waiting admissions, check the Zelle payments and wait for bank disputes to end. The list on the page says what is left. Money students still owe you doesn't stop the request." }
       ],
       "related": ["admin-multi-school", "admin-security-basics"]
     },
@@ -1170,7 +1172,7 @@
         { "action": "Put the questions in order with the Move up and Move down arrows. The order is saved straight away and is the order students see; a new question is added at the end." },
         { "action": "Tap Publish. Students find the quiz under Quizzes.", "tip": "If all of a quiz's questions came from a question bank that was later deleted, students can't start it and see No questions available. Add questions or a new random draw." },
         { "action": "After students finish, open Attempts & marking, mark essay answers, tap Save marks, then Release scores.", "where": "Quiz Builder > Attempts & marking", "warning": "Releasing notifies students and parents, so finish marking first." },
-        { "action": "To remove a quiz, tap Delete quiz and confirm with Delete.", "warning": "Its questions and every student's attempts and scores are deleted too. This can't be undone, and it is recorded in the Audit Log." }
+        { "action": "To remove a quiz, tap Delete quiz and confirm with Delete.", "warning": "If students have taken it, enter your password. Its questions and every student's attempts and scores leave the course for good; the school's admins keep a copy for one year, and the deletion is recorded in the Audit Log." }
       ],
       "done": [
         "Students can open and take the quiz.",
@@ -1625,7 +1627,7 @@
         { "action": "Read who asked, when and why.", "where": "Platform Admin > Deletion Requests", "link": "/super_admin?section=deletion-requests" },
         { "action": "Tap Reject to keep the school, or Approve to accept the request. Nothing is deleted yet." },
         { "action": "On an approved request, tap Execute Deletion and confirm. The school closes and moves to the Archive.", "warning": "Students, teachers and parents lose access at once. Make sure they have been told and that records were exported." },
-        { "action": "The Archive shows Days Remaining. Tap Restore within 30 days to bring the school back.", "where": "Platform Admin > Archive", "link": "/super_admin?section=archive", "warning": "After 30 days the school is deleted for good." }
+        { "action": "The Archive shows Days Remaining. Tap Restore within 30 days to bring the school back.", "where": "Platform Admin > Archive", "link": "/super_admin?section=archive", "warning": "After 30 days the school is deleted for good. Its money records are kept for 7 years, for its owner and for you, under Records of deleted schools." }
       ],
       "done": [
         "The request no longer waits for an answer.",
@@ -1633,7 +1635,7 @@
       ],
       "problems": [
         { "q": "The owner changed their mind.", "a": "Before the deletion, tap Reject. After it, tap Restore in the Archive." },
-        { "q": "The school still owes refunds.", "a": "Settle them first: deleting a school for good also deletes its accounts." }
+        { "q": "The school still owes refunds.", "a": "It can't be deleted until they are settled: refunds, held admission payments, credit, unchecked Zelle payments and open bank disputes all stop it. If its 30 days are over, it stays in the Archive and you can still restore it to settle them." }
       ],
       "related": ["super-assist-school", "admin-school-deletion"]
     },

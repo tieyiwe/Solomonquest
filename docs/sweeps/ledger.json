@@ -1172,7 +1172,11 @@
   "A test that reads the clock twice": null,
   "A fix that opens a door another refusal kept shut": null,
   "Two actions that each give way to the other": null,
-  "A test whose ids or numbers come from the clock": null
+  "A test whose ids or numbers come from the clock": null,
+  "A borrowed sign-in that outlives its use": null,
+  "One failure that stops the rest of the clean-up": null,
+  "\"Empty\" that forgets a kind of work": null,
+  "A delete that takes money still owed with it": null
  },
  "runs": [
   {

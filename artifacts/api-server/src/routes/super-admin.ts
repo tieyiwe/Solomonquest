@@ -1,5 +1,7 @@
 import { paymentRecordsOf } from "../lib/paymentRecords";
 import { describePurgeError } from "../lib/purgeErrors";
+import { owedBySchool, refuseSchoolOwesMoney } from "../lib/moneyOwed";
+import { accountInSchools, purgeAccount } from "../lib/deleteAccount";
 import { verifiedFor } from "../lib/accountEmail";
 import { Router, type IRouter, type Response } from "express";
 import { TtlCache } from "../lib/ttlCache";
@@ -350,6 +352,8 @@ router.delete(
         return;
       }
 
+      if (await refuseSchoolOwesMoney(res, id, true)) return;
+
       // An empty school has nothing to restore: delete it for good (before,
       // it was only marked deleted and kept showing in the list).
       const { error: purgeErr } = await supabaseAdmin.rpc("purge_school", { p_school: id });
@@ -654,33 +658,37 @@ router.patch(
 );
 
 // ─── Users List ───────────────────────────────────────────────────────────────
+/** Letters or digits needed before anyone is shown, and how many people one search shows. */
+const MIN_PEOPLE_SEARCH = 2;
+const MAX_PEOPLE_FOUND = 100;
+
 router.get(
   "/super-admin/users",
   requireAuth,
   requirePlatformPermission("users.view"),
   async (req: AuthenticatedRequest, res: Response): Promise<void> => {
     try {
-      const { role, school_id, search } = req.query as Record<string, string>;
-
+      // Nobody is listed until someone is looked for (owner's rule,
+      // 2026-12-26): this page showed every account with its e-mail address
+      // to whoever opened it. At least two letters or digits of a name or
+      // address; anything else a search can't use is dropped (PostgREST's
+      // .or() reads ',', '(' and ')' as syntax, and % and _ match anything).
+      const words = String(req.query.search ?? "").replace(/[^\p{L}\p{N}\p{M}\s@.'’+_-]/gu, "").trim().slice(0, 100).split(/\s+/).filter(Boolean).slice(0, 5);
+      if ((words.join("").match(/[\p{L}\p{N}]/gu) ?? []).length < MIN_PEOPLE_SEARCH) {
+        res.json({ users: [], needsSearch: true, more: false });
+        return;
+      }
       let query = supabaseAdmin
         .from("profiles")
         .select("id, first_name, last_name, role, school_id, internal_email, email, created_at, is_suspended");
-
-      if (role) query = query.eq("role", role);
-      if (school_id) query = query.eq("school_id", school_id);
-      if (search) {
-        // See users.ts's /users/search for why this is stripped down to
-        // plain search characters — PostgREST's .or() filter string treats
-        // ',', '(', ')' as condition/grouping syntax.
-        const safeSearch = String(search).replace(/[^\p{L}\p{N}\s@._-]/gu, "").slice(0, 100);
-        query = query.or(
-          `first_name.ilike.%${safeSearch}%,last_name.ilike.%${safeSearch}%,internal_email.ilike.%${safeSearch}%`
-        );
+      // Every word somewhere in the name or address: "ana silva" finds her too.
+      for (const w of words) {
+        const like = `"%${w.replace(/[\\_]/g, (c) => `\\\\${c}`)}%"`;
+        query = query.or(`first_name.ilike.${like},last_name.ilike.${like},email.ilike.${like},internal_email.ilike.${like}`);
       }
 
-      query = query.order("created_at", { ascending: false });
-
-      const { data: profiles, error } = await query;
+      const { data: found, error } = await query.order("created_at", { ascending: false }).limit(MAX_PEOPLE_FOUND + 1);
+      const profiles = (found ?? []).slice(0, MAX_PEOPLE_FOUND);
       if (error) {
         res.status(500).json({ error: error.message });
         return;
@@ -709,7 +717,7 @@ router.get(
         suspended: p.is_suspended === true,
       }));
 
-      res.json(enriched);
+      res.json({ users: enriched, needsSearch: false, more: (found ?? []).length > MAX_PEOPLE_FOUND });
     } catch (err) {
       console.error("Users list error:", err);
       res.status(500).json({ error: "Internal server error" });
@@ -905,6 +913,27 @@ router.patch(
 );
 
 // ─── Delete User ──────────────────────────────────────────────────────────────
+// What the delete box shows first: the schools it would remove them from, and
+// what stands in the way.
+router.get(
+  "/super-admin/users/:id/delete-preview",
+  requireAuth,
+  requireSuperAdmin,
+  async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+    try {
+      const id = String(req.params.id ?? "");
+      if (!must(await supabaseAdmin.from("profiles").select("id").eq("id", id).maybeSingle())) {
+        res.status(404).json({ error: "User not found" });
+        return;
+      }
+      res.json(await accountInSchools(id));
+    } catch (err) {
+      logger.error({ err: (err as Error)?.message }, "[super-admin] couldn't look an account up before a delete");
+      res.status(500).json({ error: "Could not check this person's schools. Try again in a moment." });
+    }
+  }
+);
+
 router.delete(
   "/super-admin/users/:id",
   requireAuth,
@@ -919,34 +948,20 @@ router.delete(
         .eq("id", id)
         .single();
 
-      // A school owner can't be removed while they own a school (it would be
-      // left without an owner). Say which schools; with deleteOwnedSchools=1
-      // (and typed confirmation in the UI) the super admin can permanently
-      // delete those schools first — meant for test accounts.
-      const { data: owned, error: ownedErr } = await supabaseAdmin
-        .from("schools")
-        .select("id, name, deleted_at")
-        .eq("owner_id", id);
-      if (ownedErr) throw ownedErr;
-      const deleteOwnedSchools = req.query.deleteOwnedSchools === "1";
-      // An archived (already deleted) school doesn't block deleting its
-      // owner: the archive keeps its restore window and simply loses its
-      // owner (on restore, its longest-standing admin becomes owner). Only
-      // LIVE schools need a transfer or an explicit permanent delete. Before,
-      // archived schools were listed too and the only way on was to purge
-      // them with all their data, which also threw away the restore window.
-      const liveOwned = (owned ?? []).filter((s) => !s.deleted_at);
-      const archivedOwned = (owned ?? []).filter((s) => !!s.deleted_at);
-      if (liveOwned.length > 0) {
-        if (!deleteOwnedSchools) {
-          res.status(409).json({
-            code: "owns_school",
-            error: "This person owns a school. Transfer ownership first, or permanently delete the school too.",
-            schools: liveOwned.map((s) => ({ id: s.id, name: s.name, archived: false })),
-          });
-          return;
-        }
+      // It goes from every school. Not while they own one (transfer it, or
+      // delete the school, first) or while money is open between them and a
+      // school. An archived school doesn't block: it keeps its restore window
+      // and loses its owner (on restore, its longest-standing admin becomes one).
+      const before = await accountInSchools(id);
+      if (before.schools.some((x) => x.owner && !x.archived)) {
+        res.status(409).json({ code: "owns_school", error: "This person owns a school. Transfer ownership first, or delete the school.", schools: before.schools.filter((x) => x.owner && !x.archived).map((x) => ({ id: x.id, name: x.name })) });
+        return;
       }
+      if (before.owed.length) {
+        res.status(409).json({ code: "money_owed", owed: before.owed, error: "Money is still owed between this person and a school. Settle it first, then delete the account." });
+        return;
+      }
+      const archivedOwned = before.schools.filter((x) => x.owner);
       // Payments in any school's books go with the account (purge_user takes
       // the tuition account and the applications): ask first, as a school's
       // admin is asked, naming the schools. Before anything is deleted.
@@ -966,26 +981,6 @@ router.delete(
             error: `This person has ${records.count} payment record(s) in Accounting. Deleting them also deletes these from the schools' books.`,
           });
           return;
-        }
-      }
-
-      if (liveOwned.length > 0) {
-        for (const s of liveOwned) {
-          const { error: schoolErr } = await supabaseAdmin.rpc("purge_school", { p_school: s.id });
-          if (schoolErr) {
-            logger.error({ err: schoolErr.message, schoolId: s.id, userId: id }, "[super-admin] purge_school before user delete failed");
-            res.status(500).json({ error: `Couldn't delete the school "${s.name}". Nothing else was changed.` });
-            return;
-          }
-          await auditLog({
-            actorId: req.userId,
-            actorRole: req.userRole,
-            action: "school_permanently_deleted",
-            targetType: "school",
-            targetId: s.id as string,
-            targetName: (s.name as string) ?? s.id,
-            ipAddress: req.ip,
-          });
         }
       }
 
@@ -1009,7 +1004,7 @@ router.delete(
       // Remove the account and everything that belongs to it. A plain auth
       // delete fails as soon as the person has any activity (submissions,
       // messages, enrolments still point at them).
-      const { error: purgeErr } = await supabaseAdmin.rpc("purge_user", { p_user: id });
+      const purgeErr = await purgeAccount(id);
       if (purgeErr) {
         // Put the archived schools' owner back: nothing changed after all.
         if (archivedIds.length > 0) {
@@ -1035,7 +1030,7 @@ router.delete(
         action: "user_permanently_deleted",
         targetType: "user",
         targetId: id,
-        ...(archivedIds.length ? { details: { archived_schools_kept_without_owner: archivedOwned.map((s) => ({ id: s.id, name: s.name })) } } : {}),
+        ...(archivedIds.length || before.schools.length ? { details: { removed_from: before.schools.map((x) => ({ id: x.id, name: x.name, roles: x.roles })), ...(archivedIds.length ? { archived_schools_kept_without_owner: archivedOwned.map((s) => ({ id: s.id, name: s.name })) } : {}) } } : {}),
         targetName: profile
           ? `${profile.first_name ?? ""} ${profile.last_name ?? ""}`.trim()
           : id,
@@ -1370,6 +1365,10 @@ router.post(
         return;
       }
 
+      // Its books go with it in 30 days: not while it owes or holds money.
+      // (Names only for a super admin: a supervisor never saw them before.)
+      if (await refuseSchoolOwesMoney(res, request.school_id as string, req.userRole === "super_admin")) return;
+
       // Whoever comes first decides: two people deciding at once both got
       // "done", the school archived twice or a rejected request approved.
       if (!unfinished && !(await decideDeletion(id, { status: "approved", reviewed_by: req.userId }))) {
@@ -1482,6 +1481,8 @@ router.post(
         return;
       }
 
+      if (await refuseSchoolOwesMoney(res, id, req.userRole === "super_admin")) return;
+
       // Approved before the archive was sure to be there: written now.
       const { data: archived, error: archivedErr } = await supabaseAdmin.from("school_archive").select("id").eq("deletion_request_id", request.id).limit(1);
       if (archivedErr) throw archivedErr;
@@ -1561,6 +1562,8 @@ router.post(
         res.status(400).json({ error: "This school is already deleted" });
         return;
       }
+
+      if (await refuseSchoolOwesMoney(res, id, req.userRole === "super_admin")) return;
 
       // The school is open, so a snapshot of an earlier try that failed after
       // writing it is of no deletion: it was listed as a second deleted school.
@@ -1733,6 +1736,11 @@ router.get(
       }
 
       const now = Date.now();
+      // The few past their deadline are still here for a reason: say it.
+      const owing = new Set<string>();
+      for (const e of data ?? []) {
+        if (new Date(e.restore_deadline).getTime() < now && (await owedBySchool(e.school_id as string, false).catch(() => [])).length) owing.add(e.id as string);
+      }
       const enriched = (data ?? []).map((entry) => {
         const deadline = new Date(entry.restore_deadline).getTime();
         const daysRemaining = Math.max(0, Math.ceil((deadline - now) / (1000 * 60 * 60 * 24)));
@@ -1744,6 +1752,7 @@ router.get(
           deletedAt: entry.created_at,
           daysRemaining: daysRemaining,
           expired: daysRemaining <= 0,
+          owesMoney: owing.has(entry.id as string),
         };
       });
 
@@ -1780,7 +1789,9 @@ router.post(
       }
 
       const deadline = new Date(archiveEntry.restore_deadline).getTime();
-      if (Date.now() > deadline) {
+      // Past its deadline and kept only because it owes or holds money: it can
+      // be opened again, the only place where that can be settled.
+      if (Date.now() > deadline && !(await owedBySchool(archiveEntry.school_id as string, false)).length) {
         res.status(400).json({ error: "Restore deadline has passed (30-day window expired)" });
         return;
       }
@@ -1925,6 +1936,7 @@ router.post(
 
       let counts: unknown = null;
       if (school) {
+        if (await refuseSchoolOwesMoney(res, school.id as string, true)) return;
         const { data, error } = await supabaseAdmin.rpc("purge_school", { p_school: school.id });
         if (error) {
           req.log?.error?.({ err: error.message }, "purge_school failed");

@@ -1030,7 +1030,7 @@
       "attendance_other": "{{count}} attendance records",
       "names": "Students: {{names}}",
       "warning": "Deleting it removes all of this for good.",
-      "kept": "Students' grades stay on their transcripts and payments stay in Accounting.",
+      "kept": "Students' grades stay on their transcripts and payments stay in Accounting. The school's admins keep a copy of students' quizzes and assignments for one year.",
       "passwordLabel": "Enter your password to delete it",
       "titleLabel": "Type “{{title}}” to delete it",
       "confirm": "Delete course and its records",
@@ -1039,7 +1039,9 @@
       "tooMany": "Too many wrong passwords. Wait 15 minutes and try again.",
       "unavailable": "Couldn't check your password right now. Try again in a minute.",
       "setupMissing": "Run course-delete.sql in the Supabase SQL editor first.",
-      "askAdmin": "Only a school admin can delete a course that has records. Ask your admin, or unpublish the course to hide it."
+      "askAdmin": "Only a school admin can delete a course that has records. Ask your admin, or unpublish the course to hide it.",
+      "quizAttempts_one": "{{count}} quiz taken by a student",
+      "quizAttempts_other": "{{count}} quizzes taken by students"
     },
     "enrollPricing": {
       "question": "How do people pay to enroll?",

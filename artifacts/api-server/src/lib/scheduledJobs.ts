@@ -1,4 +1,7 @@
 import { endExpired, SHOT_TTL_MS } from "./helpSessions";
+import { endAbandonedViews } from "./viewAs";
+import { pruneDeletedWork } from "./deletedWork";
+import { pruneSchoolRecords } from "./schoolRecords";
 import { supabaseAdmin } from "./supabase";
 import { logger } from "./logger";
 import { dispatchDueReminders } from "./reminderDispatcher";
@@ -94,6 +97,8 @@ async function runApiCleanupIfDue(): Promise<void> {
   await pruneNotificationEvents();
   await pruneChangeLog();
   await pruneHelp();
+  await pruneDeletedWork();
+  await pruneSchoolRecords();
 }
 
 /** user_activity_days keeps 13 months (user-activity.sql); a missing table is fine. */
@@ -221,6 +226,7 @@ async function runOnce(): Promise<ScheduledRunResult> {
     return "unavailable" as const;
   });
   await sweepHelp().catch((err) => logger.error({ err }, "[help] sweep failed"));
+  await endAbandonedViews().catch((err) => logger.error({ err }, "[view-as] ending old views failed"));
   await runApiCleanupIfDue().catch((err) => logger.error({ err }, "[retention] api cleanup failed"));
   return { reminders, digests, openings, dueSoon, programReminders, retention, ms: Date.now() - t0 };
 }

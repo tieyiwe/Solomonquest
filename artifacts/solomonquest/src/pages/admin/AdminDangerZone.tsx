@@ -1,4 +1,5 @@
 import { LoadFailed } from "@/components/common/States";
+import { SchoolBeforeDeletion } from "@/components/deletion/SchoolBeforeDeletion";
 import { okJson } from "@/lib/okJson";
 import { useEffect, useState } from "react";
 import { OwnerOnlyNote, useOwnerPowers } from "@/components/ownerPowers/ownerPowers";
@@ -131,6 +132,7 @@ export default function AdminDangerZone() {
 
   // "0 students, 0 courses, ready to delete" is only said when the school answered.
   const [failed, setFailed] = useState(false);
+  const [owesMoney, setOwesMoney] = useState(false);
   const [attempt, setAttempt] = useState(0);
 
   // fetch counts
@@ -215,7 +217,7 @@ export default function AdminDangerZone() {
       });
       const data = await res.json();
       if (!res.ok) {
-        toast.error(data?.error ?? t("admin.danger.deletionFailed"));
+        toast.error(data?.code === "money_owed" ? t("records.owed.titleSchool") : data?.error ?? t("admin.danger.deletionFailed"));
         return;
       }
       setExistingRequest({
@@ -357,9 +359,11 @@ export default function AdminDangerZone() {
                 />
               </div>
 
+              {schoolId && <SchoolBeforeDeletion schoolId={schoolId} onBlocked={setOwesMoney} />}
+
               <Button
                 variant="destructive"
-                disabled={!allClear || deletionLocked}
+                disabled={!allClear || deletionLocked || owesMoney}
                 onClick={handleRequestDeletion}
                 className="w-full sm:w-auto"
               >

@@ -101,7 +101,8 @@
       "problems": [
         { "q": "Mwalimu haioni kozi.", "a": "Kagua Mteue mwalimu kwenye kozi. Mwalimu lazima awe amekubali mwaliko wake kwanza." },
         { "q": "Nimefuta muhula kwa makosa.", "a": "Kozi zake hazifutwi, zinatenganishwa tu. Unda muhula tena na uweke Muhula wa ratiba kwenye kila kozi." },
-        { "q": "Siwezi kufuta kozi.", "a": "Kufuta kozi huomba nenosiri lako kila mara baada ya kuthibitisha, ili kubofya kwa makosa kusifute chochote. Ikiwa bado ina wanafunzi, kazi au mahudhurio, kwanza utaona kilichomo, na ni msimamizi wa shule pekee anayeweza kuifuta; ili kuificha tu, acha kuichapisha. Haiwezi kutenduliwa: maudhui, matangazo na vikumbusho vyake hufutwa pamoja nayo. Alama za mwisho za wanafunzi hubaki kwenye nakala zao za alama, na ufutaji huandikwa kwenye Kumbukumbu za ukaguzi." }
+        { "q": "Siwezi kufuta kozi.", "a": "Kufuta kozi huomba nenosiri lako kila mara baada ya kuthibitisha, ili kubofya kwa makosa kusifute chochote. Ikiwa bado ina wanafunzi, kazi au mahudhurio, kwanza utaona kilichomo, na ni msimamizi wa shule pekee anayeweza kuifuta; ili kuificha tu, acha kuichapisha. Haiwezi kutenduliwa: maudhui, matangazo na vikumbusho vyake hufutwa pamoja nayo. Alama za mwisho za wanafunzi hubaki kwenye nakala zao za alama, na ufutaji huandikwa kwenye Kumbukumbu za ukaguzi." },
+        { "q": "Jaribio au kazi yenye alama imefutwa. Bado naweza kuiona?", "a": "Ndiyo, kwa mwaka mmoja. Fungua Kazi zilizofutwa kwenye menyu: utaona majibu, alama na maoni ya kila mwanafunzi, nani aliifuta na lini, na unaweza kuzipakua. Wasimamizi wa shule pekee ndio wanaoona ukurasa huu. Haiwezi kurudishwa kwenye kozi." }
       ]
     },
     "admin-programs-pricing": {
@@ -675,7 +676,7 @@
         { "action": "Fungua Eneo la hatari.", "where": "Mipangilio > Eneo la hatari" },
         { "action": "Kukabidhi shule, nenda kwenye Hamisha umiliki wa shule: chagua mmiliki mpya na uthibitishe kwa nenosiri lako. Anakubali kwa nenosiri lake mwenyewe na msimbo wa uhamisho wa shule (angalia Hamisha umiliki wa shule kwa usalama).", "warning": "Ni mmiliki wa shule pekee anayeweza kufanya hivi, na nyote wawili lazima mmethibitisha barua pepe zenu. Unaendelea kuwa na ruhusa ya msimamizi." },
         { "action": "Kufunga shule, tatua kila kipengele kilichoorodheshwa chini ya Kufuta shule (wanafunzi, walimu na kozi zilizo hai)." },
-        { "action": "Gusa Omba kufuta, andika sababu na ugusa Tuma ombi.", "warning": "Timu ya jukwaa ikiidhinisha, shule huhifadhiwa kwenye kumbukumbu na hakuna anayeweza kuitumia. Inaweza kurejeshwa kwa siku 30; baada ya hapo shule na data yake yote hufutwa kabisa, yenyewe." },
+        { "action": "Gusa Omba kufuta, andika sababu na ugusa Tuma ombi.", "warning": "Timu ya jukwaa ikikubali, shule inawekwa kwenye kumbukumbu na hakuna anayeweza kuitumia. Inaweza kurejeshwa kwa siku 30; baada ya hapo shule na data zake zote zinafutwa kabisa, zenyewe. Kumbukumbu za pesa pekee ndizo zinazohifadhiwa, kwa miaka 7: mmiliki anazifungua kutoka kwenye wasifu wake." },
         { "action": "Subiri timu ya jukwaa. Itawasiliana nawe ndani ya siku 1–2 za kazi kuthibitisha." }
       ],
       "done": [
@@ -683,7 +684,8 @@
       ],
       "problems": [
         { "q": "Nimebadilisha mawazo baada ya kuomba kufuta.", "a": "Wasiliana na timu ya jukwaa mara moja kwa barua pepe iliyo kwenye ukurasa wa Eneo la hatari. Shule iliyohifadhiwa inaweza kurejeshwa ndani ya siku zake 30 tu; baada ya hapo imepotea kabisa." },
-        { "q": "Inasema ni mmiliki wa shule tu, au msimamizi aliyemruhusu, anayeweza kubadilisha hili.", "a": "Ni mmiliki wa shule tu, au msimamizi aliyemruhusu, anayeweza kuomba shule ifutwe. Ni mmiliki tu anayeweza kuhamisha umiliki." }
+        { "q": "Inasema ni mmiliki wa shule tu, au msimamizi aliyemruhusu, anayeweza kubadilisha hili.", "a": "Ni mmiliki wa shule tu, au msimamizi aliyemruhusu, anayeweza kuomba shule ifutwe. Ni mmiliki tu anayeweza kuhamisha umiliki." },
+        { "q": "Inasema shule bado inadaiwa au inashikilia pesa.", "a": "Rudisha pesa zinazodaiwa, amua maombi ya kujiunga yanayosubiri, kagua malipo ya Zelle na subiri mabishano ya benki yaishe. Orodha kwenye ukurasa inaonyesha kilichobaki. Pesa ambazo wanafunzi bado wanadaiwa nawe hazizuii ombi." }
       ]
     },
     "owner-transfer-ownership": {
@@ -818,7 +820,7 @@
         { "action": "Panga maswali kwa mishale ya Panda juu na Shuka chini. Mpangilio huhifadhiwa papo hapo na ndio wanafunzi wanaouona; swali jipya huongezwa mwishoni." },
         { "action": "Gusa Chapisha. Wanafunzi hulipata jaribio chini ya Majaribio.", "tip": "Ikiwa maswali yote ya jaribio yalitoka kwenye benki ya maswali iliyofutwa baadaye, wanafunzi hawawezi kulianza na wanaona Hakuna maswali. Ongeza maswali au uteuzi mpya wa nasibu." },
         { "action": "Wanafunzi wakimaliza, fungua Majaribio na usahihishaji, sahihisha majibu ya insha, gusa Hifadhi alama, kisha Toa alama.", "where": "Kiunda majaribio > Majaribio na usahihishaji", "warning": "Kutoa alama huwajulisha wanafunzi na wazazi, kwa hiyo maliza kusahihisha kwanza." },
-        { "action": "Kuondoa jaribio, gusa Futa jaribio na uthibitishe kwa Futa.", "warning": "Maswali yake na majaribio na alama zote za wanafunzi hufutwa pia. Haiwezi kutenduliwa, na huandikwa kwenye Kumbukumbu za ukaguzi." }
+        { "action": "Kuondoa jaribio, gusa Futa jaribio na uthibitishe kwa Futa.", "warning": "Kama wanafunzi wameshalifanya, andika nenosiri lako. Maswali yake na majaribio na alama zote za wanafunzi vinaondoka kwenye kozi kabisa; wasimamizi wa shule wanabaki na nakala kwa mwaka mmoja, na ufutaji unaandikwa kwenye kumbukumbu za ukaguzi." }
       ],
       "done": [
         "Wanafunzi wanaweza kufungua na kufanya jaribio.",
@@ -1240,7 +1242,7 @@
         { "action": "Soma aliyeomba, lini na kwa nini.", "where": "Msimamizi wa jukwaa > Maombi ya kufuta" },
         { "action": "Gusa Kataa ili kubaki na shule, au Idhinisha kukubali ombi. Hakuna kinachofutwa bado." },
         { "action": "Kwenye ombi lililoidhinishwa, gusa Tekeleza ufutaji na uthibitishe. Shule inafungwa na kuhamia Hifadhi.", "warning": "Wanafunzi, walimu na wazazi hupoteza ufikiaji mara moja. Hakikisha wamearifiwa na kumbukumbu zimehamishwa." },
-        { "action": "Hifadhi inaonyesha Siku zilizobaki. Gusa Rejesha ndani ya siku 30 kurudisha shule.", "where": "Msimamizi wa jukwaa > Hifadhi", "warning": "Baada ya siku 30 shule hufutwa kabisa." }
+        { "action": "Hifadhi inaonyesha Siku zilizobaki. Gusa Rejesha ndani ya siku 30 kurudisha shule.", "where": "Msimamizi wa jukwaa > Hifadhi", "warning": "Baada ya siku 30 shule inafutwa kabisa. Kumbukumbu zake za pesa zinahifadhiwa kwa miaka 7, kwa mmiliki wake na kwako, chini ya Kumbukumbu za shule zilizofutwa." }
       ],
       "done": [
         "Ombi halisubiri tena jibu.",
@@ -1248,7 +1250,7 @@
       ],
       "problems": [
         { "q": "Mmiliki amebadilisha mawazo.", "a": "Kabla ya kufuta, gusa Kataa. Baada yake, gusa Rejesha kwenye Hifadhi." },
-        { "q": "Shule bado inadaiwa marejesho ya pesa.", "a": "Yamalize kwanza: kufuta shule kabisa hufuta pia hesabu zake." }
+        { "q": "Shule bado inadaiwa marejesho ya pesa.", "a": "Haiwezi kufutwa hadi yamalizwe: pesa za kurudisha, malipo ya kujiunga yaliyoshikiliwa, salio la ziada, malipo ya Zelle ambayo hayajakaguliwa na mabishano ya benki yote yanaizuia. Siku zake 30 zikiisha, inabaki kwenye kumbukumbu na bado unaweza kuirejesha ili kuyamaliza." }
       ]
     },
     "super-platform-team": {

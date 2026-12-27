@@ -57,8 +57,8 @@ begin
       and a.restore_deadline < now()
       and s.deleted_at is not null
     order by a.restore_deadline
-    limit 20
   loop
+    exit when jsonb_array_length(v_done) >= 20;
     -- Lock and re-check: a restore that committed after the list above was
     -- read (or is committing now: this waits for it) wins.
     perform 1 from public.schools s where s.id = e.school_id and s.deleted_at is not null for update;
@@ -67,9 +67,15 @@ begin
       where a.id = e.id and a.restored_at is null and a.permanently_deleted_at is null and a.restore_deadline < now()
       for update;
     if not found then continue; end if;
-    perform public.purge_school(e.school_id);
-    update public.school_archive set permanently_deleted_at = now() where id = e.id;
-    v_done := v_done || jsonb_build_array(e.school_id);
+    -- One that can't go (it still owes money: purge_school refuses) stays
+    -- archived, and never stops the others or the rest of the hourly work.
+    begin
+      perform public.purge_school(e.school_id);
+      update public.school_archive set permanently_deleted_at = now() where id = e.id;
+      v_done := v_done || jsonb_build_array(e.school_id);
+    exception when others then
+      raise warning 'purge_expired_school_archives: school % kept: %', e.school_id, sqlerrm;
+    end;
   end loop;
   -- Entries whose school row is already gone (deleted another way): close them.
   update public.school_archive a

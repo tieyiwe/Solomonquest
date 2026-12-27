@@ -2,10 +2,10 @@ import { Router, type IRouter } from "express";
 import { must } from "../lib/must";
 import { supabaseAdmin } from "../lib/supabase";
 import { insertAuditRow } from "../lib/auditLog";
-import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
+import { requireAuth, requireAuthAnySchool, type AuthenticatedRequest } from "../middlewares/auth";
 import { logger } from "../lib/logger";
 import { grantedPowers } from "../lib/ownerPowers";
-import { openViewAs, type ViewAsSession } from "../lib/viewAs";
+import { endViewsOf, openViewAs, viewedBy, type ViewAsSession } from "../lib/viewAs";
 import { otherSchoolsOf, schoolRoleOf, tenantLookupFailed, type SchoolRole } from "../lib/tenant";
 
 const router: IRouter = Router();
@@ -235,5 +235,23 @@ router.post(
     });
   }
 );
+
+// ─── POST /me/end-views ──────────────────────────────────────────────────────
+// The profile page calls it just before the person changes their own e-mail:
+// the database refuses a new address while someone is viewing the account
+// (view-as-credentials.sql). Never from a view itself, nor from a tab that
+// acts as someone else (School assist, View school, a help session).
+router.post("/me/end-views", requireAuthAnySchool, async (req: AuthenticatedRequest, res): Promise<void> => {
+  try {
+    if (req.assistSession || req.viewSession || req.helpSession || (await viewedBy(req))) {
+      res.status(403).json({ error: "Only the person themself can do this.", code: "view_as" });
+      return;
+    }
+    res.json({ ended: await endViewsOf(req.userId ?? "") });
+  } catch (err) {
+    logger.error({ err: (err as Error)?.message }, "ending the views of an account failed");
+    res.status(503).json({ error: "Something went wrong. Try again in a moment." });
+  }
+});
 
 export default router;

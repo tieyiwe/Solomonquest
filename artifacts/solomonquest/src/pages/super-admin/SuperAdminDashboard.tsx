@@ -1,4 +1,8 @@
-import { useState, useEffect, useCallback, useMemo, Fragment } from "react";
+import { OwedList, type Owed } from "@/components/deletion/OwedList";
+import { SchoolBeforeDeletion } from "@/components/deletion/SchoolBeforeDeletion";
+import { LoadFailed } from "@/components/common/States";
+import { KeptRecordsList } from "@/components/deletion/KeptRecords";
+import { useState, useEffect, useCallback, useMemo, useRef, Fragment } from "react";
 import { ProfileMenu } from "@/components/layout/ProfileMenu";
 import { Link } from "wouter";
 import { useAuth } from "@/contexts/AuthContext";
@@ -303,6 +307,7 @@ interface ArchiveEntry {
   deletedAt: string;
   daysRemaining: number;
   expired: boolean;
+  owesMoney?: boolean;
 }
 
 interface AuditLog {
@@ -539,21 +544,35 @@ export default function SuperAdminDashboard() {
   const [users, setUsers] = useState<UserRecord[]>([]);
   const [usersLoading, setUsersLoading] = useState(false);
   const [userSearch, setUserSearch] = useState("");
+  const [moreUsers, setMoreUsers] = useState(false);
   const [userRoleFilter, setUserRoleFilter] = useState("all");
   const [userSchoolFilter, setUserSchoolFilter] = useState("all");
   const [deleteUserDialog, setDeleteUserDialog] = useState<UserRecord | null>(null);
-  // Set when the person owns school(s): list them and require typing DELETE
-  // before also permanently deleting those schools.
-  const [ownedSchools, setOwnedSchools] = useState<{ id: string; name: string; archived: boolean }[] | null>(null);
-  const [deleteConfirmText, setDeleteConfirmText] = useState("");
+  // Every school the delete would take them out of, and what stands in the way.
+  const [deletePreview, setDeletePreview] = useState<{ schools: { id: string; name: string; roles: string[]; owner: boolean; archived: boolean }[]; owed: Owed[] } | null>(null);
+  const [previewFailed, setPreviewFailed] = useState(false);
+  const loadDeletePreview = useCallback(async (id: string) => {
+    setDeletePreview(null);
+    setPreviewFailed(false);
+    try {
+      const res = await apiFetch(`/api/super-admin/users/${id}/delete-preview`);
+      if (!res.ok) throw new Error();
+      setDeletePreview(await res.json());
+    } catch {
+      setPreviewFailed(true);
+    }
+  }, []);
+  useEffect(() => {
+    if (deleteUserDialog) void loadDeletePreview(deleteUserDialog.id);
+  }, [deleteUserDialog, loadDeletePreview]);
+  const deleteBlocked = !deletePreview || deletePreview.owed.length > 0 || deletePreview.schools.some((x) => x.owner && !x.archived);
   const [deletingUser, setDeletingUser] = useState(false);
   // Payments in schools' books that the delete would take with the account: asked before it happens.
   const [paymentAsk, setPaymentAsk] = useState<{ count: number; schools: string[] } | null>(null);
   const closeDeleteUser = () => {
     setDeleteUserDialog(null);
-    setOwnedSchools(null);
+    setDeletePreview(null);
     setPaymentAsk(null);
-    setDeleteConfirmText("");
   };
   const [changeRoleUser, setChangeRoleUser] = useState<{ user: UserRecord; role: string } | null>(null);
 
@@ -626,6 +645,10 @@ export default function SuperAdminDashboard() {
   const [schoolConfirmText, setSchoolConfirmText] = useState("");
   const nameMatches = (typed: string, name: string | undefined) => !!name && typed.trim().toLowerCase() === name.trim().toLowerCase();
   const [quickDeleting, setQuickDeleting] = useState(false);
+  // The school in the open dialog still owes or holds money: it can't be deleted.
+  const [schoolOwes, setSchoolOwes] = useState(false);
+  /** A refusal in the reader's language. */
+  const deleteRefusal = (body: { code?: string; error?: string }, otherwise: string) => (body.code === "money_owed" ? `${t("records.owed.titleSchool")}. ${t("records.owed.leadSchool")}` : body.error || otherwise);
 
   const handleQuickDelete = async () => {
     if (!quickDeleteDialog) return;
@@ -634,7 +657,7 @@ export default function SuperAdminDashboard() {
       const res = await apiFetch(`/api/super-admin/schools/${quickDeleteDialog.id}/quick-delete`, { method: "DELETE" });
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
-        throw new Error(err.error || t("superAdmin.failedToDelete"));
+        throw new Error(deleteRefusal(err, t("superAdmin.failedToDelete")));
       }
       toast.success(t("superAdmin.t.schoolDeletedName", { name: quickDeleteDialog.name }));
       setQuickDeleteDialog(null);
@@ -661,7 +684,7 @@ export default function SuperAdminDashboard() {
       });
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
-        throw new Error(err.error || t("superAdmin.failedToDeleteSchool"));
+        throw new Error(deleteRefusal(err, t("superAdmin.failedToDeleteSchool")));
       }
       toast.success(t("superAdmin.t.schoolArchivedName", { name: directDeleteDialog.name }));
       setDirectDeleteDialog(null);
@@ -744,18 +767,32 @@ export default function SuperAdminDashboard() {
     }
   }, []);
 
+  // Nobody is listed until at least two letters are typed; the server refuses more, too.
+  const userSearchReady = (userSearch.match(/[\p{L}\p{N}]/gu) ?? []).length >= 2;
+  const userSearchTurn = useRef(0);
   const fetchUsers = useCallback(async () => {
+    const turn = ++userSearchTurn.current;
+    if (!userSearchReady) {
+      setUsers([]);
+      setMoreUsers(false);
+      setUsersLoading(false);
+      return;
+    }
     setUsersLoading(true);
     try {
-      const res = await apiFetch("/api/super-admin/users");
+      const res = await apiFetch(`/api/super-admin/users?search=${encodeURIComponent(userSearch.trim())}`);
       if (!res.ok) throw new Error();
-      setUsers(await res.json());
+      const found = (await res.json()) as { users: UserRecord[]; more: boolean };
+      // An answer to an earlier, slower search never replaces a later one.
+      if (turn !== userSearchTurn.current) return;
+      setUsers(found.users);
+      setMoreUsers(found.more);
     } catch {
-      toast.error(t("superAdmin.failedToLoadUsers"));
+      if (turn === userSearchTurn.current) toast.error(t("superAdmin.failedToLoadUsers"));
     } finally {
-      setUsersLoading(false);
+      if (turn === userSearchTurn.current) setUsersLoading(false);
     }
-  }, []);
+  }, [userSearch, userSearchReady]);
 
   const fetchDeletionRequests = useCallback(async () => {
     setDeletionLoading(true);
@@ -989,7 +1026,6 @@ export default function SuperAdminDashboard() {
     if (activeSection === "analytics") fetchAnalytics();
     if (activeSection === "schools" || activeSection === "school-assist") fetchSchools();
     if (activeSection === "school-requests") fetchSchoolRequests();
-    if (activeSection === "users") fetchUsers();
     if (activeSection === "deletion-requests") fetchDeletionRequests();
     if (activeSection === "domain-requests") fetchDomainRequests();
     if (activeSection === "advanced-settings") fetchAdvSettings();
@@ -1000,6 +1036,13 @@ export default function SuperAdminDashboard() {
     if (activeSection === "platform-settings") fetchSettings();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeSection]);
+
+  useEffect(() => {
+    if (activeSection !== "users" || !canSee("users")) return;
+    const timer = setTimeout(() => void fetchUsers(), 300);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeSection, fetchUsers]);
 
   // Actions
   const handleToggleSchool = async () => {
@@ -1085,11 +1128,10 @@ export default function SuperAdminDashboard() {
 
   const handleDeleteUser = async () => {
     if (!deleteUserDialog) return;
-    const withSchools = !!ownedSchools;
     setDeletingUser(true);
     try {
       const res = await apiFetch(
-        `/api/super-admin/users/${deleteUserDialog.id}?${[withSchools ? "deleteOwnedSchools=1" : "", paymentAsk ? "confirmPayments=1" : ""].filter(Boolean).join("&")}`,
+        `/api/super-admin/users/${deleteUserDialog.id}?${paymentAsk ? "confirmPayments=1" : ""}`,
         { method: "DELETE" },
       );
       const body = (await res.json().catch(() => ({}))) as {
@@ -1102,9 +1144,9 @@ export default function SuperAdminDashboard() {
         setPaymentAsk({ count: Number(body.count) || 1, schools: (body.schools ?? []).map((x) => x.name) });
         return;
       }
-      if (res.status === 409 && body.code === "owns_school" && body.schools?.length) {
-        setOwnedSchools(body.schools);
-        setDeleteConfirmText("");
+      // It changed while the box was open: show what stands in the way now.
+      if (res.status === 409 && (body.code === "owns_school" || body.code === "money_owed")) {
+        await loadDeletePreview(deleteUserDialog.id);
         return;
       }
       if (!res.ok) {
@@ -1133,12 +1175,12 @@ export default function SuperAdminDashboard() {
     if (!approveDialog) return;
     try {
       const res = await apiFetch(`/api/super-admin/deletion-requests/${approveDialog.id}/approve`, { method: "POST" });
-      if (!res.ok) throw new Error();
+      if (!res.ok) throw new Error(deleteRefusal(await res.json().catch(() => ({})), t("superAdmin.failedToApprove")));
       toast.success(t("superAdmin.deletionRequestApproved"));
       setApproveDialog(null);
       fetchDeletionRequests();
-    } catch {
-      toast.error(t("superAdmin.failedToApprove"));
+    } catch (err) {
+      toast.error((err instanceof Error && err.message) || t("superAdmin.failedToApprove"));
     }
   };
 
@@ -1163,12 +1205,12 @@ export default function SuperAdminDashboard() {
     if (!executeDeletionDialog) return;
     try {
       const res = await apiFetch(`/api/super-admin/schools/${executeDeletionDialog.schoolId}/execute-deletion`, { method: "POST" });
-      if (!res.ok) throw new Error();
+      if (!res.ok) throw new Error(deleteRefusal(await res.json().catch(() => ({})), t("superAdmin.failedToExecuteDeletion")));
       toast.success(t("superAdmin.schoolDeletedAndMovedToArchive"));
       setExecuteDeletionDialog(null);
       fetchDeletionRequests();
-    } catch {
-      toast.error(t("superAdmin.failedToExecuteDeletion"));
+    } catch (err) {
+      toast.error((err instanceof Error && err.message) || t("superAdmin.failedToExecuteDeletion"));
     }
   };
 
@@ -1197,7 +1239,7 @@ export default function SuperAdminDashboard() {
       });
       if (!res.ok) {
         const body = (await res.json().catch(() => ({}))) as { error?: string };
-        throw new Error(body.error || t("superAdmin.purge.failed"));
+        throw new Error(deleteRefusal(body, t("superAdmin.purge.failed")));
       }
       toast.success(t("superAdmin.purge.done", { name: String(purgeDialog.schoolName ?? "") }));
       setPurgeDialog(null);
@@ -1261,18 +1303,12 @@ export default function SuperAdminDashboard() {
   });
 
   const filteredUsers = users.filter((u) => {
-    const matchSearch = u.name.toLowerCase().includes(userSearch.toLowerCase()) || u.email.toLowerCase().includes(userSearch.toLowerCase());
     const matchRole = userRoleFilter === "all" || u.role === userRoleFilter;
     const matchSchool = userSchoolFilter === "all" || u.school === userSchoolFilter;
-    return matchSearch && matchRole && matchSchool;
+    return matchRole && matchSchool;
   });
 
   const uniqueSchools = Array.from(new Set(users.map((u) => u.school))).filter(Boolean);
-
-  const userRoleCounts = users.reduce<Record<string, number>>((acc, u) => {
-    acc[u.role] = (acc[u.role] ?? 0) + 1;
-    return acc;
-  }, {});
 
   return (
     <div className="flex flex-col md:flex-row h-screen bg-background text-foreground overflow-hidden">
@@ -1930,25 +1966,6 @@ export default function SuperAdminDashboard() {
           {/* ALL USERS */}
           {activeSection === "users" && (
             <div>
-              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 mb-4">
-                <div className="bg-card rounded-lg p-3 border border-border">
-                  <p className="text-xs text-muted-foreground">{t("superAdmin.totalUsers")}</p>
-                  <p className="text-xl font-bold text-foreground mt-0.5">{users.length}</p>
-                </div>
-                {[
-                  { role: "super_admin", label: t("superAdmin.superAdmins") },
-                  { role: "admin", label: t("superAdmin.admins") },
-                  { role: "teacher", label: t("superAdmin.teachers") },
-                  { role: "staff", label: t("superAdmin.staff") },
-                  { role: "student", label: t("superAdmin.students") },
-                  { role: "parent", label: t("superAdmin.parents") },
-                ].map(({ role, label }) => (
-                  <div key={role} className="bg-card rounded-lg p-3 border border-border">
-                    <p className="text-xs text-muted-foreground">{label}</p>
-                    <p className="text-xl font-bold text-foreground mt-0.5">{userRoleCounts[role] ?? 0}</p>
-                  </div>
-                ))}
-              </div>
               <div className="flex flex-wrap gap-3 mb-4">
                 <Input
                   placeholder={t("superAdmin.searchUsers")}
@@ -2060,9 +2077,16 @@ export default function SuperAdminDashboard() {
                   </tbody>
                 </table>
                 {filteredUsers.length === 0 && !usersLoading && (
-                  <EmptyState compact icon={Users} title={t("superAdmin.noUsersFound")} description={t("superAdmin.tryADifferentSearchOrFilter")} className="m-4" />
+                  <div data-testid={userSearchReady ? "people-none" : "people-search-hint"}>
+                    {userSearchReady ? (
+                      <EmptyState compact icon={Users} title={t("superAdmin.noUsersFound")} description={t("superAdmin.tryADifferentSearchOrFilter")} className="m-4" />
+                    ) : (
+                      <EmptyState compact icon={Users} title={t("records.people.hint")} description={t("records.people.hintBody")} className="m-4" />
+                    )}
+                  </div>
                 )}
               </div>
+              {moreUsers && <p className="mt-2 text-xs text-muted-foreground">{t("records.people.more")}</p>}
             </div>
           )}
 
@@ -2326,8 +2350,11 @@ export default function SuperAdminDashboard() {
                   </thead>
                   <tbody>
                     {archive.map((entry) => (
-                      <tr key={entry.id} className={`border-b border-border/60 hover:bg-muted/30 ${entry.expired ? "opacity-50" : ""}`}>
-                        <td className="px-4 py-3 text-foreground font-medium">{entry.schoolName}</td>
+                      <tr key={entry.id} className={`border-b border-border/60 hover:bg-muted/30 ${entry.expired && !entry.owesMoney ? "opacity-50" : ""}`}>
+                        <td className="px-4 py-3 text-foreground font-medium">
+                          {entry.schoolName}
+                          {entry.owesMoney && <span className="block text-xs font-normal text-destructive" data-testid="archive-owes">{t("records.archive.owes")}</span>}
+                        </td>
                         <td className="px-4 py-3 text-muted-foreground">{formatDate(entry.deletedAt)}</td>
                         <td className="px-4 py-3">
                           {entry.expired ? (
@@ -2340,7 +2367,7 @@ export default function SuperAdminDashboard() {
                         </td>
                         <td className="px-4 py-3">
                           <div className="flex flex-wrap items-center gap-2">
-                            {!entry.expired && (
+                            {(!entry.expired || entry.owesMoney) && (
                               <Button
                                 size="sm"
                                 className="h-7 text-xs bg-primary hover:bg-primary/90 text-primary-foreground"
@@ -2386,6 +2413,12 @@ export default function SuperAdminDashboard() {
                   <p className="text-muted-foreground text-sm text-center py-8">{t("superAdmin.archiveIsEmpty")}</p>
                 )}
               </div>
+              {isSuper && (
+                <section className="mt-8 space-y-3">
+                  <h2 className="text-lg font-semibold text-foreground">{t("records.kept.title")}</h2>
+                  <KeptRecordsList of="all" />
+                </section>
+              )}
             </div>
           )}
 
@@ -2942,6 +2975,7 @@ export default function SuperAdminDashboard() {
             {tRich("superAdmin.d.quickDelete", { name: <strong>{quickDeleteDialog?.name}</strong> })}
           </p>
           <SchoolIdentity school={schools.find((x) => x.id === quickDeleteDialog?.id)} />
+          {isSuper && quickDeleteDialog && <SchoolBeforeDeletion schoolId={quickDeleteDialog.id} onBlocked={setSchoolOwes} />}
           <div className="space-y-1.5">
             <Label htmlFor="sa-school-confirm-quick">{t("superAdmin.typeSchoolNameToConfirm")}</Label>
             <Input id="sa-school-confirm-quick" value={schoolConfirmText} onChange={(e) => setSchoolConfirmText(e.target.value)} autoComplete="off" placeholder={quickDeleteDialog?.name} />
@@ -2950,7 +2984,7 @@ export default function SuperAdminDashboard() {
             <Button variant="outline" className="border-input text-foreground/80" onClick={() => setQuickDeleteDialog(null)}>
               {t("superAdmin.cancel")}
             </Button>
-            <Button className="bg-destructive hover:bg-destructive/90 text-destructive-foreground" onClick={handleQuickDelete} disabled={quickDeleting || !nameMatches(schoolConfirmText, quickDeleteDialog?.name)}>
+            <Button className="bg-destructive hover:bg-destructive/90 text-destructive-foreground" onClick={handleQuickDelete} disabled={quickDeleting || schoolOwes || !nameMatches(schoolConfirmText, quickDeleteDialog?.name)}>
               {quickDeleting ? t("superAdmin.deleting") : t("superAdmin.deleteSchool")}
             </Button>
           </DialogFooter>
@@ -2971,6 +3005,7 @@ export default function SuperAdminDashboard() {
             {t("superAdmin.thisIsNotPermanentRightAway")}
           </p>
           <SchoolIdentity school={schools.find((x) => x.id === directDeleteDialog?.id)} />
+          {isSuper && directDeleteDialog && <SchoolBeforeDeletion schoolId={directDeleteDialog.id} onBlocked={setSchoolOwes} />}
           <div className="space-y-1.5">
             <Label htmlFor="sa-school-confirm-direct">{t("superAdmin.typeSchoolNameToConfirm")}</Label>
             <Input id="sa-school-confirm-direct" value={schoolConfirmText} onChange={(e) => setSchoolConfirmText(e.target.value)} autoComplete="off" placeholder={directDeleteDialog?.name} />
@@ -2990,7 +3025,7 @@ export default function SuperAdminDashboard() {
             >
               {t("superAdmin.cancel")}
             </Button>
-            <Button className="bg-destructive hover:bg-destructive/90 text-destructive-foreground" onClick={handleDirectDelete} disabled={directDeleting || !nameMatches(schoolConfirmText, directDeleteDialog?.name)}>
+            <Button className="bg-destructive hover:bg-destructive/90 text-destructive-foreground" onClick={handleDirectDelete} disabled={directDeleting || schoolOwes || !nameMatches(schoolConfirmText, directDeleteDialog?.name)}>
               {directDeleting ? t("superAdmin.deleting") : t("superAdmin.deleteArchive")}
             </Button>
           </DialogFooter>
@@ -3003,28 +3038,34 @@ export default function SuperAdminDashboard() {
           <DialogHeader>
             <DialogTitle>{t("superAdmin.deleteUser")}</DialogTitle>
           </DialogHeader>
-          {!ownedSchools ? (
-            <p className="text-foreground/80 text-sm">
-              {tRich("superAdmin.d.deleteUser", { name: <strong>{deleteUserDialog?.name}</strong> })}
-            </p>
+          {previewFailed && deleteUserDialog ? (
+            <LoadFailed onRetry={() => void loadDeletePreview(deleteUserDialog.id)} />
+          ) : !deletePreview ? (
+            <p className="text-sm text-muted-foreground" role="status">{t("records.account.checking")}</p>
           ) : (
-            <div className="space-y-3 text-sm" data-testid="owned-schools-warning">
-              <p className="text-foreground/80">{t("superAdmin.ownsSchoolLead", { name: deleteUserDialog?.name ?? "" })}</p>
-              <ul className="list-disc space-y-1 pl-5 text-foreground">
-                {ownedSchools.map((s) => (
-                  <li key={s.id}>
-                    <strong>{s.name}</strong>
-                    {s.archived ? <span className="text-muted-foreground"> · {t("superAdmin.ownsSchoolArchived")}</span> : null}
-                  </li>
-                ))}
-              </ul>
-              <p className="rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-foreground">
-                {t("superAdmin.ownsSchoolWarning")}
-              </p>
-              <div className="space-y-1.5">
-                <Label htmlFor="sa-delete-confirm">{t("superAdmin.ownsSchoolTypeDelete")}</Label>
-                <Input id="sa-delete-confirm" value={deleteConfirmText} onChange={(e) => setDeleteConfirmText(e.target.value)} autoComplete="off" />
-              </div>
+            <div className="space-y-3 text-sm" data-testid="sa-delete-preview">
+              {deletePreview.schools.length === 0 ? (
+                <p className="text-foreground/80">{t("records.account.noSchools", { name: deleteUserDialog?.name ?? "" })}</p>
+              ) : (
+                <>
+                  <p className="text-foreground/80">{t("records.account.schools", { name: deleteUserDialog?.name ?? "" })}</p>
+                  <ul className="list-disc space-y-1 pl-5 text-foreground">
+                    {deletePreview.schools.map((x) => (
+                      <li key={x.id} data-testid="sa-delete-school">
+                        <strong>{x.name}</strong>
+                        {": "}
+                        {[...(x.owner ? [t("records.account.owner")] : []), ...x.roles.map((r) => codeLabel(r))].join(", ")}
+                        {x.archived ? <span className="text-muted-foreground"> ({t("records.account.archived")})</span> : null}
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              )}
+              {deletePreview.schools.some((x) => x.owner && !x.archived) && (
+                <p role="alert" className="rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-foreground" data-testid="sa-delete-owns">{t("records.account.owns")}</p>
+              )}
+              <OwedList owed={deletePreview.owed} of="person" />
+              {!deleteBlocked && <p className="text-foreground/80">{tRich("superAdmin.d.deleteUser", { name: <strong>{deleteUserDialog?.name}</strong> })}</p>}
             </div>
           )}
           {paymentAsk ? (
@@ -3039,10 +3080,10 @@ export default function SuperAdminDashboard() {
             <Button
               className="bg-destructive hover:bg-destructive/90 text-destructive-foreground"
               onClick={handleDeleteUser}
-              disabled={deletingUser || (!!ownedSchools && deleteConfirmText.trim() !== "DELETE")}
+              disabled={deletingUser || deleteBlocked}
               data-testid="sa-delete-user-submit"
             >
-              {paymentAsk ? t("superAdmin.deleteWithPayments") : ownedSchools ? t("superAdmin.ownsSchoolDeleteBoth") : t("superAdmin.delete")}
+              {paymentAsk ? t("superAdmin.deleteWithPayments") : t("superAdmin.delete")}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -3057,11 +3098,12 @@ export default function SuperAdminDashboard() {
           <p className="text-foreground/80 text-sm">
             {tRich("superAdmin.d.approveDeletion", { name: <strong>{approveDialog?.school}</strong> })}
           </p>
+          {isSuper && approveDialog?.schoolId && <SchoolBeforeDeletion schoolId={approveDialog.schoolId} onBlocked={setSchoolOwes} />}
           <DialogFooter>
             <Button variant="outline" className="border-input text-foreground/80" onClick={() => setApproveDialog(null)}>
               {t("superAdmin.cancel")}
             </Button>
-            <Button className="bg-success hover:bg-success/90 text-success-foreground" onClick={handleApprove}>
+            <Button className="bg-success hover:bg-success/90 text-success-foreground" onClick={handleApprove} disabled={schoolOwes}>
               {t("superAdmin.approve")}
             </Button>
           </DialogFooter>
@@ -3230,11 +3272,12 @@ export default function SuperAdminDashboard() {
           <p className="text-foreground/80 text-sm">
             {tRich("superAdmin.d.executeDeletion", { name: <strong>{executeDeletionDialog?.school}</strong> })}
           </p>
+          {isSuper && executeDeletionDialog?.schoolId && <SchoolBeforeDeletion schoolId={executeDeletionDialog.schoolId} onBlocked={setSchoolOwes} />}
           <DialogFooter>
             <Button variant="outline" className="border-input text-foreground/80" onClick={() => setExecuteDeletionDialog(null)}>
               {t("superAdmin.cancel")}
             </Button>
-            <Button className="bg-destructive hover:bg-destructive/90 text-destructive-foreground" onClick={handleExecuteDeletion}>
+            <Button className="bg-destructive hover:bg-destructive/90 text-destructive-foreground" onClick={handleExecuteDeletion} disabled={schoolOwes}>
               {t("superAdmin.executeDeletion")}
             </Button>
           </DialogFooter>
@@ -3250,6 +3293,7 @@ export default function SuperAdminDashboard() {
           <div className="space-y-3 text-sm text-foreground/80">
             <p>{tRich("superAdmin.purge.body", { name: <strong>{purgeDialog?.schoolName}</strong> })}</p>
             <p className="font-medium text-destructive">{t("superAdmin.purge.warning")}</p>
+            {purgeDialog && <SchoolBeforeDeletion schoolId={purgeDialog.schoolId} onBlocked={setSchoolOwes} />}
             <label className="block space-y-1.5">
               <span>{tRich("superAdmin.purge.typeName", { name: <strong>{purgeDialog?.schoolName}</strong> })}</span>
               <Input value={purgeConfirm} onChange={(e) => setPurgeConfirm(e.target.value)} autoComplete="off" />
@@ -3262,7 +3306,7 @@ export default function SuperAdminDashboard() {
             <Button
               variant="destructive"
               onClick={handlePurge}
-              disabled={purging || purgeConfirm.trim().toLowerCase() !== String(purgeDialog?.schoolName ?? "").trim().toLowerCase()}
+              disabled={purging || schoolOwes || purgeConfirm.trim().toLowerCase() !== String(purgeDialog?.schoolName ?? "").trim().toLowerCase()}
             >
               {purging ? t("superAdmin.purge.deleting") : t("superAdmin.purge.confirm")}
             </Button>

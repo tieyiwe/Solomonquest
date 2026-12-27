@@ -110,17 +110,13 @@
     "hide": "Hide",
     "submissions": "Submissions",
     "noneInCourse": "No assignments in this course.",
-    "deleted": "Assignment deleted",
-    "deleteError": "Failed to delete assignment",
     "description": "Manage assignments and grade student submissions across all your courses.",
     "new": "New Assignment",
     "filterByCourse": "Filter by course:",
     "allCourses": "All courses",
     "courses": "Courses",
     "totalAssignments": "Total Assignments",
-    "needCourse": "You need to be assigned to a course before creating assignments.",
-    "deleteTitle": "Delete Assignment",
-    "deleteBody": "Are you sure you want to delete \"{{title}}\"? This action cannot be undone and will remove all associated submissions."
+    "needCourse": "You need to be assigned to a course before creating assignments."
   },
   "schedule": {
     "title": "Schedule",

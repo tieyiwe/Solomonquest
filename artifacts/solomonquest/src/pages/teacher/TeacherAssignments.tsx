@@ -10,7 +10,6 @@ import {
   useListAssignments,
   useCreateAssignment,
   useUpdateAssignment,
-  useDeleteAssignment,
   useListSubmissions,
   useGradeSubmission,
   getListAssignmentsQueryKey,
@@ -39,16 +38,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
+import { DeleteWorkDialog } from "@/components/deletion/DeleteWorkDialog";
 import {
   Table,
   TableBody,
@@ -1127,7 +1117,6 @@ export default function TeacherAssignments() {
         (d) => d.submissions?.length ?? 0
       ),
   });
-  const deleteAssignment = useDeleteAssignment();
 
   const handleCreate = () => {
     setEditAssignment(null);
@@ -1137,21 +1126,6 @@ export default function TeacherAssignments() {
   const handleEdit = (assignment: Assignment) => {
     setEditAssignment(assignment);
     setIsFormOpen(true);
-  };
-
-  const handleDeleteConfirm = () => {
-    if (!deleteTarget) return;
-    deleteAssignment.mutate(
-      { id: deleteTarget.id },
-      {
-        onSuccess: () => {
-          toast.success(t("assignment.list.deleted"));
-          setDeleteTarget(null);
-          queryClient.invalidateQueries({ queryKey: getListAssignmentsQueryKey(deleteTarget.courseId) });
-        },
-        onError: () => toast.error(t("assignment.list.deleteError")),
-      }
-    );
   };
 
   const handleFormSuccess = () => {
@@ -1306,28 +1280,15 @@ export default function TeacherAssignments() {
       )}
 
       {/* Delete Confirm Dialog */}
-      <AlertDialog open={!!deleteTarget} onOpenChange={(v) => !v && setDeleteTarget(null)}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{t("assignment.list.deleteTitle")}</AlertDialogTitle>
-            <AlertDialogDescription>
-              {t("assignment.list.deleteBody", { title: deleteTarget?.title ?? "" })}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>{t("common.cancel")}</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={handleDeleteConfirm}
-              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-            >
-              {deleteAssignment.isPending ? (
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-              ) : null}
-              {t("common.delete")}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <DeleteWorkDialog
+        kind="assignment"
+        item={deleteTarget}
+        onClose={() => setDeleteTarget(null)}
+        onDeleted={() => {
+          if (deleteTarget) queryClient.invalidateQueries({ queryKey: getListAssignmentsQueryKey(deleteTarget.courseId) });
+          setDeleteTarget(null);
+        }}
+      />
     </TeacherLayout>
   );
 }

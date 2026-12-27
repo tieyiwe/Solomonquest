@@ -110,17 +110,13 @@
     "hide": "Ficha",
     "submissions": "Zilizowasilishwa",
     "noneInCourse": "Hakuna kazi katika kozi hii.",
-    "deleted": "Kazi imefutwa",
-    "deleteError": "Imeshindwa kufuta kazi",
     "description": "Simamia kazi na usahihishe kazi za wanafunzi katika kozi zako zote.",
     "new": "Kazi mpya",
     "filterByCourse": "Chuja kwa kozi:",
     "allCourses": "Kozi zote",
     "courses": "Kozi",
     "totalAssignments": "Jumla ya kazi",
-    "needCourse": "Unahitaji kupewa kozi kabla ya kuunda kazi.",
-    "deleteTitle": "Futa kazi",
-    "deleteBody": "Una uhakika unataka kufuta \"{{title}}\"? Kitendo hiki hakiwezi kutenduliwa na kitaondoa kazi zote zilizowasilishwa zinazohusiana."
+    "needCourse": "Unahitaji kupewa kozi kabla ya kuunda kazi."
   },
   "schedule": {
     "title": "Ratiba",

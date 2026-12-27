@@ -1030,7 +1030,7 @@
       "attendance_other": "{{count}} relevés de présence",
       "names": "Élèves : {{names}}",
       "warning": "Le supprimer efface tout cela définitivement.",
-      "kept": "Les notes des élèves restent sur leurs relevés de notes et les paiements restent dans la Comptabilité.",
+      "kept": "Les notes des élèves restent sur leurs relevés de notes et les paiements restent dans la Comptabilité. Les administrateurs de l’école gardent pendant un an une copie des quiz et devoirs des élèves.",
       "passwordLabel": "Saisissez votre mot de passe pour le supprimer",
       "titleLabel": "Tapez « {{title}} » pour le supprimer",
       "confirm": "Supprimer le cours et ses données",
@@ -1039,7 +1039,9 @@
       "tooMany": "Trop de mots de passe erronés. Attendez 15 minutes puis réessayez.",
       "unavailable": "Impossible de vérifier votre mot de passe pour le moment. Réessayez dans une minute.",
       "setupMissing": "Exécutez d'abord course-delete.sql dans l'éditeur SQL de Supabase.",
-      "askAdmin": "Seul un administrateur de l'école peut supprimer un cours qui contient des données. Demandez à votre administrateur, ou dépubliez le cours pour le masquer."
+      "askAdmin": "Seul un administrateur de l'école peut supprimer un cours qui contient des données. Demandez à votre administrateur, ou dépubliez le cours pour le masquer.",
+      "quizAttempts_one": "{{count}} quiz fait par un élève",
+      "quizAttempts_other": "{{count}} quiz faits par des élèves"
     },
     "enrollPricing": {
       "question": "Comment paie-t-on pour s'inscrire ?",

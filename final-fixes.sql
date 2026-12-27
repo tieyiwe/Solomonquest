@@ -236,6 +236,10 @@ set search_path = public, pg_temp
 as $$
 begin
   perform public.archive_course_grades(array[old.id], 'course_delete');
+  -- Students' work too, for the school's admins (deleted-graded-work.sql).
+  if to_regprocedure('public.keep_graded_work_of_courses(uuid[],text,uuid)') is not null then
+    execute 'select public.keep_graded_work_of_courses($1, $2, null)' using array[old.id], 'course';
+  end if;
   return old;
 end;
 $$;
@@ -265,7 +269,7 @@ declare
   v_key text;
   v_n bigint;
 begin
-  select id, name, deleted_at into v_prog from public.programs where id = p_program for update;
+  select id, name, deleted_at, deleted_by into v_prog from public.programs where id = p_program for update;
   if not found then
     raise exception 'purge_program: program not found';
   end if;
@@ -280,6 +284,12 @@ begin
   if array_length(v_courses, 1) > 0 and to_regprocedure('public.archive_course_grades(uuid[],text)') is not null then
     execute 'select public.archive_course_grades($1, $2)' into v_n using v_courses, 'program_purge';
     v_counts := v_counts || jsonb_build_object('archived_course_grades (kept)', coalesce(v_n, 0));
+  end if;
+
+  -- Every student's work on its quizzes and assignments is kept for the
+  -- school's admins for a year (deleted-graded-work.sql).
+  if array_length(v_courses, 1) > 0 and to_regprocedure('public.keep_graded_work_of_courses(uuid[],text,uuid)') is not null then
+    execute 'select public.keep_graded_work_of_courses($1, $2, $3)' using v_courses, 'program', v_prog.deleted_by;
   end if;
 
   -- Money: keep every charge, detach it (and its plan) from the program.

@@ -110,17 +110,13 @@
     "hide": "Masquer",
     "submissions": "Rendus",
     "noneInCourse": "Aucun devoir dans ce cours.",
-    "deleted": "Devoir supprimé",
-    "deleteError": "Impossible de supprimer le devoir",
     "description": "Gérez les devoirs et notez les rendus des élèves dans tous vos cours.",
     "new": "Nouveau devoir",
     "filterByCourse": "Filtrer par cours :",
     "allCourses": "Tous les cours",
     "courses": "Cours",
     "totalAssignments": "Total des devoirs",
-    "needCourse": "Vous devez être affecté à un cours avant de créer des devoirs.",
-    "deleteTitle": "Supprimer le devoir",
-    "deleteBody": "Voulez-vous vraiment supprimer « {{title}} » ? Cette action est irréversible et supprimera tous les rendus associés."
+    "needCourse": "Vous devez être affecté à un cours avant de créer des devoirs."
   },
   "schedule": {
     "title": "Calendrier",

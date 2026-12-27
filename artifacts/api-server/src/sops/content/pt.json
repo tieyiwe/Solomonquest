@@ -101,7 +101,8 @@
       "problems": [
         { "q": "O professor não vê o curso.", "a": "Confira Designar professor no curso. O professor precisa ter aceitado o convite antes." },
         { "q": "Excluí um período letivo por engano.", "a": "Os cursos dele não são excluídos, só desvinculados. Crie o período de novo e defina o Período de programação em cada curso." },
-        { "q": "Não consigo excluir um curso.", "a": "Excluir um curso sempre pede sua senha depois de confirmar, para que um clique errado não exclua nada. Se ainda tiver alunos, tarefas ou frequência, você vê antes o que há nele, e só um administrador da escola pode excluí-lo; para apenas ocultá-lo, despublique-o. Não dá para desfazer: o conteúdo, os avisos e os lembretes são excluídos com ele. As notas finais dos alunos ficam nos históricos, e a exclusão fica no Registro de auditoria." }
+        { "q": "Não consigo excluir um curso.", "a": "Excluir um curso sempre pede sua senha depois de confirmar, para que um clique errado não exclua nada. Se ainda tiver alunos, tarefas ou frequência, você vê antes o que há nele, e só um administrador da escola pode excluí-lo; para apenas ocultá-lo, despublique-o. Não dá para desfazer: o conteúdo, os avisos e os lembretes são excluídos com ele. As notas finais dos alunos ficam nos históricos, e a exclusão fica no Registro de auditoria." },
+        { "q": "Um questionário ou tarefa com notas foi excluído. Ainda posso ver?", "a": "Sim, por um ano. Abra Trabalhos excluídos no menu: lá estão as respostas, a nota e os comentários de cada aluno, quem excluiu e quando, e você pode baixar tudo. Só os administradores da escola veem essa página. Não dá para colocar de volta no curso." }
       ]
     },
     "admin-programs-pricing": {
@@ -675,7 +676,7 @@
         { "action": "Abra Zona de perigo.", "where": "Configurações > Zona de perigo" },
         { "action": "Para entregar a escola, vá a Transferir a propriedade da escola: escolha o novo proprietário e confirme com sua senha. Ele aceita com a própria senha e o código de transferência da escola (veja Transferir a propriedade da escola com segurança).", "warning": "Só o proprietário da escola pode fazer isso, e vocês dois precisam ter confirmado o e-mail. Você continua com acesso de administrador." },
         { "action": "Para encerrar a escola, resolva todos os itens listados em Exclusão da escola (alunos, professores e cursos ativos)." },
-        { "action": "Toque em Solicitar exclusão, informe o motivo e toque em Enviar solicitação.", "warning": "Se a equipe da plataforma aprovar, a escola é arquivada e ninguém pode usá-la. Ela pode ser restaurada por 30 dias; depois disso, a escola e todos os seus dados são excluídos para sempre, automaticamente." },
+        { "action": "Toque em Solicitar exclusão, informe o motivo e toque em Enviar solicitação.", "warning": "Se a equipe da plataforma aprovar, a escola é arquivada e ninguém pode usá-la. Ela pode ser restaurada por 30 dias; depois disso, a escola e todos os dados são excluídos para sempre, automaticamente. Só os registros de dinheiro são guardados, por 7 anos: o dono os abre pelo próprio perfil." },
         { "action": "Aguarde a equipe da plataforma. Ela entra em contato em 1 a 2 dias úteis para confirmar." }
       ],
       "done": [
@@ -683,7 +684,8 @@
       ],
       "problems": [
         { "q": "Mudei de ideia depois de pedir a exclusão.", "a": "Fale com a equipe da plataforma imediatamente, pelo e-mail que aparece na Zona de perigo. Uma escola arquivada só pode ser restaurada dentro dos seus 30 dias; depois disso, ela some para sempre." },
-        { "q": "Aparece que só o proprietário da escola, ou um administrador autorizado por ele, pode alterar isto.", "a": "Só o proprietário da escola, ou um administrador autorizado por ele, pode pedir a exclusão da escola. Só o proprietário pode transferir a propriedade." }
+        { "q": "Aparece que só o proprietário da escola, ou um administrador autorizado por ele, pode alterar isto.", "a": "Só o proprietário da escola, ou um administrador autorizado por ele, pode pedir a exclusão da escola. Só o proprietário pode transferir a propriedade." },
+        { "q": "Diz que a escola ainda deve ou guarda dinheiro.", "a": "Faça os reembolsos, decida as admissões que estão à espera, confira os pagamentos por Zelle e aguarde o fim das contestações no banco. A lista na página diz o que falta. O que os alunos ainda devem a você não impede o pedido." }
       ]
     },
     "owner-transfer-ownership": {
@@ -818,7 +820,7 @@
         { "action": "Coloque as perguntas em ordem com as setas Mover para cima e Mover para baixo. A ordem é salva na hora e é a que os alunos veem; uma pergunta nova entra no final." },
         { "action": "Toque em Publicar. Os alunos encontram o questionário em Questionários.", "tip": "Se todas as perguntas de um questionário vieram de um banco de questões que depois foi excluído, os alunos não conseguem começá-lo e veem Nenhuma pergunta disponível. Adicione perguntas ou um novo sorteio aleatório." },
         { "action": "Depois que os alunos terminarem, abra Tentativas e correção, corrija as dissertativas, toque em Salvar correção e depois em Liberar notas.", "where": "Criador de questionários > Tentativas e correção", "warning": "Liberar avisa alunos e responsáveis, então termine a correção antes." },
-        { "action": "Para remover um questionário, toque em Excluir questionário e confirme com Excluir.", "warning": "As perguntas e todas as tentativas e notas dos alunos também são excluídas. Não dá para desfazer, e fica registrado no Registro de auditoria." }
+        { "action": "Para remover um questionário, toque em Excluir questionário e confirme com Excluir.", "warning": "Se alunos já fizeram o questionário, digite sua senha. As perguntas e todas as tentativas e notas dos alunos saem do curso para sempre; os administradores da escola guardam uma cópia por um ano, e a exclusão fica no Registro de auditoria." }
       ],
       "done": [
         "Os alunos conseguem abrir e fazer o questionário.",
@@ -1240,7 +1242,7 @@
         { "action": "Leia quem pediu, quando e por quê.", "where": "Admin da plataforma > Solicitações de exclusão" },
         { "action": "Toque em Recusar para manter a escola ou em Aprovar para aceitar o pedido. Nada é excluído ainda." },
         { "action": "Em um pedido aprovado, toque em Executar exclusão e confirme. A escola fecha e vai para Arquivo.", "warning": "Alunos, professores e pais perdem o acesso na hora. Garanta que foram avisados e que os registros foram exportados." },
-        { "action": "Em Arquivo aparecem os Dias restantes. Toque em Restaurar em até 30 dias para trazer a escola de volta.", "where": "Admin da plataforma > Arquivo", "warning": "Depois de 30 dias, a escola é excluída para sempre." }
+        { "action": "Em Arquivo aparecem os Dias restantes. Toque em Restaurar em até 30 dias para trazer a escola de volta.", "where": "Admin da plataforma > Arquivo", "warning": "Depois de 30 dias a escola é excluída para sempre. Os registros de dinheiro ficam guardados por 7 anos, para o dono e para você, em Registros de escolas excluídas." }
       ],
       "done": [
         "O pedido não espera mais resposta.",
@@ -1248,7 +1250,7 @@
       ],
       "problems": [
         { "q": "O proprietário mudou de ideia.", "a": "Antes da exclusão, toque em Recusar. Depois, toque em Restaurar em Arquivo." },
-        { "q": "A escola ainda deve reembolsos.", "a": "Resolva-os antes: excluir uma escola para sempre também exclui as contas dela." }
+        { "q": "A escola ainda deve reembolsos.", "a": "Ela não pode ser excluída enquanto isso não for resolvido: reembolsos, pagamentos de admissão guardados, créditos, pagamentos por Zelle não conferidos e contestações abertas no banco impedem a exclusão. Se os 30 dias já passaram, ela continua no Arquivo e você ainda pode restaurá-la para resolver." }
       ]
     },
     "super-platform-team": {

@@ -17,6 +17,7 @@ import { againJourneys } from "./again.mjs";
 import { docsJourneys } from "./docs.mjs";
 import { lockJourneys } from "./lock.mjs";
 import { staffJourneys } from "./staff.mjs";
+import { keepJourneys } from "./keep.mjs";
 import { quizJourneys, attendanceJourneys, viewAsJourneys, quizSeed } from "./nothing-lost.mjs";
 
 const HERE = path.dirname(new URL(import.meta.url).pathname);
@@ -982,6 +983,7 @@ await againJourneys(env);
 await docsJourneys(env);
 await lockJourneys(env);
 await staffJourneys(env);
+await keepJourneys(env);
 
 await browser.close();
 preview.kill();
