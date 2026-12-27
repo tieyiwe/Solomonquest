@@ -361,6 +361,16 @@ await check("left: the teacher finds, opens and marks nothing of theirs anywhere
   ok(await call("PATCH", `/submissions/${sub}/grade`, "adminA", { grade: 91 }), "an admin marks as before");
 });
 
+await check("left: a list of who is in the course that can't be read is an error, never 'they left'", async () => {
+  graded(); const sub = one(`select id from submissions where assignment_id='${ES}'`);
+  sql(`alter table course_enrollments rename column status to status_gone`); await schemaAgain();
+  try {
+    ctx.allow500();
+    for (const [m, p, b] of [["PATCH", `/submissions/${sub}/grade`, { grade: 5 }], ["POST", "/bulk/submissions/grade", { ids: [sub], grade: 5 }], ["GET", `/assignments/${ES}/submissions`]]) { const r = await call(m, p, "tA", b); expect(r.status >= 500 && !/student_left/.test(r.text), `${p}: ${show(r)}`); }
+  } finally { sql(`alter table course_enrollments rename column status_gone to status`); await schemaAgain(); }
+  expect(ok(await call("GET", `/assignments/${ES}/submissions`, "tA"), "after").length === 1, "after");
+});
+
 await check("left: only who runs the course; for a year, then deleted; back in the course, back in the gradebook", async () => {
   await leaves();
   for (const who of ["s1", "s2", "p1", "tA2", "tB", "adminB", "orph", "sup", "mm", "pX", "loner"]) { const r = await call("GET", "/gradebook/left?course_id=cA", who); expect(r.status === 403 || r.status === 404, `${who}: ${show(r)}`); }

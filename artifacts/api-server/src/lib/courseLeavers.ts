@@ -1,6 +1,5 @@
 import { supabaseAdmin } from "./supabase";
 import { must } from "./must";
-import { fetchAllIn } from "./studentProgress";
 
 /**
  * STUDENTS WHO LEFT A COURSE (course-leavers.sql)
@@ -18,6 +17,20 @@ const oldest = (): string => new Date(Date.now() - LEAVER_GRADES_DAYS * 86_400_0
 type DbError = { code?: string; message: string } | null;
 const notSetUp = (e: DbError): boolean => !!e && (e.code === "42P01" || e.code === "PGRST205");
 
+/** Every row for these ids. Throws: half a list would say of somebody in the course that they left it. */
+async function allFor<T>(ids: readonly string[], make: (part: string[], from: number, to: number) => PromiseLike<{ data: T[] | null; error: { message: string } | null }>): Promise<T[]> {
+  const out: T[] = [];
+  const unique = [...new Set(ids.filter(Boolean))];
+  for (let i = 0; i < unique.length; i += 150) {
+    for (let from = 0; ; from += 1000) {
+      const rows = must(await make(unique.slice(i, i + 150), from, from + 999)) ?? [];
+      out.push(...rows);
+      if (rows.length < 1000) break;
+    }
+  }
+  return out;
+}
+
 /**
  * "Does this student take this course now?", for a list a TEACHER is about to
  * see (submissions, attempts, averages). Always yes for an admin. Throws when
@@ -25,7 +38,7 @@ const notSetUp = (e: DbError): boolean => !!e && (e.code === "42P01" || e.code =
  */
 export async function studentsNow(role: string | null | undefined, courseIds: string[]): Promise<(courseId: unknown, studentId: unknown) => boolean> {
   if (role !== "teacher") return () => true;
-  const rows = await fetchAllIn<{ course_id: string; student_id: string }>(courseIds, (part, from, to) =>
+  const rows = await allFor<{ course_id: string; student_id: string }>(courseIds, (part, from, to) =>
     supabaseAdmin.from("course_enrollments").select("course_id, student_id").in("course_id", part).eq("status", "active").order("course_id").order("student_id").range(from, to)
   );
   const now = new Set(rows.map((r) => `${r.course_id}:${r.student_id}`));
@@ -64,7 +77,7 @@ export async function leaversOf(courseId: string): Promise<CourseLeaver[]> {
   if (notSetUp(error)) return [];
   if (error) throw new Error(error.message);
   const ids = (data ?? []).map((r) => r.student_id as string);
-  const people = await fetchAllIn<{ id: string; first_name: string | null; last_name: string | null }>(ids, (part, from, to) =>
+  const people = await allFor<{ id: string; first_name: string | null; last_name: string | null }>(ids, (part, from, to) =>
     supabaseAdmin.from("profiles").select("id, first_name, last_name").in("id", part).range(from, to)
   );
   const names = new Map(people.map((p) => [p.id, [p.first_name, p.last_name].filter(Boolean).join(" ") || null]));
