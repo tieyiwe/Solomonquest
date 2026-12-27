@@ -393,8 +393,8 @@ router.put("/schools/:id/branding", requireAuth, async (req: AuthenticatedReques
     "announcement_bg_color", "social_website", "social_facebook", "social_twitter",
     "social_instagram", "social_linkedin", "social_youtube", "custom_css",
   ];
-  const { data: currentRow } = await supabaseAdmin
-    .from("schools").select("branding").eq("id", id).single();
+  const currentRow = must(await supabaseAdmin
+    .from("schools").select("branding").eq("id", id).maybeSingle());
   const existingBranding = { ...((currentRow?.branding as Record<string, unknown>) ?? {}) };
   // Older saves copied the whole request body into this JSON, including
   // values that live in real columns (slug, logo, tagline, primary and

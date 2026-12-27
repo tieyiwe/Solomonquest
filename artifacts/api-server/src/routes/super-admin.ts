@@ -627,7 +627,7 @@ router.patch(
       // so unknown ones are left out rather than refused).
       const known = Object.fromEntries(Object.entries(enabled_features).filter(([k, v]) => SCHOOL_FEATURE_KEYS.includes(k) && typeof v === "boolean"));
 
-      const { data: current } = await supabaseAdmin.from("schools").select("enabled_features, name").eq("id", id).single();
+      const current = must(await supabaseAdmin.from("schools").select("enabled_features, name").eq("id", id).maybeSingle());
       const merged = { ...((current?.enabled_features as Record<string, boolean>) ?? {}), ...known };
 
       const { error } = await supabaseAdmin.from("schools").update({ enabled_features: merged }).eq("id", id);

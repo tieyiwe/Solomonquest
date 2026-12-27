@@ -185,7 +185,7 @@ router.put("/users/me/notification-prefs", requireAuth, async (req: Authenticate
   // and read as "on"), merged into what is saved: a key this page doesn't
   // send is kept, not wiped. A missing key means on (lib/notifications.ts).
   const body = (req.body ?? {}) as Record<string, unknown>;
-  const { data: current } = await supabaseAdmin.from("profiles").select("notification_prefs").eq("id", req.userId).maybeSingle();
+  const current = must(await supabaseAdmin.from("profiles").select("notification_prefs").eq("id", req.userId).maybeSingle());
   const saved = ((current?.notification_prefs as Record<string, unknown> | null) ?? {});
   const notification_prefs: Record<string, boolean> = {};
   for (const key of NOTIFICATION_PREF_KEYS) {

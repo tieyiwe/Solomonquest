@@ -1057,7 +1057,7 @@ router.post(
     }
 
     try {
-      const { data: before } = await supabaseAdmin.from("quizzes").select("*").eq("id", id).maybeSingle();
+      const before = must(await supabaseAdmin.from("quizzes").select("*").eq("id", id).maybeSingle());
       const updates: Record<string, unknown> = { is_published: true };
       if (before) resetOpenNoticeIfNeeded(updates, before);
       const { data, error } = await supabaseAdmin

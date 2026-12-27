@@ -1,3 +1,4 @@
+import { must } from "../lib/must";
 import { Router, type IRouter, type Response } from "express";
 import { supabaseAdmin } from "../lib/supabase";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
@@ -100,7 +101,8 @@ async function nextPosition(bankId: string): Promise<number | null> {
     .order("position", { ascending: false })
     .limit(1)
     .maybeSingle();
-  if (error) return null;
+  if (error && missingPosition(error)) return null;
+  must({ data, error });
   return ((data?.position as number | null | undefined) ?? -1) + 1;
 }
 
@@ -448,13 +450,13 @@ router.post("/quizzes/:id/bank-questions", requireAuth, async (req: Authenticate
   const sorted = (picked ?? []).sort((x, y) => (order.get(x.id as string) ?? 0) - (order.get(y.id as string) ?? 0));
   if (sorted.length === 0) { res.status(404).json({ error: "No matching questions in that bank" }); return; }
 
-  const { data: last } = await supabaseAdmin
+  const last = must(await supabaseAdmin
     .from("quiz_questions")
     .select("order_index")
     .eq("quiz_id", quizId)
     .order("order_index", { ascending: false })
     .limit(1)
-    .maybeSingle();
+    .maybeSingle());
   const start = ((last?.order_index as number | null) ?? -1) + 1;
   const rows = sorted.map((q, i) => ({
     quiz_id: quizId,
