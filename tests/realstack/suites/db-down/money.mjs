@@ -113,6 +113,8 @@ const READS = {
   "giving settings": ["adminA", "/giving/settings"],
   "payment instructions": ["adminA", "/accounting/payment-instructions"],
   "disputed payments": ["adminA", "/accounting/disputes"],
+  "public: courses and what they cost": [null, "/schools/sA/standalone-courses"],
+  "public: programs and what applying costs": [null, "/schools/sA/admissions/public"],
 };
 await writes(BOOKS, ["blip", "lost"]);
 await writes(MORE);

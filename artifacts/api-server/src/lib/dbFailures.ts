@@ -37,7 +37,7 @@ interface Failures {
  * Where a figure that is missing is a wrong figure: the balances said nobody
  * had paid, and income and expenses 0.00, when the ledger was slow to answer.
  */
-const MONEY = /^\/api\/(accounting|tuition|zelle|giving)(\/|-|$)/;
+const MONEY = /^\/api\/((accounting|tuition|zelle|giving)(\/|-|$)|schools\/[^/]+\/(standalone-courses|admissions\/public)(\?|$))/;
 const requests = new AsyncLocalStorage<Failures>();
 
 export const PLAIN_FAILURE = "Something went wrong. Please try again.";

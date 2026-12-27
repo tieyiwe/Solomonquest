@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import type Stripe from "stripe";
 import { supabaseAdmin } from "./supabase";
 import { logger } from "./logger";
-import { must } from "./must";
+import { must, mustIfThere } from "./must";
 import { isFeatureEnabled } from "./featureFlags";
 import { schoolRoleOf, otherSchoolsOf } from "./tenant";
 import { ensureMembership, upsertMembership } from "./memberships";
@@ -177,12 +177,13 @@ function pricingOf(plan: PlanRow | null, fee: { amountCents: number; currency: s
 export async function standalonePricings(schoolId: string, courseIds: string[]): Promise<Map<string, StandalonePricing>> {
   const out = new Map<string, StandalonePricing>();
   if (!courseIds.length) return out;
-  const [tuitionOn, fees, plansRes] = await Promise.all([
+  // A price that can't be read is not "free".
+  const [tuitionOn, fees, plans] = await Promise.all([
     isFeatureEnabled(schoolId, "tuition"),
     loadRegistrationFees(schoolId),
-    supabaseAdmin.from("tuition_plans").select("*").eq("school_id", schoolId).in("course_id", courseIds.slice(0, 500)),
+    supabaseAdmin.from("tuition_plans").select("*").eq("school_id", schoolId).in("course_id", courseIds).then(mustIfThere),
   ]);
-  const planByCourse = new Map(((plansRes.data ?? []) as PlanRow[]).map((p) => [p.course_id as string, p]));
+  const planByCourse = new Map(((plans ?? []) as PlanRow[]).map((p) => [p.course_id as string, p]));
   for (const id of courseIds) {
     const fee = resolveRegistrationFee(fees ?? [], { courseId: id });
     out.set(id, pricingOf(planByCourse.get(id) ?? null, fee, tuitionOn));
@@ -385,11 +386,11 @@ async function findOpenRequest(courseId: string, accountId: string | null, email
       .order("created_at", { ascending: true })
       .limit(1);
   if (accountId) {
-    const { data } = await base().eq("applicant_id", accountId);
+    const data = must(await base().eq("applicant_id", accountId));
     if (data?.[0]) return data[0] as Record<string, unknown>;
   }
   if (email) {
-    const { data } = await base().eq("applicant_email", email);
+    const data = must(await base().eq("applicant_email", email));
     if (data?.[0]) return data[0] as Record<string, unknown>;
   }
   return null;
