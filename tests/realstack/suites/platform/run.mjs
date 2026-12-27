@@ -251,6 +251,13 @@ await check("max upload size: a homework file above it is refused with its size,
   expect((await status()).maxUploadMb === 1, "the pages aren't told");
   const small = await call("POST", `/assignments/${id}/submissions/upload`, "s1", file(0.5));
   expect(small.status < 300, `0.5 MB: ${show(small)}`);
+  // The other way a file reaches the server: a conversation.
+  const dm = ok(await call("POST", "/chat/channels", "adminA", { name: "DM", type: "direct", memberIds: [u("s1")] }), "conversation");
+  const bigChat = await call("POST", `/chat/channels/${dm.id}/attachments`, "s1", file(1.2));
+  expect(bigChat.status === 413 && bigChat.json.code === "file_too_big" && bigChat.json.maxMb === 1, `1.2 MB in a conversation: ${show(bigChat)}`);
+  expect((await call("POST", `/chat/channels/${dm.id}/attachments`, "s1", file(0.5))).status === 201, "0.5 MB in a conversation");
+  await set("maxUploadSizeMb", 10);
+  expect((await call("POST", `/chat/channels/${dm.id}/attachments`, "s1", file(1.2))).status === 201, "1.2 MB once the limit is 10 again");
 });
 
 await check("AI messages per 10 minutes: counted for the person over every server, the next one is refused", async () => {
@@ -273,6 +280,62 @@ await check("AI messages per 10 minutes: counted for the person over every serve
     expect(calls() === before, "her messages on another server weren't counted");
     ok(await call("POST", "/agent/chat", "adminB", { message: "a" }), "somebody else");
   } finally { stub.close(); for (const [k, v] of [["ANTHROPIC_API_KEY", keep.k], ["ANTHROPIC_BASE_URL", keep.b]]) v === undefined ? delete process.env[k] : (process.env[k] = v); }
+});
+
+await check("a second server: what is set on one is in force on the other, at once when it has nothing remembered and within its 20 seconds when it has", async () => {
+  const { pathToFileURL, fileURLToPath } = await import("node:url");
+  const path = await import("node:path");
+  const mod2 = await import(pathToFileURL(process.env.APP_OUT || path.join(path.dirname(fileURLToPath(import.meta.url)), "../../out/app.mjs")).href + "?instance=platform2");
+  const server2 = mod2.app.listen(0);
+  await new Promise((r) => server2.once("listening", r));
+  const base2 = `http://127.0.0.1:${server2.address().port}/api`;
+  const on2 = async (method, p, who, body) => {
+    const r = await fetch(base2 + p, { method, headers: { ...(who ? { Authorization: `Bearer ${tokenFor(u(who))}` } : {}), "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
+    return { status: r.status, json: await r.json().catch(() => null) };
+  };
+  try {
+    const C = n(`select count(*) from courses where school_id = '${u("sA")}'`), S = n(`select count(*) from school_memberships where school_id = '${u("sA")}' and role = 'student'`);
+    // Nothing remembered yet on the second server: the first look reads what the first one saved.
+    await set("maxCoursesPerSchool", C);
+    await set("maxStudentsPerSchool", S);
+    await set("allowSchoolRegistration", false);
+    await set("maxSchoolsPerAdmin", 1);
+    const c = await on2("POST", "/courses", "adminA", { title: "On the other server" });
+    expect(c.status === 409 && c.json?.code === "course_limit", `course limit on the second server: ${show(c)}`);
+    const i = await on2("POST", "/invitations", "adminA", { email: "second@x.test", role: "student", programId: u("progA") });
+    expect(i.status === 409 && i.json?.code === "student_limit", `student limit on the second server: ${show(i)}`);
+    const bulk = await on2("POST", "/bulk-import/courses/commit", "adminA", { rows: [{ title: "Imported", code: "IMP1" }] });
+    expect(bulk.status === 409 || (bulk.status === 200 && JSON.stringify(bulk.json).includes("course_limit")), `course limit on an import, second server: ${show(bulk)}`);
+    const sr = await on2("POST", "/school-requests", "none", { name: "Nia", phone: "1", suggestedSchoolName: "Second Server School" });
+    expect(sr.status === 403 && sr.json?.code === "registration_closed", `sign-up switch on the second server: ${show(sr)}`);
+    expect(n(`select count(*) from courses where school_id = '${u("sA")}'`) === C && n(`select count(*) from invitations where email = 'second@x.test'`) === 0, "something was made");
+    // Now it remembers "no maintenance". Switched on at the first server: the second follows within its 20 seconds.
+    const t0 = Date.now();
+    await set("maintenanceMode", { mode: true, message: "Soon" });
+    expect((await call("GET", "/courses", "adminA")).status === 503, "the first server");
+    let late = 0;
+    for (;;) {
+      const r = await on2("GET", "/courses", "adminA");
+      if (r.status === 503 && r.json?.code === "maintenance") break;
+      late = Date.now() - t0;
+      if (late > 23_000) break;
+      await sleep(500);
+    }
+    expect(late <= 23_000, `the second server was still open ${Math.round(late / 1000)} s after maintenance began`);
+    ok(await on2("GET", "/courses", "super"), "a super admin on the second server");
+    // And switched off there (by a super admin working on the second server): the first follows too.
+    const off = await on2("PUT", PLATFORM, "super", { key: "maintenanceMode", value: { mode: false } });
+    expect(off.status === 200, `off on the second server: ${show(off)}`);
+    const t1 = Date.now();
+    for (;;) {
+      if ((await call("GET", "/courses", "adminA")).status === 200) break;
+      if (Date.now() - t1 > 23_000) { expect(false, "the first server was still closed 23 s after maintenance ended on the second"); break; }
+      await sleep(500);
+    }
+  } finally {
+    await new Promise((r) => server2.close(r));
+    await set("maintenanceMode", { mode: false }); await set("maxCoursesPerSchool", 0); await set("maxStudentsPerSchool", 0); await set("allowSchoolRegistration", true); await set("maxSchoolsPerAdmin", 0);
+  }
 });
 
 // ── B. Announcements ────────────────────────────────────────────────────────

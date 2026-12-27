@@ -1201,5 +1201,6 @@
  "{{1}} must be {{2}} characters or fewer": "{{1:term}} : {{2}} caractères au maximum",
  "{{1}} overlay opacity must be 0–100": "{{1:term}} : l'opacité du voile doit être comprise entre 0 et 100",
  "{{1}} student result(s) on this quiz will stop counting in grades. Publishing it again brings them back.": "{{1}} résultat(s) d'étudiants à ce quiz ne compteront plus dans les notes. Le publier à nouveau les rétablit.",
- "{{1}} student(s) have work on this. Enter your password to delete it.": "{{1}} étudiant(s) ont du travail ici. Saisissez votre mot de passe pour le supprimer."
+ "{{1}} student(s) have work on this. Enter your password to delete it.": "{{1}} étudiant(s) ont du travail ici. Saisissez votre mot de passe pour le supprimer.",
+ "You have made several groups in the last hour. Try again later, or ask a teacher or the school.": "Vous avez créé plusieurs groupes au cours de la dernière heure. Réessayez plus tard, ou adressez-vous à un enseignant ou à l'école."
 }

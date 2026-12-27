@@ -191,6 +191,11 @@ const HEAVY_WORK_PATHS = [/^\/convert\//];
 // send 300 a minute. 30 in 15 minutes is far more than handing in needs.
 const uploadLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 30, keyGenerator: verifiedUserOrIp, message: tooMany });
 const UPLOAD_PATHS = [/^\/assignments\/[^/]+\/submissions\/upload\/?$/i];
+// A file in a conversation goes the same way (memory, a scan, storage), and
+// had only the general limit: 300 files of 10 MB a minute from one member, in
+// any conversation they are in. Counted apart from homework.
+const chatUploadLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 40, keyGenerator: verifiedUserOrIp, message: tooMany });
+const CHAT_UPLOAD_PATHS = [/^\/chat\/channels\/[^/]+\/attachments\/?$/i];
 
 // Request logging. Every log line is paid CPU + log volume on a
 // usage-billed deployment, so: health checks are never logged, and in
@@ -294,20 +299,33 @@ app.use("/api", stripeWebhookRouter);
 // The past-grades CSV import sends up to 10,000 rows in one request (checked
 // as a whole so duplicates across the file are caught): a larger limit for
 // that path only. Every other route keeps 2 MB below.
-app.use(
-  "/api/bulk-import/prior-grades",
-  express.json({
-    limit: "8mb",
-    reviver: (_key, value) => (typeof value === "string" && value.includes("\u0000") ? value.replace(/\u0000/g, "") : value),
-  })
-);
-app.use(
-  express.json({
-    limit: "2mb",
-    reviver: (_key, value) => (typeof value === "string" && value.includes("\u0000") ? value.replace(/\u0000/g, "") : value),
-  })
-);
+// Half of a character pair (a lone surrogate: an emoji cut in two by a text
+// box's length limit, or sent on purpose) can't be stored either: PostgREST
+// answers "Empty or invalid json", which every route passed on as a 500. It
+// becomes the replacement character, in values and in field names.
+const UNSTORABLE = /\u0000|[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;
+const storable = (s: string): string =>
+  UNSTORABLE.test(s) ? s.replace(/\u0000/g, "").replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g, "\uFFFD") : s;
+const storableJson = (_key: string, value: unknown): unknown => {
+  if (typeof value === "string") return storable(value);
+  if (value && typeof value === "object" && !Array.isArray(value)) {
+    const keys = Object.keys(value);
+    if (keys.some((k) => UNSTORABLE.test(k))) return Object.fromEntries(keys.map((k) => [storable(k), (value as Record<string, unknown>)[k]]));
+  }
+  return value;
+};
+app.use("/api/bulk-import/prior-grades", express.json({ limit: "8mb", reviver: storableJson }));
+app.use(express.json({ limit: "2mb", reviver: storableJson }));
 app.use(express.urlencoded({ extended: true }));
+// Express leaves req.body undefined when nothing it reads was sent (no body,
+// or one marked text/plain): 150 routes take fields out of it at once, and
+// each answered 500 "Cannot destructure property ... of 'req.body'" to
+// anyone, signed in or not, and was counted as a server fault on the Health
+// page. An empty body is an empty object; every route then says what is missing.
+app.use((req, _res, next) => {
+  if (req.body === undefined || req.body === null) req.body = {};
+  next();
+});
 
 // One spelling for every id (lib/canonicalIds.ts): an id in capitals or
 // without hyphens is the same row to the database, and must be the same id
@@ -331,6 +349,7 @@ app.use("/api", limitWrites(emailSendingLimiter, EMAIL_SENDING_PATHS));
 app.use("/api", limitWrites(publicSubmissionLimiter, PUBLIC_SUBMISSION_PATHS));
 app.use("/api", limitWrites(heavyWorkLimiter, HEAVY_WORK_PATHS));
 app.use("/api", limitWrites(uploadLimiter, UPLOAD_PATHS));
+app.use("/api", limitWrites(chatUploadLimiter, CHAT_UPLOAD_PATHS));
 app.use("/api", limitWrites(accountChangeLimiter, ACCOUNT_CHANGE_PATHS));
 // The same per-IP limit for a school request's email code (routes/school-requests.ts).
 app.use("/api", limitWrites(guestCodeLimiter, [/^\/guest-applications\/send-code\/?$/, /^\/school-requests\/send-code\/?$/, /^\/me\/email-verification\/send-code\/?$/]));

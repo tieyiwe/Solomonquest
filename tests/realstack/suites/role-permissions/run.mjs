@@ -388,4 +388,62 @@ await check("side door: direct database reads (the live-update tables) follow th
   expect(anon.status >= 400, `a visitor called role_feature_on: ${anon.status}`);
 });
 
+await check("side door: the platform's own switch for the school, a school that is switched off and a suspended account close the direct database reads too (live-door-switches.sql)", async () => {
+  const rows = async (who, table) => {
+    const r = await fetch(`${PGRST}/${table}?select=*`, { headers: { apikey: ANON_KEY, Authorization: `Bearer ${tokenFor(u(who))}` } });
+    const j = await r.json().catch(() => null);
+    return Array.isArray(j) ? j.length : -1;
+  };
+  const features = async (f) => ok(await call("PATCH", `/super-admin/schools/${u("sA")}/features`, "super", { enabled_features: f }), "features");
+  const EVERY = ["tA", "s1", "stA"];
+  for (const who of EVERY) for (const t of ["chat_messages", "chat_channel_members", "internal_messages", "forum_comments"]) expect((await rows(who, t)) > 0, `${who} reads ${t} to begin with: ${await rows(who, t)}`);
+  // The console switches chat off for Alpha: the API refuses chat to everyone of the school, admins too.
+  await features({ chat: false });
+  const api = await call("GET", "/chat/channels", "s1");
+  expect(api.status === 403, `the API with chat off for the school: ${api.status}`);
+  for (const who of EVERY) for (const t of ["chat_messages", "chat_channel_members"]) expect((await rows(who, t)) === 0, `${who} still reads ${t} from the database with chat switched off for the school: ${await rows(who, t)} row(s)`);
+  for (const who of EVERY) expect((await rows(who, "internal_messages")) > 0 && (await rows(who, "forum_comments")) > 0, `${who} lost messages or the forum when chat went off`);
+  await features({ chat: true, forum: false });
+  for (const who of EVERY) expect((await rows(who, "forum_comments")) === 0, `${who} still reads forum comments from the database with the forum switched off for the school`);
+  for (const who of EVERY) expect((await rows(who, "chat_messages")) > 0, `${who}: chat not back`);
+  await features({ forum: true });
+  for (const who of EVERY) expect((await rows(who, "forum_comments")) > 0, `${who}: forum not back`);
+  // Beta's switch is Beta's.
+  ok(await call("PATCH", `/super-admin/schools/${u("sB")}/features`, "super", { enabled_features: { chat: false } }), "Beta");
+  expect((await rows("s1", "chat_messages")) > 0, "Alpha closed by Beta's switch");
+  // The school is switched off (not paid, or by the platform): nothing of it is read any more.
+  sql(`update schools set is_active = false where id = '${u("sA")}'`);
+  for (const who of EVERY) for (const t of ["chat_messages", "internal_messages", "forum_comments"]) expect((await rows(who, t)) === 0, `${who} still reads ${t} from the database while the school is switched off: ${await rows(who, t)} row(s)`);
+  sql(`update schools set is_active = true where id = '${u("sA")}'`);
+  for (const who of EVERY) expect((await rows(who, "internal_messages")) > 0, `${who}: not back with the school`);
+  // A suspended account: the API refuses every request, and the database door too.
+  sql(`update profiles set is_suspended = true where id = '${u("s1")}'`);
+  for (const t of ["chat_messages", "chat_channel_members", "internal_messages", "forum_comments"]) expect((await rows("s1", t)) === 0, `a suspended account still reads ${t} from the database: ${await rows("s1", t)} row(s)`);
+  expect((await rows("tA", "internal_messages")) > 0, "somebody else");
+  sql(`update profiles set is_suspended = false where id = '${u("s1")}'`);
+  expect((await rows("s1", "internal_messages")) > 0, "not back after the suspension");
+  // The platform team and an account without a school are never switched off.
+  for (const who of ["super", "sup", "orph"]) {
+    const r = await fetch(`${PGRST}/rpc/role_feature_on`, { method: "POST", headers: { apikey: ANON_KEY, Authorization: `Bearer ${tokenFor(u(who))}`, "Content-Type": "application/json" }, body: JSON.stringify({ p_feature: "chat" }) });
+    expect(r.status === 200 && (await r.json()) === true, `${who}: role_feature_on answered ${r.status}`);
+  }
+});
+
+await check("the people picker (chat, messages, notes) closes for a role when all three are switched off for it, and only then", async () => {
+  const search = (who) => call("GET", "/users/search?query=", who);
+  for (const [role, who] of Object.entries(ROLES)) {
+    expect((await search(who)).status === 200, `${role} to begin with`);
+    await setSwitch(role, "chat", false); await setSwitch(role, "messages", false);
+    const one = await search(who);
+    expect(one.status === 200 && one.json.length > 0, `${role} with notes still on: ${one.status}`);
+    await setSwitch(role, "notes", false);
+    const off = await search(who);
+    expect(off.status === 403 && off.json?.code === "feature_off", `${role} still lists the school's people with chat, messages and notes off: ${off.status} ${JSON.stringify(off.json).slice(0, 160)}`);
+    for (const other of ["adminA", "p1", ...Object.values(ROLES).filter((x) => x !== who)]) expect((await search(other)).status === 200, `${other} lost the picker when ${role}s were switched off`);
+    await setSwitch(role, "chat", true);
+    expect((await search(who)).status === 200, `${role}: not back with chat`);
+    await setSwitch(role, "messages", true); await setSwitch(role, "notes", true);
+  }
+});
+
 process.exit(ctx.finish() ? 1 : 0);

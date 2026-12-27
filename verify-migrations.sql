@@ -902,6 +902,10 @@ select * from (values
        where not exists (select 1 from public.school_memberships m where m.user_id = p.id and m.school_id = i.school_id)
          and not exists (select 1 from public.platform_audit_log a
               where a.action = 'user.removed_from_school' and a.target_id::text = p.id::text
-                and a.metadata ->> 'schoolId' = i.school_id::text and a.created_at >= coalesce(i.accepted_at, i.created_at))))
+                and a.metadata ->> 'schoolId' = i.school_id::text and a.created_at >= coalesce(i.accepted_at, i.created_at)))),
+
+  ('live-door-switches.sql: the live-update door follows the platform''s switch for the school, a school that is switched off and a suspended account',
+    exists (select 1 from pg_proc where oid = to_regprocedure('public.role_feature_on(text)') and prosrc like '%enabled_features%' and prosrc like '%is_suspended%')
+    and coalesce(not has_function_privilege('anon', to_regprocedure('public.role_feature_on(text)'), 'execute'), false))
 ) as checks(migration, ok)
 order by ok asc, migration;

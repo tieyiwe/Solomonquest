@@ -100,6 +100,7 @@ for s in $SUITES; do
     gates)         cmd=(env POST_SETTLE_MS=30 timeout 900 node suites/gates/run.mjs) ;;
     agreed-rules)  cmd=(env POST_SETTLE_MS=30 timeout 1200 node suites/agreed-rules/run.mjs "${RS_ONLY:-}") ;;
     platform)      cmd=(env POST_SETTLE_MS=30 timeout 900 node suites/platform/run.mjs) ;;
+    fuzz)          cmd=(env POST_SETTLE_MS=20 ISO_NAME=fuzz timeout 3600 node suites/fuzz/run.mjs) ;;
     db-down)       cmd=(env POST_SETTLE_MS=30 timeout 1800 node suites/db-down/run.mjs) ;;
     db-down-money) cmd=(env POST_SETTLE_MS=30 timeout 1800 node suites/db-down/money.mjs) ;;
     db-down-people) cmd=(env POST_SETTLE_MS=30 timeout 1800 node suites/db-down/people.mjs) ;;

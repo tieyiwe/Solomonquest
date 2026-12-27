@@ -127,17 +127,47 @@ async function callModel(
   return out;
 }
 
-async function charsUsedToday(schoolId: string | null): Promise<number> {
-  if (!schoolId) return 0;
+const startOfToday = (): string => {
   const since = new Date();
   since.setUTCHours(0, 0, 0, 0);
-  const { data } = await supabaseAdmin
-    .from("chat_message_translations")
-    .select("chars")
-    .eq("school_id", schoolId)
-    .gte("created_at", since.toISOString())
-    .limit(5000);
-  return (data ?? []).reduce((sum, r) => sum + ((r as { chars?: number }).chars ?? 0), 0);
+  return since.toISOString();
+};
+
+const USAGE_PAGE = 1000;
+const USAGE_PAGES = 30;
+
+/**
+ * Characters sent for translation today, for the school. Read to the end, or
+ * until the limit is reached: one read returns at most 1,000 rows, so a busy
+ * day of short messages counted as far less than it was and the limit never
+ * came. Largest first; past 30,000 rows the rest count one character each.
+ * When it can't be read, the day counts as used up: nothing is sent to the
+ * model on a guess.
+ */
+async function charsUsedToday(schoolId: string | null): Promise<number> {
+  if (!schoolId) return 0;
+  const since = startOfToday();
+  let sum = 0;
+  for (let page = 0; page < USAGE_PAGES; page++) {
+    const { data, error, count } = await supabaseAdmin
+      .from("chat_message_translations")
+      .select("chars", page === USAGE_PAGES - 1 ? { count: "exact" } : {})
+      .eq("school_id", schoolId)
+      .gte("created_at", since)
+      .order("chars", { ascending: false })
+      .order("message_id")
+      .order("lang")
+      .range(page * USAGE_PAGE, (page + 1) * USAGE_PAGE - 1);
+    if (error) {
+      logger.warn({ err: error.message }, "chat translation: today's usage could not be read");
+      return Number.POSITIVE_INFINITY;
+    }
+    const rows = data ?? [];
+    for (const r of rows) sum += (r as { chars?: number }).chars ?? 0;
+    if (rows.length < USAGE_PAGE || sum >= DAILY_CHAR_LIMIT) return sum;
+    if (page === USAGE_PAGES - 1 && count) sum += Math.max(0, count - USAGE_PAGES * USAGE_PAGE);
+  }
+  return sum;
 }
 
 export type TranslateOutcome = {
@@ -167,10 +197,14 @@ export async function translateMessages(
   // Reuse stored translations made from the same text.
   const { data: cached } = await supabaseAdmin
     .from("chat_message_translations")
-    .select("message_id, text, source_lang, content_hash")
+    .select("message_id, text, source_lang, content_hash, chars, created_at")
     .eq("lang", target)
     .in("message_id", candidates.map((m) => m.id));
   const byId = new Map((cached ?? []).map((r) => [r.message_id as string, r]));
+
+  const today = Date.parse(startOfToday());
+  const usedToday = (hit: { chars?: unknown; created_at?: unknown } | undefined): number =>
+    hit && typeof hit.created_at === "string" && Date.parse(hit.created_at) >= today && typeof hit.chars === "number" ? hit.chars : 0;
 
   const todo: MessageRow[] = [];
   for (const m of candidates) {
@@ -227,7 +261,12 @@ export async function translateMessages(
         source_lang: t.sourceLang || null,
         content_hash: hashContent(m.content),
         school_id: schoolId,
-        chars: Math.min(m.content.length, MAX_MESSAGE_CHARS),
+        // What this message has cost today, not only its last text: translated
+        // again after an edit, the row was replaced and kept its first date,
+        // so editing and translating one message over and over was never
+        // counted and went to the model without end.
+        chars: Math.min(m.content.length, MAX_MESSAGE_CHARS) + usedToday(byId.get(m.id)),
+        created_at: new Date().toISOString(),
       });
       if (!m.lang && /^[a-z]{2}$/.test(t.sourceLang)) langUpdates.push({ id: m.id, lang: t.sourceLang });
     });

@@ -1,4 +1,5 @@
 import { accountInSchools, purgeAccount } from "../lib/deleteAccount";
+import { callerMayUse, featureOffBody } from "../lib/roleFeatures";
 import { suspendedInSchool } from "../lib/memberSuspensions";
 import { paymentRecordsOf } from "../lib/paymentRecords";
 import { RECORDED_ROLES, recordPresence } from "../lib/schoolChangeLog";
@@ -466,6 +467,16 @@ router.get("/users/search", requireAuth, async (req: AuthenticatedRequest, res):
     return;
   }
   const schoolId = isSuper ? superSchool : req.schoolId!;
+  // The people picker of chat, messages and notes. With all three switched
+  // off for the caller's role (Settings, Role Permissions) there is nobody to
+  // pick: it went on listing everyone of the school, by name, address and number.
+  if (!isSuper) {
+    const uses = await Promise.all((["chat", "messages", "notes"] as const).map((f) => callerMayUse(req, f)));
+    if (!uses.some(Boolean)) {
+      res.status(403).json(featureOffBody("messages"));
+      return;
+    }
+  }
 
   type Row = { id: string; first_name: string | null; last_name: string | null; internal_email: string | null; avatar_url: string | null; role: string | null; school_id?: string | null };
   const base = (cols: string) => {

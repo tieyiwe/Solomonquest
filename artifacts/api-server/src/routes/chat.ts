@@ -10,7 +10,7 @@ import { getCachedProfile } from "../lib/profileCache";
 import { logUsageEvent } from "../lib/usageTracking";
 import { scanFile } from "../lib/fileScan";
 import { logger } from "../lib/logger";
-import { notifyUsers } from "../lib/notifications";
+import { claimNotificationEvent, notifyUsers } from "../lib/notifications";
 import { msg } from "../i18n";
 import { takesProgram, whoTakesProgram } from "../lib/courseAccess";
 import { schoolRoleOf, schoolRolesOf, tenantLookupFailed } from "../lib/tenant";
@@ -248,6 +248,8 @@ const MAX_CHANNEL_NAME_CHARS = 100;
 const MAX_CHANNEL_MEMBERS = 500;
 /** A group made by a student or a parent: this many people in all, themselves included. Above it staff, teachers and admins only. */
 const MAX_LEARNER_GROUP = 20;
+/** New groups a student or parent can make in an hour. */
+const MAX_LEARNER_GROUPS_PER_HOUR = 10;
 const MAX_EMOJI_CHARS = 32;
 
 /** Validate that a value looks like a UUID v4. */
@@ -854,6 +856,24 @@ router.post(
           max: MAX_LEARNER_GROUP,
         });
         return;
+      }
+      // ...and not group after group: each new one is a new conversation for
+      // its nineteen people, with its own notice and e-mail from the school,
+      // so one student could have hundreds of e-mails a minute sent to
+      // classmates. Counted in the database (every server, also after a
+      // group is deleted); when it can't be counted, nobody is refused.
+      if (req.userRole === "student" || req.userRole === "parent") {
+        let free = false;
+        for (let slot = 1; slot <= MAX_LEARNER_GROUPS_PER_HOUR && !free; slot++) {
+          free = await claimNotificationEvent(`chat_groups_made:${req.userId}:${slot}`, 3600);
+        }
+        if (!free) {
+          res.status(429).json({
+            error: "You have made several groups in the last hour. Try again later, or ask a teacher or the school.",
+            code: "too_many_groups",
+          });
+          return;
+        }
       }
     }
 
@@ -1667,13 +1687,23 @@ router.patch(
     }
 
     const editedAt = new Date().toISOString();
-    const { error } = await supabaseAdmin
+    // Deleted while this edit was on its way: the text is not put back into
+    // the deleted message (the column is there once chat-message-delete.sql is run).
+    let write = supabaseAdmin
       .from("chat_messages")
       .update({ content: trimmed, is_edited: true, edited_at: editedAt })
       .eq("id", messageId);
+    if ("deleted_at" in message) write = write.is("deleted_at", null);
+    const { data: written, error } = await write.select("id");
 
     if (error) {
       res.status(500).json({ error: error.message });
+      return;
+    }
+    if (!written?.length) {
+      // ...and the old text this edit had just filed is not kept either.
+      await supabaseAdmin.from("chat_message_edits").delete().eq("message_id", messageId);
+      res.status(409).json({ error: "This message was deleted and can't be edited" });
       return;
     }
 
