@@ -404,10 +404,11 @@
   "403(account_suspended)": "susp",
   "403(school_suspended)": "inC"
  },
- "POST /help/sessions {\"helperId\":\"adminA\",\"category\":\"other\",\"topic\":\"x\"}": {
+ "POST /help/sessions {\"kind\":\"request\",\"personId\":\"adminA2\",\"category\":\"other\",\"topic\":\"x\"}": {
+  "201": "adminA tA stA s1 p1 two",
   "401": "anon",
   "403(help_not_here)": "super sup lost",
-  "400(bad_request)": "adminA adminA2 tA stA s1 p1 two adminB",
+  "403(help_not_allowed)": "adminA2 adminB",
   "403(account_suspended)": "susp",
   "403(school_suspended)": "inC"
  },

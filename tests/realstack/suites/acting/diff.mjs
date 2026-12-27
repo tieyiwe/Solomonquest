@@ -53,7 +53,7 @@ const WRITES = [
   ["POST", "/schools/sA/ownership-transfer", { toUserId: "adminA2" }], ["POST", "/schools/sA/transfer-code/reveal", {}], ["POST", "/schools/sA/ownership-transfer/override", { toUserId: "adminA2" }],
   ["POST", "/super-admin/schools/sA/view", {}], ["POST", "/super-admin/schools/sA/assist", {}], ["POST", "/super-admin/view/end", {}],
   ["POST", "/invitations", { email: "x1@x.test", role: "admin" }], ["POST", "/invitations", { email: "x2@x.test", role: "super_admin" }],
-  ["PUT", "/help/settings", { enabled: true }], ["POST", "/help/sessions", { helperId: "adminA", category: "other", topic: "x" }],
+  ["PUT", "/help/settings", { enabled: true }], ["POST", "/help/sessions", { kind: "request", personId: "adminA2", category: "other", topic: "x" }],
   ["PATCH", "/super-admin/users/s1/suspend", { suspended: true }], ["PATCH", "/super-admin/users/s1/role", { role: "admin" }],
   ["PATCH", "/super-admin/platform-team/sup/permissions", { permissions: ["users.view"] }], ["DELETE", "/users/s3", {}], ["DELETE", "/users/sB1", {}],
 ];
