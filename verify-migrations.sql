@@ -846,6 +846,7 @@ select * from (values
     and coalesce(not has_table_privilege('authenticated', to_regclass('public.course_leavers'), 'select, insert, update, delete'), false)
     and coalesce(not has_table_privilege('anon', to_regclass('public.course_leavers'), 'select, insert, update, delete'), false)
     and exists (select 1 from pg_trigger where tgname = 'course_leaver_kept' and tgrelid = to_regclass('public.course_enrollments'))
+    and to_regprocedure('public.sq_course_leaver_kept()') is not null
     and not coalesce(has_function_privilege('authenticated', to_regprocedure('public.sq_course_grades_now(uuid, uuid)'), 'execute'), true)),
 
   ('parent-memberships.sql: parents who accepted a school''s invitation belong to it',

@@ -201,6 +201,10 @@ export const everyoneGuides: Guide[] = [
         { from: "You", text: "See you all Friday!", me: true },
       ] }, msg: { value: "" } }, tip: "Need to talk face to face? Use the video call button at the top of a conversation." },
     ],
+    troubleshoot: [
+      { problem: "What happens when I delete a direct conversation?", fix: "It goes only for you, with the messages so far. The other person keeps everything. If one of you writes again, it comes back with only the new messages." },
+      { problem: "How many people can be in a group?", fix: "Students and parents can make groups of up to 20 people. Teachers, staff and admins can make larger ones." },
+    ],
     related: ["chat-message-person", "messages", "forum"],
   },
   {

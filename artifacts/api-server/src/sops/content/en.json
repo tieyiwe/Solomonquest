@@ -133,7 +133,7 @@
       "category": "academics",
       "audience": "admin",
       "minutes": 10,
-      "updated": "2026-12-20",
+      "updated": "2026-12-27",
       "title": "Create a program and set its price",
       "summary": "Group courses into a program families apply for, and decide what it costs and how it can be paid.",
       "before": [
@@ -155,7 +155,8 @@
         { "q": "How do I make a program free again?", "a": "Open its price and choose Free. Payments already recorded are kept." },
         { "q": "A program's finish date has passed. Does it close by itself?", "a": "No: classes may have been postponed, so you decide. We remind the school's admins the day after, then after 1, 2 and 4 weeks, on Home, on Programs and by notification. Tap Close program to stop applications (students keep everything), or Change finish date if it runs longer. After you close it, we ask for the next season's or year's dates; choose Later and we remind you." },
         { "q": "How do I delete a program?", "a": "Tap the bin icon in its row. Confirm, then enter your password: it is always asked, so a wrong click can't delete anything. If nobody is enrolled and it has no records, it is then deleted at once and its courses are kept as standalone courses. If it has students, teachers or records, you first see who will lose access, and it moves to Deleted programs for 10 days. Nothing is removed during those days. Five wrong passwords lock this for 15 minutes. If your account signs in without a password, type the program's name instead." },
-        { "q": "I deleted a program by mistake.", "a": "Open Programs > Deleted programs and tap Restore. Everyone who had access gets it back with their work, grades and chat. After the countdown ends, the program and its courses are deleted permanently; tuition charges, payments, receipts, applications and issued certificates are kept, and each student's final course grades stay on their transcript." }
+        { "q": "I deleted a program by mistake.", "a": "Open Programs > Deleted programs and tap Restore. Everyone who had access gets it back with their work, grades and chat. After the countdown ends, the program and its courses are deleted permanently; tuition charges, payments, receipts, applications and issued certificates are kept, and each student's final course grades stay on their transcript." },
+        { "q": "What happens when I close a program?", "a": "Nobody new can apply to it, join it or be added to it, and applicants don't see it. Applications already sent can still be decided." }
       ],
       "related": ["admin-courses-terms", "admin-admissions-setup", "admin-record-payment"]
     },
@@ -805,7 +806,7 @@
       "category": "communication",
       "audience": "admin",
       "minutes": 15,
-      "updated": "2026-12-18",
+      "updated": "2026-12-27",
       "title": "Announcements, teacher reminders and the parent digest",
       "summary": "Reach everyone at the right time: school announcements, reminders to teachers and a regular progress email to parents.",
       "before": [
@@ -824,7 +825,7 @@
         "The next send time shows under the schedule."
       ],
       "problems": [
-        { "q": "A parent says they don't get the digest.", "a": "Check they are linked to a student and haven't switched off Progress digest in their Notification Settings." }
+        { "q": "A parent says they don't get the digest.", "a": "Check they are linked to a student and haven't switched off Progress digest in their Notification Settings. They must also belong to your school: if they don't, invite them as a parent." }
       ],
       "related": ["admin-parent-links", "admin-chat-settings"]
     },
@@ -833,7 +834,7 @@
       "category": "communication",
       "audience": "admin",
       "minutes": 5,
-      "updated": "2026-12-21",
+      "updated": "2026-12-27",
       "title": "Control chat, the forum and message translation",
       "summary": "Decide who can use chat and the forum, and how people read messages written in other languages.",
       "before": [
@@ -851,7 +852,8 @@
         "Staff know how to turn translation on."
       ],
       "problems": [
-        { "q": "Can I turn translation on for everyone?", "a": "No. It's a personal choice in each person's chat, so nobody is surprised by machine-translated text." }
+        { "q": "Can I turn translation on for everyone?", "a": "No. It's a personal choice in each person's chat, so nobody is surprised by machine-translated text." },
+        { "q": "How many people can be in a group?", "a": "Students and parents can make groups of up to 20 people. Teachers, staff and admins can make larger ones." }
       ],
       "related": ["teacher-chat-messaging", "all-student-privacy"]
     },
@@ -860,7 +862,7 @@
       "category": "academics",
       "audience": "admin",
       "minutes": 15,
-      "updated": "2026-12-19",
+      "updated": "2026-12-27",
       "title": "Certificates, transcripts and share codes",
       "summary": "Issue course certificates, release transcripts and give trusted outsiders a code to check a transcript.",
       "before": [
@@ -880,7 +882,8 @@
       "problems": [
         { "q": "A student isn't in Pending approval.", "a": "Every published assignment must be submitted and graded, and the course grade must reach the pass mark." },
         { "q": "A share code was sent to the wrong person.", "a": "Revoke it on the transcript page and create a new one." },
-        { "q": "Grades the student earned at another school aren't on the transcript.", "a": "Your transcripts and share codes show only your school's courses. To include grades from a previous school, open the student's transcript and use Add past grade." }
+        { "q": "Grades the student earned at another school aren't on the transcript.", "a": "Your transcripts and share codes show only your school's courses. To include grades from a previous school, open the student's transcript and use Add past grade." },
+        { "q": "Can I issue a certificate to a student who dropped the course?", "a": "Yes, but you're warned and asked to confirm first." }
       ],
       "related": ["teacher-grading", "all-student-privacy", "admin-onboard-existing-students"]
     },
@@ -1155,7 +1158,7 @@
       "category": "teaching",
       "audience": "teacher",
       "minutes": 20,
-      "updated": "2026-12-19",
+      "updated": "2026-12-27",
       "title": "Build quizzes from question banks and release scores",
       "summary": "Reuse questions across quizzes, give students random sets, and choose when they see their scores.",
       "before": [
@@ -1179,7 +1182,8 @@
       "problems": [
         { "q": "Students say they can't see their score.", "a": "Scores are held back. Open Attempts & marking and tap Release scores." },
         { "q": "A student's or parent's average doesn't include the quiz yet.", "a": "Held-back scores don't count in the student's and parent's grades until you tap Release scores. The quiz still shows as taken." },
-        { "q": "It says Couldn't save the new question order.", "a": "The questions went back to their saved order. Check your connection and move the question again." }
+        { "q": "It says Couldn't save the new question order.", "a": "The questions went back to their saved order. Check your connection and move the question again." },
+        { "q": "What happens to grades when I unpublish a quiz?", "a": "It stops counting in every grade and average until you publish it again. You're told first how many students have a result." }
       ],
       "related": ["teacher-grading", "teacher-assignments"]
     },
@@ -1188,7 +1192,7 @@
       "category": "grading",
       "audience": "teacher",
       "minutes": 10,
-      "updated": "2026-12-18",
+      "updated": "2026-12-27",
       "title": "Grade work and give feedback in the gradebook",
       "summary": "Grade submissions (with rubrics and late penalties) and give feedback students can act on.",
       "before": [
@@ -1208,7 +1212,8 @@
         "Students see their grade and feedback."
       ],
       "problems": [
-        { "q": "The grade saved lower than I typed.", "a": "The work was late and the assignment's late penalty was applied. Give an extension with Waive late penalty if it shouldn't count." }
+        { "q": "The grade saved lower than I typed.", "a": "The work was late and the assignment's late penalty was applied. Give an extension with Waive late penalty if it shouldn't count." },
+        { "q": "A student isn't in the gradebook any more", "a": "They left the course. Open Students who left, under the gradebook, to see their grades as they were that day. They stay there for one year and can't be changed." }
       ],
       "related": ["teacher-assignments", "teacher-quizzes", "teacher-at-risk-reports"]
     },
@@ -1300,7 +1305,7 @@
       "category": "communication",
       "audience": "teacher",
       "minutes": 5,
-      "updated": "2026-12-21",
+      "updated": "2026-12-27",
       "title": "Chat with classes and families, with translation",
       "summary": "Use course channels, direct messages and private messages, and read messages in your own language.",
       "before": [
@@ -1318,7 +1323,9 @@
         "You can see your course channels and reply in them."
       ],
       "problems": [
-        { "q": "Translation isn't available.", "a": "Short messages and messages already in your language aren't translated. If it says unavailable, try again later." }
+        { "q": "Translation isn't available.", "a": "Short messages and messages already in your language aren't translated. If it says unavailable, try again later." },
+        { "q": "What happens when I delete a direct conversation?", "a": "It goes only for you, with the messages so far. The other person keeps everything. If one of you writes again, it comes back with only the new messages." },
+        { "q": "How many people can be in a group?", "a": "Students and parents can make groups of up to 20 people. Teachers, staff and admins can make larger ones." }
       ],
       "related": ["teacher-announcements-reminders", "all-student-privacy"]
     },

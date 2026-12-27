@@ -126,7 +126,8 @@
         { "q": "Como deixo um programa gratuito de novo?", "a": "Abra o preço e escolha Gratuito. Os pagamentos já registrados são mantidos." },
         { "q": "A data de término de um programa passou. Ele fecha sozinho?", "a": "Não: as aulas podem ter sido adiadas, então você decide. Lembramos os administradores da escola no dia seguinte e depois de 1, 2 e 4 semanas, no Início, em Programas e por notificação. Toque em Fechar programa para parar as inscrições (os alunos mantêm tudo) ou em Alterar data de término se ele durar mais. Depois de fechar, pedimos as datas da próxima temporada ou ano; escolha Mais tarde e lembraremos você." },
         { "q": "Como excluo um programa?", "a": "Toque no ícone de lixeira na linha dele. Confirme e digite sua senha: ela é sempre pedida, para que um clique errado não exclua nada. Se ninguém estiver matriculado e não houver registros, ele é então excluído na hora e os cursos ficam como cursos avulsos. Se tiver alunos, professores ou registros, você vê antes quem perderá o acesso, e ele vai para Programas excluídos por 10 dias. Nada é apagado nesses dias. Cinco senhas erradas bloqueiam isso por 15 minutos. Se sua conta entra sem senha, digite o nome do programa." },
-        { "q": "Excluí um programa por engano.", "a": "Abra Programas > Programas excluídos e toque em Restaurar. Todos que tinham acesso o recuperam, com trabalhos, notas e chat. Quando a contagem termina, o programa e seus cursos são excluídos permanentemente; cobranças de mensalidade, pagamentos, recibos, inscrições e certificados emitidos são mantidos, e a nota final de cada aluno em cada curso continua no seu histórico." }
+        { "q": "Excluí um programa por engano.", "a": "Abra Programas > Programas excluídos e toque em Restaurar. Todos que tinham acesso o recuperam, com trabalhos, notas e chat. Quando a contagem termina, o programa e seus cursos são excluídos permanentemente; cobranças de mensalidade, pagamentos, recibos, inscrições e certificados emitidos são mantidos, e a nota final de cada aluno em cada curso continua no seu histórico." },
+        { "q": "O que acontece quando fecho um programa?", "a": "Ninguém novo pode se inscrever, entrar ou ser adicionado, e os candidatos não o veem. As inscrições já enviadas ainda podem ser decididas." }
       ]
     },
     "admin-invite-users": {
@@ -593,7 +594,7 @@
         "O próximo envio aparece abaixo da programação."
       ],
       "problems": [
-        { "q": "Um responsável diz que não recebe o resumo.", "a": "Confira se ele está vinculado a um aluno e se não desativou o Resumo de progresso nas Configurações de notificação." }
+        { "q": "Um responsável diz que não recebe o resumo.", "a": "Confira se ele está vinculado a um aluno e se não desativou o Resumo de progresso nas Configurações de notificação. A pessoa também precisa fazer parte da sua escola: se não fizer, convide-a como responsável." }
       ]
     },
     "admin-chat-settings": {
@@ -614,7 +615,8 @@
         "A equipe sabe ativar a tradução."
       ],
       "problems": [
-        { "q": "Posso ativar a tradução para todos?", "a": "Não. É uma escolha pessoal no chat de cada um, para ninguém ser surpreendido por texto traduzido automaticamente." }
+        { "q": "Posso ativar a tradução para todos?", "a": "Não. É uma escolha pessoal no chat de cada um, para ninguém ser surpreendido por texto traduzido automaticamente." },
+        { "q": "Quantas pessoas podem estar em um grupo?", "a": "Alunos e responsáveis podem criar grupos de até 20 pessoas. Professores, funcionários e administradores podem criar grupos maiores." }
       ]
     },
     "admin-certificates-transcripts": {
@@ -637,7 +639,8 @@
       "problems": [
         { "q": "Um aluno não aparece em Aguardando aprovação.", "a": "Todas as tarefas publicadas precisam estar entregues e corrigidas, e a nota do curso precisa atingir a nota mínima." },
         { "q": "Um código foi enviado à pessoa errada.", "a": "Revogue-o na página do histórico e crie um novo." },
-        { "q": "As notas que o aluno tirou em outra escola não aparecem no histórico.", "a": "Seus históricos e códigos de compartilhamento mostram só os cursos da sua escola. Para incluir notas de uma escola anterior, abra o histórico do aluno e use Adicionar nota anterior." }
+        { "q": "As notas que o aluno tirou em outra escola não aparecem no histórico.", "a": "Seus históricos e códigos de compartilhamento mostram só os cursos da sua escola. Para incluir notas de uma escola anterior, abra o histórico do aluno e use Adicionar nota anterior." },
+        { "q": "Posso emitir um certificado para um aluno que desistiu do curso?", "a": "Sim, mas antes você recebe um aviso e precisa confirmar." }
       ]
     },
     "admin-multi-school": {
@@ -827,7 +830,8 @@
       "problems": [
         { "q": "Os alunos dizem que não veem a nota.", "a": "As notas estão retidas. Abra Tentativas e correção e toque em Liberar notas." },
         { "q": "A média do aluno ou do responsável ainda não inclui o questionário.", "a": "Notas seguradas não contam nas notas do aluno e do responsável até você tocar em Liberar notas. O questionário continua aparecendo como feito." },
-        { "q": "Diz que não foi possível salvar a nova ordem das perguntas.", "a": "As perguntas voltaram à ordem salva. Verifique sua conexão e mova a pergunta de novo." }
+        { "q": "Diz que não foi possível salvar a nova ordem das perguntas.", "a": "As perguntas voltaram à ordem salva. Verifique sua conexão e mova a pergunta de novo." },
+        { "q": "O que acontece com as notas quando despublico um questionário?", "a": "Ele deixa de contar em todas as notas e médias até você publicá-lo de novo. Antes, você vê quantos alunos têm um resultado." }
       ]
     },
     "teacher-grading": {
@@ -850,7 +854,8 @@
         "Os alunos veem a nota e o comentário."
       ],
       "problems": [
-        { "q": "A nota salva ficou menor do que digitei.", "a": "O trabalho chegou atrasado e a penalidade da tarefa foi aplicada. Dê uma prorrogação com Dispensar penalidade por atraso se não deveria contar." }
+        { "q": "A nota salva ficou menor do que digitei.", "a": "O trabalho chegou atrasado e a penalidade da tarefa foi aplicada. Dê uma prorrogação com Dispensar penalidade por atraso se não deveria contar." },
+        { "q": "Um aluno não aparece mais no diário de notas", "a": "Ele saiu do curso. Abra Alunos que saíram, abaixo do diário de notas, para ver as notas como estavam naquele dia. Ficam ali por um ano e não podem ser alteradas." }
       ]
     },
     "teacher-announcements-reminders": {
@@ -936,7 +941,9 @@
         "Você vê os canais dos seus cursos e consegue responder neles."
       ],
       "problems": [
-        { "q": "A tradução não está disponível.", "a": "Mensagens curtas e mensagens já no seu idioma não são traduzidas. Se aparecer indisponível, tente mais tarde." }
+        { "q": "A tradução não está disponível.", "a": "Mensagens curtas e mensagens já no seu idioma não são traduzidas. Se aparecer indisponível, tente mais tarde." },
+        { "q": "O que acontece quando apago uma conversa direta?", "a": "Ela some só para você, com as mensagens até agora. A outra pessoa mantém tudo. Se um de vocês escrever de novo, ela volta só com as mensagens novas." },
+        { "q": "Quantas pessoas podem estar em um grupo?", "a": "Alunos e responsáveis podem criar grupos de até 20 pessoas. Professores, funcionários e administradores podem criar grupos maiores." }
       ]
     },
     "staff-getting-started": {

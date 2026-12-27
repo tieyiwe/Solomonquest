@@ -202,7 +202,7 @@ export const adminGuides: Guide[] = [
           field("name", "Program Name *", undefined, "Bachelor of Science in Nursing"),
           row([field("code", "Program Code", undefined, "BSN"), field("lvl", "Level", undefined, "Undergraduate, Graduate, etc.")]),
           row([field("start", "Start date *"), field("end", "Finish date *")]),
-          toggle("active", "Active", true, "Inactive programs are hidden from course creation"),
+          toggle("active", "Active", true, "An inactive program is closed: nobody new can apply, join or be added"),
           row([btn("c", "Cancel", "outline"), btn("create", "Create Program")], "end"),
         ]),
         toast("ok", "Program created"),
@@ -217,6 +217,9 @@ export const adminGuides: Guide[] = [
       { title: "Create", text: "You can set the tuition and registration fee in the same form. Then tap Create Program.", target: "create", set: { d: { open: false }, ok: { open: true } }, tip: "Program-wide chat is created for you, covering all of the program's classes." },
       { title: "When it finishes", text: "Nothing closes by itself. From the finish date, admins are reminded to tap Close program, or Change finish date if classes were postponed. After closing, you are reminded to set the dates of the next period and can open it for applications again.", target: "tbl" },
       { title: "Delete a program", text: "After you confirm, you are asked for your login password, so nobody deletes a program by accident. Deleted programs are listed under Deleted programs.", target: "tbl" },
+    ],
+    troubleshoot: [
+      { problem: "What happens when I close a program?", fix: "Nobody new can apply to it, join it or be added to it, and applicants don't see it. Applications already sent can still be decided." },
     ],
     related: ["admin-courses", "admin-tuition-plans"],
   },
@@ -583,6 +586,9 @@ export const adminGuides: Guide[] = [
       { title: "Issue by hand", text: "On Issued, Issue certificate lets you award one for work done outside the platform.", screen: "i", target: "manual" },
       { title: "Revoke if needed", text: "Revoke marks it invalid. The verification page will say so. Add an internal reason if you like.", target: "it:0:3", set: { d: { open: true } } },
     ],
+    troubleshoot: [
+      { problem: "Can I issue a certificate to a student who dropped the course?", fix: "Yes, but you're warned and asked to confirm first." },
+    ],
     related: ["admin-certificate-settings", "student-certificates"],
   },
   {
@@ -735,7 +741,7 @@ export const adminGuides: Guide[] = [
     ],
     troubleshoot: [
       { problem: "Parents say they didn't get the email", fix: "They may have turned off Progress digest or email in their notification settings. It's still in their in-app notifications unless they turned the digest off." },
-      { problem: "A student shows \"no parent linked\"", fix: "Link a parent from Users → Parents → Invite Parent/Guardian. Only linked parents get a digest." },
+      { problem: "A student shows \"no parent linked\"", fix: "Link a parent from Users → Parents → Invite Parent/Guardian. Only parents who are linked and belong to your school get a digest." },
     ],
     related: ["admin-link-parent", "parent-progress-digest"],
   },
