@@ -77,6 +77,11 @@ export function readRecovered(): void {
   if (f && f.reads > 0) f.reads--;
 }
 
+/** True once a table read has failed (and wasn't made up for) in this request: what was worked out from it may have holes. */
+export function aReadFailed(): boolean {
+  return (requests.getStore()?.reads ?? 0) > 0;
+}
+
 /** Runs `fn` apart from the request being answered: what fails in it says nothing about that answer (a settings read, the Health page's own checks). */
 export function outsideRequest<T>(fn: () => T): T {
   return requests.exit(fn);

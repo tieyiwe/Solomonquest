@@ -67,7 +67,7 @@ router.get(
   async (req: AuthenticatedRequest, res: Response): Promise<void> => {
     try {
       const now = new Date();
-      const firstOfMonth = new Date(now.getFullYear(), now.getMonth(), 1).toISOString();
+      const firstOfMonth = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)).toISOString();
 
       const [
         schoolsRes,
@@ -941,6 +941,10 @@ router.delete(
   async (req: AuthenticatedRequest, res: Response): Promise<void> => {
     try {
       const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
+      if (!/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id)) {
+        res.status(404).json({ error: "User not found" });
+        return;
+      }
 
       const { data: profile } = await supabaseAdmin
         .from("profiles")
@@ -1056,7 +1060,7 @@ router.get(
       const months: string[] = [];
       const now = new Date();
       for (let i = 11; i >= 0; i--) {
-        const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+        const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - i, 1));
         months.push(d.toISOString().slice(0, 7)); // "YYYY-MM"
       }
 
