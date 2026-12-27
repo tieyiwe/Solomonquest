@@ -637,3 +637,8 @@ Each entry is a kind of bug that was missed before. Check every one on every swe
 - **Many small sums rounded before they are added:** 200 answers at a fraction of a cent showed $0.00. Add first, round last.
 - **A daily cost limit that counts items, not work:** translating the same message again after each edit was free. Count what is paid for.
 - **Malformed input on write routes:** no body, a wrong type or an odd id gave a 500, some without signing in. `suites/fuzz` tries every write route.
+- **Saved settings merged into a value that was never read:** the read failed, the save started from the defaults, and every other choice was wiped (a feature a school had switched off came back on). A save that merges stops when it can't read what is there.
+- **A failure test that picks requests by their position:** "break the third one" broke another request after each change, and some were never tried. A failure test names the request it breaks, and fails when that request never happens.
+- **"Was this sent recently?" asked before a send without a lock:** two people, or a double click, both got "no" and every student got each reminder twice. Claim the send first; test by sending twice at once, and with two copies of the server.
+- **A list cut at a safety limit without a word:** totals were worked out on the part that fitted. Past the limit, refuse and say so.
+- **Public prices when the price can't be read:** a paid course was shown as free. Public price pages follow the rules of money pages: say that it can't be shown.

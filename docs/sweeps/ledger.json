@@ -1222,7 +1222,12 @@
   "File names and CSV files with accents": null,
   "Many small sums rounded before they are added": null,
   "A daily cost limit that counts items, not work": null,
-  "Malformed input on write routes": null
+  "Malformed input on write routes": null,
+  "Saved settings merged into a value that was never read": null,
+  "A failure test that picks requests by their position": null,
+  "\"Was this sent recently?\" asked before a send without a lock": null,
+  "A list cut at a safety limit without a word": null,
+  "Public prices when the price can't be read": null
  },
  "runs": [
   {
