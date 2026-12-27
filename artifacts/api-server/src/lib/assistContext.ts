@@ -47,3 +47,26 @@ export function helpOf(userId: string | null | undefined): HelpingContext | null
   const ctx = helping.getStore();
   return ctx && userId && ctx.helpedId === userId ? ctx : null;
 }
+
+/**
+ * The "View as" (or Test Mode) sign-in the current request comes from
+ * (lib/viewAs.ts): the audit log says that someone else was at the keyboard.
+ */
+export interface ViewingContext {
+  /** Its id in view_as_sessions. */
+  viewId: string;
+  /** Whose account. */
+  viewedId: string;
+}
+
+const viewing = new AsyncLocalStorage<ViewingContext>();
+
+export function runInViewAs(ctx: ViewingContext, fn: () => void): void {
+  viewing.run(ctx, fn);
+}
+
+/** The view in which someone acts as `userId` right now, or null. */
+export function viewAsOf(userId: string | null | undefined): ViewingContext | null {
+  const ctx = viewing.getStore();
+  return ctx && userId && ctx.viewedId === userId ? ctx : null;
+}

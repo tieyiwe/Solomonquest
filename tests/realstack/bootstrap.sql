@@ -51,6 +51,21 @@ create table if not exists auth.sessions (
   user_id uuid not null references auth.users(id) on delete cascade,
   created_at timestamptz default now()
 );
+-- Two-step sign-in (a code app), and where newer versions of Supabase Auth keep the links they sent.
+alter table auth.users add column if not exists recovery_sent_at timestamptz;
+create table if not exists auth.mfa_factors (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  friendly_name text, factor_type text, status text, secret text,
+  created_at timestamptz not null default now(), updated_at timestamptz not null default now()
+);
+create table if not exists auth.one_time_tokens (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  token_type text not null, token_hash text not null, relates_to text not null,
+  created_at timestamp not null default now(), updated_at timestamp not null default now(),
+  unique (user_id, token_type)
+);
 create or replace function auth.uid() returns uuid language sql stable as $$
   select nullif(coalesce(current_setting('request.jwt.claim.sub', true),
     (current_setting('request.jwt.claims', true)::jsonb ->> 'sub')), '')::uuid $$;

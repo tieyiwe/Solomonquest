@@ -50,7 +50,7 @@ const text = (v: unknown, max: number): string | null => (typeof v === "string" 
 let unavailableUntil = 0;
 
 /** Watches one request's answer and records it. Call once, before the route runs. */
-export function watchSchoolChange(req: Request, res: Response, who: { userId: string; schoolId: string; role: string; via: ChangeVia; helpSession?: string }): void {
+export function watchSchoolChange(req: Request, res: Response, who: { userId: string; schoolId: string; role: string; via: ChangeVia; helpSession?: string; viewAs?: string | null }): void {
   const method = req.method.toUpperCase();
   if (method === "GET" || method === "HEAD" || method === "OPTIONS") return;
   const path = cleanPath((req.originalUrl || req.url || "").split("?")[0].replace(/^\/api(?=\/|$)/i, ""));
@@ -87,8 +87,17 @@ export function watchSchoolChange(req: Request, res: Response, who: { userId: st
       page: pageOf(req),
       // Made by a helper in this person's account (help-sessions-safety.sql).
       ...(who.helpSession ? { help_session: who.helpSession } : {}),
+      // Made during "View as" this person (view-as-standing.sql).
+      ...(who.viewAs ? { view_as: who.viewAs } : {}),
     };
-    void Promise.resolve(supabaseAdmin.from("school_change_log").insert(row))
+    const insert = async () => {
+      const first = await supabaseAdmin.from("school_change_log").insert(row);
+      // view-as-standing.sql hasn't been run: without the mark, as before.
+      if (!first.error || !("view_as" in row) || (first.error.code !== "PGRST204" && first.error.code !== "42703")) return first;
+      const { view_as: _v, ...rest } = row;
+      return supabaseAdmin.from("school_change_log").insert(rest);
+    };
+    void insert()
       .then(({ error: err }) => {
         if (!err) return;
         // Most likely school-live-view.sql hasn't run yet: ask again in a minute.

@@ -857,7 +857,22 @@ select * from (values
     and exists (select 1 from pg_trigger where tgname='sq_views_end_deleted' and tgrelid=to_regclass('public.profiles') and tgenabled <> 'D')
     and exists (select 1 from pg_trigger where tgname='sq_views_end_owner' and tgrelid=to_regclass('public.schools') and tgenabled <> 'D')
     and exists (select 1 from pg_trigger where tgname='sq_views_end_owner' and tgrelid=to_regclass('public.school_owner_power_grants') and tgenabled <> 'D')
-    and exists (select 1 from pg_trigger where tgname='sq_views_end_closed_out' and tgrelid=to_regclass('public.school_member_suspensions') and tgenabled <> 'D')),
+    and exists (select 1 from pg_trigger where tgname='sq_views_end_closed_out' and tgrelid=to_regclass('public.school_member_suspensions') and tgenabled <> 'D')
+    and to_regprocedure('public.sq_view_before(uuid)') is not null
+    and to_regprocedure('public.sq_view_after(uuid, uuid, jsonb)') is not null
+    and not coalesce(has_function_privilege('authenticated', to_regprocedure('public.sq_view_before(uuid)'), 'execute'), true)
+    and not coalesce(has_function_privilege('authenticated', to_regprocedure('public.sq_view_after(uuid, uuid, jsonb)'), 'execute'), true)
+    and exists (select 1 from information_schema.columns where table_schema='public' and table_name='school_change_log' and column_name='view_as')),
+
+  ('view-as-standing.sql: an ended view reads nothing more from the database, live updates or files',
+    (select count(*) from pg_policies where policyname='sq_ended_views_out' and permissive='RESTRICTIVE' and cmd='ALL') = 11),
+
+  ('view-as-standing.sql: no code app or other new way to sign in added from a view (false: switch multi-factor sign-in off in Supabase, Authentication, Multi-Factor)',
+    to_regprocedure('public.sq_no_new_way_in_from_view()') is not null
+    and not exists (select 1 from unnest(array['auth.mfa_factors', 'auth.identities', 'auth.webauthn_credentials']) x(t)
+      where to_regclass(x.t) is not null
+        and exists (select 1 from pg_attribute a where a.attrelid = to_regclass(x.t) and a.attname = 'user_id' and not a.attisdropped)
+        and not exists (select 1 from pg_trigger g where g.tgname='sq_no_new_way_in_from_view' and g.tgrelid = to_regclass(x.t) and g.tgenabled <> 'D'))),
 
   ('school-money-records.sql: the books of a deleted school kept for its owner; no deletion while money is owed or held',
     (select count(*) from pg_class c join pg_namespace n on n.oid = c.relnamespace

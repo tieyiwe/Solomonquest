@@ -15,6 +15,7 @@
 import { makeCtx } from "../../realctx.mjs";
 import { alias } from "../../harness.mjs";
 import { gw } from "../../gateway.mjs";
+import { SERVICE_KEY } from "../../keys.mjs";
 import { seedObject as coreSeed } from "../seed-core.mjs";
 
 function seedObject() {
@@ -146,6 +147,138 @@ await check("nothing else ends a view: the person's school switch, a course, a m
   sql(`update profiles set first_name = 'Sammy', online_at = now() where id = '${u("s1")}'`);
   sql(`insert into course_enrollments (course_id, student_id, status) values ('${u("cA2")}', '${u("s2")}', 'active') on conflict do nothing`);
   await open(v, "unrelated changes");
+});
+
+// ─── Second look (same sweep) ───────────────────────────────────────────────
+
+const pgrst = async (path, token) => {
+  const r = await fetch(`http://127.0.0.1:${gw.port}/rest/v1${path}`, { headers: { authorization: `Bearer ${token}`, apikey: token } });
+  const text = await r.text();
+  let json = null; try { json = JSON.parse(text); } catch {}
+  return { status: r.status, json };
+};
+
+await check("one view at a time: a view can't open another, which would run in the viewed person's name and outlive the viewer's rights", async () => {
+  sql(`update profiles set test_mode_enabled = true, test_mode_admin_access = true where id = '${u("s2")}'`);
+  for (const viewer of ["s2", "super"]) {
+    const v = await viewAs(viewer, "adminA2");
+    const r = await api("POST", `/admin/impersonate/${u("s1")}`, v, {});
+    expect(r.status === 403 && r.json.code === "view_as_nested", `${viewer}: a view inside a view answered ${show(r)}`);
+  }
+  expect(one(`select count(*) from view_as_sessions where viewed_by = '${u("adminA2")}'`) === "0", "a view was opened in the viewed admin's name");
+  await viewAs("adminA2", "s1"); // the admin themself still can
+});
+
+await check("someone locked out can't be viewed: the sign-in page would sign the viewer out with them", async () => {
+  sql(`update profiles set is_suspended = true where id = '${u("s1")}'; insert into school_member_suspensions (school_id, user_id) values ('${u("sA")}', '${u("s2")}') on conflict do nothing`);
+  for (const [viewer, who] of [["adminA", "s1"], ["super", "s1"], ["adminA", "s2"], ["super", "s2"]]) {
+    const r = await call("POST", `/admin/impersonate/${who}`, viewer, {});
+    expect(r.status === 409 && r.json.code === "view_as_locked", `${viewer} -> ${who}: ${show(r)}`);
+  }
+  sql(`update schools set is_active = false where id = '${u("sB")}'`);
+  const r = await call("POST", `/admin/impersonate/sB1`, "super", {});
+  expect(r.status === 409, `in a suspended school: ${show(r)}`);
+});
+
+await check("a demotion that lands while a view is being opened: no view is handed out, and none stays open", async () => {
+  const wait = gw.generatedLinks.length;
+  // The sign-in service answers slowly; meanwhile the viewer loses the role.
+  sql(`create or replace function sq_test_demote() returns trigger language plpgsql as $$ begin
+      update public.school_memberships set role = 'teacher' where user_id = '${u("adminA2")}'; update public.profiles set role = 'teacher' where id = '${u("adminA2")}'; return new; end $$;
+    create trigger sq_test_demote before insert on auth.sessions for each row execute function sq_test_demote()`);
+  let r;
+  try { r = await call("POST", "/admin/impersonate/s1", "adminA2", {}); }
+  finally { sql("drop trigger if exists sq_test_demote on auth.sessions; drop function if exists sq_test_demote()"); }
+  expect(gw.generatedLinks.length > wait, "the view never got as far as the sign-in service: nothing was tested");
+  expect(r.status === 403 && !r.json.session, `someone who is no longer an admin was given a view: ${show(r)}`);
+  expect(one(`select count(*) from auth.sessions where user_id = '${u("s1")}'`) === "0", "the view's sign-in was left open");
+});
+
+await check("viewing someone who hasn't set up their account leaves it as it was: not signed in, not confirmed, and the link in their mailbox still works", async () => {
+  sql(`update auth.users set email_confirmed_at = null, last_sign_in_at = null, recovery_token = '' where id = '${u("s1")}'`);
+  const link = (await auth("POST", "/admin/generate_link", SERVICE_KEY, { type: "recovery", email: "s1@x.test", redirectTo: "http://localhost/auth/reset-password" })).json.action_link;
+  expect(!!link, "no set-up link");
+  const v = await viewAs("adminA", "s1");
+  await open(v, "the view itself");
+  expect(one(`select coalesce(email_confirmed_at::text, '-') || coalesce(last_sign_in_at::text, '-') from auth.users where id = '${u("s1")}'`) === "--", "the view counts as the student having signed in and confirmed their address");
+  const opened = await fetch(link, { redirect: "manual" });
+  expect(/access_token=/.test(opened.headers.get("location") ?? ""), `the student's set-up link stopped working: ${opened.headers.get("location")}`);
+  // Someone who did sign in keeps their own date; one who signs in during the view keeps that.
+  sql(`update auth.users set email_confirmed_at = '2026-01-02', last_sign_in_at = '2026-01-03' where id = '${u("s2")}'`);
+  await viewAs("adminA", "s2");
+  expect(one(`select last_sign_in_at::date::text from auth.users where id = '${u("s2")}'`) === "2026-01-03", "the date of their last sign-in became the view's");
+});
+
+await check("a view adds no way of its own into the account (a code app would also stop the owner's new passwords); the person themself can", async () => {
+  const v = await viewAs("adminA", "s1");
+  const r = await auth("POST", "/factors", v, { friendly_name: "mine" });
+  expect(r.status >= 400 && one("select count(*) from auth.mfa_factors") === "0", `the viewer's code app was registered: ${show(r)}`);
+  await auth("POST", "/logout?scope=local", v);
+  const own = (await auth("POST", "/token?grant_type=password", null, { email: "s1@x.test", password: "pw-s1@x.test" })).json.access_token;
+  expect((await auth("POST", "/factors", own, { friendly_name: "my phone" })).status === 200, "the person themself was refused");
+  sql("delete from auth.mfa_factors");
+});
+
+await check("an ended view reads nothing more straight from the database, nor changes files; the person themself does", async () => {
+  sql(`insert into internal_messages (school_id, from_user_id, to_user_id, subject, body) values ('${u("sA")}', '${u("tA")}', '${u("s1")}', 'Private', 'for Sam only')`);
+  const read = async (t) => { const n = {}; for (const [k, p] of [["messages", "/internal_messages?select=id"], ["profile", "/profiles?select=id"]]) n[k] = (await pgrst(p, t)).json?.length ?? -1; return n; };
+  const v = await viewAs("adminA", "s1");
+  const during = await read(v);
+  expect(during.messages === 1 && during.profile === 1, `during the view: ${JSON.stringify(during)} (nothing would be tested)`);
+  await auth("POST", "/logout?scope=local", v);
+  const after = await read(v);
+  expect(after.messages === 0 && after.profile === 0, `after the view ended its token still reads ${JSON.stringify(after)}`);
+  const own = (await auth("POST", "/token?grant_type=password", null, { email: "s1@x.test", password: "pw-s1@x.test" })).json.access_token;
+  expect((await read(own)).messages === 1, "the person themself reads nothing any more");
+  expect(one("select count(*) from pg_policies where policyname = 'sq_ended_views_out' and tablename = 'objects'") === "1", "files have no such rule");
+});
+
+await check("what is done during a view is logged with the name of the person at the keyboard, and isn't the viewed person's own visit", async () => {
+  sql(`update profiles set online_at = null; delete from user_activity_days; delete from platform_audit_log; delete from school_change_log`);
+  const v = await viewAs("super", "adminA2");
+  ok(await api("PATCH", `/users/${u("tA")}/role`, v, { role: "staff" }), "a change");
+  expect((await api("POST", "/activity-log", v, { action: "login" })).status === 201, "login");
+  await ctx.quiet?.();
+  await new Promise((r) => setTimeout(r, 400));
+  expect(one("select count(*) from platform_audit_log where action = 'login'") === "0", "the view was logged as the viewed person signing in");
+  expect(one(`select coalesce(online_at::text, '-') from profiles where id = '${u("adminA2")}'`) === "-" && one(`select count(*) from user_activity_days where user_id = '${u("adminA2")}'`) === "0", "the viewed person counts as online today");
+  const log = ok(await call("GET", "/activity-log", "adminA"), "the school's log").entries.find((e) => e.action === "user.role_changed");
+  expect(log?.viewAs?.helper === "Sue Per" && log.viewAs.account === "Abe Second", `the school's log doesn't say who did it: ${JSON.stringify(log?.viewAs)}`);
+  expect(one(`select count(*) from school_change_log where view_as is not null and user_id = '${u("adminA2")}'`) === "1", "the change log doesn't mark it");
+  ok(await call("PATCH", `/users/tA/role`, "adminA2", { role: "teacher" }), "their own change");
+  await new Promise((r) => setTimeout(r, 300));
+  const own = ok(await call("GET", "/activity-log", "adminA"), "log").entries.find((e) => e.action === "user.role_changed");
+  expect(own.viewAs === null, "the admin's own change is shown as someone else's");
+});
+
+await check("the reset link an admin sends opens the page where a new password is chosen", async () => {
+  gw.generatedLinks.length = 0;
+  ok(await call("POST", "/users/s1/reset-password", "adminA", {}), "send");
+  const to = gw.generatedLinks.at(-1)?.options.redirectTo ?? "";
+  expect(/\/auth\/reset-password$/.test(to), `the link leads to "${to}"`);
+});
+
+await check("a school admin's view of someone who is put on the platform team ends at once (super admin or supervisor)", async () => {
+  for (const [who, change] of [["tA", async () => ok(await call("PATCH", "/super-admin/users/tA/role", "super", { role: "super_admin" }), "promote")], ["s2", async () => sql(`update profiles set role = 'platform_supervisor', school_id = null where id = '${u("s2")}'`)]]) {
+    const v = await viewAs("adminA", who);
+    await change();
+    await over(v, who);
+  }
+});
+
+await check("someone who signed up with another person's address doesn't get the platform console when that person is invited to it", async () => {
+  // The stranger's sign-up: never confirmed, no school, a password only they know.
+  sql(`update profiles set role = null, school_id = null where id = '${u("s3")}'; delete from school_memberships where user_id = '${u("s3")}';
+    update auth.users set email_confirmed_at = null, last_sign_in_at = null where id = '${u("s3")}'`);
+  const invited = await call("POST", "/super-admin/platform-team/invite", "super", { email: "s3@x.test", firstName: "Real", lastName: "Person" });
+  expect(invited.status === 201 && invited.json.link.kind === "set_up", `invite: ${show(invited)}`);
+  await fetch(invited.json.link.url, { redirect: "manual" }); // the invited person opens the link: the address is confirmed
+  const r = await auth("POST", "/token?grant_type=password", null, { email: "s3@x.test", password: "pw-s3@x.test" });
+  expect(r.status !== 200, "the stranger's password opens the supervisor's account");
+  // Someone who confirmed their address keeps the password they have.
+  sql(`update profiles set role = null, school_id = null where id = '${u("s2")}'; delete from school_memberships where user_id = '${u("s2")}'; update auth.users set email_confirmed_at = now(), last_sign_in_at = now() where id = '${u("s2")}'`);
+  expect((await call("POST", "/super-admin/platform-team/invite", "super", { email: "s2@x.test" })).status === 201, "invite 2");
+  expect((await auth("POST", "/token?grant_type=password", null, { email: "s2@x.test", password: "pw-s2@x.test" })).status === 200, "a confirmed account lost its password");
 });
 
 process.exit(ctx.finish() ? 1 : 0);

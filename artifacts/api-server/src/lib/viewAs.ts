@@ -1,5 +1,6 @@
 import type { Request } from "express";
 import { decodeJwt } from "jose";
+import { logger } from "./logger";
 import { newAnonAuthClient, supabaseAdmin } from "./supabase";
 
 /**
@@ -39,8 +40,22 @@ export interface ViewAsSession {
   refresh_token: string;
 }
 
+/**
+ * How this person's sign-in stands before a view opens (view-as-standing.sql,
+ * sq_view_before): a view is a real sign-in, so Supabase Auth would note them
+ * as having signed in and confirmed their address, and the set-up or "Forgot
+ * password" link waiting in their mailbox would stop working. Asked before
+ * the view's link is made; openViewAs puts it back. Null when the SQL hasn't
+ * been run, or can't be read: the view opens as it always did.
+ */
+export async function signInBefore(userId: string): Promise<unknown> {
+  const { data, error } = await supabaseAdmin.rpc("sq_view_before", { p_user: userId });
+  if (error && !notThere(error)) logger.warn({ err: error.message }, "[view-as] the sign-in's state couldn't be read");
+  return error ? null : data;
+}
+
 /** Redeems a one-time link and marks the sign-in it gives. Throws when either fails: an unmarked one is never handed out. */
-export async function openViewAs(hashedToken: string, by: { id: string; superAdmin: boolean }): Promise<ViewAsSession> {
+export async function openViewAs(hashedToken: string, by: { id: string; superAdmin: boolean }, before: unknown = null): Promise<ViewAsSession> {
   // On a client of its own: verifyOtp() signs the client it runs on in as this person.
   const { data, error: refused } = await newAnonAuthClient().auth.verifyOtp({ type: "email", token_hash: hashedToken });
   const s = data?.session;
@@ -54,7 +69,22 @@ export async function openViewAs(hashedToken: string, by: { id: string; superAdm
   if (error && (error.code === "42703" || error.code === "PGRST204")) ({ error } = await mark({}));
   // The SQL hasn't been run: help sessions are closed too until it has (they need the same file).
   if (error && error.code !== "42P01" && error.code !== "PGRST205") throw new Error(error.message);
+  if (before) {
+    const { error: kept } = await supabaseAdmin.rpc("sq_view_after", { p_session: id, p_user: s.user.id, p_before: before });
+    if (kept) logger.warn({ err: kept.message }, "[view-as] the sign-in's state couldn't be put back");
+  }
   return { access_token: s.access_token, refresh_token: s.refresh_token };
+}
+
+/** Ends one view that was just opened (what allowed it is no longer so). */
+export async function endView(session: ViewAsSession): Promise<void> {
+  const id = signInOf(session.access_token);
+  if (id) {
+    known.delete(id);
+    await supabaseAdmin.from("view_as_sessions").update({ ended_at: new Date().toISOString() }).eq("session_id", id).is("ended_at", null);
+  }
+  const { error } = await supabaseAdmin.auth.admin.signOut(session.access_token, "local");
+  if (error) logger.warn({ err: error.message }, "[view-as] a refused view's sign-in couldn't be ended");
 }
 
 export type Viewer = "admin" | "super_admin";
@@ -64,7 +94,7 @@ export type Viewer = "admin" | "super_admin";
  * allowed went away: view-as-standing.sql), so one that is open is looked at
  * again after LIVE_MS, and before every change.
  */
-interface Seen { who: Viewer | null; ended: boolean; at: number }
+interface Seen { who: Viewer | null; ended: boolean; at: number; id: string }
 const known = new Map<string, Seen>();
 const LIVE_MS = 2_000;
 /** Test hook. */
@@ -84,7 +114,7 @@ async function seen(req: Request, fresh = false): Promise<Seen | null> {
   }
   if (error) throw Object.assign(new Error(error.message), { code: error.code });
   const row = data as { by_super_admin?: boolean | null; ended_at?: string | null } | null;
-  const now: Seen = { who: row ? (row.by_super_admin ? "super_admin" : "admin") : null, ended: !!row?.ended_at, at: Date.now() };
+  const now: Seen = { who: row ? (row.by_super_admin ? "super_admin" : "admin") : null, ended: !!row?.ended_at, at: Date.now(), id };
   if (known.size > 5000) known.clear();
   known.set(id, now);
   return now;
@@ -93,6 +123,25 @@ async function seen(req: Request, fresh = false): Promise<Seen | null> {
 /** Who is behind this request when it comes from a View as or Test Mode session, or null. Throws when it can't tell. */
 export async function viewedBy(req: Request): Promise<Viewer | null> {
   return (await seen(req))?.who ?? null;
+}
+
+/** The view this request comes from (its id in view_as_sessions), or null: for the logs, which name both people. */
+export async function viewOf(req: Request): Promise<string | null> {
+  const s = await seen(req).catch(() => null);
+  return s?.who ? s.id : null;
+}
+
+/** Who was at the keyboard, and in whose account, for entries written during a view (lib/auditLog.ts, lib/schoolChangeLog.ts). */
+export async function viewNames(ids: string[]): Promise<Map<string, { helper: string; account: string }>> {
+  const out = new Map<string, { helper: string; account: string }>();
+  if (!ids.length) return out;
+  const { data: views } = await supabaseAdmin.from("view_as_sessions").select("session_id, viewed_by, user_id").in("session_id", [...new Set(ids)]);
+  const people = [...new Set((views ?? []).flatMap((v) => [v.viewed_by, v.user_id]).filter((x): x is string => !!x))];
+  if (!people.length) return out;
+  const { data: names } = await supabaseAdmin.from("profiles").select("id, first_name, last_name, email").in("id", people);
+  const nameOf = new Map((names ?? []).map((p) => [p.id as string, [p.first_name, p.last_name].filter(Boolean).join(" ") || String(p.email ?? "")]));
+  for (const v of views ?? []) out.set(v.session_id as string, { helper: nameOf.get(v.viewed_by as string) ?? "", account: nameOf.get(v.user_id as string) ?? "" });
+  return out;
 }
 
 /**

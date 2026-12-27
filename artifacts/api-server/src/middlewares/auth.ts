@@ -7,12 +7,12 @@ import { verifyAccessToken } from "../lib/verifyToken";
 import { recordUserActivity } from "../lib/userActivity";
 import { ASSIST_REFUSED, assistOnOwnAccount, recordAssistChange, resolveViewSession, tabSessionOf, VIEW_PERMISSION, type SessionMode, type ViewSession } from "../lib/viewSession";
 import { RECORDED_ROLES, watchSchoolChange } from "../lib/schoolChangeLog";
-import { runInAssist, runInHelp } from "../lib/assistContext";
+import { runInAssist, runInHelp, runInViewAs } from "../lib/assistContext";
 import { effectivePermissions, getGrantedPermissions, isMissingSupervisorTable, normalizePermissions } from "../lib/platformPermissions";
 import { isSuspendedIn } from "../lib/memberSuspensions";
 import { onAnswered } from "../lib/onAnswered";
 import { staleSchoolRefusal } from "../lib/activeSchoolGuard";
-import { viewedBy, viewIsOver } from "../lib/viewAs";
+import { viewedBy, viewIsOver, viewOf } from "../lib/viewAs";
 import { helpTokenOf, recordHelpAction, resolveHelp, type HelpContext } from "../lib/helpSessions";
 
 export interface AuthenticatedRequest extends Request {
@@ -26,6 +26,8 @@ export interface AuthenticatedRequest extends Request {
   assistSession?: ViewSession;
   /** Set while a helper works in this account through a help session (lib/helpSessions.ts): userId, userRole and schoolId are the person being helped. */
   helpSession?: HelpContext;
+  /** Set while the request comes from a "View as" or Test Mode sign-in (lib/viewAs.ts): the view's id. userId is the person viewed. */
+  viewAs?: string;
 }
 
 type CachedProfile = NonNullable<ReturnType<typeof getCachedProfile>>;
@@ -233,9 +235,11 @@ async function authenticate(
     // that ran out, not an hour later.
     try {
       if (await viewIsOver(req)) {
-        res.status(401).json({ error: "Invalid token" });
+        // The code: the app takes the viewer back to their own account (web: lib/viewOnly.ts).
+        res.status(401).json({ error: "This view of someone else's account has ended.", code: "view_over" });
         return;
       }
+      req.viewAs = (await viewOf(req)) ?? undefined;
     } catch (err) {
       logger.error({ err: (err as { message?: string })?.message ?? String(err) }, "[auth] view lookup failed");
       res.status(503).json({ error: "Service temporarily unavailable. Please try again." });
@@ -353,7 +357,7 @@ async function authenticate(
 
     // What the school's admins and staff change (or try to), for School assist.
     if (isWrite && cached?.schoolId && cached.role && RECORDED_ROLES.has(cached.role)) {
-      watchSchoolChange(req, res, { userId: verified.id, schoolId: cached.schoolId, role: cached.role, via: "school" });
+      watchSchoolChange(req, res, { userId: verified.id, schoolId: cached.schoolId, role: cached.role, via: "school", viewAs: req.viewAs });
     }
 
     // Settings → Role Permissions: a feature the school switched off for this
@@ -365,9 +369,10 @@ async function authenticate(
     }
 
     // Presence + daily activity (throttled, fire-and-forget; see lib/userActivity.ts).
-    recordUserActivity(verified.id, cached?.schoolId ?? null, cached?.role ?? null);
+    // Not from a view: the person themself wasn't here.
+    if (!req.viewAs) recordUserActivity(verified.id, cached?.schoolId ?? null, cached?.role ?? null);
 
-    next();
+    continueIn(req, next);
   } catch (_err) {
     res.status(401).json({ error: "Unauthorized" });
   }
@@ -387,6 +392,7 @@ export async function optionalAuth(
       const verified = await verifyAccessToken(token);
       // A view that is over is nobody (a lookup that fails: nobody, too).
       if (verified && !(await viewIsOver(req))) {
+        req.viewAs = (await viewOf(req)) ?? undefined;
         req.userId = verified.id;
         const cached = await loadAuthProfile(verified.id, tab?.mode === "assist");
         // A suspended account or school is treated as anonymous here.
@@ -434,6 +440,7 @@ function continueIn(req: AuthenticatedRequest, next: NextFunction): void {
   const h = req.helpSession;
   if (h) runInHelp({ sessionId: h.id, helpedId: h.helpedId, helperId: h.helperId, schoolId: h.schoolId }, () => next());
   else if (s) runInAssist({ sessionId: s.id, userId: s.userId, schoolId: s.schoolId }, () => next());
+  else if (req.viewAs && req.userId) runInViewAs({ viewId: req.viewAs, viewedId: req.userId }, () => next());
   else next();
 }
 

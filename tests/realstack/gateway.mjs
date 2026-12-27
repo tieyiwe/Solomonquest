@@ -98,6 +98,23 @@ async function createUser({ email, password, user_metadata, email_confirm, invit
   return rows[0];
 }
 
+// "recovery" (forgot password, set-up) and "magiclink" (View as) share ONE place per account in GoTrue
+// (users.recovery_token, and a row of one_time_tokens): each new one replaces the last, and only the one
+// that stands there opens.
+const oneSlot = (type) => type === "recovery" || type === "magiclink";
+async function keepLink(userId, tok) {
+  await pool.query("update auth.users set recovery_token = $2 where id = $1", [userId, tok]);
+  await pool.query(`do $$ begin if to_regclass('auth.one_time_tokens') is not null then delete from auth.one_time_tokens where user_id = '${userId}' and token_type::text = 'recovery_token'; end if; end $$`);
+  if (tok) await pool.query("insert into auth.one_time_tokens (user_id, token_type, token_hash, relates_to) values ($1, 'recovery_token', $2, '')", [userId, tok]).catch(() => {});
+}
+async function linkStands(rec) {
+  if (!oneSlot(rec.type)) return true;
+  const { rows } = await pool.query("select recovery_token from auth.users where id = $1", [rec.userId]);
+  if (rows[0]?.recovery_token !== rec.tok) return false;
+  const t = await pool.query("select token_hash from auth.one_time_tokens where user_id = $1 and token_type::text = 'recovery_token'", [rec.userId]).catch(() => null);
+  return !t || t.rows[0]?.token_hash === rec.tok;
+}
+
 async function handleAuth(req, res, path, url) {
   stats.auth++;
   const body = ["POST", "PUT", "PATCH", "DELETE"].includes(req.method) ? (await readBody(req)).toString() : "";
@@ -157,11 +174,14 @@ async function handleAuth(req, res, path, url) {
   // A one-time token redeemed by the page itself (View as / Test Mode: verifyOtp({ token_hash })).
   if (path === "/verify" && req.method === "POST") {
     const rec = gw.hashedTokens.get(String(json.token_hash ?? ""));
-    if (!rec || rec.used) return authErr(res, 403, "Email link is invalid or has expired", "otp_expired");
+    if (!rec || rec.used || !(await linkStands(rec))) return authErr(res, 403, "Email link is invalid or has expired", "otp_expired");
     rec.used = true;
+    if (oneSlot(rec.type)) await keepLink(rec.userId, "");
     const u = await getUser(rec.userId);
     if (!u) return authErr(res, 403, "User not found", "user_not_found");
     const exp = Math.floor(Date.now() / 1000) + 3600;
+    // As GoTrue: a link that was opened proves the address, and counts as having signed in.
+    await pool.query("update auth.users set email_confirmed_at=coalesce(email_confirmed_at, now()), last_sign_in_at=now() where id=$1", [rec.userId]);
     // Every sign-in has an id of its own, kept through renewals, as in GoTrue.
     const sid = await openSession(u.id);
     const token = signJwt({ sub: u.id, role: "authenticated", aud: "authenticated", email: u.email, exp, session_id: sid });
@@ -171,8 +191,9 @@ async function handleAuth(req, res, path, url) {
     const tok = url.searchParams.get("token") || "";
     const rec = gw.linkTokens.get(tok);
     const redirectTo = url.searchParams.get("redirect_to") || "/";
-    if (!rec || rec.used) { res.writeHead(303, { location: `${redirectTo}#error=access_denied&error_code=otp_expired&error_description=Email+link+is+invalid+or+has+expired` }); return res.end(); }
+    if (!rec || rec.used || !(await linkStands(rec))) { res.writeHead(303, { location: `${redirectTo}#error=access_denied&error_code=otp_expired&error_description=Email+link+is+invalid+or+has+expired` }); return res.end(); }
     rec.used = true;
+    if (oneSlot(rec.type)) await keepLink(rec.userId, "");
     await pool.query("update auth.users set email_confirmed_at=coalesce(email_confirmed_at, now()), last_sign_in_at=now() where id=$1", [rec.userId]);
     const u = await getUser(rec.userId);
     const exp = Math.floor(Date.now() / 1000) + 3600;
@@ -184,6 +205,7 @@ async function handleAuth(req, res, path, url) {
     const p = verifyJwt((req.headers.authorization || "").replace(/^Bearer /i, ""));
     if (!p || !p.sub) return authErr(res, 403, "invalid JWT", "bad_jwt");
     if (await sessionOver(p)) return authErr(res, 403, "Session from session_id claim in JWT does not exist", "session_not_found");
+    if ((json.password || json.email) && !p.aal2 && (await pool.query("select 1 from auth.mfa_factors where user_id = $1 and status = 'verified'", [p.sub]).catch(() => ({ rows: [] }))).rows.length) return authErr(res, 401, "AAL2 session is required to update email or password when MFA is enabled.", "insufficient_aal");
     const sets = ["updated_at=now()"], vals = [];
     const set = (col, v) => { vals.push(v); sets.push(`${col}=$${vals.length + 1}`); };
     if (json.password) set("encrypted_password", crypto.createHash("sha256").update(json.password).digest("hex"));
@@ -193,6 +215,14 @@ async function handleAuth(req, res, path, url) {
     try { await changeUser(p.sub, sets, vals, { password: !!json.password, keep: p.session_id ?? "00000000-0000-0000-0000-000000000000" }); }
     catch (e) { gw.authErrors.push(e.message); return authErr(res, 500, "Error updating user"); }
     return send(res, 200, userJson(await getUser(p.sub)));
+  }
+  // A code app (two-step sign-in): any sign-in may register one. Once it is confirmed, the account's
+  // password and e-mail change only from a sign-in that gave a code.
+  if (path === "/factors" && req.method === "POST") {
+    const p = verifyJwt((req.headers.authorization || "").replace(/^Bearer /i, ""));
+    if (!p?.sub || (await sessionOver(p))) return authErr(res, 403, "invalid JWT", "bad_jwt");
+    try { const { rows } = await pool.query("insert into auth.mfa_factors (user_id, friendly_name, factor_type, status, secret) values ($1, $2, 'totp', 'verified', 's') returning id", [p.sub, json.friendly_name ?? null]); return send(res, 200, { id: rows[0].id, type: "totp" }); }
+    catch (e) { gw.authErrors.push(e.message); return authErr(res, 500, "Database error"); }
   }
   if (!isService(req)) return authErr(res, 401, "This endpoint requires a valid Bearer token", "no_authorization");
 
@@ -241,9 +271,10 @@ async function handleAuth(req, res, path, url) {
     const hashed = "h" + gw.generatedLinks.length;
     // One-time link token (/verify below signs the user in, like GoTrue's implicit flow).
     const linkTok = "tok" + gw.generatedLinks.length; // same format as the original gateway (suites check tok<n>)
-    gw.linkTokens.set(linkTok, { userId: u.id, type: json.type, used: false });
-    gw.hashedTokens.set(hashed, { userId: u.id, type: json.type, used: false });
+    gw.linkTokens.set(linkTok, { userId: u.id, type: json.type, used: false, tok: linkTok });
+    gw.hashedTokens.set(hashed, { userId: u.id, type: json.type, used: false, tok: linkTok });
     for (const [k, v] of gw.linkTokens) if (v.userId === u.id && v.type === json.type && k !== linkTok) v.used = true; // a new link replaces the old one
+    if (oneSlot(json.type)) await keepLink(u.id, linkTok);
     return send(res, 200, { ...userJson(u), action_link: `http://127.0.0.1:${gw.port}/auth/v1/verify?token=${linkTok}&type=${json.type}&redirect_to=${encodeURIComponent(json.redirectTo ?? url.searchParams.get("redirect_to") ?? "")}`, email_otp: "123456", hashed_token: hashed, redirect_to: json.redirectTo || url.searchParams.get("redirect_to") || "", verification_type: json.type });
   }
   if (path === "/invite" && req.method === "POST") {
