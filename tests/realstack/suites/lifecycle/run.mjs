@@ -768,7 +768,8 @@ await check("the database functions behind memberships are closed to the browser
   const open = sql(`select p.proname from pg_proc p join pg_namespace n on n.oid=p.pronamespace
     where n.nspname='public' and p.prorettype <> 'trigger'::regtype
       and (has_function_privilege('authenticated', p.oid, 'execute') or has_function_privilege('anon', p.oid, 'execute')) order by 1`).trim().split("\n").filter(Boolean);
-  const allowed = ["can_view_chat_message", "can_view_forum_topic", "chat_typing_channel_id", "current_user_role", "current_user_school_id", "is_channel_member",
+  // sq_chat_not_cleared: read by the chat_messages policy; it only answers about the caller.
+  const allowed = ["can_view_chat_message", "sq_chat_not_cleared", "can_view_forum_topic", "chat_typing_channel_id", "current_user_role", "current_user_school_id", "is_channel_member",
     // Yes/no about the caller themselves: the role switches (role-permission-rls.sql) and what they may upload (storage-buckets.sql).
     "role_feature_on", "sq_storage_can_manage_course", "sq_storage_can_manage_school"];
   const extra = open.filter((f) => !allowed.includes(f));

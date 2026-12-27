@@ -81,6 +81,12 @@ begin
 end;
 $$;
 
+-- Only when chat-delete-for-me.sql hasn't replaced it: run again, this file must not
+-- show people the messages they deleted for themselves.
+do $keep$
+begin
+  if to_regclass('public.chat_direct_hides') is null then
+    execute $fn$
 create or replace function public.can_view_chat_message(p_message_id uuid)
 returns boolean
 language plpgsql
@@ -96,6 +102,9 @@ begin
   return v_channel is not null and public.is_channel_member(v_channel);
 end;
 $$;
+$fn$;
+  end if;
+end $keep$;
 
 revoke execute on function public.is_channel_member(uuid) from public, anon;
 revoke execute on function public.can_view_chat_message(uuid) from public, anon;

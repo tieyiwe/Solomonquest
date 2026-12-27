@@ -143,6 +143,12 @@ begin
 end;
 $$;
 
+-- Only when chat-delete-for-me.sql hasn't replaced it: run again, this file must not
+-- show people the messages they deleted for themselves.
+do $keep$
+begin
+  if to_regclass('public.chat_direct_hides') is null then
+    execute $fn$
 create or replace function public.can_view_chat_message(p_message_id uuid)
 returns boolean
 language plpgsql
@@ -158,6 +164,9 @@ begin
   return v_channel is not null and public.is_channel_member(v_channel);
 end;
 $$;
+$fn$;
+  end if;
+end $keep$;
 
 -- Mirrors canAccessForumScope + the school check in routes/forum.ts:
 -- super_admin: any topic; otherwise same school, then admin: any; unscoped
@@ -443,6 +452,12 @@ begin
     create policy "lockdown_chat_messages_select_member" on public.chat_messages
       for select to authenticated
       using (public.role_feature_on('chat') and (sender_id = auth.uid() or public.is_channel_member(channel_id)));
+    -- chat-delete-for-me.sql has run: what the reader deleted for themselves stays hidden.
+    if to_regclass('public.chat_direct_hides') is not null then
+      alter policy "lockdown_chat_messages_select_member" on public.chat_messages
+        using (public.role_feature_on('chat') and (sender_id = auth.uid() or public.is_channel_member(channel_id))
+               and public.sq_chat_not_cleared(channel_id, created_at));
+    end if;
     grant select on public.chat_messages to authenticated;
   end if;
 

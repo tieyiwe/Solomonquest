@@ -1173,7 +1173,8 @@
   "A fix that opens a door another refusal kept shut": null,
   "\"The SQL file hasn't been run\" that hides a real failure": null,
   "One rule, twelve lists": null,
-  "A link read as a membership": null
+  "A link read as a membership": null,
+  "A newer rule undone by running an older file again": null
  },
  "runs": [
   {
