@@ -129,6 +129,9 @@ jobs:
       - name: Re-running an older SQL file undoes nothing
         if: matrix.part.name == 'core'
         run: bash tests/realstack/rerun-check.sh
+      - name: A backup restores whole, and closed
+        if: matrix.part.name == 'core'
+        run: bash tests/realstack/restore-drill.sh
       - name: Real-stack security suites (${{ matrix.part.name }})
         run: bash tests/realstack/run.sh ${{ matrix.part.suites }}
       - name: Logs

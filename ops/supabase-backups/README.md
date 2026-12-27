@@ -22,6 +22,7 @@ live in Supabase Storage, and the dump only holds their metadata.
    - `.github/workflows/keepalive.yml`
    - `.github/workflows/scheduled-jobs.yml`
    - `scripts/backup.sh`
+   - `scripts/after-restore.sql` (needed on the day you restore)
    - `README.md` (this file)
 
    On github.com: "Add file", then "Create new file". Type the full path, such as
@@ -106,6 +107,31 @@ Restoring over a live database overwrites data. Restore into a new project
 first, check it, then switch the app over. Restoring the `auth` schema into a
 fresh Supabase project can clash with Supabase's own setup; if it does,
 restore `public` first (`--schema=public`) and ask for help with accounts.
+
+### After every restore, before the app uses the database
+
+The backup holds the tables, the data, the functions and the row rules, but
+**no permissions**, and restoring it recreates the `public` schema without
+the ones a Supabase project starts with. Straight after `pg_restore` the app
+can read nothing; and the moment the schema is opened by hand, the functions
+that delete a school or an account are open to any visitor. So, in this order:
+
+1. Run `scripts/after-restore.sql` (in the app repo: `ops/supabase-backups/scripts/after-restore.sql`) in the SQL editor.
+2. Run **every** SQL file of the app repo again, in the order of
+   `tests/realstack/order.txt`. They are safe to run again, and they close
+   what step 1 opened.
+3. Run `verify-migrations.sql`: every row must say `true`.
+4. Only then put the new database's URL and keys into the app.
+
+`tests/realstack/restore-drill.sh` (app repo) does exactly this on a test
+database on every push, and compares every permission with the original.
+
+Also know that a restore **brings back what was deleted after that backup**
+was taken (accounts, students' work, schools), and loses the log that said so.
+If someone asked for their data to be deleted since then, delete it again.
+The 30 daily backups themselves still hold deleted data until they rotate out
+(30 days). Uploaded files are not in the backup: after a restore, the files
+table lists files the new project does not have.
 
 ## When you move to Supabase Pro
 

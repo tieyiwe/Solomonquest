@@ -128,6 +128,15 @@ bodies, triggers, policies, constraints, every GRANT). A file that changes
 anything, or fails, would undo a later file on the live database: fix the
 older file. CI runs it with the `core` suites.
 
+### Restoring a backup
+
+`tests/realstack/restore-drill.sh` dumps a database the way
+`ops/supabase-backups/scripts/backup.sh` does, restores it into an empty one
+with the README's command, and checks that every row, table, function,
+trigger and row rule is back, that nothing deleted for good is, and that after
+`after-restore.sql` and every SQL file again each permission is exactly as
+before (a backup holds none). CI runs it with the `core` suites.
+
 ## Static checks (run in CI)
 
 * `node artifacts/api-server/scripts/tenant-check.mjs` — a person's school or role must come from `src/lib/tenant.ts`, not their profile row.
