@@ -1,4 +1,4 @@
-import { mustIfThere } from "./must";
+import { mustIfThere, notThere } from "./must";
 import { appendAll } from "./appendAll";
 import { hiddenIndex } from "./deletedPrograms";
 import { supabaseAdmin } from "./supabase";
@@ -397,7 +397,7 @@ export async function computeStudentMetrics(opts: {
 
   // Course completion % from modules (course-modules.sql). Only courses that
   // actually have module items get a value; the rest stay null so the report
-  // hides the column. Failures (e.g. migration not yet run) leave it null.
+  // hides the column.
   const studentsByCourse = new Map<string, string[]>();
   for (const [studentId, m] of result.entries()) {
     for (const c of m.courses) {
@@ -415,8 +415,12 @@ export async function computeStudentMetrics(opts: {
           const course = result.get(id)?.courses.find((c) => c.courseId === courseId);
           if (course && p && p.totalItems > 0) course.completionPercent = Math.round(p.percent);
         }
-      } catch {
-        // leave completionPercent null
+      } catch (err) {
+        // No modules in this database, or a lookup given up for taking too long
+        // (one slow extra doesn't close the page): the column is left out.
+        // Anything else isn't "no modules": the digest went out without it.
+        const code = (err as { dbCode?: string } | null)?.dbCode;
+        if (!notThere(code) && code !== "57014") throw err;
       }
     })
   );

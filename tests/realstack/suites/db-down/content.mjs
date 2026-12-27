@@ -55,6 +55,7 @@ const WRITES = {
   "attendance: a class day started": ["tA", "POST", "/courses/cA/attendance/sessions", { date: day }],
   "at-risk: one of the limits": ["adminA", "PUT", "/at-risk/settings", { minGradePercent: 65 }],
   "a person's notification choices": ["s1", "PUT", "/users/me/notification-prefs", { grades: false }],
+  "someone's role changed by the platform": ["boss", "PATCH", "/users/tA2/role", { role: "staff" }],
   "the school's page": ["adminA", "PUT", "/schools/sA/branding", { hero_settings: { a: 1 } }],
   "the school's switches": ["boss", "PATCH", "/super-admin/schools/sA/features", { enabled_features: { notes: true } }],
   "the school's details": ["adminA", "PATCH", "/schools/sA", { description: "A school", applicationsOpen: true }],

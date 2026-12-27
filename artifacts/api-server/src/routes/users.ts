@@ -1120,7 +1120,7 @@ router.patch("/users/:id/role", requireAuth, async (req: AuthenticatedRequest, r
   // A super admin (not tied to a school): the role in the school the person
   // is working in. A school role goes through the same one-step change, named
   // for that school, so a switch at the same moment can't move it elsewhere.
-  const { data: before } = await supabaseAdmin.from("profiles").select("role, school_id").eq("id", id).maybeSingle();
+  const before = must(await supabaseAdmin.from("profiles").select("role, school_id").eq("id", id).maybeSingle());
   if (await refuseOwnerDemotion(res, id, role, (before?.school_id as string | null) ?? null)) return;
   if (before?.school_id && isMembershipRole(role) && isMembershipRole(before.role)) {
     try {
