@@ -1,3 +1,4 @@
+import { appUrl } from "../lib/appUrl";
 import { accountInSchools, purgeAccount } from "../lib/deleteAccount";
 import { suspendedInSchool } from "../lib/memberSuspensions";
 import { paymentRecordsOf } from "../lib/paymentRecords";
@@ -1368,6 +1369,9 @@ router.post("/users/:id/reset-password", requireAuth, async (req: AuthenticatedR
   const { data: linkData, error: linkError } = await supabaseAdmin.auth.admin.generateLink({
     type: "recovery",
     email: userEmail,
+    // The page where a new password is chosen. Without it the link opened the
+    // site's front page, signed in, and never asked for a password.
+    options: { redirectTo: `${appUrl()}/auth/reset-password` },
   });
 
   if (linkError || !linkData) {
