@@ -658,13 +658,16 @@ router.delete(
         res.status(403).json({ error: "You do not have permission to delete this channel" });
         return;
       }
-      if (!(await hideDirect(channel as { id: string; created_at: string }, req.userId!))) {
+      // ?seen= the time of the last message the page showed them.
+      const seen = typeof req.query.seen === "string" && /^\d{4}-\d\d-\d\dT[\d:.]+(Z|[+-]\d\d:\d\d)$/.test(req.query.seen) && !Number.isNaN(Date.parse(req.query.seen)) ? req.query.seen : null;
+      const done = await hideDirect(channel as { id: string; created_at: string }, req.userId!, seen);
+      if (!done) {
         // Never the old way instead (gone for both): the page says "only for you".
         res.status(503).json({ code: "not_set_up", error: "Deleting a conversation isn't available yet. Archive it for now." });
         return;
       }
-      // Its notification quotes the last message.
-      must(await supabaseAdmin.from("notifications").delete().eq("user_id", req.userId!).eq("metadata->>collapseKey", `chat:${channelId}`));
+      // Its notification quotes the last message: kept only for one they haven't seen.
+      if (done === "hidden") must(await supabaseAdmin.from("notifications").delete().eq("user_id", req.userId!).eq("metadata->>collapseKey", `chat:${channelId}`));
       res.sendStatus(204);
       return;
     }

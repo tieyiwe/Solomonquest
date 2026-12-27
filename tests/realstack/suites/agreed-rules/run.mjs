@@ -260,6 +260,11 @@ await check("chat: it comes back with only what is new, whoever writes, and can 
   expect(n(`select count(*) from chat_messages where channel_id='${ch}'`) === 5, "messages were deleted");
   // Deleted at the same moment, twice, and while the other writes: nothing is lost unseen.
   for (let i = 0; i < 5; i++) { await Promise.all([hide("s1", ch), hide("s1", ch), say("s2", ch, `at once ${i}`)]); const r = await reads("s1", ch); expect(r.length <= 1 && (r.length === 0) === !(await listed("s1", ch)), `at once: ${JSON.stringify(r)}`); }
+  // A message that arrives while they delete isn't lost: the page says what it showed.
+  await hide("s1", ch); await say("s2", ch, "seen"); const at = (await listed("s1", ch)).lastMessage.createdAt; await say("s2", ch, "not seen"); await settle();
+  expect((await call("DELETE", `/chat/channels/${ch}?seen=${encodeURIComponent(at)}`, "s1")).status === 204 && !!(await listed("s1", ch)) && same(await reads("s1", ch), ["not seen"]), `unseen: ${JSON.stringify(await reads("s1", ch))}`);
+  expect(n(`select count(*) from notifications where user_id='${u("s1")}' and metadata->>'collapseKey'='chat:${ch}'`) === 1, "its notification went");
+  for (const old of ["2020-01-01T00:00:00Z", at, "x", "2026-99-99T00:00:00Z"]) { await call("DELETE", `/chat/channels/${ch}?seen=${encodeURIComponent(old)}`, "s1"); const r = await reads("s1", ch); expect(!r.includes("seen") && !r.includes("new"), `back from the dead with ${old}: ${JSON.stringify(r)}`); }
   await say("s2", ch, "last"); expect((await reads("s1", ch)).at(-1) === "last", "last");
 });
 

@@ -277,12 +277,15 @@ export default function ChatPage() {
 
   async function deleteChannel(ch: Channel) {
     try {
-      const res = await apiFetch(`/api/chat/channels/${ch.id}`, { method: "DELETE" });
+      // The last message on screen: one that arrives meanwhile isn't lost, it brings the conversation back.
+      const seen = ch.type === "direct" ? (ch.lastMessage?.createdAt ?? ch.createdAt) : null;
+      const res = await apiFetch(`/api/chat/channels/${ch.id}${seen ? `?seen=${encodeURIComponent(seen)}` : ""}`, { method: "DELETE" });
       if (res.status === 503) throw new Error(t("chat.errors.deleteNotReady"));
       if (!res.ok) throw new Error(await errorMessage(res, t("chat.errors.requestFailed")));
       setChannels((prev) => prev.filter((c) => c.id !== ch.id));
       if (activeChannelRef.current?.id === ch.id) leaveDeletedOrArchived(ch.id);
       toast.success(ch.type === "direct" ? t("chat.page.deletedForYou", { name: ch.name }) : t("chat.page.deleted", { name: ch.name }));
+      if (ch.type === "direct") void fetchChannels();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : t("chat.errors.deleteChannel"));
     }

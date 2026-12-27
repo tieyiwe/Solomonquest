@@ -45,26 +45,30 @@ export function writtenAfter(createdAt: unknown, cleared: string | null): boolea
 }
 
 /**
- * Hides a direct conversation for one person. Cleared up to its newest
- * message, not up to "now": a message arriving in the same moment is newer
- * and brings it back, instead of being lost without having been seen. False
- * when chat-delete-for-me.sql hasn't been run.
+ * Hides a direct conversation for one person. Cleared up to the last message
+ * they had on screen (`seen`, its time; without it the newest one), never up
+ * to "now": a message arriving while they delete is newer and brings it back,
+ * instead of being lost without having been seen. "newer" says there is one.
+ * Null when chat-delete-for-me.sql hasn't been run.
  */
-export async function hideDirect(channel: { id: string; created_at: string }, userId: string): Promise<boolean> {
-  const newest = must(await supabaseAdmin
-    .from("chat_messages")
-    .select("created_at")
-    .eq("channel_id", channel.id)
-    .order("created_at", { ascending: false })
-    .limit(1)
-    .maybeSingle());
+export async function hideDirect(channel: { id: string; created_at: string }, userId: string, seen?: string | null): Promise<"hidden" | "newer" | null> {
+  const newestUpTo = async (limit: string | null): Promise<string | null> => {
+    let q = supabaseAdmin.from("chat_messages").select("created_at").eq("channel_id", channel.id);
+    if (limit) q = q.lte("created_at", limit);
+    return (must(await q.order("created_at", { ascending: false }).limit(1).maybeSingle())?.created_at as string | undefined) ?? null;
+  };
+  let cleared = (await newestUpTo(seen ?? null)) ?? channel.created_at;
+  // Never back: what they deleted before stays deleted.
+  const before = await clearedAt(channel.id, userId);
+  if (before && !writtenAfter(cleared, before)) cleared = before;
   const { error } = await supabaseAdmin.from("chat_direct_hides").upsert(
-    { channel_id: channel.id, user_id: userId, cleared_at: (newest?.created_at as string | undefined) ?? channel.created_at, hidden: true, updated_at: new Date().toISOString() },
+    { channel_id: channel.id, user_id: userId, cleared_at: cleared, hidden: true, updated_at: new Date().toISOString() },
     { onConflict: "channel_id,user_id" }
   );
-  if (notSetUp(error)) return false;
+  if (notSetUp(error)) return null;
   if (error) throw new Error(error.message);
-  return true;
+  const newest = await newestUpTo(null);
+  return newest && writtenAfter(newest, cleared) ? "newer" : "hidden";
 }
 
 /** Back on the list (opened with "Message", or a call in it), still without what was deleted. Everyone in it when no person is given. */

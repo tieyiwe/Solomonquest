@@ -1174,7 +1174,8 @@
   "\"The SQL file hasn't been run\" that hides a real failure": null,
   "One rule, twelve lists": null,
   "A link read as a membership": null,
-  "A newer rule undone by running an older file again": null
+  "A newer rule undone by running an older file again": null,
+  "\"Delete everything so far\" that takes what hasn't been seen": null
  },
  "runs": [
   {
