@@ -269,6 +269,8 @@
 }
 
 @layer base {
+  /* An icon beside a long label keeps its shape. */
+  svg.lucide { flex-shrink: 0; }
   * {
     @apply border-border;
   }
@@ -482,6 +484,10 @@ html, body {
   a.inline-flex:not(.sq-no-min), a.flex:not(.sq-no-min),
   button[role="combobox"]:not(.sq-no-min), [role="radiogroup"] > button[role="radio"]:not(.sq-no-min),
   input:is([type="text"], [type="search"], [type="email"], [type="tel"], [type="number"], [type="password"], [type="url"], [type="date"], [type="time"], :not([type])):not(.sq-no-min) { min-height: 2.5rem; }
+  /* A control that asks for more (the main buttons, 44px and up) gets it. */
+  :is(button, a, [role]):not(.sq-no-min):not(.sq-no-min)[class*="min-h-11"] { min-height: 2.75rem; }
+  :is(button, a, [role]):not(.sq-no-min):not(.sq-no-min)[class*="min-h-12"] { min-height: 3rem; }
+  :is(button, a, [role]):not(.sq-no-min):not(.sq-no-min)[class*="min-h-14"] { min-height: 3.5rem; }
   button:not([role]):not(.sq-no-min):has(> svg:only-child),
   a:not(.sq-no-min):has(> svg:only-child) { min-width: 2.5rem; }
   input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]),

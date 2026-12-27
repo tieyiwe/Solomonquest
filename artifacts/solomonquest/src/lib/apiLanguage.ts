@@ -20,7 +20,7 @@ function languageHeaders(url: string): [string, string][] {
   if (locale === "en") return [];
   try {
     const u = new URL(url, window.location.href);
-    if (u.origin !== window.location.origin || !u.pathname.startsWith("/api/")) return [];
+    if (u.origin !== window.location.origin || !/^\/api\//.test(u.pathname)) return [];
   } catch {
     return [];
   }

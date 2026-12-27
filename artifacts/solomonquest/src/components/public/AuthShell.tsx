@@ -51,7 +51,7 @@ export function AuthShell({
           <div className="absolute -left-40 -top-48 h-[30rem] w-[30rem] rounded-full bg-[radial-gradient(closest-side,rgba(201,160,84,0.12),transparent)] dark:bg-[radial-gradient(closest-side,rgba(201,160,84,0.07),transparent)]" />
           <div className="sq-grain absolute inset-0 opacity-[0.03] mix-blend-multiply dark:opacity-[0.05] dark:mix-blend-screen" />
         </div>
-        <header className="flex items-center justify-between px-4 pt-[max(1.25rem,env(safe-area-inset-top))] sm:px-8 lg:px-12">
+        <header className="flex flex-wrap items-center justify-between gap-x-2 px-4 pt-[max(1.25rem,env(safe-area-inset-top))] sm:px-8 lg:px-12">
           <Link href="/" className="flex items-center gap-2.5 rounded-md" aria-label={t("public.nav.home")}>
             <BrandTile className="h-9 w-9" rounded="rounded-[10px]" />
             <span className="font-serif text-[1.35rem] font-semibold tracking-tight" translate="no">
