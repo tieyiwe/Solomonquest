@@ -17,7 +17,8 @@ import { Label } from "@/components/ui/label";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { authedApi, downloadCsv } from "@/lib/authedApi";
+import { authedApi } from "@/lib/authedApi";
+import { downloadCsv } from "@/lib/csv";
 import { cn } from "@/lib/utils";
 
 type RiskRule = "grade" | "attendance" | "absences" | "missing_late" | "inactive";

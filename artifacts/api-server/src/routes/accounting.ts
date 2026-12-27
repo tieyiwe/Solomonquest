@@ -421,7 +421,8 @@ router.get("/accounting/summary", requireAuth, async (req: AuthenticatedRequest,
 // toCsvCell also neutralises cells starting with = + - @ (spreadsheet
 // formulas): student names and expense descriptions are free text.
 function toCsv(rows: (string | number | null)[][]): string {
-  return rows.map((row) => row.map(toCsvCell).join(",")).join("\n");
+  // The mark at the start: without it Excel garbles the accents in names.
+  return "\uFEFF" + rows.map((row) => row.map(toCsvCell).join(",")).join("\n");
 }
 
 // Every ledger entry (payments, discounts, waivers, adjustments, refunds,
@@ -456,9 +457,9 @@ router.get("/accounting/export/payments", requireAuth, async (req: Authenticated
         e.recorded_by ? names.get(e.recorded_by) ?? "" : "", e.recorded_at, e.source, e.id, e.payment_id ?? "", e.installment_id ?? "",
       ]);
     }
-    res.setHeader("Content-Type", "text/csv");
+    res.setHeader("Content-Type", "text/csv; charset=utf-8");
     res.setHeader("Content-Disposition", `attachment; filename="tuition-ledger-${new Date().toISOString().slice(0, 10)}.csv"`);
-    res.send(out.map((r) => r.map(toCsvCell).join(",")).join("\n"));
+    res.send(toCsv(out));
     return;
   }
 
@@ -493,7 +494,7 @@ router.get("/accounting/export/payments", requireAuth, async (req: Authenticated
     ]);
   }
 
-  res.setHeader("Content-Type", "text/csv");
+  res.setHeader("Content-Type", "text/csv; charset=utf-8");
   res.setHeader("Content-Disposition", `attachment; filename="tuition-payments-${new Date().toISOString().slice(0, 10)}.csv"`);
   res.send(toCsv(rows));
 });
@@ -521,7 +522,7 @@ router.get("/accounting/export/expenses", requireAuth, async (req: Authenticated
     rows.push([e.category as string, e.description as string, String(e.currency || "usd").toUpperCase(), ((e.amount_cents as number) / 100).toFixed(2), e.expense_date as string]);
   }
 
-  res.setHeader("Content-Type", "text/csv");
+  res.setHeader("Content-Type", "text/csv; charset=utf-8");
   res.setHeader("Content-Disposition", `attachment; filename="expenses-${from}-to-${to}.csv"`);
   res.send(toCsv(rows));
 });

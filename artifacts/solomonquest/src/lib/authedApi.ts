@@ -20,23 +20,3 @@ export async function authedApi<T = unknown>(path: string, init: RequestInit = {
   }
   return (res.status === 204 ? null : await res.json()) as T;
 }
-
-/** Builds a CSV string (RFC 4180 quoting) and triggers a download. */
-export function downloadCsv(filename: string, rows: (string | number | null | undefined)[][]): void {
-  const esc = (v: string | number | null | undefined) => {
-    let s = v === null || v === undefined ? "" : String(v);
-    // Neutralise spreadsheet formula injection from user-entered text.
-    if (typeof v === "string" && /^[=+\-@\t\r]/.test(s)) s = `'${s}`;
-    return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-  };
-  const csv = rows.map((r) => r.map(esc).join(",")).join("\r\n");
-  const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = filename;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  URL.revokeObjectURL(url);
-}

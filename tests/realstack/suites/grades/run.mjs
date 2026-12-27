@@ -7,7 +7,7 @@
 //   node suites/grades/run.mjs [filter]
 import { makeCtx } from "../../realctx.mjs";
 import { gw } from "../../gateway.mjs";
-import { alias } from "../../harness.mjs";
+import { alias, tokenFor } from "../../harness.mjs";
 import { seedObject as coreSeed } from "../seed-core.mjs";
 
 function seedObject() {
@@ -199,6 +199,31 @@ await check("quiz with written answers: parents aren't told a score before the t
   }
   ok(await call("PATCH", `/quizzes/${id(300)}/attempts/${aid}/grade`, "tA", { scores: { [id(301)]: "7" } }), "7");
   expect(Number(one(`select earned_points from quiz_attempts where id='${aid}'`)) === 7, "7 points");
+});
+
+await check("quiz with written answers: marked out of the questions that were handed in, whatever was added or taken out since", async () => {
+  sql(`insert into quizzes (id, course_id, title, is_published, release_scores_immediately) values ('${id(310)}', '${u("cA")}', 'Mixed', true, true);
+       insert into quiz_questions (id, quiz_id, question_text, question_type, points, correct_answer) values ('${id(311)}', '${id(310)}', 'Is it?', 'true_false', 6, '"true"'), ('${id(312)}', '${id(310)}', 'Why?', 'essay', 4, null)`);
+  const handIn = async (who) => { const s = ok(await call("POST", `/quizzes/${id(310)}/attempts`, who, {}), "start", 201), a = s.id ?? s.attempt?.id; ok(await call("PUT", `/quizzes/${id(310)}/attempts/${a}`, who, { answers: { [id(311)]: "true", [id(312)]: "Because" }, submit: true }), "hand in"); return a; };
+  const one1 = await handIn("s1"), two = await handIn("s2");
+  const mark = async (a, n) => { const r = await call("PATCH", `/quizzes/${id(310)}/attempts/${a}/grade`, "tA", { scores: { [id(312)]: n } }); return `${r.status} ${r.json?.earned_points}/${r.json?.total_points} ${r.json?.score} ${r.json?.status}`; };
+  sql(`insert into quiz_questions (id, quiz_id, question_text, question_type, points, correct_answer) values ('${id(313)}', '${id(310)}', 'New?', 'true_false', 10, '"true"')`);
+  expect((await mark(one1, 4)) === "200 10/10 100 graded", `a question added since: ${await mark(one1, 4)}`);
+  ok(await call("DELETE", `/quizzes/${id(310)}/questions/${id(311)}`, "tA"), "taken out", 204);
+  expect((await mark(two, 2)) === "200 8/10 80 graded", `a question taken out since: ${await mark(two, 2)}`);
+  ok(await call("DELETE", `/quizzes/${id(310)}/questions/${id(312)}`, "tA"), "the written one taken out", 204);
+  expect((await mark(two, 3)) === "200 9/10 90 graded", `the written question itself taken out: ${await mark(two, 3)}`);
+});
+
+await check("downloads: every file opens in Excel with its accents (the mark at the start is there)", async () => {
+  sql(`update profiles set first_name = 'Zoé', last_name = 'Núñez' where id = '${u("s1")}'`);
+  const bytes = async (path) => { const r = await fetch(`${ctx.base}${path}`, { headers: { authorization: `Bearer ${tokenFor("adminA")}` } }); return [r.status, Buffer.from(await r.arrayBuffer())]; };
+  const wrong = [];
+  for (const path of ["/accounting/export/payments", "/accounting/export/balances", "/accounting/export/expenses", "/accounting/export/zelle", "/prior-grades/export", "/courses/cA/attendance/export.csv"]) {
+    const [status, b] = await bytes(path.replace("cA", u("cA")));
+    if (status !== 200 || b.subarray(0, 3).toString("hex") !== "efbbbf") wrong.push(`${path}: ${status} ${b.subarray(0, 12)}`);
+  }
+  expect(!wrong.length, wrong.join("\n    "));
 });
 
 // ── more than one page of rows ──────────────────────────────────────────────

@@ -1142,9 +1142,10 @@ router.get("/accounting/export/zelle", requireAuth, async (req: AuthenticatedReq
         r.reviewed_by ? names.get(r.reviewed_by as string) ?? "" : "", (r.reviewed_at as string) ?? "", (r.review_note as string) ?? "", (r.note as string) ?? "", r.id,
       ]);
     }
-    res.setHeader("Content-Type", "text/csv");
+    res.setHeader("Content-Type", "text/csv; charset=utf-8");
     res.setHeader("Content-Disposition", `attachment; filename="zelle-payments-${todayUtc()}.csv"`);
-    res.send(out.map((row) => row.map(toCsvCell).join(",")).join("\n"));
+    // The mark at the start: without it Excel garbles the accents in names.
+    res.send("\uFEFF" + out.map((row) => row.map(toCsvCell).join(",")).join("\n"));
   } catch (err) {
     fail(res, err, "Failed to export Zelle payments");
   }
