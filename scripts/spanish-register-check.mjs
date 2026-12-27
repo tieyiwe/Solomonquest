@@ -73,7 +73,7 @@ const accented = (w) => /[áéíóú]/.test(w);
 const strong = { usted: PAIRS.map((p) => p[0]).filter((w) => accented(w) && w !== "envíe"), tu: PAIRS.map((p) => p[1]).filter((w) => accented(w) && !["envía", "continúa", "evalúa", "reúne"].includes(w)) };
 /** Forms that are also "he/she does" ("Paga tras la aprobación") prove nothing about tú. */
 const ONLY_TU = "haz pon ten sal ve di".split(" ");
-const USTED_WORDS = word(["usted", "ustedes", "póngase en contacto", ...strong.usted]);
+const USTED_WORDS = word(["usted", "ustedes", "verle", "póngase en contacto", ...strong.usted]);
 const TU_WORDS = word(["tú", "tus?", "ti", "te", "contigo", "tuy[oa]s?", "puedes", "tienes", "debes", "quieres", "necesitas", "eres", "estás", "podrás", "verás", "recibirás", "tendrás", "quieras", "puedas", "tengas", "olvidaste", ...strong.tu]);
 const USTED_COMMAND = command(PAIRS.map((p) => p[0]));
 const TU_COMMAND = command(ONLY_TU);
