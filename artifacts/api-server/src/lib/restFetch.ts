@@ -19,7 +19,12 @@
  *     school, ?from=notadate) failed the whole query (22P02/22007/22008)
  *     and the route answered 500.
  *     No row can match such a value, so reads answer "no rows" instead (and
- *     .single() its usual "0 rows" error). Writes keep the error.
+ *     .single() its usual "0 rows" error), and so does a change or a delete
+ *     whose FILTER it is in. A bad value in what a write stores keeps its error.
+ *
+ *  4. Half an emoji. An emoji is two characters to JavaScript: text cut to
+ *     a length (a preview, a title, a name) can end in the middle of one, and
+ *     the database refuses the whole write. The half is left out.
  *
  * Only plain table reads/writes are touched: single-object reads
  * (.single()), .range(), a .limit() within the cap, HEAD counts, CSV and RPC calls
@@ -38,10 +43,20 @@ type Json = Record<string, unknown>;
 /** fetch(), answering "no rows" when Postgres rejects a filter value as malformed (22P02/22007/22008). */
 async function fetchRest(input: string | URL | Request, init: RequestInit, method: string): Promise<Response> {
   const res = await fetch(input, init);
-  // Reads only: a write's 22P02 may come from a bad value in its body, which
-  // must still fail loudly.
-  if (res.status !== 400 || (method !== "GET" && method !== "HEAD")) return res;
+  if (res.status !== 400 || !["GET", "HEAD", "PATCH", "DELETE"].includes(method)) return res;
   let text = await res.text();
+  if (method === "PATCH" || method === "DELETE") {
+    // A write's 22P02 may come from a bad value in its body, which must still
+    // fail loudly: the same filter is asked for no rows, to learn which it is.
+    if (!/"(?:22P02|22007|22008)"/.test(text)) return new Response(text, { status: res.status, statusText: res.statusText, headers: res.headers });
+    const probe = new URL(typeof input === "string" ? input : input instanceof URL ? input : input.url);
+    for (const k of ["columns", "order", "select"]) probe.searchParams.delete(k);
+    probe.searchParams.set("limit", "0");
+    const h = new Headers(init.headers);
+    for (const k of ["prefer", "content-type", "accept"]) h.delete(k);
+    const why = await fetch(probe, { ...init, method: "GET", body: undefined, headers: h });
+    if (why.ok || !/"(?:22P02|22007|22008)"/.test(await why.text())) return new Response(text, { status: res.status, statusText: res.statusText, headers: res.headers });
+  }
   if (method === "HEAD" && !text) {
     // A HEAD error has no body: ask for the same rows (none) to learn why.
     const probe = new URL(typeof input === "string" ? input : input instanceof URL ? input : input.url);
@@ -62,7 +77,7 @@ async function fetchRest(input: string | URL | Request, init: RequestInit, metho
   const headers = new Headers(init.headers);
   const accept = headers.get("accept") ?? "";
   const out = new Headers({ "content-type": "application/json; charset=utf-8", "content-range": "*/0" });
-  if (method === "GET" && accept.includes("vnd.pgrst.object")) {
+  if (method !== "HEAD" && accept.includes("vnd.pgrst.object")) {
     return new Response(
       JSON.stringify({ code: "PGRST116", details: "The result contains 0 rows", hint: null, message: "JSON object requested, multiple (or no) rows returned" }),
       { status: 406, statusText: "Not Acceptable", headers: out }
@@ -201,7 +216,22 @@ async function fetchAllPages(url: URL, init: RequestInit): Promise<{ res: Respon
 }
 
 /** Every request of the Supabase clients; one that fails is noted (lib/dbFailures.ts). */
+const HALF = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g;
+/** The JSON sent, without halves of characters: JSON.stringify writes them as an escape (\ud83d), whole ones as they are. */
+function wholeCharacters(body: string): string {
+  if (!/\\ud[89a-f]/i.test(body)) return body;
+  try {
+    return JSON.stringify(JSON.parse(body, (_k, v: unknown) => (typeof v === "string" ? v.replace(HALF, "") : v)));
+  } catch {
+    return body;
+  }
+}
+
 export function restFetch(input: string | URL | Request, init: RequestInit = {}): Promise<Response> {
+  if (typeof init.body === "string") {
+    const body = wholeCharacters(init.body);
+    if (body !== init.body) init = { ...init, body };
+  }
   const href = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
   const method = (init.method ?? (typeof input === "object" && "method" in input ? input.method : "GET")).toUpperCase();
   return noteFailure(href.split("?")[0].replace(/^https?:\/\/[^/]+/, ""), method, () => send(input, init, href));

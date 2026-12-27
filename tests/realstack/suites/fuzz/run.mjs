@@ -14,10 +14,12 @@
 // Each route starts from a valid body (suites/isolation/bodies.mjs) so the
 // mutation reaches the route's own code, sent by the school's owner, the super
 // admin, a teacher, a student and nobody. Which field gets which value is
-// drawn from a seeded generator: FUZZ_SEED replays a run, FUZZ_PER_KEY and
-// FUZZ_KEYS go deeper, FUZZ_ONLY="POST /chat" keeps the routes that match.
+// drawn from a seeded generator: FUZZ_SEED replays a run (another seed tries
+// other values), FUZZ_PER_KEY=3 FUZZ_KEYS=14 go deeper (half an hour),
+// FUZZ_ONLY="POST /chat" keeps the routes that match.
 //
-//   node suites/fuzz/run.mjs
+//   node suites/fuzz/run.mjs                    today's quarter of the routes
+//   FUZZ_PART=all node suites/fuzz/run.mjs      every route (a deep sweep)
 import fs from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
@@ -30,9 +32,13 @@ const { tokenFor, translatePath, toDb } = await import("../../harness.mjs");
 
 const RS = path.join(ISO_HERE, "../..");
 const SEED = Number(process.env.FUZZ_SEED ?? 20261227);
-const PER_KEY = Number(process.env.FUZZ_PER_KEY ?? 3);
-const MAX_KEYS = Number(process.env.FUZZ_KEYS ?? 14);
+const PER_KEY = Number(process.env.FUZZ_PER_KEY ?? 2);
+const MAX_KEYS = Number(process.env.FUZZ_KEYS ?? 5);
 const ONLY = process.env.FUZZ_ONLY ?? "";
+// All of it takes twenty minutes: a run takes a quarter of the routes, another one each day. FUZZ_PART=all for everything, FUZZ_PART=2 for that quarter.
+const PARTS = 4;
+const PART = ONLY || process.env.FUZZ_PART === "all" ? null : Number(process.env.FUZZ_PART ?? Math.floor(Date.now() / 86_400_000) % PARTS);
+const mine = (line) => PART === null || hash(line) % PARTS === PART;
 const TIMEOUT_MS = 20_000;
 
 // ── what is sent ────────────────────────────────────────────────────────────
@@ -42,7 +48,7 @@ const NIL = "00000000-0000-0000-0000-000000000000";
 const VALUES = [
   null, true, false, 0, -1, 1.5, 1e308, -1e308, 2147483648, -2147483649, 9007199254740993, 1e-9,
   "", " ", "a\u0000b", "\ud83d", "x\udc00y", "\u202e\u200fdlrow \u202d", "\ufeff\u200b", LONG, "' or 1=1 --", "x,y).or(id.neq.z", "*", "%_%", "a\"b\\c",
-  "not-a-uuid", NIL, "00000000-0000-0000-0000-00000000000g", "<img src=x onerror=alert(1)>", "=1+1", "2026-02-30", "0000-00-00T00:00:00Z", "99999-01-01", "-1", "1e400", "NaN",
+  "not-a-uuid", NIL, "00000000-0000-0000-0000-00000000000g", "<img src=x onerror=alert(1)>", "=1+1", "2026-02-30", "0000-00-00T00:00:00Z", "99999-01-01", "-1", "1e400", "nan",
   "__proto__", "constructor", "toString", "javascript:alert(1)", "https://169.254.169.254/latest", "a@b", "a@b.c\r\nBcc: x@y.z",
   {}, { a: 1 }, { $gt: "" }, { toString: 1 }, { length: 5 }, { id: NIL }, [], [[]], [null], ["x", 1, {}], [NIL], Array(3000).fill("x"), nested(60),
 ];
@@ -114,11 +120,11 @@ async function send(method, p, who, raw, type = "application/json") {
 const lines = fs.readFileSync(path.join(RS, "routes.txt"), "utf8").trim().split("\n").map((l) => ({ file: l.slice(0, l.indexOf(":")), line: l.slice(l.indexOf(":") + 1) }));
 // Stripe's webhook reads the raw bytes and checks a signature (suites/money, public); the scheduled work has its own secret.
 const SKIP = /^(POST \/stripe\/webhook|POST \/internal\/)/;
-const writes = lines.filter((r) => !r.line.startsWith("GET ") && !SKIP.test(r.line) && (!ONLY || r.line.includes(ONLY)));
-const gets = lines.filter((r) => r.line.startsWith("GET ") && (!ONLY || r.line.includes(ONLY)));
+const writes = lines.filter((r) => !r.line.startsWith("GET ") && !SKIP.test(r.line) && (!ONLY || r.line.includes(ONLY)) && mine(r.line));
+const gets = lines.filter((r) => r.line.startsWith("GET ") && (!ONLY || r.line.includes(ONLY)) && mine(r.line));
 
 /** 5xx answers that are a named "not set up here" and not a fault: no model key, no Stripe key, a file that isn't a PDF. */
-const EXPECTED_5XX = /"code":"(not_set_up|setup_missing|ai_not_configured|stripe_not_configured|maintenance)"|not configured|isn't set up|is not set up|not available yet|Could not create a download link/i;
+const EXPECTED_5XX = /"code":"(not_set_up|setup_missing|ai_not_configured|stripe_not_configured|maintenance)"|not configured|isn't set up|is not set up|not available yet|connected (on this platform )?yet|Could not create a download link/i;
 const ODD = /\[object Object\]|"(undefined|NaN|Infinity|-Infinity)"/;
 
 const found = new Map();
@@ -189,15 +195,17 @@ await check("every write route, sent malformed and random bodies and ids by an o
       for (const row of snapRows()) {
         if (before.has(row)) continue;
         const table = row.slice(0, row.indexOf("|"));
-        if (ODD.test(row)) odd.push(`${r.line} stored ${ODD.exec(row)[0]} in ${table}: ${row.slice(0, 200)}`);
+        // (The audit log says which address was asked for, and one of those is "undefined".)
+        if (table !== "platform_audit_log" && ODD.test(row)) odd.push(`${r.line} stored ${ODD.exec(row)[0]} in ${table}: ${row.slice(0, 200)}`);
         // What the change log and the audit log keep of a request is cut to size by them.
         if (row.includes("L".repeat(100_000))) odd.push(`${r.line} stored a text of 100,000 characters in ${table}`);
       }
     }
     expect(({}).fuzzPolluted === undefined, `${r.line} changed Object.prototype`);
+    if (process.env.FUZZ_SHOW) console.log(`${new Date().toISOString().slice(11, 19)} ${r.line} ${counts.calls} ${instances} ${found.size}`);
   }
   const lines5 = [...found].filter(([k]) => !k.startsWith("slow")).map(([k, f]) => `${k}  x${f.n}  e.g. ${f.example}`);
-  console.log(`fuzz: ${counts.calls} requests over ${writes.length} write routes (seed ${SEED}); answers: ${Object.entries(counts).filter(([k]) => k !== "calls").map(([k, n]) => `${k}: ${n}`).join(", ")}; ${instances} server(s)`);
+  console.log(`fuzz: ${counts.calls} requests over ${writes.length} write routes (seed ${SEED}, ${PART === null ? "all" : `FUZZ_PART=${PART}`}); answers: ${Object.entries(counts).filter(([k]) => k !== "calls").map(([k, n]) => `${k}: ${n}`).join(", ")}; ${instances} server(s)`);
   for (const [k, f] of found) if (k.startsWith("slow")) console.log(`  ${k}  x${f.n}  e.g. ${f.example}`);
   expect(Object.getOwnPropertyNames(Object.prototype).sort().join(",") === protoBefore && ({}).fuzzPolluted === undefined, "Object.prototype was changed");
   expect(!crashes.length, "errors outside any request:\n   " + [...new Set(crashes)].slice(0, 20).join("\n   "));

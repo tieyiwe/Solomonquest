@@ -181,7 +181,7 @@ router.put("/tuition/registration-fee", requireAuth, requireSchoolFeature("tuiti
     res.status(400).json({ error: "Set the school's registration fee to 0 to turn it off." });
     return;
   }
-  const currency = (body.currency ?? "usd").toLowerCase();
+  const currency = String(body.currency ?? "usd").toLowerCase();
   if (!isSupportedCurrency(currency)) {
     res.status(400).json({ error: "Unsupported currency" });
     return;

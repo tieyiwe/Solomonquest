@@ -66,6 +66,12 @@ export function canonicalUrl(url: string): string {
   return `${path}?${query}`;
 }
 
+// No id is this long: cut, it still matches nothing, and it no longer makes
+// the database's address too long to answer (a 500, with an empty message).
+const LONGEST_ID = 200;
+const cutId = (value: unknown): unknown =>
+  typeof value === "string" && value.length > LONGEST_ID ? value.slice(0, LONGEST_ID) : Array.isArray(value) ? value.map((v) => (Array.isArray(v) ? v : cutId(v))) : value;
+
 function canonicalBody(value: unknown, depth = 0): unknown {
   if (typeof value === "string") return canonicalId(value);
   if (depth > 8 || value === null || typeof value !== "object") return value;
@@ -74,7 +80,10 @@ function canonicalBody(value: unknown, depth = 0): unknown {
     return value;
   }
   const o = value as Record<string, unknown>;
-  for (const k of Object.keys(o)) if (IS_ID_KEY.test(k) || !AS_TYPED.test(k)) o[k] = canonicalBody(o[k], depth + 1);
+  for (const k of Object.keys(o)) {
+    const isId = IS_ID_KEY.test(k);
+    if (isId || !AS_TYPED.test(k)) o[k] = canonicalBody(isId ? cutId(o[k]) : o[k], depth + 1);
+  }
   return o;
 }
 

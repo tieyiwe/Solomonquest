@@ -204,7 +204,7 @@ router.post("/schools/create", requireAuth, async (req: AuthenticatedRequest, re
 
   const { name, slug, primaryColor, secondaryColor } = req.body;
 
-  if (!name || !slug) {
+  if (typeof name !== "string" || !name.trim() || typeof slug !== "string" || !slug) {
     res.status(400).json({ error: "name and slug are required" });
     return;
   }

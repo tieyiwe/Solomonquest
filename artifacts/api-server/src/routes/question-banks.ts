@@ -121,11 +121,14 @@ function cleanOptions(raw: unknown): { id: string; text: string; is_correct: boo
     const r = (o && typeof o === "object" ? o : {}) as Record<string, unknown>;
     return {
       id: String(r.id ?? i).slice(0, 64),
-      text: String(r.text ?? "").slice(0, 2000),
+      text: plain(r.text).slice(0, 2000),
       is_correct: r.is_correct === true || r.isCorrect === true,
     };
   });
 }
+
+/** Text as text; anything that isn't (an object became "[object Object]") as nothing. */
+const plain = (v: unknown): string => (typeof v === "string" || typeof v === "number" ? String(v) : "");
 
 /** Validates a question payload ({ type, question, options, correctAnswer, points, tags }). */
 function questionFields(body: Record<string, unknown>, partial: boolean): { ok: true; fields: Record<string, unknown> } | { ok: false; error: string } {
@@ -134,7 +137,7 @@ function questionFields(body: Record<string, unknown>, partial: boolean): { ok: 
     if (!QUESTION_TYPES.has(String(body.type))) return { ok: false, error: "Unsupported question type" };
     fields.type = String(body.type);
   }
-  if (!partial || body.question !== undefined) fields.question = String(body.question ?? "").slice(0, 5000);
+  if (!partial || body.question !== undefined) fields.question = plain(body.question).slice(0, 5000);
   if (!partial || body.options !== undefined) fields.options = cleanOptions(body.options);
   const ca = body.correctAnswer !== undefined ? body.correctAnswer : body.correct_answer;
   if (!partial || ca !== undefined) fields.correct_answer = ca === undefined || ca === "" ? null : ca;
@@ -206,7 +209,7 @@ router.get("/question-banks", requireAuth, async (req: AuthenticatedRequest, res
 router.post("/question-banks", requireAuth, async (req: AuthenticatedRequest, res): Promise<void> => {
   if (!isStaffRole(req.userRole)) { res.status(403).json({ error: "Forbidden" }); return; }
   const { name, description, courseId } = (req.body ?? {}) as { name?: string; description?: string; courseId?: string | null };
-  const trimmed = String(name ?? "").trim();
+  const trimmed = typeof name === "string" ? name.trim() : "";
   if (!trimmed || trimmed.length > 120) { res.status(400).json({ error: "Name is required (max 120 characters)" }); return; }
 
   let schoolId = req.schoolId ?? null;
@@ -226,7 +229,7 @@ router.post("/question-banks", requireAuth, async (req: AuthenticatedRequest, re
       school_id: schoolId,
       course_id: courseId || null,
       name: trimmed,
-      description: String(description ?? "").trim().slice(0, 1000) || null,
+      description: plain(description).trim().slice(0, 1000) || null,
       created_by: req.userId ?? null,
     })
     .select()
@@ -241,11 +244,11 @@ router.patch("/question-banks/:id", requireAuth, async (req: AuthenticatedReques
   if (!a.canEdit) { res.status(403).json({ error: "You can't edit this bank" }); return; }
   const updates: Record<string, unknown> = { updated_at: new Date().toISOString() };
   if (req.body?.name !== undefined) {
-    const n = String(req.body.name).trim();
+    const n = typeof req.body.name === "string" ? req.body.name.trim() : "";
     if (!n || n.length > 120) { res.status(400).json({ error: "Name is required (max 120 characters)" }); return; }
     updates.name = n;
   }
-  if (req.body?.description !== undefined) updates.description = String(req.body.description ?? "").trim().slice(0, 1000) || null;
+  if (req.body?.description !== undefined) updates.description = plain(req.body.description).trim().slice(0, 1000) || null;
   const { data, error } = await supabaseAdmin.from("question_banks").update(updates).eq("id", a.bank.id).select().single();
   if (error || !data) { res.status(500).json({ error: error?.message ?? "Failed to update bank" }); return; }
   res.json(mapBank(data as BankRow, { canEdit: true }));

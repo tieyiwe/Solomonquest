@@ -7,6 +7,7 @@ import pinoHttp from "pino-http";
 import compression from "compression";
 import { createHash } from "node:crypto";
 import { honestFailures } from "./lib/dbFailures";
+import { badInputIsNotAFault } from "./lib/badInput";
 import router from "./routes";
 import stripeWebhookRouter from "./routes/stripe-webhook";
 import { logger } from "./lib/logger";
@@ -306,11 +307,16 @@ app.use("/api", stripeWebhookRouter);
 const UNSTORABLE = /\u0000|[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;
 const storable = (s: string): string =>
   UNSTORABLE.test(s) ? s.replace(/\u0000/g, "").replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g, "\uFFFD") : s;
+// The names every object has already. No field of ours is called that, and
+// { "toString": 1 } where a text belongs made String(value) throw: a 500.
+const TAKEN_NAMES = new Set(["__proto__", "constructor", "prototype", "toString", "valueOf", "toJSON"]);
 const storableJson = (_key: string, value: unknown): unknown => {
   if (typeof value === "string") return storable(value);
   if (value && typeof value === "object" && !Array.isArray(value)) {
     const keys = Object.keys(value);
-    if (keys.some((k) => UNSTORABLE.test(k))) return Object.fromEntries(keys.map((k) => [storable(k), (value as Record<string, unknown>)[k]]));
+    if (keys.some((k) => UNSTORABLE.test(k) || TAKEN_NAMES.has(k))) {
+      return Object.fromEntries(keys.filter((k) => !TAKEN_NAMES.has(k)).map((k) => [storable(k), (value as Record<string, unknown>)[k]]));
+    }
   }
   return value;
 };
@@ -389,6 +395,9 @@ app.use("/api", (req, res, next) => {
 
 // A database that didn't answer is a 500, never "not found" or "refused" (lib/dbFailures.ts).
 app.use("/api", honestFailures);
+
+// ...but a value the database can't read is a 400, and a row that isn't there a 404 (lib/badInput.ts).
+app.use("/api", badInputIsNotAFault);
 
 // Server errors, counted for the console's Health page (lib/healthLog.ts).
 app.use("/api", countServerErrors);
