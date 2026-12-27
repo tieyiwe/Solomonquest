@@ -865,7 +865,11 @@ select * from (values
     and exists (select 1 from information_schema.columns where table_schema='public' and table_name='school_change_log' and column_name='view_as')),
 
   ('view-as-standing.sql: an ended view reads nothing more from the database, live updates or files',
-    (select count(*) from pg_policies where policyname='sq_ended_views_out' and permissive='RESTRICTIVE' and cmd='ALL') = 11),
+    to_regprocedure('public.sq_sign_in_open()') is not null
+    and not exists (select 1 from unnest(array['public.chat_calls', 'public.chat_channel_members', 'public.chat_message_reactions', 'public.chat_messages', 'public.courses', 'public.forum_comments',
+        'public.internal_messages', 'public.notifications', 'public.profiles', 'realtime.messages', 'storage.objects']) x(t)
+      where to_regclass(x.t) is not null
+        and not exists (select 1 from pg_policies p where p.policyname='sq_ended_views_out' and p.permissive='RESTRICTIVE' and p.cmd='ALL' and p.schemaname || '.' || p.tablename = x.t))),
 
   ('view-as-standing.sql: no code app or other new way to sign in added from a view (false: switch multi-factor sign-in off in Supabase, Authentication, Multi-Factor)',
     to_regprocedure('public.sq_no_new_way_in_from_view()') is not null

@@ -91,5 +91,5 @@ export const SQL_OBJECTS: Record<string, string> = {
   "chat-delete-for-me.sql": "t:chat_direct_hides f:sq_chat_not_cleared",
   "course-leavers.sql": "t:course_leavers f:sq_course_grades_now",
   "platform-controls.sql": "t:platform_announcements t:platform_announcement_people t:platform_health_log f:sq_note_health f:sq_health_summary f:sq_announcement_counts",
-  "view-as-standing.sql": "f:sq_end_views",
+  "view-as-standing.sql": "f:sq_end_views f:sq_sign_in_open f:sq_view_before f:sq_view_after c:school_change_log.view_as",
 };

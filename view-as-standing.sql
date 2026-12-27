@@ -275,10 +275,10 @@ security definer
 set search_path = public, pg_temp
 as $$
 begin
-  return not exists (
-    select 1 from public.view_as_sessions v
-     where v.session_id::text = lower(coalesce(auth.jwt() ->> 'session_id', '')) and v.ended_at is not null
-  );
+  if coalesce(auth.jwt() ->> 'session_id', '') !~* '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$' then
+    return true;
+  end if;
+  return not exists (select 1 from public.view_as_sessions v where v.session_id = (auth.jwt() ->> 'session_id')::uuid and v.ended_at is not null);
 exception when undefined_table or undefined_column then
   return true; -- the earlier files haven't been run: as before this file
 end;
