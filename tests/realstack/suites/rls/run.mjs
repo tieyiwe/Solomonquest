@@ -120,7 +120,8 @@ for (const f of [...new Set(fns)]) {
   const r = await rest("POST", `rpc/${f}`, tok, {});
   if (r.status !== 401 && r.status !== 403 && !(r.json?.code === "42501") && r.json?.code !== "PGRST202" && !closed("authenticated", f, r)) callable.push(`${f}:${r.status}${r.json?.code ? "/" + r.json.code : ""}`);
 }
-const expectedCallable = ["can_view_chat_message", "can_view_forum_topic", "chat_typing_channel_id", "current_user_role", "current_user_school_id", "is_channel_member"];
+// sq_sign_in_open takes nothing and says only whether the caller's own sign-in is a view that ended (view-as-standing.sql).
+const expectedCallable = ["can_view_chat_message", "can_view_forum_topic", "chat_typing_channel_id", "current_user_role", "current_user_school_id", "is_channel_member", "sq_sign_in_open"];
 const unexpected = callable.filter((c) => !expectedCallable.includes(c.split(":")[0]));
 unexpected.length ? fail("authenticated can call rpc: " + unexpected.join(", ")) : pass(`authenticated rpc limited to helpers: ${callable.join(", ")}`);
 const anonCallable = [];

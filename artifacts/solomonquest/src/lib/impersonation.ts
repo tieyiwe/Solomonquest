@@ -1,4 +1,5 @@
 import { supabase } from "./supabase";
+import { sidOf } from "./idleLock";
 import { t } from "@/i18n";
 
 const ADMIN_SESSION_KEY = "sq_impersonation_admin_session";
@@ -224,6 +225,7 @@ export async function returnToOrigin(): Promise<void> {
     if (!refusedForGood) throw new Error(t("layout.impersonation.returnFailed"));
     sessionStorage.removeItem(ADMIN_SESSION_KEY);
     sessionStorage.removeItem(TARGET_KEY);
+    takeViewEnded(); // not back in one's own account
     clearMarker();
     await supabase.auth.signOut({ scope: "local" }).catch(() => {});
     window.location.href = "/auth/login";
@@ -235,4 +237,65 @@ export async function returnToOrigin(): Promise<void> {
   if (viewed && viewed.access_token !== access_token && viewed.user.id === target?.id) endSignIn(viewed.access_token);
   window.location.href =
     originRole === "admin" || originRole === "super_admin" ? "/dashboard/admin" : dashboardPathFor(originRole ?? "student");
+}
+
+const ENDED_KEY = "sq_view_as_ended";
+/** Once, after the app came back by itself: the view was ended by the server. */
+export function takeViewEnded(): boolean {
+  try {
+    const was = sessionStorage.getItem(ENDED_KEY) !== null;
+    sessionStorage.removeItem(ENDED_KEY);
+    return was;
+  } catch {
+    return false;
+  }
+}
+
+let leaving = false;
+/**
+ * The API says this view is over (401 view_over: the viewer or the person
+ * viewed changed, or it was left somewhere else): back to one's own account.
+ * Before, every page failed and the viewer had to sign out to get anywhere.
+ * `token` is the one that was refused: a session put in place since is left alone.
+ * `told`: the API said so in as many words. Where it asks the sign-in service
+ * about every token, the view's is just an unknown one to it.
+ */
+export async function leaveEndedView(token: string | null, told: boolean): Promise<void> {
+  if (leaving || (!told && !getOriginSession())) return;
+  leaving = true;
+  const same = async () => {
+    const now = (await supabase.auth.getSession().catch(() => null))?.data.session?.access_token;
+    // Nobody any more, in the tab that has the way back: the auth client noticed first that the view's sign-in is gone.
+    if (!now) return !!getOriginSession();
+    return !token || sidOf(now) === sidOf(token);
+  };
+  try {
+    // A plain "no" to the token: over only if the sign-in service says so too.
+    if (!told) {
+      const { error } = await supabase.auth.getUser(token ?? undefined);
+      const no = error as { status?: number; name?: string } | null;
+      // "AuthSessionMissingError" (with a 400): the auth client's word for a sign-in that was ended.
+      if (no?.status !== 401 && no?.status !== 403 && no?.name !== "AuthSessionMissingError") return;
+    }
+    // The tab that opened the view holds the way back; the others give it a moment.
+    if (!getOriginSession()) await new Promise((r) => setTimeout(r, 3000));
+    if (!(await same())) return;
+    if (getOriginSession()) {
+      try {
+        sessionStorage.setItem(ENDED_KEY, "1");
+      } catch {
+        /* no notice */
+      }
+      await returnToOrigin();
+      return;
+    }
+    clearMarker();
+    await supabase.auth.signOut({ scope: "local" }).catch(() => {});
+    window.location.href = "/auth/login";
+  } catch {
+    // No connection just now: the next request tries again.
+    takeViewEnded();
+  } finally {
+    leaving = false;
+  }
 }

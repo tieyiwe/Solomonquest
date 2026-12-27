@@ -5,6 +5,7 @@
 // console's people search. `UI_FILTER="keep:" pnpm test:ui`.
 import path from "node:path";
 import { measure } from "./measure.mjs";
+import { tokenFor } from "../realstack/harness.mjs";
 
 const Q = "55555555-5555-4555-8555-555555555551", Q1 = "55555555-5555-4555-8555-555555555552", AS = "55555555-5555-4555-8555-555555555553", REC = "55555555-5555-4555-8555-555555555554";
 export async function keepJourneys(env) {
@@ -75,6 +76,64 @@ export async function keepJourneys(env) {
     await page.waitForURL(/\/dashboard\/admin/);
     for (let i = 0; i < 20 && one(`select count(*) from view_as_sessions where user_id = '${u("s1")}' and ended_at is null`) !== "0"; i++) await page.waitForTimeout(250);
     expect(one(`select count(*) from view_as_sessions where user_id = '${u("s1")}' and ended_at is null`) === "0", "leaving left the view open");
+  }));
+
+  await kcheck("a View as the server ends (the student joined another school) takes the admin back to their own account and says so, in the reader's language; the log names both", () => as("adminA", async (go, c) => {
+    await c.addInitScript((id) => localStorage.setItem("sq_lang_chosen_" + id, "1"), u("s1"));
+    const page = await go("/dashboard/admin/users");
+    await page.getByRole("tab", { name: /students/i }).click();
+    await page.locator("tr", { hasText: "Sam One" }).first().getByRole("button").last().click();
+    await page.getByRole("menuitem", { name: /^view as$/i }).click();
+    await page.getByRole("alertdialog").getByRole("button", { name: /view as sam one/i }).click();
+    await page.waitForURL(/\/dashboard\/student/);
+    await settle(page);
+    const view = one(`select session_id from view_as_sessions where user_id = '${u("s1")}' and ended_at is null`);
+    sql(`insert into school_memberships (user_id, school_id, role) values ('${u("s1")}', '${u("sB")}', 'student') on conflict do nothing;
+      insert into platform_audit_log (action, actor_id, performed_by, school_id, metadata) values ('user.role_changed', '${u("s1")}', '${u("s1")}', '${u("sA")}', '{"view_as":"${view}"}')`);
+    await page.waitForTimeout(2200);
+    await page.reload({ waitUntil: "load" }).catch(() => {});
+    await page.waitForURL(/\/dashboard\/admin/, { timeout: 20000 });
+    await page.getByText("This view has ended. You are back in your own account.").first().waitFor();
+    expect(!(await page.getByTestId("view-as-banner").count()), "the banner of the view is still there");
+    await page.goto(BASE + "/dashboard/admin/audit-log", { waitUntil: "load" });
+    const who = page.getByTestId("audit-view-as").first();
+    await who.waitFor();
+    expect(/viewing as Sam One/.test(await who.innerText()), await who.innerText());
+    await fits(page, c, "activity log with a view's entry", false);
+  }));
+
+  await kcheck("from a View as nobody signs in to another account: the viewed person's sign-in was kept on this device in the viewer's place", () => as("adminA", async (go, c) => {
+    await c.addInitScript((id) => localStorage.setItem("sq_lang_chosen_" + id, "1"), u("tA"));
+    // Staff and admins have "Switch school" in their account menu; so does anyone with a saved account.
+    const mine = JSON.stringify([{ schoolId: u("sA"), schoolName: "Alpha", userId: u("adminA"), role: "admin", email: "adminA@x.test", access_token: "mine", refresh_token: "mine" }]);
+    const page = await go("/dashboard/admin/users");
+    await page.evaluate((v) => localStorage.setItem("sq_linked_schools", v), mine);
+    await page.getByRole("tab", { name: /teachers/i }).click();
+    await page.locator("tr", { hasText: "Tom Teach" }).first().getByRole("button").last().click();
+    await page.getByRole("menuitem", { name: /^view as$/i }).click();
+    await page.getByRole("alertdialog").getByRole("button", { name: /view as tom teach/i }).click();
+    await page.waitForURL(/\/dashboard\/teacher/);
+    await settle(page);
+    await page.getByTestId("account-menu").first().click();
+    await page.getByTestId("menu-switch-school").click();
+    await page.getByRole("button", { name: /log in to another/i }).click();
+    await page.locator("#switch-email").fill("adminB@x.test");
+    await page.locator("#switch-password").fill("pw-adminB@x.test");
+    await page.locator("#switch-password").press("Enter");
+    await page.getByText("Go back to your own account first").first().waitFor();
+    expect((await page.evaluate(() => localStorage.getItem("sq_linked_schools"))) === mine, "the viewed person's sign-in was saved on this device");
+  }));
+
+  await kcheck("a link that carries a stranger's sign-in doesn't move a signed-in teacher into the stranger's account; their own link, and one opened with nobody signed in, work", () => as("tA", async (go, c) => {
+    const link = (who) => `#access_token=${tokenFor(who)}&refresh_token=r-${who}&expires_in=3600&token_type=bearer&type=signup`;
+    const me = (page) => page.evaluate(() => { const k = Object.keys(localStorage).find((x) => /^sb-.*-auth-token$/.test(x)); return k ? JSON.parse(localStorage.getItem(k)).user?.id ?? null : null; });
+    const page = await go(`/dashboard/teacher${link("s3")}`);
+    await settle(page, 1500);
+    expect((await me(page)) === u("tA"), `the teacher is now signed in as ${await me(page)}`);
+    await page.getByText("You are still signed in to your own account").first().waitFor();
+    expect(!page.url().includes("access_token"), "the stranger's sign-in is still in the address");
+    const own = await go(`/dashboard/teacher${link("tA")}`);
+    expect((await me(own)) === u("tA") && !(await own.getByText("You are still signed in to your own account").count()), "their own link");
   }));
 
   await kcheck("a teacher deletes a graded quiz and assignment with their password; the admin finds both with the answers, grade and feedback, and downloads them", async () => {
@@ -213,5 +272,52 @@ export async function keepJourneys(env) {
       expect(one(`select count(*) from profiles where id = '${u("s3")}'`) === "0", "not deleted");
       await fits(page, c, "people search", false);
     });
+  });
+
+  // A page that can be opened from a link by someone who is signed in already is drawn before the
+  // server has said who they are, and every page starts afresh when it does: what was typed meanwhile was gone.
+  await kcheck("opened from a link while signed in, with a slow server: what is typed before the person's profile arrives stays (an invitation, a donation); a server that doesn't answer leaves no empty screen, and a visitor waits for nothing", async () => {
+    sql(`insert into invitations (school_id, email, role, token, invited_by, status, expires_at) values ('${u("sB")}', 'p1@x.test', 'parent', 'slow-link-token-1', '${u("adminB")}', 'pending', now() + interval '3 days');
+      insert into school_giving_settings (school_id, donations_enabled, donation_instructions) values ('${u("sA")}', true, 'Bring it to the office') on conflict (school_id) do update set donations_enabled = true, donation_instructions = 'Bring it to the office'`);
+    const lost = [];
+    for (const [who, link, box] of [
+      ["p1", "/invite/slow-link-token-1", 'input[type="password"]'],
+      ["p1", "/schools/alpha/donate", '[data-testid="donate-form"] input'],
+    ]) {
+      await as(who, async (_go, c) => {
+        const page = await newPage(c);
+        let held = 0;
+        await page.route("**/api/auth/me", async (r) => { held++; await new Promise((ok) => setTimeout(ok, 1500)); await r.fallback().catch(() => {}); });
+        await page.goto(BASE + link, { waitUntil: "commit" });
+        const field = page.locator(box).first();
+        await field.waitFor({ timeout: 15000 });
+        await field.fill("12345678");
+        await page.waitForTimeout(2600); // the profile is there by now
+        expect(held > 0, `${link}: the profile was never asked for, so nothing was tested`);
+        const kept = await page.locator(box).first().inputValue().catch(() => "(the box is gone)");
+        if (kept !== "12345678") lost.push(`${link}: typed 12345678, the box holds "${kept}"`);
+      }, { dev: "iPhone 13" });
+    }
+    expect(!lost.length, lost.join("; "));
+    // The server never says who it is: the page comes all the same.
+    await as("p1", async (_go, c) => {
+      const page = await newPage(c);
+      await page.route("**/api/auth/me", async (r) => { await new Promise((ok) => setTimeout(ok, 30000)); await r.abort().catch(() => {}); });
+      const t0 = Date.now();
+      await page.goto(BASE + "/schools/alpha/donate", { waitUntil: "commit" });
+      await page.getByTestId("donate-form").waitFor({ timeout: 12000 });
+      expect(Date.now() - t0 < 10000, `the donation page took ${Date.now() - t0} ms without the profile`);
+    }, { dev: "iPhone 13" });
+    // Nobody signed in: nothing to wait for, also when that request would hang.
+    const c = await newContext("iPhone 13", { lang: "en" });
+    try {
+      const page = await newPage(c);
+      let waited = false;
+      await page.exposeFunction("__sawWait", () => { waited = true; });
+      await page.addInitScript(() => new MutationObserver(() => { if (document.querySelector('[data-testid="who-is-coming"]')) window.__sawWait(); }).observe(document, { childList: true, subtree: true }));
+      await page.goto(BASE + "/schools/alpha/donate", { waitUntil: "commit" });
+      await page.getByTestId("donate-form").waitFor({ timeout: 12000 });
+      expect(!waited, "a visitor who isn't signed in was shown the wait for a profile");
+    } finally { await c.close(); }
   });
 }

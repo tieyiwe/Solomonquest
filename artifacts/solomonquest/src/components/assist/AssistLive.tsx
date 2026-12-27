@@ -23,7 +23,7 @@ import { pageLabel } from "@/lib/pageLabel";
 interface Here { id: string; name: string; avatarUrl: string | null; role: string; page: string | null; seenAt: string; away: boolean }
 interface Live { online: Here[]; newestId: number; newChanges: number; ready: boolean }
 interface Change {
-  id: number; area: string; verb: string; /** Made in their account by this helper (help session). */ helper: string | null; by: { id: string; name: string; avatarUrl: string | null } | null; role: string | null; you: boolean;
+  id: number; area: string; verb: string; /** Made in their account by this helper (help session). */ helper: string | null; /** Made during "View as" them, by this person. */ viewer?: string | null; by: { id: string; name: string; avatarUrl: string | null } | null; role: string | null; you: boolean;
   item: string | null; on: string | null; count: number | null; fields: string[]; ok: boolean; error: string | null; page: string | null; at: string;
 }
 type Group = Change & { times: number };
@@ -172,7 +172,7 @@ function HereNow({ online, path, go }: { online: Here[]; path: string; go: () =>
 }
 
 const sameAs = (a: Change, b: Change) =>
-  a.by?.id === b.by?.id && a.helper === b.helper && a.area === b.area && a.verb === b.verb && a.item === b.item && a.on === b.on && a.ok === b.ok && a.error === b.error && a.fields.join() === b.fields.join();
+  a.by?.id === b.by?.id && a.helper === b.helper && a.viewer === b.viewer && a.area === b.area && a.verb === b.verb && a.item === b.item && a.on === b.on && a.ok === b.ok && a.error === b.error && a.fields.join() === b.fields.join();
 
 function Changes({ newestId, onSeen, go }: { newestId: number; onSeen: (id: number) => void; go: () => void }) {
   const [failedOnly, setFailedOnly] = useState(false);
@@ -276,6 +276,7 @@ function ChangeRow({ c }: { c: Group }) {
           {c.you ? null : <span className="text-muted-foreground"> · {roleName(c.role)}</span>}
         </p>
         {c.helper !== null ? <p className="break-words text-xs text-muted-foreground">{t("helpSessions.log.who", { helper: c.helper, helped: c.by?.name ?? "" })}</p> : null}
+        {typeof c.viewer === "string" ? <p className="break-words text-xs text-muted-foreground">{t("layout.impersonation.doneBy", { viewer: c.viewer || "?", name: c.by?.name ?? "" })}</p> : null}
         <p className="break-words text-foreground">
           {t(`superAdmin.assist.areas.${c.area}`)}: {t(`superAdmin.assist.verbs.${c.verb}`)}
           {c.count && c.count > 1 ? ` (${c.count})` : ""}

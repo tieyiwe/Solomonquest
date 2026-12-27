@@ -409,8 +409,9 @@ begin
 
     -- Sweep: drop anything else (hand-made policies, renamed variants, and
     -- this file's own policies from a previous run — recreated below).
+    -- Not sq_ended_views_out (view-as-standing.sql): it only narrows.
     for v_pol in
-      select policyname from pg_policies where schemaname = 'public' and tablename = v_t
+      select policyname from pg_policies where schemaname = 'public' and tablename = v_t and policyname <> 'sq_ended_views_out'
     loop
       execute format('drop policy if exists %I on public.%I', v_pol.policyname, v_t);
     end loop;

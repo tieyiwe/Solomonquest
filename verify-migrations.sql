@@ -861,6 +861,36 @@ select * from (values
     and not coalesce(has_function_privilege('authenticated', to_regprocedure('public.end_view_sign_ins(uuid, interval)'), 'execute'), true)
     and not coalesce(has_function_privilege('anon', to_regprocedure('public.end_view_sign_ins(uuid, interval)'), 'execute'), true)),
 
+  ('view-as-standing.sql: a view ends when its viewer or the person viewed changes (role, school, suspension, Test Mode, owner)',
+    to_regprocedure('public.sq_end_views(uuid, uuid, boolean)') is not null
+    and not coalesce(has_function_privilege('authenticated', to_regprocedure('public.sq_end_views(uuid, uuid, boolean)'), 'execute'), true)
+    and not coalesce(has_function_privilege('anon', to_regprocedure('public.sq_end_views(uuid, uuid, boolean)'), 'execute'), true)
+    and exists (select 1 from pg_trigger where tgname='sq_views_end_member' and tgrelid=to_regclass('public.school_memberships') and tgenabled <> 'D')
+    and exists (select 1 from pg_trigger where tgname='sq_views_end_account' and tgrelid=to_regclass('public.profiles') and tgenabled <> 'D')
+    and exists (select 1 from pg_trigger where tgname='sq_views_end_deleted' and tgrelid=to_regclass('public.profiles') and tgenabled <> 'D')
+    and exists (select 1 from pg_trigger where tgname='sq_views_end_owner' and tgrelid=to_regclass('public.schools') and tgenabled <> 'D')
+    and exists (select 1 from pg_trigger where tgname='sq_views_end_owner' and tgrelid=to_regclass('public.school_owner_power_grants') and tgenabled <> 'D')
+    and exists (select 1 from pg_trigger where tgname='sq_views_end_closed_out' and tgrelid=to_regclass('public.school_member_suspensions') and tgenabled <> 'D')
+    and to_regprocedure('public.sq_view_before(uuid)') is not null
+    and to_regprocedure('public.sq_view_after(uuid, uuid, jsonb)') is not null
+    and not coalesce(has_function_privilege('authenticated', to_regprocedure('public.sq_view_before(uuid)'), 'execute'), true)
+    and not coalesce(has_function_privilege('authenticated', to_regprocedure('public.sq_view_after(uuid, uuid, jsonb)'), 'execute'), true)
+    and exists (select 1 from information_schema.columns where table_schema='public' and table_name='school_change_log' and column_name='view_as')),
+
+  ('view-as-standing.sql: an ended view reads nothing more from the database, live updates or files',
+    to_regprocedure('public.sq_sign_in_open()') is not null
+    and not exists (select 1 from unnest(array['public.chat_calls', 'public.chat_channel_members', 'public.chat_message_reactions', 'public.chat_messages', 'public.courses', 'public.forum_comments',
+        'public.internal_messages', 'public.notifications', 'public.profiles', 'realtime.messages', 'storage.objects']) x(t)
+      where to_regclass(x.t) is not null
+        and not exists (select 1 from pg_policies p where p.policyname='sq_ended_views_out' and p.permissive='RESTRICTIVE' and p.cmd='ALL' and p.schemaname || '.' || p.tablename = x.t))),
+
+  ('view-as-standing.sql: no code app or other new way to sign in added from a view (false: switch multi-factor sign-in off in Supabase, Authentication, Multi-Factor)',
+    to_regprocedure('public.sq_no_new_way_in_from_view()') is not null
+    and not exists (select 1 from unnest(array['auth.mfa_factors', 'auth.identities', 'auth.webauthn_credentials']) x(t)
+      where to_regclass(x.t) is not null
+        and exists (select 1 from pg_attribute a where a.attrelid = to_regclass(x.t) and a.attname = 'user_id' and not a.attisdropped)
+        and not exists (select 1 from pg_trigger g where g.tgname='sq_no_new_way_in_from_view' and g.tgrelid = to_regclass(x.t) and g.tgenabled <> 'D'))),
+
   ('school-money-records.sql: the books of a deleted school kept for its owner; no deletion while money is owed or held',
     (select count(*) from pg_class c join pg_namespace n on n.oid = c.relnamespace
       where n.nspname='public' and c.relname in ('school_money_records', 'school_money_record_rows') and c.relrowsecurity

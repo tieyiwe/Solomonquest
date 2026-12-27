@@ -105,3 +105,4 @@ parent-memberships.sql
 platform-controls.sql
 course-class-time.sql
 prerequisites.sql
+view-as-standing.sql

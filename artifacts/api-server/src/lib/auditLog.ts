@@ -1,6 +1,6 @@
 import { supabaseAdmin } from "./supabase";
 import { getCachedProfile } from "./profileCache";
-import { assistOf, helpOf } from "./assistContext";
+import { assistOf, helpOf, viewAsOf } from "./assistContext";
 
 interface LogPlatformActionParams {
   action: string;
@@ -49,7 +49,9 @@ export async function insertAuditRow(input: Record<string, unknown> & { school_i
   const assist = assistOf(input.performed_by as string | null | undefined);
   // Done by a helper in a help session: with the helper's id.
   const help = helpOf((input.performed_by ?? input.actor_id) as string | null | undefined);
-  const mark = assist ? { school_assist: assist.sessionId } : help ? { help_session: help.sessionId, helped_by: help.helperId } : null;
+  // Done during "View as": which view, so the log can name the person at the keyboard.
+  const view = viewAsOf((input.performed_by ?? input.actor_id) as string | null | undefined);
+  const mark = assist ? { school_assist: assist.sessionId } : help ? { help_session: help.sessionId, helped_by: help.helperId } : view ? { view_as: view.viewId } : null;
   const meta = input.metadata;
   const row = mark && (meta === null || meta === undefined || (typeof meta === "object" && !Array.isArray(meta)))
     ? { ...input, metadata: { ...((meta as Record<string, unknown> | null | undefined) ?? {}), ...mark } }

@@ -1,4 +1,5 @@
 import { appUrl } from "../lib/appUrl";
+import { lockUnprovenAccount } from "../lib/guestApplications";
 import { Router, type IRouter, type Response } from "express";
 import { supabaseAdmin } from "../lib/supabase";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
@@ -222,6 +223,17 @@ router.post("/super-admin/platform-team/invite", requireAuth, requireSuperAdmin,
         return;
       }
       userId = existing.id as string;
+      // Anyone can sign up with someone else's address and wait. Unconfirmed,
+      // the account keeps a password only the stranger knows, and it would open
+      // the platform console for them once the invited person clicked the link
+      // (lib/guestApplications.ts, lockUnprovenAccount). Refused if it can't be told.
+      try {
+        await lockUnprovenAccount(userId);
+      } catch (err) {
+        logger.error({ err: (err as { message?: string })?.message }, "[platform-team] the existing account couldn't be checked");
+        res.status(500).json({ error: "Could not invite this supervisor." });
+        return;
+      }
     } else {
       const { data: made, error: createErr } = await supabaseAdmin.auth.admin.createUser({
         email,

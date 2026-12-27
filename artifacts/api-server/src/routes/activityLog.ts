@@ -3,6 +3,7 @@ import { supabaseAdmin } from "../lib/supabase";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { auditSchoolOf, insertAuditRow, missingAuditSchoolColumn } from "../lib/auditLog";
 import { schoolRolesOf } from "../lib/tenant";
+import { viewNames } from "../lib/viewAs";
 
 const router: IRouter = Router();
 
@@ -16,6 +17,13 @@ router.post("/activity-log", requireAuth, async (req: AuthenticatedRequest, res)
   // a client can't attach fabricated details to its entry.
   if (action !== "login" && action !== "logout") {
     res.status(400).json({ error: "action must be 'login' or 'logout'" });
+    return;
+  }
+
+  // "View as" signs the viewer in as this person: that is no sign-in of theirs
+  // (it counted as one in the school's log and "last sign-in" figures).
+  if (req.viewAs) {
+    res.sendStatus(201);
     return;
   }
 
@@ -125,6 +133,9 @@ router.get("/activity-log", requireAuth, async (req: AuthenticatedRequest, res):
   const rolesHere = await schoolRolesOf(performerIds, req.schoolId).catch(() => new Map<string, string>());
 
   const helps = await helpersOf(data ?? []);
+  // Written during "View as": the person at the keyboard, and whose account.
+  const viewId = (e: Record<string, unknown>) => (e.metadata as { view_as?: unknown } | null)?.view_as;
+  const views = await viewNames((data ?? []).map(viewId).filter((x): x is string => typeof x === "string"));
 
   res.json({
     entries: (data ?? []).map((e: Record<string, unknown>) => {
@@ -145,6 +156,8 @@ router.get("/activity-log", requireAuth, async (req: AuthenticatedRequest, res):
           (String(e.action).startsWith("school_assist_") || (e.metadata as { school_assist?: unknown } | null)?.school_assist ? "super_admin" : ""),
         // Made in a help session: who really did it, and in whose account.
         help: helps.get(e.id as string) ?? null,
+        // The same for "View as" and Test Mode.
+        viewAs: views.get(viewId(e) as string) ?? null,
         createdAt: e.created_at,
       };
     }),
