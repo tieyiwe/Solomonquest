@@ -98,6 +98,7 @@ for s in $SUITES; do
     ownership-transfer) cmd=(env POST_SETTLE_MS=30 timeout 1200 node suites/ownership-transfer/run.mjs) ;;
     safety)        cmd=(env POST_SETTLE_MS=30 timeout 1200 node suites/safety/run.mjs) ;;
     acting)        cmd=(env POST_SETTLE_MS=30 timeout 900 node suites/acting/run.mjs "${RS_ONLY:-}") ;;
+    acting-diff)   cmd=(env POST_SETTLE_MS=5 timeout 900 node suites/acting/diff.mjs) ;;
     gates)         cmd=(env POST_SETTLE_MS=30 timeout 900 node suites/gates/run.mjs) ;;
     agreed-rules)  cmd=(env POST_SETTLE_MS=30 timeout 1200 node suites/agreed-rules/run.mjs "${RS_ONLY:-}") ;;
     platform)      cmd=(env POST_SETTLE_MS=30 timeout 900 node suites/platform/run.mjs) ;;
