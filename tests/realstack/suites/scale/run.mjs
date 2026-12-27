@@ -9,9 +9,14 @@
 // "one lookup per row" is caught without timing anything.
 const realFetch = globalThis.fetch;
 const asked = { n: 0 };
+/** Called with the address of every database request before it goes out (what other people do meanwhile). */
+let onDbRequest = null;
 globalThis.fetch = (input, init) => {
   const href = typeof input === "string" ? input : input?.url ?? String(input);
-  if (href.includes("/rest/v1/")) asked.n++;
+  if (href.includes("/rest/v1/")) {
+    asked.n++;
+    onDbRequest?.(href);
+  }
   return realFetch(input, init);
 };
 const { makeCtx } = await import("../../realctx.mjs");
@@ -103,6 +108,52 @@ await check("deleting a course with a long chat doesn't read every school's chat
   expect(one(`select count(*) from chat_messages`) === "60000", "another school's messages were touched");
   // Without the index: 4,000 x 64,000 rows read, some 15 seconds. With it: well under one.
   expect(took < 5000, `deleting a course with 4,000 chat messages took ${took} ms`);
+});
+
+await check("a list longer than one page is whole while people keep working: no row twice, none missing", async () => {
+  // The API reads long lists 1,000 rows at a time. The pages had no order of
+  // their own: a row saved between two pages moves in the table, so it came
+  // twice and another one not at all. Here: 2,600 students with a bill of 10.00
+  // each, and while the bills are read somebody saves the first few.
+  moreStudents(2600);
+  sql(`insert into tuition_payments (school_id, student_id, course_id, amount_cents, currency, payment_method, status, installment_count)
+         select '${u("sA")}', ('5ca1e000-0000-4000-a000-' || lpad(to_hex(i), 12, '0'))::uuid, '${u("cA")}', 1000, 'usd', 'full', 'pending', 1 from generate_series(1, 2600) i;
+       vacuum tuition_payments;`);
+  const had = Number(one(`select count(distinct student_id) from tuition_payments where school_id = '${u("sA")}'`));
+  let saved = 0;
+  onDbRequest = (href) => {
+    if (!/\/tuition_payments\?/.test(href) || !/offset=[12]000/.test(href)) return;
+    saved++;
+    sql(`update tuition_payments set updated_at = now() where ctid in (select ctid from tuition_payments where school_id = '${u("sA")}' order by ctid limit 25)`);
+  };
+  let r;
+  try { r = ok(await call("GET", "/accounting/balances", "adminA"), "the balances"); } finally { onDbRequest = null; }
+  expect(saved === 2, `the bills were read in ${saved + 1} pages (3)`);
+  const many = r.rows.filter((x) => /^Many/.test(x.studentName));
+  const wrong = many.filter((x) => x.totalBilledCents !== 1000);
+  expect(r.rows.length === had && many.length === 2600, `${r.rows.length} of ${had} students with a bill are listed`);
+  expect(!wrong.length, `${wrong.length} students are shown a wrong bill, such as ${wrong[0]?.studentName}: ${wrong[0]?.totalBilledCents} (1000)`);
+});
+
+await check("the at-risk list reads long lists in one order too", async () => {
+  moreStudents(1500);
+  const had = Number(one(`select count(*) from course_enrollments e join courses c on c.id = e.course_id where c.school_id = '${u("sA")}' and e.status = 'active'`));
+  onDbRequest = (href) => {
+    if (/\/course_enrollments\?/.test(href) && /offset=1000/.test(href)) sql(`update course_enrollments set enrolled_at = enrolled_at where ctid in (select ctid from course_enrollments where course_id = '${u("cA")}' order by ctid limit 25)`);
+  };
+  let r;
+  try { r = ok(await call("GET", "/at-risk", "adminA"), "the at-risk list"); } finally { onDbRequest = null; }
+  expect(r.totalStudents === Number(one(`select count(distinct e.student_id) from course_enrollments e join courses c on c.id = e.course_id where c.school_id = '${u("sA")}' and e.status = 'active'`)), `the at-risk list counts ${r.totalStudents} students (${had} enrollments)`);
+});
+
+await check("every table's key is known to the pager (lib/tableKeys.ts)", async () => {
+  const { ROW_KEYS } = await import(process.env.APP_OUT || "../../out/app.mjs");
+  const rows = JSON.parse(one(`select coalesce(json_agg(json_build_object('t', t, 'k', k)), '[]') from (
+    select c.relname t, string_agg(a.attname, ',' order by array_position(i.indkey::int[], a.attnum::int)) k
+    from pg_class c join pg_index i on i.indrelid = c.oid and i.indisprimary join pg_attribute a on a.attrelid = c.oid and a.attnum = any(i.indkey)
+    where c.relnamespace = 'public'::regnamespace and c.relkind = 'r' group by 1) x where k <> 'id'`));
+  const wrong = rows.filter(({ t, k }) => (ROW_KEYS[t] ?? "id") !== k).map(({ t, k }) => `${t}: "${k}"`);
+  expect(!wrong.length, `add to ROW_KEYS in lib/tableKeys.ts: ${wrong.join(", ")}`);
 });
 
 process.exit(ctx.finish() ? 1 : 0);
