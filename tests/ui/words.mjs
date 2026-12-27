@@ -128,7 +128,7 @@ export async function wordsJourneys(env) {
         await page.getByText(SAID[lang]).first().waitFor({ timeout: 10000 }).catch(() => {});
         const text = await page.evaluate(() => document.body.innerText);
         if (!SAID[lang].test(text)) await page.screenshot({ path: path.join(SHOTS, `words-closed-${lang}.png`) }).catch(() => {});
-        expect(SAID[lang].test(text) && !/HTTP \d|Forbidden/.test(text), `${lang}: a closed school, at ${new URL(page.url()).pathname}: ${text.slice(0, 300)}`);
+        expect(SAID[lang].test(text) && !/HTTP \d|Forbidden/.test(text), `${lang}: a closed school, at ${new URL(page.url()).pathname}: ${text.replace(/\s+/g, " ").slice(0, 300)}`);
         // An upload with a progress bar doesn't go through fetch().
         const [xhr] = await Promise.all([page.waitForRequest(/\/api\/healthz\?xhr/), page.evaluate(() => { const x = new XMLHttpRequest(); x.open("GET", "/api/healthz?xhr"); x.send(); })]);
         expect((xhr.headers()["x-sq-lang"] ?? "en") === lang, `${lang}: an upload doesn't say the language`);
