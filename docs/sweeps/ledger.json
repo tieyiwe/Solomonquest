@@ -1202,7 +1202,8 @@
   "A new column that stops an old feature until its SQL has run": null,
   "A rule on who may join, put on one door": null,
   "A test copy whose install rewires the real one": null,
-  "A drop-down that looks empty until its list arrives": null
+  "A drop-down that looks empty until its list arrives": null,
+  "Several rows written in one go, in an order that depends on who asks": null
  },
  "runs": [
   {

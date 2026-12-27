@@ -577,6 +577,9 @@ async function commitPriorGrades(req: AuthenticatedRequest, schoolId: string, ro
         updated_at: new Date().toISOString(),
         ...(v.action === "create" ? { created_by: userId } : {}),
       }));
+      // One order for everyone, so two imports at once don't block each other.
+      const orderOf = (r: Record<string, unknown>) => `${r.student_key}\u0001${r.course_key}\u0001${r.term_key}`;
+      payload.sort((a, b) => (orderOf(a) < orderOf(b) ? -1 : 1));
       const { data, error } = await supabaseAdmin
         .from("prior_course_grades")
         .upsert(payload, { onConflict: "school_id,student_key,course_key,term_key" })

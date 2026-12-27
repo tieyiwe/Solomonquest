@@ -57,5 +57,27 @@ await check("a resource's edit is held to what a new one is: no empty, huge or n
   const good = await call("PATCH", `/courses/cA/resources/${id}`, "adminA", { title: "Books", description: null, isPublished: true });
   expect(good.status === 200 && /"title":"Books"/.test(stored()) && /"is_published":true/.test(stored()), `a real edit: ${good.status} ${stored()}`);
 });
+await check("several people at once: one student enrolled through different courses of a program, and one roll saved twice; nobody is refused", async () => {
+  sql(`insert into courses (school_id, program_id, title) select '${u("sA")}', '${u("pA")}', 'QX ' || g from generate_series(1, 150) g`);
+  const ids = sql(`select id from courses where title like 'QX %' order by id`).trim().split("\n");
+  for (let i = 0; i < 6; i++) sql(`insert into auth.users (id, email) values ('0000abcd-0000-4000-a000-00000000000${i}', 'q${i}@x.test') on conflict do nothing; insert into profiles (id, role, school_id, first_name) values ('0000abcd-0000-4000-a000-00000000000${i}', 'student', '${u("sA")}', 'Q') on conflict (id) do update set role='student', school_id=excluded.school_id; insert into school_memberships (user_id, school_id, role) values ('0000abcd-0000-4000-a000-00000000000${i}', '${u("sA")}', 'student') on conflict do nothing`);
+  const bad = [];
+  for (let i = 0; i < 6; i++) {
+    const studentId = `0000abcd-0000-4000-a000-00000000000${i}`;
+    for (const r of await Promise.all([0, 40, 80, 110, 149].map((k) => call("POST", `/courses/${ids[k]}/enroll`, "adminA", { studentId })))) if (r.status !== 201) bad.push(`${r.status} ${r.text?.slice(0, 120)}`);
+    const n = Number(sql(`select count(*) from course_enrollments where student_id='${studentId}' and status='active'`).trim());
+    expect(n >= 150, `student ${i} is in ${n} courses`);
+  }
+  expect(!bad.length, `${bad.length} of 30 refused: ${bad[0]}`);
+  sql(`insert into auth.users (id, email) select ('0000abce-0000-4000-a000-' || lpad(g::text, 12, '0'))::uuid, 'r' || g || '@x.test' from generate_series(1, 200) g on conflict do nothing;
+    insert into profiles (id, role, school_id, first_name) select ('0000abce-0000-4000-a000-' || lpad(g::text, 12, '0'))::uuid, 'student', '${u("sA")}', 'R' from generate_series(1, 200) g on conflict (id) do update set role='student', school_id=excluded.school_id;
+    insert into school_memberships (user_id, school_id, role) select ('0000abce-0000-4000-a000-' || lpad(g::text, 12, '0'))::uuid, '${u("sA")}', 'student' from generate_series(1, 200) g on conflict do nothing;
+    insert into course_enrollments (course_id, student_id, status) select '${ids[0]}', ('0000abce-0000-4000-a000-' || lpad(g::text, 12, '0'))::uuid, 'active' from generate_series(1, 200) g on conflict do nothing`);
+  const date = new Date(Date.now() - 86400_000).toISOString().slice(0, 10);
+  const roll = Array.from({ length: 200 }, (_, g) => `0000abce-0000-4000-a000-${String(g + 1).padStart(12, "0")}`);
+  const save = (list, status) => call("PUT", `/courses/${ids[0]}/attendance/roll`, "adminA", { date, entries: list.map((studentId) => ({ studentId, status })) });
+  for (let i = 0; i < 6; i++) for (const r of await Promise.all([save(roll, i % 2 ? "late" : "present"), save([...roll].reverse(), i % 2 ? "absent" : "excused")])) if (r.status !== 200) bad.push(`${r.status} ${r.text?.slice(0, 160)}`);
+  expect(!bad.length, `${bad.length} of 12 rolls refused: ${bad[0]}`);
+});
 
 process.exit(ctx.finish() ? 1 : 0);

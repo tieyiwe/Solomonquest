@@ -329,6 +329,8 @@ export async function saveMarks(course: CourseScheduleRow, date: string, entries
   }
 
   if (upserts.length) {
+    // One order for everyone: two people saving the same roll at once must not block each other.
+    upserts.sort((a, b) => (String(a.student_id) < String(b.student_id) ? -1 : 1));
     const { error } = await supabaseAdmin.from("attendance").upsert(upserts, { onConflict: "course_id,student_id,session_date" });
     if (error) return { ok: false, status: 400, error: error.message };
   }

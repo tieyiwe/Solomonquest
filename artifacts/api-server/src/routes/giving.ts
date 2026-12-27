@@ -374,7 +374,7 @@ router.put("/giving/settings", requireAuth, async (req: AuthenticatedRequest, re
       void logPlatformAction({ action: "donation_instructions_updated", performedBy: req.userId, targetType: "school", targetId: schoolId });
       tellOwnerPayoutChanged({ schoolId, actorId: req.userId, kind: "donations" });
     }
-    const keep = Array.from(new Map(parsed.programMinimums.map((p) => [p.programId, p])).values());
+    const keep = Array.from(new Map(parsed.programMinimums.map((p) => [p.programId, p])).values()).sort((a, b) => (a.programId < b.programId ? -1 : 1));
     if (keep.length) {
       const { error: e } = await supabaseAdmin
         .from("program_sponsor_minimums")

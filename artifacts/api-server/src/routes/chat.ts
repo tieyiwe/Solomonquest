@@ -1915,7 +1915,7 @@ export async function enrollUserInSchoolChannels(
     .eq("school_id", schoolId)
     .eq("type", "public");
 
-  const channelIds = (publicChannels ?? []).map((c: { id: string }) => c.id);
+  const channelIds = (publicChannels ?? []).map((c: { id: string }) => c.id).sort();
   if (channelIds.length === 0) return;
 
   // 3. Join the ones the user isn't in yet (a row that is already there is

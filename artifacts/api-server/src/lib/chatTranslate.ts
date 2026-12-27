@@ -233,6 +233,7 @@ export async function translateMessages(
     });
 
     if (rows.length) {
+      rows.sort((a, b) => (String(a.message_id) < String(b.message_id) ? -1 : 1)); // one lock order for everyone reading the same page
       const { error } = await supabaseAdmin
         .from("chat_message_translations")
         .upsert(rows, { onConflict: "message_id,lang" });

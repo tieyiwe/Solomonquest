@@ -66,7 +66,10 @@ export async function enrollStudentInCourse(courseId: string, studentId: string)
   const siblings = programId
     ? must(await supabaseAdmin.from("courses").select("id").eq("program_id", programId).eq("school_id", schoolId as string))
     : [];
-  const ids = Array.from(new Set([courseId, ...(siblings ?? []).map((c) => c.id as string)]));
+  // Always in the same order: two enrolments of one student through different
+  // courses of a program locked the same rows crosswise, and the database
+  // refused one of them ("deadlock detected").
+  const ids = Array.from(new Set([courseId, ...(siblings ?? []).map((c) => c.id as string)])).sort();
   must(await supabaseAdmin
     .from("course_enrollments")
     // Not ignoreDuplicates: a dropped enrollment (removed from the school,
