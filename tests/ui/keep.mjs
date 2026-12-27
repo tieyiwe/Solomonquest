@@ -38,7 +38,7 @@ export async function keepJourneys(env) {
   const books = (school) => sql(`insert into tuition_payments (school_id, student_id, amount_cents, payment_method, status) values ('${u(school)}', '${u("s1")}', 10000, 'full', 'pending');
     insert into tuition_ledger_entries (school_id, student_id, amount_cents, kind, method, receipt_number) values ('${u(school)}', '${u("s1")}', 4000, 'payment', 'cash', 'R-1')`);
   const refundOwed = (who = "s2") => sql(`with a as (insert into student_applications (school_id, applicant_id, status) values ('${u("sA")}', '${u(who)}', 'under_review') returning id)
-    insert into admission_payments (school_id, application_id, payer_id, payer_kind, payer_name, student_name, due_when, registration_cents, status, paid_at, refund_cents) select '${u("sA")}', id, '${u(who)}', 'applicant', 'Pay Er', 'Sue Two', 'approval', 5000, 'refund_owed', now(), 5000 from a`);
+    insert into admission_payments (school_id, application_id, payer_kind, payer_name, student_name, due_when, registration_cents, status, paid_at, refund_cents) select '${u("sA")}', id, 'applicant', 'Pay Er', 'Sue Two', 'approval', 5000, 'refund_owed', now(), 5000 from a`);
   const confirmDelete = async (page, email, title) => {
     const box = page.getByTestId("delete-work-dialog");
     await box.getByTestId("delete-work-confirm").click();
@@ -123,7 +123,7 @@ export async function keepJourneys(env) {
   });
 
   await kcheck("Danger Zone: what the school owes is said and the request stays closed; the books can be downloaded; settled, it opens", async () => {
-    sql(`delete from course_enrollments; delete from courses where school_id = '${u("sA")}'; delete from school_memberships where school_id = '${u("sA")}' and role in ('student','teacher'); update profiles set school_id = null where role in ('student','teacher') and school_id = '${u("sA")}'`);
+    sql(`delete from course_enrollments; delete from quizzes; delete from assignments; delete from courses where school_id = '${u("sA")}'; delete from school_memberships where school_id = '${u("sA")}' and role in ('student','teacher'); update profiles set school_id = null where role in ('student','teacher') and school_id = '${u("sA")}'`);
     books("sA"); refundOwed();
     for (const [dev, lang, phone] of [["Desktop", "en", false], ["iPhone SE", "sw", true]]) await as("adminA", async (go, c) => {
       const page = await go("/dashboard/admin/danger-zone");
