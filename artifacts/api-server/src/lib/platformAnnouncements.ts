@@ -231,6 +231,11 @@ export async function sendAnnouncement(id: string): Promise<void> {
     }
 
     if (!mail) continue;
+    // A profile without an e-mail: the sign-in address is theirs all the same.
+    for (const r of part) {
+      const p = open.get(r.user_id as string);
+      if (p && !p.email && !r.emailed_at) p.email = (await supabaseAdmin.auth.admin.getUserById(r.user_id as string)).data?.user?.email ?? null;
+    }
     const toMail = part.filter((r) => {
       const p = open.get(r.user_id as string);
       return !r.emailed_at && !!p?.email && prefAllows(p.notification_prefs, "email", "platform");

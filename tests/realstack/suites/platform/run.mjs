@@ -319,7 +319,7 @@ await check("announcement to owners, or to chosen schools: nobody else; someone 
 });
 
 await check("announcement by e-mail: one each, although it is pressed twice, sent again after a lost answer, or taken over half-way by another server; e-mail switched off is respected; a refused one is counted, not repeated", async () => {
-  sql(`update profiles set notification_prefs = '{"email":false}' where id = '${u("adminB")}'; update profiles set is_suspended = true where id = '${u("adminA2")}'`);
+  sql(`update profiles set notification_prefs = '{"email":false}' where id = '${u("adminB")}'; update profiles set is_suspended = true where id = '${u("adminA2")}'; update profiles set email = null where id = '${u("adminA")}'`); // adminA: only the sign-in address is known
   const requestId = crypto.randomUUID();
   const both = await Promise.all([say({ byEmail: true, requestId }), say({ byEmail: true, requestId })]);
   expect(both.map((r) => r.status).sort().join() === "200,201" && both[0].json.id === both[1].json.id, both.map(show).join(" "));

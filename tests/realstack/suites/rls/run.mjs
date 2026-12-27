@@ -114,9 +114,11 @@ for (const [m, p, b] of writes) {
 // 4. rpc functions an authenticated user can reach
 const fns = sql(`select p.proname from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.prorettype <> 'trigger'::regtype`).trim().split("\n");
 const callable = [];
+// A function taking one jsonb is called without an argument here (42883: no such function), before its grants are looked at: ask the database.
+const closed = (role, f, r) => r.json?.code === "42883" && sql(`select bool_or(has_function_privilege('${role}', p.oid, 'execute')) from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname = '${f}'`).trim() === "f";
 for (const f of [...new Set(fns)]) {
   const r = await rest("POST", `rpc/${f}`, tok, {});
-  if (r.status !== 401 && r.status !== 403 && !(r.json?.code === "42501") && r.json?.code !== "PGRST202") callable.push(`${f}:${r.status}${r.json?.code ? "/" + r.json.code : ""}`);
+  if (r.status !== 401 && r.status !== 403 && !(r.json?.code === "42501") && r.json?.code !== "PGRST202" && !closed("authenticated", f, r)) callable.push(`${f}:${r.status}${r.json?.code ? "/" + r.json.code : ""}`);
 }
 const expectedCallable = ["can_view_chat_message", "can_view_forum_topic", "chat_typing_channel_id", "current_user_role", "current_user_school_id", "is_channel_member"];
 const unexpected = callable.filter((c) => !expectedCallable.includes(c.split(":")[0]));
@@ -124,7 +126,7 @@ unexpected.length ? fail("authenticated can call rpc: " + unexpected.join(", "))
 const anonCallable = [];
 for (const f of [...new Set(fns)]) {
   const r = await rest("POST", `rpc/${f}`, ANON_KEY, {});
-  if (r.status !== 401 && r.status !== 403 && !(r.json?.code === "42501") && r.json?.code !== "PGRST202") anonCallable.push(`${f}:${r.status}`);
+  if (r.status !== 401 && r.status !== 403 && !(r.json?.code === "42501") && r.json?.code !== "PGRST202" && !closed("anon", f, r)) anonCallable.push(`${f}:${r.status}`);
 }
 anonCallable.length ? fail("anon can call rpc: " + anonCallable.join(", ")) : pass("anon can call no rpc");
 // 5. forged tokens

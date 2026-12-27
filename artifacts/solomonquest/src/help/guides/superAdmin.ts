@@ -175,7 +175,7 @@ export const superAdminGuides: Guide[] = [
       ]),
       a: screen("super_admin", "Advanced Settings", "Advanced Settings", [
         row([field("support", "Support Email", "support@…")]),
-        card("lim2", "Limits", [row([field("sess", "Lock after (min)", "30"), field("pw", "Password length", "8"), field("up", "Max upload (MB)", "10"), field("ai", "AI msgs / 10 min", "20")])]),
+        card("lim2", "Limits", [row([field("sess", "Lock after (min)", "30"), field("pw", "Password length", "8"), field("up", "Max upload (MB)", "10"), field("ai", "AI msgs / 10 min", "15")])]),
         card("def", "Default Features for New Schools", [toggle("dai", "AI Assistant (Solomon)", true), toggle("dvid", "Video Calls", true)]),
         card("smtp", "Integrations", [text("Send Test Email: confirm SMTP is actually working."), row([small("test", "Send Test Email", "outline", "mail")])]),
       ]),

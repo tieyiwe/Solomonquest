@@ -56,7 +56,7 @@ async function assist(who, school = "sA") {
 }
 const hash = (t) => createHash("sha256").update(t).digest("hex");
 
-const SKIP = new Set(["scheduled_job_runs", "platform_audit_log", "platform_view_sessions", "school_change_log", "school_presence"]);
+const SKIP = new Set(["scheduled_job_runs", "platform_health_log", "platform_audit_log", "platform_view_sessions", "school_change_log", "school_presence"]);
 const tables = one(`select string_agg(table_name, ',' order by table_name) from information_schema.tables where table_schema = 'public' and table_type = 'BASE TABLE'`).split(",").filter((t) => t && !SKIP.has(t));
 /** Every row anywhere that mentions one of `ids`, hashed per table. */
 function rowsAbout(ids) {
