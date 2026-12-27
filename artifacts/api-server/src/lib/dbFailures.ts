@@ -78,9 +78,6 @@ export async function noteFailure(path: string, method: string, run: () => Promi
   return r;
 }
 
-/** How many reads failed so far in this request (0 outside one): what was made of them must not be kept. */
-export const failedReads = (): number => requests.getStore()?.reads ?? 0;
-
 /** A failed read that was made up for (the last known value was used): it doesn't spoil the answer. */
 export function readRecovered(): void {
   const f = requests.getStore();
