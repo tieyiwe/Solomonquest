@@ -73,36 +73,28 @@ export function ProfileMenu() {
 
         <DropdownMenuSeparator />
 
-        <Link href={profileLink(user?.role)}>
-          <DropdownMenuItem className="cursor-pointer gap-2">
+        <DropdownMenuItem className="cursor-pointer gap-2" asChild><Link href={profileLink(user?.role)}>
             <User className="h-4 w-4 text-muted-foreground" />
             <span>{t("layout.myProfile")}</span>
-          </DropdownMenuItem>
-        </Link>
+          </Link></DropdownMenuItem>
 
-        <Link href="/settings/notifications">
-          <DropdownMenuItem className="cursor-pointer gap-2">
+        <DropdownMenuItem className="cursor-pointer gap-2" asChild><Link href="/settings/notifications">
             <Bell className="h-4 w-4 text-muted-foreground" />
             <span>{t("layout.notificationSettings")}</span>
-          </DropdownMenuItem>
-        </Link>
+          </Link></DropdownMenuItem>
 
         {(user?.role === "admin" || (user?.role === "super_admin" && !!user.schoolId)) && (
-          <Link href="/dashboard/admin/settings">
-            <DropdownMenuItem className="cursor-pointer gap-2">
+          <DropdownMenuItem className="cursor-pointer gap-2" asChild><Link href="/dashboard/admin/settings">
               <Settings className="h-4 w-4 text-muted-foreground" />
               <span>{t("layout.schoolSettings")}</span>
-            </DropdownMenuItem>
-          </Link>
+            </Link></DropdownMenuItem>
         )}
 
         {(user?.role === "super_admin" || user?.role === "platform_supervisor") && (
-          <Link href="/super_admin">
-            <DropdownMenuItem className="cursor-pointer gap-2">
+          <DropdownMenuItem className="cursor-pointer gap-2" asChild><Link href="/super_admin">
               <Shield className="h-4 w-4 text-muted-foreground" />
               <span>{t("nav.platformAdmin")}</span>
-            </DropdownMenuItem>
-          </Link>
+            </Link></DropdownMenuItem>
         )}
 
         {canSwitchSchools && (

@@ -5,7 +5,7 @@ import { sharedPages } from "@/components/layout/MobileAppBar";
 import { pageLabel } from "@/lib/pageLabel";
 import { useAuth } from "@/contexts/AuthContext";
 import { roleLabel } from "@/lib/roleHome";
-import { getLocale } from "@/i18n";
+import { getLocale, t } from "@/i18n";
 
 const SITE = "SolomonQuest";
 /** The tab's name where no page gives one (index.html has the same). */
@@ -14,6 +14,9 @@ export const DEFAULT_TITLE = "SolomonQuest LMS";
 /** The page's name as the menus call it, for the browser tab. */
 function nameOf(path: string, role: string | null | undefined): string | null {
   if (path === "/super_admin") return roleLabel(role === "platform_supervisor" ? role : "super_admin");
+  if (path === "/auth/login") return t("auth.login.eyebrow");
+  if (path === "/auth/register") return t("auth.register.title");
+  if (path === "/auth/reset-password") return t("auth.reset.title");
   const menu = pageLabel(path);
   if (menu) return menu;
   const others = [...getParentLinks(), ...sharedPages()];

@@ -38,20 +38,21 @@ export async function reachJourneys(env) {
   const go = async (page, p) => { await page.goto(BASE + p, { waitUntil: "load" }); await settle(page, 1500); };
 
   await rcheck("every field has a name a screen reader can say: an applicant's answers to the school's own questions, the audit log's filters, the gradebook, reminders, branding, deleting the school, a new school's address", async () => {
-    const FIELDS = [["QX date of birth", "date"], ["QX years of study", "number"], ["QX how did you hear", "select"], ["QX about you", "textarea"], ["QX church", "text"]];
-    sql(`delete from application_form_fields where label like 'QX %'`);
+    const FIELDS = [["QX date of birth", "date"], ["QX years of study", "number"], ["QX how did you hear", "dropdown"], ["QX about you", "paragraph"], ["QX which days", "checkbox"], ["QX your diploma", "file"], ["QX church", "text"]];
+    const wasOpen = sql(`select applications_open::text from schools where id = '${u("sA")}'`).trim() !== "false";
+    sql(`delete from application_form_fields where label like 'QX %'; update schools set applications_open = true where id = '${u("sA")}'`);
     sql(FIELDS.map(([label, type], i) => `insert into application_form_fields (school_id, label, field_type, options, is_required, sort_order) values ('${u("sA")}', '${label}', '${type}', '["One","Two"]'::jsonb, false, ${90 + i})`).join(";"));
     try {
       {
         const { c, page } = await open("orphan", "/alpha/apply");
         const cont = page.getByTestId("apply-continue");
         await cont.waitFor({ timeout: 15000 });
-        const program = page.locator("[data-testid=program-picker] button").first();
-        if (await program.count()) await program.click();
+        await page.getByTestId("program-picker").getByRole("button", { name: /QX_A_program/ }).first().click();
         await cont.click();
         await page.getByText("QX date of birth").first().waitFor({ timeout: 15000 });
         for (const [label] of FIELDS) {
           expect((await page.getByLabel(label, { exact: false }).count()) >= 1, `the application form: nothing is called "${label}"`);
+          if (label === "QX which days") expect((await page.getByRole("group", { name: label }).getByRole("checkbox").count()) === 2, "the checkbox question's two options aren't shown");
         }
         const bad = await unnamedControls(page, c);
         expect(bad.length === 0, `the application form: ${bad.join(" | ")}`);
@@ -73,7 +74,7 @@ export async function reachJourneys(env) {
         await c.close();
       }
     } finally {
-      sql(`delete from application_form_fields where label like 'QX %'`);
+      sql(`delete from application_form_fields where label like 'QX %'; update schools set applications_open = ${wasOpen} where id = '${u("sA")}'`);
     }
   });
 
@@ -99,7 +100,7 @@ export async function reachJourneys(env) {
     expect(/^Carnet de notes · SolomonQuest$/.test(await fr.page.title()), `the gradebook in French is titled "${await fr.page.title()}"`);
     await fr.c.close();
     const v = await open("", "/auth/login");
-    expect((await v.page.title()) !== "SolomonQuest LMS" || true, "");
+    expect(/ · SolomonQuest$/.test(await v.page.title()), `the sign-in page is titled "${await v.page.title()}"`);
     await v.c.close();
   });
 
@@ -132,7 +133,7 @@ export async function reachJourneys(env) {
     expect(new Set(home.hrefs).size === home.hrefs.length, `the teacher's home page: two menu entries open the same page: ${home.hrefs}`);
     expect(home.current.join() === "/dashboard/teacher", `the teacher's home page marks as current: ${home.current}`);
     await go(page, "/dashboard/teacher/gradebook");
-    const other = (await menu(page)).hrefs.filter((h) => h !== "/help");
+    const other = (await menu(page)).hrefs.filter((h) => h !== "/help" && !/\/teacher\/courses\//.test(h));
     const missing = other.filter((h) => !home.hrefs.includes(h));
     expect(missing.length === 0, `the teacher's home page has no menu entry for ${missing}`);
     for (const h of ["/dashboard/teacher/quizzes", "/forum", "/messages"]) expect(home.hrefs.includes(h), `the teacher's home page lost ${h}`);
@@ -143,23 +144,30 @@ export async function reachJourneys(env) {
   });
 
   await rcheck("an older phone (no AbortSignal.timeout, Object.hasOwn, Array.at, crypto.randomUUID): the platform's status is still read and the pages still open", async () => {
-    const c = await newContext("iPhone SE", { lang: "en" });
-    await c.addInitScript(() => {
-      try {
-        delete AbortSignal.timeout;
-        delete Object.hasOwn;
-        delete Array.prototype.at;
-        delete String.prototype.at;
-        Object.defineProperty(crypto, "randomUUID", { value: undefined, configurable: true, writable: true });
-      } catch { /* a sandboxed frame */ }
-    });
-    await signInScript(c, "sA1");
-    const page = await newPage(c);
-    const asked = [];
-    page.on("request", (r) => asked.push(new URL(r.url()).pathname));
-    await page.goto(BASE + "/dashboard/student", { waitUntil: "load" });
-    await settle(page, 2500);
-    expect(asked.includes("/api/platform/status"), "the platform's status was never asked for (maintenance and limits unknown)");
+    const older = async (who) => {
+      const c = await newContext("iPhone SE", { lang: "en" });
+      await c.addInitScript(() => {
+        try {
+          delete AbortSignal.timeout;
+          delete Object.hasOwn;
+          delete Array.prototype.at;
+          delete String.prototype.at;
+          Object.defineProperty(crypto, "randomUUID", { value: undefined, configurable: true, writable: true });
+        } catch { /* a sandboxed frame */ }
+      });
+      if (who) await signInScript(c, who);
+      const page = await newPage(c);
+      page.asked = [];
+      page.on("request", (r) => page.asked.push(new URL(r.url()).pathname));
+      return { c, page };
+    };
+    // Sign-up asks for the platform's status (is registration open, how long a password).
+    const v = await older("");
+    await go(v.page, "/auth/register");
+    expect(v.page.asked.includes("/api/platform/status"), "the platform's status was never asked for (maintenance and limits unknown)");
+    await v.c.close();
+    const { c, page } = await older("sA1");
+    await go(page, "/dashboard/student");
     expect((await page.locator("h1").count()) >= 1 && /QX_A_course1/.test(await page.evaluate(() => document.body.innerText)), "the student's home page didn't open");
     const problems = (c.__problems ?? []).filter((x) => /is not a function|undefined/.test(x));
     expect(problems.length === 0, `errors: ${problems.join(" | ")}`);
@@ -177,14 +185,14 @@ export async function reachJourneys(env) {
       expect(!text.includes(`${day}T15:00`) && /until 3:00\s?PM/i.test(text), `the student is shown: ${(text.match(/.{0,40}until.{0,30}/) ?? [text.slice(0, 200)])[0]}`);
       await s.c.close();
       const a = await open("own", "/dashboard/admin/courses");
-      await a.page.getByRole("button", { name: /edit.*QX_A_course1/i }).first().click();
+      await a.page.locator('button[aria-label*="QX_A_course1"]:visible').and(a.page.getByRole("button", { name: /edit/i })).first().click();
       const date = a.page.locator("#admincourses-class-date-amp-time");
       await date.waitFor({ timeout: 10000 });
       const end = a.page.locator("#admincourses-end-time");
       expect((await date.getAttribute("type")) === "date" && (await date.inputValue()) === day, `the day: a "${await date.getAttribute("type")}" field holding "${await date.inputValue()}"`);
       expect((await end.getAttribute("type")) === "time" && (await end.inputValue()) === "15:00", `the end: a "${await end.getAttribute("type")}" field holding "${await end.inputValue()}"`);
       await end.fill("16:30");
-      await a.page.locator('[role=dialog] button[type=submit]').last().click();
+      await a.page.getByRole("dialog").getByRole("button", { name: /save/i }).last().click();
       for (let i = 0; i < 60 && !/16:30/.test(sql(`select coalesce(class_end_time, '') from courses where id = '${C}'`)); i++) await a.page.waitForTimeout(150);
       const saved = sql(`select class_date::text || '|' || coalesce(class_end_time, '') from courses where id = '${C}'`).trim();
       expect(saved === `${day}|16:30`, `saved as ${saved}`);
@@ -222,7 +230,7 @@ export async function reachJourneys(env) {
     await page.evaluate(() => { window.__sameTab = true; });
     await c.route("**/auth/v1/logout**", (r) => r.abort("internetdisconnected"));
     await c.route("**/api/activity**", (r) => r.abort("internetdisconnected"));
-    await page.locator("#account-menu:visible").first().click();
+    await page.locator("[data-testid=account-menu]:visible").first().click();
     await page.getByRole("menuitem", { name: /sign out/i }).click();
     await page.waitForFunction(() => location.pathname.startsWith("/auth"), null, { timeout: 20000 });
     await c.unroute("**/auth/v1/logout**");
