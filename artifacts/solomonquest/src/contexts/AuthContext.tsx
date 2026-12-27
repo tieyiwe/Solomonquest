@@ -74,6 +74,9 @@ function storedSession(): StoredSession | null {
   }
 }
 
+/** This browser held a sign-in when the app was opened (the server hasn't said yet whose). */
+export const startedSignedIn = storedSession() !== null;
+
 /**
  * Locks: writes down who may open it again, then takes the sign-in out of
  * this browser and ends it at the server. Null when that can't be written

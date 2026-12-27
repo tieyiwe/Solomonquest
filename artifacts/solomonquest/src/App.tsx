@@ -5,7 +5,7 @@ import { Router as WouterRouter } from "wouter";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { AuthProvider, useAuth } from "@/contexts/AuthContext";
+import { AuthProvider, startedSignedIn, useAuth } from "@/contexts/AuthContext";
 import { Router } from "@/Router";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { NotesProvider } from "@/components/notes/NotesContext";
@@ -110,6 +110,9 @@ function useCustomDomainRedirect() {
   return ready;
 }
 
+/** How long the pages wait for a signed-in person's profile before they are drawn without it. */
+const PROFILE_WAIT_MS = 6000;
+
 /**
  * The pages, started afresh for each school (and account): a switch drops
  * everything they hold outside the query cache too (lists a page fetched for
@@ -117,9 +120,32 @@ function useCustomDomainRedirect() {
  * the previous school stays on screen under the new one's name.
  */
 function SchoolScopedRouter() {
-  const { user, session, lock } = useAuth();
+  const { user, session, lock, isLoading } = useAuth();
+  // Someone is signed in and the server hasn't said yet who they are. The
+  // pages start afresh when it does (the key below), so a page drawn before
+  // that lost what was typed into it meanwhile: a password on an invitation,
+  // an amount on the donation page. Nothing to type into is shown until then,
+  // for a few seconds at most (a server that doesn't answer never leaves the
+  // screen empty for good). Visitors who aren't signed in wait for nothing.
+  const coming = isLoading && !user && (!!session || startedSignedIn);
+  const [waited, setWaited] = useState(false);
+  useEffect(() => {
+    if (!coming) {
+      setWaited(false);
+      return;
+    }
+    const timer = window.setTimeout(() => setWaited(true), PROFILE_WAIT_MS);
+    return () => window.clearTimeout(timer);
+  }, [coming]);
   // Opened locked: there is no page to keep, and none may load (or send the person to the sign-in page).
   if (lock && !session && !isSignInPage()) return null;
+  if (coming && !waited) {
+    return (
+      <div className="min-h-screen flex items-center justify-center" data-testid="who-is-coming" role="status">
+        <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" />
+      </div>
+    );
+  }
   return <Router key={`${user?.id ?? "-"}:${user?.schoolId ?? "-"}`} />;
 }
 
