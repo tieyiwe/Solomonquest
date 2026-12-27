@@ -1203,7 +1203,26 @@
   "A rule on who may join, put on one door": null,
   "A test copy whose install rewires the real one": null,
   "A drop-down that looks empty until its list arrives": null,
-  "Several rows written in one go, in an order that depends on who asks": null
+  "Several rows written in one go, in an order that depends on who asks": null,
+  "A borrowed sign-in that leaves a way back in": null,
+  "Opening an account for someone changes it": null,
+  "Ending a session at the API only": null,
+  "A view or permission checked once, at the start": null,
+  "A link that carries a sign-in and replaces the account on the device": null,
+  "An account made by someone else with a person's address, trusted on one more path": null,
+  "Closing a page without closing its notices": null,
+  "An answer made of failed reads that is kept or acted on": null,
+  "A webhook answered 200 before everything after it is done": null,
+  "Paged reads without an order that names one row": null,
+  "Marking a finished attempt against today's version of the quiz": null,
+  "An empty box read as 0,": null,
+  "Deleting a record and leaving its files": null,
+  "A time limit kept only by the clean-up job": null,
+  "Text cut in the middle of an emoji": null,
+  "File names and CSV files with accents": null,
+  "Many small sums rounded before they are added": null,
+  "A daily cost limit that counts items, not work": null,
+  "Malformed input on write routes": null
  },
  "runs": [
   {
