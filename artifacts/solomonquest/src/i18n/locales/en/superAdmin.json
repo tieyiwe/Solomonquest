@@ -12,6 +12,7 @@
   "failedToLoadSubscriptions": "Failed to load subscriptions",
   "subscriptionUpdated": "Subscription updated",
   "failedToLoadFeatureFlags": "Failed to load feature flags",
+  "featureFlagsTitle": "Features of {{name}}",
   "featureFlagsUpdated": "Feature flags updated",
   "failedToUpdateFeatureFlags": "Failed to update feature flags",
   "domainApprovedTheSchoolAdminHas": "Domain approved — the school admin has been notified to complete verification",

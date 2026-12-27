@@ -211,7 +211,7 @@ function toFormData(a: Assignment & { instructions?: string | null; fileUrl?: st
     // shifted the time by the teacher's UTC offset on every edit).
     due_date: isoToLocalInput(a.dueDate),
     available_from: isoToLocalInput((a as any).availableFrom),
-    points: String(a.pointsPossible ?? 100),
+    points: a.pointsPossible == null ? "" : String(a.pointsPossible),
     assignment_type: (a as any).assignmentType ?? "standard",
     video_url: (a as any).videoUrl ?? "",
     require_full_watch: (a as any).requireFullWatch ?? true,
@@ -250,9 +250,10 @@ function SubmissionsPanel({
   const queryClient = useQueryClient();
   const selection = useBulkSelection((submissions ?? []).map((sub) => sub.id));
 
-  const handleGrade = (submissionId: string, grade: number) => {
+  const handleGrade = (submissionId: string, grade: number, onRefused: () => void) => {
     if (!Number.isFinite(grade) || grade < 0 || (pointsPossible != null && grade > pointsPossible)) {
       toast.error(t("teacher.gradebook.gradeRange", { max: pointsPossible ?? "∞" }));
+      onRefused();
       return;
     }
     gradeSubmission.mutate(
@@ -263,7 +264,7 @@ function SubmissionsPanel({
           refetch();
           refreshGraded(queryClient);
         },
-        onError: () => toast.error(t("teacher.gradebook.gradeSaveError")),
+        onError: () => { onRefused(); toast.error(t("teacher.gradebook.gradeSaveError")); },
       }
     );
   };
@@ -384,9 +385,11 @@ function SubmissionsPanel({
                           // blur (tabbing through the column) re-sent the grade
                           // notification to the student and parents each time.
                           const current = (sub as any).rawGrade ?? sub.grade ?? null;
-                          if (e.target.value !== "" && Number(e.target.value) !== (current == null ? null : Number(current))) {
-                            handleGrade(sub.id, Number(e.target.value));
-                          }
+                          const box = e.target;
+                          // Emptied or refused: the score that counts is shown again.
+                          const back = () => { box.value = current == null ? "" : String(current); };
+                          if (box.value === "") back();
+                          else if (Number(box.value) !== (current == null ? null : Number(current))) handleGrade(sub.id, Number(box.value), back);
                         }}
                         disabled={gradeSubmission.isPending}
                       />
@@ -529,15 +532,17 @@ function AssignmentFormDialog({
     const payload = {
       course_id: courseId,
       title: form.title.trim(),
-      description: form.description || undefined,
-      instructions: form.instructions || undefined,
-      file_url: form.file_url || undefined,
+      // Emptied while editing: null clears it (undefined is left out of the
+      // request, so the old text, or the old attachment, stayed).
+      description: form.description || (isEditing ? null : undefined),
+      instructions: form.instructions || (isEditing ? null : undefined),
+      file_url: form.file_url || (isEditing ? null : undefined),
       // datetime-local is the teacher's local time; send an absolute time
       // (the server used to read it as UTC, moving deadlines by hours).
       due_date: form.due_date ? new Date(form.due_date).toISOString() : isEditing ? null : undefined,
       // Empty = available as soon as it is published (null clears it on edit).
       available_from: localInputToIso(form.available_from),
-      points: points ?? undefined,
+      points: points ?? (isEditing ? null : undefined),
       assignment_type: form.assignment_type,
       video_url: isVideo ? form.video_url.trim() : undefined,
       require_full_watch: isVideo ? form.require_full_watch : undefined,
@@ -558,7 +563,6 @@ function AssignmentFormDialog({
           id: editAssignment.id,
           data: {
             title: payload.title,
-            description: payload.description,
             ...(payload as any),
           },
         },
@@ -577,7 +581,6 @@ function AssignmentFormDialog({
           courseId,
           data: {
             title: payload.title,
-            description: payload.description,
             ...(payload as any),
           },
         },

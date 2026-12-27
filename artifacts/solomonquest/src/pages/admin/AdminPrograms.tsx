@@ -487,13 +487,16 @@ function ProgramFormDialog({
       return;
     }
 
+    // A box emptied while editing is saved as empty: undefined was left out of
+    // the request, and the old code, level or description came back.
+    const text = (v: string) => v.trim() || (mode === "edit" ? (null as unknown as undefined) : undefined);
     const payload = {
       startDate: form.startDate,
       endDate: form.endDate,
       name: form.name,
-      code: form.code || undefined,
-      level: form.level || undefined,
-      description: form.description || undefined,
+      code: text(form.code),
+      level: text(form.level),
+      description: text(form.description),
       isActive: form.isActive,
     };
 

@@ -291,8 +291,8 @@ export function QuestionCard({
         <CardContent className="space-y-4 pt-0">
           <div className="flex gap-4">
             <div className="flex-1 space-y-1.5">
-              <Label htmlFor="teacherquizbuilder-question-text" className="text-xs">{t("quiz.builder.questionText")}</Label>
-              <Textarea id="teacherquizbuilder-question-text"
+              <Label htmlFor={`question-text-${question.id}`} className="text-xs">{t("quiz.builder.questionText")}</Label>
+              <Textarea id={`question-text-${question.id}`}
                 value={question.text}
                 onChange={(e) => onUpdate({ ...question, text: e.target.value })}
                 placeholder={t("quiz.builder.questionPlaceholder")}
@@ -301,8 +301,8 @@ export function QuestionCard({
               />
             </div>
             <div className="w-24 space-y-1.5 shrink-0">
-              <Label htmlFor="teacherquizbuilder-points" className="text-xs">{t("assignment.form.points")}</Label>
-              <Input id="teacherquizbuilder-points"
+              <Label htmlFor={`question-points-${question.id}`} className="text-xs">{t("assignment.form.points")}</Label>
+              <Input id={`question-points-${question.id}`}
                 type="number"
                 min={0}
                 value={question.points}
@@ -395,8 +395,8 @@ export function QuestionCard({
 
           {question.type === "fill_blank" && (
             <div className="space-y-1.5">
-              <Label htmlFor="teacherquizbuilder-correct-answer-s" className="text-xs text-muted-foreground">{t("quiz.builder.correctAnswers")}</Label>
-              <Input id="teacherquizbuilder-correct-answer-s"
+              <Label htmlFor={`question-answer-${question.id}`} className="text-xs text-muted-foreground">{t("quiz.builder.correctAnswers")}</Label>
+              <Input id={`question-answer-${question.id}`}
                 value={question.correctAnswer || ""}
                 onChange={(e) => onUpdate({ ...question, correctAnswer: e.target.value })}
                 placeholder={t("quiz.builder.correctAnswersPlaceholder")}
@@ -960,6 +960,8 @@ function QuizDetail({ quiz, onPublished, onDeleted }: QuizDetailProps) {
   const handlePublish = async () => {
     setPublishing(true);
     try {
+      // What was just typed counts for the check the server makes.
+      await Promise.all(sending.current.values());
       const res = await apiFetch(`/api/quizzes/${quiz.id}/publish`, { method: "POST" });
       if (!res.ok) {
         // Not published: say why (the page used to show it as published
@@ -1019,25 +1021,44 @@ function QuizDetail({ quiz, onPublished, onDeleted }: QuizDetailProps) {
     }
   };
 
-  const updateQuestion = async (index: number, updated: Question) => {
-    setQuestions((prev) => prev.map((q, i) => (i === index ? updated : q)));
-    try {
-      const res = await apiFetch(`/api/quizzes/${quiz.id}/questions/${updated.id}`, {
-        method: "PUT",
-        body: JSON.stringify(toApiPayload(updated)),
-      });
-      if (!res.ok) {
-        const body = await res.json().catch(() => ({}));
-        toast.error(body.error ?? t("quiz.builder.saveQuestionError"));
+  // One request at a time per question, always with the latest text: one was
+  // sent for every key, all at once, and the one that arrived last (not the
+  // last one typed) stayed.
+  const unsaved = useRef(new Map<string, Question>());
+  const sending = useRef(new Map<string, Promise<void>>());
+  const sendQuestion = (id: string): Promise<void> => {
+    const running = sending.current.get(id);
+    if (running) return running;
+    const run = (async () => {
+      for (let q = unsaved.current.get(id); q; q = unsaved.current.get(id)) {
+        unsaved.current.delete(id);
+        try {
+          const res = await apiFetch(`/api/quizzes/${quiz.id}/questions/${id}`, {
+            method: "PUT",
+            body: JSON.stringify(toApiPayload(q)),
+          });
+          if (!res.ok) {
+            const body = await res.json().catch(() => ({}));
+            toast.error(body.error ?? t("quiz.builder.saveQuestionError"));
+          }
+        } catch {
+          toast.error(t("quiz.builder.saveQuestionError"));
+        }
       }
-    } catch {
-      toast.error(t("quiz.builder.saveQuestionError"));
-    }
+    })().finally(() => sending.current.delete(id));
+    sending.current.set(id, run);
+    return run;
+  };
+  const updateQuestion = (index: number, updated: Question) => {
+    setQuestions((prev) => prev.map((q, i) => (i === index ? updated : q)));
+    unsaved.current.set(updated.id, updated);
+    void sendQuestion(updated.id);
   };
 
   const deleteQuestion = async (index: number) => {
     const q = questions[index];
     setQuestions((prev) => prev.filter((x) => x.id !== q.id));
+    unsaved.current.delete(q.id);
     try {
       const res = await apiFetch(`/api/quizzes/${quiz.id}/questions/${q.id}`, { method: "DELETE" });
       if (!res.ok) throw new Error(String(res.status));

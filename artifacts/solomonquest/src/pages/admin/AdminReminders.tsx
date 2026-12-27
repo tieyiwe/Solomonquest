@@ -70,6 +70,9 @@ interface CourseOption {
   name: string;
 }
 
+/** "None": Radix keeps the empty value for "nothing chosen yet", so choosing None looked like choosing nothing. */
+const NO_COURSE = "__none__";
+
 async function getAuthHeaders() {
   const {
     data: { session },
@@ -332,12 +335,12 @@ export default function AdminReminders() {
               {/* Course (optional) */}
               <div className="space-y-1.5">
                 <Label htmlFor="adminreminders-link-to-course">{t("admin.reminders.linkToCourse")} <span className="text-muted-foreground font-normal">{t("admin.reminders.optional")}</span></Label>
-                <Select value={selectedCourseId} onValueChange={setSelectedCourseId}>
+                <Select value={selectedCourseId || NO_COURSE} onValueChange={(v) => setSelectedCourseId(v === NO_COURSE ? "" : v)}>
                   <SelectTrigger id="adminreminders-link-to-course">
                     <SelectValue placeholder={t("admin.reminders.selectCourse")} />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="">{t("admin.reminders.none")}</SelectItem>
+                    <SelectItem value={NO_COURSE}>{t("admin.reminders.none")}</SelectItem>
                     {courses.map((c) => (
                       <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
                     ))}

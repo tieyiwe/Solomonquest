@@ -549,9 +549,14 @@ function ProgramOverrides({ data, onSaved }: { data: SettingsResponse; onSaved: 
   }
 
   const save = async () => {
+    const cents = feeMode === "default" ? null : feeMode === "free" ? 0 : Math.round(parseFloat(fee || "0") * 100);
+    // "Its own amount" with nothing typed was saved as 0: free, without a word.
+    if (feeMode === "custom" && !(cents !== null && cents >= data.minFeeCents)) {
+      toast.error(t("admin.admissionSettings.minFee", { amount: formatMoney(data.minFeeCents, data.fee.currency) }));
+      return;
+    }
     setSaving(true);
     try {
-      const cents = feeMode === "default" ? null : feeMode === "free" ? 0 : Math.round(parseFloat(fee || "0") * 100);
       await api(`/admissions/programs/${programId}`, {
         method: "PUT",
         body: JSON.stringify({ applicationFeeCents: cents, congratsMessage: message.trim() || null, nextSteps: useOwnSteps ? steps : null }),

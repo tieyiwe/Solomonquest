@@ -12,6 +12,7 @@
   "failedToLoadSubscriptions": "Imeshindwa kupakia usajili wa malipo",
   "subscriptionUpdated": "Usajili wa malipo umesasishwa",
   "failedToLoadFeatureFlags": "Imeshindwa kupakia vipengele",
+  "featureFlagsTitle": "Vipengele vya {{name}}",
   "featureFlagsUpdated": "Vipengele vimesasishwa",
   "failedToUpdateFeatureFlags": "Imeshindwa kusasisha vipengele",
   "domainApprovedTheSchoolAdminHas": "Kikoa kimeidhinishwa — msimamizi wa shule amejulishwa akamilishe uthibitisho",

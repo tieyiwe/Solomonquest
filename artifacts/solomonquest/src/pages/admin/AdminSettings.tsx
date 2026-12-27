@@ -311,8 +311,8 @@ function ApplicationFormTab({ schoolId }: { schoolId: string | undefined }) {
             options: Array.isArray(f.options) ? f.options : undefined,
           }))
         );
-        setServerIds(data.map((f: { id: string }) => f.id));
       }
+      if (Array.isArray(data)) setServerIds(data.map((f: { id: string }) => f.id));
     } catch {
       setFailed(true);
     } finally {
@@ -347,29 +347,37 @@ function ApplicationFormTab({ schoolId }: { schoolId: string | undefined }) {
     });
   };
 
-  const updateOptions = (id: string, raw: string) => {
-    const options = raw.split("\n").map((s) => s.trim()).filter(Boolean);
-    updateField(id, "options", options);
-  };
+  // As typed; tidied on Save. Trimmed at every key, a space or a new line at
+  // the end was taken away at once: only one option, of one word, could be typed.
+  const updateOptions = (id: string, raw: string) => updateField(id, "options", raw.split("\n"));
 
   const handleSave = async () => {
     if (!schoolId) return;
+    const wanted = fields.map((f) => ({ ...f, options: (f.options ?? []).map((o) => o.trim()).filter(Boolean) }));
+    if (wanted.some((f) => f.type === "dropdown" && !f.options.length)) {
+      toast.error(t("admin.settings.optionsRequired"));
+      return;
+    }
     setSaving(true);
+    // What the server holds as this goes: a save that stops half way, tried
+    // again, added the first questions a second time.
+    let onServer = serverIds;
     try {
       const base = `/api/schools/${schoolId}/application-form/fields`;
       const keep = new Set(fields.map((f) => f.id));
       for (const id of serverIds) {
         if (keep.has(id)) continue;
         const res = await apiFetch(`${base}/${id}`, { method: "DELETE" });
-        if (!res.ok) throw new Error(t("admin.settings.removeFieldFailed"));
+        if (!res.ok && res.status !== 404) throw new Error(t("admin.settings.removeFieldFailed"));
+        onServer = onServer.filter((x) => x !== id);
       }
-      for (let i = 0; i < fields.length; i++) {
-        const f = fields[i];
+      for (let i = 0; i < wanted.length; i++) {
+        const f = wanted[i];
         const body = JSON.stringify({
           label: f.label,
           fieldType: f.type,
           isRequired: f.required,
-          options: f.type === "dropdown" || f.type === "checkbox" ? f.options ?? [] : null,
+          options: f.type === "dropdown" || f.type === "checkbox" ? f.options : null,
           sortOrder: i + 1,
         });
         const isExisting = serverIds.includes(f.id);
@@ -381,11 +389,20 @@ function ApplicationFormTab({ schoolId }: { schoolId: string | undefined }) {
           const err = await res.json().catch(() => ({}));
           throw new Error(err.error || t("admin.settings.saveFailed"));
         }
+        if (!isExisting) {
+          const made = (await res.json().catch(() => null)) as { id?: string } | null;
+          if (made?.id) {
+            const id = made.id;
+            onServer = [...onServer, id];
+            setFields((all) => all.map((x) => (x.id === f.id ? { ...x, id } : x)));
+          }
+        }
       }
       await loadFields();
       toast.success(t("admin.settings.formSaved"));
     } catch (err: any) {
       toast.error(err.message || t("admin.settings.formSaveFailed"));
+      setServerIds(onServer);
     } finally {
       setSaving(false);
     }
@@ -418,7 +435,8 @@ function ApplicationFormTab({ schoolId }: { schoolId: string | undefined }) {
                 id="add-field-type"
                 aria-label={t("admin.settings.fieldType")}
               >
-                {FIELD_TYPES.map((val) => (
+                {/* No new file questions: an applicant has nowhere to upload a file (SchoolApply asks for a link instead). */}
+                {FIELD_TYPES.filter((val) => val !== "file").map((val) => (
                   <option key={val} value={val}>{fieldTypeLabel(val)}</option>
                 ))}
               </select>
@@ -485,7 +503,7 @@ function ApplicationFormTab({ schoolId }: { schoolId: string | undefined }) {
                           onChange={(e) => updateField(field.id, "type", e.target.value as FieldType)}
                           className="w-full h-8 rounded-md border border-input bg-card px-2 text-sm"
                         >
-                          {FIELD_TYPES.map((val) => (
+                          {FIELD_TYPES.filter((val) => val !== "file" || field.type === "file").map((val) => (
                             <option key={val} value={val}>{fieldTypeLabel(val)}</option>
                           ))}
                         </select>
@@ -978,6 +996,7 @@ function RemindersTab({ schoolId }: { schoolId: string | undefined }) {
 
     const classDate = new Date(form.class_date);
     const sendAt = new Date(classDate.getTime() - Number(form.send_before_hours) * 60 * 60 * 1000);
+    if (sendAt <= new Date()) { toast.error(t("admin.reminders.futureRequired")); return; }
 
     setSending(true);
     try {

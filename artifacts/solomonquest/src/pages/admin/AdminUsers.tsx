@@ -704,16 +704,23 @@ function UserTable({
   });
   const selection = useBulkSelection(filtered.map((u) => u.id));
 
+  // The role being saved: shown at once, and given back when it is refused
+  // (the drop-down kept showing the refused role, and after a change made
+  // elsewhere, in bulk or on the phone card, the one from before).
+  const [savingRole, setSavingRole] = useState<{ id: string; role: string } | null>(null);
   const handleRoleChange = (userId: string, newRole: string) => {
+    setSavingRole({ id: userId, role: newRole });
     updateUserRole.mutate(
       { id: userId, data: { role: newRole } },
       {
         onSuccess: () => {
           toast.success(t("admin.users.roleUpdated"));
-          queryClient.invalidateQueries({ queryKey: getListUsersQueryKey() });
+          void queryClient.invalidateQueries({ queryKey: getListUsersQueryKey() }).finally(() => setSavingRole(null));
         },
-        onError: (err: any) =>
-          toast.error(err?.data?.code === "owner_role" ? t("admin.users.ownerRoleLocked") : err.message || t("admin.users.roleFailed")),
+        onError: (err: any) => {
+          setSavingRole(null);
+          toast.error(err?.data?.code === "owner_role" ? t("admin.users.ownerRoleLocked") : err.message || t("admin.users.roleFailed"));
+        },
       }
     );
   };
@@ -795,7 +802,7 @@ function UserTable({
 
   const roleSelect = (user: (typeof filtered)[number], className = "h-8 w-32 text-xs") => (
     <Select
-      defaultValue={user.role || ""}
+      value={savingRole?.id === user.id ? savingRole.role : user.role || ""}
       onValueChange={(val) => handleRoleChange(user.id, val)}
       disabled={updateUserRole.isPending}
     >

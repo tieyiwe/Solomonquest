@@ -1662,6 +1662,7 @@
     "noStaff": "Aucun membre du personnel trouvé. Ajoutez-en d'abord.",
     "options": "Options (une par ligne)",
     "optionsPlaceholder": "Option A\nOption B\nOption C",
+    "optionsRequired": "Indiquez au moins une option pour chaque question à liste déroulante",
     "permissionFailed": "Impossible de mettre à jour l'autorisation",
     "reminderScheduled": "Rappel programmé",
     "removeFieldFailed": "Impossible de supprimer un champ",
