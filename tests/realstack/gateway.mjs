@@ -57,7 +57,7 @@ async function changeUser(id, sets, vals, { password = false, keep = null } = {}
 
 const stats = { rest: 0, auth: 0, storage: 0 };
 // Test hooks (used when the gateway runs in-process with a scenario harness).
-export const gw = { generatedLinks: [], generateLinkFails: false, storageLog: [], port: PORT, linkTokens: new Map(), hashedTokens: new Map(), logouts: [], authErrors: [], beforeCommit: null };
+export const gw = { open: 0, lastAt: 0, generatedLinks: [], generateLinkFails: false, storageLog: [], port: PORT, linkTokens: new Map(), hashedTokens: new Map(), logouts: [], authErrors: [], beforeCommit: null };
 function send(res, status, body, headers = {}) {
   res.writeHead(status, { "content-type": "application/json", ...headers });
   res.end(body === undefined ? "" : JSON.stringify(body));
@@ -356,6 +356,8 @@ async function proxyRest(req, res, path, url) {
 export function startGateway(port = PORT) {
  gw.port = port;
  return http.createServer(async (req, res) => {
+  gw.open++; gw.lastAt = Date.now();
+  res.once("close", () => { gw.open--; gw.lastAt = Date.now(); });
   const url = new URL(req.url, "http://x");
   try {
     if (url.pathname === "/__stats") return send(res, 200, stats);

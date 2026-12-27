@@ -479,7 +479,7 @@ for (const [reader, school] of [["own", "sB"], ["mx", "sA"], ["mx", "sB"], ["ps"
         calls++;
         const mailed = emails.length;
         const r = await call(method, p, reader, probeBody(V));
-        if (r.status < 300) await ctx.settle(120);
+        if (r.status < 300) await ctx.quiet(120);
         if (r.status >= 500 && !/checkout|stripe/.test(p)) note(`5xx ${method} ${p} as ${reader}@${school}: ${r.status} ${r.text.slice(0, 100)}`);
         if (r.status < 300) for (const h of scan(r.text, reader, school)) hits.push(`${method} ${route} [${L}] answered with ${h}`);
         const h = snapHash();

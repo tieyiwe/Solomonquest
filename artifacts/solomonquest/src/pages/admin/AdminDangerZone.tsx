@@ -108,7 +108,7 @@ type Step = "info" | "confirm" | "reason" | "success";
 
 export default function AdminDangerZone() {
   // Advanced Settings, Support Email; the usual address while none is set.
-  const supportEmail = usePlatformStatus().supportEmail ?? "support@solomonquest.com";
+  const supportEmail = usePlatformStatus().supportEmail ?? "info@solomonquest.com";
   const { data: school, isLoading: schoolLoading, isError: schoolFailed, refetch: refetchSchool } = useGetMySchool();
   const schoolId = school?.id as string | undefined;
   // Asking for the school to be deleted is the owner's (or an admin they allow).

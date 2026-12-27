@@ -42,7 +42,7 @@ function getTransporter(): Transporter | null {
   return transporter;
 }
 
-const FROM = process.env.SMTP_FROM ?? 'SolomonQuest <solomonquest@tiblogics.com>';
+const FROM = process.env.SMTP_FROM ?? 'SolomonQuest <info@solomonquest.com>';
 
 // Brand colors (match the web app theme). PRIMARY = midnight navy hsl(222 44% 14%).
 // ACCENT = the champagne gold, deepened to #84602a so white button text on it

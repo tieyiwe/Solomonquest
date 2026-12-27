@@ -517,7 +517,7 @@ for (const reader of [...READERS, "sFlow"]) {
         const mailed = ctx.emails.length;
         const r = await call(method, p, reader, probeBody(V));
         // A call that went through may e-mail or write a moment later.
-        if (r.status < 300) await ctx.settle(150);
+        if (r.status < 300) await ctx.quiet(150);
         if (r.status >= 500 && !/checkout|stripe/.test(p)) note(`5xx ${method} ${p} as ${reader}: ${r.status} ${r.text.slice(0, 100)}`);
         if (r.status < 300) for (const h of scan(r.text, reader).hard) hits.push(`${method} ${route} [${v}] answered with ${h}`);
         const h = snapHash();

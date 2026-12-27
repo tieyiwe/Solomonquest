@@ -84,6 +84,12 @@ export async function makeCtx({ seedObject, filter = process.argv[2] ?? "", name
   }
   async function callText(method, p, user) { const r = await call(method, p, user); return { status: r.status, text: r.text, type: r.headers.get("content-type") }; }
   const settle = (ms = 250) => new Promise((r) => setTimeout(r, ms));
+  // What the app still does after answering (tell members, e-mail them) is over: at least `ms`, then until it has
+  // asked the database nothing for 120 ms. A fixed wait was too short on a slow machine, and the next request got the blame.
+  const quiet = async (ms = 150) => {
+    await settle(ms);
+    for (const end = Date.now() + 5000; Date.now() < end && (gw.open > 0 || Date.now() - gw.lastAt < 120); ) await settle(20);
+  };
   const results = [];
   const tooMany = () => { const n = [...refused.values()].reduce((a, b) => a + b, 0); return n ? `  [429 x${n}: ${[...refused.keys()].slice(0, 4).join(", ")}]` : ""; };
   // RS_PART=2/3 runs every third check from the second one (each check starts
@@ -126,5 +132,5 @@ export async function makeCtx({ seedObject, filter = process.argv[2] ?? "", name
     console.log(`\n${results.length - failed}/${results.length} passed`);
     return failed;
   }
-  return { callText, call, sweepGet, check, allow500, expect, ok, show, seed, db, iso, DAY, settle, emails, storageLog: gw.storageLog, schemaErrors, results, G, F: G, finish, base, sql, A, createAssignment: (u, c, b) => call("POST", `/courses/${c}/assignments`, u, b) };
+  return { quiet, callText, call, sweepGet, check, allow500, expect, ok, show, seed, db, iso, DAY, settle, emails, storageLog: gw.storageLog, schemaErrors, results, G, F: G, finish, base, sql, A, createAssignment: (u, c, b) => call("POST", `/courses/${c}/assignments`, u, b) };
 }

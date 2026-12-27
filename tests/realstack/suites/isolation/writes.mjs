@@ -67,8 +67,8 @@ for (const [reader, school] of CROSS) {
         calls++;
         const mailed = emails.length;
         const r = await raw(method, p, reader, bodyFor(line, V));
-        if (reader === "sup" && /toggle-active$/.test(route) && r.status < 300) { okCalls++; await ctx.settle(150); mark = changeMark(); base = snapHash(); rows = snapRows(); continue; }
-        if (r.status < 300) { okCalls++; await ctx.settle(/digest|remind|bulk|import/.test(route) ? 900 : 150); } else await ctx.settle(20);
+        if (reader === "sup" && /toggle-active$/.test(route) && r.status < 300) { okCalls++; await ctx.quiet(150); mark = changeMark(); base = snapHash(); rows = snapRows(); continue; }
+        if (r.status < 300) { okCalls++; await ctx.quiet(/digest|remind|bulk|import/.test(route) ? 900 : 150); } else await ctx.settle(20);
         if (r.status >= 500 && !/checkout|stripe/.test(p)) note(`5xx ${method} ${p} as ${reader}@${school}: ${r.status} ${r.text.slice(0, 100)}`);
         // An answer may repeat the ids it was sent ("not done: <id>: not found"); anything else of another school is a leak.
         const body = bodyFor(line, V);
@@ -127,7 +127,7 @@ for (const [reader, school] of HOME) {
       calls++;
       const mailed = emails.length;
       const r = await raw(method, p, reader, bodyFor(line, V));
-      if (r.status < 300) { accepted.push(line); await ctx.settle(/digest|remind|bulk|import/.test(route) ? 900 : 250); } else { (refused[r.status] ??= []).push(`${line}   ${r.text.slice(0, 150)}`); await ctx.settle(20); }
+      if (r.status < 300) { accepted.push(line); await ctx.quiet(/digest|remind|bulk|import/.test(route) ? 900 : 250); } else { (refused[r.status] ??= []).push(`${line}   ${r.text.slice(0, 150)}`); await ctx.settle(20); }
       if (r.status >= 500 && !/checkout|stripe/.test(p)) note(`5xx ${method} ${p} as ${reader}@${school} (home): ${r.status} ${r.text.slice(0, 100)}`);
       if (r.status < 300) for (const h of scan(r.text, reader, school)) hits.push(`${line} answered with ${h}`);
       const m = changeMark();
