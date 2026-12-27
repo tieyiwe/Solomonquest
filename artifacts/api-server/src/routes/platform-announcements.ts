@@ -210,9 +210,13 @@ router.get("/platform-announcements", requireAuth, async (req: AuthenticatedRequ
 /** It was on their screen; with { dismissed: true }: they put it away. */
 router.post("/platform-announcements/:id/seen", requireAuth, async (req: AuthenticatedRequest, res): Promise<void> => {
   try {
+    if (!ownVisit(req)) {
+      res.status(403).json({ error: "Only a school's own admins get these" });
+      return;
+    }
     const id = idOf(req);
     // Someone looking at the app as this person has not made them see it.
-    if (!ownVisit(req) || (await viewedBy(req).catch(() => "admin"))) {
+    if (await viewedBy(req).catch(() => "admin")) {
       res.json({ recorded: false });
       return;
     }

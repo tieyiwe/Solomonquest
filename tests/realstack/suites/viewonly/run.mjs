@@ -75,8 +75,9 @@ async function startView(who, school = "sA") {
 }
 
 // Every public table, every column: what changed between two snapshots.
-// scheduled_job_runs is the background job clock (lib/scheduledJobs.ts), not a request's doing.
-const SNAP_SKIP = new Set(["scheduled_job_runs"]);
+// scheduled_job_runs is the background job clock (lib/scheduledJobs.ts), not a request's doing;
+// platform_health_log counts jobs, mail and server errors for the console's Health page (lib/healthLog.ts).
+const SNAP_SKIP = new Set(["scheduled_job_runs", "platform_health_log"]);
 const allTables = one(`select string_agg(table_name, ',' order by table_name) from information_schema.tables where table_schema = 'public' and table_type = 'BASE TABLE'`).split(",").filter((t) => t && !SNAP_SKIP.has(t));
 function snapshot() {
   const q = allTables.map((t) => `select '${t}' t, coalesce(md5(string_agg(x::text, '|' order by x::text)), '-') h from public."${t}" x`).join("\nunion all ");

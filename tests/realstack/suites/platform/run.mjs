@@ -312,7 +312,8 @@ await check("announcement to owners, or to chosen schools: nobody else; someone 
   expect((await mine("adminB")).length === 1, "put away, still there");
   const again = ok(await call("POST", `/platform-announcements/${b}/seen`, "adminB", { dismissed: true }), "again");
   expect(again.recorded === false, JSON.stringify(again));
-  for (const who of ["adminA", "tA", "s1", "p1", "stA", "none", "super", "sup"]) expect(ok(await call("POST", `/platform-announcements/${b}/seen`, who, { dismissed: true }), who).recorded === false, `${who} counted`);
+  expect(ok(await call("POST", `/platform-announcements/${b}/seen`, "adminA", { dismissed: true })).recorded === false, "adminA counted");
+  for (const who of ["tA", "s1", "p1", "stA", "none", "super", "sup"]) expect((await call("POST", `/platform-announcements/${b}/seen`, who, { dismissed: true })).status === 403, `${who} may say it was seen`);
   const l = ok(await call("GET", LIST, "super"), "list").announcements.find((x) => x.id === b);
   expect(l.people === 3 && l.seen === 1 && l.dismissed === 1 && l.schools.join() === "Beta", JSON.stringify(l));
 });

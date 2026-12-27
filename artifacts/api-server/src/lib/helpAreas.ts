@@ -51,6 +51,8 @@ const NEVER: Never[] = [
   { path: /^\/admin\/impersonate(\/|$)/ },
   { path: /^\/super-admin(\/|$)/ },
   { path: /^\/(internal|stripe)(\/|$)/ },
+  // From the platform to a school's own admins.
+  { path: /^\/platform-announcements(\/|$)/ },
   { path: /^\/assist(\/|$)/ },
   // Their sign-in, and which school they are in.
   { path: /^\/me\/(active-school|email-verification)(\/|$)/, methods: W },
@@ -94,7 +96,7 @@ const NEVER: Never[] = [
 
 /** Needed by every page, says nothing private: no question asked. */
 const ALWAYS_OPEN: Never[] = [
-  { path: /^\/(healthz)?$/ },
+  { path: /^\/(healthz|platform\/status)?$/ },
   { path: /^\/auth\/me$/, methods: ["GET"] },
   { path: /^\/me\/(schools|email-verification)$/, methods: ["GET"] },
   { path: /^\/schools(\/|$)/, methods: ["GET"] },
