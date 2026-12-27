@@ -1,5 +1,6 @@
 // The owner's decisions of 2026-12-26 where a person clicks (the server's side:
 // suites/agreed-rules). `UI_FILTER="agreed:" pnpm test:ui`.
+import fs from "node:fs";
 import path from "node:path";
 
 export async function agreedJourneys(env) {
@@ -104,5 +105,25 @@ export async function agreedJourneys(env) {
     await ask.getByRole("button", { name: "Cancel" }).click(); expect(made() === "0", "made without an answer");
     await d.getByRole("button", { name: "Issue certificate" }).click(); await ask.getByRole("button", { name: "Issue it anyway" }).click();
     await page.getByText("Sam One").first().waitFor(); await ask.waitFor({ state: "detached" }); expect(made() === "1", "not made");
+  });
+
+  await run("the gradebook's file and the progress report's: accents survive, grades and activity are in them", "tA", "Desktop", async (go) => {
+    sql(`update profiles set first_name='Zoë' where id='${u("s1")}';
+         insert into submissions (assignment_id, student_id, status, grade, submitted_at, graded_at) values ('${u("essay")}', '${u("s1")}', 'graded', 88, now(), now())`);
+    attempt();
+    const file = async (page, button) => {
+      const [d] = await Promise.all([page.waitForEvent("download"), button.click()]);
+      return fs.readFileSync(await d.path(), "utf8");
+    };
+    const book = await gradebook(go);
+    const button = book.getByRole("button", { name: /Export CSV/i }); await button.waitFor();
+    const text = await file(book, button);
+    expect(text.startsWith("\uFEFF"), "gradebook: no mark at the start"); expect(/Zoë/.test(text), text.slice(0, 200));
+    const line = text.split("\r\n").find((l) => l.includes("Zoë")); expect(/88/.test(line) && !/NaN|undefined/.test(line), line);
+    const report = await go(`/reports/students/${u("s1")}`);
+    const csv = report.getByRole("button", { name: /CSV/i }).first(); await csv.waitFor();
+    const words = await file(report, csv);
+    expect(words.startsWith("\uFEFF") && /Zoë/.test(words) && /QX_timed_quiz/.test(words), words.slice(0, 300));
+    expect(!/reports\.progress|\{\{/.test(words), "a key instead of words");
   });
 }
