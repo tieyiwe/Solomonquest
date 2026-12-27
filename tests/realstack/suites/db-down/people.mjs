@@ -69,6 +69,18 @@ const approved = () => sql(`update school_deletion_requests set status='approved
 const noOpen = () => sql(`delete from school_deletion_requests`);
 
 const done = [400, 404, 409, 410];
+/** The archived school gets an owner, a student with work and a grade, and books that are settled. */
+const withBooks = () => sql(`
+  update schools set owner_id = '${u("ed")}' where id = '${u("sG")}';
+  insert into school_memberships (user_id, school_id, role) values ('${u("s3")}', '${u("sG")}', 'student') on conflict do nothing;
+  insert into courses (id, school_id, teacher_id, title, is_published) values ('0c0c0c0c-0000-4000-8000-000000000001', '${u("sG")}', null, 'Gone course', true);
+  insert into course_enrollments (course_id, student_id, status) values ('0c0c0c0c-0000-4000-8000-000000000001', '${u("s3")}', 'active');
+  insert into assignments (id, course_id, title, points_possible, is_published) values ('0c0c0c0c-0000-4000-8000-000000000002', '0c0c0c0c-0000-4000-8000-000000000001', 'Gone essay', 10, true);
+  insert into submissions (assignment_id, student_id, content, grade, status) values ('0c0c0c0c-0000-4000-8000-000000000002', '${u("s3")}', 'text', 7, 'graded');
+  insert into tuition_payments (school_id, student_id, amount_cents, payment_method, status) values ('${u("sG")}', '${u("s3")}', 10000, 'full', 'paid');
+  insert into tuition_ledger_entries (school_id, student_id, amount_cents, kind, method, receipt_number) values ('${u("sG")}', '${u("s3")}', 10000, 'payment', 'cash', 'R-1');
+  insert into donations (school_id, donor_name, donor_email, amount_cents, method, status, reference, received_at) values ('${u("sG")}', 'Dora Giver', 'dora@x.test', 7500, 'other', 'received', 'D-1', now());
+  insert into expenses (school_id, category, description, amount_cents) values ('${u("sG")}', 'rent', 'Hall', 30000);`);
 const all = ["blip", "lost", "pair", "down"];
 const WRITES = {
   "quiz: started": ["mm", "POST", "/quizzes/qz/attempts", {}, undefined, { modes: ["blip", "lost"] }],
@@ -104,7 +116,9 @@ const WRITES = {
   "school: its deletion carried out": ["boss", "POST", "/super-admin/schools/sE/execute-deletion", {}, approved, { modes: all, done }],
   "school: deleted by the platform": ["boss", "POST", "/super-admin/schools/sE/delete", { reason: "closed" }, undefined, { modes: all, done }],
   "school: restored": ["boss", "POST", "/super-admin/archive/ar1/restore", {}, undefined, { modes: all, done }],
-  "school: gone for good": ["boss", "POST", "/super-admin/archive/ar1/delete-permanently", { confirmName: "Gone" }, undefined, { modes: ["blip", "lost"], done }],
+  "school: gone for good": ["boss", "POST", "/super-admin/archive/ar1/delete-permanently", { confirmName: "Gone" }, undefined, { modes: all, done }],
+  // With people, courses, work and settled books: the books are kept once, whichever request fails.
+  "school: one with its books gone for good": ["boss", "POST", "/super-admin/archive/ar1/delete-permanently", { confirmName: "Gone" }, withBooks, { modes: all, done }],
   "school: an empty one deleted": ["boss", "DELETE", "/super-admin/schools/sE/quick-delete", undefined, undefined, { done }],
   "school: suspended": ["boss", "PATCH", "/super-admin/schools/sA/toggle-active", { isActive: false }, undefined, { modes: ["blip", "lost"] }],
   "help: asked": ["s1", "POST", "/help/sessions", { kind: "request", personId: "tA", topic: "Please", category: "assignments" }, undefined, { done }],
