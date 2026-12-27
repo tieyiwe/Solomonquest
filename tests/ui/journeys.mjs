@@ -464,6 +464,31 @@ export async function journeys(env) {
     await c2.close();
   });
 
+  await jcheck("Forgot password? takes the address (straight away, after typing one on the sign-in form, and again after going back), sends that one, and the sign-in form still takes typing", async () => {
+    for (const [dev, typedFirst] of [["iPhone 13", false], ["Desktop", true]]) {
+      const c = await newContext(dev);
+      const page = await newPage(c);
+      const asked = [];
+      await page.route("**/auth/v1/recover*", (r) => { asked.push(r.request().postDataJSON()?.email); return r.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "*" }, body: "{}" }); });
+      const box = page.locator('input[type="email"]');
+      const type = async (v, where) => { await box.click(); await page.keyboard.type(v); const now = await box.inputValue(); expect(now === v, `${dev}, ${where}: typed ${v}, the box shows "${now}"`); };
+      await page.goto(BASE + "/auth/login", { waitUntil: "load" });
+      await box.waitFor();
+      if (typedFirst) await type("first@x.test", "sign in");
+      await tap(page.getByRole("button", { name: /forgot password/i }), "Forgot password?");
+      await type("lost@x.test", "reset");
+      await tap(page.getByRole("button", { name: /back to sign in/i }), "Back to sign in");
+      if (typedFirst) expect((await box.inputValue()) === "first@x.test", "the sign-in form lost what was typed"); else await type("again@x.test", "sign in after going back");
+      await page.locator('input[type="password"]').fill("some-Password1");
+      await tap(page.getByRole("button", { name: /forgot password/i }), "Forgot password? again");
+      await type("sent@x.test", "reset, second time");
+      await tap(page.getByRole("button", { name: /send/i }), "Send reset link");
+      await page.getByText("sent@x.test").waitFor({ timeout: 8000 });
+      expect(asked.length === 1 && asked[0] === "sent@x.test", `${dev}: asked for ${asked}`);
+      await c.close();
+    }
+  });
+
   await jcheck("a damaged saved login (cut off, empty, no way to renew it) opens the sign-in page, never an endless \"You're offline\"", async () => {
     for (const bad of ['{"access_token":"ey', "null", "{}", '{"access_token":"a.b.c","expires_at":1}']) {
       const c = await newContext("iPhone 13");

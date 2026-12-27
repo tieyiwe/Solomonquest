@@ -201,7 +201,7 @@ jobs:
           RS_PART: ${{ matrix.ui-part }}
         run: bash tests/realstack/run.sh ui
       - name: Handing a school over, in the browser
-        if: ${{ !cancelled() && matrix.ui-part == '1/3' }}
+        if: ${{ !cancelled() && matrix.ui-part == '1/5' }}
         run: bash tests/realstack/run.sh ui-ownership
       - name: Logs
         if: failure()
