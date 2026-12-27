@@ -419,7 +419,7 @@ function fill(p, ids) {
 const SUP_OK = [
   /^GET \/super-admin\/schools(\/:id)?$/, /^PATCH \/super-admin\/schools\/:id\/toggle-active$/,
   // Self-service / public routes every signed-in account has.
-  /^GET \/auth\/me$/, /^GET \/me\/schools$/, /^GET \/notifications(\/unread-count)?$/, /^(PUT|GET) \/users\/me\//, /^PATCH \/notifications\//, /^POST \/notifications\//, /^PUT \/notifications\//,
+  /^GET \/auth\/me$/, /^GET \/me\/schools$/, /^POST \/me\/end-views$/, /^GET \/notifications(\/unread-count)?$/, /^(PUT|GET) \/users\/me\//, /^PATCH \/notifications\//, /^POST \/notifications\//, /^PUT \/notifications\//,
   /^GET \/schools(\/:slug|\/slug\/:slug|\/by-domain\/:domain)?$/, /^GET \/healthz$/, /^GET \/help/, /^GET \/sops/, /^GET \/platform-settings\/public/, /^POST \/activity-log$/, /^GET \/permissions\/my$/,
   /^POST \/transcripts\/verify$/, /^GET \/invitations\/accept\/:token$/, /^GET \/certificates\/verify/, /^GET \/school-requests\/mine$/, /^GET \/search$/, /^GET \/calendar$/, /^GET \/notes$/,
   /^GET \/chat\/(channels|unread|users)/, /^GET \/messages/, /^GET \/forum\/topics$/, /^GET \/announcements$/, /^GET \/me\/schools\/overview$/, /^GET \/admissions\/public/, /^GET \/application-form/, /^GET \/applications\/mine/, /^GET \/schools\/slug-check$/,

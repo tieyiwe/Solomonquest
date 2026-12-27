@@ -53,7 +53,7 @@ const NEVER: Never[] = [
   { path: /^\/(internal|stripe)(\/|$)/ },
   { path: /^\/assist(\/|$)/ },
   // Their sign-in, and which school they are in.
-  { path: /^\/me\/(active-school|email-verification)(\/|$)/, methods: W },
+  { path: /^\/me\/(active-school|email-verification|end-views)(\/|$)/, methods: W },
   { path: /^\/auth(\/|$)/, methods: W },
   { path: /^\/me\/schools\/(overview|locate)$/ },
   { path: /^\/users\/me\/join-school$/ },
