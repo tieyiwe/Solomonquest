@@ -23,7 +23,7 @@ async function priorEnrollment(
     .from("courses")
     .select("id, program_id")
     .eq("school_id", schoolId)
-    .in("id", ids.slice(0, 500)));
+    .in("id", ids));
   const inSchool = (courses ?? []).length > 0;
   const inScope = !!programId && (courses ?? []).some((c) => c.program_id === programId);
   return { inScope, inSchool };
