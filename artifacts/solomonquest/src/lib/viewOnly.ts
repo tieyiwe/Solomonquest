@@ -231,7 +231,7 @@ export function installViewOnlyFetch(): void {
     const v = getViewState();
     if (!v) {
       const res = await nativeFetch(input, init);
-      if (res.status === 401 && urlOf(input)?.pathname.startsWith("/api/")) void whenViewIsOver(res.clone(), input, init);
+      if (res.status === 401 && /^\/api\//.test(urlOf(input)?.pathname ?? "")) void whenViewIsOver(res.clone(), input, init);
       return res;
     }
     const url = urlOf(input);
