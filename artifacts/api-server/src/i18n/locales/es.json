@@ -735,7 +735,8 @@
     "quiz_completed": {
       "title": "Cuestionario completado: {{title}}",
       "title_untitled": "Cuestionario completado",
-      "body": "Puntuación: {{earned}} / {{total}} ({{percent}})."
+      "body": "Puntuación: {{earned}} / {{total}} ({{percent}}).",
+      "body_waiting": "Algunas respuestas esperan la corrección del docente. La puntuación llegará después."
     },
     "announcement": {
       "title": "Nuevo anuncio: {{title}}",

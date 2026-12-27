@@ -1456,8 +1456,11 @@ router.put(
             title: quizSettings?.title
               ? msg("notifications.quiz_completed.title", { title: quizSettings.title as string })
               : msg("notifications.quiz_completed.title_untitled"),
+            // Written answers still to be marked count 0 for now: "Score: 0 / 10
+            // (0%)" told parents of a result that isn't one. The score follows
+            // with the notice that goes out once everything is marked.
             body: (l) =>
-              t(l, "notifications.quiz_completed.body", {
+              updatedAttempt.status === "submitted" ? t(l, "notifications.quiz_completed.body_waiting") : t(l, "notifications.quiz_completed.body", {
                 earned: formatNumberL(earnedPoints, l),
                 total: formatNumberL(totalPoints, l),
                 percent: formatPercentL(Math.round(scorePercent), l),
@@ -1684,7 +1687,8 @@ router.patch(
         return;
       }
       const max = Number(q.points ?? 1) || 0;
-      const n = typeof raw === "number" ? raw : Number(raw);
+      // An empty box is no mark: Number("") and Number(null) are 0.
+      const n = typeof raw === "number" ? raw : typeof raw === "string" && raw.trim() ? Number(raw) : NaN;
       if (!Number.isFinite(n) || n < 0 || n > max) {
         res.status(400).json({ error: `Points must be between 0 and ${max}` });
         return;

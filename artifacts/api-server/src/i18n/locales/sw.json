@@ -733,7 +733,8 @@
     "quiz_completed": {
       "title": "Jaribio limekamilika: {{title}}",
       "title_untitled": "Jaribio limekamilika",
-      "body": "Alama: {{earned}} / {{total}} ({{percent}})."
+      "body": "Alama: {{earned}} / {{total}} ({{percent}}).",
+      "body_waiting": "Baadhi ya majibu bado yanasubiri kusahihishwa na mwalimu. Alama zitakuja baada ya hapo."
     },
     "announcement": {
       "title": "Tangazo jipya: {{title}}",
