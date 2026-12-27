@@ -1,3 +1,4 @@
+import { appendAll } from "./appendAll";
 import { must } from "./must";
 import { appUrl } from "./appUrl";
 import { hiddenIndex } from "./deletedPrograms";
@@ -247,7 +248,7 @@ async function inChunks<T>(ids: string[], fn: (part: string[]) => PromiseLike<{ 
   for (let i = 0; i < unique.length; i += CHUNK) {
     const { data, error } = await fn(unique.slice(i, i + CHUNK));
     if (error) throw error;
-    out.push(...(data ?? []));
+    appendAll(out, data);
   }
   return out;
 }

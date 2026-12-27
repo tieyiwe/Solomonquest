@@ -26,6 +26,7 @@
  * go straight through.
  */
 
+import { appendAll } from "./appendAll";
 import { logger } from "./logger";
 import { noteFailure } from "./dbFailures";
 
@@ -194,7 +195,7 @@ async function fetchAllPages(url: URL, init: RequestInit): Promise<{ res: Respon
     const r = await fetchRest(next, init, "GET");
     if (!r.ok) return { res: r, total: null };
     page = (await r.json()) as unknown[];
-    all.push(...page);
+    appendAll(all, page);
   }
   if (all.length > want) all.length = want;
   return { res: first, rows: all, total: totalFrom(first) };
@@ -255,7 +256,7 @@ async function send(input: string | URL | Request, init: RequestInit, href: stri
       if (text) {
         try {
           const j = JSON.parse(text);
-          if (Array.isArray(j)) rows.push(...j);
+          if (Array.isArray(j)) appendAll(rows, j);
         } catch {
           /* not JSON: nothing to merge */
         }
@@ -285,7 +286,7 @@ async function send(input: string | URL | Request, init: RequestInit, href: stri
       got.total = totalFrom(got.res);
     }
     first ??= got.res;
-    all.push(...rows!);
+    appendAll(all, rows!);
     total = total !== null && got.total !== null ? total + got.total : null;
   }
   const order = url.searchParams.get("order");

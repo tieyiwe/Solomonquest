@@ -17,7 +17,7 @@ export PGHOST=${PGHOST:-127.0.0.1} PGPORT=${PGPORT:-5432} PGUSER=${PGUSER:-postg
 export RS_DB=${RS_DB:-sq_realstack} RS_PGRST_PORT=${RS_PGRST_PORT:-54721}
 export API_ROOT="$REPO/artifacts/api-server"
 POSTGREST_BIN=${POSTGREST_BIN:-postgrest}
-ALL="rc join giving admission-payments books help delete-users delete-errors schools courses quizzes records attendance-roll course-delete data-lifecycle rls attacks tenant tuition-flex student-isolation viewonly assist multi-owner notifications standalone money settings-grading public member-ids role-permissions chat-start privilege role-sweep owner-powers lifecycle isolation isolation-writes isolation-db ownership-transfer gates safety agreed-rules platform db-down db-down-money db-down-people"
+ALL="rc join giving admission-payments books help delete-users delete-errors schools courses quizzes records attendance-roll scale course-delete data-lifecycle rls attacks tenant tuition-flex student-isolation viewonly assist multi-owner notifications standalone money settings-grading public member-ids role-permissions chat-start privilege role-sweep owner-powers lifecycle isolation isolation-writes isolation-db ownership-transfer gates safety agreed-rules platform db-down db-down-money db-down-people"
 SUITES=${*:-$ALL}
 mkdir -p logs out
 
@@ -69,6 +69,8 @@ for s in $SUITES; do
     courses)       cmd=(timeout 600 node suites/courses/run.mjs) ;;
     quizzes)       cmd=(timeout 900 node suites/quizzes/run.mjs) ;;
     attendance-roll) cmd=(timeout 600 node suites/attendance-roll/run.mjs) ;;
+    scale)         cmd=(env POST_SETTLE_MS=30 DIGEST_EMAIL_DELAY_MS=0 timeout 900 node suites/scale/run.mjs) ;;
+    scale)         cmd=(env POST_SETTLE_MS=30 DIGEST_EMAIL_DELAY_MS=0 timeout 900 node suites/scale/run.mjs) ;;
     course-delete) cmd=(timeout 600 node suites/course-delete/run.mjs) ;;
     data-lifecycle) cmd=(env POST_SETTLE_MS=30 timeout 900 node suites/data-lifecycle/run.mjs) ;;
     rls)           cmd=(timeout 600 node suites/rls/run.mjs) ;;

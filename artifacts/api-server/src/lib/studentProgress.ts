@@ -1,3 +1,4 @@
+import { appendAll } from "./appendAll";
 import { hiddenIndex } from "./deletedPrograms";
 import { supabaseAdmin } from "./supabase";
 import { isNotOpenYet } from "./availability";
@@ -115,7 +116,7 @@ export async function fetchAll<T>(make: (from: number, to: number) => PromiseLik
   for (let from = 0; ; from += PAGE) {
     const { data, error } = await make(from, from + PAGE - 1);
     if (error || !data) break;
-    out.push(...data);
+    appendAll(out, data);
     if (data.length < PAGE) break;
   }
   return out;
@@ -127,7 +128,7 @@ export async function fetchAllIn<T>(ids: string[], make: (chunk: string[], from:
   const unique = Array.from(new Set(ids.filter(Boolean)));
   for (let i = 0; i < unique.length; i += ID_CHUNK) {
     const part = unique.slice(i, i + ID_CHUNK);
-    out.push(...(await fetchAll<T>((from, to) => make(part, from, to))));
+    appendAll(out, await fetchAll<T>((from, to) => make(part, from, to)));
   }
   return out;
 }

@@ -1,3 +1,4 @@
+import { appendAll } from "./appendAll";
 import { randomUUID } from "node:crypto";
 import { supabaseAdmin } from "./supabase";
 import { logger } from "./logger";
@@ -201,7 +202,7 @@ export async function loadStudentLedgers(
         .eq("school_id", schoolId)
         .in("student_id", part);
       if (error) throw new Error(error.message);
-      payments.push(...((data ?? []) as unknown as PaymentRow[]));
+      appendAll(payments, (data ?? []) as unknown as PaymentRow[]);
     }
   } else {
     const { data, error } = await supabaseAdmin
@@ -220,7 +221,7 @@ export async function loadStudentLedgers(
       .select("id, payment_id, installment_number, amount_cents, due_date, status, paid_at")
       .in("payment_id", part);
     if (error) throw new Error(error.message);
-    installments.push(...((data ?? []) as InstallmentRow[]));
+    appendAll(installments, (data ?? []) as InstallmentRow[]);
   }
 
   // Ledger rows. A missing table (migration not run yet) falls back to the

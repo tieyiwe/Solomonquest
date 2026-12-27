@@ -1,3 +1,4 @@
+import { appendAll } from "./appendAll";
 import { supabaseAdmin } from "./supabase";
 import { logger } from "./logger";
 import { claimRecurringEvent, deliver, releaseEvents } from "./notifications";
@@ -27,7 +28,7 @@ async function inChunks<T>(ids: string[], fn: (part: string[]) => PromiseLike<{ 
   for (let i = 0; i < ids.length; i += 150) {
     const { data, error } = await fn(ids.slice(i, i + 150));
     if (error) throw new Error((error as { message?: string }).message ?? "lookup failed");
-    out.push(...(data ?? []));
+    appendAll(out, data);
   }
   return out;
 }
