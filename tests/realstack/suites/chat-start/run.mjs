@@ -21,7 +21,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { makeCtx } from "../../realctx.mjs";
-import { alias } from "../../harness.mjs";
+import { alias, tokenFor } from "../../harness.mjs";
 import { seedObject as coreSeed } from "../seed-core.mjs";
 
 const HERE = path.dirname(new URL(import.meta.url).pathname);
@@ -359,6 +359,162 @@ await check("a super admin writes to owners and admins of any school, by chat an
   // The first word is the platform's: an admin still can't start one with the platform, or write to another school.
   expect((await call("POST", "/chat/channels", "adminB", { type: "direct", memberIds: [u("super")] })).status === 400 && (await call("POST", "/messages", "adminB", { to_user_id: u("adminA"), subject: "x", body: "y" })).status === 400, "an admin reached outside the school");
   expect((await call("POST", "/chat/channels", "sup", { type: "direct", memberIds: [u("adminB")] })).status === 403, "a platform supervisor started a chat");
+});
+
+// ── what one member can make the school pay for ─────────────────────────────
+
+await check("files in a conversation are counted per person: 40 in 15 minutes, then refused; the others go on", async () => {
+  const r = ok(await start("adminA", "s1"), "start");
+  const file = (name = "a.txt") => { const f = new FormData(); f.append("file", new Blob(["hello"], { type: "text/plain" }), name); return f; };
+  const codes = [];
+  for (let i = 0; i < 43; i++) codes.push((await call("POST", `/chat/channels/${r.id}/attachments`, "s1", file())).status);
+  expect(codes.slice(0, 40).every((c) => c === 201), `the first forty: ${codes.join()}`);
+  expect(codes.slice(40).every((c) => c === 429), `after forty: ${codes.slice(38).join()}`);
+  // Written another way it is the same path, and a conversation they aren't in counts too.
+  const other = await call("POST", `/Chat/Channels/${u(r.id)}/Attachments/`, "s1", file());
+  expect(other.status === 429 || other.status === 404, `in capitals: ${other.status}`);
+  expect((await call("POST", `/chat/channels/${r.id}/attachments`, "adminA", file())).status === 201, "the other person of the conversation");
+  // Homework has its own count.
+  expect(Number(one(`select count(*) from chat_messages where channel_id = '${u(r.id)}'`)) === 41, "stored: " + one(`select count(*) from chat_messages where channel_id = '${u(r.id)}'`));
+});
+
+await check("translation: everything sent to the model today counts for the school's daily limit, also a message edited and translated again, and more than a thousand short ones", async () => {
+  const http = await import("node:http");
+  let asked = 0;
+  const stub = http.createServer((req, res) => {
+    let body = ""; req.on("data", (d) => (body += d)); req.on("end", () => {
+      asked++;
+      const text = JSON.parse(body).messages[0].content;
+      const input = JSON.parse(text.slice(text.indexOf("<messages>") + 10, text.lastIndexOf("</messages>")));
+      res.writeHead(200, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ id: "m", type: "message", role: "assistant", model: "x", content: [{ type: "text", text: JSON.stringify({ items: input.map((m) => ({ i: m.i, source_lang: "en", text: "PT " + m.text.slice(0, 20) })) }) }], stop_reason: "end_turn", usage: { input_tokens: 1, output_tokens: 1 } }));
+    });
+  }).listen(0);
+  await new Promise((r) => stub.once("listening", r));
+  const keep = { k: process.env.ANTHROPIC_API_KEY, b: process.env.ANTHROPIC_BASE_URL };
+  process.env.ANTHROPIC_API_KEY = "test"; process.env.ANTHROPIC_BASE_URL = `http://127.0.0.1:${stub.address().port}`;
+  try {
+    const r = ok(await start("adminA", "s1"), "start");
+    const text = (n) => `Lesson ${n} ` + "words and more words ".repeat(50).trim();
+    const m = ok(await call("POST", `/chat/channels/${r.id}/messages`, "s1", { content: text(0) }), "message");
+    const used = () => Number(one(`select coalesce(sum(chars), 0) from chat_message_translations where school_id = '${u("sA")}' and created_at >= date_trunc('day', now() at time zone 'utc') at time zone 'utc'`));
+    const translate = async (ids = [m.id]) => ok(await call("POST", "/chat/translate", "adminA", { messageIds: ids, target: "pt" }), "translate");
+    let t = await translate();
+    expect(Object.values(t.results ?? {})[0]?.status === "translated" && asked === 1, `first: ${JSON.stringify(t).slice(0, 200)} asked ${asked}`);
+    const first = used();
+    expect(first === text(0).length, `counted ${first} of ${text(0).length}`);
+    await translate();
+    expect(asked === 1 && used() === first, "the same text was sent again");
+    // Edited and translated again, three times: each goes to the model, each counts.
+    for (let i = 1; i <= 3; i++) {
+      ok(await call("PATCH", `/chat/messages/${m.id}`, "s1", { content: text(i) }), "edit");
+      await translate();
+    }
+    expect(asked === 4, `asked ${asked}`);
+    expect(used() >= first * 4, `four texts were sent to the model, ${used()} characters are counted (${first} each)`);
+    // Translated yesterday, edited today: today's.
+    sql(`update chat_message_translations set created_at = now() - interval '2 days'`);
+    expect(used() === 0, "moved to the day before yesterday");
+    ok(await call("PATCH", `/chat/messages/${m.id}`, "s1", { content: text(9) }), "edit");
+    await translate();
+    expect(asked === 5 && used() === text(9).length, `an old translation made again today counts today: ${used()}`);
+    // 1,200 short messages translated today, 250 characters each: the day's 300,000 are used up.
+    sql(`with made as (insert into chat_messages (channel_id, sender_id, content) select '${u(r.id)}', '${u("s1")}', 'Short one ' || g from generate_series(1, 1200) g returning id)
+         insert into chat_message_translations (message_id, lang, text, source_lang, content_hash, school_id, chars) select id, 'fr', 'x', 'en', 'h', '${u("sA")}', 250 from made`);
+    const more = ok(await call("POST", `/chat/channels/${r.id}/messages`, "s1", { content: text(20) }), "message");
+    const before = asked;
+    t = await translate([more.id]);
+    expect(t.notice === "daily_limit" && asked === before, `over the daily limit it was still sent to the model: ${JSON.stringify(t).slice(0, 200)}`);
+    // Beta has its own day.
+    const rb = ok(await call("POST", "/chat/channels", "adminB", { name: "DM", type: "direct", memberIds: [u("sB1")] }), "Beta start");
+    const mb = ok(await call("POST", `/chat/channels/${rb.id}/messages`, "adminB", { content: text(30) }), "Beta message");
+    const tb = ok(await call("POST", "/chat/translate", "sB1", { messageIds: [mb.id], target: "pt" }), "Beta translate");
+    expect(Object.values(tb.results ?? {})[0]?.status === "translated", `Beta: ${JSON.stringify(tb).slice(0, 200)}`);
+  } finally { stub.close(); for (const [k, v] of [["ANTHROPIC_API_KEY", keep.k], ["ANTHROPIC_BASE_URL", keep.b]]) v === undefined ? delete process.env[k] : (process.env[k] = v); }
+});
+
+await check("a message deleted while its edit is on the way stays deleted: no text comes back into it, no old version is kept", async () => {
+  const r = ok(await start("adminA", "s1"), "start");
+  const ids = [];
+  for (let i = 0; i < 24; i++) ids.push(ok(await call("POST", `/chat/channels/${r.id}/messages`, "s1", { content: `Secret words number ${i}` }), "message").id);
+  // The sender edits, an admin deletes, at the same moment (the edit has more to do, so it often lands last).
+  await Promise.all(ids.flatMap((id, i) => [
+    call("PATCH", `/chat/messages/${id}`, "s1", { content: `Put back ${i}` }),
+    new Promise((res) => setTimeout(res, i % 6)).then(() => call("DELETE", `/chat/messages/${id}`, "adminA")),
+  ]));
+  await new Promise((res) => setTimeout(res, 300));
+  const refilled = Number(one(`select count(*) from chat_messages where channel_id = '${u(r.id)}' and deleted_at is not null and content <> ''`));
+  const kept = Number(one(`select count(*) from chat_message_edits e join chat_messages m on m.id = e.message_id where m.channel_id = '${u(r.id)}' and m.deleted_at is not null`));
+  expect(Number(one(`select count(*) from chat_messages where channel_id = '${u(r.id)}' and deleted_at is not null`)) === 24, "not all deleted");
+  expect(refilled === 0, `${refilled} deleted message(s) have text again`);
+  expect(kept === 0, `${kept} old version(s) of deleted messages are kept`);
+});
+
+await check("a student or parent makes ten groups an hour at most (each new group is a new notice and e-mail for its people); deleting one frees nothing; staff and the others go on", async () => {
+  const group = (who, n) => call("POST", "/chat/channels", who, { name: `Group ${n}`, type: "private", memberIds: [u("s2"), u("tA")] });
+  const made = [];
+  for (let i = 0; i < 10; i++) made.push(ok(await group("s1", i), `group ${i}`));
+  const more = await group("s1", 11);
+  expect(more.status === 429 && more.json?.code === "too_many_groups", `the eleventh: ${show(more)}`);
+  ok(await call("DELETE", `/chat/channels/${made[0].id}`, "s1"), "delete one");
+  expect((await group("s1", 12)).status === 429, "a deleted group freed a place");
+  // A direct conversation is not a group, and the others are not held up.
+  ok(await start("s1", "s2"), "a direct conversation");
+  ok(await call("POST", "/chat/channels", "s2", { name: "Mine", type: "private", memberIds: [u("s1"), u("tA")] }), "another student");
+  for (let i = 0; i < 12; i++) ok(await call("POST", "/chat/channels", "tA", { name: `Class ${i}`, type: "private", memberIds: [u("s1"), u("s2")] }), `a teacher's group ${i}`);
+});
+
+await check("a reaction is an emoji: words, tags and invisible text are refused, every emoji the app offers and any other works, at most 20 different ones each", async () => {
+  const r = ok(await start("adminA", "s1"), "start");
+  const m = ok(await call("POST", `/chat/channels/${r.id}/messages`, "adminA", { content: "Well done" }), "message");
+  const react = (emoji, who = "s1") => call("POST", `/chat/messages/${m.id}/reactions`, who, { emoji });
+  for (const bad of ["you are stupid", "u ugly 👎", "👍👍", "👍 ", "1", "#", "<b>x</b>", "\u202e", "\u200d", "é", "http://a.b"]) expect((await react(bad)).status === 400, `${JSON.stringify(bad)} was taken`);
+  const picker = fs.readFileSync(new URL("../../../../artifacts/solomonquest/src/components/chat/EmojiPicker.tsx", import.meta.url), "utf8");
+  const offered = [...new Set([...picker.matchAll(/"([^"\n]{1,16})"/g)].map((x) => x[1]).filter((x) => /\p{Extended_Pictographic}/u.test(x)))];
+  expect(offered.length >= 30, `found ${offered.length} emojis in the picker`);
+  for (const e of [...offered, "👨‍👩‍👧‍👦", "👍🏿", "🇧🇷", "3️⃣", "🏴‍☠️", "👩🏽‍💻", "🏴\u{E0067}\u{E0062}\u{E0065}\u{E006E}\u{E0067}\u{E007F}"]) {
+    expect((await react(e)).status === 200, `${e} was refused`);
+    expect((await react(e)).status === 200, `${e} couldn't be taken back`);
+  }
+  expect(Number(one(`select count(*) from chat_message_reactions where message_id = '${m.id}'`)) === 0, "taken back");
+  const codes = [];
+  for (const e of offered.slice(0, 22)) codes.push((await react(e)).status);
+  expect(codes.slice(0, 20).every((c) => c === 200) && codes.slice(20).every((c) => c === 409), codes.join());
+  expect((await react(offered[0])).status === 200, "one is taken back at the limit");
+  expect((await react("👍", "adminA")).status === 200, "the other person");
+});
+
+await check("a file keeps its name (accents, Arabic, an endless one is cut, nothing invisible in it), and its notice is in the reader's language; so is homework's", async () => {
+  const dm = ok(await start("adminA", "s1"), "start");
+  const send = async (name) => {
+    const f = new FormData();
+    f.append("file", new Blob(["hello"], { type: "text/plain" }), name);
+    const r = await fetch(`${ctx.base}/chat/channels/${A.toU.get(dm.id) ?? dm.id}/attachments`, { method: "POST", headers: { Authorization: `Bearer ${tokenFor(u("adminA"))}` }, body: f });
+    expect(r.status === 201, `${name.slice(0, 30)}: ${r.status}`);
+    return r.json();
+  };
+  sql(`update profiles set locale = 'fr' where id = '${u("s1")}'; delete from notifications`);
+  for (const [name, want] of [["Redação às 9h.txt", "Redação às 9h.txt"], ["Re\u0301sume\u0301.txt", "Résumé.txt"], ["واجب.txt", "واجب.txt"], ["photo\u202Egnp.exe.txt", "photognp.exe.txt"]]) {
+    await send(name);
+    const got = one("select attachment_name from chat_messages order by created_at desc limit 1");
+    expect(got === want, `sent ${JSON.stringify(name)}, kept ${JSON.stringify(got)}`);
+  }
+  await ctx.quiet(200);
+  const notice = one(`select body from notifications where user_id = '${u("s1")}' and type = 'chat_message' limit 1`);
+  expect(/^A envoyé un fichier : /.test(notice), `the notice to a French reader: ${notice}`);
+  await send("n".repeat(3000) + ".txt");
+  const long = one("select attachment_name from chat_messages order by created_at desc limit 1");
+  expect(long.length <= 151 && long.endsWith("….txt"), `a name of 3,000 letters was kept with ${long.length}`);
+});
+
+await check("a text cut in the middle of an emoji is still saved: the notice of a message with one at the 140th character arrives", async () => {
+  const dm = ok(await start("adminA", "s1"), "start");
+  sql("delete from notifications");
+  const text = "a".repeat(139) + "🎉" + " and the rest of it";
+  ok(await call("POST", `/chat/channels/${dm.id}/messages`, "adminA", { content: text }), "message");
+  await ctx.quiet(300);
+  const body = one(`select body from notifications where user_id = '${u("s1")}' and type = 'chat_message'`);
+  expect(body === "a".repeat(139) + "…", `the notice says: ${JSON.stringify(body)}`);
 });
 
 process.exit(ctx.finish() ? 1 : 0);

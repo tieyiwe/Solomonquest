@@ -107,3 +107,4 @@ course-class-time.sql
 prerequisites.sql
 view-as-standing.sql
 foreign-key-indexes-2.sql
+live-door-switches.sql

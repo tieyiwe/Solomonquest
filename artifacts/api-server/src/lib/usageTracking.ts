@@ -40,8 +40,16 @@ const MODEL_PRICING_PER_MILLION: Record<string, { input: number; output: number 
   "claude-haiku-4-5-20251001": { input: 1, output: 5 },
 };
 
+/**
+ * In cents, NOT rounded: one message costs a fraction of a cent. Rounded one
+ * by one they added up to nothing (a school with thousands of short messages
+ * showed $0.00) or to several times too much; round the sum (roundCosts).
+ */
 export function estimateCostCents(model: string | null, inputTokens: number, outputTokens: number): number {
   const pricing = (model ? MODEL_PRICING_PER_MILLION[model] : undefined) ?? MODEL_PRICING_PER_MILLION["claude-sonnet-4-5-20250929"];
   const dollars = (inputTokens / 1_000_000) * pricing.input + (outputTokens / 1_000_000) * pricing.output;
-  return Math.round(dollars * 100);
+  return dollars * 100;
 }
+
+/** The same row with its cost in whole cents. */
+export const roundCosts = <T extends { estimatedCostCents: number }>(row: T): T => ({ ...row, estimatedCostCents: Math.round(row.estimatedCostCents) });

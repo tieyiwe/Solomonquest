@@ -10,8 +10,8 @@ import { getCachedProfile } from "../lib/profileCache";
 import { logUsageEvent } from "../lib/usageTracking";
 import { scanFile } from "../lib/fileScan";
 import { logger } from "../lib/logger";
-import { notifyUsers } from "../lib/notifications";
-import { msg } from "../i18n";
+import { claimNotificationEvent, notifyUsers } from "../lib/notifications";
+import { msg, type Localized } from "../i18n";
 import { takesProgram, whoTakesProgram } from "../lib/courseAccess";
 import { schoolRoleOf, schoolRolesOf, tenantLookupFailed } from "../lib/tenant";
 import { isMembershipRole } from "../lib/memberships";
@@ -248,7 +248,13 @@ const MAX_CHANNEL_NAME_CHARS = 100;
 const MAX_CHANNEL_MEMBERS = 500;
 /** A group made by a student or a parent: this many people in all, themselves included. Above it staff, teachers and admins only. */
 const MAX_LEARNER_GROUP = 20;
+/** New groups a student or parent can make in an hour. */
+const MAX_LEARNER_GROUPS_PER_HOUR = 10;
 const MAX_EMOJI_CHARS = 32;
+/** One emoji (with its skin tone, joined parts, flag or keycap) and nothing else. */
+const EMOJI = /^(?:\p{Regional_Indicator}{2}|[0-9#*]\uFE0F?\u20E3|\p{Extended_Pictographic}(?:\uFE0F|\p{Emoji_Modifier})?(?:\u{200D}\p{Extended_Pictographic}(?:\uFE0F|\p{Emoji_Modifier})?)*[\u{E0020}-\u{E007F}]*)$/u;
+/** Different reactions one person can put on one message. */
+const MAX_REACTIONS_EACH = 20;
 
 /** Validate that a value looks like a UUID v4. */
 function isUUID(value: unknown): value is string {
@@ -855,6 +861,24 @@ router.post(
         });
         return;
       }
+      // ...and not group after group: each new one is a new conversation for
+      // its nineteen people, with its own notice and e-mail from the school,
+      // so one student could have hundreds of e-mails a minute sent to
+      // classmates. Counted in the database (every server, also after a
+      // group is deleted); when it can't be counted, nobody is refused.
+      if (req.userRole === "student" || req.userRole === "parent") {
+        let free = false;
+        for (let slot = 1; slot <= MAX_LEARNER_GROUPS_PER_HOUR && !free; slot++) {
+          free = await claimNotificationEvent(`chat_groups_made:${req.userId}:${slot}`, 3600);
+        }
+        if (!free) {
+          res.status(429).json({
+            error: "You have made several groups in the last hour. Try again later, or ask a teacher or the school.",
+            code: "too_many_groups",
+          });
+          return;
+        }
+      }
     }
 
     // Insert channel
@@ -1175,7 +1199,7 @@ async function notifyOtherChannelMembers(
   channelId: string,
   senderId: string,
   senderName: string,
-  content: string
+  content: string | Localized
 ): Promise<void> {
   const [{ data: members }, { data: channel }] = await Promise.all([
     supabaseAdmin.from("chat_channel_members").select("user_id").eq("channel_id", channelId),
@@ -1220,7 +1244,7 @@ async function notifyOtherChannelMembers(
 
   if (recipientIds.length === 0) return;
 
-  const preview = content.length > 140 ? `${content.slice(0, 140)}…` : content;
+  const preview = typeof content === "string" && content.length > 140 ? `${content.slice(0, 140)}…` : content;
 
   await notifyUsers({
     userIds: recipientIds,
@@ -1367,7 +1391,7 @@ router.post(
 
     const senderName =
       [profile?.first_name, profile?.last_name].filter(Boolean).join(" ") || "Someone";
-    notifyOtherChannelMembers(channelId, req.userId!, senderName, `Sent an attachment: ${req.file.originalname}`).catch(
+    notifyOtherChannelMembers(channelId, req.userId!, senderName, msg("notifications.chat_message.file", { name: req.file.originalname })).catch(
       (err) => logger.error({ err }, "Failed to notify channel members of new chat attachment")
     );
   }
@@ -1548,6 +1572,12 @@ router.post(
       res.status(400).json({ error: "emoji is too long" });
       return;
     }
+    // Any 32 characters were taken: words under somebody's message that no
+    // teacher or admin could remove, in no notification and no history.
+    if (!EMOJI.test(emoji)) {
+      res.status(400).json({ error: "Choose an emoji", code: "not_an_emoji" });
+      return;
+    }
 
     const { data: message } = await supabaseAdmin
       .from("chat_messages")
@@ -1582,6 +1612,11 @@ router.post(
     if (existing) {
       must(await supabaseAdmin.from("chat_message_reactions").delete().eq("id", existing.id));
     } else {
+      const { count } = await supabaseAdmin.from("chat_message_reactions").select("id", { count: "exact", head: true }).eq("message_id", messageId).eq("user_id", req.userId!);
+      if ((count ?? 0) >= MAX_REACTIONS_EACH) {
+        res.status(409).json({ error: "You have reacted to this message many times already", code: "too_many_reactions" });
+        return;
+      }
       // Two taps at once: the first one's row is there already.
       const { error } = await supabaseAdmin
         .from("chat_message_reactions")
@@ -1667,13 +1702,23 @@ router.patch(
     }
 
     const editedAt = new Date().toISOString();
-    const { error } = await supabaseAdmin
+    // Deleted while this edit was on its way: the text is not put back into
+    // the deleted message (the column is there once chat-message-delete.sql is run).
+    let write = supabaseAdmin
       .from("chat_messages")
       .update({ content: trimmed, is_edited: true, edited_at: editedAt })
       .eq("id", messageId);
+    if ("deleted_at" in message) write = write.is("deleted_at", null);
+    const { data: written, error } = await write.select("id");
 
     if (error) {
       res.status(500).json({ error: error.message });
+      return;
+    }
+    if (!written?.length) {
+      // ...and the old text this edit had just filed is not kept either.
+      await supabaseAdmin.from("chat_message_edits").delete().eq("message_id", messageId);
+      res.status(409).json({ error: "This message was deleted and can't be edited" });
       return;
     }
 

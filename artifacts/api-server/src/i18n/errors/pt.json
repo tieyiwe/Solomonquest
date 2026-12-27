@@ -497,8 +497,8 @@
  "Logo must be an uploaded image URL": "O logotipo precisa ser uma imagem enviada aqui",
  "Mark the correct answer for \"{{1}}\" before publishing": "Marque a resposta certa de \"{{1}}\" antes de publicar",
  "Member not found in your school: {{1}}": "Um dos membros escolhidos não foi encontrado na sua escola",
- "Message \"{{1}}\" sent to {{2}} {{3}} via in-app chat.": "Mensagem \"{{1}}\" enviada pelo chat do aplicativo a {{2}} pessoa (função: {{3:term}}).",
- "Message \"{{1}}\" sent to {{2}} {{3}}s via in-app chat.": "Mensagem \"{{1}}\" enviada pelo chat do aplicativo a {{2}} pessoas (função: {{3:term}}).",
+ "Message \"{{1}}\" sent to {{2}} of {{3}} {{4}} via in-app chat.": "Mensagem \"{{1}}\" enviada pelo chat do aplicativo a {{2}} de {{3}} pessoas (função: {{4:term}}).",
+ "Message \"{{1}}\" sent to {{2}} of {{3}} {{4}}s via in-app chat.": "Mensagem \"{{1}}\" enviada pelo chat do aplicativo a {{2}} de {{3}} pessoas (função: {{4:term}}).",
  "Message deletion isn't set up yet (run chat-message-delete.sql)": "A exclusão de mensagens ainda não está configurada (execute chat-message-delete.sql)",
  "Message not found": "Mensagem não encontrada",
  "Messages can be at most {{1}} characters": "As mensagens podem ter no máximo {{1}} caracteres",
@@ -1211,5 +1211,8 @@
  "{{1}} must be {{2}} characters or fewer": "{{1:term}}: no máximo {{2}} caracteres",
  "{{1}} overlay opacity must be 0–100": "{{1:term}}: a opacidade da sobreposição precisa ser de 0 a 100",
  "{{1}} student result(s) on this quiz will stop counting in grades. Publishing it again brings them back.": "{{1}} resultado(s) de alunos neste questionário deixarão de contar nas notas. Publicá-lo de novo os traz de volta.",
- "{{1}} student(s) have work on this. Enter your password to delete it.": "{{1}} aluno(s) têm trabalhos aqui. Digite sua senha para excluir."
+ "{{1}} student(s) have work on this. Enter your password to delete it.": "{{1}} aluno(s) têm trabalhos aqui. Digite sua senha para excluir.",
+ "You have made several groups in the last hour. Try again later, or ask a teacher or the school.": "Você criou vários grupos na última hora. Tente de novo mais tarde, ou fale com um professor ou com a escola.",
+ "Choose an emoji": "Escolha um emoji",
+ "You have reacted to this message many times already": "Você já reagiu a esta mensagem muitas vezes"
 }

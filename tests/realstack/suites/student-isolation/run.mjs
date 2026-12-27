@@ -224,7 +224,7 @@ await check("program chat: a student with no active course left in the program (
     const list = ok(await call("GET", "/chat/channels", who), "channels");
     expect(!list.some((c) => c.id === "chP"), `${who} still lists the program chat: ${JSON.stringify(list.map((c) => c.id))}`);
     for (const [m, p, b] of [["GET", "/chat/channels/chP/messages"], ["GET", "/chat/messages/msg_P/attachment"], ["GET", "/chat/messages/msg_P/edits"], ["GET", "/chat/messages/msg_P/reactions"],
-      ["POST", "/chat/channels/chP/messages", { content: "still here" }], ["POST", "/chat/messages/msg_P/reactions", { emoji: "+1" }], ["POST", "/video/chat-calls", { channel_id: "chP" }], ["POST", "/chat/channels/chP/read", {}]]) {
+      ["POST", "/chat/channels/chP/messages", { content: "still here" }], ["POST", "/chat/messages/msg_P/reactions", { emoji: "👍" }], ["POST", "/video/chat-calls", { channel_id: "chP" }], ["POST", "/chat/channels/chP/read", {}]]) {
       const r = await call(m, p, who, b);
       expect(r.status === 403 || r.status === 404, `${who} ${m} ${p}: ${show(r)}`);
     }
@@ -252,7 +252,7 @@ await check("deleted program: its lessons and its chat messages opened by id van
     const r = await call("GET", p, who);
     expect(r.status === 403 || r.status === 404, `${who} GET ${p}: ${show(r)}`);
   }
-  const post = await call("POST", "/chat/messages/msg_D/reactions", "sDel", { emoji: "+1" });
+  const post = await call("POST", "/chat/messages/msg_D/reactions", "sDel", { emoji: "👍" });
   expect(post.status === 403 || post.status === 404, "react in a deleted program's chat: " + show(post));
 });
 

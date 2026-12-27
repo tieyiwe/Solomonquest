@@ -150,6 +150,38 @@ if (!only) await check("a refusal by the database stays a 4xx; the same write un
   expect(!wrong.length, wrong.join("\n    "));
 });
 
+// Pages remembered for a minute (lib/ttlCache.ts): the one who hit the failure is told, but what was
+// worked out without the missing rows was kept and shown to the next ones as if it were true.
+if (!only || "remembered".includes(only)) await check("a figure worked out while a read failed isn't remembered: the next person gets the true one, also someone who was waiting for the same page", async () => {
+  ctx.allow500();
+  const PAGES = [["boss", "/super-admin/analytics"], ["boss", "/super-admin/usage"], ["boss", "/super-admin/analytics/schools"], ["adminA", "/certificates/pending"], ["tA", "/at-risk"], ["adminA", "/accounting/balances"], ["adminA", "/admin/activity", "says so"]];
+  const wrong = [];
+  let tried = 0;
+  // A write empties the caches (app.ts); so every round starts from nothing remembered.
+  const forget = async () => { await ctx.call("PATCH", "/users/s2", "adminA", { firstName: "Susan" }); await ctx.call("PATCH", `/super-admin/users/s2/suspend`, "boss", { suspended: false }); };
+  const stable = (j) => JSON.stringify(j, (k, v) => (typeof v === "string" && /^\d{4}-\d\d-\d\dT/.test(v) ? "T" : v));
+  for (const [who, path, saysSo] of PAGES) {
+    await forget();
+    const good = await once([who, "GET", path]);
+    if (good.status !== 200) { wrong.push(`${path}: ${show(good)}`); continue; }
+    const want = stable(good.json);
+    for (let k = 1; k <= 40; k++) {
+      await forget();
+      let n = 0, hit = "";
+      gw.fault = (service, m, p) => { if (service !== "rest" || (m !== "GET" && !p.startsWith("/rpc/"))) return null; n += 1; if (n !== k) return null; hit = p.slice(0, 80); return "fail"; };
+      const [first, waiting] = await Promise.all([once([who, "GET", path]), once([who, "GET", path])]);
+      gw.fault = null;
+      if (!hit) break;
+      tried += 1;
+      const next = await once([who, "GET", path]);
+      if (next.status !== 200 || stable(next.json) !== want) wrong.push(`${path}, ${hit} failed: the next person is told ${show(next).slice(0, 160)}`);
+      if (!saysSo) for (const r of [first, waiting]) if (r.status === 200 && stable(r.json) !== want) wrong.push(`${path}, ${hit} failed: 200 with ${stable(r.json).slice(0, 160)}`);
+    }
+  }
+  expect(tried > 20, `only ${tried} failures tried`);
+  expect(!wrong.length, wrong.slice(0, 12).join("\n    ") + ` (${wrong.length})`);
+});
+
 await guards(GUARDS);
 await reads(READS);
 process.exit(ctx.finish() ? 1 : 0);

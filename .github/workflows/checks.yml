@@ -81,6 +81,8 @@ jobs:
             suites: isolation isolation-db
           - name: isolation-writes
             suites: isolation-writes
+          - name: fuzz
+            suites: fuzz
           - name: db-down
             suites: db-down
           - name: db-down-money

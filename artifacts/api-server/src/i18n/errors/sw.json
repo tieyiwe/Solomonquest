@@ -497,8 +497,8 @@
  "Logo must be an uploaded image URL": "Nembo lazima iwe picha iliyopakiwa hapa",
  "Mark the correct answer for \"{{1}}\" before publishing": "Weka alama kwenye jibu sahihi la \"{{1}}\" kabla ya kuchapisha",
  "Member not found in your school: {{1}}": "Mmoja wa wanachama waliochaguliwa hajapatikana katika shule yako",
- "Message \"{{1}}\" sent to {{2}} {{3}} via in-app chat.": "Ujumbe \"{{1}}\" umetumwa kwa mtu {{2}} kupitia gumzo la programu (jukumu: {{3:term}}).",
- "Message \"{{1}}\" sent to {{2}} {{3}}s via in-app chat.": "Ujumbe \"{{1}}\" umetumwa kwa watu {{2}} kupitia gumzo la programu (jukumu: {{3:term}}).",
+ "Message \"{{1}}\" sent to {{2}} of {{3}} {{4}} via in-app chat.": "Ujumbe \"{{1}}\" umetumwa kwa watu {{2}} kati ya {{3}} kupitia gumzo la programu (jukumu: {{4:term}}).",
+ "Message \"{{1}}\" sent to {{2}} of {{3}} {{4}}s via in-app chat.": "Ujumbe \"{{1}}\" umetumwa kwa watu {{2}} kati ya {{3}} kupitia gumzo la programu (jukumu: {{4:term}}).",
  "Message deletion isn't set up yet (run chat-message-delete.sql)": "Ufutaji wa ujumbe bado haujawekwa (endesha chat-message-delete.sql)",
  "Message not found": "Ujumbe haujapatikana",
  "Messages can be at most {{1}} characters": "Ujumbe usizidi herufi {{1}}",
@@ -1211,5 +1211,8 @@
  "{{1}} must be {{2}} characters or fewer": "{{1:term}}: herufi zisizidi {{2}}",
  "{{1}} overlay opacity must be 0–100": "{{1:term}}: uwazi wa rangi ya juu lazima uwe 0 hadi 100",
  "{{1}} student result(s) on this quiz will stop counting in grades. Publishing it again brings them back.": "Matokeo {{1}} ya wanafunzi kwenye jaribio hili hayatahesabiwa tena kwenye alama. Kulichapisha tena kunayarudisha.",
- "{{1}} student(s) have work on this. Enter your password to delete it.": "Wanafunzi {{1}} wana kazi hapa. Weka nenosiri lako ili kufuta."
+ "{{1}} student(s) have work on this. Enter your password to delete it.": "Wanafunzi {{1}} wana kazi hapa. Weka nenosiri lako ili kufuta.",
+ "You have made several groups in the last hour. Try again later, or ask a teacher or the school.": "Umeunda vikundi kadhaa katika saa iliyopita. Jaribu tena baadaye, au mwombe mwalimu au shule.",
+ "Choose an emoji": "Chagua emoji",
+ "You have reacted to this message many times already": "Tayari umeitikia ujumbe huu mara nyingi"
 }

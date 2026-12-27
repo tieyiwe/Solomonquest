@@ -10,6 +10,7 @@ import { schoolRolesOf, type SchoolRole } from "./tenant";
 import { findNotificationSchool, linkWithSchool } from "./notificationSchool";
 import { schoolMemberRoles } from "./memberships";
 import { suspendedInSchool } from "./memberSuspensions";
+import { rolesWithout, type RoleFeature } from "./roleFeatures";
 
 /**
  * NOTIFICATION DELIVERY
@@ -31,6 +32,9 @@ import { suspendedInSchool } from "./memberSuspensions";
  *    (optionally with one of the given roles there) get it; a parent added
  *    for a child (`forStudentId`) only while that child does too. Nobody who left
  *    a school keeps hearing about it.
+ *  - A feature the school switched off for a role (Role Permissions) sends that
+ *    role nothing either: the page is refused, and its content came by e-mail.
+ *    The same for someone the school has suspended.
  *  - Once: `dedupeKey` claims the event (claim_notification_event), so a
  *    double click, a retry or a second server instance never notifies twice.
  *    `collapseKey` keeps ONE unread notification per person for a busy
@@ -103,6 +107,29 @@ export interface DeliveryResult {
   emailed: number;
   recipients: number;
 }
+
+/** The Role Permissions switches a notice falls under, by its type. The others (money, admissions, the account) have none. */
+const NOTICE_FEATURES: Record<string, readonly RoleFeature[]> = {
+  chat_message: ["chat"],
+  new_message: ["messages"],
+  assignment_published: ["assignments"],
+  assignment_due_soon: ["assignments"],
+  extension: ["assignments"],
+  submission_received: ["assignments"],
+  quiz_published: ["quizzes"],
+  quiz_scores_released: ["quizzes", "grades"],
+  quiz_graded: ["quizzes", "grades"],
+  grade: ["grades"],
+  transcript_released: ["grades"],
+  certificate_issued: ["certificates"],
+  resource_published: ["resources"],
+  announcement: ["announcements"],
+  live_class: ["video"],
+  video_session: ["video"],
+  attendance_alert: ["attendance"],
+};
+const featuresOfNotice = (n: DeliveryOptions): readonly RoleFeature[] | null =>
+  n.transactional === true ? null : n.category === "forum" ? ["forum"] : NOTICE_FEATURES[n.type] ?? null;
 
 const APP_URL = appUrl();
 const ID_CHUNK = 200;
@@ -302,6 +329,23 @@ async function deliverOnce(n: DeliveryOptions, progress: { claimed: boolean }): 
       }
       const role = roles.get(id);
       if (!role || (allowed && !allowed.has(role))) byId.delete(id);
+    }
+    if (byId.size === 0) return none;
+  }
+
+  // What the school closed to them, for their role or for themselves, isn't
+  // sent to them either (title and preview included). A parent told about
+  // their child has no switches.
+  const features = featuresOfNotice(n);
+  if (features && schoolId) {
+    try {
+      const closedRoles = await rolesWithout(schoolId, features);
+      const closedOut = n.membersOnly ? new Set<string>() : await suspendedInSchool(schoolId);
+      const roles = closedRoles.size ? await schoolRolesOf([...byId.keys()], schoolId) : new Map<string, SchoolRole>();
+      for (const id of [...byId.keys()]) if (closedOut.has(id) || closedRoles.has(roles.get(id) ?? "")) byId.delete(id);
+    } catch (err) {
+      logger.error({ err: (err as Error).message }, "[notifications] the school's switches could not be read; nothing sent");
+      throw new NothingSent((err as Error).message);
     }
     if (byId.size === 0) return none;
   }

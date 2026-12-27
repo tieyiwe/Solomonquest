@@ -18,7 +18,7 @@ import { closeOpenInvitations, isMembershipRole, memberIdsWithRole, schoolHeadco
 import { invalidateCachedProfile, invalidateCachedProfilesForSchool } from "../lib/profileCache";
 import { invalidateFeatureCache } from "../lib/featureFlags";
 import { isMissingRelation } from "../lib/tuitionLedger";
-import { estimateCostCents } from "../lib/usageTracking";
+import { estimateCostCents, roundCosts } from "../lib/usageTracking";
 import { requirePlatformPermission, requireSuperAdmin, invalidateSupervisorPermissions } from "../lib/platformPermissions";
 import { memberNumbersIn } from "../lib/memberNumbers";
 
@@ -67,7 +67,7 @@ router.get(
   async (req: AuthenticatedRequest, res: Response): Promise<void> => {
     try {
       const now = new Date();
-      const firstOfMonth = new Date(now.getFullYear(), now.getMonth(), 1).toISOString();
+      const firstOfMonth = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)).toISOString();
 
       const [
         schoolsRes,
@@ -95,9 +95,10 @@ router.get(
           .from("profiles")
           .select("id", { count: "exact", head: true })
           .eq("role", "teacher"),
-        supabaseAdmin.from("courses").select("id", { count: "exact", head: true }),
-        supabaseAdmin.from("course_enrollments").select("student_id", { count: "exact", head: true }),
-        supabaseAdmin.from("student_applications").select("id", { count: "exact", head: true }),
+        // ...and so did its courses, enrolments and applications, which the Analytics page leaves out.
+        supabaseAdmin.from("courses").select("id, schools!inner(id)", { count: "exact", head: true }).is("schools.deleted_at", null),
+        supabaseAdmin.from("course_enrollments").select("student_id, courses!inner(schools!inner(id))", { count: "exact", head: true }).is("courses.schools.deleted_at", null),
+        supabaseAdmin.from("student_applications").select("id, schools!inner(id)", { count: "exact", head: true }).is("schools.deleted_at", null),
         supabaseAdmin
           .from("schools")
           .select("id", { count: "exact", head: true })
@@ -941,6 +942,10 @@ router.delete(
   async (req: AuthenticatedRequest, res: Response): Promise<void> => {
     try {
       const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
+      if (!/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id)) {
+        res.status(404).json({ error: "User not found" });
+        return;
+      }
 
       const { data: profile } = await supabaseAdmin
         .from("profiles")
@@ -1056,7 +1061,7 @@ router.get(
       const months: string[] = [];
       const now = new Date();
       for (let i = 11; i >= 0; i--) {
-        const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+        const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - i, 1));
         months.push(d.toISOString().slice(0, 7)); // "YYYY-MM"
       }
 
@@ -2107,7 +2112,7 @@ router.get(
         .map(([schoolId, stats]) => ({
           schoolId,
           schoolName: schoolNameById.get(schoolId) ?? "Unknown school",
-          ...stats,
+          ...roundCosts(stats),
           money: Array.from(stats.money, ([currency, m]) => ({ currency, ...m, netCents: m.tuitionRevenueCents - m.expensesCents })).sort((a, b) => a.currency.localeCompare(b.currency)),
         }))
         .sort((a, b) => b.estimatedCostCents - a.estimatedCostCents);
@@ -2200,7 +2205,7 @@ router.get(
             userId,
             userName: profile ? `${profile.first_name ?? ""} ${profile.last_name ?? ""}`.trim() || "Unknown user" : "Unknown user",
             role: profile?.role ?? null,
-            ...stats,
+            ...roundCosts(stats),
           };
         })
         .sort((a, b) => b.estimatedCostCents - a.estimatedCostCents);

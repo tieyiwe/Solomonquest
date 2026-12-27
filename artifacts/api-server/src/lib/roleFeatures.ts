@@ -174,6 +174,12 @@ export async function roleFeatureAllowed(schoolId: string | null | undefined, ro
   return !(await switchedOff(schoolId)).has(`${role}:${feature}`);
 }
 
+/** The roles for which any of these features is switched off in the school. Throws when it can't be told. */
+export async function rolesWithout(schoolId: string, features: readonly RoleFeature[]): Promise<Set<string>> {
+  const off = await switchedOff(schoolId);
+  return new Set(GATED_ROLES.filter((role) => features.some((f) => featureAppliesTo(f, role) && off.has(`${role}:${f}`))));
+}
+
 /** The 403 body for a feature the school switched off for the caller's role. */
 export function featureOffBody(feature: RoleFeature): Record<string, unknown> {
   return { error: "Your school has turned this feature off for your role.", code: "feature_off", feature };

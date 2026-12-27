@@ -952,5 +952,8 @@ select * from (values
         join pg_class cl on cl.oid = c.conrelid and cl.relkind = 'r'
        where c.contype = 'f' and c.connamespace = 'public'::regnamespace and array_length(c.conkey, 1) = 1
          and not exists (select 1 from pg_index i where i.indrelid = c.conrelid and i.indkey[0] = c.conkey[1])))
+  , ('live-door-switches.sql: the live-update door follows the platform''s switch for the school, a school that is switched off and a suspended account',
+    exists (select 1 from pg_proc where oid = to_regprocedure('public.role_feature_on(text)') and prosrc like '%enabled_features%' and prosrc like '%is_suspended%')
+    and coalesce(not has_function_privilege('anon', to_regprocedure('public.role_feature_on(text)'), 'execute'), false))
 ) as checks(migration, ok)
 order by ok asc, migration;

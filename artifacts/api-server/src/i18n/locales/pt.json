@@ -653,7 +653,8 @@
       "body": "Um administrador ativou o Modo de teste para você — procure \"Trocar perfil\" para experimentar outras visões de conta durante os testes."
     },
     "chat_message": {
-      "title": "Nova mensagem de {{name}}"
+      "title": "Nova mensagem de {{name}}",
+      "file": "Enviou um arquivo: {{name}}"
     },
     "school_request": {
       "title": "Novo pedido de escola",

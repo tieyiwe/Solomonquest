@@ -84,6 +84,11 @@ export function readRecovered(): void {
   if (f && f.reads > 0) f.reads--;
 }
 
+/** True once a request to the database, sign-in or storage has failed while this request was handled: what was worked out may have holes. */
+export function somethingFailed(): boolean {
+  return !!requests.getStore()?.what;
+}
+
 /** Runs `fn` apart from the request being answered: what fails in it says nothing about that answer (a settings read, the Health page's own checks). */
 export function outsideRequest<T>(fn: () => T): T {
   return requests.exit(fn);

@@ -355,13 +355,18 @@ await check("side door: the dashboard tiles give no mark with Grades off and no 
   expect(s3.averageGrade === null, "grades stayed off for students");
 });
 
-await check("side door: direct database reads (the live-update tables) follow the chat, messages and forum switches (role-permission-rls.sql)", async () => {
+/** A row for each of the three in every table the browser reads directly. */
+const liveRows = () => {
   sql(`insert into chat_channels (id, school_id, name, type, created_by) values ('${u("chA")}', '${u("sA")}', 'Alpha room', 'private', '${u("tA")}');
        insert into chat_channel_members (channel_id, user_id) values ('${u("chA")}', '${u("tA")}'), ('${u("chA")}', '${u("s1")}'), ('${u("chA")}', '${u("stA")}');
        insert into chat_messages (id, channel_id, sender_id, content) values ('${u("cm1")}', '${u("chA")}', '${u("tA")}', 'RPX chat line'), ('${u("cm2")}', '${u("chA")}', '${u("s1")}', 'RPX own line');
        insert into internal_messages (school_id, from_user_id, to_user_id, subject, body) values ('${u("sA")}', '${u("adminA")}', '${u("s1")}', 'RPX subject', 'RPX private'), ('${u("sA")}', '${u("adminA")}', '${u("tA")}', 'RPX subject', 'RPX private'), ('${u("sA")}', '${u("adminA")}', '${u("stA")}', 'RPX subject', 'RPX private');
        insert into forum_topics (id, school_id, title, posted_by) values ('${u("ft1")}', '${u("sA")}', 'Alpha topic', '${u("tA")}');
        insert into forum_comments (topic_id, content, posted_by) values ('${u("ft1")}', 'RPX comment', '${u("tA")}');`);
+};
+
+await check("side door: direct database reads (the live-update tables) follow the chat, messages and forum switches (role-permission-rls.sql)", async () => {
+  liveRows();
   const rows = async (who, table) => {
     const r = await fetch(`${PGRST}/${table}?select=*`, { headers: { apikey: ANON_KEY, Authorization: `Bearer ${tokenFor(u(who))}` } });
     const j = await r.json().catch(() => null);
@@ -386,6 +391,100 @@ await check("side door: direct database reads (the live-update tables) follow th
   // The function only ever answers about the caller, and never to a visitor.
   const anon = await fetch(`${PGRST}/rpc/role_feature_on`, { method: "POST", headers: { apikey: ANON_KEY, Authorization: `Bearer ${ANON_KEY}`, "Content-Type": "application/json" }, body: JSON.stringify({ p_feature: "chat" }) });
   expect(anon.status >= 400, `a visitor called role_feature_on: ${anon.status}`);
+});
+
+await check("side door: the platform's own switch for the school, a school that is switched off and a suspended account close the direct database reads too (live-door-switches.sql)", async () => {
+  const rows = async (who, table) => {
+    const r = await fetch(`${PGRST}/${table}?select=*`, { headers: { apikey: ANON_KEY, Authorization: `Bearer ${tokenFor(u(who))}` } });
+    const j = await r.json().catch(() => null);
+    return Array.isArray(j) ? j.length : -1;
+  };
+  const features = async (f) => ok(await call("PATCH", `/super-admin/schools/${u("sA")}/features`, "super", { enabled_features: f }), "features");
+  const EVERY = ["tA", "s1", "stA"];
+  liveRows();
+  for (const who of EVERY) for (const t of ["chat_messages", "chat_channel_members", "internal_messages", "forum_comments"]) expect((await rows(who, t)) > 0, `${who} reads ${t} to begin with: ${await rows(who, t)}`);
+  // The console switches chat off for Alpha: the API refuses chat to everyone of the school, admins too.
+  await features({ chat: false });
+  const api = await call("GET", "/chat/channels", "s1");
+  expect(api.status === 403, `the API with chat off for the school: ${api.status}`);
+  for (const who of EVERY) for (const t of ["chat_messages", "chat_channel_members"]) expect((await rows(who, t)) === 0, `${who} still reads ${t} from the database with chat switched off for the school: ${await rows(who, t)} row(s)`);
+  for (const who of EVERY) expect((await rows(who, "internal_messages")) > 0 && (await rows(who, "forum_comments")) > 0, `${who} lost messages or the forum when chat went off`);
+  await features({ chat: true, forum: false });
+  for (const who of EVERY) expect((await rows(who, "forum_comments")) === 0, `${who} still reads forum comments from the database with the forum switched off for the school`);
+  for (const who of EVERY) expect((await rows(who, "chat_messages")) > 0, `${who}: chat not back`);
+  await features({ forum: true });
+  for (const who of EVERY) expect((await rows(who, "forum_comments")) > 0, `${who}: forum not back`);
+  // Beta's switch is Beta's.
+  ok(await call("PATCH", `/super-admin/schools/${u("sB")}/features`, "super", { enabled_features: { chat: false } }), "Beta");
+  expect((await rows("s1", "chat_messages")) > 0, "Alpha closed by Beta's switch");
+  // The school is switched off (not paid, or by the platform): nothing of it is read any more.
+  sql(`update schools set is_active = false where id = '${u("sA")}'`);
+  for (const who of EVERY) for (const t of ["chat_messages", "internal_messages", "forum_comments"]) expect((await rows(who, t)) === 0, `${who} still reads ${t} from the database while the school is switched off: ${await rows(who, t)} row(s)`);
+  sql(`update schools set is_active = true where id = '${u("sA")}'`);
+  for (const who of EVERY) expect((await rows(who, "internal_messages")) > 0, `${who}: not back with the school`);
+  // A suspended account: the API refuses every request, and the database door too.
+  sql(`update profiles set is_suspended = true where id = '${u("s1")}'`);
+  for (const t of ["chat_messages", "chat_channel_members", "internal_messages", "forum_comments"]) expect((await rows("s1", t)) === 0, `a suspended account still reads ${t} from the database: ${await rows("s1", t)} row(s)`);
+  expect((await rows("tA", "internal_messages")) > 0, "somebody else");
+  sql(`update profiles set is_suspended = false where id = '${u("s1")}'`);
+  expect((await rows("s1", "internal_messages")) > 0, "not back after the suspension");
+  // The platform team and an account without a school are never switched off.
+  for (const who of ["super", "sup", "orph"]) {
+    const r = await fetch(`${PGRST}/rpc/role_feature_on`, { method: "POST", headers: { apikey: ANON_KEY, Authorization: `Bearer ${tokenFor(u(who))}`, "Content-Type": "application/json" }, body: JSON.stringify({ p_feature: "chat" }) });
+    expect(r.status === 200 && (await r.json()) === true, `${who}: role_feature_on answered ${r.status}`);
+  }
+});
+
+await check("the people picker (chat, messages, notes) closes for a role when all three are switched off for it, and only then", async () => {
+  const search = (who) => call("GET", "/users/search?query=", who);
+  for (const [role, who] of Object.entries(ROLES)) {
+    expect((await search(who)).status === 200, `${role} to begin with`);
+    await setSwitch(role, "chat", false); await setSwitch(role, "messages", false);
+    const one = await search(who);
+    expect(one.status === 200 && one.json.length > 0, `${role} with notes still on: ${one.status}`);
+    await setSwitch(role, "notes", false);
+    const off = await search(who);
+    expect(off.status === 403 && off.json?.code === "feature_off", `${role} still lists the school's people with chat, messages and notes off: ${off.status} ${JSON.stringify(off.json).slice(0, 160)}`);
+    for (const other of ["adminA", "p1", ...Object.values(ROLES).filter((x) => x !== who)]) expect((await search(other)).status === 200, `${other} lost the picker when ${role}s were switched off`);
+    await setSwitch(role, "chat", true);
+    expect((await search(who)).status === 200, `${role}: not back with chat`);
+    await setSwitch(role, "messages", true); await setSwitch(role, "notes", true);
+  }
+});
+
+await check("side door: what a role is switched off, and what someone is suspended from, isn't sent to them either: no notice and no e-mail with a chat message, message, grade or announcement in it", async () => {
+  const about = (who) => Number(sql(`select count(*) from notifications where user_id = '${u(who)}'`));
+  const mailed = (who) => ctx.emails.filter((m) => JSON.stringify(m.to ?? "").includes(A.toU.get(who) ? sql(`select email from profiles where id = '${u(who)}'`).trim() : who)).length;
+  const dm = ok(await call("POST", "/chat/channels", "tA", { type: "direct", memberIds: [u("s1")] }), "conversation");
+  const chat = async (text) => ok(await call("POST", `/chat/channels/${dm.id}/messages`, "tA", { content: text }), "chat message");
+  const message = async (text) => ok(await call("POST", "/messages", "tA", { to_user_id: u("s1"), subject: text, body: text }), "message");
+  const announce = async (text) => ok(await call("POST", "/announcements", "adminA", { title: text, content: text }), "announcement");
+  let g = 5;
+  const grade = async () => ok(await call("PATCH", `/submissions/${u("sub")}/grade`, "tA", { grade: g++, feedback: "Good" }), "grade");
+  // Each is told once the switch is on again, so the check would see it.
+  for (const [feature, act] of [["chat", chat], ["messages", message], ["announcements", announce], ["grades", grade]]) {
+    await setSwitch("student", feature, false);
+    sql("delete from notifications"); ctx.emails.length = 0;
+    await act(`Private words about ${feature}`); await ctx.quiet(300);
+    expect(about("s1") === 0, `${feature} off for students: ${about("s1")} notice(s)`);
+    expect(mailed("s1") === 0, `${feature} off for students: ${mailed("s1")} e-mail(s)`);
+    await setSwitch("student", feature, true);
+    await act(`Open words about ${feature}`); await ctx.quiet(300);
+    expect(about("s1") > 0 && mailed("s1") > 0, `${feature} back on: ${about("s1")} notice(s), ${mailed("s1")} e-mail(s)`);
+  }
+  // Suspended by the school: its pages are closed to them, and so is what is written in them.
+  sql(`insert into school_member_suspensions (school_id, user_id) values ('${u("sA")}', '${u("s1")}')`);
+  for (const [name, act] of [["chat", chat], ["messages", message]]) {
+    sql("delete from notifications"); ctx.emails.length = 0;
+    await act(`After the suspension: ${name}`); await ctx.quiet(300);
+    expect(about("s1") === 0 && mailed("s1") === 0, `suspended by the school, ${name}: ${about("s1")} notice(s), ${mailed("s1")} e-mail(s)`);
+  }
+  // The AI assistant's broadcast sends its own e-mails and messages.
+  ctx.emails.length = 0; sql("delete from internal_messages");
+  for (const method of ["email", "chat"]) ok(await call("POST", "/agent/execute-action", "adminA", { tool: "send_broadcast", input: { target_role: "student", method, subject: "Trip", message: "Bring a coat" } }), `broadcast by ${method}`);
+  await ctx.quiet(300);
+  expect(ctx.emails.length > 0 && mailed("s1") === 0, `broadcast to someone suspended: ${mailed("s1")} of ${ctx.emails.length} e-mail(s)`);
+  expect(sql(`select count(*) filter (where to_user_id = '${u("s1")}') || '/' || (count(*) > 0) from internal_messages`).trim() === "0/true", "a broadcast message was stored for someone suspended");
 });
 
 process.exit(ctx.finish() ? 1 : 0);

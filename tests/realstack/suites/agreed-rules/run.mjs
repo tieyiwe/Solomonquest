@@ -224,7 +224,7 @@ await check("chat: deleted by one, it is gone for them alone; the other keeps it
   await hide("s1", ch);
   expect(!(await listed("s1", ch)), "still on the list"); expect(same(await reads("s1", ch), []), "still readable");
   expect(n(`select count(*) from notifications where user_id='${u("s1")}' and metadata->>'collapseKey'='chat:${ch}'`) === 0, "the notification still quotes it");
-  for (const [m, path, body] of [["GET", `/chat/messages/${old}/attachment`], ["GET", `/chat/messages/${old}/reactions`], ["POST", `/chat/messages/${old}/reactions`, { emoji: "y" }], ["GET", `/chat/messages/${old}/edits`], ["PATCH", `/chat/messages/${mine}`, { content: "changed" }], ["DELETE", `/chat/messages/${mine}`]]) {
+  for (const [m, path, body] of [["GET", `/chat/messages/${old}/attachment`], ["GET", `/chat/messages/${old}/reactions`], ["POST", `/chat/messages/${old}/reactions`, { emoji: "👍" }], ["GET", `/chat/messages/${old}/edits`], ["PATCH", `/chat/messages/${mine}`, { content: "changed" }], ["DELETE", `/chat/messages/${mine}`]]) {
     const r = await call(m, path, "s1", body); expect(r.status === 403 || r.status === 404, `${m} ${path}: ${show(r)}`);
   }
   const tr = ok(await call("POST", "/chat/translate", "s1", { messageIds: [old], target: "pt" }), "translate"); expect(!tr.results?.[old], `translated: ${JSON.stringify(tr)}`);

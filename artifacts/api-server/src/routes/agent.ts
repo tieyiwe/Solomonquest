@@ -7,6 +7,7 @@ import { recipientLocales } from "../i18n";
 import { schoolMemberIds } from "../lib/notifications";
 import { isFeatureEnabled } from "../lib/featureFlags";
 import { isHiddenCourse } from "../lib/deletedPrograms";
+import { suspendedInSchool } from "../lib/memberSuspensions";
 import { featureOffBody, roleFeatureAllowed, type RoleFeature } from "../lib/roleFeatures";
 import { controls } from "../lib/platformControls";
 import { outsideRequest } from "../lib/dbFailures";
@@ -21,6 +22,8 @@ const TOOL_FEATURES: Record<string, RoleFeature> = {
   send_broadcast: "messages",
 };
 
+/** The most people one broadcast reaches. */
+const BROADCAST_PEOPLE_MAX = 2000;
 const BROADCAST_SUBJECT_MAX = 200;
 const BROADCAST_MESSAGE_MAX = 5000;
 
@@ -826,12 +829,14 @@ router.post(
         // The school's people with that role by membership: someone working in
         // another of their schools right now is still a member here
         // (profiles.school_id/role alone missed them).
-        const memberIds = await schoolMemberIds(schoolId, [target_role as "student" | "teacher" | "staff"]);
+        // Someone this school has suspended is closed out of it: none of its post either.
+        const closedOut = await suspendedInSchool(schoolId as string);
+        const memberIds = (await schoolMemberIds(schoolId, [target_role as "student" | "teacher" | "staff"])).filter((id) => !closedOut.has(id));
         const [{ data: recipients, error: recipientsError }, { data: school }, { data: senderProfile }] =
           await Promise.all([
             memberIds.length
               ? // A suspended account is locked out of the school: it gets none of its post either (as lib/notifications.ts deliver()).
-                supabaseAdmin.from("profiles").select("id, first_name, last_name, email").in("id", memberIds.slice(0, 2000)).not("is_suspended", "is", true)
+                supabaseAdmin.from("profiles").select("id, first_name, last_name, email").in("id", memberIds.slice(0, BROADCAST_PEOPLE_MAX)).not("is_suspended", "is", true)
               : Promise.resolve({ data: [] as { id: string; first_name: string | null; last_name: string | null; email: string | null }[], error: null }),
             supabaseAdmin.from("schools").select("name").eq("id", schoolId).single(),
             supabaseAdmin.from("profiles").select("first_name, last_name").eq("id", userId).single(),
@@ -843,6 +848,8 @@ router.post(
           return;
         }
 
+        // Those past the most one broadcast reaches: said, not passed over in silence.
+        const everyone = recipients.length + Math.max(0, memberIds.length - BROADCAST_PEOPLE_MAX);
         const schoolName = school?.name ?? "your school";
         const senderName = senderProfile
           ? `${senderProfile.first_name ?? ""} ${senderProfile.last_name ?? ""}`.trim() || "A school administrator"
@@ -873,7 +880,7 @@ router.post(
             sent += results.filter((r) => r.status === "fulfilled").length;
           }
           result = { recipientCount: recipients.length, sent };
-          summary = `Email "${subject}" sent to ${sent} of ${recipients.length} ${target_role}${recipients.length === 1 ? "" : "s"}.`;
+          summary = `Email "${subject}" sent to ${sent} of ${everyone} ${target_role}${everyone === 1 ? "" : "s"}.`;
         } else {
           const { error: insertError } = await supabaseAdmin.from("internal_messages").insert(
             recipients.map((r: any) => ({
@@ -886,7 +893,7 @@ router.post(
           );
           if (insertError) throw insertError;
           result = { recipientCount: recipients.length };
-          summary = `Message "${subject}" sent to ${recipients.length} ${target_role}${recipients.length === 1 ? "" : "s"} via in-app chat.`;
+          summary = `Message "${subject}" sent to ${recipients.length} of ${everyone} ${target_role}${everyone === 1 ? "" : "s"} via in-app chat.`;
         }
       } else {
         res.status(400).json({ error: `Unknown tool: ${tool}` });

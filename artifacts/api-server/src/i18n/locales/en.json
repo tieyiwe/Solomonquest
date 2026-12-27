@@ -651,7 +651,8 @@
       "body": "An admin has enabled Test Mode for you — look for \"Switch Profile\" to try out other account views for testing."
     },
     "chat_message": {
-      "title": "New message from {{name}}"
+      "title": "New message from {{name}}",
+      "file": "Sent a file: {{name}}"
     },
     "school_request": {
       "title": "New school request",

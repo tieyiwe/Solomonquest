@@ -3,6 +3,7 @@ import { supabaseAdmin } from "../lib/supabase";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { callerHasSchoolRole } from "../lib/tenant";
 import { hasStudiedIn } from "../lib/courseAccess";
+import { must } from "../lib/must";
 import { featureAppliesTo, featuresFor, invalidateRoleFeatures, ROLE_FEATURES } from "../lib/roleFeatures";
 
 const router: IRouter = Router();
@@ -104,6 +105,10 @@ router.put("/permissions", requireAuth, async (req: AuthenticatedRequest, res) =
     // another school's feature-gating config by passing its school_id.
     if (!callerHasSchoolRole(req, String(school_id), ["admin"])) {
       return res.status(403).json({ error: "Forbidden" });
+    }
+    // A super admin may name any school: one that exists.
+    if (!must(await supabaseAdmin.from("schools").select("id").eq("id", String(school_id)).maybeSingle())) {
+      return res.status(404).json({ error: "School not found" });
     }
 
     const { data, error: upsertError } = await supabaseAdmin

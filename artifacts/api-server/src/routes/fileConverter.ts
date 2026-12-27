@@ -14,9 +14,10 @@ async function pdfParse(buf: Buffer): Promise<{ text: string; numpages: number }
   }
 }
 import multer from "multer";
+import { FILE_NAMES, tidyFileName } from "../lib/uploadLimits";
 
 const router: IRouter = Router();
-const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 20 * 1024 * 1024 } });
+const upload = multer({ ...FILE_NAMES, storage: multer.memoryStorage(), limits: { fileSize: 20 * 1024 * 1024 } });
 
 // POST /convert/pdf-to-docx
 // Accepts a PDF file, returns a DOCX file download
@@ -65,7 +66,7 @@ router.post(
         });
       });
 
-      const originalName = req.file.originalname.replace(/\.pdf$/i, "");
+      const originalName = tidyFileName(req.file.originalname).replace(/\.pdf$/i, "");
 
       const doc = new Document({
         sections: [

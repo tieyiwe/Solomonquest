@@ -964,6 +964,10 @@ router.put(
       return;
     }
     const updates = parsed.row;
+    if (!updates || Object.keys(updates).length === 0) {
+      res.status(400).json({ error: "Nothing to update" });
+      return;
+    }
 
     try {
       const { data, error } = await supabaseAdmin
