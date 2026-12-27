@@ -137,12 +137,14 @@ await check("a list longer than one page is whole while people keep working: no 
 
 await check("a list longer than the pager goes is refused, never cut short without a word", async () => {
   moreStudents(2500);
+  sql(`insert into tuition_payments (school_id, student_id, course_id, amount_cents, currency, payment_method, status, installment_count)
+         select '${u("sA")}', ('5ca1e000-0000-4000-a000-' || lpad(to_hex(i), 12, '0'))::uuid, '${u("cA")}', 1000, 'usd', 'full', 'pending', 1 from generate_series(1, 2500) i`);
   process.env.REST_MAX_PAGES = "2";
   ctx.allow500();
   let r;
-  try { r = await call("GET", "/at-risk", "adminA"); } finally { delete process.env.REST_MAX_PAGES; }
-  expect(r.status === 500, `2,500 enrollments with room for 2,000: ${r.status}, ${r.json?.totalStudents} students`);
-  expect(ok(await call("GET", "/at-risk", "adminA"), "with room").totalStudents >= 2500, "with room: not everybody");
+  try { r = await call("GET", "/accounting/balances", "adminA"); } finally { delete process.env.REST_MAX_PAGES; }
+  expect(r.status === 500, `2,500 bills with room for 2,000: ${r.status}, ${r.json?.rows?.length} students`);
+  expect(ok(await call("GET", "/accounting/balances", "adminA"), "with room").rows.length >= 2500, "with room: not everybody");
 });
 
 await check("the at-risk list reads long lists in one order too", async () => {
