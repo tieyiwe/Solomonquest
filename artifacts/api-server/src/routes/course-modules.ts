@@ -201,12 +201,12 @@ async function getModuleRow(id: string) {
 }
 
 async function nextItemPosition(moduleId: string): Promise<number> {
-  const { data } = await supabaseAdmin
+  const data = must(await supabaseAdmin
     .from("course_module_items")
     .select("position")
     .eq("module_id", moduleId)
     .order("position", { ascending: false })
-    .limit(1);
+    .limit(1));
   return ((data?.[0]?.position as number | undefined) ?? -1) + 1;
 }
 
@@ -255,12 +255,12 @@ router.post("/courses/:courseId/modules", requireAuth, async (req: Authenticated
     res.status(400).json({ error: prereq.error });
     return;
   }
-  const { data: last } = await supabaseAdmin
+  const last = must(await supabaseAdmin
     .from("course_modules")
     .select("position")
     .eq("course_id", courseId)
     .order("position", { ascending: false })
-    .limit(1);
+    .limit(1));
   const position = ((last?.[0]?.position as number | undefined) ?? -1) + 1;
 
   const { data, error } = await supabaseAdmin
@@ -414,6 +414,7 @@ router.post("/modules/:id/lessons", requireAuth, async (req: AuthenticatedReques
     return;
   }
 
+  const position = await nextItemPosition(moduleId); // before anything is written
   const { data: lesson, error } = await supabaseAdmin
     .from("course_lessons")
     .insert({
@@ -441,7 +442,7 @@ router.post("/modules/:id/lessons", requireAuth, async (req: AuthenticatedReques
       module_id: moduleId,
       item_type: "lesson",
       lesson_id: lesson.id,
-      position: await nextItemPosition(moduleId),
+      position,
       is_sequential: isSequential === true,
     })
     .select()
@@ -738,7 +739,7 @@ router.patch("/lessons/:id", requireAuth, async (req: AuthenticatedRequest, res)
     return;
   }
   if (typeof isSequential === "boolean") {
-    await supabaseAdmin.from("course_module_items").update({ is_sequential: isSequential }).eq("lesson_id", id);
+    must(await supabaseAdmin.from("course_module_items").update({ is_sequential: isSequential }).eq("lesson_id", id));
   }
   const { data: item } = await supabaseAdmin.from("course_module_items").select("*").eq("lesson_id", id).maybeSingle();
   res.json(mapLesson(data, item));

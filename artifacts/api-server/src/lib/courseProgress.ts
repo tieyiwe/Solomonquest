@@ -1,3 +1,4 @@
+import { must, notThere } from "./must";
 import { supabaseAdmin } from "./supabase";
 
 /**
@@ -112,7 +113,7 @@ export async function loadCourseStructure(
     .eq("course_id", courseId)
     .order("position", { ascending: true })
     .order("created_at", { ascending: true });
-  if (modErr) throw new Error(modErr.message);
+  must({ data: null, error: modErr });
 
   const modules = (moduleRows ?? []).filter((m) => !opts.visibleOnly || m.is_published === true);
   if (modules.length === 0) return [];
@@ -123,7 +124,7 @@ export async function loadCourseStructure(
     .eq("course_id", courseId)
     .order("position", { ascending: true })
     .order("created_at", { ascending: true });
-  if (itemErr) throw new Error(itemErr.message);
+  must({ data: null, error: itemErr });
 
   const items = itemRows ?? [];
   const lessonIds = items.filter((i) => i.lesson_id).map((i) => i.lesson_id as string);
@@ -142,6 +143,10 @@ export async function loadCourseStructure(
       ? supabaseAdmin.from("quizzes").select("*").in("id", quizIds)
       : Promise.resolve({ data: [] as Record<string, unknown>[], error: null }),
   ]);
+
+  // An item whose lesson can't be read isn't gone: left out, the course looked
+  // finished (a certificate was made) and what waits for it was open.
+  for (const r of [lessonsRes, assignmentsRes, quizzesRes]) must({ data: null, error: r.error });
 
   const lessonById = new Map((lessonsRes.data ?? []).map((r) => [r.id as string, r as Record<string, unknown>]));
   const assignmentById = new Map((assignmentsRes.data ?? []).map((r) => [r.id as string, r as Record<string, unknown>]));
@@ -230,9 +235,9 @@ async function loadCompletions(
           .in("status", ["submitted", "graded"])
       : Promise.resolve({ data: [] as Record<string, unknown>[], error: null }),
   ]);
-  if (lessonRes.error) throw new Error(lessonRes.error.message);
-  if (subRes.error) throw new Error(subRes.error.message);
-  if (attemptRes.error) throw new Error(attemptRes.error.message);
+  must({ data: null, error: lessonRes.error });
+  must({ data: null, error: subRes.error });
+  must({ data: null, error: attemptRes.error });
 
   const put = (studentId: string, k: string, at: unknown) => {
     const map = byStudent.get(studentId);
@@ -432,8 +437,8 @@ export async function getItemLockForStudent(
 /**
  * Guard for existing assignment / quiz routes: returns an error message
  * when the target sits in a module item that is locked for this student,
- * else null. Fails OPEN on a lookup error (e.g. course-modules.sql not yet
- * applied) so submissions/quiz attempts keep working without modules.
+ * else null. Open while course-modules.sql isn't run (there are no modules);
+ * any other lookup error is thrown, or a locked quiz opened when it failed.
  */
 export async function lockedItemError(
   courseId: string,
@@ -443,7 +448,8 @@ export async function lockedItemError(
   try {
     const lock = await getItemLockForStudent(courseId, studentId, target);
     return lock?.locked ? lock.reason ?? "This item is locked" : null;
-  } catch {
-    return null;
+  } catch (err) {
+    if (notThere((err as { dbCode?: string }).dbCode)) return null;
+    throw err;
   }
 }
