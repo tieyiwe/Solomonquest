@@ -1,4 +1,4 @@
-import { aReadFailed } from "./dbFailures";
+import { somethingFailed } from "./dbFailures";
 
 /**
  * Tiny in-memory TTL cache for heavy aggregates that are recomputed on every
@@ -14,7 +14,7 @@ import { aReadFailed } from "./dbFailures";
  *
  * Concurrent misses for the same key share one computation.
  *
- * What was worked out while a table read failed is never kept, nor shared
+ * What was worked out while the database failed is never kept, nor shared
  * with someone waiting for the same thing: the person who asked is told 500
  * (dbFailures.ts), but the next minute of visitors got the page with the
  * holes in it (0 students, 0 enrolments) as if it were true.
@@ -44,7 +44,7 @@ export class TtlCache<T> {
   }
 
   set(key: string, value: T): void {
-    if (aReadFailed()) return;
+    if (somethingFailed()) return;
     if (this.store.size >= this.maxEntries) {
       // Drop the oldest entry (Map keeps insertion order).
       const first = this.store.keys().next().value;
@@ -65,7 +65,7 @@ export class TtlCache<T> {
     const startedAt = this.generation;
     const p: Promise<T> = compute()
       .then((value) => {
-        if (aReadFailed()) this.incomplete.add(p);
+        if (somethingFailed()) this.incomplete.add(p);
         else if (this.generation === startedAt) this.set(key, value);
         return value;
       })
