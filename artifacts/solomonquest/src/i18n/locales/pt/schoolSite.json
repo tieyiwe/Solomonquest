@@ -52,6 +52,7 @@
       "partlyPaid": "Parcialmente pago"
     },
     "enterField": "Informe {{field}}",
+    "fileLinkHint": "Cole um link para o seu arquivo (por exemplo, do Google Drive ou Dropbox) ou escreva que vai enviá-lo à escola.",
     "selectOption": "Selecione uma opção",
     "submitFailed": "Não foi possível enviar a candidatura",
     "paymentOpenFailed": "Não foi possível abrir o pagamento. Você pode pagar pela página da sua candidatura.",

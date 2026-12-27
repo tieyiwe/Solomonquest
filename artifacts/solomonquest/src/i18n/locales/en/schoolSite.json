@@ -52,6 +52,7 @@
       "partlyPaid": "Partly paid"
     },
     "enterField": "Enter {{field}}",
+    "fileLinkHint": "Paste a link to your file (for example from Google Drive or Dropbox), or write that you will send it to the school.",
     "selectOption": "Select an option",
     "submitFailed": "Failed to submit application",
     "paymentOpenFailed": "Couldn't open payment. You can pay from your application page.",
