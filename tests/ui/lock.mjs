@@ -167,8 +167,8 @@ export async function lockJourneys(env) {
       const card = p2.getByText("Lock after minutes").locator("xpath=..");
       expect((await card.locator("input").inputValue()) === "30", "30 minutes unless changed");
       await card.locator("input").fill("3");
-      await card.getByRole("button").click();
-      await p2.getByText(/Enter 0 \(never\)/).waitFor();
+      await card.getByText(/Enter 0 \(never\)/).waitFor();
+      expect(await card.getByRole("button").isDisabled() && (await card.locator("input").getAttribute("aria-invalid")) === "true", "3 minutes can be saved");
       await card.locator("input").fill("10");
       await card.getByRole("button").click();
       await p2.getByText("Setting saved").first().waitFor();
