@@ -1,4 +1,12 @@
 {
+  "colors": {
+    "yellow": "Note jaune",
+    "green": "Note verte",
+    "blue": "Note bleue",
+    "pink": "Note rose",
+    "orange": "Note orange",
+    "purple": "Note violette"
+  },
   "title": "Notes",
   "new": "Nouvelle",
   "close": "Fermer les notes",

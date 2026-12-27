@@ -1,4 +1,12 @@
 {
+  "colors": {
+    "yellow": "Nota amarela",
+    "green": "Nota verde",
+    "blue": "Nota azul",
+    "pink": "Nota rosa",
+    "orange": "Nota laranja",
+    "purple": "Nota roxa"
+  },
   "title": "Notas",
   "new": "Nova",
   "close": "Fechar notas",

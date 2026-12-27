@@ -1,4 +1,12 @@
 {
+  "colors": {
+    "yellow": "Dokezo la njano",
+    "green": "Dokezo la kijani",
+    "blue": "Dokezo la bluu",
+    "pink": "Dokezo la waridi",
+    "orange": "Dokezo la rangi ya chungwa",
+    "purple": "Dokezo la zambarau"
+  },
   "title": "Madokezo",
   "new": "Mpya",
   "close": "Funga madokezo",

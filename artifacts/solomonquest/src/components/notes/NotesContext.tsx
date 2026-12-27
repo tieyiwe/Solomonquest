@@ -131,10 +131,14 @@ export function NotesProvider({ children }: { children: ReactNode }) {
     if (!patch || Object.keys(patch).length === 0) return;
     pendingRef.current.delete(id);
     try {
+      const body = JSON.stringify(patch);
       const res = await authedFetch(`/api/notes/${id}`, {
         method: "PATCH",
-        body: JSON.stringify(patch),
-        keepalive: true,
+        body,
+        // A browser refuses a request that outlives the page when it carries
+        // more than 64 KB: a long note (100,000 characters are allowed) was
+        // never saved at all.
+        keepalive: new Blob([body]).size < 60_000,
       });
       if (!res.ok) throw new Error(String(res.status));
       const data = (await res.json().catch(() => ({}))) as Partial<Note>;

@@ -85,6 +85,7 @@ function AddFromBankDialog({
     () => (bank.data?.questions ?? []).filter((q) => tag === ALL || q.tags.includes(tag)),
     [bank.data, tag],
   );
+  const allPicked = visible.length > 0 && visible.every((q) => picked.has(q.id));
   const toggle = (id: string) => setPicked((p) => {
     const n = new Set(p);
     if (n.has(id)) n.delete(id); else n.add(id);
@@ -94,7 +95,9 @@ function AddFromBankDialog({
   const submit = async () => {
     setSaving(true);
     try {
-      const ordered = visible.filter((q) => picked.has(q.id)).map((q) => q.id);
+      // Every question ticked, under whichever tag: only those of the tag on
+      // show were added, though the button counted them all.
+      const ordered = (bank.data?.questions ?? []).filter((q) => picked.has(q.id)).map((q) => q.id);
       const rows = await apiJson<Record<string, unknown>[]>(`/api/quizzes/${quizId}/bank-questions`, {
         method: "POST",
         json: { bankId, questionIds: ordered },
@@ -148,9 +151,13 @@ function AddFromBankDialog({
               <button
                 type="button"
                 className="px-2 py-1 text-xs font-medium text-primary hover:underline"
-                onClick={() => setPicked(picked.size === visible.length ? new Set() : new Set(visible.map((q) => q.id)))}
+                onClick={() => setPicked((p) => {
+                  const n = new Set(p);
+                  for (const q of visible) if (allPicked) n.delete(q.id); else n.add(q.id);
+                  return n;
+                })}
               >
-                {picked.size === visible.length ? t("quiz.bank.clearSelection") : t("quiz.bank.selectAll", { count: visible.length })}
+                {allPicked ? t("quiz.bank.clearSelection") : t("quiz.bank.selectAll", { count: visible.length })}
               </button>
               {visible.map((q) => (
                 <label key={q.id} className="flex cursor-pointer items-start gap-3 rounded-md p-2 hover:bg-muted/60">

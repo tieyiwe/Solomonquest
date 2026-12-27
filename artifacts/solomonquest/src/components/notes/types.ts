@@ -17,3 +17,5 @@ export interface Note {
 }
 
 export const NOTE_COLORS = ["#fef08a", "#bbf7d0", "#bfdbfe", "#fbcfe8", "#fed7aa", "#e9d5ff"];
+/** The same colours, by name (notes.colors.*): what a screen reader says for each. */
+export const NOTE_COLOR_NAMES = ["yellow", "green", "blue", "pink", "orange", "purple"];

@@ -9,7 +9,7 @@ import { StickyNote as StickyNoteIcon, X, Plus, Trash2, Share2, Pin, PinOff, Use
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useNotes } from "./NotesContext";
 import { ShareNoteDialog } from "./ShareNoteDialog";
-import { NOTE_COLORS, type Note } from "./types";
+import { NOTE_COLOR_NAMES, NOTE_COLORS, type Note } from "./types";
 import { t } from "@/i18n";
 
 function NoteCard({ note }: { note: Note }) {
@@ -54,9 +54,12 @@ function NoteCard({ note }: { note: Note }) {
       <div className="flex items-center justify-between pt-1">
         <div className="flex items-center gap-1">
           {canManage &&
-            NOTE_COLORS.map((c) => (
+            NOTE_COLORS.map((c, i) => (
               <button
                 key={c}
+                type="button"
+                aria-label={t(`notes.colors.${NOTE_COLOR_NAMES[i]}`)}
+                aria-pressed={note.color === c}
                 onClick={() => updateNote(note.id, { color: c })}
                 className={`h-4 w-4 rounded-full border ${note.color === c ? "ring-2 ring-offset-1 ring-primary" : ""}`}
                 style={{ background: c }}

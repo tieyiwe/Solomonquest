@@ -295,4 +295,53 @@ export async function formsJourneys(env) {
       sql(`delete from student_applications where applicant_id = '${u("orphan")}' and school_id = '${A}'; delete from application_form_fields where label like 'QX %'; update schools set applications_open = ${wasOpen} where id = '${A}'`);
     }
   });
+
+  await fcheck("a long note (over 64 KB, well under the 100,000 characters allowed) is saved", async () => {
+    const who = u("tA");
+    const id = one(`insert into notes (school_id, owner_id, title, content, is_sticky) values ('${u("sA")}', '${who}', 'QX long note', 'short', false) returning id`).split(/\s/)[0];
+    try {
+      const { c, page } = await open("tA", "/dashboard/teacher/gradebook");
+      await page.locator('[data-testid^="notes-button-"]:visible').first().click();
+      const box = page.locator("textarea:visible").first();
+      if (!(await box.count())) await page.getByText("QX long note").first().click();
+      await box.waitFor({ timeout: 10000 });
+      await box.fill("x".repeat(70000));
+      const got = await until(page, `select length(content)::text from notes where id = '${id}'`, "70000");
+      expect(got === "70000", `the note that was kept has ${got} characters of 70000`);
+      for (const b of await page.locator('[id^="notes-"] button, .rounded-lg.border button').all()) expect((await b.getAttribute("aria-label")) || (await b.getAttribute("title")) || (await b.innerText()).trim(), "a button of the note has no name");
+      await c.close();
+    } finally {
+      sql(`delete from notes where id = '${id}'`);
+    }
+  });
+
+  await fcheck("questions from a bank: those ticked under one tag are added too after looking at another tag (the button counted them, only the ones on show were added)", async () => {
+    const id = (n) => `00000000-0000-4000-b000-00000000f0c${n}`;
+    sql(`delete from quizzes where id = '${id(1)}'; delete from question_banks where id = '${id(2)}';
+      insert into quizzes (id, course_id, title, is_published) values ('${id(1)}', '${u("cA2")}', 'QX_bank_quiz', false);
+      insert into question_banks (id, school_id, course_id, name) values ('${id(2)}', '${u("sA")}', '${u("cA2")}', 'AA_form_bank');
+      insert into question_bank_questions (id, bank_id, type, question, points, tags) values ('${id(3)}', '${id(2)}', 'essay', 'QX bank one', 1, '{alpha}'), ('${id(4)}', '${id(2)}', 'essay', 'QX bank two', 1, '{beta}')`);
+    try {
+      const { c, page } = await open("tA", "/dashboard/teacher/quizzes");
+      await page.getByRole("combobox").first().click();
+      await page.getByRole("option", { name: "QX_A_course2" }).click();
+      await page.getByRole("button", { name: /QX_bank_quiz/ }).first().click();
+      await page.getByTestId("quiz-bank-tools").getByRole("button", { name: /from bank/i }).first().click();
+      const dialog = page.getByRole("dialog");
+      const pick = async (box, name) => { await dialog.getByRole("combobox", { name: box }).click(); await page.getByRole("option", { name }).click(); };
+      await pick(/bank/i, /AA_form_bank/);
+      await pick(/tag/i, "alpha");
+      await dialog.getByText("QX bank one").click();
+      await pick(/tag/i, "beta");
+      await dialog.getByText("QX bank two").click();
+      const add = dialog.getByRole("button", { name: /^add .*question/i });
+      expect(/2/.test(await add.innerText()), `the button says "${await add.innerText()}"`);
+      await add.click();
+      const got = await until(page, `select count(*)::text from quiz_questions where quiz_id = '${id(1)}'`, "2");
+      expect(got === "2", `two ticked, ${got} added`);
+      await c.close();
+    } finally {
+      sql(`delete from quizzes where id = '${id(1)}'; delete from question_banks where id = '${id(2)}'`);
+    }
+  });
 }
