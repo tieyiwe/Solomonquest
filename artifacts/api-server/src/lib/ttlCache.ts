@@ -1,3 +1,5 @@
+import { failedReads } from "./dbFailures";
+
 /**
  * Tiny in-memory TTL cache for heavy aggregates that are recomputed on every
  * page load (pending certificates, at-risk lists, accounting summaries,
@@ -11,10 +13,16 @@
  * caller must still run its own authorization before reading the cache.
  *
  * Concurrent misses for the same key share one computation.
+ *
+ * What was worked out while a read failed is never kept, nor handed to the
+ * others waiting for it: the request that made it answers 500
+ * (lib/dbFailures.ts), but the next ones got it from here as a good answer,
+ * with people or sums missing, for a minute.
  */
 export class TtlCache<T> {
   private store = new Map<string, { at: number; value: T }>();
   private inflight = new Map<string, Promise<T>>();
+  private spoiled = new WeakSet<Promise<T>>();
   /** Bumped by invalidate(): a computation that started before a write must not cache its (stale) result. */
   private generation = 0;
 
@@ -36,6 +44,7 @@ export class TtlCache<T> {
   }
 
   set(key: string, value: T): void {
+    if (failedReads() > 0) return;
     if (this.store.size >= this.maxEntries) {
       // Drop the oldest entry (Map keeps insertion order).
       const first = this.store.keys().next().value;
@@ -49,11 +58,12 @@ export class TtlCache<T> {
     const hit = this.get(key);
     if (hit !== undefined) return hit;
     const pending = this.inflight.get(key);
-    if (pending) return pending;
+    if (pending) return pending.then((value) => (this.spoiled.has(pending) ? compute() : value));
     const startedAt = this.generation;
     const p: Promise<T> = compute()
       .then((value) => {
-        if (this.generation === startedAt) this.set(key, value);
+        if (failedReads() > 0) this.spoiled.add(p);
+        else if (this.generation === startedAt) this.set(key, value);
         return value;
       })
       .finally(() => {

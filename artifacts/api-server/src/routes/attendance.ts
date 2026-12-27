@@ -122,12 +122,14 @@ function courseJson(c: CourseScheduleRow) {
 async function activeStudentIds(courseId: string): Promise<string[]> {
   const out: string[] = [];
   for (let from = 0; ; from += 1000) {
-    const { data } = await supabaseAdmin
+    const { data, error } = await supabaseAdmin
       .from("course_enrollments")
       .select("student_id")
       .eq("course_id", courseId)
       .eq("status", "active")
+      .order("student_id")
       .range(from, from + 999);
+    if (error) throw new Error(error.message);
     out.push(...(data ?? []).map((e) => e.student_id as string));
     if (!data || data.length < 1000) break;
   }
@@ -444,8 +446,10 @@ async function allRecords(courseId: string): Promise<Row[]> {
       .select(RECORD_COLUMNS)
       .eq("course_id", courseId)
       .order("session_date", { ascending: false })
+      .order("id")
       .range(from, from + 999);
-    if (error || !data) break;
+    if (error) throw new Error(error.message);
+    if (!data) break;
     out.push(...data);
     if (data.length < 1000) break;
   }

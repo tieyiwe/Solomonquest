@@ -143,6 +143,10 @@ export async function loadCourseStructure(
       : Promise.resolve({ data: [] as Record<string, unknown>[], error: null }),
   ]);
 
+  // Unreadable is not "gone": left out, the course looked finished without
+  // them, and a certificate was issued by itself.
+  for (const r of [lessonsRes, assignmentsRes, quizzesRes]) if (r.error) throw new Error(r.error.message);
+
   const lessonById = new Map((lessonsRes.data ?? []).map((r) => [r.id as string, r as Record<string, unknown>]));
   const assignmentById = new Map((assignmentsRes.data ?? []).map((r) => [r.id as string, r as Record<string, unknown>]));
   const quizById = new Map((quizzesRes.data ?? []).map((r) => [r.id as string, r as Record<string, unknown>]));

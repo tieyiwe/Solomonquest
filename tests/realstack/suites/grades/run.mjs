@@ -95,6 +95,7 @@ await check("one figure: a grade that rounds up to 90, 80, 70 or 60 has that let
   }
 });
 
+
 // ── what is said when the database doesn't answer ───────────────────────────
 const work = (n, { due = "now() - interval '3 days'", points = 100, extra = "" } = {}) => sql(`insert into assignments (id, course_id, title, is_published, points_possible, due_date${extra ? ", late_penalty_per_day, late_penalty_max" : ""}) values ('${id(n)}', '${u("cA")}', 'Work ${n}', true, ${points}, ${due}${extra})`);
 const handed = (n, who = "s1", grade = null, at = "now() - interval '4 days'") => sql(`insert into submissions (id, assignment_id, student_id, status, grade, submitted_at, graded_at) values ('${id(100 + n)}', '${id(n)}', '${u(who)}', '${grade === null ? "submitted" : "graded"}', ${grade}, ${at}, ${grade === null ? "null" : "now()"})`);
@@ -204,12 +205,85 @@ await check("quiz with written answers: parents aren't told a score before the t
 await check("long lists: three thousand rows made at the same moment are each read once, on every page of the read", async () => {
   sql(`insert into tuition_payments (school_id, student_id, amount_cents, payment_method, created_at) select '${u("sA")}', '${u("s1")}', g, 'full', now() - (g % 3) * interval '1 day' from generate_series(1, 3000) g;
        insert into announcements (school_id, title, created_at) select '${u("sA")}', 'News ' || g, now() - (g % 2) * interval '1 day' from generate_series(1, 2500) g`);
+  // An import writes its rows in one go; the export puts them back in a file, all of them.
+  sql(`insert into prior_course_grades (school_id, student_id, student_key, course_title, term_name, final_percent, source) select '${u("sA")}', '${u("s1")}', '${u("s1")}', 'Old course ' || g, 'Fall', 80, 'import' from generate_series(1, 2500) g; update prior_course_grades set note = 'x' where course_title like '%7'`);
+  const lines = (await call("GET", "/prior-grades/export", "adminA")).text.trim().split("\r\n").slice(1);
+  expect(lines.length === 2500 && new Set(lines).size === 2500, `the export of past grades: ${lines.length} rows, ${new Set(lines).size} different ones of 2500`);
   for (const [path, who, want] of [["/tuition-payments", "adminA", 3000], ["/tuition-payments/me", "s1", 3000], ["/announcements", "tA", 2500]]) {
     const rows = ok(await call("GET", path, who), path), ids = new Set(rows.map((r) => r.id));
     expect(rows.length === want && ids.size === want, `${path}: ${rows.length} rows, ${ids.size} different ones of ${want}`);
     const at = rows.map((r) => String(r.createdAt ?? r.created_at));
     expect(at.every((x, i) => !i || at[i - 1] >= x), `${path}: no longer newest first`);
   }
+});
+
+// ── a page kept for a minute ────────────────────────────────────────────────
+await check("kept figures: a list worked out while a read failed isn't shown to the next one who opens the page", async () => {
+  sql(`insert into certificate_settings (school_id, enabled, configured_at, issue_mode, pass_percent) values ('${u("sA")}', true, now(), 'approval', 60);
+       insert into platform_audit_log (action, performed_by, created_at) select 'login', id, now() from profiles`);
+  work(1); handed(1, "s1", 90); ctx.allow500();
+  const pages = { "/certificates/pending": (j) => j.pending.length, "/at-risk": (j) => `${j.totalStudents} students, ${j.students.map((x) => [x.name, x.averageGrade, x.flags.length]).join("; ")}` };
+  const wrong = [];
+  for (const [path, figure] of Object.entries(pages)) {
+    const clear = async () => ok(await call("PUT", "/certificates/settings", "adminA", { enabled: true, issueMode: "approval", passPercent: 60, title: "Certificate", bodyTemplate: "Well done", accentColor: "#112233", signatories: [] }), "a write clears what is kept");
+    await clear();
+    const first = await call("GET", path, "adminA");
+    if (first.status !== 200) { wrong.push(`${path}: ${show(first)}`); continue; }
+    const right = figure(first.json);
+    for (const table of ["courses", "submissions", "profiles", "quiz_attempts", "course_enrollments", "certificate_settings"]) {
+      await clear();
+      gw.failRest = (m, p) => m === "GET" && new RegExp(`/${table}\\?`).test(p) && (table !== "profiles" || /first_name/.test(p));
+      const [a, b] = await Promise.all([call("GET", path, "adminA"), call("GET", path, "adminA")]).finally(() => { gw.failRest = null; });
+      const c = await call("GET", path, "adminA");
+      for (const [who, r] of [["one of two at once", a], ["the other", b], ["the next", c]]) if (r.status === 200 && figure(r.json) !== right) wrong.push(`${path}, ${table} unreadable: ${who} is shown ${String(figure(r.json)).slice(0, 80)}, not ${String(right).slice(0, 80)}`);
+      if (c.status !== 200) wrong.push(`${path} after ${table}: ${show(c)}`);
+    }
+  }
+  expect(!wrong.length, wrong.join("\n    "));
+});
+
+await check("transcript: the overall grade and GPA are those of the courses it lists, not of one in Deleted programs; restored, it counts again", async () => {
+  sql(`insert into programs (id, school_id, name, is_active) values ('${id(600)}', '${u("sA")}', 'Nursing', true);
+       insert into courses (id, school_id, teacher_id, title, is_published, program_id) values ('${id(601)}', '${u("sA")}', '${u("tA")}', 'Anatomy', true, '${id(600)}'), ('${id(602)}', '${u("sA")}', '${u("tA")}', 'Hygiene', true, '${id(600)}');
+       insert into course_enrollments (course_id, student_id, status) values ('${id(601)}', '${u("s1")}', 'active'), ('${id(602)}', '${u("s1")}', 'active');
+       insert into quizzes (id, course_id, title, is_published, release_scores_immediately) values ('${id(603)}', '${id(602)}', 'Q', true, true);
+       insert into quiz_attempts (quiz_id, student_id, status, score, earned_points, total_points, submitted_at) values ('${id(603)}', '${u("s1")}', 'graded', 40, 4, 10, now())`);
+  work(1); handed(1);
+  sql(`insert into assignments (id, course_id, title, is_published, points_possible) values ('${id(2)}', '${id(601)}', 'Bones', true, 100)`); handed(2);
+  ok(await call("PATCH", `/submissions/${id(101)}/grade`, "tA", { grade: 90 }), "90"); ok(await call("PATCH", `/submissions/${id(102)}/grade`, "tA", { grade: 50 }), "50");
+  const seen = async (who) => { const t = ok(await call("GET", "/transcript/s1", who), "transcript"); return `${t.courses.length} course(s), ${t.overallPercent}, GPA ${t.gpa}`; };
+  expect((await seen("s1")) === "3 course(s), 60, GPA 1.33", await seen("s1"));
+  sql(`update auth.users set encrypted_password = encode(sha256(('pw-' || email)::bytea), 'hex')`);
+  const gone = await call("DELETE", `/programs/${id(600)}`, "adminA", { confirmName: "Nursing", password: `pw-${one(`select email from auth.users where id = '${u("adminA")}'`)}` });
+  expect(gone.status < 300, show(gone));
+  for (const who of ["s1", "adminA"]) expect((await seen(who)) === "1 course(s), 90, GPA 4", `${who}: ${await seen(who)}`);
+  const shown = ok(await call("GET", "/parents/children/s1/overview", "p1"), "the parent's page").recentGrades.map((g) => g.courseTitle).join();
+  expect(shown === "Biology", `the parent's recent grades: ${shown}`);
+  ok(await call("POST", `/programs/${id(600)}/restore`, "adminA", {}), "restore");
+  expect((await seen("s1")) === "3 course(s), 60, GPA 1.33", `restored: ${await seen("s1")}`);
+});
+
+await check("certificate: none is issued by itself while the course's lessons, assignments or quizzes can't be read; it is once they are done", async () => {
+  sql(`insert into certificate_settings (school_id, enabled, configured_at, issue_mode, pass_percent) values ('${u("sA")}', true, now(), 'auto', 60);
+       insert into course_modules (id, course_id, title, position, is_published) values ('${id(500)}', '${u("cA")}', 'One', 1, true);
+       insert into course_lessons (id, course_id, module_id, title, is_published) values ('${id(501)}', '${u("cA")}', '${id(500)}', 'Read this', true);
+       insert into quizzes (id, course_id, title, is_published, release_scores_immediately) values ('${id(502)}', '${u("cA")}', 'Last quiz', true, true);
+       insert into course_module_items (course_id, module_id, item_type, lesson_id, quiz_id, position) values ('${u("cA")}', '${id(500)}', 'lesson', '${id(501)}', null, 1), ('${u("cA")}', '${id(500)}', 'quiz', null, '${id(502)}', 2)`);
+  work(1); handed(1);
+  const certs = () => one(`select count(*) from certificates where student_id = '${u("s1")}'`);
+  let mark = 80;
+  const grade = async () => { ok(await call("PATCH", `/submissions/${id(101)}/grade`, "tA", { grade: ++mark }), "mark"); await settle(400); };
+  // One thing left to do at a time, and that very thing can't be read.
+  for (const [table, done] of [["course_lessons", `insert into quiz_attempts (quiz_id, student_id, status, score, earned_points, total_points, submitted_at) values ('${id(502)}', '${u("s1")}', 'graded', 100, 10, 10, now())`],
+    ["quizzes", `delete from quiz_attempts; insert into lesson_completions (course_id, lesson_id, student_id) values ('${u("cA")}', '${id(501)}', '${u("s1")}')`]]) {
+    sql(done);
+    await grade(); expect(certs() === "0", `issued with something left to do (${table})`);
+    gw.failRest = (m, p) => m === "GET" && new RegExp(`/${table}\\?.*id=in`).test(p);
+    await grade().finally(() => { gw.failRest = null; });
+    expect(certs() === "0", `issued while ${table} couldn't be read`);
+  }
+  sql(`insert into quiz_attempts (quiz_id, student_id, status, score, earned_points, total_points, submitted_at) values ('${id(502)}', '${u("s1")}', 'graded', 100, 10, 10, now())`);
+  await grade(); expect(certs() === "1", "none once everything is done");
 });
 
 process.exit(ctx.finish() ? 1 : 0);
