@@ -12,7 +12,7 @@ import { effectivePermissions, getGrantedPermissions, isMissingSupervisorTable, 
 import { isSuspendedIn } from "../lib/memberSuspensions";
 import { onAnswered } from "../lib/onAnswered";
 import { staleSchoolRefusal } from "../lib/activeSchoolGuard";
-import { viewedBy } from "../lib/viewAs";
+import { viewedBy, viewIsOver } from "../lib/viewAs";
 import { helpTokenOf, recordHelpAction, resolveHelp, type HelpContext } from "../lib/helpSessions";
 
 export interface AuthenticatedRequest extends Request {
@@ -228,6 +228,20 @@ async function authenticate(
       return;
     }
 
+    // A "View as" that is over (left, locked, or the viewer or the person
+    // viewed changed: view-as-standing.sql) is refused at once, like a token
+    // that ran out, not an hour later.
+    try {
+      if (await viewIsOver(req)) {
+        res.status(401).json({ error: "Invalid token" });
+        return;
+      }
+    } catch (err) {
+      logger.error({ err: (err as { message?: string })?.message ?? String(err) }, "[auth] view lookup failed");
+      res.status(503).json({ error: "Service temporarily unavailable. Please try again." });
+      return;
+    }
+
     // The profile cache lives in this process only, and the app runs as
     // several (autoscale): a school switch, a removal or a suspension done
     // through another instance isn't known here for up to 30 seconds. So a
@@ -371,7 +385,8 @@ export async function optionalAuth(
     if (authHeader && authHeader.startsWith("Bearer ")) {
       const token = authHeader.substring(7);
       const verified = await verifyAccessToken(token);
-      if (verified) {
+      // A view that is over is nobody (a lookup that fails: nobody, too).
+      if (verified && !(await viewIsOver(req))) {
         req.userId = verified.id;
         const cached = await loadAuthProfile(verified.id, tab?.mode === "assist");
         // A suspended account or school is treated as anonymous here.

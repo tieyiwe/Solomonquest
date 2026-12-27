@@ -58,21 +58,58 @@ export async function openViewAs(hashedToken: string, by: { id: string; superAdm
 }
 
 export type Viewer = "admin" | "super_admin";
-// A sign-in is marked before anyone holds it, so what is read once stays true.
-const known = new Map<string, Viewer | null>();
+/**
+ * A sign-in is marked before anyone holds it, so "not a view" stays true and
+ * is read once. A view can END (left, locked, abandoned, or the reason it was
+ * allowed went away: view-as-standing.sql), so one that is open is looked at
+ * again after LIVE_MS, and before every change.
+ */
+interface Seen { who: Viewer | null; ended: boolean; at: number }
+const known = new Map<string, Seen>();
+const LIVE_MS = 2_000;
+/** Test hook. */
+(globalThis as { __forgetViews?: () => void }).__forgetViews = () => known.clear();
 
-/** Who is behind this request when it comes from a View as or Test Mode session, or null. Throws when it can't tell. */
-export async function viewedBy(req: Request): Promise<Viewer | null> {
+const noTable = (e: { code?: string } | null) => !!e && (e.code === "42P01" || e.code === "PGRST205");
+
+async function seen(req: Request, fresh = false): Promise<Seen | null> {
   const id = signInOf((req.headers.authorization ?? "").replace(/^Bearer /i, ""));
   if (!id) return null;
   const hit = known.get(id);
-  if (hit !== undefined) return hit;
-  const { data, error } = await supabaseAdmin.from("view_as_sessions").select("by_super_admin").eq("session_id", id).maybeSingle();
+  if (hit && (hit.who === null || hit.ended || (!fresh && Date.now() - hit.at < LIVE_MS))) return hit;
+  let { data, error } = await supabaseAdmin.from("view_as_sessions").select("by_super_admin, ended_at").eq("session_id", id).maybeSingle();
+  // view-as-credentials.sql hasn't been run: a view is never known to have ended.
+  if (error && (error.code === "42703" || error.code === "PGRST204")) {
+    ({ data, error } = (await supabaseAdmin.from("view_as_sessions").select("by_super_admin").eq("session_id", id).maybeSingle()) as { data: { by_super_admin: boolean; ended_at: string | null } | null; error: typeof error });
+  }
   if (error) throw Object.assign(new Error(error.message), { code: error.code });
-  const who: Viewer | null = data ? (data.by_super_admin ? "super_admin" : "admin") : null;
+  const row = data as { by_super_admin?: boolean | null; ended_at?: string | null } | null;
+  const now: Seen = { who: row ? (row.by_super_admin ? "super_admin" : "admin") : null, ended: !!row?.ended_at, at: Date.now() };
   if (known.size > 5000) known.clear();
-  known.set(id, who);
-  return who;
+  known.set(id, now);
+  return now;
+}
+
+/** Who is behind this request when it comes from a View as or Test Mode session, or null. Throws when it can't tell. */
+export async function viewedBy(req: Request): Promise<Viewer | null> {
+  return (await seen(req))?.who ?? null;
+}
+
+/**
+ * Does this request come from a view that is over? Its token would otherwise
+ * go on working here until it runs out (up to an hour): tokens are checked by
+ * their signature, not by asking Supabase Auth whether the sign-in still
+ * exists. Read afresh for a change. Throws when it can't tell (not when the
+ * table isn't there yet: then nothing is a view).
+ */
+export async function viewIsOver(req: Request): Promise<boolean> {
+  const isWrite = req.method !== "GET" && req.method !== "HEAD" && req.method !== "OPTIONS";
+  try {
+    return (await seen(req, isWrite))?.ended === true;
+  } catch (err) {
+    if (noTable(err as { code?: string })) return false;
+    throw err;
+  }
 }
 
 /** view-as-credentials.sql hasn't been run: nothing to end. */

@@ -848,6 +848,17 @@ select * from (values
     and not coalesce(has_function_privilege('authenticated', to_regprocedure('public.end_view_sign_ins(uuid, interval)'), 'execute'), true)
     and not coalesce(has_function_privilege('anon', to_regprocedure('public.end_view_sign_ins(uuid, interval)'), 'execute'), true)),
 
+  ('view-as-standing.sql: a view ends when its viewer or the person viewed changes (role, school, suspension, Test Mode, owner)',
+    to_regprocedure('public.sq_end_views(uuid, uuid, boolean)') is not null
+    and not coalesce(has_function_privilege('authenticated', to_regprocedure('public.sq_end_views(uuid, uuid, boolean)'), 'execute'), true)
+    and not coalesce(has_function_privilege('anon', to_regprocedure('public.sq_end_views(uuid, uuid, boolean)'), 'execute'), true)
+    and exists (select 1 from pg_trigger where tgname='sq_views_end_member' and tgrelid=to_regclass('public.school_memberships') and tgenabled <> 'D')
+    and exists (select 1 from pg_trigger where tgname='sq_views_end_account' and tgrelid=to_regclass('public.profiles') and tgenabled <> 'D')
+    and exists (select 1 from pg_trigger where tgname='sq_views_end_deleted' and tgrelid=to_regclass('public.profiles') and tgenabled <> 'D')
+    and exists (select 1 from pg_trigger where tgname='sq_views_end_owner' and tgrelid=to_regclass('public.schools') and tgenabled <> 'D')
+    and exists (select 1 from pg_trigger where tgname='sq_views_end_owner' and tgrelid=to_regclass('public.school_owner_power_grants') and tgenabled <> 'D')
+    and exists (select 1 from pg_trigger where tgname='sq_views_end_closed_out' and tgrelid=to_regclass('public.school_member_suspensions') and tgenabled <> 'D')),
+
   ('school-money-records.sql: the books of a deleted school kept for its owner; no deletion while money is owed or held',
     (select count(*) from pg_class c join pg_namespace n on n.oid = c.relnamespace
       where n.nspname='public' and c.relname in ('school_money_records', 'school_money_record_rows') and c.relrowsecurity

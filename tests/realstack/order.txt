@@ -103,3 +103,4 @@ chat-delete-for-me.sql
 course-leavers.sql
 parent-memberships.sql
 platform-controls.sql
+view-as-standing.sql

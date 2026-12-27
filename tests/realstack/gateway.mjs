@@ -57,7 +57,7 @@ async function changeUser(id, sets, vals, { password = false, keep = null } = {}
 
 const stats = { rest: 0, auth: 0, storage: 0 };
 // Test hooks (used when the gateway runs in-process with a scenario harness).
-export const gw = { open: 0, lastAt: 0, generatedLinks: [], generateLinkFails: false, storageLog: [], port: PORT, linkTokens: new Map(), hashedTokens: new Map(), logouts: [], authErrors: [], beforeCommit: null };
+export const gw = { open: 0, lastAt: 0, generatedLinks: [], generateLinkFails: false, storageLog: [], port: PORT, linkTokens: new Map(), hashedTokens: new Map(), logouts: [], authErrors: [], beforeCommit: null, signatureOnly: false };
 function send(res, status, body, headers = {}) {
   res.writeHead(status, { "content-type": "application/json", ...headers });
   res.end(body === undefined ? "" : JSON.stringify(body));
@@ -106,7 +106,11 @@ async function handleAuth(req, res, path, url) {
   if (path === "/user" && req.method === "GET") {
     const p = verifyJwt((req.headers.authorization || "").replace(/^Bearer /i, ""));
     if (!p || !p.sub) return authErr(res, 403, "invalid JWT: unable to parse or verify signature", "bad_jwt");
-    if (await sessionOver(p)) return authErr(res, 403, "Session from session_id claim in JWT does not exist", "session_not_found");
+    // gw.signatureOnly: the API's own check (it sends the service key along) answers as a
+    // check of the token's signature does, in a project with published signing keys: an
+    // ended sign-in's token stays good until it runs out. Browsers are still told the truth.
+    const byApi = gw.signatureOnly && !!verifyJwt(String(req.headers.apikey ?? ""))?.role?.includes("service");
+    if (!byApi && (await sessionOver(p))) return authErr(res, 403, "Session from session_id claim in JWT does not exist", "session_not_found");
     const u = await getUser(p.sub);
     if (!u) return authErr(res, 403, "User from sub claim in JWT does not exist", "user_not_found");
     return send(res, 200, userJson(u));
