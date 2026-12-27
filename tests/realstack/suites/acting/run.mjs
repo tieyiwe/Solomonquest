@@ -13,7 +13,9 @@
 //
 //   node suites/acting/run.mjs [filter]
 import { makeCtx } from "../../realctx.mjs";
-import { alias } from "../../harness.mjs";
+import path from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { alias, tokenFor } from "../../harness.mjs";
 import { gw } from "../../gateway.mjs";
 import { SERVICE_KEY } from "../../keys.mjs";
 import { seedObject as coreSeed } from "../seed-core.mjs";
@@ -167,6 +169,30 @@ await check("one view at a time: a view can't open another, which would run in t
   }
   expect(one(`select count(*) from view_as_sessions where viewed_by = '${u("adminA2")}'`) === "0", "a view was opened in the viewed admin's name");
   await viewAs("adminA2", "s1"); // the admin themself still can
+});
+
+await check("two copies of the server: what one learned a moment ago about an admin or a view doesn't let the other's change through late", async () => {
+  // A second copy of the app in this process, with its own short memory of who is who.
+  const second = (await import(pathToFileURL(process.env.APP_OUT || path.join(path.dirname(fileURLToPath(import.meta.url)), "../../out/app.mjs")).href + "?instance=2")).app.listen(0);
+  const on2 = async (method, p, token, body) => {
+    const r = await fetch(`http://127.0.0.1:${second.address().port}/api${p}`, { method, headers: { "content-type": "application/json", authorization: `Bearer ${token}` }, body: body ? JSON.stringify(body) : undefined });
+    return { status: r.status, json: await r.json().catch(() => null) };
+  };
+  try {
+    const mine = tokenFor("adminA2");
+    const v = await viewAs("adminA2", "tA");
+    expect((await on2("GET", "/auth/me", v)).status === 200 && (await on2("GET", "/users", mine)).status === 200, "the second copy doesn't know them");
+    ok(await call("PATCH", "/users/adminA2/role", "adminA", { role: "teacher" }), "demoted at the first copy");
+    const w = await on2("PUT", "/users/me/locale", v, { locale: "en" });
+    expect(w.status === 401, `the ended view changed something at the second copy (${w.status})`);
+    const again = await on2("POST", `/admin/impersonate/${u("tA")}`, mine, {});
+    expect(again.status === 403, `the second copy still took them for an admin and opened a view (${again.status})`);
+    expect(one("select count(*) from view_as_sessions where ended_at is null") === "0", "a view is open");
+    await new Promise((r) => setTimeout(r, 2100));
+    expect((await on2("GET", "/auth/me", v)).status === 401, "the ended view still reads at the second copy");
+  } finally {
+    second.close();
+  }
 });
 
 await check("someone locked out can't be viewed: the sign-in page would sign the viewer out with them", async () => {
