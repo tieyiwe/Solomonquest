@@ -32,6 +32,16 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -280,7 +290,11 @@ export default function TeacherCourseDetail() {
     }
   };
 
-  const handleToggleQuizPublish = async (quizId: string, publish: boolean) => {
+  // Unpublishing a quiz students have results on: the server says how many
+  // stop counting, and does nothing until it is confirmed.
+  const [unpublishQuiz, setUnpublishQuiz] = useState<{ id: string; title: string; students: number } | null>(null);
+
+  const handleToggleQuizPublish = async (quizId: string, publish: boolean, confirmed = false) => {
     try {
       const res = await fetch(
         publish ? `/api/quizzes/${quizId}/publish` : `/api/quizzes/${quizId}`,
@@ -290,12 +304,21 @@ export default function TeacherCourseDetail() {
             "Content-Type": "application/json",
             Authorization: `Bearer ${session?.access_token}`,
           },
-          body: publish ? undefined : JSON.stringify({ is_published: false }),
+          body: publish ? undefined : JSON.stringify({ is_published: false, ...(confirmed ? { confirmUnpublish: true } : {}) }),
         }
       );
+      if (res.status === 409) {
+        const body = await res.json().catch(() => null);
+        if (body?.code === "quiz_has_results") {
+          setUnpublishQuiz({ id: quizId, title: quizzes?.find((q) => q.id === quizId)?.title ?? "", students: Number(body.students) || 0 });
+          return;
+        }
+      }
       if (!res.ok) throw new Error("Failed");
       toast.success(publish ? t("course.detail.quizPublished") : t("course.detail.quizUnpublished"));
       queryClient.invalidateQueries({ queryKey: ["teacher-course-quizzes", courseId] });
+      // Averages everywhere change with it.
+      refreshGraded(queryClient);
     } catch {
       toast.error(t("course.detail.quizUpdateError"));
     }
@@ -1416,6 +1439,20 @@ export default function TeacherCourseDetail() {
         open={!!viewStudentId}
         onOpenChange={(v) => { if (!v) setViewStudentId(null); }}
       />
+      <AlertDialog open={!!unpublishQuiz} onOpenChange={(o) => !o && setUnpublishQuiz(null)}>
+        <AlertDialogContent data-testid="unpublish-quiz-dialog">
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t("course.detail.unpublishQuizTitle", { title: unpublishQuiz?.title ?? "" })}</AlertDialogTitle>
+            <AlertDialogDescription>{t("course.detail.unpublishQuizBody", { count: unpublishQuiz?.students ?? 0 })}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{t("common.cancel")}</AlertDialogCancel>
+            <AlertDialogAction onClick={() => { const q = unpublishQuiz; setUnpublishQuiz(null); if (q) void handleToggleQuizPublish(q.id, false, true); }}>
+              {t("course.detail.unpublish")}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </TeacherLayout>
   );
 }

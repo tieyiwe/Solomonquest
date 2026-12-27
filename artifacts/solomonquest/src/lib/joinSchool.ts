@@ -25,7 +25,8 @@ export async function acceptInvite(
     method: "POST",
     headers: { "Content-Type": "application/json", ...(bearer ? { Authorization: `Bearer ${bearer}` } : {}) },
   });
-  const body = (await res.json().catch(() => ({}))) as { error?: string; role?: string };
+  const body = (await res.json().catch(() => ({}))) as { error?: string; code?: string; role?: string };
+  if (body.code === "program_closed") return { error: t("auth.invite.programClosed") };
   if (!res.ok) return { error: body.error ?? t("ui.lib.acceptInviteFailed", { status: res.status }) };
   await supabase.auth.updateUser({ data: { [PENDING_INVITE_KEY]: null } }).catch(() => {});
   return { role: body.role ?? "student" };

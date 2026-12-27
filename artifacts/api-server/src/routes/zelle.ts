@@ -1,3 +1,4 @@
+import { applicationIsForClosed } from "../lib/closedPrograms";
 import { Router, type IRouter, type Response } from "express";
 import rateLimit from "express-rate-limit";
 import { supabaseAdmin } from "../lib/supabase";
@@ -291,6 +292,8 @@ router.get("/zelle/pay-info", requireAuth, async (req: AuthenticatedRequest, res
     const rows = await reportsFor(tg);
     const names = await profileNames(rows.flatMap((r) => [r.payer_id, r.student_id]));
     const amounts = await amountsFor(tg, rows);
+    // Closed since they applied and not decided: don't ask for the fee now. (Money already sent can still be reported.)
+    const closed = !!tg.application && (await applicationIsForClosed(tg.application));
     const reason =
       amounts.currency !== ZELLE_CURRENCY
         ? "currency"
@@ -298,6 +301,8 @@ router.get("/zelle/pay-info", requireAuth, async (req: AuthenticatedRequest, res
         ? "nothing_owed"
         : tg.purpose === "tuition" && amounts.outstandingCents - amounts.pendingCents <= 0
         ? "all_reported"
+        : closed
+        ? "program_closed"
         : null;
     const memo = reason ? null : await freshMemoCode(tg.schoolId);
     res.json({

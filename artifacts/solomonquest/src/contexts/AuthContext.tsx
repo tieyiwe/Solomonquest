@@ -6,7 +6,7 @@ import { logActivity } from "@/lib/activityLogger";
 import { clearImpersonationState, getOriginSession, viewer, viewStartedElsewhere } from "@/lib/impersonation";
 import { clearViewState, exitViewOnlyQuietly } from "@/lib/viewOnly";
 import { backToMyself, forgetHelping, getHelpState, ownCall, setHelpedSession, stopHelpingWith } from "@/lib/helpSession";
-import { claimsOf, closeGate, isLockKey, isSignInPage, leftTooLong, openGate, readLock, removeLock, setIdleMinutes, sidOf, watchIdle, writeLock, type LockNote } from "@/lib/idleLock";
+import { claimsOf, closeGate, forgetClock, isLockKey, isSignInPage, leftTooLong, openGate, readLock, removeLock, setIdleMinutes, sidOf, watchIdle, writeLock, type LockNote } from "@/lib/idleLock";
 import { clearLinkedSchools } from "@/lib/schoolSwitch";
 import { removeAllDrafts } from "@/lib/deviceDrafts";
 import { clearChatDrafts } from "@/lib/chatDrafts";
@@ -210,6 +210,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     lockRef.current = null;
     setLock(null);
     forgetLocaleChoice();
+    forgetClock();
   };
 
   useEffect(() => {
@@ -475,6 +476,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setSession(null);
     sessionUserIdRef.current = null;
     cacheOwnerRef.current = null;
+    forgetClock();
+    // A last movement of the mouse, before this tab stopped watching.
+    window.setTimeout(forgetClock, 300);
     setLocation("/auth/login");
   };
 

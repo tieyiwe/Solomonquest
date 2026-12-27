@@ -284,7 +284,15 @@ await check("grade: student and parents once when the same mark is saved twice a
   schoolNamedEverywhere();
 });
 
-await check("grade at another school: a parent of a child elsewhere hears about it with that school's name", async () => {
+await check("grade at another school: a parent of a child elsewhere hears about it once they belong there, with that school's name", async () => {
+  sql(`insert into assignments (id, course_id, title, points_possible, is_published) values ('${u("asgB0")}', '${u("cB")}', 'First', 10, true);
+       insert into submissions (id, assignment_id, student_id, status, content, submitted_at) values ('${u("subB0")}', '${u("asgB0")}', '${u("sB1")}', 'submitted', 'x', now())`);
+  ok(await call("PATCH", "/submissions/subB0/grade", "tB", { grade: 9 }), "grade");
+  await until(() => rowsOfType("grade").length >= 1, "the student's row");
+  await quiet();
+  sameSet(rowsOfType("grade").map((r) => r.user), ["sB1"], "a link alone (owner's decision, 2026-12-26)");
+  expect(mailsTo("px@x.test").length === 0, "an e-mail to a parent who isn't in the school");
+  sql(`delete from notifications; insert into school_memberships (user_id, school_id, role) values ('${u("pX")}', '${u("sB")}', 'parent') on conflict do nothing`);
   sql(`insert into assignments (id, course_id, title, points_possible, is_published) values ('${u("asgB")}', '${u("cB")}', 'Beta quiz', 10, true);
        insert into submissions (id, assignment_id, student_id, status, content, submitted_at) values ('${u("subB")}', '${u("asgB")}', '${u("sB1")}', 'submitted', 'x', now())`);
   ok(await call("PATCH", "/submissions/subB/grade", "tB", { grade: 9 }), "grade");

@@ -52,7 +52,8 @@ begin
     alter policy "lockdown_internal_messages_select_party" on public.internal_messages
       using (public.role_feature_on('messages') and (from_user_id = auth.uid() or to_user_id = auth.uid()));
   end if;
-  if exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'chat_messages' and policyname = 'lockdown_chat_messages_select_member') then
+  if exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'chat_messages' and policyname = 'lockdown_chat_messages_select_member')
+     and to_regclass('public.chat_direct_hides') is null then -- chat-delete-for-me.sql has the newer rule
     alter policy "lockdown_chat_messages_select_member" on public.chat_messages
       using (public.role_feature_on('chat') and (sender_id = auth.uid() or public.is_channel_member(channel_id)));
   end if;

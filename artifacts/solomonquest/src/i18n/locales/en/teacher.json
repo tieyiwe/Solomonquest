@@ -199,6 +199,9 @@
     "assignments_one": "{{count}} assignment",
     "assignments_other": "{{count}} assignments",
     "exportCsv": "Export CSV",
+    "unpublishedQuizzes": "These quizzes are unpublished, so their results don't count in any grade. Publish them again to bring the results back.",
+    "unpublishedQuizResults_one": "{{count}} student's result",
+    "unpublishedQuizResults_other": "{{count}} students' results",
     "noStudentsTitle": "No students enrolled yet",
     "noStudentsBody": "Grades appear once students join this course.",
     "rawScore": "Raw score {{score}} before late penalty",
@@ -215,6 +218,16 @@
     "notAssigned": "You are not assigned to any courses yet. Contact your administrator.",
     "gradeNoun": "Grade",
     "gradeRange": "Enter a grade from 0 to {{max}}.",
-    "openFile": "Open the submitted file"
+    "openFile": "Open the submitted file",
+    "left": {
+      "title_one": "{{count}} student who left",
+      "title_other": "{{count}} students who left",
+      "note": "Their grades as they were on the day they left the course. They can't be changed here, and are shown for one year after leaving.",
+      "dates": "Left {{left}} · shown until {{until}}",
+      "notKept": "No copy of the grades could be kept. Ask an admin of the school.",
+      "noWork": "No graded work when they left.",
+      "notGraded": "Not graded",
+      "attendance": "Attendance"
+    }
   }
 }

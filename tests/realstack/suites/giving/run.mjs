@@ -9,6 +9,7 @@ import http from "node:http";
 import https from "node:https";
 import crypto from "node:crypto";
 import { makeCtx } from "../../realctx.mjs";
+import { gw } from "../../gateway.mjs";
 import { seedObject as coreSeed } from "../seed-core.mjs";
 
 const seedObject = () => {
@@ -204,6 +205,13 @@ await check("sponsoring: every missing or wrong detail is refused, the code can 
     expect(r.status === 400 && r.json.code === code, `${JSON.stringify(sp)} ${show(r)}`);
   }
   for (const bad of [null, "x", [], 5]) expect((await call("POST", "/guest-applications", null, { ...guestBody(token), sponsorship: bad }, nextIp())).status === 400, "sponsorship " + JSON.stringify(bad));
+  // Told what is wrong only once the code can be used again, however slow the database is just then.
+  let released = 0;
+  gw.fault = (service, m, p) => (m === "PATCH" && /application_email_codes/.test(p) && ++released === 2 ? { hold: settle(500) } : null);
+  const t0 = Date.now();
+  const refused = await call("POST", "/guest-applications", null, guestBody(token, {}, { percent: 45 }), nextIp());
+  gw.fault = null;
+  expect(refused.status === 400 && released === 2 && Date.now() - t0 >= 450, `answered after ${Date.now() - t0} ms, before the code was given back (${released})`);
   const low = await call("POST", "/guest-applications", null, guestBody(token, { programId: "prog2" }, { percent: 70 }), nextIp());
   expect(low.status === 400 && low.json.minPercent === 75, "the program's own minimum " + show(low));
   expect(n("select count(*) from student_applications") === 0 && n("select count(*) from application_sponsors") === 0, "nothing stored");

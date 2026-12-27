@@ -202,6 +202,22 @@ await check("public page: what an applicant and a sponsor will pay, per program"
   expect(p.programs.find((x) => x.id === "prog2").admissionPayments.applicant === null, "own rule wins");
 });
 
+await check("program closed since they applied: no paying before the school decides; it can still decide, and then it is paid as usual", () => withStripe(async () => {
+  ok(await setRules({ applicantWhen: "application" }), "rules");
+  const a = await applies();
+  sql(`update programs set is_active=false where id='${u("prog1")}'`);
+  const r = await pay(a, "checkout"); expect(r.status === 409 && r.json.code === "program_closed", show(r));
+  const s = await page(a); expect(s.programClosed === true && s.admissionPayment.payable === false && s.admissionPayment.ways === null, JSON.stringify(s.admissionPayment));
+  ok(await status(a.id, "approved", { waivePayment: true }), "approved without it"); expect(enrolled(a.id) === 1, "enrolled");
+  sql(`update programs set is_active=true where id='${u("prog1")}'`);
+  ok(await setRules({ applicantWhen: "approval" }), "rules 2");
+  const b = await applies();
+  sql(`update programs set is_active=false where id='${u("prog1")}'`);
+  ok(await status(b.id, "approved"), "accepted");
+  expect((await page(b)).admissionPayment.payable === true, "asked for once accepted");
+  ok(await pay(b, "checkout"), "pays");
+}));
+
 // ── 2. After approval ───────────────────────────────────────────────────────
 await check("after approval, by card: approved but not enrolled; asked to pay; paying enrols, bills, credits and writes the letter, once", () => withStripe(async () => {
   ok(await setRules({ applicantWhen: "approval" }), "rules");

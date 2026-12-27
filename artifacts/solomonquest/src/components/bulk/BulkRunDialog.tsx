@@ -52,6 +52,7 @@ const KNOWN_REASONS = new Set([
   "applicant_missing",
   "already_approved",
   "program_deleted",
+  "program_closed",
   "owns_school",
   "has_payment_records",
   "setup_missing",
@@ -158,7 +159,8 @@ export function BulkRunDialog({
       } catch (err) {
         // The whole request was refused: say why in the person's language.
         const status = (err as { status?: number })?.status;
-        const code = status === 429 ? "rate_limited" : status === 409 ? "busy" : "not_attempted";
+        const refusal = (err as { body?: { code?: string } })?.body?.code;
+        const code = refusal && KNOWN_REASONS.has(refusal) ? refusal : status === 429 ? "rate_limited" : status === 409 ? "busy" : "not_attempted";
         for (const id of ids.slice(i)) all.push({ id, outcome: "failed", code, error: (err as Error)?.message });
         setResults([...all]);
         break;

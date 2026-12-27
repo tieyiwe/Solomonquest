@@ -1,3 +1,4 @@
+import { StudentsWhoLeft } from "@/components/gradebook/StudentsWhoLeft";
 import { pressable } from "@/lib/pressable";
 import { downloadCsv } from "@/lib/csv";
 import { useState, useCallback, useEffect, useRef } from "react";
@@ -481,7 +482,10 @@ function CourseGradebook({ courseId, courseTitle }: { courseId: string; courseTi
   const { data: serverGradebook } = useQuery({
     queryKey: ["gradebook-averages", courseId],
     queryFn: () =>
-      authedApi<{ students: { student_id: string; course_average: number | null }[] }>(
+      authedApi<{
+        students: { student_id: string; course_average: number | null }[];
+        unpublished_quizzes?: { id: string; title: string; students: number }[];
+      }>(
         `/gradebook?course_id=${encodeURIComponent(courseId)}`
       ),
     enabled: !!courseId,
@@ -612,6 +616,23 @@ function CourseGradebook({ courseId, courseTitle }: { courseId: string; courseTi
             {t("teacher.gradebook.exportCsv")}
           </Button>
         </div>
+
+        {/* In no average while unpublished: said here, or a teacher wonders where the points went. */}
+        {(serverGradebook?.unpublished_quizzes ?? []).length > 0 && (
+          <div className="flex items-start gap-2 rounded-lg border border-warning/40 bg-warning/10 p-3 text-sm" data-testid="gradebook-unpublished-quizzes">
+            <AlertCircle className="h-4 w-4 mt-0.5 shrink-0 text-warning" />
+            <div className="min-w-0">
+              <p>{t("teacher.gradebook.unpublishedQuizzes")}</p>
+              <ul className="mt-1 list-disc pl-5">
+                {serverGradebook!.unpublished_quizzes!.map((q) => (
+                  <li key={q.id} className="break-words">
+                    {q.title}: {t("teacher.gradebook.unpublishedQuizResults", { count: q.students })}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
+        )}
 
         {/* Table */}
         {studentList.length === 0 ? (
@@ -745,6 +766,8 @@ function CourseGradebook({ courseId, courseTitle }: { courseId: string; courseTi
             </Table>
           </div>
         )}
+
+        <StudentsWhoLeft key={courseId} courseId={courseId} />
 
         {/* Legend */}
         <div className="flex items-center gap-4 text-xs text-muted-foreground">

@@ -226,11 +226,13 @@ export interface IssueParams {
   issuedBy: string | null;
   method: "manual" | "approved" | "auto";
   finalPercent?: number | null;
+  /** The person issuing it was told the student dropped the course and wants it all the same. */
+  confirmDropped?: boolean;
 }
 
 export type IssueResult =
   | { ok: true; certificate: Record<string, unknown> }
-  | { ok: false; status: number; error: string };
+  | { ok: false; status: number; error: string; code?: "student_dropped" };
 
 /**
  * Issues one certificate. Validates that student/course/program all belong
@@ -269,6 +271,9 @@ async function issueCertificateInner(params: IssueParams): Promise<IssueResult> 
 
   let courseName = "";
   let programName = "";
+  // They took it and no longer do: a certificate says they completed it, so
+  // that is asked first (owner's decision, 2026-12-26).
+  let dropped = false;
   if (courseId) {
     const course = must(await supabaseAdmin
       .from("courses")
@@ -279,17 +284,25 @@ async function issueCertificateInner(params: IssueParams): Promise<IssueResult> 
     courseName = (course.title as string) ?? "";
     const prog = course.programs as unknown as { name: string | null } | { name: string | null }[] | null;
     programName = (Array.isArray(prog) ? prog[0]?.name : prog?.name) ?? "";
-    const { data: enrollment } = await supabaseAdmin
+    const enrollment = must(await supabaseAdmin
       .from("course_enrollments")
-      .select("student_id")
+      .select("status")
       .eq("course_id", courseId)
       .eq("student_id", studentId)
-      .maybeSingle();
+      .maybeSingle());
     if (!enrollment) return { ok: false, status: 400, error: "The student is not enrolled in this course" };
+    dropped = enrollment.status !== "active";
   } else {
     const { data: program } = await supabaseAdmin.from("programs").select("id, name, school_id").eq("id", programId!).maybeSingle();
     if (!program || program.school_id !== schoolId) return { ok: false, status: 404, error: "Program not found in this school" };
     programName = (program.name as string) ?? "";
+    // A program: dropped when none of its courses they took is left.
+    const taken = must(await supabaseAdmin
+      .from("course_enrollments")
+      .select("status, courses!inner(program_id)")
+      .eq("student_id", studentId)
+      .eq("courses.program_id", programId!)) ?? [];
+    dropped = taken.length > 0 && taken.every((e) => e.status !== "active");
   }
 
   let existingQuery = supabaseAdmin
@@ -300,6 +313,9 @@ async function issueCertificateInner(params: IssueParams): Promise<IssueResult> 
   existingQuery = courseId ? existingQuery.eq("course_id", courseId) : existingQuery.eq("program_id", programId!).is("course_id", null);
   const existing = must(await existingQuery.maybeSingle());
   if (existing) return { ok: false, status: 409, error: "This student already has a valid certificate for it" };
+  if (dropped && params.confirmDropped !== true) {
+    return { ok: false, status: 409, code: "student_dropped", error: `This student dropped the ${courseId ? "course" : "program"}. Confirm to issue the certificate all the same.` };
+  }
 
   const studentName = `${student.first_name ?? ""} ${student.last_name ?? ""}`.trim() || "Student";
   const schoolName = (school?.name as string | null) ?? "";

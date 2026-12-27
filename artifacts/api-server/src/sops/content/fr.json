@@ -127,7 +127,8 @@
         { "q": "Comment rendre un programme de nouveau gratuit ?", "a": "Ouvrez son prix et choisissez Gratuit. Les paiements déjà enregistrés sont conservés." },
         { "q": "La date de fin d'un programme est passée. Se ferme-t-il tout seul ?", "a": "Non : des cours ont pu être reportés, c'est donc vous qui décidez. Nous le rappelons aux administrateurs de l'école le lendemain, puis après 1, 2 et 4 semaines, sur l'Accueil, dans Programmes et par notification. Touchez Fermer le programme pour arrêter les candidatures (les élèves gardent tout), ou Modifier la date de fin s'il dure plus longtemps. Après la fermeture, nous demandons les dates de la prochaine saison ou année ; choisissez Plus tard et nous vous le rappellerons." },
         { "q": "Comment supprimer un programme ?", "a": "Touchez l'icône de corbeille sur sa ligne. Confirmez, puis saisissez votre mot de passe : il est toujours demandé, pour qu'un clic par erreur ne supprime rien. Si personne n'est inscrit et qu'il ne contient aucune donnée, il est alors supprimé tout de suite et ses cours sont conservés comme cours indépendants. S'il a des élèves, des enseignants ou des données, vous voyez d'abord qui perdra l'accès, et il passe dans Programmes supprimés pendant 10 jours. Rien n'est effacé pendant ces jours. Cinq mots de passe erronés bloquent cette action pendant 15 minutes. Si votre compte se connecte sans mot de passe, tapez plutôt le nom du programme." },
-        { "q": "J'ai supprimé un programme par erreur.", "a": "Ouvrez Programmes > Programmes supprimés et touchez Restaurer. Tous ceux qui y avaient accès le retrouvent, avec leurs travaux, notes et discussions. À la fin du compte à rebours, le programme et ses cours sont supprimés définitivement ; les frais de scolarité, paiements, reçus, candidatures et certificats délivrés sont conservés, et la note finale de chaque élève dans chaque cours reste sur son relevé." }
+        { "q": "J'ai supprimé un programme par erreur.", "a": "Ouvrez Programmes > Programmes supprimés et touchez Restaurer. Tous ceux qui y avaient accès le retrouvent, avec leurs travaux, notes et discussions. À la fin du compte à rebours, le programme et ses cours sont supprimés définitivement ; les frais de scolarité, paiements, reçus, candidatures et certificats délivrés sont conservés, et la note finale de chaque élève dans chaque cours reste sur son relevé." },
+        { "q": "Que se passe-t-il quand je ferme un programme ?", "a": "Personne de nouveau ne peut y postuler, le rejoindre ou y être ajouté, et les candidats ne le voient pas. Les candidatures déjà envoyées peuvent encore être traitées." }
       ]
     },
     "admin-invite-users": {
@@ -594,7 +595,7 @@
         "La prochaine date d'envoi s'affiche sous la fréquence."
       ],
       "problems": [
-        { "q": "Un parent dit ne pas recevoir le récapitulatif.", "a": "Vérifiez qu'il est lié à un élève et qu'il n'a pas désactivé la Synthèse des progrès dans ses Paramètres de notification." }
+        { "q": "Un parent dit ne pas recevoir le récapitulatif.", "a": "Vérifiez qu'il est lié à un élève et qu'il n'a pas désactivé la Synthèse des progrès dans ses Paramètres de notification. Le parent doit aussi faire partie de votre école : sinon, invitez-le comme parent." }
       ]
     },
     "admin-chat-settings": {
@@ -615,7 +616,8 @@
         "L'équipe sait activer la traduction."
       ],
       "problems": [
-        { "q": "Puis-je activer la traduction pour tout le monde ?", "a": "Non. C'est un choix personnel dans la discussion de chacun, pour que personne ne soit surpris par un texte traduit automatiquement." }
+        { "q": "Puis-je activer la traduction pour tout le monde ?", "a": "Non. C'est un choix personnel dans la discussion de chacun, pour que personne ne soit surpris par un texte traduit automatiquement." },
+        { "q": "Combien de personnes peut-il y avoir dans un groupe ?", "a": "Les élèves et les parents peuvent créer des groupes de 20 personnes au plus. Les enseignants, le personnel et les administrateurs peuvent en créer de plus grands." }
       ]
     },
     "admin-certificates-transcripts": {
@@ -638,7 +640,8 @@
       "problems": [
         { "q": "Un élève n'apparaît pas dans En attente de validation.", "a": "Chaque devoir publié doit être rendu et noté, et la note du cours doit atteindre la note de réussite." },
         { "q": "Un code de partage a été envoyé à la mauvaise personne.", "a": "Révoquez-le depuis la page du relevé et créez-en un nouveau." },
-        { "q": "Les notes obtenues par l'élève dans une autre école ne figurent pas sur le relevé.", "a": "Vos relevés et codes de partage ne montrent que les cours de votre école. Pour inclure des notes d'une école précédente, ouvrez le relevé de l'élève et utilisez Ajouter une note antérieure." }
+        { "q": "Les notes obtenues par l'élève dans une autre école ne figurent pas sur le relevé.", "a": "Vos relevés et codes de partage ne montrent que les cours de votre école. Pour inclure des notes d'une école précédente, ouvrez le relevé de l'élève et utilisez Ajouter une note antérieure." },
+        { "q": "Puis-je délivrer un certificat à un élève qui a abandonné le cours ?", "a": "Oui, mais vous êtes d'abord averti et devez confirmer." }
       ]
     },
     "admin-multi-school": {
@@ -829,7 +832,8 @@
       "problems": [
         { "q": "Les élèves disent qu'ils ne voient pas leur note.", "a": "Les résultats sont retenus. Ouvrez Tentatives et correction et touchez Publier les résultats." },
         { "q": "La moyenne de l'élève ou du parent n'inclut pas encore le quiz.", "a": "Les résultats retenus ne comptent pas dans les notes de l'élève et du parent tant que vous n'avez pas touché Publier les résultats. Le quiz apparaît quand même comme passé." },
-        { "q": "Il est indiqué que le nouvel ordre des questions n'a pas pu être enregistré.", "a": "Les questions ont repris leur ordre enregistré. Vérifiez votre connexion et déplacez de nouveau la question." }
+        { "q": "Il est indiqué que le nouvel ordre des questions n'a pas pu être enregistré.", "a": "Les questions ont repris leur ordre enregistré. Vérifiez votre connexion et déplacez de nouveau la question." },
+        { "q": "Que deviennent les notes quand je dépublie un quiz ?", "a": "Il ne compte plus dans aucune note ni moyenne tant que vous ne le republiez pas. On vous dit d'abord combien d'élèves ont un résultat." }
       ]
     },
     "teacher-grading": {
@@ -852,7 +856,8 @@
         "Les élèves voient leur note et votre commentaire."
       ],
       "problems": [
-        { "q": "La note enregistrée est plus basse que celle saisie.", "a": "Le travail a été rendu en retard et la pénalité du devoir s'est appliquée. Accordez une prolongation avec Lever la pénalité de retard si elle ne doit pas compter." }
+        { "q": "La note enregistrée est plus basse que celle saisie.", "a": "Le travail a été rendu en retard et la pénalité du devoir s'est appliquée. Accordez une prolongation avec Lever la pénalité de retard si elle ne doit pas compter." },
+        { "q": "Un élève n'est plus dans le carnet de notes", "a": "Il a quitté le cours. Ouvrez Élèves partis, sous le carnet de notes, pour voir ses notes telles qu'elles étaient ce jour-là. Elles y restent un an et ne sont pas modifiables." }
       ]
     },
     "teacher-announcements-reminders": {
@@ -938,7 +943,9 @@
         "Vous voyez les canaux de vos cours et pouvez y répondre."
       ],
       "problems": [
-        { "q": "La traduction n'est pas disponible.", "a": "Les messages courts et ceux déjà dans votre langue ne sont pas traduits. Si elle est indiquée comme indisponible, réessayez plus tard." }
+        { "q": "La traduction n'est pas disponible.", "a": "Les messages courts et ceux déjà dans votre langue ne sont pas traduits. Si elle est indiquée comme indisponible, réessayez plus tard." },
+        { "q": "Que se passe-t-il quand je supprime une conversation directe ?", "a": "Elle disparaît seulement pour vous, avec les messages jusqu'ici. L'autre personne garde tout. Si l'un de vous écrit de nouveau, elle revient avec les nouveaux messages seulement." },
+        { "q": "Combien de personnes peut-il y avoir dans un groupe ?", "a": "Les élèves et les parents peuvent créer des groupes de 20 personnes au plus. Les enseignants, le personnel et les administrateurs peuvent en créer de plus grands." }
       ]
     },
     "staff-getting-started": {

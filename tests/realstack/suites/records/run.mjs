@@ -61,7 +61,9 @@ await check("certificate: one the school withdrew isn't issued again by itself; 
 });
 
 await check("certificate: a student who dropped the course gets none by itself when old work is graded", async () => {
-  ok(await call("PATCH", "/submissions/subD/grade", "tA", { grade: 95 }), "grade");
+  // Its teacher no longer marks work of someone who left (suite agreed-rules); an admin still can.
+  expect((await call("PATCH", "/submissions/subD/grade", "tA", { grade: 95 })).status === 409, "the teacher marked it");
+  ok(await call("PATCH", "/submissions/subD/grade", "adminA", { grade: 95 }), "grade");
   await settle(1000);
   expect(validCerts("sDrop") === 0, "a certificate of completion for someone who dropped the course");
 });

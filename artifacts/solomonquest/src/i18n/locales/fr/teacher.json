@@ -199,6 +199,9 @@
     "assignments_one": "{{count}} devoir",
     "assignments_other": "{{count}} devoirs",
     "exportCsv": "Exporter en CSV",
+    "unpublishedQuizzes": "Ces quiz ne sont pas publiés : leurs résultats ne comptent dans aucune note. Publiez-les de nouveau pour qu'ils comptent.",
+    "unpublishedQuizResults_one": "résultat de {{count}} élève",
+    "unpublishedQuizResults_other": "résultats de {{count}} élèves",
     "noStudentsTitle": "Aucun élève inscrit pour l'instant",
     "noStudentsBody": "Les notes apparaissent dès que des élèves rejoignent ce cours.",
     "rawScore": "Note brute {{score}} avant pénalité de retard",
@@ -215,6 +218,16 @@
     "notAssigned": "Vous n'êtes affecté à aucun cours pour l'instant. Contactez votre administrateur.",
     "gradeNoun": "Note",
     "gradeRange": "Saisissez une note de 0 à {{max}}.",
-    "openFile": "Ouvrir le fichier remis"
+    "openFile": "Ouvrir le fichier remis",
+    "left": {
+      "title_one": "{{count}} élève parti",
+      "title_other": "{{count}} élèves partis",
+      "note": "Leurs notes telles qu'elles étaient le jour où ils ont quitté le cours. Elles ne sont pas modifiables ici et restent visibles un an après le départ.",
+      "dates": "Départ le {{left}} · visible jusqu'au {{until}}",
+      "notKept": "Aucune copie des notes n'a pu être conservée. Demandez à un administrateur de l'école.",
+      "noWork": "Aucun travail noté au moment du départ.",
+      "notGraded": "Non noté",
+      "attendance": "Assiduité"
+    }
   }
 }

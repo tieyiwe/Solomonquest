@@ -1,3 +1,4 @@
+import { STUDENT_LEFT, studentsNow, teacherOfFormerStudent } from "../lib/courseLeavers";
 import { Router, type IRouter } from "express";
 import { ATTACHMENT_MAX_BYTES, singleAttachment } from "../lib/uploadLimits";
 import { must } from "../lib/must";
@@ -82,7 +83,7 @@ async function canViewSubmission(req: AuthenticatedRequest, sub: { student_id: s
 
   if (role === "teacher" || role === "admin") {
     const access = await assertAssignmentTeacherOrAdmin(req, sub.assignment_id);
-    return access.ok;
+    return access.ok && !(await teacherOfFormerStudent(role, access.courseId, sub.student_id));
   }
   return false;
 }
@@ -186,7 +187,7 @@ async function assertStudentCanSubmit(
 async function assertAssignmentTeacherOrAdmin(
   req: AuthenticatedRequest,
   assignmentId: string
-): Promise<{ ok: true } | { ok: false; status: number; error: string }> {
+): Promise<{ ok: true; courseId: string } | { ok: false; status: number; error: string }> {
   if (req.userRole !== "admin" && req.userRole !== "super_admin" && req.userRole !== "teacher") {
     return { ok: false, status: 403, error: "Forbidden" };
   }
@@ -211,7 +212,7 @@ async function assertAssignmentTeacherOrAdmin(
     return { ok: false, status: 403, error: "Forbidden" };
   }
 
-  return { ok: true };
+  return { ok: true, courseId: assignment.course_id as string };
 }
 
 // List submissions for an assignment
@@ -236,7 +237,9 @@ router.get("/assignments/:assignmentId/submissions", requireAuth, async (req: Au
     return;
   }
 
-  const submissions = await enrichSubmissions(data ?? []);
+  // A teacher's list is about the students who take the course now (those who left: GET /gradebook/left).
+  const now = await studentsNow(req.userRole, [access.courseId]);
+  const submissions = await enrichSubmissions((data ?? []).filter((s) => now(access.courseId, s.student_id)));
   res.json(submissions);
 });
 
@@ -436,7 +439,7 @@ router.patch("/submissions/:id/grade", requireAuth, async (req: AuthenticatedReq
 
   const { data: existing, error: fetchError } = await supabaseAdmin
     .from("submissions")
-    .select("assignment_id")
+    .select("assignment_id, student_id")
     .eq("id", id)
     .single();
 
@@ -448,6 +451,11 @@ router.patch("/submissions/:id/grade", requireAuth, async (req: AuthenticatedReq
   const access = await assertAssignmentTeacherOrAdmin(req, existing.assignment_id as string);
   if (!access.ok) {
     res.status(access.status).json({ error: access.error });
+    return;
+  }
+
+  if (await teacherOfFormerStudent(req.userRole, access.courseId, existing.student_id)) {
+    res.status(409).json(STUDENT_LEFT);
     return;
   }
 

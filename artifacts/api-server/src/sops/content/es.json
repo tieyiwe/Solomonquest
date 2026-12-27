@@ -127,7 +127,8 @@
         { "q": "¿Cómo vuelvo a hacer gratis un programa?", "a": "Abre su precio y elige Gratis. Los pagos ya registrados se conservan." },
         { "q": "Pasó la fecha de finalización de un programa. ¿Se cierra solo?", "a": "No: puede que se hayan pospuesto clases, así que decides tú. Se lo recordamos a los administradores de la escuela al día siguiente y después de 1, 2 y 4 semanas, en Inicio, en Programas y por notificación. Toca Cerrar programa para dejar de recibir solicitudes (los estudiantes conservan todo) o Cambiar fecha de finalización si dura más. Al cerrarlo, pedimos las fechas de la próxima temporada o año; elige Más tarde y te lo recordaremos." },
         { "q": "¿Cómo elimino un programa?", "a": "Toca el icono de papelera en su fila. Confirma y escribe tu contraseña: siempre se pide, para que un clic por error no elimine nada. Si nadie está inscrito y no tiene registros, se elimina entonces al instante y sus cursos se conservan como cursos independientes. Si tiene estudiantes, docentes o registros, primero verás quién perderá el acceso, y pasará a Programas eliminados durante 10 días. No se borra nada en esos días. Cinco contraseñas incorrectas lo bloquean durante 15 minutos. Si tu cuenta entra sin contraseña, escribe el nombre del programa." },
-        { "q": "Eliminé un programa por error.", "a": "Abre Programas > Programas eliminados y toca Restaurar. Todos los que tenían acceso lo recuperan, con sus trabajos, calificaciones y chat. Cuando termina la cuenta atrás, el programa y sus cursos se eliminan de forma permanente; los cargos de matrícula, pagos, recibos, solicitudes y certificados emitidos se conservan, y la calificación final de cada estudiante en cada curso sigue en su expediente." }
+        { "q": "Eliminé un programa por error.", "a": "Abre Programas > Programas eliminados y toca Restaurar. Todos los que tenían acceso lo recuperan, con sus trabajos, calificaciones y chat. Cuando termina la cuenta atrás, el programa y sus cursos se eliminan de forma permanente; los cargos de matrícula, pagos, recibos, solicitudes y certificados emitidos se conservan, y la calificación final de cada estudiante en cada curso sigue en su expediente." },
+        { "q": "¿Qué pasa cuando cierro un programa?", "a": "Nadie nuevo puede solicitarlo, unirse ni ser agregado, y los solicitantes no lo ven. Las solicitudes ya enviadas aún se pueden decidir." }
       ]
     },
     "admin-invite-users": {
@@ -594,7 +595,7 @@
         "La próxima fecha de envío aparece bajo la programación."
       ],
       "problems": [
-        { "q": "Un padre dice que no recibe el resumen.", "a": "Comprueba que esté vinculado a un estudiante y que no haya desactivado el Resumen de progreso en su Configuración de notificaciones." }
+        { "q": "Un padre dice que no recibe el resumen.", "a": "Comprueba que esté vinculado a un estudiante y que no haya desactivado el Resumen de progreso en su Configuración de notificaciones. También debe pertenecer a tu escuela: si no, invítalo como padre." }
       ]
     },
     "admin-chat-settings": {
@@ -615,7 +616,8 @@
         "El equipo sabe activar la traducción."
       ],
       "problems": [
-        { "q": "¿Puedo activar la traducción para todos?", "a": "No. Es una elección personal en el chat de cada quien, para que nadie se sorprenda con texto traducido automáticamente." }
+        { "q": "¿Puedo activar la traducción para todos?", "a": "No. Es una elección personal en el chat de cada quien, para que nadie se sorprenda con texto traducido automáticamente." },
+        { "q": "¿Cuántas personas puede haber en un grupo?", "a": "Los estudiantes y los padres pueden crear grupos de hasta 20 personas. Los profesores, el personal y los administradores pueden crear grupos más grandes." }
       ]
     },
     "admin-certificates-transcripts": {
@@ -638,7 +640,8 @@
       "problems": [
         { "q": "Un estudiante no aparece en Pendientes de aprobación.", "a": "Cada tarea publicada debe estar entregada y calificada, y la calificación del curso debe alcanzar la aprobatoria." },
         { "q": "Un código se envió a la persona equivocada.", "a": "Revócalo en la página del expediente y crea uno nuevo." },
-        { "q": "Las calificaciones que el estudiante obtuvo en otra escuela no aparecen en el expediente.", "a": "Tus expedientes y códigos para compartir muestran solo los cursos de tu escuela. Para incluir calificaciones de una escuela anterior, abre el expediente del estudiante y usa Añadir calificación anterior." }
+        { "q": "Las calificaciones que el estudiante obtuvo en otra escuela no aparecen en el expediente.", "a": "Tus expedientes y códigos para compartir muestran solo los cursos de tu escuela. Para incluir calificaciones de una escuela anterior, abre el expediente del estudiante y usa Añadir calificación anterior." },
+        { "q": "¿Puedo emitir un certificado a un estudiante que abandonó el curso?", "a": "Sí, pero antes se te avisa y se te pide confirmar." }
       ]
     },
     "admin-multi-school": {
@@ -829,7 +832,8 @@
       "problems": [
         { "q": "Los estudiantes dicen que no ven su puntuación.", "a": "Las puntuaciones están retenidas. Abre Intentos y corrección y toca Publicar puntuaciones." },
         { "q": "El promedio del estudiante o del padre todavía no incluye el cuestionario.", "a": "Las puntuaciones retenidas no cuentan en las calificaciones del estudiante y del padre hasta que tocas Publicar puntuaciones. El cuestionario sigue apareciendo como realizado." },
-        { "q": "Dice que no se pudo guardar el nuevo orden de las preguntas.", "a": "Las preguntas volvieron a su orden guardado. Revisa tu conexión y vuelve a mover la pregunta." }
+        { "q": "Dice que no se pudo guardar el nuevo orden de las preguntas.", "a": "Las preguntas volvieron a su orden guardado. Revisa tu conexión y vuelve a mover la pregunta." },
+        { "q": "¿Qué pasa con las notas cuando despublico un cuestionario?", "a": "Deja de contar en todas las notas y promedios hasta que lo publiques de nuevo. Antes se te dice cuántos estudiantes tienen un resultado." }
       ]
     },
     "teacher-grading": {
@@ -852,7 +856,8 @@
         "Los estudiantes ven su calificación y tu comentario."
       ],
       "problems": [
-        { "q": "La nota guardada es menor que la que escribí.", "a": "El trabajo llegó tarde y se aplicó la penalización de la tarea. Da una prórroga con Condonar penalización por retraso si no debe contar." }
+        { "q": "La nota guardada es menor que la que escribí.", "a": "El trabajo llegó tarde y se aplicó la penalización de la tarea. Da una prórroga con Condonar penalización por retraso si no debe contar." },
+        { "q": "Un estudiante ya no está en el libro de calificaciones", "a": "Dejó el curso. Abre Estudiantes que se fueron, debajo del libro de calificaciones, para ver sus notas tal como estaban ese día. Se quedan ahí un año y no se pueden cambiar." }
       ]
     },
     "teacher-announcements-reminders": {
@@ -938,7 +943,9 @@
         "Ves los canales de tus cursos y puedes responder en ellos."
       ],
       "problems": [
-        { "q": "La traducción no está disponible.", "a": "Los mensajes cortos y los que ya están en tu idioma no se traducen. Si dice no disponible, inténtalo más tarde." }
+        { "q": "La traducción no está disponible.", "a": "Los mensajes cortos y los que ya están en tu idioma no se traducen. Si dice no disponible, inténtalo más tarde." },
+        { "q": "¿Qué pasa cuando elimino una conversación directa?", "a": "Desaparece solo para ti, con los mensajes hasta ahora. La otra persona conserva todo. Si alguno escribe de nuevo, vuelve solo con los mensajes nuevos." },
+        { "q": "¿Cuántas personas puede haber en un grupo?", "a": "Los estudiantes y los padres pueden crear grupos de hasta 20 personas. Los profesores, el personal y los administradores pueden crear grupos más grandes." }
       ]
     },
     "staff-getting-started": {

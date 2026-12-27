@@ -98,3 +98,7 @@ help-sessions-safety.sql
 view-as-credentials.sql
 school-money-records.sql
 deleted-graded-work.sql
+unpublished-quizzes.sql
+chat-delete-for-me.sql
+course-leavers.sql
+parent-memberships.sql

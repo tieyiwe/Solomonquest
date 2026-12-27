@@ -8,6 +8,7 @@ import { schoolRolesOf } from "../lib/tenant";
 import { memberNumberKey, usersByMemberNumbers } from "../lib/memberNumbers";
 import { logPlatformAction } from "../lib/auditLog";
 import { enrollStudentInCourse } from "../lib/enrollment";
+import { closedAmong } from "../lib/closedPrograms";
 import {
   checkPriorFields,
   courseKey,
@@ -94,15 +95,19 @@ function splitList(v: string): string[] {
 }
 
 async function programLookup(schoolId: string) {
-  const [{ data }, hidden] = await Promise.all([supabaseAdmin.from("programs").select("id, name, code").eq("school_id", schoolId), hiddenIndex()]);
-  const map = new Map<string, { id: string; name: string }>();
+  const [{ data }, hidden] = await Promise.all([supabaseAdmin.from("programs").select("id, name, code, is_active").eq("school_id", schoolId), hiddenIndex()]);
+  const map = new Map<string, { id: string; name: string; closed: boolean }>();
+  // Last season's (closed) never stands in for this season's of the same name.
+  const put = (k: string, v: { id: string; name: string; closed: boolean }) => {
+    if (!v.closed || (map.get(k)?.closed ?? true)) map.set(k, v);
+  };
   for (const p of data ?? []) {
     // One in Deleted programs isn't there to join: a new program with the
     // same name was passed over for it, and the students went into the bin.
     if (hidden.programIds.has(p.id as string)) continue;
-    const v = { id: p.id as string, name: p.name as string };
-    if (p.name) map.set(key(p.name as string), v);
-    if (p.code) map.set(key(p.code as string), v);
+    const v = { id: p.id as string, name: p.name as string, closed: p.is_active === false };
+    if (p.name) put(key(p.name as string), v);
+    if (p.code) put(key(p.code as string), v);
   }
   return map;
 }
@@ -194,12 +199,13 @@ async function pendingInvitesBy(schoolId: string, emails: string[], withExtra: b
 
 async function validateStudents(schoolId: string, rows: Record<string, unknown>[]): Promise<StudentRowResult[]> {
   const programs = await programLookup(schoolId);
-  const { data: courseRows } = await supabaseAdmin.from("courses").select("id, title, code").eq("school_id", schoolId);
-  const courseByKey = new Map<string, { id: string; title: string }[]>();
+  const { data: courseRows } = await supabaseAdmin.from("courses").select("id, title, code, program_id").eq("school_id", schoolId);
+  const courseByKey = new Map<string, { id: string; title: string; closed: boolean }[]>();
+  const closedPrograms = await closedAmong((courseRows ?? []).map((c) => c.program_id as string | null));
   const hiddenCourses = (await hiddenIndex()).courseIds;
   for (const c of courseRows ?? []) {
     if (hiddenCourses.has(c.id as string)) continue;
-    const v = { id: c.id as string, title: c.title as string };
+    const v = { id: c.id as string, title: c.title as string, closed: closedPrograms.has(String(c.program_id ?? "")) };
     for (const k of [c.code, c.title]) {
       if (!k) continue;
       const kk = key(k as string);
@@ -283,15 +289,19 @@ async function validateStudents(schoolId: string, rows: Record<string, unknown>[
     if (program) {
       const p = programs.get(key(program));
       if (!p) iss.error("unknown_program", `Unknown program "${program}"`, { value: program });
+      else if (p.closed) iss.error("program_closed", `The program "${p.name}" is closed. Open it again before adding students to it.`, { value: p.name });
       else { programId = p.id; programName = p.name; }
     }
 
     const courseIds: string[] = [];
     const courseTitles: string[] = [];
     for (const c of splitList(courses)) {
-      const matches = courseByKey.get(key(c)) ?? [];
+      const all = courseByKey.get(key(c)) ?? [];
+      const open = all.filter((m) => !m.closed);
+      const matches = open.length ? open : all;
       if (matches.length === 0) iss.error("unknown_course", `Unknown course "${c}"`, { value: c });
       else if (matches.length > 1) iss.error("ambiguous_course", `"${c}" matches ${matches.length} courses; use the course code`, { value: c, count: matches.length });
+      else if (matches[0].closed) iss.error("program_closed", `"${matches[0].title}" is in a closed program. Open the program again before adding students to it.`, { value: matches[0].title });
       else if (!courseIds.includes(matches[0].id)) { courseIds.push(matches[0].id); courseTitles.push(matches[0].title); }
     }
 

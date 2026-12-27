@@ -199,6 +199,9 @@
     "assignments_one": "{{count}} tarea",
     "assignments_other": "{{count}} tareas",
     "exportCsv": "Exportar CSV",
+    "unpublishedQuizzes": "Estos cuestionarios no están publicados, así que sus resultados no cuentan en ninguna nota. Publícalos de nuevo para que vuelvan a contar.",
+    "unpublishedQuizResults_one": "resultado de {{count}} estudiante",
+    "unpublishedQuizResults_other": "resultados de {{count}} estudiantes",
     "noStudentsTitle": "Aún no hay estudiantes inscritos",
     "noStudentsBody": "Las calificaciones aparecen cuando los estudiantes se unen a este curso.",
     "rawScore": "Puntuación original {{score}} antes de la penalización",
@@ -215,6 +218,16 @@
     "notAssigned": "Todavía no estás asignado a ningún curso. Contacta a tu administrador.",
     "gradeNoun": "Calificación",
     "gradeRange": "Introduce una calificación de 0 a {{max}}.",
-    "openFile": "Abrir el archivo entregado"
+    "openFile": "Abrir el archivo entregado",
+    "left": {
+      "title_one": "{{count}} estudiante que se fue",
+      "title_other": "{{count}} estudiantes que se fueron",
+      "note": "Sus notas tal como estaban el día en que dejaron el curso. No se pueden cambiar aquí y se muestran durante un año después de irse.",
+      "dates": "Se fue el {{left}} · visible hasta el {{until}}",
+      "notKept": "No se pudo guardar una copia de las notas. Pregunta a un administrador de la escuela.",
+      "noWork": "No tenía trabajos calificados cuando se fue.",
+      "notGraded": "Sin calificar",
+      "attendance": "Asistencia"
+    }
   }
 }

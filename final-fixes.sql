@@ -84,7 +84,7 @@ grant all on table public.archived_course_grades to service_role;
 -- ---------------------------------------------------------------------------
 -- 2. Snapshot. Mirrors computeCourseGrade() (lib/gradingEngine.ts):
 --    assignments: published, points_possible > 0, graded submission;
---    quizzes: the most recent submitted/graded attempt per quiz, total > 0;
+--    quizzes: published, the most recent submitted/graded attempt per quiz, total > 0;
 --    academic = earned / possible over both; attendance = (present + late) /
 --    (present + late + absent); overall = academic blended with attendance
 --    by the course's attendance_weight_percent when both exist; rounded to
@@ -141,7 +141,7 @@ begin
     select distinct on (qa.quiz_id, qa.student_id) q.course_id, qa.student_id, qa.earned_points, qa.total_points
     from public.quiz_attempts qa
     join public.quizzes q on q.id = qa.quiz_id
-    where q.course_id = any (p_courses) and qa.status in ('submitted', 'graded')
+    where q.course_id = any (p_courses) and q.is_published is true and qa.status in ('submitted', 'graded')
     order by qa.quiz_id, qa.student_id, qa.submitted_at desc
   ),
   qz as (

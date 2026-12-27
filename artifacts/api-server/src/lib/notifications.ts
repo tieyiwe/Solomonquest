@@ -29,7 +29,7 @@ import { suspendedInSchool } from "./memberSuspensions";
  *    school's name and logo and the same link.
  *  - Who: with `membersOnly`, only people who still belong to that school
  *    (optionally with one of the given roles there) get it; a parent added
- *    for a child (`forStudentId`) only while that child does. Nobody who left
+ *    for a child (`forStudentId`) only while that child does too. Nobody who left
  *    a school keeps hearing about it.
  *  - Once: `dedupeKey` claims the event (claim_notification_event), so a
  *    double click, a retry or a second server instance never notifies twice.
@@ -62,7 +62,8 @@ export interface DeliveryRecipient {
   link?: string | null;
   /**
    * A parent told about their child: with membersOnly, they get it only
-   * while that child belongs to the school (the parent need not).
+   * while that child is a student of the school and they belong to it
+   * themselves (a link made by the child's other school is not enough).
    */
   forStudentId?: string;
 }
@@ -278,7 +279,7 @@ async function deliverOnce(n: DeliveryOptions, progress: { claimed: boolean }): 
     let closedOut = new Set<string>();
     try {
       const ids = new Set<string>();
-      for (const r of byId.values()) ids.add(r.forStudentId ?? r.userId);
+      for (const r of byId.values()) { ids.add(r.userId); if (r.forStudentId) ids.add(r.forStudentId); }
       roles = await schoolRolesOf([...ids], schoolId);
       // Suspended by this school (lib/memberSuspensions.ts): closed out of it
       // until an admin lifts it, so its grades, messages and announcements
@@ -296,7 +297,7 @@ async function deliverOnce(n: DeliveryOptions, progress: { claimed: boolean }): 
         continue;
       }
       if (r.forStudentId) {
-        if (roles.get(r.forStudentId) !== "student") byId.delete(id);
+        if (roles.get(r.forStudentId) !== "student" || !roles.has(id)) byId.delete(id);
         continue;
       }
       const role = roles.get(id);

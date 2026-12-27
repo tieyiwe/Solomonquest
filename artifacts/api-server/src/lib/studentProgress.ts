@@ -174,7 +174,8 @@ export async function computeStudentMetrics(opts: {
       supabaseAdmin.from("assignments").select("*").in("course_id", part).eq("is_published", true).range(from, to)
     ),
     fetchAllIn<Row>(courseIds, (part, from, to) =>
-      supabaseAdmin.from("quizzes").select("*").in("course_id", part).range(from, to)
+      // Never an unpublished one, as with assignments (the shared grade engine's rule).
+      supabaseAdmin.from("quizzes").select("*").in("course_id", part).eq("is_published", true).range(from, to)
     ),
     fetchAllIn<Row>(courseIds, (part, from, to) =>
       supabaseAdmin.from("attendance").select("course_id, student_id, status, session_date").in("course_id", part).range(from, to)

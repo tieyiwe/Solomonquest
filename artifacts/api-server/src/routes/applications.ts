@@ -1,3 +1,4 @@
+import { PROGRAM_CLOSED, closedAmong } from "../lib/closedPrograms";
 import { Router, type IRouter, type Response } from "express";
 import { randomUUID } from "node:crypto";
 import { must } from "../lib/must";
@@ -243,15 +244,16 @@ async function prepareSubmission(raw: SubmissionBody): Promise<{ ok: true; prepa
 
   let chosenProgramId: string | null = null;
   if (programId) {
-    const { data: program } = await supabaseAdmin
+    const program = must(await supabaseAdmin
       .from("programs")
       .select("id, is_active")
       .eq("id", programId)
       .eq("school_id", schoolId)
-      .maybeSingle();
-    if (!program || program.is_active === false || (await isHiddenProgram(program.id as string))) {
+      .maybeSingle());
+    if (!program || (await isHiddenProgram(program.id as string))) {
       return refuse(400, { error: "That program isn't open for applications at this school" });
     }
+    if (program.is_active === false) return refuse(409, PROGRAM_CLOSED.apply);
     chosenProgramId = program.id as string;
   }
 
@@ -275,6 +277,9 @@ async function prepareSubmission(raw: SubmissionBody): Promise<{ ok: true; prepa
 
   const validCourseIds = new Set((validCourses ?? []).map((c) => c.id as string));
   if (courseIds.some((id) => !validCourseIds.has(id))) return refuse(400, { error: "One or more selected courses do not belong to this school" });
+  // A course of a closed program is closed with it: picked on its own, it
+  // used to be accepted while the program itself was refused.
+  if ((await closedAmong((validCourses ?? []).map((c) => c.program_id as string | null))).size) return refuse(409, PROGRAM_CLOSED.apply);
 
   // Courses that all sit in one program count as applying to it, so the
   // program's price and fee apply to the plain course-picking flow too.
@@ -561,23 +566,27 @@ router.post(
  * Stores an application made by a sponsor (lib/sponsorship.ts) and thanks
  * them on the school's behalf. The application is for the student they name
  * and carries the student's address; nothing is sent there before approval.
- * Answers the request itself. False when nothing was stored.
+ * Answers the request itself. When nothing was stored, `onRefused` runs
+ * before the answer (the e-mail code is good again by the time they know).
  */
 async function submitSponsored(
   res: Response,
   prepared: PreparedSubmission,
-  sponsor: { raw: unknown; firstName: string | null; lastName: string | null; email: string; accountId: string | null; locale: Locale }
-): Promise<boolean> {
+  sponsor: { raw: unknown; firstName: string | null; lastName: string | null; email: string; accountId: string | null; locale: Locale },
+  onRefused: () => PromiseLike<unknown> = async () => {},
+): Promise<void> {
   let checked: Awaited<ReturnType<typeof checkSponsorship>>;
   try {
     checked = await checkSponsorship(sponsor.raw, sponsor, { schoolId: prepared.schoolId, programId: prepared.chosenProgramId });
   } catch {
+    await onRefused();
     res.status(503).json({ error: "Could not check the sponsorship right now. Try again in a moment." });
-    return false;
+    return;
   }
   if (!checked.ok) {
+    await onRefused();
     res.status(checked.status).json(checked.body);
-    return false;
+    return;
   }
   const { sponsorship } = checked;
   const applicationId = randomUUID();
@@ -597,8 +606,9 @@ async function submitSponsored(
     sponsorship
   );
   if (!stored.ok) {
+    await onRefused();
     res.status(stored.status).json(stored.body);
-    return false;
+    return;
   }
   void (async () => {
     const { data: program } = prepared.chosenProgramId
@@ -623,7 +633,6 @@ async function submitSponsored(
     statusToken: statusTokenFor(applicationId),
     reference: applicationReference(applicationId),
   });
-  return true;
 }
 
 // ─── Applying without an account (apply-first-join.sql) ─────────────────────
@@ -891,8 +900,8 @@ router.post("/guest-applications", async (req, res): Promise<void> => {
   const locale = isLocale(body.locale) ? body.locale : toLocale(opened.school.default_locale);
   // Sponsoring someone: the confirmed address and name are the sponsor's.
   if (body.sponsorship !== undefined) {
-    const done = await submitSponsored(res, checked.prepared, { raw: body.sponsorship, firstName, lastName, email, accountId: null, locale });
-    if (!done) await supabaseAdmin.from("application_email_codes").update({ consumed_at: null }).eq("id", ticket.id as string);
+    await submitSponsored(res, checked.prepared, { raw: body.sponsorship, firstName, lastName, email, accountId: null, locale },
+      () => supabaseAdmin.from("application_email_codes").update({ consumed_at: null }).eq("id", ticket.id as string));
     return;
   }
   // The application id is chosen here so its status link can be stored with it.

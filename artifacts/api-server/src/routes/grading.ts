@@ -3,9 +3,10 @@ import { supabaseAdmin } from "../lib/supabase";
 import { msg } from "../i18n";
 import { dispatch, schoolMemberIds } from "../lib/notifications";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
-import { gradeSubmission, computeCourseGrade, computeCourseGrades, percentToLetterGrade } from "../lib/gradingEngine";
+import { gradeSubmission, computeCourseGrade, computeCourseGrades, resultsNotCounted, percentToLetterGrade } from "../lib/gradingEngine";
 import { loadArchivedCourseGrades } from "../lib/archivedGrades";
 import { loadPriorGrades, priorTranscriptEntry, summarizeTranscript } from "../lib/priorGrades";
+import { LEAVER_GRADES_DAYS, leaversOf, studentsNow } from "../lib/courseLeavers";
 import { schoolRoleOf, type SchoolRole } from "../lib/tenant";
 
 // A school id no school has: "no school" matches nothing (an empty string is not a uuid and errors).
@@ -115,7 +116,9 @@ router.get("/submissions", requireAuth, async (req: AuthenticatedRequest, res) =
 
     if (error) throw error;
 
-    const submissions = (data || []).map((s: any) => ({
+    // A teacher's list is about the students who take the course now.
+    const now = await studentsNow(req.userRole, courseIds);
+    const submissions = (data || []).filter((s: any) => now(s.assignments?.course_id, s.student_id)).map((s: any) => ({
       id: s.id,
       submitted_at: s.submitted_at,
       grade: s.grade,
@@ -459,8 +462,11 @@ router.get("/gradebook", requireAuth, async (req: AuthenticatedRequest, res) => 
 
     const studentIds = (enrollments || []).map((e: any) => e.student_id);
 
+    // Unpublished quizzes with results: in no average below, and the page says so.
+    const unpublished_quizzes = await resultsNotCounted(course_id as string);
+
     if (studentIds.length === 0) {
-      return res.json({ course_id, assignments, students: [] });
+      return res.json({ course_id, assignments, students: [], unpublished_quizzes });
     }
 
     // Get all submissions for these students and assignments in the course
@@ -518,9 +524,29 @@ router.get("/gradebook", requireAuth, async (req: AuthenticatedRequest, res) => 
       course_id,
       assignments,
       students,
+      unpublished_quizzes,
     });
   } catch (error: any) {
     res.status(500).json({ error: error.message });
+  }
+});
+
+// GET /gradebook/left?course_id=X — the students who left the course in the
+// past year, with their grades as they were that day: a kept copy
+// (course-leavers.sql), so nothing done since shows and nothing can be changed.
+router.get("/gradebook/left", requireAuth, async (req: AuthenticatedRequest, res) => {
+  try {
+    const courseId = typeof req.query.course_id === "string" ? req.query.course_id : "";
+    if (!courseId) {
+      return res.status(400).json({ error: "course_id is required" });
+    }
+    const access = await assertCourseTeacherOrAdmin(req, courseId);
+    if (!access.ok) {
+      return res.status(access.status).json({ error: access.error });
+    }
+    return res.json({ days: LEAVER_GRADES_DAYS, students: await leaversOf(courseId) });
+  } catch (error: any) {
+    return res.status(500).json({ error: error.message });
   }
 });
 

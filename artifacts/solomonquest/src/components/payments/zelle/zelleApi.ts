@@ -53,7 +53,7 @@ export interface PayInfo {
   paymentInstructions: string | null;
   onlinePayments: boolean;
   available: boolean;
-  reason: "not_enabled" | "not_set_up" | "currency" | "nothing_owed" | "all_reported" | null;
+  reason: "not_enabled" | "not_set_up" | "currency" | "nothing_owed" | "all_reported" | "program_closed" | null;
   zelle: ZelleRecipient | null;
   memoCode?: string | null;
   memoToken?: string | null;

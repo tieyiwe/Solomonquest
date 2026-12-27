@@ -97,6 +97,15 @@ export const isSignInPage = (): boolean => /^\/auth(\/|$)/.test(window.location.
 export function setIdleMinutes(v: unknown): void {
   if (typeof v === "number" && Number.isFinite(v) && v >= 0) write(MINUTES_KEY, v);
 }
+/** Signed out: the next person on this device starts with nothing of the last one's. */
+export function forgetClock(): void {
+  try {
+    localStorage.removeItem(ACTIVE_KEY);
+    localStorage.removeItem(MINUTES_KEY);
+  } catch {
+    /* storage unavailable */
+  }
+}
 function limitMs(): number {
   const v = read<number>(MINUTES_KEY);
   return (typeof v === "number" && v >= 0 ? v : DEFAULT_MINUTES) * 60_000;

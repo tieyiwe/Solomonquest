@@ -79,6 +79,7 @@
     "other_school": "Tem uma conta SolomonQuest em outra escola; ao aceitar, passa para a sua",
     "name_required": "O nome é obrigatório",
     "unknown_program": "Programa desconhecido \"{{value}}\"",
+    "program_closed": "\"{{value}}\" está fechado. Reabra o programa antes de adicionar alunos.",
     "unknown_course": "Curso desconhecido \"{{value}}\"",
     "ambiguous_course": "\"{{value}}\" corresponde a {{count}} cursos; use o código do curso",
     "bad_parent_email": "\"{{email}}\" não é um e-mail de responsável válido",

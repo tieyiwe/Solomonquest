@@ -1,4 +1,5 @@
 import { supabaseAdmin } from "./supabase";
+import { must } from "./must";
 import { attendancePercentOf, tallyAttendance } from "./attendanceStats";
 import {
   hasLateColumns,
@@ -256,9 +257,14 @@ export interface CourseGradeOptions {
   heldQuizScores?: "include" | "exclude";
 }
 
-/** Quiz ids of a course that count, given the options (quizzes rows: select "*"). */
+/**
+ * Quiz ids of a course that count, given the options (quizzes rows: select
+ * "*"). Never an unpublished one, as with assignments: publishing it again
+ * brings its results back.
+ */
 function countedQuizIds(rows: Record<string, unknown>[] | null | undefined, opts: CourseGradeOptions): string[] {
   return (rows ?? [])
+    .filter((q) => q.is_published === true)
     .filter((q) => opts.heldQuizScores !== "exclude" || q.release_scores_immediately === true)
     .map((q) => q.id as string);
 }
@@ -449,6 +455,40 @@ export async function computeCourseGrades(courseId: string, studentIds: string[]
     );
   }
   return out;
+}
+
+export interface UnpublishedQuiz { id: string; title: string; students: number }
+
+/**
+ * Unpublished quizzes of a course that students have results on: they count
+ * in no grade until published again, and the teacher is told so (gradebook,
+ * and before unpublishing one: `onlyQuizId`, whatever its state). `students`
+ * is how many students' result (their latest attempt, as in the grade) that is.
+ */
+export async function resultsNotCounted(courseId: string, onlyQuizId?: string): Promise<UnpublishedQuiz[]> {
+  let q = supabaseAdmin.from("quizzes").select("id, title").eq("course_id", courseId);
+  q = onlyQuizId ? q.eq("id", onlyQuizId) : q.not("is_published", "is", true);
+  const quizzes = (must(await q) ?? []) as { id: string; title: string | null }[];
+  if (quizzes.length === 0) return [];
+  const [attempts, enrolled] = await Promise.all([
+    supabaseAdmin
+      .from("quiz_attempts")
+      .select("quiz_id, student_id, total_points, submitted_at")
+      .in("quiz_id", quizzes.map((x) => x.id))
+      .in("status", ["submitted", "graded"])
+      .order("submitted_at", { ascending: false }),
+    supabaseAdmin.from("course_enrollments").select("student_id").eq("course_id", courseId).eq("status", "active"),
+  ]);
+  const active = new Set((must(enrolled) ?? []).map((e) => e.student_id as string));
+  const seen = new Set<string>();
+  const counts = new Map<string, number>();
+  for (const a of must(attempts) ?? []) {
+    const key = `${a.quiz_id}:${a.student_id}`;
+    if (seen.has(key) || !active.has(a.student_id as string)) continue;
+    seen.add(key);
+    if (Number(a.total_points ?? 0) > 0) counts.set(a.quiz_id as string, (counts.get(a.quiz_id as string) ?? 0) + 1);
+  }
+  return quizzes.filter((x) => counts.has(x.id)).map((x) => ({ id: x.id, title: x.title ?? "Quiz", students: counts.get(x.id)! }));
 }
 
 /** A-F letter grade from a 0-100 percentage, matching the thresholds already used client-side. */

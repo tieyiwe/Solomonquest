@@ -6,6 +6,7 @@ import { dispatchNotifications } from "../lib/notifyAudience";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { requireSchoolFeature } from "../lib/featureFlags";
 import { assertChannelMember } from "./chat";
+import { unhideDirect } from "../lib/chatHidden";
 import { logUsageEvent } from "../lib/usageTracking";
 import { logger } from "../lib/logger";
 import {
@@ -329,6 +330,8 @@ router.post("/video/chat-calls", requireAuth, requireSchoolFeature("video_calls"
     // Random per call (an active call is reused above), not derived from the
     // channel id alone: anyone who once learned the name — e.g. a removed
     // member — could otherwise join every later call in that channel.
+    // A call rings for someone who had deleted the conversation too (without what was in it).
+    await unhideDirect(String(channel_id));
     const jitsi_room = "solomonquest-chat-" + String(channel_id).slice(0, 8) + "-" + randomBytes(12).toString("hex");
 
     const { data: call, error: callError } = await supabaseAdmin

@@ -98,7 +98,8 @@
     "submitting": "Enviando...",
     "submitAndPay": "Enviar y pagar {{amount}}",
     "submit": "Enviar solicitud",
-    "findAnother": "Buscar otra escuela"
+    "findAnother": "Buscar otra escuela",
+    "programClosed": "Este programa está cerrado y no recibe solicitudes. Elige otro o contacta con la escuela."
   },
   "status": {
     "yourSchool": "Su escuela",
@@ -127,7 +128,8 @@
     "payNow": "Pagar ahora",
     "stripeNote": "El pago se procesa de forma segura con Stripe, en la cuenta de la propia escuela.",
     "courses": "Cursos",
-    "yourDashboard": "Su panel"
+    "yourDashboard": "Su panel",
+    "programClosed": "Este programa se cerró después de que enviaste tu solicitud. La escuela todavía puede decidir sobre ella. No hay nada que pagar por ahora. Si tienes preguntas, contacta con la escuela."
   },
   "page": {
     "highlights": "Lo destacado de {{school}}",

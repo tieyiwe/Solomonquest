@@ -249,6 +249,9 @@ export const teacherGuides: Guide[] = [
       { title: "Mark the right answer", text: "Type the question, then tap the circle next to the correct option.", target: "o1", set: { qtext: { value: "Roots of x² − 5x + 6?" }, o1: { badge: "Correct", tone: "success" } }, tip: "Essay questions are marked by you later." },
       { title: "Publish", text: "Tap Publish when it's ready. Students see it under Quizzes.", target: "publish", set: { st: { label: "Published", tone: "success" }, ok: { open: true } } },
     ],
+    troubleshoot: [
+      { problem: "What happens to grades when I unpublish a quiz?", fix: "It stops counting in every grade and average until you publish it again. You're told first how many students have a result." },
+    ],
     related: ["teacher-question-banks", "teacher-random-draw"],
   },
   {
@@ -364,7 +367,8 @@ export const teacherGuides: Guide[] = [
       { title: "Save Grade", text: "Tap Save Grade. The student is notified and the average updates.", target: "save", set: { d: { open: false }, ok: { open: true }, grid: { rows: [["Amara Okafor", "88", "17", "86%"], ["Kofi Mensah", "74", "18", "82%"], ["Lena Park", "Pending", "20", "100%"]] } } },
       { title: "Export", text: "Need a copy? Export CSV downloads the whole gradebook.", target: "csv" },
     ],
-    troubleshoot: [{ problem: "A late grade shows a lower number", fix: "That's the late penalty. Enter the raw score and the penalty is applied automatically (\"Counts as …\")." }],
+    troubleshoot: [
+      { problem: "A student isn't in the gradebook any more", fix: "They left the course. Open Students who left, under the gradebook, to see their grades as they were that day. They stay there for one year and can't be changed." }, { problem: "A late grade shows a lower number", fix: "That's the late penalty. Enter the raw score and the penalty is applied automatically (\"Counts as …\")." }],
     related: ["teacher-create-assignment", "teacher-extensions"],
   },
   {
