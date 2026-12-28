@@ -1751,7 +1751,13 @@
   "`keepalive` requests over 64 KB fail,": null,
   "A count on a button that isn't what is sent,": null,
   "A second mail system nobody watches": null,
-  "A count-only request (HEAD) used to notice a missing table": null
+  "A count-only request (HEAD) used to notice a missing table": null,
+  "A waiting period counted from the wrong step": null,
+  "A decision left open after the same thing was done another way": null,
+  "Undo that gives back more than was taken": null,
+  "A check that takes time, then a write by id alone": null,
+  "\"Not yourself\" checked on the borrowed account": null,
+  "\"Nothing in it, so delete it now\" without a newly added table": null
  },
  "runs": [
   {

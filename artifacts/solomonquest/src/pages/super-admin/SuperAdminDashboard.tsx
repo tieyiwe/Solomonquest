@@ -1114,8 +1114,9 @@ export default function SuperAdminDashboard() {
     try {
       const res = await apiFetch(`/api/super-admin/archive/${restoreDialog.id}/restore`, { method: "POST" });
       if (!res.ok) throw new Error();
-      const out = (await res.json().catch(() => ({}))) as { ownerMissing?: boolean };
+      const out = (await res.json().catch(() => ({}))) as { ownerMissing?: boolean; isActive?: boolean };
       toast.success(t("superAdmin.schoolRestored"));
+      if (out.isActive === false) toast.warning(t("superAdmin.restoredSuspended"));
       if (out.ownerMissing) toast.warning(t("superAdmin.restoredWithoutOwner"));
       setRestoreDialog(null);
       fetchArchive();

@@ -556,6 +556,7 @@
     "selfDescription": "Administrador da plataforma com as permissões que um super administrador concede a você"
   },
   "buildVersion": "Versão {{commit}} · compilada em {{date}}",
+  "restoredSuspended": "Ela estava suspensa quando foi excluída, por isso continua suspensa. Ative-a na lista de escolas para que as pessoas possam entrar.",
   "restoredWithoutOwner": "A escola foi restaurada, mas não tem nenhum administrador para se tornar o proprietário. Adicione um administrador e depois torne-o proprietário.",
   "archivedSchoolsKept": "A escola excluída ({{names}}) permanece no Arquivo e ainda pode ser restaurada. Se for restaurada, o administrador mais antigo se torna o proprietário.",
   "viewOnly": {

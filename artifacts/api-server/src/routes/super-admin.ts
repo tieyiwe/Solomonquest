@@ -23,6 +23,7 @@ import { isMissingRelation } from "../lib/tuitionLedger";
 import { estimateCostCents, roundCosts } from "../lib/usageTracking";
 import { requirePlatformPermission, requireSuperAdmin, invalidateSupervisorPermissions } from "../lib/platformPermissions";
 import { memberNumbersIn } from "../lib/memberNumbers";
+import { DOMAIN_CHANGED, SCHOOL_DELETED } from "../lib/schoolDoors";
 
 /** The per-school features the console can switch (lib/featureFlags.ts FeatureKey). */
 const SCHOOL_FEATURE_KEYS: string[] = ["chat", "video_calls", "forum", "ai_agent", "custom_domain", "notes", "tuition"];
@@ -458,12 +459,18 @@ router.patch(
 
       const { data: school, error: fetchErr } = await supabaseAdmin
         .from("schools")
-        .select("id, name, is_active")
+        .select("id, name, is_active, deleted_at")
         .eq("id", id)
         .single();
 
       if (fetchErr || !school) {
         res.status(404).json({ error: "School not found" });
+        return;
+      }
+      // A deleted school only comes back by being restored: switched on from
+      // an old list, its people worked in it until the 30 days ran out.
+      if (school.deleted_at) {
+        res.status(409).json(SCHOOL_DELETED);
         return;
       }
 
@@ -472,13 +479,19 @@ router.patch(
       // again after an answer that never came, and said "deactivated".
       const wanted = (req.body as { isActive?: unknown } | undefined)?.isActive;
       const newActive = typeof wanted === "boolean" ? wanted : !school.is_active;
-      const { error: updateErr } = await supabaseAdmin
+      const { data: switched, error: updateErr } = await supabaseAdmin
         .from("schools")
         .update({ is_active: newActive })
-        .eq("id", id);
+        .eq("id", id)
+        .is("deleted_at", null)
+        .select("id");
 
       if (updateErr) {
         res.status(500).json({ error: updateErr.message });
+        return;
+      }
+      if (!switched?.length) {
+        res.status(409).json(SCHOOL_DELETED);
         return;
       }
 
@@ -1317,8 +1330,13 @@ async function decideDeletion(id: string, decision: { status: "approved" | "reje
  * The school's snapshot in school_archive, which the archived list and a
  * restore work from. Throws when it can't be written: a school was put in
  * the bin without it, on no list and with no way back.
+ *
+ * `renew`: the deletion itself, carried out some time after its approval. The
+ * entry then tells of the school as it is now, and its 30 days start now: they
+ * ran from the approval, and a school deleted a month later was gone for good
+ * within the hour.
  */
-async function archiveSchool(schoolId: string, deletedBy: string | undefined, requestId: string | null): Promise<{ restore_deadline: string | null; byAnotherTry: boolean }> {
+async function archiveSchool(schoolId: string, deletedBy: string | undefined, requestId: string | null, renew = false): Promise<{ id: string; restore_deadline: string | null; byAnotherTry: boolean }> {
   const { data: school, error } = await supabaseAdmin.from("schools").select("*").eq("id", schoolId).single();
   if (error) throw error;
   // People by membership (also those working in another of their schools).
@@ -1330,6 +1348,22 @@ async function archiveSchool(schoolId: string, deletedBy: string | undefined, re
   ]);
   must(coursesRes);
   must(enrollmentsRes);
+  const snapshot = {
+    school_data: school,
+    stats_snapshot: { students: headcount.student ?? 0, teachers: headcount.teacher ?? 0, courses: coursesRes.count ?? 0, enrollments: enrollmentsRes.count ?? 0 },
+    deleted_by: deletedBy,
+  };
+  if (renew && requestId) {
+    const now = Date.now();
+    const renewed = must(await supabaseAdmin
+      .from("school_archive")
+      .update({ ...snapshot, created_at: new Date(now).toISOString(), restore_deadline: new Date(now + RESTORE_MS).toISOString() })
+      .eq("deletion_request_id", requestId)
+      .is("restored_at", null)
+      .is("permanently_deleted_at", null)
+      .select("id, restore_deadline"));
+    if (renewed?.length) return { id: renewed[0].id as string, restore_deadline: renewed[0].restore_deadline as string, byAnotherTry: false };
+  }
   // One snapshot per request, however often its approval is tried again.
   const id = requestId ? namedUuid(`school-archive:${requestId}`) : randomUUID();
   const { data: written, error: archiveErr } = await supabaseAdmin
@@ -1337,9 +1371,7 @@ async function archiveSchool(schoolId: string, deletedBy: string | undefined, re
     .insert({
       id,
       school_id: schoolId,
-      school_data: school,
-      stats_snapshot: { students: headcount.student ?? 0, teachers: headcount.teacher ?? 0, courses: coursesRes.count ?? 0, enrollments: enrollmentsRes.count ?? 0 },
-      deleted_by: deletedBy,
+      ...snapshot,
       deletion_request_id: requestId,
     })
     .select("restore_deadline")
@@ -1347,7 +1379,23 @@ async function archiveSchool(schoolId: string, deletedBy: string | undefined, re
   // Written, and only the answer lost (or by another try at this moment)?
   const entry = written ?? must(await supabaseAdmin.from("school_archive").select("restore_deadline").eq("id", id).maybeSingle());
   if (!entry) throw archiveErr;
-  return { restore_deadline: entry.restore_deadline as string | null, byAnotherTry: archiveErr?.code === "23505" };
+  return { id, restore_deadline: entry.restore_deadline as string | null, byAnotherTry: archiveErr?.code === "23505" };
+}
+
+const RESTORE_MS = 30 * 24 * 60 * 60 * 1000;
+
+/**
+ * The school was just deleted: that is its one entry in the archive, and no
+ * request about it is left to approve or carry out. An approval never carried
+ * out left a second entry whose 30 days were over (the school was gone within
+ * the hour); a request left waiting could be approved again. The deletion is
+ * done either way, so a failure here is only written down.
+ */
+async function onlyThisDeletion(schoolId: string, entryId: string): Promise<void> {
+  const others = await supabaseAdmin.from("school_archive").delete().eq("school_id", schoolId).neq("id", entryId).is("restored_at", null).is("permanently_deleted_at", null);
+  const requests = await supabaseAdmin.from("school_deletion_requests").update({ status: "completed" }).eq("school_id", schoolId).in("status", ["pending", "approved"]);
+  const failed = others.error ?? requests.error;
+  if (failed) logger.warn({ err: failed.message, schoolId }, "[schools] older deletion entries or requests couldn't be closed");
 }
 
 router.post(
@@ -1374,6 +1422,14 @@ router.post(
       const unfinished = request.status === "approved" && !must(await supabaseAdmin.from("school_archive").select("id").eq("deletion_request_id", id).limit(1))?.length;
       if (request.status !== "pending" && !unfinished) {
         res.status(400).json({ error: "Request is not in pending status" });
+        return;
+      }
+
+      // Deleted meanwhile (directly, or by another request): nothing left to
+      // approve, and a second archive entry would outlive its restore.
+      const about = must(await supabaseAdmin.from("schools").select("deleted_at").eq("id", request.school_id).maybeSingle());
+      if (about?.deleted_at) {
+        res.status(409).json({ error: "This school is already deleted", code: "already_deleted" });
         return;
       }
 
@@ -1495,12 +1551,15 @@ router.post(
 
       if (await refuseSchoolOwesMoney(res, id, req.userRole === "super_admin")) return;
 
-      // Approved before the archive was sure to be there: written now.
-      const { data: archived, error: archivedErr } = await supabaseAdmin.from("school_archive").select("id").eq("deletion_request_id", request.id).limit(1);
-      if (archivedErr) throw archivedErr;
-      if (!archived?.length) await archiveSchool(id, req.userId, request.id as string);
+      // Its entry in the archive, as of now. Deleted already, and only the
+      // rest failed: that deletion's entry stands, with its own 30 days.
+      const now = must(await supabaseAdmin.from("schools").select("deleted_at").eq("id", id).maybeSingle());
+      const standing = now?.deleted_at
+        ? (must(await supabaseAdmin.from("school_archive").select("id, restore_deadline").eq("school_id", id).is("restored_at", null).is("permanently_deleted_at", null).order("restore_deadline", { ascending: false }).limit(1)) ?? [])[0]
+        : undefined;
+      const entry = (standing as { id: string; restore_deadline: string } | undefined) ?? (await archiveSchool(id, req.userId, request.id as string, true));
 
-      const deletedAt = new Date().toISOString();
+      const deletedAt = (now?.deleted_at as string | null) ?? new Date().toISOString();
 
       // Soft-delete: mark school inactive and set deleted_at
       const { error: updateErr } = await supabaseAdmin
@@ -1522,6 +1581,7 @@ router.post(
         .from("school_deletion_requests")
         .update({ status: "completed" })
         .eq("id", request.id));
+      await onlyThisDeletion(id, entry.id);
 
       await auditLog({
         actorId: req.userId,
@@ -1534,7 +1594,7 @@ router.post(
         ipAddress: req.ip,
       });
 
-      res.json({ success: true, deleted_at: deletedAt, restore_deadline: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString() });
+      res.json({ success: true, deleted_at: deletedAt, restore_deadline: entry.restore_deadline });
     } catch (err) {
       console.error("Execute deletion error:", err);
       res.status(500).json({ error: "Internal server error" });
@@ -1577,21 +1637,32 @@ router.post(
 
       if (await refuseSchoolOwesMoney(res, id, req.userRole === "super_admin")) return;
 
-      // The school is open, so a snapshot of an earlier try that failed after
-      // writing it is of no deletion: it was listed as a second deleted school.
-      must(await supabaseAdmin.from("school_archive").delete().eq("school_id", id).is("deletion_request_id", null).is("restored_at", null).is("permanently_deleted_at", null));
+      // The school is open, so an entry made before now is of no deletion (an
+      // earlier try that failed after writing it, an approval never carried
+      // out): it was listed as a second deleted school, and its own 30 days
+      // deleted this one early. Not one a colleague is writing at this moment.
+      must(await supabaseAdmin.from("school_archive").delete().eq("school_id", id).is("restored_at", null).is("permanently_deleted_at", null).lt("created_at", new Date(Date.now() - 60_000).toISOString()));
       const archiveEntry = await archiveSchool(id, req.userId, null);
 
       const deletedAt = new Date().toISOString();
-      const { error: updateErr } = await supabaseAdmin
+      const { data: gone, error: updateErr } = await supabaseAdmin
         .from("schools")
         .update({ is_active: false, deleted_at: deletedAt })
-        .eq("id", id);
+        .eq("id", id)
+        .is("deleted_at", null)
+        .select("id");
 
       if (updateErr) {
         res.status(500).json({ error: updateErr.message });
         return;
       }
+      if (!gone?.length) {
+        // Pressed twice, or a colleague was first: theirs is the entry.
+        must(await supabaseAdmin.from("school_archive").delete().eq("id", archiveEntry.id));
+        res.status(400).json({ error: "This school is already deleted" });
+        return;
+      }
+      await onlyThisDeletion(id, archiveEntry.id);
 
       // Lock the deleted school's users out now, not when their cached
       // profile (which still says the school is active) expires.
@@ -1681,13 +1752,20 @@ router.post(
       }
 
       const token = randomBytes(16).toString("hex");
-      const { error: updateErr } = await supabaseAdmin
+      // This address, not one the school put in meanwhile.
+      const { data: approved, error: updateErr } = await supabaseAdmin
         .from("schools")
         .update({ custom_domain_status: "approved", custom_domain_token: token })
-        .eq("id", id);
+        .eq("id", id)
+        .eq("custom_domain", school.custom_domain)
+        .select("id");
 
       if (updateErr) {
         res.status(500).json({ error: updateErr.message });
+        return;
+      }
+      if (!approved?.length) {
+        res.status(409).json(DOMAIN_CHANGED);
         return;
       }
 
@@ -1808,13 +1886,20 @@ router.post(
         return;
       }
 
-      // Restore school: set is_active=true, clear deleted_at. Only a school
+      // Open, unless it was suspended when it was deleted: a deletion and a
+      // restore lifted the suspension, also for someone who may restore
+      // schools but not lift one. (An entry made of a school that was deleted
+      // already can't tell: open, as before.)
+      const before = archiveEntry.school_data as { is_active?: boolean | null; deleted_at?: string | null } | null;
+      const isActive = !(before?.is_active === false && !before.deleted_at);
+
+      // Restore school: clear deleted_at. Only a school
       // that is still archived: when the expiry purge (or a permanent
       // delete) got there first, the row is gone and this must not answer
       // "restored".
       const { data: restoredRows, error: restoreErr } = await supabaseAdmin
         .from("schools")
-        .update({ is_active: true, deleted_at: null })
+        .update({ is_active: isActive, deleted_at: null })
         .eq("id", archiveEntry.school_id)
         .not("deleted_at", "is", null)
         .select("id");
@@ -1868,13 +1953,19 @@ router.post(
         }
       }
 
-      // Mark any completed deletion request back if needed
+      // The requests this deletion closed (its own, and any still open then):
+      // an approval left behind could delete the restored school again.
       if (archiveEntry.deletion_request_id) {
         must(await supabaseAdmin
           .from("school_deletion_requests")
           .update({ status: "rejected", review_notes: "Restored by super admin" })
           .eq("id", archiveEntry.deletion_request_id));
       }
+      must(await supabaseAdmin
+        .from("school_deletion_requests")
+        .update({ status: "rejected", review_notes: "Restored by super admin" })
+        .eq("school_id", archiveEntry.school_id)
+        .in("status", ["completed", "approved"]));
 
       // The entry last: until then restoring it again finishes the rest.
       const marked = must(await supabaseAdmin
@@ -1896,11 +1987,11 @@ router.post(
         targetType: "school",
         targetId: String(archiveEntry.school_id),
         targetName: String(schoolData?.name ?? archiveEntry.school_id),
-        details: { archive_id: id, ...(ownerAssigned ? { owner_assigned: ownerAssigned } : {}), ...(ownerMissing ? { owner_missing: true } : {}) },
+        details: { archive_id: id, ...(isActive ? {} : { suspended: true }), ...(ownerAssigned ? { owner_assigned: ownerAssigned } : {}), ...(ownerMissing ? { owner_missing: true } : {}) },
         ipAddress: req.ip,
       });
 
-      res.json({ success: true, school_id: archiveEntry.school_id, ownerAssigned, ownerMissing });
+      res.json({ success: true, school_id: archiveEntry.school_id, isActive, ownerAssigned, ownerMissing });
     } catch (err) {
       console.error("Restore archive error:", err);
       res.status(500).json({ error: "Internal server error" });
