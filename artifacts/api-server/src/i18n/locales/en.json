@@ -1,4 +1,16 @@
 {
+  "waitlist": {
+    "our_programs": "our programs",
+    "email": {
+      "subject_program": "Applications are now open: {programName}",
+      "subject_school": "Applications are now open at {schoolName}",
+      "message_program": "Good news! Applications for {programName} at {schoolName} are now open.\n\nThank you for your interest and your patience. You can apply online today; it only takes a few minutes. We look forward to receiving your application.",
+      "message_school": "Good news! {schoolName} is now accepting applications.\n\nThank you for your interest and your patience. You can apply online today; it only takes a few minutes. We look forward to receiving your application.",
+      "apply": "Apply now",
+      "link": "If the button doesn't work, copy this link into your browser:",
+      "why": "You asked {{school}} on {{date}} to tell you when applications open. This is the only message you will get for that request."
+    }
+  },
   "common": {
     "and": "and",
     "role": {
@@ -678,6 +690,12 @@
     "program_deleted": {
       "title": "A program was deleted",
       "body": "{{actor}} deleted the {{program}} program. It is in Deleted programs and will be permanently deleted on {{date}} unless an admin restores it."
+    },
+    "applications_opened": {
+      "school_title": "Applications are now open",
+      "school_body": "Your school started taking applications at the time you chose. Everyone on your waiting list is being told by email.",
+      "program_title": "{{program}} is now open",
+      "program_body": "{{program}} opened at the time you chose. People can apply once your school's applications are open too, and those waiting for it are told by email."
     },
     "program_finished": {
       "title_single": "A program has finished: {{program}}",

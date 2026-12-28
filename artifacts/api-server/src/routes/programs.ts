@@ -6,6 +6,8 @@ import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { requireSchoolRole, schoolRoleOf, tenantLookupFailed, type SchoolRole } from "../lib/tenant";
 import { enrollStudentInCourse } from "../lib/enrollment";
 import { PROGRAM_CLOSED } from "../lib/closedPrograms";
+import { forgetNextOpening, openingSetupMissing, OPENING_SETUP, OPENING_WHILE_OPEN, readOpening } from "../lib/scheduledOpenings";
+import { dispatchWaitlistSoon } from "../lib/applicationWaitlist";
 import { notifyUsers, schoolMemberIds } from "../lib/notifications";
 import { msg, t, formatLongDateL } from "../i18n";
 import { logger } from "../lib/logger";
@@ -56,6 +58,23 @@ router.post("/programs", requireAuth, async (req: AuthenticatedRequest, res): Pr
     return;
   }
 
+  // A program can be made closed, ahead of time, with the moment it opens. The
+  // form's "Active" switch was sent and ignored: every new program was open.
+  const { isActive } = req.body;
+  if (isActive !== undefined && typeof isActive !== "boolean") {
+    res.status(400).json({ error: "isActive must be true or false" });
+    return;
+  }
+  const opening = readOpening(req.body.opensAt);
+  if (!opening.ok) {
+    res.status(400).json({ code: opening.code, error: opening.error });
+    return;
+  }
+  if (opening.at && isActive !== false) {
+    res.status(409).json(OPENING_WHILE_OPEN);
+    return;
+  }
+
   const { data, error } = await supabaseAdmin
     .from("programs")
     .insert({
@@ -64,7 +83,8 @@ router.post("/programs", requireAuth, async (req: AuthenticatedRequest, res): Pr
       code: code ?? null,
       description: description ?? null,
       level: level ?? null,
-      is_active: true,
+      is_active: isActive !== false,
+      ...(opening.at ? { opens_at: opening.at } : {}),
       ...dates.updates,
       // Only when one is chosen: before prerequisites.sql has run, programs are made as before.
       ...(needs.updates.prerequisite_program_id ? needs.updates : {}),
@@ -72,6 +92,10 @@ router.post("/programs", requireAuth, async (req: AuthenticatedRequest, res): Pr
     .select()
     .single();
 
+  if (openingSetupMissing(error)) {
+    res.status(503).json(OPENING_SETUP);
+    return;
+  }
   if (missingProgramDates(error)) {
     res.status(503).json(PROGRAM_DATES_SETUP);
     return;
@@ -85,6 +109,7 @@ router.post("/programs", requireAuth, async (req: AuthenticatedRequest, res): Pr
     return;
   }
 
+  if (opening.at) forgetNextOpening();
   res.status(201).json(mapProgram(data));
 });
 
@@ -290,6 +315,24 @@ router.patch("/programs/:id", requireAuth, async (req: AuthenticatedRequest, res
     updates.closed_at = isActive === false ? new Date().toISOString() : null;
   }
 
+  // Opening by itself later (lib/scheduledOpenings.ts). The time already saved, sent back unchanged, is fine.
+  const same = typeof req.body.opensAt === "string" && !!current.opens_at && Date.parse(req.body.opensAt) === Date.parse(String(current.opens_at));
+  const opening = same ? { ok: true as const, at: current.opens_at as string } : readOpening(req.body.opensAt);
+  if (!opening.ok) {
+    res.status(400).json({ code: opening.code, error: opening.error });
+    return;
+  }
+  const willBeOpen = isActive !== undefined ? isActive : current.is_active !== false;
+  if (opening.at && !("opens_at" in current)) {
+    res.status(503).json(OPENING_SETUP);
+    return;
+  }
+  if (opening.at && willBeOpen) {
+    res.status(409).json(OPENING_WHILE_OPEN);
+    return;
+  }
+  if ("opens_at" in current && (willBeOpen || opening.at !== undefined)) updates.opens_at = willBeOpen ? null : opening.at;
+
   // Still not deleted when the edit lands (a delete may have just moved it to the bin).
   let query = supabaseAdmin.from("programs").update(updates).eq("id", id);
   if ("deleted_at" in current) query = query.is("deleted_at", null);
@@ -313,6 +356,8 @@ router.patch("/programs/:id", requireAuth, async (req: AuthenticatedRequest, res
   }
 
   res.json(mapProgram(data));
+  if (isActive !== undefined || opening.at !== undefined) forgetNextOpening();
+  if (isActive === true) dispatchWaitlistSoon();
 });
 
 // ─── Deleting a program ──────────────────────────────────────────────────────
@@ -678,6 +723,8 @@ router.post("/programs/:id/restore", requireAuth, async (req: AuthenticatedReque
     });
     void notifyOtherAdmins(req, program.school_id, "program_restored", program.name);
     res.json(mapProgram(row));
+    forgetNextOpening();
+    dispatchWaitlistSoon();
   } catch (err) {
     logger.error({ err: (err as { message?: string })?.message ?? String(err), programId: id }, "[programs] restore failed");
     res.status(500).json({ error: "Couldn't restore the program. Try again." });
@@ -801,6 +848,8 @@ function mapProgram(p: Record<string, unknown>) {
     isActive: p.is_active,
     startDate: p.start_date ?? null,
     endDate: p.end_date ?? null,
+    /** When a closed program opens by itself (null: not planned). */
+    opensAt: p.is_active === false ? (p.opens_at ?? null) : null,
     prerequisiteProgramId: p.prerequisite_program_id ?? null,
     prerequisiteApproval: p.prerequisite_approval !== false,
   };

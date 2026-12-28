@@ -1,6 +1,7 @@
 import { PrerequisiteNote } from "@/components/public/PrerequisiteNote";
 import { useEffect, useState } from "react";
-import { Layers } from "lucide-react";
+import { CalendarClock, Layers } from "lucide-react";
+import { openingText } from "@/lib/waitlist";
 import { fetchPublicAdmissions, type PublicAdmissions } from "@/lib/admissions";
 import { day } from "@/components/accounting/shared";
 import { t } from "@/i18n";
@@ -20,6 +21,7 @@ export function ProgramPricingSection({
   radiusClass,
   buttonTextColor,
   onApply,
+  closed = false,
 }: {
   schoolId: string;
   primaryColor: string;
@@ -29,6 +31,8 @@ export function ProgramPricingSection({
   buttonTextColor: string;
   /** Opens the application with this program chosen. */
   onApply: (programId: string) => void;
+  /** The school isn't taking applications: people ask to be told instead. */
+  closed?: boolean;
 }) {
   const [data, setData] = useState<PublicAdmissions | null>(null);
 
@@ -42,7 +46,8 @@ export function ProgramPricingSection({
     };
   }, [schoolId]);
 
-  if (!data || data.programs.length === 0) return null;
+  const opening = data?.opening ?? [];
+  if (!data || data.programs.length + opening.length === 0) return null;
   const fee = data.applicationFee;
 
   return (
@@ -125,13 +130,29 @@ export function ProgramPricingSection({
                     className={`min-h-11 px-3 py-2 w-full text-sm font-semibold ${radiusClass} transition-opacity hover:opacity-90 dark:ring-1 dark:ring-white/15`}
                     style={{ background: primaryColor, color: buttonTextColor }}
                   >
-                    {t("schoolSite.pricing.apply")}
+                    {t(closed ? "waitlist.site.tellMe" : "schoolSite.pricing.apply")}
                     <span className="sr-only"> {t("schoolSite.pricing.applyTo", { name: p.name })}</span>
                   </button>
                 </div>
               </div>
             );
           })}
+          {opening.map((p) => (
+            <div key={p.id} className={`flex flex-col border border-dashed border-gold-fill/60 bg-paper-card ${radiusClass}`} data-testid="opening-program">
+              <div className="flex flex-1 flex-col gap-2 p-6">
+                <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.14em] text-gold-ink"><CalendarClock size={14} aria-hidden="true" />{t("waitlist.site.soon")}</p>
+                <h3 className="text-xl font-semibold leading-snug text-[color:var(--school-heading,var(--ink))]" style={{ fontFamily: headingFontFamily ?? "var(--app-font-serif)", color: headingColor }}>{p.name}</h3>
+                {p.description && <p className="line-clamp-3 text-sm leading-relaxed text-ink-soft">{p.description}</p>}
+                {p.startDate && p.endDate && <p className="text-sm text-ink-soft">{t("schoolSite.pricing.dates", { start: day(p.startDate), end: day(p.endDate) })}</p>}
+                {p.opensAt && <p className="text-sm font-medium text-ink">{t("waitlist.form.opensOn", { when: openingText(p.opensAt) })}</p>}
+              </div>
+              <div className="px-6 pb-6">
+                <button type="button" onClick={() => onApply(p.id)} data-testid={`opening-program-${p.id}`} className={`min-h-11 w-full border border-current px-3 py-2 text-sm font-semibold text-ink ${radiusClass} transition-colors hover:bg-ink/5`}>
+                  {t("waitlist.site.tellMe")}<span className="sr-only"> {t("schoolSite.pricing.applyTo", { name: p.name })}</span>
+                </button>
+              </div>
+            </div>
+          ))}
         </div>
       </div>
     </section>

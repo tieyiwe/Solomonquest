@@ -955,5 +955,17 @@ select * from (values
   , ('live-door-switches.sql: the live-update door follows the platform''s switch for the school, a school that is switched off and a suspended account',
     exists (select 1 from pg_proc where oid = to_regprocedure('public.role_feature_on(text)') and prosrc like '%enabled_features%' and prosrc like '%is_suspended%')
     and coalesce(not has_function_privilege('anon', to_regprocedure('public.role_feature_on(text)'), 'execute'), false))
+  , ('application-waitlist.sql: the "tell me when applications open" list (closed to the browser), opening on a date chosen ahead, and the school''s own words',
+    to_regclass('public.application_waitlist') is not null and to_regclass('public.application_waitlist_waiting_key') is not null
+    and coalesce((select relrowsecurity from pg_class where oid = to_regclass('public.application_waitlist')), false)
+    and not exists (select 1 from information_schema.role_table_grants where table_schema = 'public' and table_name = 'application_waitlist' and grantee in ('anon', 'authenticated'))
+    and to_regprocedure('public.claim_application_waitlist(integer)') is not null
+    and coalesce(not has_function_privilege('anon', to_regprocedure('public.claim_application_waitlist(integer)'), 'execute'), false)
+    and coalesce(not has_function_privilege('authenticated', to_regprocedure('public.claim_application_waitlist(integer)'), 'execute'), false)
+    and to_regprocedure('public.sq_forget_waitlist()') is not null
+    and exists (select 1 from pg_trigger where tgname = 'profiles_forget_waitlist' and not tgisinternal)
+    and exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'schools' and column_name = 'applications_open_at')
+    and exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'programs' and column_name = 'opens_at')
+    and (select count(*) = 4 from information_schema.columns where table_schema = 'public' and table_name = 'school_admission_settings' and column_name in ('waitlist_title', 'waitlist_message', 'waitlist_email_subject', 'waitlist_email_message')))
 ) as checks(migration, ok)
 order by ok asc, migration;

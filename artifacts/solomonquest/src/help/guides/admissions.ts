@@ -140,6 +140,43 @@ export const admissionsGuides: Guide[] = [
     related: ["admin-admissions", "admin-application-fee", "admin-program-prices"],
   },
   {
+    slug: "admin-waiting-list",
+    title: "Plan the opening, and the waiting list",
+    summary: "Choose when applications open by themselves. Until then visitors can leave their name and email, and they are told when it opens.",
+    roles: AS,
+    category: "academics",
+    format: "animated",
+    path: "/dashboard/admin/admissions/waitlist",
+    where: "Admissions → Waiting list",
+    keywords: ["waiting list", "waitlist", "schedule", "opening date", "open applications", "notify", "interested", "closed"],
+    screens: {
+      a: screen("admin", "Admissions", "Admissions", [
+        card("plan", "Open applications on a date you choose", [field("at", "Applications open on"), row([btn("save", "Save date")], "end")]),
+        toast("ok", "Date saved. Applications will open by themselves."),
+      ]),
+      w: screen("admin", "Admissions", "Waiting list", [
+        tabs("t", ["People", "Your messages"], 0),
+        row([small("dl", "Download list", "outline", "download")], "end"),
+        table("tbl", ["Name", "Email", "Program", "Joined", "Informed"], [
+          ["Amara Okafor", "amara@example.com", "Nursing Diploma", "12 Jan, 09:14", ""],
+          ["Kofi Mensah", "kofi@example.com", "Any program", "15 Jan, 18:02", ""],
+        ]),
+      ]),
+    },
+    steps: [
+      { title: "Choose the date", text: "While applications are closed, Admissions shows this card. Pick the day and time; the time zone is shown under the box.", target: "at", set: { at: { value: "2027-02-01 08:00" } } },
+      { title: "Save it", text: "Visitors see the date on your page. You can still change it, cancel it, or open earlier yourself.", target: "save", set: { ok: { open: true } }, tip: "One program only? Edit the program, switch Active off and choose when it opens." },
+      { title: "See who is waiting", text: "The list shows each person's name, email, program, and when they joined and were informed.", screen: "w", target: "tbl:0:3" },
+      { title: "Contact them yourself", text: "Download list saves a spreadsheet with everyone shown.", target: "dl" },
+      { title: "Write your own words", text: "Your messages has the text on your page and the email people get. Leave them as they are, or change them and save.", target: "t:1" },
+      { title: "When applications open", text: "Everyone waiting gets one email with the link to apply, whether you open them or the date does.", target: "tbl:0:4", set: { tbl: { rows: [["Amara Okafor", "amara@example.com", "Nursing Diploma", "12 Jan, 09:14", "1 Feb, 08:00"], ["Kofi Mensah", "kofi@example.com", "Any program", "15 Jan, 18:02", "1 Feb, 08:00"]] } } },
+    ],
+    troubleshoot: [
+      { problem: "Someone is still waiting although applications are open", fix: "They asked about a program that is still closed. They are told when that program opens." },
+    ],
+    related: ["admin-admission-email", "admin-programs"],
+  },
+  {
     slug: "admin-standalone-course-pricing",
     title: "Let people enroll in a standalone course",
     summary: "Choose Free, One price, or an enrollment fee plus the rest later when you create a standalone course, and follow the enrollments in Admissions.",

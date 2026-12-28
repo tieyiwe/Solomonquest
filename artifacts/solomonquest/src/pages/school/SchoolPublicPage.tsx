@@ -561,6 +561,9 @@ export default function SchoolPublicPage() {
     return () => link.remove();
   }, [fontsHref]);
 
+  // Closed: the same button opens the list to be told when they open.
+  const closed = !!school && (school as unknown as { applicationsOpen?: boolean }).applicationsOpen !== true;
+  const applyLabel = t(closed ? "waitlist.site.tellMe" : "schoolSite.page.applyNow");
   // Signed in or not: the apply page confirms a visitor's email with a code
   // (no account needed until the school admits them).
   const handleApply = () => {
@@ -722,7 +725,7 @@ export default function SchoolPublicPage() {
                 className="ml-2 inline-flex min-h-11 py-2 text-center items-center rounded-full px-5 text-sm font-semibold shadow-sm transition-[transform,opacity] duration-200 hover:-translate-y-px hover:opacity-95 dark:ring-1 dark:ring-white/15"
                 style={{ background: primaryColor, color: onPrimary }}
               >
-                {t("schoolSite.page.applyNow")}
+                {applyLabel}
               </button>
             </div>
 
@@ -773,7 +776,7 @@ export default function SchoolPublicPage() {
                 className="mt-4 inline-flex min-h-12 py-2 text-center w-full items-center justify-center rounded-full text-base font-semibold"
                 style={{ background: primaryColor, color: onPrimary }}
               >
-                {t("schoolSite.page.applyNow")}
+                {applyLabel}
               </button>
             </div>
           )}
@@ -827,7 +830,7 @@ export default function SchoolPublicPage() {
                     className="inline-flex min-h-12 py-2 text-center items-center justify-center rounded-full px-8 text-base font-semibold shadow-lg transition-transform duration-200 hover:-translate-y-px"
                     style={{ background: accentColor, color: onAccent }}
                   >
-                    {t("schoolSite.page.applyNow")}
+                    {applyLabel}
                   </button>
                   <a
                     href={hasStandalone && programCourses.length === 0 ? "#standalone" : "#courses"}
@@ -888,6 +891,7 @@ export default function SchoolPublicPage() {
               headingFontFamily={headingStack}
               radiusClass={borderRadiusClass}
               buttonTextColor={onPrimary}
+              closed={closed}
               onApply={(programId) => {
                 window.location.href = `/${slug}/apply?program=${encodeURIComponent(programId)}`;
               }}
@@ -975,7 +979,7 @@ export default function SchoolPublicPage() {
                           className={`min-h-11 px-3 py-2 w-full text-sm font-semibold ${borderRadiusClass} transition-opacity hover:opacity-90 dark:ring-1 dark:ring-white/15`}
                           style={{ background: primaryColor, color: onPrimary }}
                         >
-                          {standaloneIds ? t("schoolSite.pricing.apply") : t("schoolSite.page.enroll")}
+                          {closed ? applyLabel : standaloneIds ? t("schoolSite.pricing.apply") : t("schoolSite.page.enroll")}
                           <span className="sr-only"> {t("schoolSite.page.enrollIn", { course: course.title })}</span>
                         </button>
                       </div>
@@ -1121,10 +1125,10 @@ export default function SchoolPublicPage() {
                 className="mx-auto mt-4 max-w-2xl text-balance text-[clamp(2rem,1.5rem+2vw,3.25rem)] font-semibold leading-[1.08] tracking-tight"
                 style={{ fontFamily: headingStack ?? "var(--app-font-serif)" }}
               >
-                {t("schoolSite.page.readyTitle", { school: school.name })}
+                {t(closed ? "waitlist.site.soonTitle" : "schoolSite.page.readyTitle", { school: school.name })}
               </h2>
               <p className="mx-auto mt-4 max-w-xl text-lg opacity-85">
-                {t("schoolSite.page.readyBody")}
+                {t(closed ? "waitlist.site.soonBody" : "schoolSite.page.readyBody")}
               </p>
               <button
                 type="button"
@@ -1132,7 +1136,7 @@ export default function SchoolPublicPage() {
                 className="mt-9 inline-flex min-h-12 py-2 text-center max-w-full items-center rounded-full px-6 text-base sm:px-9 font-semibold shadow-xl transition-transform duration-200 hover:-translate-y-px"
                 style={{ background: accentColor, color: onAccent }}
               >
-                {t("schoolSite.page.applyNow")}
+                {applyLabel}
               </button>
             </div>
           </section>

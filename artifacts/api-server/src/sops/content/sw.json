@@ -154,7 +154,7 @@
       "problems": [
         { "q": "Hakupokea barua pepe.", "a": "Mwombe aangalie barua taka. Ikiwa inaonyesha Imeisha muda, futa mwaliko na utume mpya." },
         { "q": "Nimemwalika mtu kwa jukumu lisilo sahihi.", "a": "Futa mwaliko unaosubiri kwenye kichupo cha Mialiko na umwalike tena. Akishajiunga, tumia Badilisha jukumu." },
-        { "q": "Mtu anasema Jiunge na shule yako haikumfanya kuwa mwanachama.", "a": "Sasa kujiunga ni kwa maombi: Jiunge na shule yako hufungua fomu yako ya maombi, na akaunti huundwa unapoidhinisha. Maombi yakiwa yamefungwa, ukurasa unamwomba aombe mwaliko: mtumie hapa." }
+        { "q": "Mtu anasema Jiunge na shule yako haikumfanya kuwa mwanachama.", "a": "Sasa kujiunga ni kwa maombi: Jiunge na shule yako hufungua fomu yako ya maombi, na akaunti huundwa unapoidhinisha. Maombi yakiwa yamefungwa, ukurasa unatoa orodha yako ya kusubiri; kumwingiza mtu mara moja, tuma mwaliko hapa." }
       ]
     },
     "admin-bulk-import": {
@@ -284,7 +284,29 @@
       ],
       "problems": [
         { "q": "Siwezi kuwasha ada ya maombi.", "a": "Stripe haijaunganishwa au bado haiwezi kupokea kadi. Maliza kuunganisha Stripe, au washa Zelle kwenye Uhasibu > Mipangilio ya malipo." },
-        { "q": "Ninawezaje kuacha kupokea maombi?", "a": "Kwenye Udahili, gusa Funga maombi. Maombi yaliyopo yanabaki, na ukurasa wa maombi unawaeleza wageni wapya wakuombe mwaliko." }
+        { "q": "Ninawezaje kuacha kupokea maombi?", "a": "Kwenye Udahili, gusa Funga maombi. Maombi yaliyopo yanabaki, na wageni wapya wanaweza kuacha jina na barua pepe kwenye orodha yako ya kusubiri." }
+      ]
+    },
+    "admin-waiting-list": {
+      "title": "Panga maombi yatakapofunguliwa, na utumie orodha ya kusubiri",
+      "summary": "Chagua siku ambayo maombi yatafunguliwa yenyewe, na uone walioomba kujulishwa.",
+      "before": [
+        "Fomu yako ya maombi, ada na programu ziko tayari."
+      ],
+      "steps": [
+        { "action": "Maombi yakiwa yamefungwa, tafuta Fungua maombi kwa tarehe unayochagua, gusa Chagua tarehe, weka siku na saa, kisha Hifadhi tarehe.", "where": "Udahili", "tip": "Saa ni ya kifaa chako; saa za eneo zinaonyeshwa chini ya kisanduku. Bado unaweza kufungua mapema, au kufuta tarehe." },
+        { "action": "Kupanga programu moja tu, ihariri, zima Hai na uchague itakapofunguliwa yenyewe.", "where": "Programu", "tip": "Programu iliyofungwa yenye tarehe ya kufunguliwa, au ya kuanza ijayo, huonyeshwa kwenye ukurasa wako kama Inafunguliwa karibuni." },
+        { "action": "Fungua Orodha ya kusubiri uone wanaosubiri: jina, barua pepe, programu, na tarehe na saa waliyojiunga.", "where": "Udahili > Orodha ya kusubiri", "tip": "Pakua orodha huhifadhi lahajedwali, ili uwasiliane na watu mwenyewe." },
+        { "action": "Kwenye Ujumbe wako, soma maandishi ambayo wageni wanaona na barua pepe wanayopata. Yabadilishe ukipenda, gusa Nitumie jaribio, kisha Hifadhi ujumbe.", "tip": "Maandishi ya kawaida hufuata lugha ya kila mgeni. Maandishi yako mwenyewe huonyeshwa kama ulivyoyaandika." },
+        { "action": "Fungua maombi, au acha tarehe ifike. Kila anayesubiri anapata barua pepe moja yenye kiungo cha kuomba.", "warning": "Barua pepe haziwezi kurudishwa. Kagua kwanza fomu, ada na bei." }
+      ],
+      "done": [
+        "Udahili unaonyesha tarehe iliyopangwa, au kwamba maombi yamefunguliwa.",
+        "Kwenye orodha ya kusubiri, watu wanahama kutoka Wanaosubiri kwenda Waliojulishwa, pamoja na saa walipojulishwa."
+      ],
+      "problems": [
+        { "q": "Mtu bado anasubiri ingawa maombi yamefunguliwa.", "a": "Aliuliza kuhusu programu ambayo bado imefungwa. Atajulishwa programu hiyo itakapofunguliwa." },
+        { "q": "Inasema barua pepe haikufika.", "a": "Tulijaribu kwa takriban siku tatu. Kagua anwani kwenye orodha na uwasiliane na mtu huyo kwa njia nyingine." }
       ]
     },
     "admin-review-applications": {

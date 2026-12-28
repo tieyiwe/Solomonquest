@@ -12,6 +12,7 @@ import router from "./routes";
 import stripeWebhookRouter from "./routes/stripe-webhook";
 import { logger } from "./lib/logger";
 import { maybeCatchUpScheduledJobs } from "./lib/scheduledJobs";
+import { openingsGate } from "./lib/scheduledOpenings";
 import { invalidateSchoolCaches } from "./lib/ttlCache";
 import { deletedProgramGate } from "./lib/deletedPrograms";
 import { verifyAccessToken } from "./lib/verifyToken";
@@ -171,7 +172,7 @@ const EMAIL_SENDING_PATHS = [
   /^\/users\/[^/]+\/reset-password\/?$/,
   /^\/accounting\/reminders\/send\/?$/,
   /^\/tuition\/receipts\/[^/]+\/email\/?$/,
-  /^\/admissions\/settings\/test-email\/?$/,
+  /^\/admissions\/(settings|waitlist)\/test-email\/?$/,
   // Resending the congratulations email / making a fresh account link.
   /^\/applications\/[^/]+\/resend-congratulations\/?$/,
   /^\/applications\/[^/]+\/account-link\/?$/,
@@ -181,6 +182,8 @@ const EMAIL_SENDING_PATHS = [
 ];
 // Enrolling in a stand-alone course from the school page (standalone-enrollment.sql) counts like applying.
 const PUBLIC_SUBMISSION_PATHS = [/^\/applications\/?$/, /^\/guest-applications\/?$/, /^\/school-requests\/?$/, /^\/guest-enrollments\/?$/, /^\/standalone-enrollments\/?$/, /^\/schools\/[^/]+\/donations\/?$/];
+// "Tell me when applications open": an open day or a computer lab signs up from one connection.
+const waitlistLimiter = rateLimit({ windowMs: 60 * 60 * 1000, max: 40, message: tooMany });
 // Applying without an account (routes/applications.ts, apply-first-join.sql).
 // Per IP here; the per-email limits (one code a minute, five an hour, five
 // tries per code) are kept in the database so every instance shares them.
@@ -356,6 +359,7 @@ app.use("/api", apiIpCeiling);
 app.use("/api", apiLimiter);
 app.use("/api", limitWrites(emailSendingLimiter, EMAIL_SENDING_PATHS));
 app.use("/api", limitWrites(publicSubmissionLimiter, PUBLIC_SUBMISSION_PATHS));
+app.use("/api", limitWrites(waitlistLimiter, [/^\/schools\/[^/]+\/waitlist\/?$/]));
 app.use("/api", limitWrites(heavyWorkLimiter, HEAVY_WORK_PATHS));
 app.use("/api", limitWrites(uploadLimiter, UPLOAD_PATHS));
 app.use("/api", limitWrites(chatUploadLimiter, CHAT_UPLOAD_PATHS));
@@ -409,6 +413,9 @@ app.use("/api", countServerErrors);
 
 // Maintenance mode (Platform Settings): super admins and a few others only (lib/maintenance.ts).
 app.use("/api", maintenanceGate);
+
+// Applications whose chosen time has come are open for the very request that asks (lib/scheduledOpenings.ts).
+app.use("/api", openingsGate);
 
 // Programs in "Deleted programs" (10-day bin): their courses and everything
 // in them are refused and scrubbed from lists for everyone, in one place

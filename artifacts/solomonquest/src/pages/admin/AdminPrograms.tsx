@@ -44,11 +44,13 @@ import { toast } from "sonner";
 import { useQueryClient } from "@tanstack/react-query";
 import type { Program } from "@workspace/api-client-react";
 import { LoadingRows } from "@/components/common/States";
-import { CURRENCIES, formatMoney } from "@/lib/admissions";
+import { api, CURRENCIES, formatMoney } from "@/lib/admissions";
 import { InstallmentChoice, installmentFields, MAX_INSTALLMENTS, type InstallmentMode } from "@/components/accounting/InstallmentChoice";
 import { day } from "@/components/accounting/shared";
 import { useQuery } from "@tanstack/react-query";
 import { t } from "@/i18n";
+import { openingProblem, OpeningTimeField } from "@/components/waitlist/OpeningTime";
+import { fromLocalInput, openingShort, toLocalInput, WAITLIST_KEY, type WaitlistResponse } from "@/lib/waitlist";
 import { BackLink } from "@/components/layout/BackLink";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ownFeeCents, RegistrationFeeFields, registrationFeeProblem, type RegistrationFeeValue } from "@/components/accounting/RegistrationFeeFields";
@@ -66,7 +68,11 @@ interface ProgramFormData {
   startDate: string;
   endDate: string;
   prerequisite: PrerequisiteValue;
+  /** A closed program opens by itself then ("" = not planned), on this device's clock. */
+  opensAt: string;
 }
+
+const opensAtOf = (p: Program | null | undefined) => (p as { opensAt?: string | null } | null | undefined)?.opensAt ?? null;
 
 const defaultForm: ProgramFormData = {
   name: "",
@@ -77,6 +83,7 @@ const defaultForm: ProgramFormData = {
   startDate: "",
   endDate: "",
   prerequisite: readPrerequisite(null, true),
+  opensAt: "",
 };
 
 interface ProgramRosterStudent {
@@ -466,10 +473,14 @@ function ProgramFormDialog({
           startDate: program.startDate ?? "",
           endDate: program.endDate ?? "",
           prerequisite: readPrerequisite(program.prerequisiteProgramId, program.prerequisiteApproval),
+          opensAt: toLocalInput(opensAtOf(program)),
         }
       : defaultForm
   );
   const { data: allPrograms, isError: programsFailed, refetch: refetchPrograms } = useListPrograms();
+
+  const { data: waitlist } = useQuery<WaitlistResponse>({ queryKey: WAITLIST_KEY, queryFn: () => api<WaitlistResponse>("/admissions/waitlist"), enabled: open && mode === "edit" });
+  const waiting = program ? (waitlist?.people ?? []).filter((p) => p.programId === program.id && !p.informedAt).length : 0;
 
   const set = (key: keyof ProgramFormData, value: string | boolean | PrerequisiteValue) =>
     setForm((f) => ({ ...f, [key]: value }));
@@ -497,6 +508,18 @@ function ProgramFormDialog({
       return;
     }
 
+    // Only what was changed here: a program that opened by itself while this
+    // window stood open isn't closed again by an old switch.
+    const activeChanged = mode === "create" || form.isActive !== (program?.isActive ?? true);
+    const openingChanged = form.opensAt !== toLocalInput(opensAtOf(program));
+    if (!form.isActive && openingChanged) {
+      const wrong = openingProblem(form.opensAt);
+      if (wrong) {
+        toast.error(wrong);
+        return;
+      }
+    }
+
     // A box emptied while editing is saved as empty: undefined was left out of
     // the request, and the old code, level or description came back.
     const text = (v: string) => v.trim() || (mode === "edit" ? (null as unknown as undefined) : undefined);
@@ -509,7 +532,8 @@ function ProgramFormDialog({
       code: text(form.code),
       level: text(form.level),
       description: text(form.description),
-      isActive: form.isActive,
+      ...(activeChanged ? { isActive: form.isActive } : {}),
+      ...(!form.isActive && openingChanged ? { opensAt: fromLocalInput(form.opensAt) } : {}),
     };
 
     if (mode === "create") {
@@ -613,6 +637,12 @@ function ProgramFormDialog({
             </div>
             <Switch aria-label={t("admin.programs.active")} checked={form.isActive} onCheckedChange={(v) => set("isActive", v)} />
           </div>
+          {!form.isActive && (
+            <div className="rounded-lg border p-3" data-testid="program-opening">
+              <OpeningTimeField value={form.opensAt} onChange={(v) => set("opensAt", v)} label={t("waitlist.schedule.programLabel")} hint={t("waitlist.schedule.programHint")} />
+            </div>
+          )}
+          {waiting > 0 && <p className="rounded-lg bg-muted/40 p-3 text-sm text-muted-foreground" data-testid="program-waiting">{t("waitlist.admin.programWaiting", { count: waiting })}</p>}
 
           {mode === "edit" && program && (
             <>
@@ -887,6 +917,7 @@ export default function AdminPrograms() {
                         >
                           {program.isActive ? t("admin.programs.active") : t("admin.programs.inactive")}
                         </Badge>
+                        {opensAtOf(program) && <p className="mt-1 text-xs text-muted-foreground" data-testid={`program-opens-${program.id}`}>{t("waitlist.schedule.programOpens", { when: openingShort(opensAtOf(program)) })}</p>}
                       </TableCell>
                       <TableCell className="text-right">
                         <div className="flex items-center justify-end gap-1">

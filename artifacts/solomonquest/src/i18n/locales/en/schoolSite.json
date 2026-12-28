@@ -58,8 +58,6 @@
     "paymentOpenFailed": "Couldn't open payment. You can pay from your application page.",
     "submittedToast": "Application submitted to {{school}}!",
     "notFoundBody": "We couldn't find that school. Check the address with the school, or find it in the list.",
-    "closedTitle": "Applications are closed for now",
-    "closedBody": "{{school}} isn't accepting applications right now. Ask the school for an invitation.",
     "backTo": "Back to {{school}}",
     "eyebrow": "Application",
     "title": "Apply to {{school}}",

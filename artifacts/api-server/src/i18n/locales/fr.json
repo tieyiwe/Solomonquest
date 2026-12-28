@@ -1,4 +1,16 @@
 {
+  "waitlist": {
+    "our_programs": "nos programmes",
+    "email": {
+      "subject_program": "Les candidatures sont ouvertes : {programName}",
+      "subject_school": "Les candidatures sont ouvertes : {schoolName}",
+      "message_program": "Bonne nouvelle ! Les candidatures pour {programName}, à {schoolName}, sont maintenant ouvertes.\n\nMerci de votre intérêt et de votre patience. Vous pouvez postuler en ligne dès aujourd'hui ; cela ne prend que quelques minutes. Nous serons heureux de recevoir votre candidature.",
+      "message_school": "Bonne nouvelle ! {schoolName} accepte maintenant les candidatures.\n\nMerci de votre intérêt et de votre patience. Vous pouvez postuler en ligne dès aujourd'hui ; cela ne prend que quelques minutes. Nous serons heureux de recevoir votre candidature.",
+      "apply": "Postuler maintenant",
+      "link": "Si le bouton ne fonctionne pas, copiez ce lien dans votre navigateur :",
+      "why": "Le {{date}}, vous avez demandé à {{school}} de vous prévenir à l'ouverture des candidatures. C'est le seul message que vous recevrez pour cette demande."
+    }
+  },
   "common": {
     "and": "et",
     "role": {
@@ -680,6 +692,12 @@
     "program_deleted": {
       "title": "Un programme a été supprimé",
       "body": "{{actor}} a supprimé le programme {{program}}. Il se trouve dans Programmes supprimés et sera définitivement supprimé le {{date}}, sauf si un administrateur le restaure."
+    },
+    "applications_opened": {
+      "school_title": "Les candidatures sont ouvertes",
+      "school_body": "Votre école accepte les candidatures depuis l'heure que vous avez choisie. Toutes les personnes de votre liste d'attente sont prévenues par e-mail.",
+      "program_title": "{{program}} est ouvert",
+      "program_body": "{{program}} a ouvert à l'heure que vous avez choisie. On peut postuler dès que les candidatures de l'école sont ouvertes elles aussi, et les personnes qui l'attendaient sont prévenues par e-mail."
     },
     "program_finished": {
       "title_single": "Un programme est terminé : {{program}}",

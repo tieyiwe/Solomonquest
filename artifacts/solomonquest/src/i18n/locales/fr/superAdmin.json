@@ -921,6 +921,8 @@
       "reminders": "Rappels",
       "digests": "Résumés par e-mail",
       "openings": "Avis « ouvert maintenant »",
+      "application_openings": "Candidatures ouvertes à la date prévue",
+      "application_waitlist": "E-mails aux personnes en attente",
       "due_soon": "Avis « bientôt dû »",
       "program_reminders": "Rappels des programmes",
       "zelle_repair": "Contrôle des paiements Zelle",

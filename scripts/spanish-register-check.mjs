@@ -19,15 +19,15 @@ const API = "artifacts/api-server/src";
 
 /** Where people are spoken to with "usted" (file name, or file:start of the key). The rest is "tú". */
 const USTED = [
-  "web/accounting", "web/zelle", "web/receipts", "web/giving", "web/schoolSite", "web/admissionPayments",
+  "web/accounting", "web/zelle", "web/receipts", "web/giving", "web/schoolSite", "web/admissionPayments", "web/waitlist",
   "web/student:tuition.", "web/parent:tuition.",
   "api:email.application.", "api:email.apply_code.", "api:email.application_received.", "api:email.enroll_code.", "api:email.enrollment_",
   "api:email.course_enrolled.", "api:email.sponsor_", "api:email.donation_thanks.", "api:email.admission_payment.",
-  "api:tuition.", "api:admission.", "api:zelle.", "api:disputes.",
+  "api:tuition.", "api:admission.", "api:waitlist.", "api:zelle.", "api:disputes.",
   ...["payment_received", "tuition_", "application_", "payout_changed", "enrollment_", "course_enrolled", "stray_card", "admissions_", "admission_", "donation_", "payment_dispute", "stripe_account"].map((n) => `api:notifications.${n}`),
 ];
 /** Parts of those files that are shown inside a "tú" screen. */
-const TU = ["web/admissionPayments:admin.", "web/admissionPayments:refunds.", "web/zelle:fee.admin", "web/giving:ask."];
+const TU = ["web/admissionPayments:admin.", "web/admissionPayments:refunds.", "web/zelle:fee.admin", "web/giving:ask.", "web/waitlist:admin.", "web/waitlist:schedule."];
 /** The server's error texts are shown on both kinds of page: each only has to be one or the other. */
 const EITHER = ["errors"];
 

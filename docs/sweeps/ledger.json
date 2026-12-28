@@ -1750,7 +1750,8 @@
   "Text tidied while it is being typed": null,
   "`keepalive` requests over 64 KB fail,": null,
   "A count on a button that isn't what is sent,": null,
-  "A second mail system nobody watches": null
+  "A second mail system nobody watches": null,
+  "A count-only request (HEAD) used to notice a missing table": null
  },
  "runs": [
   {

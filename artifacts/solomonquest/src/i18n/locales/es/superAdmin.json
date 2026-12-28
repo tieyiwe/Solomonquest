@@ -921,6 +921,8 @@
       "reminders": "Recordatorios",
       "digests": "Resúmenes por correo",
       "openings": "Avisos de \"ya abierto\"",
+      "application_openings": "Solicitudes abiertas en la fecha prevista",
+      "application_waitlist": "Correos a quienes esperan las solicitudes",
       "due_soon": "Avisos de \"vence pronto\"",
       "program_reminders": "Recordatorios de programas",
       "zelle_repair": "Revisión de pagos con Zelle",

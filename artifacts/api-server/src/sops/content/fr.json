@@ -154,7 +154,7 @@
       "problems": [
         { "q": "La personne n'a jamais reçu l'e-mail.", "a": "Demandez-lui de vérifier ses spams. Si elle affiche Expiré, supprimez-la et envoyez-en une nouvelle." },
         { "q": "J'ai invité quelqu'un avec le mauvais rôle.", "a": "Supprimez l'invitation en attente dans l'onglet Invitations et invitez-le à nouveau. Une fois la personne inscrite, utilisez Changer de rôle." },
-        { "q": "Quelqu'un dit que Rejoindre votre école ne l'a pas fait entrer dans l'école.", "a": "On rejoint désormais l'école en postulant : Rejoindre votre école ouvre votre formulaire de candidature, et le compte est créé quand vous l'acceptez. Si les candidatures sont fermées, la page lui demande de solliciter une invitation : envoyez-la ici." }
+        { "q": "Quelqu'un dit que Rejoindre votre école ne l'a pas fait entrer dans l'école.", "a": "On rejoint désormais une école par candidature : Rejoindre votre école ouvre votre formulaire, et le compte est créé quand vous l'approuvez. Si les candidatures sont fermées, la page propose votre liste d'attente ; pour admettre quelqu'un tout de suite, envoyez une invitation ici." }
       ]
     },
     "admin-bulk-import": {
@@ -284,7 +284,29 @@
       ],
       "problems": [
         { "q": "Je ne peux pas activer les frais de candidature.", "a": "Stripe n'est pas connecté ou ne peut pas encore accepter les cartes. Terminez la connexion à Stripe, ou activez Zelle dans Comptabilité > Paramètres de paiement." },
-        { "q": "Comment arrêter de recevoir des candidatures ?", "a": "Dans Admissions, touchez Fermer les candidatures. Les candidatures existantes restent, et la page de candidature invite les nouveaux visiteurs à vous demander une invitation." }
+        { "q": "Comment arrêter de recevoir des candidatures ?", "a": "Dans Admissions, touchez Fermer les candidatures. Les candidatures existantes restent, et les nouveaux visiteurs peuvent laisser leur nom et leur e-mail sur votre liste d'attente." }
+      ]
+    },
+    "admin-waiting-list": {
+      "title": "Prévoir l'ouverture des candidatures et utiliser la liste d'attente",
+      "summary": "Choisissez le jour où les candidatures s'ouvrent d'elles-mêmes et voyez qui a demandé à être prévenu.",
+      "before": [
+        "Votre formulaire de candidature, les frais et les programmes sont prêts."
+      ],
+      "steps": [
+        { "action": "Tant que les candidatures sont fermées, repérez Ouvrez les candidatures à la date de votre choix, touchez Choisir une date, indiquez le jour et l'heure, puis Enregistrer la date.", "where": "Admissions", "tip": "L'heure est celle de votre appareil ; le fuseau horaire est indiqué sous le champ. Vous pouvez toujours ouvrir plus tôt avec Publier maintenant, ou annuler la date." },
+        { "action": "Pour un seul programme, modifiez-le, désactivez Actif et choisissez quand il s'ouvre automatiquement.", "where": "Programmes", "tip": "Un programme fermé avec une date d'ouverture, ou une date de début à venir, apparaît sur votre page comme Ouverture prochaine." },
+        { "action": "Ouvrez la Liste d'attente pour voir qui attend : nom, e-mail, programme, date et heure d'inscription.", "where": "Admissions > Liste d'attente", "tip": "Télécharger la liste enregistre un tableur, pour contacter vous-même les personnes." },
+        { "action": "Sous Vos messages, lisez le texte que voient les visiteurs et l'e-mail qu'ils reçoivent. Modifiez-les si vous le souhaitez, touchez M'envoyer un test, puis Enregistrer les messages.", "tip": "Le texte standard suit la langue de chaque visiteur. Votre propre texte s'affiche tel que vous l'avez écrit." },
+        { "action": "Ouvrez les candidatures, ou laissez la date arriver. Chaque personne en attente reçoit un e-mail avec le lien pour postuler.", "warning": "Les e-mails ne peuvent pas être rappelés. Vérifiez d'abord le formulaire, les frais et les tarifs." }
+      ],
+      "done": [
+        "Admissions affiche la date prévue, ou que les candidatures sont ouvertes.",
+        "Sur la liste d'attente, les personnes passent de En attente à Prévenus, avec l'heure de l'envoi."
+      ],
+      "problems": [
+        { "q": "Quelqu'un attend toujours alors que les candidatures sont ouvertes.", "a": "Cette personne attend un programme encore fermé. Elle sera prévenue à l'ouverture de ce programme." },
+        { "q": "Il est indiqué qu'un e-mail n'a pas pu être remis.", "a": "Nous avons essayé pendant environ trois jours. Vérifiez l'adresse sur la liste et contactez la personne autrement." }
       ]
     },
     "admin-review-applications": {

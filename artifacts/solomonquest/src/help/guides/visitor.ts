@@ -98,7 +98,7 @@ export const visitorGuides: Guide[] = [
       ]),
     },
     steps: [
-      { title: "Open the application", text: "On the school's page, tap Apply Now, or Apply on the program you want. No account needed.", screen: "apply", target: "wiz:0", tip: "Applications can be closed between intakes. The page will say so if they are: ask the school for an invitation instead." },
+      { title: "Open the application", text: "On the school's page, tap Apply Now, or Apply on the program you want. No account needed.", screen: "apply", target: "wiz:0", tip: "Applications can be closed between intakes. The page then offers to tell you by email when they open: leave your name and email address." },
       { title: "Choose your program", text: "Tap the program you want to apply to: you see its price and dates. Its courses are selected for you.", target: "c1", set: { c1: { on: true } } },
       { title: "Continue", text: "Tap Continue to enter your details.", target: "continue" },
       { title: "Your name and email", text: "Enter your first and last name and your email address, then tap Email me a code.", screen: "you", target: "gsend", set: { gfirst: { value: "Amara" }, glast: { value: "Okafor" }, gemail: { value: "amara@example.com" } } },

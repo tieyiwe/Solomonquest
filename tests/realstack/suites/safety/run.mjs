@@ -611,6 +611,7 @@ const traced = () => {
     insert into notes (owner_id, school_id, title, content) values ('${k}', '${s}', 'my note', 'diary of ${KID}'), ('${t}', '${s}', 'teacher note', 'worried about ${KID}');
     insert into forum_topics (id, school_id, course_id, author_id, title, content) values ('88888888-8888-4888-8888-888888888888', '${s}', '${c}', '${k}', 'Question', 'from ${KID}');
     insert into notifications (user_id, school_id, type, title, body, link) values ('${k}', '${s}', 'grade', 'Graded', 'Hello Zedekiah', null), ('${t}', '${s}', 'submission', 'New work', '${KID} handed in Essay', '/students/${k}'), ('${par}', '${s}', 'grade', 'Grade', '${KID} got 17/20', null);
+    insert into application_waitlist (school_id, name, email) values ('${s}', 'Zedekiah Quillfeather', 'zq-kid@trace.test');
     insert into invitations (school_id, email, first_name, last_name, role, token, invited_by, expires_at) values ('${s}', 'zq-kid@trace.test', 'Zedekiah', 'Quillfeather', 'student', 'tok-trace', '${ad}', now() + interval '5 days');
     insert into admission_payments (school_id, application_id, payer_kind, payer_name, payer_email, student_name, due_when, registration_cents, status, paid_at) values ('${s}', '66666666-6666-4666-8666-666666666666', 'applicant', 'Pat Parent', 'p1@x.test', '${KID}', 'approval', 5000, 'kept', now());
     insert into donations (school_id, donor_name, donor_email, amount_cents, method, status, reference, message) values ('${s}', 'Pat Parent', 'p1@x.test', 500, 'other', 'received', 'D-9', 'in honour of ${KID}');

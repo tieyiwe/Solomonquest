@@ -29,6 +29,7 @@ const AdminAccounting = lazy(() => import("@/pages/admin/AdminAccounting"));
 const AdminPrograms = lazy(() => import("@/pages/admin/AdminPrograms"));
 const AdminTerms = lazy(() => import("@/pages/admin/AdminTerms"));
 const AdminAdmissions = lazy(() => import("@/pages/admin/AdminAdmissions"));
+const AdminWaitlist = lazy(() => import("@/pages/admin/AdminWaitlist"));
 const AdminAdmissionSettings = lazy(() => import("@/pages/admin/AdminAdmissionSettings"));
 const ApplicationStatus = lazy(() => import("@/pages/school/ApplicationStatus"));
 const GuestApplicationStatus = lazy(() => import("@/pages/school/GuestApplicationStatus"));
@@ -232,6 +233,9 @@ export function Router() {
         </Route>
         <Route path="/dashboard/admin/admissions">
           <ProtectedRoute allowedRoles={["admin", "super_admin"]}><AdminAdmissions /></ProtectedRoute>
+        </Route>
+        <Route path="/dashboard/admin/admissions/waitlist">
+          <ProtectedRoute allowedRoles={["admin", "super_admin"]}><AdminWaitlist /></ProtectedRoute>
         </Route>
         <Route path="/dashboard/admin/admissions/settings">
           <ProtectedRoute allowedRoles={["admin", "super_admin"]}><AdminAdmissionSettings /></ProtectedRoute>

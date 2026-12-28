@@ -94,4 +94,5 @@ export const SQL_OBJECTS: Record<string, string> = {
   "course-class-time.sql": "c:courses.class_start_time",
   "prerequisites.sql": "c:programs.prerequisite_program_id c:programs.prerequisite_approval c:courses.prerequisite_course_id c:courses.prerequisite_approval c:student_applications.prerequisite_state c:student_applications.prerequisite_approved_by c:student_applications.prerequisite_approved_at",
   "view-as-standing.sql": "f:sq_end_views f:sq_sign_in_open f:sq_view_before f:sq_view_after c:school_change_log.view_as",
+  "application-waitlist.sql": "t:application_waitlist f:claim_application_waitlist c:schools.applications_open_at c:programs.opens_at c:school_admission_settings.waitlist_title c:school_admission_settings.waitlist_message c:school_admission_settings.waitlist_email_subject c:school_admission_settings.waitlist_email_message",
 };

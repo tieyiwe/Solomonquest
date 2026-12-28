@@ -12,6 +12,8 @@ import { dispatchDueDigests } from "./digestDispatcher";
 import { dispatchDueOpenings } from "./availability";
 import { dispatchDueSoon } from "./dueSoon";
 import { dispatchProgramReminders } from "./programReminders";
+import { openDueApplications } from "./scheduledOpenings";
+import { dispatchWaitlist, pruneWaitlist } from "./applicationWaitlist";
 import { invalidateHiddenIndex } from "./deletedPrograms";
 import { repairConfirmedWithoutEntry } from "./zellePayments";
 
@@ -44,6 +46,8 @@ export interface ScheduledRunResult {
   openings: number;
   dueSoon: number;
   programReminders: number;
+  applicationsOpened: number;
+  waitlistTold: number;
   retention: { notifications_deleted: number; usage_events_deleted: number } | "skipped" | "not_due" | "unavailable";
   ms: number;
 }
@@ -101,6 +105,8 @@ async function runApiCleanupIfDue(): Promise<void> {
   await pruneHelp();
   await pruneDeletedWork();
   await pruneSchoolRecords();
+  const waitlist = await pruneWaitlist();
+  if (waitlist) logger.warn({ err: waitlist.message }, "[retention] application_waitlist cleanup skipped");
   const leavers = await pruneCourseLeavers();
   if (leavers) logger.warn({ err: leavers.message }, "[retention] course_leavers cleanup skipped");
   await pruneHealthLog();
@@ -210,6 +216,9 @@ async function purgeDeletedProgramsIfDue(): Promise<number> {
 
 async function runOnce(): Promise<ScheduledRunResult> {
   const t0 = Date.now();
+  // Applications whose chosen time has come, before anything slower; then the people waiting for them.
+  const applicationsOpened = await healthJob("application_openings", openDueApplications, 0);
+  const waitlistTold = await healthJob("application_waitlist", dispatchWaitlist, 0);
   const [reminders, digests, openings] = await Promise.all([
     healthJob("reminders", dispatchDueReminders, 0),
     healthJob("digests", dispatchDueDigests, 0),
@@ -228,7 +237,7 @@ async function runOnce(): Promise<ScheduledRunResult> {
   await healthJob("cleanup", runApiCleanupIfDue, undefined);
   // Announcements whose sending stopped half-way (a server that went to sleep).
   await healthJob("announcements", finishAnnouncements, undefined);
-  return { reminders, digests, openings, dueSoon, programReminders, retention, ms: Date.now() - t0 };
+  return { reminders, digests, openings, dueSoon, programReminders, applicationsOpened, waitlistTold, retention, ms: Date.now() - t0 };
 }
 
 /** Runs every scheduled job once. Concurrent callers in this process share one run. */

@@ -45,7 +45,22 @@ export interface PublicProgram {
   admissionPayments?: PaymentQuotes;
 }
 
+/** A closed program that is coming back: people can ask to be told. */
+export interface OpeningProgram {
+  id: string;
+  name: string;
+  code: string | null;
+  level: string | null;
+  description: string | null;
+  startDate: string | null;
+  endDate: string | null;
+  opensAt: string | null;
+}
+
 export interface PublicAdmissions {
+  /** The school's own words for the waiting list; null: the standard ones. Older servers omit both. */
+  waitlist?: { title: string | null; message: string | null };
+  opening?: OpeningProgram[];
   admissionPayments?: PaymentQuotes;
   applicationFee: FeeInfo;
   /** How an application fee can be paid; older servers omit it. */
@@ -164,9 +179,9 @@ export async function api<T = unknown>(path: string, init: RequestInit = {}): Pr
 }
 
 /** Public: no session needed. */
-export async function fetchPublicAdmissions(schoolId: string): Promise<PublicAdmissions | null> {
+export async function fetchPublicAdmissions(schoolId: string, programId?: string | null): Promise<PublicAdmissions | null> {
   try {
-    const res = await publicFetch(`/api/schools/${encodeURIComponent(schoolId)}/admissions/public`);
+    const res = await publicFetch(`/api/schools/${encodeURIComponent(schoolId)}/admissions/public${programId ? `?program=${encodeURIComponent(programId)}` : ""}`);
     if (!res.ok) return null;
     return (await res.json()) as PublicAdmissions;
   } catch {

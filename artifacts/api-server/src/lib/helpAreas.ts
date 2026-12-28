@@ -75,7 +75,7 @@ const NEVER: Never[] = [
   { path: /^\/(guest-[a-z]+)(\/|$)/ },
   { path: /^\/applications$/, methods: ["POST"] },
   { path: /^\/applications\/[^/]+\/(fee-checkout|admission-payment\/(checkout|confirm|terms))(\/|$)/ },
-  { path: /^\/schools\/[^/]+\/donations(\/|$)/, methods: W },
+  { path: /^\/schools\/[^/]+\/(donations|waitlist)(\/|$)/, methods: W },
   // Speaking in their name.
   { path: /^\/(chat|messages|forum|video)(\/|$)/, methods: W },
   // Their private notes.

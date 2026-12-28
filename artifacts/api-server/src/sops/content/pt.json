@@ -154,7 +154,7 @@
       "problems": [
         { "q": "A pessoa não recebeu o e-mail.", "a": "Peça que confira a caixa de spam. Se aparecer Expirado, exclua o convite e envie outro." },
         { "q": "Convidei alguém com a função errada.", "a": "Exclua o convite pendente na aba Convites e convide de novo. Depois que a pessoa entrar, use Alterar função." },
-        { "q": "Alguém diz que Entre na sua escola não o tornou membro.", "a": "Agora a entrada é por candidatura: Entre na sua escola abre o seu formulário, e a conta é criada quando você aprova. Se as inscrições estiverem fechadas, a página pede que a pessoa solicite um convite: envie-o aqui." }
+        { "q": "Alguém diz que Entre na sua escola não o tornou membro.", "a": "Agora a entrada é por inscrição: Entrar na sua escola abre o formulário de inscrição, e a conta é criada quando você aprova. Se as inscrições estiverem fechadas, a página oferece a sua lista de espera; para admitir alguém já, envie um convite aqui." }
       ]
     },
     "admin-bulk-import": {
@@ -284,7 +284,29 @@
       ],
       "problems": [
         { "q": "Não consigo ativar a taxa de candidatura.", "a": "O Stripe não está conectado ou ainda não aceita cartão. Conclua a conexão do Stripe ou ative o Zelle em Contabilidade > Configurações de pagamento." },
-        { "q": "Como paro de receber candidaturas?", "a": "Em Admissões, toque em Encerrar candidaturas. As candidaturas existentes continuam lá, e a página de inscrição orienta novos visitantes a pedir um convite." }
+        { "q": "Como paro de receber candidaturas?", "a": "Em Admissões, toque em Encerrar candidaturas. As candidaturas existentes permanecem, e novos visitantes podem deixar nome e e-mail na sua lista de espera." }
+      ]
+    },
+    "admin-waiting-list": {
+      "title": "Planejar a abertura das inscrições e usar a lista de espera",
+      "summary": "Escolha o dia em que as inscrições abrem sozinhas e veja quem pediu para ser avisado.",
+      "before": [
+        "Seu formulário de inscrição, a taxa e os programas estão prontos."
+      ],
+      "steps": [
+        { "action": "Com as inscrições fechadas, encontre Abra as inscrições na data que você escolher, toque em Escolher data, defina o dia e a hora e depois Salvar data.", "where": "Admissões", "tip": "O horário segue o relógio do seu aparelho; o fuso aparece abaixo do campo. Você ainda pode abrir antes com Publicar agora ou cancelar a data." },
+        { "action": "Para planejar só um programa, edite-o, desative Ativo e escolha quando ele abre sozinho.", "where": "Programas", "tip": "Um programa fechado com data de abertura, ou com início no futuro, aparece na sua página como Abre em breve." },
+        { "action": "Abra a Lista de espera para ver quem está esperando: nome, e-mail, programa e a data e hora em que entrou.", "where": "Admissões > Lista de espera", "tip": "Baixar lista salva uma planilha, para você mesmo entrar em contato com as pessoas." },
+        { "action": "Em Suas mensagens, leia o texto que os visitantes veem e o e-mail que recebem. Altere se quiser, toque em Enviar um teste para mim e depois em Salvar mensagens.", "tip": "O texto padrão segue o idioma de cada visitante. O seu próprio texto aparece como você o escreveu." },
+        { "action": "Abra as inscrições ou deixe a data chegar. Todos os que esperam recebem um e-mail com o link para se candidatar.", "warning": "Os e-mails não podem ser desfeitos. Confira antes o formulário, a taxa e os preços." }
+      ],
+      "done": [
+        "Admissões mostra a data planejada ou que as inscrições estão abertas.",
+        "Na lista de espera, as pessoas passam de Aguardando para Avisados, com a hora do aviso."
+      ],
+      "problems": [
+        { "q": "Alguém continua esperando, embora as inscrições estejam abertas.", "a": "A pessoa perguntou por um programa que ainda está fechado. Ela é avisada quando esse programa abrir." },
+        { "q": "Aparece que um e-mail não pôde ser entregue.", "a": "Tentamos por cerca de três dias. Confira o endereço na lista e fale com a pessoa de outra forma." }
       ]
     },
     "admin-review-applications": {

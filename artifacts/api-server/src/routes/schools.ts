@@ -1,4 +1,6 @@
 import { refuseSchoolOwesMoney } from "../lib/moneyOwed";
+import { forgetNextOpening, OPENING_SETUP, OPENING_WHILE_OPEN, readOpening } from "../lib/scheduledOpenings";
+import { dispatchWaitlistSoon } from "../lib/applicationWaitlist";
 import { appUrl, OWN_ORIGINS } from "../lib/appUrl";
 import { Router, type IRouter } from "express";
 import { randomBytes } from "crypto";
@@ -710,6 +712,12 @@ router.patch("/schools/:id", requireAuth, async (req: AuthenticatedRequest, res)
     res.status(400).json({ error: "applicationsOpen must be true or false" });
     return;
   }
+  // Applications that open by themselves later (lib/scheduledOpenings.ts).
+  const opening = readOpening(req.body.applicationsOpenAt);
+  if (!opening.ok) {
+    res.status(400).json({ code: opening.code, error: opening.error });
+    return;
+  }
   if (logoUrl !== undefined && logoUrl !== null && logoUrl !== "" && !/^https?:\/\//i.test(String(logoUrl))) {
     res.status(400).json({ error: "Logo must be a web address starting with https://" });
     return;
@@ -733,12 +741,29 @@ router.patch("/schools/:id", requireAuth, async (req: AuthenticatedRequest, res)
   if (website !== undefined) updates.website = blankToNull(website);
   if (country !== undefined) updates.country = blankToNull(country);
 
-  const { data, error } = await supabaseAdmin
-    .from("schools")
-    .update(updates)
-    .eq("id", id)
-    .select()
-    .single();
+  if (applicationsOpen !== undefined || opening.at !== undefined) {
+    const { data: now, error: nowError } = await supabaseAdmin.from("schools").select("*").eq("id", id).maybeSingle();
+    if (nowError) {
+      res.status(503).json({ code: "try_again", error: "Something went wrong. Please try again." });
+      return;
+    }
+    if (opening.at && !(now && "applications_open_at" in now)) {
+      res.status(503).json(OPENING_SETUP);
+      return;
+    }
+    const willBeOpen = typeof applicationsOpen === "boolean" ? applicationsOpen : now?.applications_open === true;
+    if (opening.at && willBeOpen) {
+      res.status(409).json(OPENING_WHILE_OPEN);
+      return;
+    }
+    // Open now: a date planned earlier has nothing left to do.
+    if (now && "applications_open_at" in now && (willBeOpen || opening.at !== undefined)) updates.applications_open_at = willBeOpen ? null : opening.at;
+  }
+
+  let change = supabaseAdmin.from("schools").update(updates).eq("id", id);
+  // A date chosen in the moment somebody else opened applications would close nothing and plan nothing.
+  if (opening.at && applicationsOpen === undefined) change = change.eq("applications_open", false);
+  const { data, error } = await change.select().single();
 
   if (error && /description|website|country/.test(error.message ?? "") && /column|schema cache/i.test(error.message ?? "")) {
     // school-profile.sql not run yet: say so instead of "saved" (the text was being thrown away).
@@ -756,6 +781,9 @@ router.patch("/schools/:id", requireAuth, async (req: AuthenticatedRequest, res)
   }
 
   res.json(mapSchool(data));
+  if (applicationsOpen !== undefined || opening.at !== undefined) forgetNextOpening();
+  // Opened (or reactivated while open): the people who asked to be told hear it now.
+  if (applicationsOpen === true || isActive === true) dispatchWaitlistSoon();
 });
 
 // Ownership moves only through routes/ownership-transfer.ts: the owner starts a
@@ -992,6 +1020,8 @@ function mapSchool(s: Record<string, unknown>) {
     customDomain: s.custom_domain ?? null,
     customDomainStatus: s.custom_domain_status ?? "unset",
     applicationsOpen: s.applications_open ?? false,
+    /** When they open by themselves (null: not planned). */
+    applicationsOpenAt: s.applications_open === true ? null : (s.applications_open_at ?? null),
     defaultLocale: s.default_locale ?? null,
     assignment_routing: s.assignment_routing ?? null,
     // Also expose camelCase aliases for backward compat

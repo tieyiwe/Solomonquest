@@ -154,7 +154,7 @@
       "problems": [
         { "q": "No le llegó el correo.", "a": "Pídele que revise el correo no deseado. Si dice Vencido, elimina la invitación y envía una nueva." },
         { "q": "Invité a alguien con el rol equivocado.", "a": "Elimina la invitación pendiente en la pestaña Invitaciones e invítalo de nuevo. Si ya entró, usa Cambiar rol." },
-        { "q": "Alguien dice que Unirse a una escuela no lo hizo miembro.", "a": "Ahora se entra por solicitud: Unirse a una escuela abre tu formulario, y la cuenta se crea cuando lo apruebas. Si las solicitudes están cerradas, la página pide solicitar una invitación: envíasela desde aquí." }
+        { "q": "Alguien dice que Unirse a una escuela no lo hizo miembro.", "a": "Ahora se entra por solicitud: Unirte a tu escuela abre tu formulario, y la cuenta se crea cuando la apruebas. Si las solicitudes están cerradas, la página ofrece tu lista de espera; para admitir a alguien enseguida, envía una invitación aquí." }
       ]
     },
     "admin-bulk-import": {
@@ -284,7 +284,29 @@
       ],
       "problems": [
         { "q": "No puedo activar la cuota de solicitud.", "a": "Stripe no está conectado o todavía no acepta tarjetas. Termina de conectar Stripe o activa Zelle en Contabilidad > Configuración de pagos." },
-        { "q": "¿Cómo dejo de recibir solicitudes?", "a": "En Admisiones, toca Cerrar solicitudes. Las solicitudes existentes se conservan, y la página de solicitud indica a los nuevos visitantes que te pidan una invitación." }
+        { "q": "¿Cómo dejo de recibir solicitudes?", "a": "En Admisiones, toca Cerrar solicitudes. Las solicitudes existentes se quedan, y los nuevos visitantes pueden dejar su nombre y su correo en tu lista de espera." }
+      ]
+    },
+    "admin-waiting-list": {
+      "title": "Planificar la apertura de solicitudes y usar la lista de espera",
+      "summary": "Elige el día en que las solicitudes se abren solas y mira quién pidió un aviso.",
+      "before": [
+        "Tu formulario de solicitud, la cuota y los programas están listos."
+      ],
+      "steps": [
+        { "action": "Con las solicitudes cerradas, busca Abre las solicitudes en la fecha que elijas, toca Elegir fecha, indica el día y la hora y luego Guardar fecha.", "where": "Admisiones", "tip": "La hora es la de tu dispositivo; la zona horaria aparece debajo del campo. Puedes abrir antes con Publicar ahora, o cancelar la fecha." },
+        { "action": "Para planificar un solo programa, edítalo, desactiva Activo y elige cuándo se abre automáticamente.", "where": "Programas", "tip": "Un programa cerrado con fecha de apertura, o con inicio en el futuro, aparece en tu página como Apertura próxima." },
+        { "action": "Abre la Lista de espera para ver quién espera: nombre, correo, programa, y la fecha y hora en que se apuntó.", "where": "Admisiones > Lista de espera", "tip": "Descargar lista guarda una hoja de cálculo, para que contactes tú con las personas." },
+        { "action": "En Tus mensajes, lee el texto que ven los visitantes y el correo que reciben. Cámbialos si quieres, toca Enviarme una prueba y luego Guardar mensajes.", "tip": "El texto estándar sigue el idioma de cada visitante. Tu propio texto se muestra como lo escribiste." },
+        { "action": "Abre las solicitudes o deja que llegue la fecha. Cada persona que espera recibe un correo con el enlace para presentar su solicitud.", "warning": "Los correos no se pueden deshacer. Revisa antes el formulario, la cuota y los precios." }
+      ],
+      "done": [
+        "Admisiones muestra la fecha prevista, o que las solicitudes están abiertas.",
+        "En la lista de espera, las personas pasan de En espera a Avisados, con la hora del aviso."
+      ],
+      "problems": [
+        { "q": "Alguien sigue esperando aunque las solicitudes están abiertas.", "a": "Preguntó por un programa que sigue cerrado. Recibirá el aviso cuando se abra ese programa." },
+        { "q": "Dice que no se pudo entregar un correo.", "a": "Lo intentamos durante unos tres días. Revisa la dirección en la lista y contacta con la persona de otra forma." }
       ]
     },
     "admin-review-applications": {

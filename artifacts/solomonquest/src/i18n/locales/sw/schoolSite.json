@@ -58,8 +58,6 @@
     "paymentOpenFailed": "Imeshindikana kufungua malipo. Unaweza kulipa kwenye ukurasa wa ombi lako.",
     "submittedToast": "Ombi limetumwa kwa {{school}}!",
     "notFoundBody": "Hatukuweza kupata shule hiyo. Hakikisha anwani kwa shule, au itafute kwenye orodha.",
-    "closedTitle": "Maombi yamefungwa kwa sasa",
-    "closedBody": "{{school}} haipokei maombi kwa sasa. Iombe shule ikutumie mwaliko.",
     "backTo": "Rudi {{school}}",
     "eyebrow": "Ombi",
     "title": "Omba kujiunga na {{school}}",

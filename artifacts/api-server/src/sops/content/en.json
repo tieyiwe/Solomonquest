@@ -189,7 +189,7 @@
       "problems": [
         { "q": "They never got the email.", "a": "Ask them to check spam. If it shows Expired, delete the invitation and send a new one." },
         { "q": "I invited someone with the wrong role.", "a": "Delete the pending invitation on the Invitations tab and invite them again. After they join, use Change Role instead." },
-        { "q": "Someone says Join your school didn't make them a member.", "a": "Joining is by application now: Join your school opens your application form, and the account is created when you approve it. If applications are closed, the page asks them to request an invitation: send one here." }
+        { "q": "Someone says Join your school didn't make them a member.", "a": "Joining is by application now: Join your school opens your application form, and the account is created when you approve it. If applications are closed, the page offers your waiting list instead; to let someone in right away, send an invitation here." }
       ],
       "related": ["admin-bulk-import", "admin-parent-links", "admin-roles-and-removal"]
     },
@@ -349,9 +349,37 @@
       ],
       "problems": [
         { "q": "I can't switch on the application fee.", "a": "Stripe isn't connected or can't take card payments yet. Finish connecting Stripe, or turn on Zelle in Accounting > Payment settings." },
-        { "q": "How do I stop taking applications?", "a": "On Admissions, tap Close Applications. Existing applications stay, and the apply page tells new visitors to ask you for an invitation." }
+        { "q": "How do I stop taking applications?", "a": "On Admissions, tap Close Applications. Existing applications stay, and new visitors can leave their name and email on your waiting list." }
       ],
       "related": ["admin-review-applications", "admin-programs-pricing", "admin-tuition-fees", "admin-zelle-setup"]
+    },
+    {
+      "id": "admin-waiting-list",
+      "category": "admissions",
+      "audience": "admin",
+      "minutes": 5,
+      "updated": "2026-12-28",
+      "title": "Plan when applications open, and use the waiting list",
+      "summary": "Choose the day applications open by themselves, and see who asked to be told.",
+      "before": [
+        "Your application form, fee and programs are ready."
+      ],
+      "steps": [
+        { "action": "While applications are closed, find Open applications on a date you choose, tap Choose a date, pick the day and time, then Save date.", "where": "Admissions", "link": "/dashboard/admin/admissions", "tip": "The time is on your device's clock; the time zone is shown under the box. You can still open earlier with Publish Now, or cancel the date." },
+        { "action": "To plan one program only, edit it, switch Active off and choose when it opens by itself.", "where": "Programs", "link": "/dashboard/admin/programs", "tip": "A closed program with an opening date, or a start date in the future, is shown on your page as Opening soon." },
+        { "action": "Open Waiting list to see who is waiting: name, email, program, and the date and time they joined.", "where": "Admissions > Waiting list", "link": "/dashboard/admin/admissions/waitlist", "tip": "Download list saves it as a spreadsheet, for contacting people yourself." },
+        { "action": "On Your messages, read the text visitors see and the email they get. Change them if you like, tap Send me a test, then Save messages.", "tip": "The standard text follows each visitor's language. Your own text is shown as you wrote it." },
+        { "action": "Open applications, or let the date arrive. Everyone waiting gets one email with the link to apply.", "warning": "The emails can't be taken back. Check your form, fee and prices first." }
+      ],
+      "done": [
+        "Admissions shows the planned date, or Applications are LIVE.",
+        "On the waiting list, people move from Waiting to Informed with the time they were told."
+      ],
+      "problems": [
+        { "q": "Someone is still waiting although applications are open.", "a": "They asked about a program that is still closed. They are told when that program opens." },
+        { "q": "It says an email couldn't be delivered.", "a": "We tried for about three days. Check the address on the list and contact the person another way." }
+      ],
+      "related": ["admin-admissions-setup", "admin-review-applications", "admin-programs-pricing"]
     },
     {
       "id": "admin-review-applications",

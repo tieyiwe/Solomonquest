@@ -1,4 +1,16 @@
 {
+  "waitlist": {
+    "our_programs": "nuestros programas",
+    "email": {
+      "subject_program": "Las solicitudes ya están abiertas: {programName}",
+      "subject_school": "Las solicitudes ya están abiertas: {schoolName}",
+      "message_program": "¡Buenas noticias! Las solicitudes para {programName}, en {schoolName}, ya están abiertas.\n\nGracias por su interés y su paciencia. Puede presentar su solicitud en línea hoy mismo; solo le tomará unos minutos. Será un placer recibirla.",
+      "message_school": "¡Buenas noticias! {schoolName} ya acepta solicitudes.\n\nGracias por su interés y su paciencia. Puede presentar su solicitud en línea hoy mismo; solo le tomará unos minutos. Será un placer recibirla.",
+      "apply": "Presentar mi solicitud",
+      "link": "Si el botón no funciona, copie este enlace en su navegador:",
+      "why": "El {{date}} usted pidió a {{school}} que le avisara cuando se abrieran las solicitudes. Este es el único mensaje que recibirá por esa petición."
+    }
+  },
   "common": {
     "and": "y",
     "role": {
@@ -680,6 +692,12 @@
     "program_deleted": {
       "title": "Se eliminó un programa",
       "body": "{{actor}} eliminó el programa {{program}}. Está en Programas eliminados y se eliminará de forma permanente el {{date}}, a menos que un administrador lo restaure."
+    },
+    "applications_opened": {
+      "school_title": "Las solicitudes ya están abiertas",
+      "school_body": "Tu escuela empezó a recibir solicitudes a la hora que elegiste. Todas las personas de tu lista de espera reciben un aviso por correo.",
+      "program_title": "{{program}} ya está abierto",
+      "program_body": "{{program}} se abrió a la hora que elegiste. Se puede solicitar cuando las solicitudes de la escuela también estén abiertas, y quienes lo esperaban reciben un aviso por correo."
     },
     "program_finished": {
       "title_single": "Terminó un programa: {{program}}",

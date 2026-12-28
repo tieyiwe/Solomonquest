@@ -1,4 +1,5 @@
 import { findAccountByEmail } from "../lib/guestApplications";
+import { comesBack, waitlistText } from "../lib/applicationWaitlist";
 import { prerequisitesOf, publicPrerequisite } from "../lib/prerequisites";
 import { missingForApplication } from "./applications";
 import { linkWithSchool } from "../lib/notificationSchool";
@@ -182,7 +183,15 @@ router.get("/schools/:id/admissions/public", optionalAuth, async (req: Authentic
 
   const needs = await prerequisitesOf("program", programs ?? []).catch(() => new Map());
 
+  // Closed for now, and coming back: shown as "Opening soon", with the list to be told.
+  // A closed program somebody has the link of (?program=) is named too, so they can ask for it.
+  const asked = typeof req.query.program === "string" ? req.query.program : "";
+  const words = waitlistText(settings);
   res.json({
+    waitlist: { title: words.title, message: words.message },
+    opening: (programs ?? [])
+      .filter((p) => comesBack(p) || (p.id === asked && p.is_active === false && !p.deleted_at))
+      .map((p) => ({ id: p.id, name: p.name, code: p.code ?? null, level: p.level ?? null, description: p.description ?? null, startDate: p.start_date ?? null, endDate: p.end_date ?? null, opensAt: p.opens_at ?? null })),
     admissionPayments: admissionPaymentsOf(null),
     applicationFee: { required: schoolFee.required, amountCents: schoolFee.amountCents, currency: schoolFee.currency },
     // How an application fee can be paid: card (Stripe) and/or Zelle (USD only).

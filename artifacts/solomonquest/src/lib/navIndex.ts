@@ -104,6 +104,7 @@ const SUBPAGES: SubDef[] = [
   { id: "programs-list", parent: "/dashboard/admin/programs", titleKey: "admin.programs.tabPrograms", href: "/dashboard/admin/programs?tab=programs" },
   { id: "programs-deleted", parent: "/dashboard/admin/programs", titleKey: "admin.programs.tabDeleted", href: "/dashboard/admin/programs?tab=deleted", icon: Trash2 },
   // Admin › Admissions
+  { id: "admissions-waitlist", parent: "/dashboard/admin/admissions", titleKey: "waitlist.admin.title", href: "/dashboard/admin/admissions/waitlist" },
   { id: "admissions-settings", parent: "/dashboard/admin/admissions", titleKey: "admin.admissionSettings.title", href: "/dashboard/admin/admissions/settings", icon: Settings },
   { id: "admissions-details", parent: "/dashboard/admin/admissions", titleKey: "admin.admissionSettings.tabDetails", href: "/dashboard/admin/admissions/settings?tab=details" },
   { id: "admissions-fee", parent: "/dashboard/admin/admissions", titleKey: "admin.admissionSettings.applicationFee", href: "/dashboard/admin/admissions/settings?tab=fee", icon: CreditCard },

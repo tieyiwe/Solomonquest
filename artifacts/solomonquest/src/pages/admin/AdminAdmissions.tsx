@@ -15,6 +15,8 @@ import {
   type AdmissionSummary,
   type CongratsEmailResult,
 } from "@/components/admissions/AdmissionConfirmedDialog";
+import { ScheduleOpening } from "@/components/waitlist/OpeningTime";
+import { WAITLIST_KEY, type WaitlistResponse } from "@/lib/waitlist";
 import { StudentDetailDialog } from "@/components/StudentDetailDialog";
 import { AdmissionsBulkActions } from "@/components/admissions/AdmissionsBulkActions";
 import { useBulkSelection } from "@/components/bulk/useBulkSelection";
@@ -29,7 +31,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { HeartHandshake } from "lucide-react";
+import { BellRing, HeartHandshake } from "lucide-react";
 import { SponsorContact } from "@/components/giving/SponsorContact";
 import type { Sponsor } from "@/lib/giving";
 import { AdmissionPaymentAdmin, AdmissionPaymentBadge, RefundsOwed } from "@/components/admissions/AdmissionPaymentAdmin";
@@ -814,6 +816,27 @@ export default function AdminAdmissions() {
   const { data: school, refetch: refetchSchool } = useGetMySchool();
   const isOpen = (school as any)?.applicationsOpen ?? false;
 
+  const opensAt = ((school as { applicationsOpenAt?: string | null } | undefined)?.applicationsOpenAt) ?? null;
+  // Who is waiting to be told (one e-mail each, the moment applications open).
+  const { data: waitlist } = useQuery<WaitlistResponse>({ queryKey: WAITLIST_KEY, queryFn: () => api<WaitlistResponse>("/admissions/waitlist") });
+  const waiting = waitlist?.waiting ?? 0;
+  const [askOpen, setAskOpen] = useState(false);
+  const wantOpen = () => (waiting > 0 ? setAskOpen(true) : void togglePublish());
+
+  const planOpening = async (at: string | null) => {
+    if (!school?.id) return false;
+    try {
+      await api(`/schools/${school.id}`, { method: "PATCH", body: JSON.stringify({ applicationsOpenAt: at }) });
+      toast.success(t(at ? "waitlist.schedule.savedToast" : "waitlist.schedule.cancelledToast"));
+      return true;
+    } catch (err) {
+      toast.error((err as Error).message || t("admin.admissions.toggleFailed"));
+      return false;
+    } finally {
+      await refetchSchool();
+    }
+  };
+
   const togglePublish = async () => {
     if (!school?.id) return;
     setPublishing(true);
@@ -827,6 +850,7 @@ export default function AdminAdmissions() {
       if (!res.ok) throw new Error(String(res.status));
       await refetchSchool();
       toast.success(isOpen ? t("admin.admissions.closed") : t("admin.admissions.live"));
+      void queryClient.invalidateQueries({ queryKey: WAITLIST_KEY });
     } catch {
       toast.error(t("admin.admissions.toggleFailed"));
     } finally {
@@ -1021,13 +1045,20 @@ export default function AdminAdmissions() {
           <div className="flex flex-col items-start gap-1.5 lg:items-end">
             <div className="flex flex-wrap gap-2 lg:justify-end">
             <Button asChild variant="outline" className="h-auto min-h-9 max-w-full whitespace-normal rounded-full py-1.5 text-left">
+              <Link href="/dashboard/admin/admissions/waitlist" data-testid="waitlist-link">
+                <BellRing className="h-4 w-4 mr-2" />
+                {t("waitlist.admin.title")}
+                {waiting > 0 && <span className="ml-2 rounded-full bg-gold-fill/20 px-1.5 text-xs tabular-nums">{waiting}</span>}
+              </Link>
+            </Button>
+            <Button asChild variant="outline" className="h-auto min-h-9 max-w-full whitespace-normal rounded-full py-1.5 text-left">
               <Link href="/dashboard/admin/admissions/settings">
                 <Settings2 className="h-4 w-4 mr-2" />
                 {t("admin.admissions.settings")}
               </Link>
             </Button>
             <Button
-              onClick={togglePublish}
+              onClick={() => (isOpen ? void togglePublish() : wantOpen())}
               disabled={publishing}
               variant={isOpen ? "outline" : "default"}
               className="h-auto min-h-9 max-w-full whitespace-normal rounded-full py-1.5 text-left"
@@ -1048,6 +1079,20 @@ export default function AdminAdmissions() {
             </span>
           </div>
         </div>
+
+        {school && !isOpen && <ScheduleOpening opensAt={opensAt} onSave={planOpening} />}
+        <AlertDialog open={askOpen} onOpenChange={setAskOpen}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>{t("waitlist.admin.openTitle")}</AlertDialogTitle>
+              <AlertDialogDescription>{t("waitlist.admin.openBody", { count: waiting })}</AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>{t("common.cancel")}</AlertDialogCancel>
+              <AlertDialogAction onClick={() => void togglePublish()}>{t("waitlist.admin.openConfirm")}</AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
 
         <RefundsOwed />
 
@@ -1110,7 +1155,7 @@ export default function AdminAdmissions() {
                     : t("admin.admissions.noneClosedNext")}
                 </p>
                 {statusFilter === "all" && !isOpen && (
-                  <Button className="mt-5 rounded-full" onClick={togglePublish} disabled={publishing}>
+                  <Button className="mt-5 rounded-full" onClick={wantOpen} disabled={publishing}>
                     <Globe className="h-4 w-4 mr-2" aria-hidden="true" />
                     {t("admin.admissions.publishNow")}
                   </Button>

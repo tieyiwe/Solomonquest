@@ -10,6 +10,7 @@ import { useGetSchoolBySlug, type Course } from "@workspace/api-client-react";
 import { PublicLayout } from "@/components/layout/PublicLayout";
 import { SchoolUnavailable } from "@/components/public/SchoolUnavailable";
 import { isSchoolUnavailable, publicFetch } from "@/lib/publicFetch";
+import { WaitlistForm } from "@/components/waitlist/WaitlistForm";
 import { SchoolShell } from "@/components/public/SchoolTheme";
 import { goldCta } from "@/components/public/Primitives";
 import { Button } from "@/components/ui/button";
@@ -32,7 +33,6 @@ import {
   CheckCircle2,
   FileText,
   Check,
-  AlertCircle,
 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { useQuery } from "@tanstack/react-query";
@@ -544,10 +544,10 @@ export default function SchoolApply() {
     isError: programsError,
     refetch: refetchPrograms,
   } = useQuery({
-    queryKey: ["public-admissions", school?.id],
+    queryKey: ["public-admissions", school?.id, wantedProgramId],
     // A failure is shown (with Try again), never taken for "no programs".
     queryFn: async () => {
-      const found = await fetchPublicAdmissions(school!.id);
+      const found = await fetchPublicAdmissions(school!.id, wantedProgramId);
       if (!found) throw new Error("programs unavailable");
       return found;
     },
@@ -845,18 +845,31 @@ export default function SchoolApply() {
 
   const schoolRecord = school as unknown as Record<string, unknown> & { name: string; slug: string };
 
-  if (!(school as any).applicationsOpen) {
+  // Closed (the school, or the program they came for): leave a name and an address to be told.
+  const schoolClosed = !(school as any).applicationsOpen;
+  const waitFor = !schoolClosed && !sponsoring && wantedProgramId ? (admissions?.opening ?? []).find((p) => p.id === wantedProgramId) : undefined;
+  if (schoolClosed || waitFor) {
+    if (isProgramsLoading) {
+      return (
+        <SchoolShell school={schoolRecord}>
+          <div className="container mx-auto max-w-lg px-4 py-28" role="status" aria-label={t("schoolSite.loading")}><Skeleton className="h-64 w-full rounded-xl" /></div>
+        </SchoolShell>
+      );
+    }
+
     return (
       <SchoolShell school={schoolRecord}>
-        <div className="container mx-auto px-4 py-28 text-center max-w-lg">
-          <div className="w-16 h-16 rounded-full bg-warning/10 border border-warning/30 flex items-center justify-center mx-auto mb-6">
-            <AlertCircle className="h-8 w-8 text-warning" />
-          </div>
-          <h1 className="sq-h2 text-[color:var(--school-heading)] mb-4">{t("schoolSite.apply.closedTitle")}</h1>
-          <p className="text-muted-foreground mb-8" data-testid="applications-closed">
-            {t("schoolSite.apply.closedBody", { school: school.name })}
-          </p>
-          <div className="flex flex-wrap justify-center gap-2">
+        <div className="container mx-auto max-w-lg px-4 py-16 sm:py-24">
+          <WaitlistForm
+            key={waitFor?.id ?? "school"}
+            school={{ id: school.id, name: school.name }}
+            programs={waitFor ? [waitFor] : [...programs.map((p) => ({ id: p.id, name: p.name })), ...(admissions?.opening ?? [])]}
+            chosen={wantedProgramId}
+            fixed={!!waitFor}
+            words={admissions?.waitlist}
+            opensAt={(school as unknown as { applicationsOpenAt?: string | null }).applicationsOpenAt ?? null}
+          />
+          <div className="mt-8 flex flex-wrap justify-center gap-2">
             <Button asChild variant="outline">
               <Link href={`/${school.slug}`}>{t("schoolSite.apply.backTo", { school: school.name })}</Link>
             </Button>

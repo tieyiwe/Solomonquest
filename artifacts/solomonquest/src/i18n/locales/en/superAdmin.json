@@ -921,6 +921,8 @@
       "reminders": "Reminders",
       "digests": "Summaries by e-mail",
       "openings": "\"Now open\" notices",
+      "application_openings": "Applications opened on schedule",
+      "application_waitlist": "Emails to people waiting for applications",
       "due_soon": "\"Due soon\" notices",
       "program_reminders": "Program reminders",
       "zelle_repair": "Zelle payments check",

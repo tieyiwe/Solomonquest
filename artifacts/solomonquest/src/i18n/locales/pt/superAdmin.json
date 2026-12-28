@@ -921,6 +921,8 @@
       "reminders": "Lembretes",
       "digests": "Resumos por e-mail",
       "openings": "Avisos de \"já aberto\"",
+      "application_openings": "Inscrições abertas na data marcada",
+      "application_waitlist": "E-mails para quem espera as inscrições",
       "due_soon": "Avisos de \"prazo próximo\"",
       "program_reminders": "Lembretes de programas",
       "zelle_repair": "Conferência de pagamentos Zelle",

@@ -58,8 +58,6 @@
     "paymentOpenFailed": "Não foi possível abrir o pagamento. Você pode pagar pela página da sua candidatura.",
     "submittedToast": "Candidatura enviada para {{school}}!",
     "notFoundBody": "Não encontramos essa escola. Confira o endereço com a escola ou procure-a na lista.",
-    "closedTitle": "As candidaturas estão encerradas por enquanto",
-    "closedBody": "{{school}} não está recebendo inscrições agora. Peça um convite à escola.",
     "backTo": "Voltar para {{school}}",
     "eyebrow": "Candidatura",
     "title": "Candidate-se a {{school}}",

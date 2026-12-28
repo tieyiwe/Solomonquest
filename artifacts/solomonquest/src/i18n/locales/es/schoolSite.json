@@ -58,8 +58,6 @@
     "paymentOpenFailed": "No se pudo abrir el pago. Puede pagar desde la página de su solicitud.",
     "submittedToast": "¡Solicitud enviada a {{school}}!",
     "notFoundBody": "No encontramos esa escuela. Confirme la dirección con la escuela o búsquela en la lista.",
-    "closedTitle": "Las solicitudes están cerradas por ahora",
-    "closedBody": "{{school}} no acepta solicitudes por ahora. Pida una invitación a la escuela.",
     "backTo": "Volver a {{school}}",
     "eyebrow": "Solicitud",
     "title": "Solicite ingreso a {{school}}",

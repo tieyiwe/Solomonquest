@@ -921,6 +921,8 @@
       "reminders": "Vikumbusho",
       "digests": "Muhtasari kwa barua pepe",
       "openings": "Taarifa za \"imefunguliwa\"",
+      "application_openings": "Maombi yaliyofunguliwa kwa ratiba",
+      "application_waitlist": "Barua pepe kwa wanaosubiri maombi",
       "due_soon": "Taarifa za \"muda unakaribia\"",
       "program_reminders": "Vikumbusho vya programu za masomo",
       "zelle_repair": "Ukaguzi wa malipo ya Zelle",

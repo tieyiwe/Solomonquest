@@ -1,4 +1,16 @@
 {
+  "waitlist": {
+    "our_programs": "nossos programas",
+    "email": {
+      "subject_program": "As inscrições estão abertas: {programName}",
+      "subject_school": "As inscrições estão abertas: {schoolName}",
+      "message_program": "Boas notícias! As inscrições para {programName}, na {schoolName}, já estão abertas.\n\nAgradecemos o seu interesse e a sua paciência. Você já pode se candidatar pela internet; leva apenas alguns minutos. Será um prazer receber a sua candidatura.",
+      "message_school": "Boas notícias! {schoolName} já está recebendo inscrições.\n\nAgradecemos o seu interesse e a sua paciência. Você já pode se candidatar pela internet; leva apenas alguns minutos. Será um prazer receber a sua candidatura.",
+      "apply": "Candidatar-se agora",
+      "link": "Se o botão não funcionar, copie este link no seu navegador:",
+      "why": "Em {{date}}, você pediu a {{school}} para ser avisado(a) quando as inscrições abrissem. Esta é a única mensagem que você receberá por esse pedido."
+    }
+  },
   "common": {
     "and": "e",
     "role": {
@@ -680,6 +692,12 @@
     "program_deleted": {
       "title": "Um programa foi excluído",
       "body": "{{actor}} excluiu o programa {{program}}. Ele está em Programas excluídos e será excluído permanentemente em {{date}}, a menos que um administrador o restaure."
+    },
+    "applications_opened": {
+      "school_title": "As inscrições estão abertas",
+      "school_body": "Sua escola começou a receber inscrições no horário que você escolheu. Todos na lista de espera estão sendo avisados por e-mail.",
+      "program_title": "{{program}} está aberto",
+      "program_body": "{{program}} abriu no horário que você escolheu. As pessoas podem se candidatar quando as inscrições da escola também estiverem abertas, e quem esperava por ele é avisado por e-mail."
     },
     "program_finished": {
       "title_single": "Um programa terminou: {{program}}",

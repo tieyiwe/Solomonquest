@@ -1,4 +1,16 @@
 {
+  "waitlist": {
+    "our_programs": "programu zetu",
+    "email": {
+      "subject_program": "Maombi yamefunguliwa: {programName}",
+      "subject_school": "Maombi yamefunguliwa: {schoolName}",
+      "message_program": "Habari njema! Maombi ya {programName} katika {schoolName} sasa yamefunguliwa.\n\nAsante kwa nia yako na subira yako. Unaweza kuomba mtandaoni leo; inachukua dakika chache tu. Tunatarajia kwa furaha kupokea ombi lako.",
+      "message_school": "Habari njema! {schoolName} sasa inapokea maombi.\n\nAsante kwa nia yako na subira yako. Unaweza kuomba mtandaoni leo; inachukua dakika chache tu. Tunatarajia kwa furaha kupokea ombi lako.",
+      "apply": "Omba sasa",
+      "link": "Kitufe kisipofanya kazi, nakili kiungo hiki kwenye kivinjari chako:",
+      "why": "Tarehe {{date}} uliiomba {{school}} ikujulishe maombi yatakapofunguliwa. Huu ndio ujumbe pekee utakaopata kwa ombi hilo."
+    }
+  },
   "common": {
     "and": "na",
     "role": {
@@ -678,6 +690,12 @@
     "program_deleted": {
       "title": "Programu imefutwa",
       "body": "{{actor}} amefuta programu ya {{program}}. Iko kwenye Programu zilizofutwa na itafutwa kabisa tarehe {{date}} isipokuwa msimamizi aiirejeshe."
+    },
+    "applications_opened": {
+      "school_title": "Maombi yamefunguliwa",
+      "school_body": "Shule yako imeanza kupokea maombi kwa wakati uliochagua. Kila mtu kwenye orodha yako ya kusubiri anajulishwa kwa barua pepe.",
+      "program_title": "{{program}} imefunguliwa",
+      "program_body": "{{program}} imefunguliwa kwa wakati uliochagua. Watu wanaweza kuomba maombi ya shule yakiwa yamefunguliwa pia, na waliokuwa wakiisubiri wanajulishwa kwa barua pepe."
     },
     "program_finished": {
       "title_single": "Programu imemalizika: {{program}}",
