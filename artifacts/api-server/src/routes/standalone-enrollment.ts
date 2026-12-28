@@ -272,20 +272,27 @@ router.post("/guest-enrollments", async (req, res): Promise<void> => {
     return;
   }
   const locale = isLocale(body.locale) ? body.locale : toLocale(course.schoolLocale);
-  const made = await createEnrollmentRequest({
-    course,
-    accountId,
-    guest: { email, firstName, lastName, locale, verifiedAt: ticket.verified_at as string },
-  });
+  // Let them try again without a new code.
+  const giveBack = async () => { await supabaseAdmin.from("application_email_codes").update({ consumed_at: null }).eq("id", ticket.id as string); };
+  let made: Awaited<ReturnType<typeof createEnrollmentRequest>>;
+  try {
+    made = await createEnrollmentRequest({
+      course,
+      accountId,
+      guest: { email, firstName, lastName, locale, verifiedAt: ticket.verified_at as string },
+    });
+  } catch (err) {
+    await giveBack();
+    throw err;
+  }
   if (!made.ok) {
-    // Let them try again without a new code.
-    await supabaseAdmin.from("application_email_codes").update({ consumed_at: null }).eq("id", ticket.id as string);
+    await giveBack();
     res.status(made.status).json(made.body);
     return;
   }
   const c: CompletionResult | null = made.completion;
   if (c && (c.outcome === "blocked" || c.outcome === "error")) {
-    await supabaseAdmin.from("application_email_codes").update({ consumed_at: null }).eq("id", ticket.id as string);
+    await giveBack();
   }
   answer(res, course, made, { accountExisted: !!accountId, paymentOptions: await paymentOptions(course.schoolId) });
 });
