@@ -309,6 +309,8 @@ await check("Test Mode: a tester looking around as an admin can't make themselve
   const role = await as("PATCH", `/users/${u("s2")}/role`, { role: "admin" });
   expect(one(`select role from profiles where id = '${u("s2")}'`) === "student", `the tester is now an admin for good (${role.status})`);
   expect(role.status === 400, show(role));
+  const bulk = await as("POST", "/bulk/users/role", { ids: [u("s2")], role: "teacher" });
+  expect(bulk.status < 300 && one(`select role from profiles where id = '${u("s2")}'`) === "student", `through the bulk action: ${show(bulk)}`);
   const mode = await as("PATCH", `/users/${u("s2")}/test-mode`, { enabled: true, adminAccess: true });
   expect(mode.status === 403, `their own Test Mode: ${show(mode)}`);
   const other = await as("PATCH", `/users/${u("s3")}/role`, { role: "teacher" });

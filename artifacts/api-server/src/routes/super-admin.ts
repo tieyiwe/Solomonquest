@@ -1657,16 +1657,18 @@ router.post(
         return;
       }
       if (!gone?.length) {
-        // Pressed twice, or a colleague was first: theirs is the entry.
-        must(await supabaseAdmin.from("school_archive").delete().eq("id", archiveEntry.id));
+        // Pressed twice, or a colleague was first: theirs is the entry. Kept
+        // when it is the only one: a restore works from it.
+        const theirs = must(await supabaseAdmin.from("school_archive").select("id").eq("school_id", id).neq("id", archiveEntry.id).is("restored_at", null).is("permanently_deleted_at", null).limit(1));
+        if (theirs?.length) must(await supabaseAdmin.from("school_archive").delete().eq("id", archiveEntry.id));
         res.status(400).json({ error: "This school is already deleted" });
         return;
       }
-      await onlyThisDeletion(id, archiveEntry.id);
 
       // Lock the deleted school's users out now, not when their cached
       // profile (which still says the school is active) expires.
       invalidateCachedProfilesForSchool(id);
+      await onlyThisDeletion(id, archiveEntry.id);
 
       await auditLog({
         actorId: req.userId,
