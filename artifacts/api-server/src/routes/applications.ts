@@ -1,7 +1,7 @@
 import { missingPrerequisites, PREREQUISITE_LOOKUP_FAILED, prerequisiteRefusal, type Prerequisite } from "../lib/prerequisites";
 import { PROGRAM_CLOSED, closedAmong } from "../lib/closedPrograms";
 import { Router, type IRouter, type Response } from "express";
-import { randomUUID } from "node:crypto";
+import { rowIdFor } from "../lib/namedUuid";
 import { must } from "../lib/must";
 import { supabaseAdmin } from "../lib/supabase";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
@@ -38,6 +38,7 @@ import {
   statusTokenFor,
   statusUrlFor,
 } from "../lib/guestApplications";
+import { inTurn } from "../lib/checkoutGuard";
 import { invokeRoute, routeHandlers } from "../lib/bulkInvoke";
 import {
   acceptPendingPayment,
@@ -175,6 +176,8 @@ interface SubmissionBody {
   message?: unknown;
   /** Someone applying on behalf of a student they sponsor (lib/sponsorship.ts). */
   sponsorship?: unknown;
+  /** One per filled-in form, the same when it is sent again after the answer was lost (lib/namedUuid.ts). */
+  requestId?: unknown;
 }
 
 interface PreparedSubmission {
@@ -321,13 +324,36 @@ async function prepareSubmission(raw: SubmissionBody): Promise<{ ok: true; prepa
 /**
  * Writes the application, its course picks and its answers, then tells the
  * school. `applicant` is the signed-in account, or a guest's verified
- * details (apply-first-join.sql).
+ * details (apply-first-join.sql). `id` is the application's: the same form
+ * sent twice has the same one, and the second gets what the first made.
  */
-async function storeApplication(
+type Stored = { ok: true; application: Record<string, unknown>; payment: AdmissionPaymentRow | null; before?: boolean } | ({ ok: false } & Refusal);
+function storeApplication(id: string, p: PreparedSubmission, applicant: { applicantId: string } | { guest: Record<string, unknown> }, sponsorship?: CleanSponsorship): Promise<Stored> {
+  // One after the other: the second finds the first complete, not half written.
+  return inTurn(`apply:${id}`, async () => (await storedBefore(id)) ?? storeApplicationNow(id, p, applicant, sponsorship));
+}
+
+/** The application this very form made already, or null. */
+async function storedBefore(id: string): Promise<Stored | null> {
+  try {
+    const application = must(await supabaseAdmin.from("student_applications").select("*").eq("id", id).maybeSingle());
+    return application ? { ok: true, application, payment: await loadAdmissionPayment(id), before: true } : null;
+  } catch {
+    return { ok: false, status: 503, body: { error: "Your application could not be saved right now. Try again in a moment." } };
+  }
+}
+
+/** The id of the application one filled-in form makes: this person's, for these choices only. */
+function applicationIdFor(who: string, p: PreparedSubmission, requestId: unknown): string {
+  return rowIdFor(`application:${who}:${p.schoolId}:${p.chosenProgramId ?? ""}:${[...p.courseIds].sort().join()}`, requestId);
+}
+
+async function storeApplicationNow(
+  applicationId: string,
   p: PreparedSubmission,
   applicant: { applicantId: string } | { guest: Record<string, unknown> },
   sponsorship?: CleanSponsorship
-): Promise<{ ok: true; application: Record<string, unknown>; payment: AdmissionPaymentRow | null } | ({ ok: false } & Refusal)> {
+): Promise<Stored> {
   // 0. What this person must pay to complete their admission
   // (lib/admissionPayments.ts), worked out before anything is written. Its
   // amount and terms are fixed here, at submission.
@@ -348,6 +374,7 @@ async function storeApplication(
   // fee applies, so a database without admissions-pricing.sql keeps
   // working exactly as before for free applications.
   const insertRow: Record<string, unknown> = {
+    id: applicationId,
     school_id: p.schoolId,
     applicant_id: "applicantId" in applicant ? applicant.applicantId : null,
     status: "submitted",
@@ -372,13 +399,6 @@ async function storeApplication(
     ({ data: application, error: appError } = await supabaseAdmin.from("student_applications").insert(insertRow).select().single());
   }
 
-  if (appError || !application) {
-    if (sponsorship && givingTableMissing(appError)) return { ok: false, status: 503, body: GIVING_SETUP_ERROR };
-    if ("guest" in applicant && guestSetupMissing(appError)) return { ok: false, status: 503, body: GUEST_SETUP_ERROR };
-    return { ok: false, status: 400, body: { error: appError?.message ?? "Failed to create application" } };
-  }
-
-  const applicationId = application.id as string;
   // They submit again if this fails, so a half-stored application is removed
   // rather than left behind (a signed-in applicant's stayed, without its
   // courses or answers, and sending it again made a second one).
@@ -386,6 +406,17 @@ async function storeApplication(
     await supabaseAdmin.from("student_applications").delete().eq("id", applicationId);
     return { ok: false as const, status, body };
   };
+
+  if (appError || !application) {
+    // The same form, sent to two servers at once: the other one is storing it.
+    if (appError?.code === "23505") return { ok: false, status: 409, body: { code: "try_again", error: "Please try again." } };
+    // Stored after all, and only the database's answer lost: without what is
+    // due and the courses, the school could have approved it as it was.
+    if (!appError?.code || /^(XX|57|08)/.test(appError.code)) return failed(500, { error: "Your application could not be saved. Try again in a moment." });
+    if (sponsorship && givingTableMissing(appError)) return { ok: false, status: 503, body: GIVING_SETUP_ERROR };
+    if ("guest" in applicant && guestSetupMissing(appError)) return { ok: false, status: 503, body: GUEST_SETUP_ERROR };
+    return { ok: false, status: 400, body: { error: appError?.message ?? "Failed to create application" } };
+  }
 
   // What they owe. Before anything is announced: without this row the school
   // could approve an application that hasn't been paid.
@@ -525,7 +556,7 @@ router.post(
   requireAuth,
   async (req: AuthenticatedRequest, res): Promise<void> => {
     const userId = req.userId!;
-    const checked = await prepareSubmission(req.body as SubmissionBody);
+    const checked = await prepareSubmission((req.body ?? {}) as SubmissionBody);
     if (!checked.ok) {
       res.status(checked.status).json(checked.body);
       return;
@@ -553,6 +584,7 @@ router.post(
         email,
         accountId: userId,
         locale: await recipientLocale(userId),
+        applicationId: applicationIdFor(`sponsor:${userId}`, checked.prepared, (req.body as SubmissionBody).requestId),
       });
       return;
     }
@@ -561,7 +593,7 @@ router.post(
       res.status(needed.status).json(needed.body);
       return;
     }
-    const stored = await storeApplication(checked.prepared, { applicantId: userId });
+    const stored = await storeApplication(applicationIdFor(userId, checked.prepared, (req.body as SubmissionBody).requestId), checked.prepared, { applicantId: userId });
     if (!stored.ok) {
       res.status(stored.status).json(stored.body);
       return;
@@ -600,7 +632,7 @@ export async function missingForApplication(app: Record<string, unknown>, accoun
 async function submitSponsored(
   res: Response,
   prepared: PreparedSubmission,
-  sponsor: { raw: unknown; firstName: string | null; lastName: string | null; email: string; accountId: string | null; locale: Locale },
+  sponsor: { raw: unknown; firstName: string | null; lastName: string | null; email: string; accountId: string | null; locale: Locale; applicationId: string },
   onRefused: () => PromiseLike<unknown> = async () => {},
 ): Promise<void> {
   let checked: Awaited<ReturnType<typeof checkSponsorship>>;
@@ -617,12 +649,12 @@ async function submitSponsored(
     return;
   }
   const { sponsorship } = checked;
-  const applicationId = randomUUID();
+  const { applicationId } = sponsor;
   const stored = await storeApplication(
+    applicationId,
     prepared,
     {
       guest: {
-        id: applicationId,
         sponsored: true,
         applicant_email: sponsorship.student.email,
         applicant_first_name: sponsorship.student.firstName,
@@ -638,7 +670,7 @@ async function submitSponsored(
     res.status(stored.status).json(stored.body);
     return;
   }
-  void (async () => {
+  if (!stored.before) void (async () => {
     const { data: program } = prepared.chosenProgramId
       ? await supabaseAdmin.from("programs").select("name").eq("id", prepared.chosenProgramId).maybeSingle()
       : { data: null };
@@ -867,6 +899,10 @@ router.post("/guest-applications/verify-code", async (req, res): Promise<void> =
   res.json({ verified: true, email, verificationToken: ticket, expiresInMinutes: GUEST_TICKET_TTL_MINUTES });
 });
 
+/** A confirmation makes one application: its id comes from both, so the same form sent again finds it. */
+const guestScope = (ticketHash: string) => `guest-application:${ticketHash}`;
+const isRequestId = (v: unknown) => typeof v === "string" && /^[0-9a-f-]{36}$/i.test(v);
+
 router.post("/guest-applications", async (req, res): Promise<void> => {
   const body = (req.body ?? {}) as SubmissionBody & { verificationToken?: unknown; firstName?: unknown; lastName?: unknown; locale?: unknown };
   if (!isTokenShaped(body.verificationToken)) {
@@ -893,6 +929,19 @@ router.post("/guest-applications", async (req, res): Promise<void> => {
     return;
   }
   if (!ticket || !ticket.verified_at) {
+    // Their application went in and the answer got lost: the same form again
+    // gets it (only whoever holds the confirmation it was sent with).
+    const sent = isRequestId(body.requestId) ? must(await supabaseAdmin.from("student_applications").select("*").eq("id", rowIdFor(guestScope(ticketHash), body.requestId)).maybeSingle()) : null;
+    if (sent) {
+      const payment = await loadAdmissionPayment(sent.id as string);
+      res.status(201).json({
+        ...formatApplication(sent),
+        ...submittedPayment(payment, sent.fee_status === "awaiting_payment"),
+        statusToken: statusTokenFor(sent.id as string),
+        reference: applicationReference(sent.id as string),
+      });
+      return;
+    }
     res.status(401).json({ code: "email_not_verified", error: "Your email confirmation has expired or was already used. Ask for a new code." });
     return;
   }
@@ -935,17 +984,15 @@ router.post("/guest-applications", async (req, res): Promise<void> => {
 
   const email = ticket.email as string;
   const locale = isLocale(body.locale) ? body.locale : toLocale(opened.school.default_locale);
+  const applicationId = rowIdFor(guestScope(ticketHash), body.requestId);
   // Sponsoring someone: the confirmed address and name are the sponsor's.
   if (body.sponsorship !== undefined) {
-    await submitSponsored(res, checked.prepared, { raw: body.sponsorship, firstName, lastName, email, accountId: null, locale },
+    await submitSponsored(res, checked.prepared, { raw: body.sponsorship, firstName, lastName, email, accountId: null, locale, applicationId },
       () => supabaseAdmin.from("application_email_codes").update({ consumed_at: null }).eq("id", ticket.id as string));
     return;
   }
-  // The application id is chosen here so its status link can be stored with it.
-  const applicationId = randomUUID();
-  const stored = await storeApplication(checked.prepared, {
+  const stored = await storeApplication(applicationId, checked.prepared, {
     guest: {
-      id: applicationId,
       applicant_email: email,
       applicant_first_name: firstName,
       applicant_last_name: lastName,
@@ -1115,7 +1162,7 @@ router.patch(
       return;
     }
 
-    const { status, notes, rejectionReason, waiveFee, waiverReason, transferStudent, sponsorConfirmed, existingAccountConfirmed, waivePayment: skipPayment, prerequisiteOverride } = req.body as {
+    const { status, notes, rejectionReason, waiveFee, waiverReason, transferStudent, sponsorConfirmed, existingAccountConfirmed, waivePayment: skipPayment, prerequisiteOverride } = (req.body ?? {}) as {
       status?: string;
       notes?: string;
       rejectionReason?: string;
@@ -1137,6 +1184,11 @@ router.patch(
       res.status(400).json({
         error: `Invalid status. Must be one of: ${VALID_STATUSES.join(", ")}`,
       });
+      return;
+    }
+
+    if ([notes, rejectionReason, waiverReason].some((v) => v != null && (typeof v !== "string" || v.length > MAX_ANSWER_CHARS))) {
+      res.status(400).json({ error: `Notes and reasons must be text of at most ${MAX_ANSWER_CHARS} characters` });
       return;
     }
 
@@ -1422,6 +1474,19 @@ router.patch(
       }
     }
 
+    // Back to a review step: an approval waiting for money no longer stands.
+    // First: with the status moved and this left undone, the person could
+    // still pay, and was then enrolled against the school's decision.
+    if (!approving && status !== "rejected" && payment) {
+      try {
+        await withdrawAcceptance(payment);
+      } catch (err) {
+        console.error("[applications] acceptance not taken back:", (err as Error)?.message);
+        res.status(500).json({ error: "Something went wrong. Try again in a moment." });
+        return;
+      }
+    }
+
     // Approving claims the transition: only the request that actually moves
     // the row to "approved" runs enrolment/tuition/email, so a double click
     // (or two admins) can't enrol, bill or email twice.
@@ -1454,6 +1519,9 @@ router.patch(
       res.status(409).json({ error: "This application changed while you were working on it. Refresh and try again." });
       return;
     }
+
+    // Let go here: a card page left open could still take the money.
+    if (updatePayload.fee_status === "waived") await closeApplicationCheckout(updated);
 
     if (approving) {
       if (alreadyApproved) {
@@ -1520,19 +1588,17 @@ router.patch(
     // Rejected: an open card checkout for its fee can't be paid any more.
     // What was paid to complete the admission goes back to the person who paid.
     if (status === "rejected") {
-    // Let go here: a card page left open could still take the money.
-    if (updatePayload.fee_status === "waived") await closeApplicationCheckout(updated);
-
       await closeApplicationCheckout(updated as Record<string, unknown>);
       if (payment) payment = await onApplicationDeclined(id);
     } else if (payment) {
-      // Back to a review step: an approval waiting for money no longer stands,
-      // and a refund that was never sent isn't owed any more.
+      // A refund that was never sent isn't owed any more. Also when the status
+      // was moved by an earlier try that stopped here.
       try {
-        await withdrawAcceptance(payment);
-        if (existing.status === "rejected") await onApplicationReopened(id);
+        await onApplicationReopened(id);
       } catch (err) {
         console.error("[applications] admission payment not updated:", (err as Error)?.message);
+        res.status(500).json({ error: "Something went wrong. Try again in a moment." });
+        return;
       }
     }
 
@@ -1709,6 +1775,8 @@ async function changeEnrollmentStatus(
         return;
       }
       // Paid meanwhile: enrol as paid.
+    } else {
+      await closeApplicationCheckout(waived);
     }
   }
   const done = await completeEnrollment(id, { actorId: req.userId ?? null });
@@ -1758,6 +1826,7 @@ async function acceptApplication(
     res.status(error ? 500 : 409).json({ error: error ? error.message : "This application changed while you were working on it. Refresh and try again." });
     return;
   }
+  if (fee.fee_status === "waived") await closeApplicationCheckout(existing);
   if (opts.confirmSponsorId) {
     await supabaseAdmin.from("application_sponsors").update({ contacted_at: new Date().toISOString(), contacted_by: opts.actorId }).eq("id", opts.confirmSponsorId).is("contacted_at", null);
   }
@@ -1775,8 +1844,6 @@ async function acceptApplication(
 /**
  * The payment an approval was waiting for has arrived: runs the approval
  * itself, through the same route an admin's click uses (every check, the
-    } else {
-      await closeApplicationCheckout(waived);
  * account, the tuition, the enrolment and the emails, once).
  */
 export async function finishAcceptedApplication(app: Record<string, unknown>, payment: AdmissionPaymentRow): Promise<{ ok: true } | { ok: false; code: string | null; error: string; again: boolean }> {
@@ -1826,7 +1893,6 @@ async function attachGuestAccount(
     });
   } catch (err) {
     console.error("[applications] Could not create the applicant's account:", String((err as Error)?.message ?? err));
-  if (fee.fee_status === "waived") await closeApplicationCheckout(existing);
     await undo();
     return { ok: false, status: 502, body: { code: "account_create_failed", error: "The student's account could not be created, so the application was not approved. Try again in a moment." } };
   }

@@ -104,6 +104,43 @@ await check("closed: an application sent before it closed can still be decided, 
   expect(ok(await call("GET", `/applications/${a.id}/summary`, "loner"), "decided").programClosed === false, "approved: nothing to say");
 });
 
+await check("closed: the school or program closes, or its opening time comes, between opening the form and sending it: what counts is the moment it is sent, for everyone", async () => {
+  sql(`insert into school_giving_settings (school_id, sponsorship_enabled, sponsor_min_percent) values ('${u("sA")}', true, 50) on conflict do nothing`);
+  const people = (i) => ({ firstName: "Gina", lastName: "Guest", schoolId: "sA", programId: "pOpen", locale: "en" });
+  const sponsorship = (i) => ({ student: { firstName: "Stella", lastName: "Star", email: `stella${i}@x.test` }, phone: "+1 555 010 2030", relationship: "friend", percent: 80, responsible: true });
+  const all = async (i, tickets) => ({
+    signed: await call("POST", "/applications", "loner", { schoolId: "sA", programId: "pOpen" }),
+    guest: await call("POST", "/guest-applications", null, { ...people(i), verificationToken: tickets[0] }, nextIp()),
+    sponsor: await call("POST", "/guest-applications", null, { ...people(i), verificationToken: tickets[1], sponsorship: sponsorship(i) }, nextIp()),
+  });
+  const soon = `now() + interval '1 hour'`, A1 = u("sA"), P = u("pOpen");
+  const open = () => sql(`update schools set applications_open=true, applications_open_at=null where id='${A1}'; update programs set is_active=true, opens_at=null, closed_at=null where id='${P}'`);
+  let i = 0;
+  // The admin sets the time, it comes, and the form opened before is sent.
+  const comes = async (method, path, body, field) => { ok(await call(method, path, "adminA", { ...body, [field]: new Date(Date.now() + 1200).toISOString() }), "plan the opening"); await new Promise((r) => setTimeout(r, 1500)); };
+  for (const [what, change, taken] of [
+    ["school closed", `update schools set applications_open=false where id='${A1}'`, false],
+    ["school opens in an hour", `update schools set applications_open=false, applications_open_at=${soon} where id='${A1}'`, false],
+    ["school's time has come", () => comes("PATCH", "/schools/sA", { applicationsOpen: false }, "applicationsOpenAt"), true],
+    ["program closed", `update programs set is_active=false where id='${P}'`, false],
+    ["program opens in an hour", `update programs set is_active=false, opens_at=${soon} where id='${P}'`, false],
+    ["program's time has come", () => comes("PATCH", "/programs/pOpen", { isActive: false }, "opensAt"), true],
+    ["program's time has come, the school is closed", async () => { sql(`update schools set applications_open=false where id='${A1}'`); await comes("PATCH", "/programs/pOpen", { isActive: false }, "opensAt"); }, false],
+    ["program deleted", `update programs set deleted_at=now(), purge_after=now()+interval '9 days' where id='${P}'`, false],
+    ["school suspended", `update schools set is_active=false where id='${A1}'`, false],
+    ["school archived", `update schools set deleted_at=now() where id='${A1}'`, false],
+  ]) {
+    i++; const tickets = [await ticket(`w${i}a@x.test`), await ticket(`w${i}b@x.test`)];
+    if (typeof change === "string") sql(change); else await change(); globalThis.__resetDeletedPrograms?.(); const had = apps();
+    const r = await all(i, tickets);
+    for (const [who, x] of Object.entries(r)) expect(taken ? x.status === 201 : x.status >= 400 && x.status < 500, `${what}, ${who}: ${show(x)}`);
+    expect(apps() - had === (taken ? 3 : 0), `${what}: ${apps() - had} stored`);
+    open(); sql(`update schools set is_active=true, deleted_at=null where id='${A1}'; update programs set deleted_at=null, purge_after=null where id='${P}'`); globalThis.__resetDeletedPrograms?.();
+    // The refused guests' confirmation still works once it is open.
+    if (!taken) { const back = await all(i, tickets); for (const [who, x] of Object.entries(back)) expect(x.status === 201, `${what}, open again, ${who}: ${show(x)}`); }
+  }
+});
+
 await check("closed: nobody is added to it (program, course, both in bulk, import), or invited into it; the open one works", async () => {
   shut(await call("POST", "/programs/pShut/enroll-student", "adminA", { studentId: "s3" }), "program");
   for (const who of ["adminA", "tA"]) shut(await call("POST", "/courses/cShut/enroll", who, { studentId: "s3" }), "course by " + who);
