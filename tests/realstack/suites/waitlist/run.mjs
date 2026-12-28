@@ -7,6 +7,7 @@
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { makeCtx } from "../../realctx.mjs";
+import { gw } from "../../gateway.mjs";
 import { seedObject as coreSeed } from "../seed-core.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -17,6 +18,7 @@ function seedObject() {
     { id: "mm", role: "admin", school_id: "sB", first_name: "Max", last_name: "Multi", email: "mm@x.test" },
     { id: "pX", role: "parent", school_id: "sB", first_name: "Paz", last_name: "Elsewhere", email: "px@x.test" },
     { id: "sup", role: "platform_supervisor", school_id: null, first_name: "Sal", last_name: "Sup", email: "sup@x.test" },
+    { id: "super", role: "super_admin", school_id: null, first_name: "Sue", last_name: "Super", email: "super@x.test" },
     { id: "orph", role: "admin", school_id: null, first_name: "Orla", last_name: "Orphan", email: "orph@x.test" },
   );
   S.school_memberships = S.profiles.filter((p) => p.school_id).map((p) => ({ user_id: p.id, school_id: p.school_id, role: p.role }));
@@ -268,6 +270,39 @@ await check("privacy: an account deleted for good leaves the lists; old entries 
   await run();
   expect(one(`select string_agg(email, ',' order by email) from application_waitlist`) === "told@wait.test,wanda@wait.test", one(`select string_agg(email, ',') from application_waitlist`));
   expect(one(`select has_table_privilege('anon', 'application_waitlist', 'select')::text || has_table_privilege('authenticated', 'application_waitlist', 'select')::text || has_function_privilege('authenticated', 'claim_application_waitlist(integer)', 'execute')::text`) === "falsefalsefalse", "open to the browser");
+});
+
+// ─── What a second pair of eyes found (2026-12-28) ─────────────────────────
+const secondServer = async (tag, fn) => {
+  const mod2 = await import(pathToFileURL(process.env.APP_OUT || path.join(HERE, "../../out/app.mjs")).href + "?instance=" + tag);
+  const s2 = mod2.app.listen(0);
+  try { await fn(`http://127.0.0.1:${s2.address().port}/api`); } finally { s2.close(); }
+};
+const alphaOpen = (b = base) => fetch(`${b}/schools/slug/alpha`).then((r) => r.json()).then((j) => j.applicationsOpen);
+
+await check("an address we gave up on asks again: they are told next time", async () => {
+  await join(); sql(`update application_waitlist set attempts = 12, last_error = 'send_failed', next_try_at = now() + interval '12 hours'`);
+  expect(JSON.stringify(ok(await join(), "again", 201)) === '{"joined":true}', "the answer tells who is on the list");
+  expect(n(`select count(*) from application_waitlist`) === 1, "one row");
+  ok(await openSchool(true), "open"); await quiet();
+  expect(mails("wanda@wait.test").length === 1, "promised, and never told");
+});
+
+await check("told, and the database can't write it down for a while: still one e-mail", async () => {
+  await join(); let refused = 0;
+  gw.failRest = (m, p) => (m === "PATCH" && p.includes("application_waitlist") ? (refused++, { status: 503, body: { message: "down" } }) : null);
+  try { ok(await openSchool(true), "open"); await sleep(1500); await quiet(); } finally { gw.failRest = null; }
+  expect(refused >= 2 && mails().length === 1, `sent ${mails().length}, refused ${refused}`);
+  sql(`update application_waitlist set next_try_at = null`); await run(); await quiet();
+  expect(mails().length === 1 && waiting() === 0, `e-mails ${mails().length}, waiting ${waiting()}`);
+});
+
+await check("a name can't carry a link into the school's e-mail; names with a dot are fine", async () => {
+  await join({ name: "Get rich at evil-shop.com today" }); await join({ name: "Ma.Theresa St.John Jr.", email: "ma@wait.test" }); await join({ name: "J.R. Smith", email: "jr@wait.test" });
+  ok(await openSchool(true), "open"); await quiet();
+  const m = mails("wanda@wait.test")[0];
+  expect(!/evil-shop\.com/i.test(m.html + m.subject + m.text), "mail programs make this a link");
+  expect(mails("ma@wait.test")[0].html.includes("Ma. Theresa St. John Jr.") && mails("jr@wait.test")[0].html.includes("J.R. Smith"), "a real name was damaged or refused");
 });
 
 await check("before application-waitlist.sql has run: opening, closing, programs and public pages work as before, the rest says what to run", async () => {
