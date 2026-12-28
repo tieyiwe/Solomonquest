@@ -204,14 +204,15 @@ await check("forgot password: our own mail server sends the link, for every kind
   const ask = (body, headers = {}) => raw("POST", "/auth/forgot-password", null, body, { "X-Forwarded-For": `10.89.0.${++ip}`, ...headers });
   const mails = (to) => ctx.emails.filter((m) => m.to === to);
   const until = async (ok) => { for (let i = 0; i < 40 && !ok(); i++) await new Promise((r) => setTimeout(r, 50)); };
-  const link = (m) => decodeURIComponent((m.html.match(/href="([^"]*verify[^"]*)"/) ?? [])[1]?.replace(/&amp;/g, "&") ?? "");
+  const link = (m) => (m.html.match(/href="([^"]*reset-password[^"]*)"/) ?? [])[1]?.replace(/&amp;/g, "&") ?? "";
   sql(`insert into auth.users (id, email) values ('00000000-0000-4000-8000-00000000f0f0', 'alone@x.test')`);
   for (const to of ["owner@x.test", "admina2@x.test", "boss@x.test", "alone@x.test"]) {
     const r = await ask({ email: ` ${to.toUpperCase()} `, locale: "fr", next: "/dashboard/x?y=1" });
     expect(r.status === 200 && JSON.stringify(r.json) === '{"ok":true}', `${to}: ${show(r)}`);
     await until(() => mails(to).length);
     expect(mails(to).length === 1, `${to}: ${mails(to).length} e-mails`);
-    expect(/redirect_to=https?:\/\/[^/]+\/auth\/reset-password\?next=\/dashboard\/x\?y=1/.test(link(mails(to)[0]).replace(/%2F/gi, "/").replace(/%3F/gi, "?").replace(/%3D/gi, "=")), `the link: ${link(mails(to)[0])}`);
+    expect(/^https?:\/\/[^/]+\/auth\/reset-password\?link=[\w-]{40,}&next=%2Fdashboard%2Fx%3Fy%3D1$/.test(link(mails(to)[0])) && !/auth\/v1\/verify|token=/.test(mails(to)[0].html), `the link: ${link(mails(to)[0])}`);
+    expect(/10 minutes/.test(mails(to)[0].html) && !/1 heure/.test(mails(to)[0].html), "it doesn't say ten minutes");
     expect(/lang="fr"/.test(mails(to)[0].html), "not in the language of the page");
   }
   // Nobody has it: the same answer, no e-mail.
@@ -242,6 +243,26 @@ await check("forgot password: our own mail server sends the link, for every kind
   const codes = [];
   for (let i = 0; i < 32; i++) codes.push((await raw("POST", i % 2 ? "/Auth/Forgot-Password/" : "/auth/forgot-password", null, { email: "x" }, { "X-Forwarded-For": "10.89.9.9" })).status);
   expect(codes[29] === 400 && codes[30] === 429, codes.join());
+});
+
+await check("forgot password: the link works for ten minutes, once, and only as we made it", async () => {
+  let ip = 0;
+  const ask = (path, body) => raw("POST", path, null, body, { "X-Forwarded-For": `10.90.0.${++ip}` });
+  sql(`insert into auth.users (id, email) values (gen_random_uuid(), 'ten@x.test')`);
+  await ask("/auth/forgot-password", { email: "ten@x.test" });
+  let mail;
+  for (let i = 0; i < 40 && !mail; i++) { mail = ctx.emails.find((m) => m.to === "ten@x.test"); if (!mail) await new Promise((r) => setTimeout(r, 50)); }
+  const locked = mail.html.match(/reset-password\?link=([\w-]+)/)[1];
+  const open = (link) => ask("/auth/reset-link", { link });
+  const real = Date.now, later = async (ms, f) => { Date.now = () => real() + ms; try { return await f(); } finally { Date.now = real; } };
+  const soon = await later(9 * 60_000 + 50_000, () => open(locked));
+  expect(soon.status === 200 && !!soon.json.token, `after 9:50: ${show(soon)}`);
+  const late = await later(10 * 60_000 + 1000, () => open(locked));
+  expect(late.status === 410 && late.json.code === "link_expired" && !late.json.token, `after 10:01: ${show(late)}`);
+  const flip = (i) => { const b = Buffer.from(locked, "base64url"); b[i] ^= 1; return b.toString("base64url"); };
+  for (const bad of [flip(0), flip(14), flip(30), flip(45), locked.slice(0, -4), "", "x", null, 5, {}, [locked], "a".repeat(5000), undefined]) expect((await open(bad)).status === 410, `opened: ${JSON.stringify(bad)?.slice(0, 40)}`);
+  const verify = () => fetch(`${process.env.SUPABASE_URL}/auth/v1/verify`, { method: "POST", headers: { "Content-Type": "application/json", apikey: "x" }, body: JSON.stringify({ type: "recovery", token_hash: soon.json.token }) }).then((r) => r.status);
+  expect((await verify()) === 200 && (await verify()) === 403, "the token opened twice, or never");
 });
 
 process.exit(ctx.finish() ? 1 : 0);

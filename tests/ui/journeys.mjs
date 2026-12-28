@@ -475,10 +475,29 @@ export async function journeys(env) {
     let mail;
     for (let i = 0; i < 60 && !mail; i++) { mail = ctx.emails.slice(before).find((m) => m.to === "sa2@x.test"); if (!mail) await page.waitForTimeout(100); }
     expect(!!mail, "no e-mail left");
-    const link = mail.html.match(/href="([^"]*verify[^"]*)"/)[1].replace(/&amp;/g, "&");
-    const landing = (await fetch(link, { redirect: "manual" })).headers.get("location");
-    expect(/\/auth\/reset-password/.test(landing), `the link lands on ${landing}`);
-    await page.goto(BASE + landing.replace(/^https?:\/\/[^/]+/, ""), { waitUntil: "load" });
+    expect(/10 minutes/.test(mail.html), "the e-mail doesn't say ten minutes");
+    const link = BASE + mail.html.match(/href="([^"]*reset-password[^"]*)"/)[1].replace(/&amp;/g, "&").replace(/^https?:\/\/[^/]+/, "");
+    // Eleven minutes later it opens nothing, and offers a new one.
+    const realNow = Date.now;
+    Date.now = () => realNow() + 11 * 60_000;
+    try {
+      const late = await newContext("iPhone 13", { lang: "en" });
+      const lp = await newPage(late);
+      await lp.goto(link, { waitUntil: "load" });
+      await lp.getByText(/link has expired|expired/i).first().waitFor({ timeout: 15000 });
+      expect((await lp.locator("input[type=password]").count()) === 0, "an old link still asks for a new password");
+      late.__problems.length = 0;
+      await late.close();
+    } finally { Date.now = realNow; }
+    // No answer from the server: said, and "Try again" still opens it.
+    await page.route("**/api/auth/reset-link", (r) => r.abort());
+    await page.goto(link, { waitUntil: "load" });
+    const again = page.getByRole("button", { name: /try again/i });
+    await again.waitFor({ timeout: 15000 });
+    expect(!/link=/.test(page.url()), `the link stays in the address: ${page.url()}`);
+    await page.unroute("**/api/auth/reset-link");
+    c.__problems.length = 0;
+    await tap(again, "Try again");
     const boxes = page.locator("input[type=password]");
     await boxes.first().waitFor({ timeout: 15000 });
     await boxes.nth(0).fill("Brand-new-Pass-2026!");

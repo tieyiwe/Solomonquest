@@ -93,7 +93,8 @@
       "button": "Badilisha nenosiri",
       "note_label": "Kumbuka:",
       "note": "Kiungo hiki kitaisha baada ya {{duration}}. Ikiwa hukuomba kubadilisha nenosiri, tafadhali puuza barua pepe hii &mdash; nenosiri lako halitabadilika.",
-      "one_hour": "saa 1"
+      "one_hour": "saa 1",
+      "minutes": "dakika {{count}}"
     },
     "resource": {
       "subject": "Nyenzo mpya imeongezwa kwenye {{course}}",

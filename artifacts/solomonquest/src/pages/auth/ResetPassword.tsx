@@ -7,7 +7,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
 import { useAuth } from "@/contexts/AuthContext";
-import { openedFromRecoveryLink, supabase } from "@/lib/supabase";
+import { openedFromRecoveryLink, openLockedLink, supabase } from "@/lib/supabase";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
@@ -38,6 +38,8 @@ type ResetPasswordFormValues = z.infer<ReturnType<typeof makeResetPasswordSchema
 export default function ResetPassword() {
   const [isLoading, setIsLoading] = useState(false);
   const [isValidSession, setIsValidSession] = useState<boolean | null>(null);
+  const [noAnswer, setNoAnswer] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const passwordMin = usePlatformStatus().passwordMinLength;
   const [_, setLocation] = useLocation();
   const queryClient = useQueryClient();
@@ -56,6 +58,13 @@ export default function ResetPassword() {
 
   useEffect(() => {
     async function checkSession() {
+      const opening = openLockedLink();
+      if (opening) {
+        const how = await opening;
+        if (how === "failed") setNoAnswer(true);
+        else setIsValidSession(how === "open");
+        return;
+      }
       const { data } = await supabase.auth.getSession();
       const session = data.session;
       // The set-up / reset link signed them in (its fragment is gone by now).
@@ -108,7 +117,7 @@ export default function ResetPassword() {
     return () => {
       listener.subscription.unsubscribe();
     };
-  }, []);
+  }, [attempt]);
 
   const form = useForm<ResetPasswordFormValues>({
     resolver: zodResolver(makeResetPasswordSchema()),
@@ -143,9 +152,19 @@ export default function ResetPassword() {
       </AuthHeading>
 
       {/* Loading state while we determine session validity */}
-      {(isValidSession === null || (isValidSession && !settled)) && (
+      {!noAnswer && (isValidSession === null || (isValidSession && !settled)) && (
         <div className="flex items-center justify-center py-8" role="status" aria-label={t("auth.reset.checking")}>
           <Loader2 className="h-6 w-6 animate-spin text-ink-soft" />
+        </div>
+      )}
+
+      {/* The link couldn't be checked: it may still be good */}
+      {noAnswer && (
+        <div role="alert" className="rounded-2xl border border-hairline bg-paper-card p-6">
+          <p className="text-sm leading-relaxed text-ink-soft">{t("auth.errors.network")}</p>
+          <button type="button" className={`${authSubmit} mt-6`} onClick={() => { setNoAnswer(false); setAttempt((n) => n + 1); }}>
+            {t("common.retry")}
+          </button>
         </div>
       )}
 

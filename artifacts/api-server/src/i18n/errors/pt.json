@@ -323,6 +323,7 @@
  "Enter a valid domain, e.g. school.edu": "Digite um domínio válido, por exemplo escola.edu",
  "Enter a valid email address for the person you are sponsoring.": "Digite um e-mail válido da pessoa que você vai patrocinar.",
  "We can't send emails right now. Try again in a few minutes.": "Não conseguimos enviar e-mails agora. Tente de novo em alguns minutos.",
+ "This link has expired. Ask for a new one.": "Este link expirou. Peça um novo.",
  "Enter a valid email address.": "Digite um e-mail válido.",
  "Enter a valid phone number, or leave it empty.": "Digite um telefone válido ou deixe em branco.",
  "Enter a whole number from {{1}} to {{2}}, or 0 for no limit.": "Digite um número inteiro de {{1}} a {{2}}, ou 0 para sem limite.",

@@ -93,7 +93,8 @@
       "button": "Restablecer contraseña",
       "note_label": "Nota:",
       "note": "Este enlace vence en {{duration}}. Si no solicitaste restablecer tu contraseña, ignora este correo &mdash; tu contraseña no cambiará.",
-      "one_hour": "1 hora"
+      "one_hour": "1 hora",
+      "minutes": "{{count}} minutos"
     },
     "resource": {
       "subject": "Nuevo recurso en {{course}}",

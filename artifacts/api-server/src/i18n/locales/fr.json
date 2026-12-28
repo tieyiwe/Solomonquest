@@ -93,7 +93,8 @@
       "button": "Réinitialiser le mot de passe",
       "note_label": "Remarque :",
       "note": "Ce lien expirera dans {{duration}}. Si vous n'avez pas demandé de réinitialisation, ignorez cet e-mail &mdash; votre mot de passe ne changera pas.",
-      "one_hour": "1 heure"
+      "one_hour": "1 heure",
+      "minutes": "{{count}} minutes"
     },
     "resource": {
       "subject": "Nouvelle ressource ajoutée à {{course}}",

@@ -93,7 +93,8 @@
       "button": "Redefinir senha",
       "note_label": "Observação:",
       "note": "Este link expira em {{duration}}. Se você não pediu a redefinição de senha, ignore este e-mail &mdash; sua senha não será alterada.",
-      "one_hour": "1 hora"
+      "one_hour": "1 hora",
+      "minutes": "{{count}} minutos"
     },
     "resource": {
       "subject": "Novo recurso adicionado a {{course}}",

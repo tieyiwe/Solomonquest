@@ -4,6 +4,7 @@ import { isVerifiedSchoolOrigin } from "../lib/customDomainOrigin";
 import { mailServerAnswers, sendPasswordResetEmail } from "../lib/email";
 import { normalizeEmail } from "../lib/guestApplications";
 import { logger } from "../lib/logger";
+import { lockResetToken, openResetToken, RESET_LINK_MINUTES } from "../lib/resetLinks";
 import { supabaseAdmin } from "../lib/supabase";
 import { isLocale, recipientLocale } from "../i18n";
 
@@ -40,20 +41,18 @@ function pageOfOurs(next: unknown): string | null {
 }
 
 async function sendLink(email: string, site: string, next: string | null, asked: unknown): Promise<void> {
-  const { data, error } = await supabaseAdmin.auth.admin.generateLink({
-    type: "recovery",
-    email,
-    options: { redirectTo: `${site}/auth/reset-password${next ? `?next=${encodeURIComponent(next)}` : ""}` },
-  });
+  const { data, error } = await supabaseAdmin.auth.admin.generateLink({ type: "recovery", email });
   if (error) {
     // Nobody has this address: nothing to send, and nobody is told.
     if (error.status === 404 || error.code === "user_not_found") return;
     throw new Error(error.message);
   }
-  const link = data.properties?.action_link;
-  if (!link || !data.user) throw new Error("no link was made");
+  const token = data.properties?.hashed_token;
+  if (!token || !data.user) throw new Error("no link was made");
+  // Never the service's own link: it lasts longer than ours (lib/resetLinks.ts).
+  const link = `${site}/auth/reset-password?link=${lockResetToken(token)}${next ? `&next=${encodeURIComponent(next)}` : ""}`;
   const locale = isLocale(asked) ? asked : await recipientLocale(data.user.id);
-  await sendPasswordResetEmail({ to: email, resetUrl: link, locale });
+  await sendPasswordResetEmail({ to: email, resetUrl: link, minutes: RESET_LINK_MINUTES, locale });
 }
 
 router.post("/auth/forgot-password", async (req, res): Promise<void> => {
@@ -76,6 +75,16 @@ router.post("/auth/forgot-password", async (req, res): Promise<void> => {
     sentTo.delete(email); // it never left: they may ask again at once
     logger.error({ err: (err as Error).message.replace(/[^\s<>"']+@[^\s<>"']+/g, "<address>") }, "[forgot-password] the link was not sent");
   });
+});
+
+/** The page of the link asks for what is locked in it, within its ten minutes. */
+router.post("/auth/reset-link", (req, res): void => {
+  const token = openResetToken((req.body as { link?: unknown } | undefined)?.link);
+  if (!token) {
+    res.status(410).json({ code: "link_expired", error: "This link has expired. Ask for a new one." });
+    return;
+  }
+  res.json({ token });
 });
 
 export default router;

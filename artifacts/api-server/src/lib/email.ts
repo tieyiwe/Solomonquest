@@ -597,12 +597,15 @@ export interface PasswordResetParams {
   locale?: Locale;
   to: string;
   resetUrl: string;
+  /** How long the link works, when it isn't the sign-in service's hour. */
+  minutes?: number;
 }
 
 /** Throws when it couldn't be sent: the person is waiting for this one. */
 export async function sendPasswordResetEmail({
   to,
   resetUrl,
+  minutes,
   locale: l = DEFAULT_LOCALE,
 }: PasswordResetParams): Promise<void> {
   const subject = t(l, 'email.password_reset.subject');
@@ -614,7 +617,7 @@ export async function sendPasswordResetEmail({
     <div style="text-align:center;">${button(escapeHtml(resetUrl), t(l, 'email.password_reset.button'))}</div>
     <div style="margin-top:28px;padding:16px;background:#fff8e1;border-left:4px solid #f59e0b;border-radius:0 4px 4px 0;">
       <p style="margin:0;color:#444444;font-size:13px;">
-        <strong>${t(l, 'email.password_reset.note_label')}</strong> ${t(l, 'email.password_reset.note', { duration: strong(t(l, 'email.password_reset.one_hour')) })}
+        <strong>${t(l, 'email.password_reset.note_label')}</strong> ${t(l, 'email.password_reset.note', { duration: strong(minutes ? t(l, 'email.password_reset.minutes', { count: minutes }) : t(l, 'email.password_reset.one_hour')) })}
       </p>
     </div>
   `;
