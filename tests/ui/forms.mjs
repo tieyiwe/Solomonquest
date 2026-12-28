@@ -92,7 +92,9 @@ export async function formsJourneys(env) {
   });
 
   await fcheck("grades on the course page: moving through the score boxes with Tab changes no grade (a late submission lost its penalty again each time), and an emptied box shows the grade that counts", async () => {
-    const A = u("a_cA2"), S = one(`select id from submissions where assignment_id = '${A}' limit 1`);
+    const A = u("a_cA2"), S = one(`select id from submissions where assignment_id = '${A}' order by id limit 1`);
+    // Several students handed this in: look at this one's row, not the first.
+    const whose = one(`select p.first_name || ' ' || p.last_name from submissions s join profiles p on p.id = s.student_id where s.id = '${S}'`);
     const keep = one(`select grade || '|' || coalesce(raw_grade::text, 'null') || '|' || submitted_late || '|' || late_penalty_percent || '|' || minutes_late from submissions where id = '${S}'`).split("|");
     const rule = one(`select late_penalty_per_day || '|' || due_date from assignments where id = '${A}'`).split("|");
     const when = one(`select submitted_at::text from submissions where id = '${S}'`);
@@ -106,7 +108,7 @@ export async function formsJourneys(env) {
       const saves = [];
       page.on("request", (r) => { if (r.method() === "PATCH" && /\/submissions\/.*\/grade/.test(r.url())) saves.push(r.postData()); });
       await page.getByRole("button", { name: /submissions/i }).first().click();
-      const box = page.locator("table input[type=number]").first();
+      const box = page.locator("tr").filter({ hasText: whose }).locator("input[type=number]").first();
       await box.waitFor({ timeout: 15000 });
       const shown = await box.inputValue();
       await box.focus();

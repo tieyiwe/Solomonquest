@@ -19,16 +19,22 @@
    "evidence": "docs/sweeps/2026-12-24.md, section 6"
   },
   "artifacts/api-server/src/lib/admissionApproval.ts": {
-   "date": "2026-12-25",
-   "how": "attacked",
-   "hash": "d5f2bf97f478",
-   "evidence": "docs/sweeps/2026-12-24.md: as the wrong people, or request by request with the database failing"
+   "date": "2026-12-28",
+   "how": "tested",
+   "hash": "6663733dccdf",
+   "evidence": "docs/sweeps/2026-12-27.md; tests/realstack/suites"
   },
   "artifacts/api-server/src/lib/admissionPayments.ts": {
-   "date": "2026-12-25",
-   "how": "attacked",
-   "hash": "10a5ef0edbfe",
-   "evidence": "docs/sweeps/2026-12-24.md: as the wrong people, or request by request with the database failing"
+   "date": "2026-12-28",
+   "how": "tested",
+   "hash": "c8d7af9c5fc8",
+   "evidence": "docs/sweeps/2026-12-27.md; tests/realstack/suites"
+  },
+  "artifacts/api-server/src/lib/admissionsAlerts.ts": {
+   "date": "2026-12-28",
+   "how": "tested",
+   "hash": "6b41acde1c08",
+   "evidence": "docs/sweeps/2026-12-27.md; tests/realstack/suites"
   },
   "artifacts/api-server/src/lib/appUrl.ts": {
    "date": "2026-12-25",
@@ -36,29 +42,65 @@
    "hash": "08bc67705025",
    "evidence": "docs/sweeps/2026-12-24.md: suites db-down, records, public"
   },
+  "artifacts/api-server/src/lib/appendAll.ts": {
+   "date": "2026-12-28",
+   "how": "tested",
+   "hash": "ef64cbb37b9a",
+   "evidence": "docs/sweeps/2026-12-27.md; tests/realstack/suites"
+  },
   "artifacts/api-server/src/lib/assistContext.ts": {
-   "date": "2026-12-25",
-   "how": "read",
-   "hash": "8d21183930c7",
-   "evidence": "docs/sweeps/2026-12-24.md, section 6"
+   "date": "2026-12-28",
+   "how": "tested",
+   "hash": "57425b8332bb",
+   "evidence": "docs/sweeps/2026-12-27.md; tests/realstack/suites"
   },
   "artifacts/api-server/src/lib/attendance.ts": {
-   "date": "2026-12-25",
-   "how": "attacked",
-   "hash": "6c65f584f92b",
-   "evidence": "docs/sweeps/2026-12-24.md: as the wrong people, or request by request with the database failing"
+   "date": "2026-12-28",
+   "how": "tested",
+   "hash": "a1204357305d",
+   "evidence": "docs/sweeps/2026-12-27.md; tests/realstack/suites"
+  },
+  "artifacts/api-server/src/lib/auditLog.ts": {
+   "date": "2026-12-28",
+   "how": "tested",
+   "hash": "2e1beee0d131",
+   "evidence": "docs/sweeps/2026-12-27.md; tests/realstack/suites"
+  },
+  "artifacts/api-server/src/lib/badInput.ts": {
+   "date": "2026-12-28",
+   "how": "tested",
+   "hash": "8f0084ebb118",
+   "evidence": "docs/sweeps/2026-12-27.md; tests/realstack/suites"
+  },
+  "artifacts/api-server/src/lib/canonicalIds.ts": {
+   "date": "2026-12-28",
+   "how": "tested",
+   "hash": "3b802fd6b671",
+   "evidence": "docs/sweeps/2026-12-27.md; tests/realstack/suites"
   },
   "artifacts/api-server/src/lib/certificates.ts": {
-   "date": "2026-12-25",
+   "date": "2026-12-28",
    "how": "tested",
-   "hash": "f437ad3922d8",
-   "evidence": "docs/sweeps/2026-12-24.md: suites db-down, records, public"
+   "hash": "2de398b2eab1",
+   "evidence": "docs/sweeps/2026-12-27.md; tests/realstack/suites"
+  },
+  "artifacts/api-server/src/lib/chatTranslate.ts": {
+   "date": "2026-12-28",
+   "how": "tested",
+   "hash": "3822edf0f393",
+   "evidence": "docs/sweeps/2026-12-27.md; tests/realstack/suites"
   },
   "artifacts/api-server/src/lib/checkoutGuard.ts": {
    "date": "2026-12-25",
    "how": "attacked",
    "hash": "e099cd5a155c",
    "evidence": "docs/sweeps/2026-12-24.md: as the wrong people, or request by request with the database failing"
+  },
+  "artifacts/api-server/src/lib/courseProgress.ts": {
+   "date": "2026-12-28",
+   "how": "tested",
+   "hash": "991a3af4d32c",
+   "evidence": "docs/sweeps/2026-12-27.md; tests/realstack/suites"
   },
   "artifacts/api-server/src/lib/coverLibrary.ts": {
    "date": "2026-12-25",
@@ -67,22 +109,34 @@
    "evidence": "docs/sweeps/2026-12-24.md, section 6"
   },
   "artifacts/api-server/src/lib/dbFailures.ts": {
-   "date": "2026-12-25",
-   "how": "attacked",
-   "hash": "49fa8666c0ed",
-   "evidence": "docs/sweeps/2026-12-24.md: as the wrong people, or request by request with the database failing"
+   "date": "2026-12-28",
+   "how": "tested",
+   "hash": "60fff809cb26",
+   "evidence": "docs/sweeps/2026-12-27.md; tests/realstack/suites"
   },
   "artifacts/api-server/src/lib/deletedPrograms.ts": {
-   "date": "2026-12-25",
-   "how": "attacked",
-   "hash": "85983de23c03",
-   "evidence": "docs/sweeps/2026-12-24.md: as the wrong people, or request by request with the database failing"
+   "date": "2026-12-28",
+   "how": "tested",
+   "hash": "31eed437f6f7",
+   "evidence": "docs/sweeps/2026-12-27.md; tests/realstack/suites"
+  },
+  "artifacts/api-server/src/lib/deletedWork.ts": {
+   "date": "2026-12-28",
+   "how": "tested",
+   "hash": "304888670cb7",
+   "evidence": "docs/sweeps/2026-12-27.md; tests/realstack/suites"
+  },
+  "artifacts/api-server/src/lib/digestContent.ts": {
+   "date": "2026-12-28",
+   "how": "tested",
+   "hash": "fc6dd7227c06",
+   "evidence": "docs/sweeps/2026-12-27.md; tests/realstack/suites"
   },
   "artifacts/api-server/src/lib/digestDispatcher.ts": {
-   "date": "2026-12-25",
-   "how": "read",
-   "hash": "9f51028688e5",
-   "evidence": "docs/sweeps/2026-12-24.md, section 6"
+   "date": "2026-12-28",
+   "how": "tested",
+   "hash": "3a8246be301b",
+   "evidence": "docs/sweeps/2026-12-27.md; tests/realstack/suites"
   },
   "artifacts/api-server/src/lib/digestSchedule.ts": {
    "date": "2026-12-25",
@@ -91,22 +145,22 @@
    "evidence": "docs/sweeps/2026-12-24.md, section 6"
   },
   "artifacts/api-server/src/lib/donations.ts": {
-   "date": "2026-12-25",
-   "how": "attacked",
-   "hash": "03a5a4070bc6",
-   "evidence": "docs/sweeps/2026-12-24.md: as the wrong people, or request by request with the database failing"
+   "date": "2026-12-28",
+   "how": "tested",
+   "hash": "1cef1fbb889c",
+   "evidence": "docs/sweeps/2026-12-27.md; tests/realstack/suites"
   },
   "artifacts/api-server/src/lib/dueSoon.ts": {
-   "date": "2026-12-25",
-   "how": "attacked",
-   "hash": "19d4058d6b9d",
-   "evidence": "docs/sweeps/2026-12-24.md: as the wrong people, or request by request with the database failing"
+   "date": "2026-12-28",
+   "how": "tested",
+   "hash": "ac67722fecf7",
+   "evidence": "docs/sweeps/2026-12-27.md; tests/realstack/suites"
   },
   "artifacts/api-server/src/lib/enrollment.ts": {
-   "date": "2026-12-25",
-   "how": "attacked",
-   "hash": "651b1c5310be",
-   "evidence": "docs/sweeps/2026-12-24.md: as the wrong people, or request by request with the database failing"
+   "date": "2026-12-28",
+   "how": "tested",
+   "hash": "fbd5793da84c",
+   "evidence": "docs/sweeps/2026-12-27.md; tests/realstack/suites"
   },
   "artifacts/api-server/src/lib/enrollmentCharges.ts": {
    "date": "2026-12-25",
@@ -127,10 +181,10 @@
    "evidence": "docs/sweeps/2026-12-24.md, section 6"
   },
   "artifacts/api-server/src/lib/gradingEngine.ts": {
-   "date": "2026-12-25",
+   "date": "2026-12-28",
    "how": "tested",
-   "hash": "460da87fa558",
-   "evidence": "docs/sweeps/2026-12-24.md: suites db-down, records, public"
+   "hash": "924ba142ad69",
+   "evidence": "docs/sweeps/2026-12-27.md; tests/realstack/suites"
   },
   "artifacts/api-server/src/lib/guestApplications.ts": {
    "date": "2026-12-25",
@@ -139,16 +193,22 @@
    "evidence": "docs/sweeps/2026-12-24.md, section 6"
   },
   "artifacts/api-server/src/lib/lateWork.ts": {
-   "date": "2026-12-25",
+   "date": "2026-12-28",
    "how": "tested",
-   "hash": "5fa50173796a",
-   "evidence": "docs/sweeps/2026-12-24.md: suites db-down, records, public"
+   "hash": "9e21c5d92e91",
+   "evidence": "docs/sweeps/2026-12-27.md; tests/realstack/suites"
   },
   "artifacts/api-server/src/lib/memberships.ts": {
    "date": "2026-12-25",
    "how": "attacked",
    "hash": "02467c4fea5d",
    "evidence": "docs/sweeps/2026-12-24.md: as the wrong people, or request by request with the database failing"
+  },
+  "artifacts/api-server/src/lib/must.ts": {
+   "date": "2026-12-28",
+   "how": "tested",
+   "hash": "eadb01aa57ae",
+   "evidence": "docs/sweeps/2026-12-27.md; tests/realstack/suites"
   },
   "artifacts/api-server/src/lib/namedUuid.ts": {
    "date": "2026-12-25",
@@ -157,10 +217,34 @@
    "evidence": "docs/sweeps/2026-12-24.md: as the wrong people, or request by request with the database failing"
   },
   "artifacts/api-server/src/lib/notifications.ts": {
-   "date": "2026-12-25",
+   "date": "2026-12-28",
    "how": "tested",
-   "hash": "980bb72581a9",
-   "evidence": "docs/sweeps/2026-12-24.md: suites db-down, records, public"
+   "hash": "76716a5f739e",
+   "evidence": "docs/sweeps/2026-12-27.md; tests/realstack/suites"
+  },
+  "artifacts/api-server/src/lib/parentBooks.ts": {
+   "date": "2026-12-28",
+   "how": "tested",
+   "hash": "3759be4c9113",
+   "evidence": "docs/sweeps/2026-12-27.md; tests/realstack/suites"
+  },
+  "artifacts/api-server/src/lib/parentDigest.ts": {
+   "date": "2026-12-28",
+   "how": "tested",
+   "hash": "1880692fd741",
+   "evidence": "docs/sweeps/2026-12-27.md; tests/realstack/suites"
+  },
+  "artifacts/api-server/src/lib/personFiles.ts": {
+   "date": "2026-12-28",
+   "how": "tested",
+   "hash": "f5616bf9975c",
+   "evidence": "docs/sweeps/2026-12-27.md; tests/realstack/suites"
+  },
+  "artifacts/api-server/src/lib/platformAnalytics.ts": {
+   "date": "2026-12-28",
+   "how": "tested",
+   "hash": "bd7d915d0711",
+   "evidence": "docs/sweeps/2026-12-27.md; tests/realstack/suites"
   },
   "artifacts/api-server/src/lib/priorGrades.ts": {
    "date": "2026-12-25",
@@ -205,16 +289,16 @@
    "evidence": "docs/sweeps/2026-12-24.md: as the wrong people, or request by request with the database failing"
   },
   "artifacts/api-server/src/lib/restFetch.ts": {
-   "date": "2026-12-25",
-   "how": "attacked",
-   "hash": "c3881f69737c",
-   "evidence": "docs/sweeps/2026-12-24.md: as the wrong people, or request by request with the database failing"
+   "date": "2026-12-28",
+   "how": "tested",
+   "hash": "321b06fd3512",
+   "evidence": "docs/sweeps/2026-12-27.md; tests/realstack/suites"
   },
   "artifacts/api-server/src/lib/roleFeatures.ts": {
-   "date": "2026-12-25",
-   "how": "read",
-   "hash": "56254b10657b",
-   "evidence": "docs/sweeps/2026-12-24.md, section 6"
+   "date": "2026-12-28",
+   "how": "tested",
+   "hash": "cc7d6786d4ed",
+   "evidence": "docs/sweeps/2026-12-27.md; tests/realstack/suites"
   },
   "artifacts/api-server/src/lib/scheduledJobs.ts": {
    "date": "2026-12-25",
@@ -223,10 +307,22 @@
    "evidence": "docs/sweeps/2026-12-24.md: as the wrong people, or request by request with the database failing"
   },
   "artifacts/api-server/src/lib/schoolChangeLog.ts": {
-   "date": "2026-12-25",
-   "how": "read",
-   "hash": "c014f036d1c8",
-   "evidence": "docs/sweeps/2026-12-24.md, section 6"
+   "date": "2026-12-28",
+   "how": "tested",
+   "hash": "2374e0e73172",
+   "evidence": "docs/sweeps/2026-12-27.md; tests/realstack/suites"
+  },
+  "artifacts/api-server/src/lib/schoolFiles.ts": {
+   "date": "2026-12-28",
+   "how": "tested",
+   "hash": "048f52acbd36",
+   "evidence": "docs/sweeps/2026-12-27.md; tests/realstack/suites"
+  },
+  "artifacts/api-server/src/lib/schoolRecords.ts": {
+   "date": "2026-12-28",
+   "how": "tested",
+   "hash": "51be675469fc",
+   "evidence": "docs/sweeps/2026-12-27.md; tests/realstack/suites"
   },
   "artifacts/api-server/src/lib/sponsorship.ts": {
    "date": "2026-12-25",
@@ -235,22 +331,40 @@
    "evidence": "docs/sweeps/2026-12-24.md: as the wrong people, or request by request with the database failing"
   },
   "artifacts/api-server/src/lib/standaloneEnrollment.ts": {
-   "date": "2026-12-25",
-   "how": "attacked",
-   "hash": "aaba06512f7c",
-   "evidence": "docs/sweeps/2026-12-24.md: as the wrong people, or request by request with the database failing"
+   "date": "2026-12-28",
+   "how": "tested",
+   "hash": "874d9d4d80e3",
+   "evidence": "docs/sweeps/2026-12-27.md; tests/realstack/suites"
+  },
+  "artifacts/api-server/src/lib/storageOrphans.ts": {
+   "date": "2026-12-28",
+   "how": "tested",
+   "hash": "ac9c6ce63f13",
+   "evidence": "docs/sweeps/2026-12-27.md; tests/realstack/suites"
   },
   "artifacts/api-server/src/lib/stripeDisputes.ts": {
-   "date": "2026-12-25",
-   "how": "attacked",
-   "hash": "f67cbcf52bba",
-   "evidence": "docs/sweeps/2026-12-24.md: as the wrong people, or request by request with the database failing"
+   "date": "2026-12-28",
+   "how": "tested",
+   "hash": "4c8d89d11776",
+   "evidence": "docs/sweeps/2026-12-27.md; tests/realstack/suites"
   },
   "artifacts/api-server/src/lib/stripeRefunds.ts": {
-   "date": "2026-12-25",
-   "how": "attacked",
-   "hash": "50527aeb1443",
-   "evidence": "docs/sweeps/2026-12-24.md: as the wrong people, or request by request with the database failing"
+   "date": "2026-12-28",
+   "how": "tested",
+   "hash": "e28a8e115d0d",
+   "evidence": "docs/sweeps/2026-12-27.md; tests/realstack/suites"
+  },
+  "artifacts/api-server/src/lib/studentProgress.ts": {
+   "date": "2026-12-28",
+   "how": "tested",
+   "hash": "53f21fc07543",
+   "evidence": "docs/sweeps/2026-12-27.md; tests/realstack/suites"
+  },
+  "artifacts/api-server/src/lib/tableKeys.ts": {
+   "date": "2026-12-28",
+   "how": "tested",
+   "hash": "499aae45a588",
+   "evidence": "docs/sweeps/2026-12-27.md; tests/realstack/suites"
   },
   "artifacts/api-server/src/lib/tenant.ts": {
    "date": "2026-12-25",
@@ -258,11 +372,41 @@
    "hash": "e3ae4877b0c8",
    "evidence": "docs/sweeps/2026-12-24.md: as the wrong people, or request by request with the database failing"
   },
+  "artifacts/api-server/src/lib/ttlCache.ts": {
+   "date": "2026-12-28",
+   "how": "tested",
+   "hash": "0523bcfdca46",
+   "evidence": "docs/sweeps/2026-12-27.md; tests/realstack/suites"
+  },
+  "artifacts/api-server/src/lib/tuitionLedger.ts": {
+   "date": "2026-12-28",
+   "how": "tested",
+   "hash": "43966cf1fd40",
+   "evidence": "docs/sweeps/2026-12-27.md; tests/realstack/suites"
+  },
+  "artifacts/api-server/src/lib/tuitionReminders.ts": {
+   "date": "2026-12-28",
+   "how": "tested",
+   "hash": "145cfe218bc1",
+   "evidence": "docs/sweeps/2026-12-27.md; tests/realstack/suites"
+  },
+  "artifacts/api-server/src/lib/uploadLimits.ts": {
+   "date": "2026-12-28",
+   "how": "tested",
+   "hash": "01277b0cfb34",
+   "evidence": "docs/sweeps/2026-12-27.md; tests/realstack/suites"
+  },
+  "artifacts/api-server/src/lib/usageTracking.ts": {
+   "date": "2026-12-28",
+   "how": "tested",
+   "hash": "496fb9486fed",
+   "evidence": "docs/sweeps/2026-12-27.md; tests/realstack/suites"
+  },
   "artifacts/api-server/src/lib/viewAs.ts": {
-   "date": "2026-12-25",
-   "how": "attacked",
-   "hash": "ebdf72875105",
-   "evidence": "docs/sweeps/2026-12-24.md: as the wrong people, or request by request with the database failing"
+   "date": "2026-12-28",
+   "how": "tested",
+   "hash": "65e9d1f50500",
+   "evidence": "docs/sweeps/2026-12-27.md; tests/realstack/suites"
   },
   "artifacts/api-server/src/lib/viewSession.ts": {
    "date": "2026-12-25",
@@ -277,10 +421,16 @@
    "evidence": "docs/sweeps/2026-12-24.md, section 6"
   },
   "artifacts/api-server/src/routes/accounting.ts": {
-   "date": "2026-12-25",
-   "how": "attacked",
-   "hash": "d367c4d5c111",
-   "evidence": "docs/sweeps/2026-12-24.md: as the wrong people, or request by request with the database failing"
+   "date": "2026-12-28",
+   "how": "tested",
+   "hash": "286e4b25378c",
+   "evidence": "docs/sweeps/2026-12-27.md; tests/realstack/suites"
+  },
+  "artifacts/api-server/src/routes/activityLog.ts": {
+   "date": "2026-12-28",
+   "how": "tested",
+   "hash": "1c3839ffe48f",
+   "evidence": "docs/sweeps/2026-12-27.md; tests/realstack/suites"
   },
   "artifacts/api-server/src/routes/admission-payments.ts": {
    "date": "2026-12-25",
@@ -295,10 +445,10 @@
    "evidence": "docs/sweeps/2026-12-24.md: suites db-down, records, public"
   },
   "artifacts/api-server/src/routes/agent.ts": {
-   "date": "2026-12-25",
-   "how": "read",
-   "hash": "cfdab29df23e",
-   "evidence": "docs/sweeps/2026-12-24.md, section 6"
+   "date": "2026-12-28",
+   "how": "tested",
+   "hash": "ec21fef18dc3",
+   "evidence": "docs/sweeps/2026-12-27.md; tests/realstack/suites"
   },
   "artifacts/api-server/src/routes/analytics.ts": {
    "date": "2026-12-25",
@@ -313,22 +463,28 @@
    "evidence": "docs/sweeps/2026-12-24.md: as the wrong people, or request by request with the database failing"
   },
   "artifacts/api-server/src/routes/assist-live.ts": {
-   "date": "2026-12-25",
-   "how": "read",
-   "hash": "5ca827455393",
-   "evidence": "docs/sweeps/2026-12-24.md, section 6"
+   "date": "2026-12-28",
+   "how": "tested",
+   "hash": "5d26e6b3aebf",
+   "evidence": "docs/sweeps/2026-12-27.md; tests/realstack/suites"
   },
   "artifacts/api-server/src/routes/attendance.ts": {
-   "date": "2026-12-25",
-   "how": "attacked",
-   "hash": "f05e8251619b",
-   "evidence": "docs/sweeps/2026-12-24.md: as the wrong people, or request by request with the database failing"
+   "date": "2026-12-28",
+   "how": "tested",
+   "hash": "ad3e769c0908",
+   "evidence": "docs/sweeps/2026-12-27.md; tests/realstack/suites"
   },
   "artifacts/api-server/src/routes/bulk-actions.ts": {
    "date": "2026-12-25",
    "how": "attacked",
    "hash": "bba7aca513e0",
    "evidence": "docs/sweeps/2026-12-24.md: as the wrong people, or request by request with the database failing"
+  },
+  "artifacts/api-server/src/routes/bulk-import.ts": {
+   "date": "2026-12-28",
+   "how": "tested",
+   "hash": "2fb74bdfd402",
+   "evidence": "docs/sweeps/2026-12-27.md; tests/realstack/suites"
   },
   "artifacts/api-server/src/routes/calendar.ts": {
    "date": "2026-12-25",
@@ -337,28 +493,40 @@
    "evidence": "docs/sweeps/2026-12-24.md, section 6"
   },
   "artifacts/api-server/src/routes/certificates.ts": {
-   "date": "2026-12-25",
-   "how": "attacked",
-   "hash": "a506022f7d22",
-   "evidence": "docs/sweeps/2026-12-24.md: as the wrong people, or request by request with the database failing"
+   "date": "2026-12-28",
+   "how": "tested",
+   "hash": "ac758ef50c1c",
+   "evidence": "docs/sweeps/2026-12-27.md; tests/realstack/suites"
   },
   "artifacts/api-server/src/routes/chat.ts": {
-   "date": "2026-12-25",
-   "how": "attacked",
-   "hash": "874d920564df",
-   "evidence": "docs/sweeps/2026-12-24.md: as the wrong people, or request by request with the database failing"
+   "date": "2026-12-28",
+   "how": "tested",
+   "hash": "c8a2666c197e",
+   "evidence": "docs/sweeps/2026-12-27.md; tests/realstack/suites"
   },
   "artifacts/api-server/src/routes/course-modules.ts": {
-   "date": "2026-12-25",
+   "date": "2026-12-28",
    "how": "tested",
-   "hash": "dee562dd6c8d",
-   "evidence": "docs/sweeps/2026-12-24.md: suites db-down, records, public"
+   "hash": "3da5129f3864",
+   "evidence": "docs/sweeps/2026-12-27.md; tests/realstack/suites"
   },
   "artifacts/api-server/src/routes/courses.ts": {
    "date": "2026-12-25",
    "how": "attacked",
    "hash": "f490746dbffa",
    "evidence": "docs/sweeps/2026-12-24.md: as the wrong people, or request by request with the database failing"
+  },
+  "artifacts/api-server/src/routes/deleted-work.ts": {
+   "date": "2026-12-28",
+   "how": "tested",
+   "hash": "3f9ee971d302",
+   "evidence": "docs/sweeps/2026-12-27.md; tests/realstack/suites"
+  },
+  "artifacts/api-server/src/routes/fileConverter.ts": {
+   "date": "2026-12-28",
+   "how": "tested",
+   "hash": "722dcb74e470",
+   "evidence": "docs/sweeps/2026-12-27.md; tests/realstack/suites"
   },
   "artifacts/api-server/src/routes/form-builder.ts": {
    "date": "2026-12-25",
@@ -367,10 +535,10 @@
    "evidence": "docs/sweeps/2026-12-24.md, section 6"
   },
   "artifacts/api-server/src/routes/forum.ts": {
-   "date": "2026-12-25",
-   "how": "attacked",
-   "hash": "56d8d122f090",
-   "evidence": "docs/sweeps/2026-12-24.md: as the wrong people, or request by request with the database failing"
+   "date": "2026-12-28",
+   "how": "tested",
+   "hash": "d5d4f52ce083",
+   "evidence": "docs/sweeps/2026-12-27.md; tests/realstack/suites"
   },
   "artifacts/api-server/src/routes/giving.ts": {
    "date": "2026-12-25",
@@ -379,10 +547,10 @@
    "evidence": "docs/sweeps/2026-12-24.md: as the wrong people, or request by request with the database failing"
   },
   "artifacts/api-server/src/routes/grading.ts": {
-   "date": "2026-12-25",
+   "date": "2026-12-28",
    "how": "tested",
-   "hash": "d6509096b953",
-   "evidence": "docs/sweeps/2026-12-24.md: suites db-down, records, public"
+   "hash": "4d98deef91a6",
+   "evidence": "docs/sweeps/2026-12-27.md; tests/realstack/suites"
   },
   "artifacts/api-server/src/routes/help-sessions.ts": {
    "date": "2026-12-25",
@@ -391,10 +559,10 @@
    "evidence": "docs/sweeps/2026-12-24.md: as the wrong people, or request by request with the database failing"
   },
   "artifacts/api-server/src/routes/impersonation.ts": {
-   "date": "2026-12-25",
-   "how": "attacked",
-   "hash": "761455931106",
-   "evidence": "docs/sweeps/2026-12-24.md: as the wrong people, or request by request with the database failing"
+   "date": "2026-12-28",
+   "how": "tested",
+   "hash": "e08e601b15f1",
+   "evidence": "docs/sweeps/2026-12-27.md; tests/realstack/suites"
   },
   "artifacts/api-server/src/routes/internal.ts": {
    "date": "2026-12-25",
@@ -403,10 +571,22 @@
    "evidence": "docs/sweeps/2026-12-24.md: as the wrong people, or request by request with the database failing"
   },
   "artifacts/api-server/src/routes/invitations.ts": {
-   "date": "2026-12-25",
-   "how": "attacked",
-   "hash": "5c0befe49a63",
-   "evidence": "docs/sweeps/2026-12-24.md: as the wrong people, or request by request with the database failing"
+   "date": "2026-12-28",
+   "how": "tested",
+   "hash": "a7df7fc19c55",
+   "evidence": "docs/sweeps/2026-12-27.md; tests/realstack/suites"
+  },
+  "artifacts/api-server/src/routes/late-work.ts": {
+   "date": "2026-12-28",
+   "how": "tested",
+   "hash": "f86115d563d7",
+   "evidence": "docs/sweeps/2026-12-27.md; tests/realstack/suites"
+  },
+  "artifacts/api-server/src/routes/notifications.ts": {
+   "date": "2026-12-28",
+   "how": "tested",
+   "hash": "b036ff407ed7",
+   "evidence": "docs/sweeps/2026-12-27.md; tests/realstack/suites"
   },
   "artifacts/api-server/src/routes/ownership-transfer.ts": {
    "date": "2026-12-25",
@@ -414,11 +594,29 @@
    "hash": "a67dc2bd7779",
    "evidence": "docs/sweeps/2026-12-24.md: as the wrong people, or request by request with the database failing"
   },
+  "artifacts/api-server/src/routes/permissions.ts": {
+   "date": "2026-12-28",
+   "how": "tested",
+   "hash": "6b1612490d6f",
+   "evidence": "docs/sweeps/2026-12-27.md; tests/realstack/suites"
+  },
+  "artifacts/api-server/src/routes/platform-team.ts": {
+   "date": "2026-12-28",
+   "how": "tested",
+   "hash": "041fb78528c2",
+   "evidence": "docs/sweeps/2026-12-27.md; tests/realstack/suites"
+  },
   "artifacts/api-server/src/routes/platform-view.ts": {
    "date": "2026-12-25",
    "how": "read",
    "hash": "08fa66c7329e",
    "evidence": "docs/sweeps/2026-12-24.md, section 6"
+  },
+  "artifacts/api-server/src/routes/prior-grades.ts": {
+   "date": "2026-12-28",
+   "how": "tested",
+   "hash": "c224108e9efa",
+   "evidence": "docs/sweeps/2026-12-27.md; tests/realstack/suites"
   },
   "artifacts/api-server/src/routes/programs.ts": {
    "date": "2026-12-25",
@@ -426,17 +624,35 @@
    "hash": "ce29d4d354c7",
    "evidence": "docs/sweeps/2026-12-24.md: as the wrong people, or request by request with the database failing"
   },
+  "artifacts/api-server/src/routes/progress-reports.ts": {
+   "date": "2026-12-28",
+   "how": "tested",
+   "hash": "57d872e0950a",
+   "evidence": "docs/sweeps/2026-12-27.md; tests/realstack/suites"
+  },
+  "artifacts/api-server/src/routes/question-banks.ts": {
+   "date": "2026-12-28",
+   "how": "tested",
+   "hash": "8a62bbe80a24",
+   "evidence": "docs/sweeps/2026-12-27.md; tests/realstack/suites"
+  },
   "artifacts/api-server/src/routes/quizzes.ts": {
-   "date": "2026-12-25",
-   "how": "attacked",
-   "hash": "deee11256d2c",
-   "evidence": "docs/sweeps/2026-12-24.md: as the wrong people, or request by request with the database failing"
+   "date": "2026-12-28",
+   "how": "tested",
+   "hash": "946c9a1405df",
+   "evidence": "docs/sweeps/2026-12-27.md; tests/realstack/suites"
   },
   "artifacts/api-server/src/routes/reminders.ts": {
    "date": "2026-12-25",
    "how": "attacked",
    "hash": "9bfa02882a6a",
    "evidence": "docs/sweeps/2026-12-24.md: as the wrong people, or request by request with the database failing"
+  },
+  "artifacts/api-server/src/routes/school-records.ts": {
+   "date": "2026-12-28",
+   "how": "tested",
+   "hash": "1233a4b194ef",
+   "evidence": "docs/sweeps/2026-12-27.md; tests/realstack/suites"
   },
   "artifacts/api-server/src/routes/school-requests.ts": {
    "date": "2026-12-25",
@@ -445,10 +661,10 @@
    "evidence": "docs/sweeps/2026-12-24.md: as the wrong people, or request by request with the database failing"
   },
   "artifacts/api-server/src/routes/schools.ts": {
-   "date": "2026-12-25",
+   "date": "2026-12-28",
    "how": "tested",
-   "hash": "a1a506299c48",
-   "evidence": "docs/sweeps/2026-12-24.md: suites db-down, records, public"
+   "hash": "a37ea7653f1f",
+   "evidence": "docs/sweeps/2026-12-27.md; tests/realstack/suites"
   },
   "artifacts/api-server/src/routes/stripe-connect.ts": {
    "date": "2026-12-25",
@@ -469,16 +685,16 @@
    "evidence": "docs/sweeps/2026-12-24.md: suites db-down, records, public"
   },
   "artifacts/api-server/src/routes/super-admin.ts": {
-   "date": "2026-12-25",
-   "how": "attacked",
-   "hash": "a9400db3181c",
-   "evidence": "docs/sweeps/2026-12-24.md: as the wrong people, or request by request with the database failing"
+   "date": "2026-12-28",
+   "how": "tested",
+   "hash": "68b570c4e6ee",
+   "evidence": "docs/sweeps/2026-12-27.md; tests/realstack/suites"
   },
   "artifacts/api-server/src/routes/terms.ts": {
-   "date": "2026-12-25",
-   "how": "attacked",
-   "hash": "28262ca933ac",
-   "evidence": "docs/sweeps/2026-12-24.md: as the wrong people, or request by request with the database failing"
+   "date": "2026-12-28",
+   "how": "tested",
+   "hash": "b224bd13229b",
+   "evidence": "docs/sweeps/2026-12-27.md; tests/realstack/suites"
   },
   "artifacts/api-server/src/routes/transcript-shares.ts": {
    "date": "2026-12-25",
@@ -487,40 +703,52 @@
    "evidence": "docs/sweeps/2026-12-24.md: as the wrong people, or request by request with the database failing"
   },
   "artifacts/api-server/src/routes/tuition-ledger.ts": {
-   "date": "2026-12-25",
-   "how": "attacked",
-   "hash": "1bef9f3aa0b0",
-   "evidence": "docs/sweeps/2026-12-24.md: as the wrong people, or request by request with the database failing"
+   "date": "2026-12-28",
+   "how": "tested",
+   "hash": "09f2f9726e39",
+   "evidence": "docs/sweeps/2026-12-27.md; tests/realstack/suites"
   },
   "artifacts/api-server/src/routes/tuition-pricing.ts": {
-   "date": "2026-12-25",
+   "date": "2026-12-28",
    "how": "tested",
-   "hash": "afedeaf772be",
-   "evidence": "docs/sweeps/2026-12-24.md: suites db-down, records, public"
+   "hash": "8d7cb0e08fd2",
+   "evidence": "docs/sweeps/2026-12-27.md; tests/realstack/suites"
   },
   "artifacts/api-server/src/routes/tuition.ts": {
-   "date": "2026-12-25",
-   "how": "attacked",
-   "hash": "b11d9d0a40f9",
-   "evidence": "docs/sweeps/2026-12-24.md: as the wrong people, or request by request with the database failing"
+   "date": "2026-12-28",
+   "how": "tested",
+   "hash": "d3648c4f0666",
+   "evidence": "docs/sweeps/2026-12-27.md; tests/realstack/suites"
   },
   "artifacts/api-server/src/routes/users.ts": {
-   "date": "2026-12-25",
-   "how": "attacked",
-   "hash": "b5f2be5097ca",
-   "evidence": "docs/sweeps/2026-12-24.md: as the wrong people, or request by request with the database failing"
+   "date": "2026-12-28",
+   "how": "tested",
+   "hash": "b0babae75f07",
+   "evidence": "docs/sweeps/2026-12-27.md; tests/realstack/suites"
   },
   "artifacts/api-server/src/routes/zelle.ts": {
-   "date": "2026-12-25",
-   "how": "attacked",
-   "hash": "9ee3ac4abc5c",
-   "evidence": "docs/sweeps/2026-12-24.md: as the wrong people, or request by request with the database failing"
+   "date": "2026-12-28",
+   "how": "tested",
+   "hash": "9394d03f51d2",
+   "evidence": "docs/sweeps/2026-12-27.md; tests/realstack/suites"
+  },
+  "artifacts/solomonquest/src/App.tsx": {
+   "date": "2026-12-28",
+   "how": "read",
+   "hash": "8767ddcbf6c9",
+   "evidence": "docs/sweeps/2026-12-27.md; tests/ui/forms.mjs and reach.mjs for part of them"
   },
   "artifacts/solomonquest/src/components/ImpersonationBanner.tsx": {
-   "date": "2026-12-25",
-   "how": "tested",
-   "hash": "138480158104",
-   "evidence": "docs/sweeps/2026-12-24.md: browser journeys (tests/ui)"
+   "date": "2026-12-28",
+   "how": "read",
+   "hash": "128fb9ca63b1",
+   "evidence": "docs/sweeps/2026-12-27.md; tests/ui/forms.mjs and reach.mjs for part of them"
+  },
+  "artifacts/solomonquest/src/components/StudentDetailDialog.tsx": {
+   "date": "2026-12-28",
+   "how": "read",
+   "hash": "964ee0770943",
+   "evidence": "docs/sweeps/2026-12-27.md; tests/ui/forms.mjs and reach.mjs for part of them"
   },
   "artifacts/solomonquest/src/components/accounting/RecordPaymentDialog.tsx": {
    "date": "2026-12-25",
@@ -539,6 +767,24 @@
    "how": "tested",
    "hash": "fb5e4b45183b",
    "evidence": "docs/sweeps/2026-12-24.md: browser journeys (tests/ui)"
+  },
+  "artifacts/solomonquest/src/components/admissions/AdmissionsBulkActions.tsx": {
+   "date": "2026-12-28",
+   "how": "read",
+   "hash": "2e652a6aca42",
+   "evidence": "docs/sweeps/2026-12-27.md; tests/ui/forms.mjs and reach.mjs for part of them"
+  },
+  "artifacts/solomonquest/src/components/assist/AssistLive.tsx": {
+   "date": "2026-12-28",
+   "how": "read",
+   "hash": "9fee513091a6",
+   "evidence": "docs/sweeps/2026-12-27.md; tests/ui/forms.mjs and reach.mjs for part of them"
+  },
+  "artifacts/solomonquest/src/components/bulk/BulkRunDialog.tsx": {
+   "date": "2026-12-28",
+   "how": "read",
+   "hash": "737372af077e",
+   "evidence": "docs/sweeps/2026-12-27.md; tests/ui/forms.mjs and reach.mjs for part of them"
   },
   "artifacts/solomonquest/src/components/chat/Composer.tsx": {
    "date": "2026-12-25",
@@ -570,11 +816,137 @@
    "hash": "85d52fb56b28",
    "evidence": "docs/sweeps/2026-12-24.md: browser journeys (tests/ui)"
   },
+  "artifacts/solomonquest/src/components/layout/AdminLayout.tsx": {
+   "date": "2026-12-28",
+   "how": "read",
+   "hash": "205c46829239",
+   "evidence": "docs/sweeps/2026-12-27.md; tests/ui/forms.mjs and reach.mjs for part of them"
+  },
+  "artifacts/solomonquest/src/components/layout/DocumentTitle.tsx": {
+   "date": "2026-12-28",
+   "how": "read",
+   "hash": "56f6dc5d781b",
+   "evidence": "docs/sweeps/2026-12-27.md; tests/ui/forms.mjs and reach.mjs for part of them"
+  },
+  "artifacts/solomonquest/src/components/layout/MobileAppBar.tsx": {
+   "date": "2026-12-28",
+   "how": "read",
+   "hash": "ecdedd6b7537",
+   "evidence": "docs/sweeps/2026-12-27.md; tests/ui/forms.mjs and reach.mjs for part of them"
+  },
+  "artifacts/solomonquest/src/components/layout/ProfileMenu.tsx": {
+   "date": "2026-12-28",
+   "how": "read",
+   "hash": "674273f4d8a7",
+   "evidence": "docs/sweeps/2026-12-27.md; tests/ui/forms.mjs and reach.mjs for part of them"
+  },
+  "artifacts/solomonquest/src/components/layout/PublicLayout.tsx": {
+   "date": "2026-12-28",
+   "how": "read",
+   "hash": "b7ceca90dab4",
+   "evidence": "docs/sweeps/2026-12-27.md; tests/ui/forms.mjs and reach.mjs for part of them"
+  },
+  "artifacts/solomonquest/src/components/layout/SkipLink.tsx": {
+   "date": "2026-12-28",
+   "how": "read",
+   "hash": "8aa2125f32ce",
+   "evidence": "docs/sweeps/2026-12-27.md; tests/ui/forms.mjs and reach.mjs for part of them"
+  },
+  "artifacts/solomonquest/src/components/layout/StudentLayout.tsx": {
+   "date": "2026-12-28",
+   "how": "read",
+   "hash": "78d997b64f82",
+   "evidence": "docs/sweeps/2026-12-27.md; tests/ui/forms.mjs and reach.mjs for part of them"
+  },
+  "artifacts/solomonquest/src/components/layout/TeacherSideNav.tsx": {
+   "date": "2026-12-28",
+   "how": "read",
+   "hash": "5994584cf119",
+   "evidence": "docs/sweeps/2026-12-27.md; tests/ui/forms.mjs and reach.mjs for part of them"
+  },
+  "artifacts/solomonquest/src/components/notes/NotesContext.tsx": {
+   "date": "2026-12-28",
+   "how": "read",
+   "hash": "bf563e29f53b",
+   "evidence": "docs/sweeps/2026-12-27.md; tests/ui/forms.mjs and reach.mjs for part of them"
+  },
+  "artifacts/solomonquest/src/components/notes/NotesWidget.tsx": {
+   "date": "2026-12-28",
+   "how": "read",
+   "hash": "3fcad5b36f76",
+   "evidence": "docs/sweeps/2026-12-27.md; tests/ui/forms.mjs and reach.mjs for part of them"
+  },
+  "artifacts/solomonquest/src/components/notes/types.ts": {
+   "date": "2026-12-28",
+   "how": "read",
+   "hash": "c35e3038f2f5",
+   "evidence": "docs/sweeps/2026-12-27.md; tests/ui/forms.mjs and reach.mjs for part of them"
+  },
+  "artifacts/solomonquest/src/components/quiz/QuizBankTools.tsx": {
+   "date": "2026-12-28",
+   "how": "read",
+   "hash": "f523223046b5",
+   "evidence": "docs/sweeps/2026-12-27.md; tests/ui/forms.mjs and reach.mjs for part of them"
+  },
+  "artifacts/solomonquest/src/contexts/AuthContext.tsx": {
+   "date": "2026-12-28",
+   "how": "read",
+   "hash": "da5155c33b7b",
+   "evidence": "docs/sweeps/2026-12-27.md; tests/ui/forms.mjs and reach.mjs for part of them"
+  },
+  "artifacts/solomonquest/src/lib/authedApi.ts": {
+   "date": "2026-12-28",
+   "how": "read",
+   "hash": "d48971d1631e",
+   "evidence": "docs/sweeps/2026-12-27.md; tests/ui/forms.mjs and reach.mjs for part of them"
+  },
+  "artifacts/solomonquest/src/lib/csv.ts": {
+   "date": "2026-12-28",
+   "how": "read",
+   "hash": "7a4762d54375",
+   "evidence": "docs/sweeps/2026-12-27.md; tests/ui/forms.mjs and reach.mjs for part of them"
+  },
+  "artifacts/solomonquest/src/lib/impersonation.ts": {
+   "date": "2026-12-28",
+   "how": "read",
+   "hash": "581bd075d90e",
+   "evidence": "docs/sweeps/2026-12-27.md; tests/ui/forms.mjs and reach.mjs for part of them"
+  },
+  "artifacts/solomonquest/src/lib/olderBrowsers.ts": {
+   "date": "2026-12-28",
+   "how": "read",
+   "hash": "5df4c2170606",
+   "evidence": "docs/sweeps/2026-12-27.md; tests/ui/forms.mjs and reach.mjs for part of them"
+  },
+  "artifacts/solomonquest/src/lib/schoolSwitch.ts": {
+   "date": "2026-12-28",
+   "how": "read",
+   "hash": "7504275e3299",
+   "evidence": "docs/sweeps/2026-12-27.md; tests/ui/forms.mjs and reach.mjs for part of them"
+  },
   "artifacts/solomonquest/src/lib/submissionId.ts": {
    "date": "2026-12-25",
    "how": "tested",
    "hash": "6e0720015251",
    "evidence": "docs/sweeps/2026-12-24.md: browser journeys (tests/ui)"
+  },
+  "artifacts/solomonquest/src/lib/supabase.ts": {
+   "date": "2026-12-28",
+   "how": "read",
+   "hash": "536a13baaaaf",
+   "evidence": "docs/sweeps/2026-12-27.md; tests/ui/forms.mjs and reach.mjs for part of them"
+  },
+  "artifacts/solomonquest/src/lib/viewOnly.ts": {
+   "date": "2026-12-28",
+   "how": "read",
+   "hash": "4092f64b4726",
+   "evidence": "docs/sweeps/2026-12-27.md; tests/ui/forms.mjs and reach.mjs for part of them"
+  },
+  "artifacts/solomonquest/src/main.tsx": {
+   "date": "2026-12-28",
+   "how": "read",
+   "hash": "583015e34cbc",
+   "evidence": "docs/sweeps/2026-12-27.md; tests/ui/forms.mjs and reach.mjs for part of them"
   },
   "artifacts/solomonquest/src/pages/admin/AdminAccounting.tsx": {
    "date": "2026-12-25",
@@ -583,16 +955,40 @@
    "evidence": "docs/sweeps/2026-12-24.md: browser journeys (tests/ui)"
   },
   "artifacts/solomonquest/src/pages/admin/AdminAdmissionSettings.tsx": {
-   "date": "2026-12-25",
-   "how": "tested",
-   "hash": "507ef8d5775d",
-   "evidence": "docs/sweeps/2026-12-24.md: browser journeys (tests/ui)"
+   "date": "2026-12-28",
+   "how": "read",
+   "hash": "e97f91e3cf8c",
+   "evidence": "docs/sweeps/2026-12-27.md; tests/ui/forms.mjs and reach.mjs for part of them"
   },
   "artifacts/solomonquest/src/pages/admin/AdminAdmissions.tsx": {
-   "date": "2026-12-25",
-   "how": "tested",
-   "hash": "13cdc9640f54",
-   "evidence": "docs/sweeps/2026-12-24.md: browser journeys (tests/ui)"
+   "date": "2026-12-28",
+   "how": "read",
+   "hash": "24a1d9975075",
+   "evidence": "docs/sweeps/2026-12-27.md; tests/ui/forms.mjs and reach.mjs for part of them"
+  },
+  "artifacts/solomonquest/src/pages/admin/AdminAuditLog.tsx": {
+   "date": "2026-12-28",
+   "how": "read",
+   "hash": "681dbc210874",
+   "evidence": "docs/sweeps/2026-12-27.md; tests/ui/forms.mjs and reach.mjs for part of them"
+  },
+  "artifacts/solomonquest/src/pages/admin/AdminCertificates.tsx": {
+   "date": "2026-12-28",
+   "how": "read",
+   "hash": "545db7893a75",
+   "evidence": "docs/sweeps/2026-12-27.md; tests/ui/forms.mjs and reach.mjs for part of them"
+  },
+  "artifacts/solomonquest/src/pages/admin/AdminCourses.tsx": {
+   "date": "2026-12-28",
+   "how": "read",
+   "hash": "25bf49fec3a9",
+   "evidence": "docs/sweeps/2026-12-27.md; tests/ui/forms.mjs and reach.mjs for part of them"
+  },
+  "artifacts/solomonquest/src/pages/admin/AdminDangerZone.tsx": {
+   "date": "2026-12-28",
+   "how": "read",
+   "hash": "871009bc129f",
+   "evidence": "docs/sweeps/2026-12-27.md; tests/ui/forms.mjs and reach.mjs for part of them"
   },
   "artifacts/solomonquest/src/pages/admin/AdminGiving.tsx": {
    "date": "2026-12-25",
@@ -606,17 +1002,35 @@
    "hash": "661d35a96767",
    "evidence": "docs/sweeps/2026-12-24.md: browser journeys (tests/ui)"
   },
+  "artifacts/solomonquest/src/pages/admin/AdminPrograms.tsx": {
+   "date": "2026-12-28",
+   "how": "read",
+   "hash": "93828f661f4f",
+   "evidence": "docs/sweeps/2026-12-27.md; tests/ui/forms.mjs and reach.mjs for part of them"
+  },
+  "artifacts/solomonquest/src/pages/admin/AdminReminders.tsx": {
+   "date": "2026-12-28",
+   "how": "read",
+   "hash": "a799ffb4458e",
+   "evidence": "docs/sweeps/2026-12-27.md; tests/ui/forms.mjs and reach.mjs for part of them"
+  },
+  "artifacts/solomonquest/src/pages/admin/AdminResources.tsx": {
+   "date": "2026-12-28",
+   "how": "read",
+   "hash": "e01f2b4b1008",
+   "evidence": "docs/sweeps/2026-12-27.md; tests/ui/forms.mjs and reach.mjs for part of them"
+  },
   "artifacts/solomonquest/src/pages/admin/AdminSchoolBranding.tsx": {
-   "date": "2026-12-25",
-   "how": "tested",
-   "hash": "b2e5ff11d166",
-   "evidence": "docs/sweeps/2026-12-24.md: browser journeys (tests/ui)"
+   "date": "2026-12-28",
+   "how": "read",
+   "hash": "9f8a2bdb34bd",
+   "evidence": "docs/sweeps/2026-12-27.md; tests/ui/forms.mjs and reach.mjs for part of them"
   },
   "artifacts/solomonquest/src/pages/admin/AdminSettings.tsx": {
-   "date": "2026-12-25",
-   "how": "tested",
-   "hash": "d74bf1a548fa",
-   "evidence": "docs/sweeps/2026-12-24.md: browser journeys (tests/ui)"
+   "date": "2026-12-28",
+   "how": "read",
+   "hash": "af8c7d5e0771",
+   "evidence": "docs/sweeps/2026-12-27.md; tests/ui/forms.mjs and reach.mjs for part of them"
   },
   "artifacts/solomonquest/src/pages/admin/AdminTuition.tsx": {
    "date": "2026-12-25",
@@ -624,17 +1038,53 @@
    "hash": "c8e138e61e13",
    "evidence": "docs/sweeps/2026-12-24.md: browser journeys (tests/ui)"
   },
+  "artifacts/solomonquest/src/pages/admin/AdminUsers.tsx": {
+   "date": "2026-12-28",
+   "how": "read",
+   "hash": "bbaefd2f5dff",
+   "evidence": "docs/sweeps/2026-12-27.md; tests/ui/forms.mjs and reach.mjs for part of them"
+  },
+  "artifacts/solomonquest/src/pages/dashboard/StudentProfilePage.tsx": {
+   "date": "2026-12-28",
+   "how": "read",
+   "hash": "61ef52206155",
+   "evidence": "docs/sweeps/2026-12-27.md; tests/ui/forms.mjs and reach.mjs for part of them"
+  },
+  "artifacts/solomonquest/src/pages/messages/MessagesPage.tsx": {
+   "date": "2026-12-28",
+   "how": "read",
+   "hash": "6ec45e684216",
+   "evidence": "docs/sweeps/2026-12-27.md; tests/ui/forms.mjs and reach.mjs for part of them"
+  },
   "artifacts/solomonquest/src/pages/onboarding/OnboardingSetup.tsx": {
-   "date": "2026-12-25",
-   "how": "tested",
-   "hash": "945ff00fb9aa",
-   "evidence": "docs/sweeps/2026-12-24.md: browser journeys (tests/ui)"
+   "date": "2026-12-28",
+   "how": "read",
+   "hash": "d7bd3f5ebbc4",
+   "evidence": "docs/sweeps/2026-12-27.md; tests/ui/forms.mjs and reach.mjs for part of them"
   },
   "artifacts/solomonquest/src/pages/profile/MyProfilePage.tsx": {
    "date": "2026-12-25",
    "how": "tested",
    "hash": "ecbf1d133959",
    "evidence": "docs/sweeps/2026-12-24.md: browser journeys (tests/ui)"
+  },
+  "artifacts/solomonquest/src/pages/question-banks/QuestionBanksPage.tsx": {
+   "date": "2026-12-28",
+   "how": "read",
+   "hash": "e74b8485acf1",
+   "evidence": "docs/sweeps/2026-12-27.md; tests/ui/forms.mjs and reach.mjs for part of them"
+  },
+  "artifacts/solomonquest/src/pages/reports/AtRiskStudents.tsx": {
+   "date": "2026-12-28",
+   "how": "read",
+   "hash": "825924321c3b",
+   "evidence": "docs/sweeps/2026-12-27.md; tests/ui/forms.mjs and reach.mjs for part of them"
+  },
+  "artifacts/solomonquest/src/pages/reports/StudentProgressReport.tsx": {
+   "date": "2026-12-28",
+   "how": "read",
+   "hash": "598e49164535",
+   "evidence": "docs/sweeps/2026-12-27.md; tests/ui/forms.mjs and reach.mjs for part of them"
   },
   "artifacts/solomonquest/src/pages/school/ApplicationStatus.tsx": {
    "date": "2026-12-25",
@@ -649,10 +1099,10 @@
    "evidence": "docs/sweeps/2026-12-24.md: browser journeys (tests/ui)"
   },
   "artifacts/solomonquest/src/pages/school/SchoolApply.tsx": {
-   "date": "2026-12-25",
-   "how": "tested",
-   "hash": "396c2aefd759",
-   "evidence": "docs/sweeps/2026-12-24.md: browser journeys (tests/ui)"
+   "date": "2026-12-28",
+   "how": "read",
+   "hash": "e9bf61a39842",
+   "evidence": "docs/sweeps/2026-12-27.md; tests/ui/forms.mjs and reach.mjs for part of them"
   },
   "artifacts/solomonquest/src/pages/school/SchoolDonate.tsx": {
    "date": "2026-12-25",
@@ -672,11 +1122,29 @@
    "hash": "1dc564d17659",
    "evidence": "docs/sweeps/2026-12-24.md: browser journeys (tests/ui)"
   },
+  "artifacts/solomonquest/src/pages/student/StudentAssignments.tsx": {
+   "date": "2026-12-28",
+   "how": "read",
+   "hash": "d539e00888d5",
+   "evidence": "docs/sweeps/2026-12-27.md; tests/ui/forms.mjs and reach.mjs for part of them"
+  },
+  "artifacts/solomonquest/src/pages/student/StudentOverview.tsx": {
+   "date": "2026-12-28",
+   "how": "read",
+   "hash": "4ab65d34154f",
+   "evidence": "docs/sweeps/2026-12-27.md; tests/ui/forms.mjs and reach.mjs for part of them"
+  },
   "artifacts/solomonquest/src/pages/student/StudentQuizTake.tsx": {
    "date": "2026-12-25",
    "how": "tested",
    "hash": "a0a2c4a557d6",
    "evidence": "docs/sweeps/2026-12-24.md: browser journeys (tests/ui)"
+  },
+  "artifacts/solomonquest/src/pages/student/StudentTranscript.tsx": {
+   "date": "2026-12-28",
+   "how": "read",
+   "hash": "65b824ccb8c0",
+   "evidence": "docs/sweeps/2026-12-27.md; tests/ui/forms.mjs and reach.mjs for part of them"
   },
   "artifacts/solomonquest/src/pages/student/StudentTuition.tsx": {
    "date": "2026-12-25",
@@ -684,17 +1152,65 @@
    "hash": "d5a6ac5b0b72",
    "evidence": "docs/sweeps/2026-12-24.md: browser journeys (tests/ui)"
   },
+  "artifacts/solomonquest/src/pages/super-admin/SuperAdminDashboard.tsx": {
+   "date": "2026-12-28",
+   "how": "read",
+   "hash": "b77268476e6e",
+   "evidence": "docs/sweeps/2026-12-27.md; tests/ui/forms.mjs and reach.mjs for part of them"
+  },
+  "artifacts/solomonquest/src/pages/teacher/TeacherAnalytics.tsx": {
+   "date": "2026-12-28",
+   "how": "read",
+   "hash": "cb81463ee4af",
+   "evidence": "docs/sweeps/2026-12-27.md; tests/ui/forms.mjs and reach.mjs for part of them"
+  },
+  "artifacts/solomonquest/src/pages/teacher/TeacherAssignments.tsx": {
+   "date": "2026-12-28",
+   "how": "read",
+   "hash": "1018c18b2ccd",
+   "evidence": "docs/sweeps/2026-12-27.md; tests/ui/forms.mjs and reach.mjs for part of them"
+  },
   "artifacts/solomonquest/src/pages/teacher/TeacherAttendance.tsx": {
    "date": "2026-12-25",
    "how": "tested",
    "hash": "c063478c2cb8",
    "evidence": "docs/sweeps/2026-12-24.md: browser journeys (tests/ui)"
   },
+  "artifacts/solomonquest/src/pages/teacher/TeacherCourseDetail.tsx": {
+   "date": "2026-12-28",
+   "how": "read",
+   "hash": "b589dbc3b15f",
+   "evidence": "docs/sweeps/2026-12-27.md; tests/ui/forms.mjs and reach.mjs for part of them"
+  },
+  "artifacts/solomonquest/src/pages/teacher/TeacherGradebook.tsx": {
+   "date": "2026-12-28",
+   "how": "read",
+   "hash": "b9f78a6218b4",
+   "evidence": "docs/sweeps/2026-12-27.md; tests/ui/forms.mjs and reach.mjs for part of them"
+  },
+  "artifacts/solomonquest/src/pages/teacher/TeacherOverview.tsx": {
+   "date": "2026-12-28",
+   "how": "read",
+   "hash": "0b797ab4e729",
+   "evidence": "docs/sweeps/2026-12-27.md; tests/ui/forms.mjs and reach.mjs for part of them"
+  },
   "artifacts/solomonquest/src/pages/teacher/TeacherQuizBuilder.tsx": {
-   "date": "2026-12-25",
-   "how": "tested",
-   "hash": "c4695e570425",
-   "evidence": "docs/sweeps/2026-12-24.md: browser journeys (tests/ui)"
+   "date": "2026-12-28",
+   "how": "read",
+   "hash": "076fda464134",
+   "evidence": "docs/sweeps/2026-12-27.md; tests/ui/forms.mjs and reach.mjs for part of them"
+  },
+  "artifacts/solomonquest/src/pages/teacher/TeacherReminders.tsx": {
+   "date": "2026-12-28",
+   "how": "read",
+   "hash": "705f29f884ac",
+   "evidence": "docs/sweeps/2026-12-27.md; tests/ui/forms.mjs and reach.mjs for part of them"
+  },
+  "artifacts/solomonquest/src/pages/teacher/TeacherResources.tsx": {
+   "date": "2026-12-28",
+   "how": "read",
+   "hash": "e94b5b3c50cb",
+   "evidence": "docs/sweeps/2026-12-27.md; tests/ui/forms.mjs and reach.mjs for part of them"
   },
   "assignment-start-dates.sql": {
    "date": "2026-12-25",
@@ -783,8 +1299,8 @@
   },
   "blind-review": {
    "what": "A helper reads code with no checklist and no hints, and says what looks wrong",
-   "last": "2026-12-25",
-   "result": "docs/sweeps/2026-12-24.md: the most serious findings of the first two rounds: rules bypassed in help sessions, accounts of another school deleted"
+   "last": "2026-12-28",
+   "result": "2026-12-27: two reviewers, about 32 findings, 4 high"
   },
   "browser-journeys": {
    "what": "Walk the main journeys as each role in a real browser, phone and desktop",
@@ -808,8 +1324,8 @@
   },
   "failure-injection": {
    "what": "Database, e-mail, storage, Stripe or translation slow, down or answering nonsense mid-action",
-   "last": "2026-12-25",
-   "result": "docs/sweeps/2026-12-24.md: most findings of the last two rounds: payments booked twice, half-done enrolments, notices lost; suites db-down*"
+   "last": "2026-12-28",
+   "result": "2026-12-27: each request failed in turn on pages with content and money; most findings of the server review"
   },
   "fallback-fonts": {
    "what": "Lay out every page with only a wide fallback font, as on a phone that can't load ours",
@@ -818,8 +1334,8 @@
   },
   "fuzzing": {
    "what": "Random and malformed input on every write route; no 500, no odd write",
-   "last": null,
-   "result": null
+   "last": "2026-12-28",
+   "result": "2026-12-27: every write route with no body, wrong types and odd ids; several 500s fixed"
   },
   "load": {
    "what": "Hundreds of people at once, and years of data",
@@ -1246,11 +1762,22 @@
    "escaped": 2,
    "planted": 10,
    "plantedCaught": 8
+  },
+  {
+   "kind": "full",
+   "date": "2026-12-27",
+   "report": "docs/sweeps/2026-12-27.md",
+   "findings": 80,
+   "newKinds": 30,
+   "outsideChecklist": 32,
+   "escaped": 4,
+   "planted": 0,
+   "plantedCaught": 0
   }
  ],
  "lastFull": {
-  "date": "2026-12-25",
-  "at": "2026-12-25T09:04:10.222Z",
-  "commit": "c1163053983cc782f3e706b1d1f3ee878b543b8f"
+  "date": "2026-12-27",
+  "at": "2026-12-28T00:24:06.718Z",
+  "commit": "67de0e9bc0f90c2804fb06ed2ed3861cdb1085b4"
  }
 }
