@@ -1388,14 +1388,19 @@ const RESTORE_MS = 30 * 24 * 60 * 60 * 1000;
  * The school was just deleted: that is its one entry in the archive, and no
  * request about it is left to approve or carry out. An approval never carried
  * out left a second entry whose 30 days were over (the school was gone within
- * the hour); a request left waiting could be approved again. The deletion is
- * done either way, so a failure here is only written down.
+ * the hour); a request left waiting could be approved again. Throws when it
+ * can't: deleting the school again finishes it.
  */
 async function onlyThisDeletion(schoolId: string, entryId: string): Promise<void> {
-  const others = await supabaseAdmin.from("school_archive").delete().eq("school_id", schoolId).neq("id", entryId).is("restored_at", null).is("permanently_deleted_at", null);
-  const requests = await supabaseAdmin.from("school_deletion_requests").update({ status: "completed" }).eq("school_id", schoolId).in("status", ["pending", "approved"]);
-  const failed = others.error ?? requests.error;
-  if (failed) logger.warn({ err: failed.message, schoolId }, "[schools] older deletion entries or requests couldn't be closed");
+  must(await supabaseAdmin.from("school_archive").delete().eq("school_id", schoolId).neq("id", entryId).is("restored_at", null).is("permanently_deleted_at", null));
+  must(await supabaseAdmin.from("school_deletion_requests").update({ status: "completed" }).eq("school_id", schoolId).in("status", ["pending", "approved"]));
+}
+
+/** The entry of a school that is deleted already: the one that keeps it longest. */
+async function standingEntry(schoolId: string): Promise<{ id: string; restore_deadline: string } | undefined> {
+  const rows = must(await supabaseAdmin.from("school_archive").select("id, restore_deadline").eq("school_id", schoolId)
+    .is("restored_at", null).is("permanently_deleted_at", null).order("restore_deadline", { ascending: false }).limit(1));
+  return (rows ?? [])[0] as { id: string; restore_deadline: string } | undefined;
 }
 
 router.post(
@@ -1554,10 +1559,7 @@ router.post(
       // Its entry in the archive, as of now. Deleted already, and only the
       // rest failed: that deletion's entry stands, with its own 30 days.
       const now = must(await supabaseAdmin.from("schools").select("deleted_at").eq("id", id).maybeSingle());
-      const standing = now?.deleted_at
-        ? (must(await supabaseAdmin.from("school_archive").select("id, restore_deadline").eq("school_id", id).is("restored_at", null).is("permanently_deleted_at", null).order("restore_deadline", { ascending: false }).limit(1)) ?? [])[0]
-        : undefined;
-      const entry = (standing as { id: string; restore_deadline: string } | undefined) ?? (await archiveSchool(id, req.userId, request.id as string, true));
+      const entry = (now?.deleted_at ? await standingEntry(id) : undefined) ?? (await archiveSchool(id, req.userId, request.id as string, true));
 
       const deletedAt = (now?.deleted_at as string | null) ?? new Date().toISOString();
 
@@ -1631,6 +1633,9 @@ router.post(
       }
 
       if (school.deleted_at) {
+        // An earlier try may have stopped before closing what was still open about it.
+        const entry = await standingEntry(id);
+        if (entry) await onlyThisDeletion(id, entry.id);
         res.status(400).json({ error: "This school is already deleted" });
         return;
       }
