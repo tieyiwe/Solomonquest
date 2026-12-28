@@ -3,6 +3,7 @@
 // `UI_FILTER="waitlist:" pnpm test:ui`.
 import fs from "node:fs";
 import path from "node:path";
+import { measure } from "./measure.mjs";
 
 export async function waitlistJourneys(env) {
   const { expect, u, sql, BASE, SHOTS, newContext, newPage, signInScript, settle, setWorld } = env;
@@ -170,6 +171,240 @@ export async function waitlistJourneys(env) {
       await d.locator("input").first().fill("QXW Music II");
       await save(page, "PATCH");
       expect(row() === "true/false", "an old window closed it again: " + row());
+    });
+  });
+  // ── What a slow or missing connection, another language or another tab does to these pages ──
+  const later = (page) => page.evaluate(() => { window.__later = (window.__later ?? 0) + 300000; window.dispatchEvent(new Event("visibilitychange")); document.dispatchEvent(new Event("visibilitychange")); });
+  const ageing = (page) => page.addInitScript(() => { const now = Date.now.bind(Date); window.__later = 0; Date.now = () => now() + window.__later; });
+  const switchTo = async (page, lang) => { await page.locator(`select:has(option[value="${lang}"])`).first().selectOption(lang); await settle(page, 1200); };
+  const cut = async (page, rx, how = "500") => { const s = { down: true, hits: 0 }; await page.route((x) => x.pathname.startsWith("/api/") && rx.test(x.pathname), (r) => { if (!s.down || r.request().method() !== "GET") return r.fallback(); s.hits++; return how === "offline" ? r.abort("internetdisconnected") : r.fulfill({ status: 500, contentType: "application/json", body: '{"error":"QX500"}' }); }); return s; };
+
+  await check("waitlist: changing the language keeps what a visitor typed on the waiting list, and the thank-you", async () => {
+    sql(`insert into programs (school_id, name, is_active) values ('${A}', 'QXW Nursing', true)`);
+    await visit("iPhone SE", "en", null, `/${slug()}/apply`, async (page) => {
+      const form = page.getByTestId("waitlist-form");
+      await form.locator("select").selectOption({ label: "QXW Nursing" });
+      await form.locator("input").nth(0).fill("Wanda Waiting");
+      await form.locator("input").nth(1).fill("wanda@wait.test");
+      await switchTo(page, "fr");
+      const has = [await form.locator("input").nth(0).inputValue(), await form.locator("input").nth(1).inputValue(), await form.locator("select").evaluate((x) => x.selectedOptions[0].textContent)].join("|");
+      expect(has === "Wanda Waiting|wanda@wait.test|QXW Nursing", `after French the form holds "${has}"`);
+      await form.locator("button[type=submit]").click();
+      await page.getByTestId("waitlist-joined").waitFor({ timeout: 8000 });
+      await switchTo(page, "sw");
+      expect((await page.getByTestId("waitlist-joined").count()) === 1 && (await form.count()) === 0, "in Swahili the page asks again, as if they hadn't joined");
+    });
+  });
+
+  await check("waitlist: the school's unsaved words survive the other tab, a refresh that fails and a slow Save", async () => {
+    await visit("Desktop", "en", "own", "/dashboard/admin/admissions/waitlist?tab=messages", async (page) => {
+      const issues = [];
+      const title = page.locator("#waitlist-title");
+      const holds = async (what, want) => { const v = await title.inputValue({ timeout: 3000 }).catch(() => "(no box)"); if (v !== want) { issues.push(`${what}: "${v}"`); } };
+      const open = async () => { await page.goto(`${BASE}/dashboard/admin/admissions/waitlist?tab=messages`, { waitUntil: "load" }); await title.waitFor({ timeout: 8000 }); };
+      await ageing(page);
+      await open(); await title.fill("QXW one");
+      await page.getByRole("tab", { name: "People" }).click(); await page.waitForTimeout(300);
+      await page.getByRole("tab", { name: "Your messages" }).click(); await holds("after looking at People", "QXW one");
+      await open(); await title.fill("QXW two");
+      const net = await cut(page, /admissions\/waitlist/);
+      await later(page); await page.waitForTimeout(2500);
+      expect(net.hits > 0, "the page asked nothing on coming back: the test proves nothing");
+      await holds("after a refresh that failed", "QXW two"); net.down = false;
+      await open();
+      await page.route((x) => /waitlist\/text$/.test(x.pathname), async (r) => { if (r.request().method() === "PUT") await new Promise((d) => setTimeout(d, 1500)); return r.fallback(); });
+      await title.fill("QXW four"); await page.getByRole("button", { name: "Save messages" }).click(); await title.fill("QXW four and more");
+      await page.getByText("Messages saved").waitFor({ timeout: 8000 }); await page.waitForTimeout(500);
+      await holds("typed while a slow Save was on its way", "QXW four and more");
+      expect(one("select waitlist_title from school_admission_settings where waitlist_title is not null") === "QXW four", "stored");
+      expect(!issues.length, issues.join("; "));
+    });
+  });
+
+  await check("waitlist: taking the last person of a chosen program off the list doesn't leave an empty list that can't be reset", async () => {
+    sql(`insert into programs (id, school_id, name, is_active) values ('66666666-6666-4666-8666-666666666661', '${A}', 'QXW Last', false); insert into application_waitlist (school_id, program_id, name, email) values ('${A}', '66666666-6666-4666-8666-666666666661', 'Lone Last', 'lone@wait.test'), ('${A}', null, 'Any Body', 'any@wait.test')`);
+    await visit("Desktop", "en", "own", "/dashboard/admin/admissions/waitlist", async (page) => {
+      await page.getByRole("combobox", { name: "Program" }).selectOption({ label: "QXW Last" });
+      await page.getByRole("button", { name: "Remove Lone Last" }).click();
+      await page.getByRole("alertdialog").getByRole("button", { name: "Remove" }).click();
+      await page.getByText("Lone Last was removed").waitFor({ timeout: 8000 });
+      await page.waitForTimeout(800);
+      expect((await page.getByText("Any Body").count()) > 0 || (await page.getByRole("combobox", { name: "Program" }).count()) > 0, "one person is waiting, the page says nobody matches, and there is nothing to change that with");
+    });
+  });
+
+  await check("waitlist: pages about admissions that can't be loaded say so with Try again: the school page, applying, enrolling, the applications, the settings", async () => {
+    sql(`update schools set applications_open = true where id = '${A}'; insert into programs (school_id, name, is_active) values ('${A}', 'QXW Nursing', true)`);
+    const issues = [];
+    const look = (label, who, url, rx, wrong, steps) => Promise.all(["500", "offline"].map((how) => visit("iPhone SE", "en", who, "/help", async (page) => {
+      const net = await cut(page, rx, how);
+      await page.goto(BASE + url, { waitUntil: "load" }); await settle(page, 3200); if (steps) { await steps(page).catch((e) => issues.push(`${label}: ${e.message.split("\n")[0]}`)); await page.waitForTimeout(500); }
+      if (!net.hits) return issues.push(`${label} (${how}): nothing was asked, the test proves nothing`);
+      const text = () => page.locator("body").innerText();
+      const said = page.locator("[data-testid=load-failed]:visible");
+      if (wrong.test(await text())) issues.push(`${label} (${how}) says "${wrong.exec(await text())[0]}"`);
+      if (!(await said.count())) return issues.push(`${label} (${how}): nothing says it didn't load`);
+      net.down = false;
+      await said.first().getByRole("button").click();
+      await said.first().waitFor({ state: "detached", timeout: 8000 }).catch(() => issues.push(`${label} (${how}): Try again doesn't load it`));
+    })));
+    const wrong = /couldn.t find|not found|isn.t available|No courses|No applications/i;
+    await look("the school page", null, `/${slug()}`, /schools\/slug\//, wrong);
+    await look("its programs", null, `/${slug()}`, /admissions\/public$/, wrong);
+    await look("its courses", null, `/${slug()}`, /courses\/public$/, wrong);
+    await look("applying", null, `/${slug()}/apply`, new RegExp(`/schools/${slug()}$`), wrong);
+    await look("enrolling (school)", null, `/${slug()}/enroll/${u("cA")}`, new RegExp(`/schools/${slug()}$`), wrong);
+    await look("enrolling (course)", null, `/${slug()}/enroll/${u("cA")}`, /standalone-courses$/, wrong);
+    await look("the applications", "own", "/dashboard/admin/admissions", /\/api\/applications$/, wrong);
+    await look("whether applications are open", "own", "/dashboard/admin/admissions", /\/api\/schools\/my$/, /Applications are closed|not accepting/i);
+    await look("the deleted programs", "own", "/dashboard/admin/programs", /programs\/deleted$/, wrong, async (page) => { await page.getByTestId("deleted-programs-tab").click(); await page.locator("[data-testid=load-failed]:visible").first().waitFor({ timeout: 6000 }).catch(() => {}); });
+    await look("the settings", "own", "/dashboard/admin/admissions/settings", /admissions\/settings$/, wrong);
+    expect(!issues.length, issues.join("\n     "));
+  });
+
+  await check("waitlist: a program chosen before its courses arrive (slow phone) still brings them along", async () => {
+    sql(`update schools set applications_open = true where id = '${A}'`);
+    const P = one(`select p.id || '|' || p.name || '|' || count(c.*) from programs p join courses c on c.program_id = p.id where p.school_id = '${A}' and p.is_active and c.is_published group by p.id, p.name limit 1`).split("|");
+    expect(Number(P[2]) > 0, "no program with a course in this world");
+    await visit("iPhone SE", "en", null, "/help", async (page) => {
+      await page.route((x) => /courses\/public$/.test(x.pathname), async (r) => { await new Promise((d) => setTimeout(d, 3000)); return r.fallback(); });
+      await page.goto(`${BASE}/${slug()}/apply`, { waitUntil: "commit" });
+      await page.getByTestId("program-picker").getByRole("button", { name: P[1] }).click({ timeout: 8000 });
+      expect((await page.getByRole("checkbox").count()) === 0, "the courses were there already: the test proves nothing");
+      await page.getByRole("checkbox").first().waitFor({ timeout: 8000 });
+      await page.waitForTimeout(300);
+      const on = await page.locator('[role=checkbox][aria-checked="true"]').count();
+      expect(on === Number(P[2]), `${on} of ${P[2]} courses are chosen`);
+    });
+  });
+
+  await check("waitlist: prices and fees of admission settings in the page's language", async () => {
+    sql(`insert into programs (school_id, name, is_active) values ('${A}', 'QXW Libre', true)`);
+    await visit("Desktop", "fr", "own", "/dashboard/admin/admissions/settings", async (page) => {
+      await page.getByRole("tab").nth(2).click();
+      const names = await page.locator("#ovr-program option").allInnerTexts();
+      expect(names.some((n) => /QXW Libre/.test(n)) && !names.some((n) => /Free/.test(n)), names.join(", "));
+      await page.locator("#ovr-program").selectOption({ label: names.find((n) => /QXW Libre/.test(n)) });
+      expect(!/Free/.test(await page.locator("main").innerText()), "English on the French page");
+    });
+  });
+
+  await check("waitlist: with the keyboard only: planning the opening and joining keep the focus where the person is", async () => {
+    const at = (page) => page.evaluate(() => { const e = document.activeElement; return e === document.body ? "nowhere" : `${e.tagName} ${e.type ?? ""} ${e.closest("[data-testid]")?.dataset.testid ?? ""} ${e.textContent.slice(0, 40)}`; });
+    const issues = [];
+    await visit("Desktop", "en", "own", "/dashboard/admin/admissions", async (page) => {
+      const box = page.getByTestId("schedule-opening");
+      await box.getByRole("button", { name: "Choose a date" }).focus(); await page.keyboard.press("Enter"); await page.waitForTimeout(300);
+      if (!/INPUT datetime-local/.test(await at(page))) issues.push("Choose a date: " + await at(page));
+      await box.locator("input").fill(`${new Date().getFullYear() + 1}-03-04T09:30`);
+      await box.getByRole("button", { name: "Save date" }).focus(); await page.keyboard.press("Enter");
+      await box.getByRole("button", { name: "Change" }).waitFor({ timeout: 8000 }); await page.waitForTimeout(300);
+      if (!/schedule-opening/.test(await at(page))) issues.push("Save date: " + await at(page));
+      await box.getByRole("button", { name: "Cancel the date" }).focus(); await page.keyboard.press("Enter");
+      await box.getByRole("button", { name: "Choose a date" }).waitFor({ timeout: 8000 }); await page.waitForTimeout(300);
+      if (!/schedule-opening/.test(await at(page))) issues.push("Cancel the date: " + await at(page));
+    });
+    await visit("Desktop", "en", null, `/${slug()}/apply`, async (page) => {
+      await page.getByLabel("Your name").focus(); await page.keyboard.type("Key Board"); await page.keyboard.press("Enter"); await page.waitForTimeout(300);
+      if (!/INPUT email/.test(await at(page)) || (await page.getByLabel("Email address").getAttribute("aria-invalid")) !== "true") issues.push("no address: " + await at(page));
+      await page.keyboard.type("key@wait.test"); await page.keyboard.press("Enter");
+      await page.getByTestId("waitlist-joined").waitFor({ timeout: 8000 }); await page.waitForTimeout(300);
+      if (!/waitlist-joined/.test(await at(page))) issues.push("joined: " + await at(page));
+    });
+    expect(!issues.length, issues.join("; "));
+  });
+
+  await check("waitlist: unsaved admission settings survive the other tabs and a slow Save", async () => {
+    await visit("Desktop", "en", "own", "/dashboard/admin/admissions/settings", async (page) => {
+      const issues = [];
+      const box = page.locator("main [role=tabpanel]:visible textarea").first();
+      await box.waitFor({ timeout: 8000 });
+      await box.fill("QXW one");
+      await page.getByRole("tab").nth(1).click(); await page.waitForTimeout(300);
+      await page.getByRole("tab").nth(0).click(); await page.waitForTimeout(300);
+      if ((await box.inputValue()) !== "QXW one") issues.push(`after the fee tab: "${await box.inputValue()}"`);
+      await box.fill("QXW two");
+      let sent = 0;
+      await page.route((x) => /admissions\/settings/.test(x.pathname), async (r) => { if (r.request().method() !== "GET") { sent++; await new Promise((d) => setTimeout(d, 1500)); } return r.fallback(); });
+      await page.locator("main [role=tabpanel]:visible").getByRole("button", { name: /^save/i }).first().click();
+      await box.fill("QXW two and more"); await page.waitForTimeout(3500);
+      expect(sent > 0, "nothing was saved: the test proves nothing");
+      if ((await box.inputValue()) !== "QXW two and more") issues.push(`typed during a slow Save: "${await box.inputValue()}"`);
+      expect(!issues.length, issues.join("; "));
+    });
+  });
+
+  await check("waitlist: applying from a course's card on the school page brings that course's program along", async () => {
+    sql(`update schools set applications_open = true where id = '${A}'`);
+    const [pid] = one(`select p.id from programs p join courses c on c.program_id = p.id where p.school_id = '${A}' and p.is_active and c.is_published limit 1`).split("\n");
+    await visit("Desktop", "en", null, `/${slug()}`, async (page) => {
+      await page.locator("#courses").getByRole("button", { name: /apply/i }).first().click();
+      await page.waitForURL(/\/apply/, { timeout: 8000 });
+      expect(page.url().includes(`program=${pid}`), "the apply page opened with nothing chosen: " + page.url());
+    });
+  });
+
+  await check("waitlist: opening counts the waiting people again: someone who joined after the page was opened isn't mailed without asking", async () => {
+    await visit("Desktop", "en", "own", "/dashboard/admin/admissions", async (page) => {
+      sql(`insert into application_waitlist (school_id, name, email) values ('${A}', 'Late Joiner', 'late@wait.test')`);
+      await page.getByRole("button", { name: "Publish Now" }).first().click();
+      await page.getByRole("alertdialog").waitFor({ timeout: 6000 }).catch(() => {});
+      expect((await page.getByRole("alertdialog").count()) === 1 && one(`select applications_open from schools where id = '${A}'`) === "f", "applications opened at once, without a word about the person waiting");
+    });
+  });
+
+  await check("waitlist: 320px with 150% text and a very long program name, in all five languages: nothing runs off the screen (visitor, list, messages, planning)", async () => {
+    const long = "QXW Licenciatura Interdisciplinaria en Administracion Internacional de Organizaciones Educativas";
+    sql(`insert into programs (id, school_id, name, is_active) values ('66666666-6666-4666-8666-666666666662', '${A}', '${long}', true); insert into application_waitlist (school_id, program_id, name, email) values ('${A}', '66666666-6666-4666-8666-666666666662', 'Maximiliana Wolfeschlegelsteinhausenbergerdorff', 'maximiliana.wolfeschlegelsteinhausenbergerdorff@a-very-long-school-domain.test')`);
+    const issues = [];
+    for (const lang of ["en", "pt", "fr", "es", "sw"]) for (const [who, url] of [[null, `/${slug()}/apply`], ["own", "/dashboard/admin/admissions"], ["own", "/dashboard/admin/admissions/waitlist"], ["own", "/dashboard/admin/admissions/waitlist?tab=messages"]]) {
+      await visit("iPhone SE", lang, who, url, async (page) => {
+        await page.addStyleTag({ content: "html { font-size: 150% !important; }" }); await settle(page, 500);
+        if (url.endsWith("admissions")) { await page.getByTestId("schedule-opening").getByRole("button").first().click(); await page.waitForTimeout(300); }
+        if (!url.includes("messages")) await noRaw(page); // that tab explains {schoolName} on purpose
+        const m = await measure(page);
+        if (m.overflow > 2 || m.off.length) issues.push(`${lang} ${url}: ${m.overflow}px, ${m.off.join(" | ")}`);
+      });
+    }
+    expect(!issues.length, issues.join("\n     "));
+  });
+
+  await check("waitlist: the hour that comes twice in autumn: opening the date box and saving it unchanged keeps the school's time", async () => {
+    const at = `${new Date().getFullYear() + 1}-10-31T01:30:00Z`; // Lisbon, Paris and Berlin change on the last Sunday; found below
+    const last = new Date(at); while (last.getUTCDay() !== 0) last.setUTCDate(last.getUTCDate() - 1);
+    sql(`update schools set applications_open_at = '${last.toISOString()}' where id = '${A}'`); // the second 02:30 in Paris
+    const c = await newContext("Desktop", { lang: "en", tz: "Europe/Paris" });
+    try {
+      await signInScript(c, "own");
+      const page = await newPage(c);
+      await page.goto(`${BASE}/dashboard/admin/admissions`, { waitUntil: "load" });
+      const box = page.getByTestId("schedule-opening");
+      await box.getByRole("button", { name: "Change" }).click();
+      expect(/T02:30$/.test(await box.locator("input").inputValue()), "not the hour meant: " + (await box.locator("input").inputValue()));
+      await box.getByRole("button", { name: "Save date" }).click();
+      await box.getByRole("button", { name: "Change" }).waitFor({ timeout: 8000 }); await page.waitForTimeout(800);
+      const now = new Date(one(`select to_char(applications_open_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') from schools where id = '${A}'`)).toISOString();
+      expect(now === last.toISOString(), `saved unchanged, moved from ${last.toISOString()} to ${now}`);
+      c.__problems.length = 0;
+    } finally { await c.close(); }
+  });
+
+  await check("waitlist: applications that open while a visitor fills in the waiting list lead to the application; every box and button has a name", async () => {
+    await visit("iPhone 13", "en", null, `/${slug()}/apply`, async (page) => {
+      const unnamed = () => page.evaluate(() => [...document.querySelectorAll("main input:not([type=hidden]), main select, main textarea, main button")].filter((e) => e.getBoundingClientRect().width && !(e.getAttribute("aria-label") || e.getAttribute("aria-labelledby") || e.labels?.length || e.textContent.trim() && e.tagName === "BUTTON" || e.title)).map((e) => e.outerHTML.slice(0, 120)));
+      expect(!(await unnamed()).length, "no name: " + (await unnamed()).join(" | "));
+      await page.getByLabel("Your name").fill("Just Late"); await page.getByLabel("Email address").fill("just@wait.test");
+      sql(`update schools set applications_open = true where id = '${A}'`);
+      await page.getByTestId("waitlist-form").locator("button[type=submit]").click();
+      await page.getByTestId("waitlist-form").waitFor({ state: "detached", timeout: 8000 });
+      await page.getByTestId("program-picker").waitFor({ timeout: 8000 });
+      expect(one("select count(*) from application_waitlist") === "0", "stored although applications are open");
+      sql(`update schools set applications_open = false where id = '${A}'`);
+    });
+    await visit("Desktop", "en", "own", "/dashboard/admin/admissions/waitlist?tab=messages", async (page) => {
+      const bad = await page.evaluate(() => [...document.querySelectorAll("main input:not([type=hidden]), main select, main textarea, main button, main iframe")].filter((e) => e.getBoundingClientRect().width && !(e.getAttribute("aria-label") || e.getAttribute("aria-labelledby") || e.labels?.length || e.textContent.trim() && e.tagName === "BUTTON" || e.title)).map((e) => e.outerHTML.slice(0, 120)));
+      expect(!bad.length, "no name: " + bad.join(" | "));
+      await page.emulateMedia({ colorScheme: "dark" }); await page.evaluate(() => document.documentElement.classList.add("dark")); await page.waitForTimeout(400); await shot(page, "dark-messages");
     });
   });
 }

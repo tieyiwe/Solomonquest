@@ -667,3 +667,9 @@ Each entry is a kind of bug that was missed before. Check every one on every swe
 - **One bad row stops the batch:** one planned opening that couldn't be saved held up every other school's. Make one row fail in every job that walks many schools or people.
 - **A return that starts nothing:** a school reopened or restored told nobody who was waiting. List every way a thing comes back (console, restore, by hand, by time, by its parent) and check the same follow-up runs.
 - **A visitor's own words that become a link in our e-mail:** a name like "win at evil-site.com" is turned into a link by mail programs. Text a stranger types into an e-mail for others is stripped of anything that reads as an address.
+- **Unsaved text in a tab of the same page:** looking at the next tab and coming back emptied the form, because a closed tab leaves the page. Type in every tab, visit the others, come back.
+- **A slow Save that puts the answer over what was typed meanwhile:** the server's copy replaced words written while it was on its way. Hold the Save, keep typing, let it finish: the later words stay.
+- **A filter whose choice disappears:** removing the last person of a chosen program hid the program box and left an empty list. Empty each filtered list from inside its filter.
+- **A choice made before the list it needs has arrived:** a program tapped before its courses had loaded brought none along. Delay each list a page reads and use the page at once.
+- **A warning based on a count read when the page was opened:** "nobody is waiting" was minutes old and people were mailed without a question. Before anything that can't be taken back, count again.
+- **The keyboard's place when the pressed button goes away:** saving a date or joining a list left the focus nowhere. After each action by keyboard, look where the focus is.

@@ -1768,7 +1768,13 @@
   "\"The same answer either way\" that promises what isn't done": null,
   "One bad row stops the batch": null,
   "A return that starts nothing": null,
-  "A visitor's own words that become a link in our e-mail": null
+  "A visitor's own words that become a link in our e-mail": null,
+  "Unsaved text in a tab of the same page": null,
+  "A slow Save that puts the answer over what was typed meanwhile": null,
+  "A filter whose choice disappears": null,
+  "A choice made before the list it needs has arrived": null,
+  "A warning based on a count read when the page was opened": null,
+  "The keyboard's place when the pressed button goes away": null
  },
  "runs": [
   {

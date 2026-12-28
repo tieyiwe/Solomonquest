@@ -1,4 +1,6 @@
 import { isLibraryCover } from "@/lib/coverLibrary";
+import { LoadFailed } from "@/components/common/States";
+import { okJson } from "@/lib/okJson";
 import { useState, useEffect, useRef, useCallback } from "react";
 import { SafeImage, sizedImageUrl } from "@/components/common/SafeImage";
 import { Link, useLocation, useParams } from "wouter";
@@ -139,6 +141,7 @@ const fontStack = (f?: string) =>
 interface Course {
   id: string | number;
   title: string;
+  programId?: string | null;
   code?: string;
   description?: string;
   teacherName?: string;
@@ -454,6 +457,9 @@ export default function SchoolPublicPage() {
   const [loading, setLoading] = useState(true);
   // A suspended school: "temporarily unavailable" (the API refuses it to anyone but platform staff).
   const [unavailable, setUnavailable] = useState(false);
+  // No answer isn't "no such school" or "no courses yet".
+  const [failed, setFailed] = useState<null | "school" | "courses">(null);
+  const [attempt, setAttempt] = useState(0);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   // Fetch school + courses
@@ -461,10 +467,13 @@ export default function SchoolPublicPage() {
     if (!slug) return;
     setLoading(true);
     setUnavailable(false);
+    setFailed(null);
+    let part: "school" | "courses" = "school";
     publicFetch(`/api/schools/slug/${encodeURIComponent(slug)}`)
       .then(async (r) => {
         if (r.ok) return (await r.json()) as School;
         if (isSchoolUnavailable(r.status, await r.json().catch(() => null))) setUnavailable(true);
+        else if (r.status >= 500 || r.status === 429) throw new Error(String(r.status));
         return null;
       })
       .then((data: School | null) => {
@@ -473,15 +482,16 @@ export default function SchoolPublicPage() {
           return null;
         }
         setSchool(data);
+        part = "courses";
         void fetchStandaloneCourses(String(data.id)).then(setStandalone);
         fetchPublicGiving(String(data.id)).then(setGiving, () => setGiving(null));
         return publicFetch(`/api/courses/public?school_id=${data.id}`);
       })
-      .then((r) => (r && r.ok ? r.json() : []))
+      .then((r) => (r ? okJson(r) : []))
       .then((data: Course[]) => setCourses(Array.isArray(data) ? data : []))
-      .catch(() => {})
+      .catch(() => setFailed(part))
       .finally(() => setLoading(false));
-  }, [slug]);
+  }, [slug, attempt]);
 
   // Derived values — prefer branding JSONB for rich fields, fall back to individual columns
   const b = school?.branding ?? {};
@@ -566,8 +576,8 @@ export default function SchoolPublicPage() {
   const applyLabel = t(closed ? "waitlist.site.tellMe" : "schoolSite.page.applyNow");
   // Signed in or not: the apply page confirms a visitor's email with a code
   // (no account needed until the school admits them).
-  const handleApply = () => {
-    window.location.href = `/${slug}/apply`;
+  const handleApply = (programId?: unknown) => {
+    window.location.href = `/${slug}/apply${typeof programId === "string" ? `?program=${encodeURIComponent(programId)}` : ""}`;
   };
   // A stand-alone course: enroll straight away (no admissions review).
   const handleEnroll = (courseId: string) => setLocation(`/${slug}/enroll/${courseId}`);
@@ -593,6 +603,14 @@ export default function SchoolPublicPage() {
   }
 
   if (!school && unavailable) return <SchoolUnavailable />;
+
+  if (failed === "school") {
+    return (
+      <PublicLayout>
+        <Container className="max-w-xl py-28"><LoadFailed onRetry={() => setAttempt((n) => n + 1)} /></Container>
+      </PublicLayout>
+    );
+  }
 
   if (!school) {
     return (
@@ -909,7 +927,7 @@ export default function SchoolPublicPage() {
           />
 
           {/* 5. Courses Section (courses of programs: applied to) */}
-          {!(hasStandalone && programCourses.length === 0) && (
+          {(failed === "courses" || !(hasStandalone && programCourses.length === 0)) && (
           <section id="courses" className="scroll-mt-20 bg-paper py-20 sm:py-24" aria-labelledby="courses-heading">
             <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
               <SchoolSectionHeading
@@ -919,7 +937,9 @@ export default function SchoolPublicPage() {
                 headingFont={headingStack}
               />
 
-              {programCourses.length > 0 ? (
+              {failed === "courses" ? (
+                <LoadFailed onRetry={() => setAttempt((n) => n + 1)} />
+              ) : programCourses.length > 0 ? (
                 <ul className="flex flex-wrap justify-center gap-5 [&>li]:w-full md:[&>li]:w-[calc(50%-0.625rem)] lg:[&>li]:w-[calc(33.333%-0.834rem)]">
                   {programCourses.map((course) => (
                     <li
@@ -975,7 +995,7 @@ export default function SchoolPublicPage() {
                       <div className="px-6 pb-6">
                         <button
                           type="button"
-                          onClick={handleApply}
+                          onClick={() => handleApply(course.programId)}
                           className={`min-h-11 px-3 py-2 w-full text-sm font-semibold ${borderRadiusClass} transition-opacity hover:opacity-90 dark:ring-1 dark:ring-white/15`}
                           style={{ background: primaryColor, color: onPrimary }}
                         >

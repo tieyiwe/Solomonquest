@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { CalendarClock, Layers } from "lucide-react";
 import { openingText } from "@/lib/waitlist";
 import { fetchPublicAdmissions, type PublicAdmissions } from "@/lib/admissions";
+import { LoadFailed } from "@/components/common/States";
 import { day } from "@/components/accounting/shared";
 import { t } from "@/i18n";
 import { formatMoneyCents } from "@/i18n/format";
@@ -34,7 +35,9 @@ export function ProgramPricingSection({
   /** The school isn't taking applications: people ask to be told instead. */
   closed?: boolean;
 }) {
-  const [data, setData] = useState<PublicAdmissions | null>(null);
+  // null: it couldn't be read, which isn't "no programs".
+  const [data, setData] = useState<PublicAdmissions | null | undefined>(undefined);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -44,7 +47,15 @@ export function ProgramPricingSection({
     return () => {
       cancelled = true;
     };
-  }, [schoolId]);
+  }, [schoolId, attempt]);
+
+  if (data === null) {
+    return (
+      <section id="programs" className="scroll-mt-20 border-b border-hairline bg-paper px-4 py-12" aria-label={t("schoolSite.pricing.title")}>
+        <LoadFailed className="mx-auto max-w-2xl" onRetry={() => setAttempt((n) => n + 1)} />
+      </section>
+    );
+  }
 
   const opening = data?.opening ?? [];
   if (!data || data.programs.length + opening.length === 0) return null;

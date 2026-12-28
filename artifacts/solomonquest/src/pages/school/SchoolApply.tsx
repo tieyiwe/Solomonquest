@@ -1,7 +1,7 @@
 import { useSubmissionId } from "@/lib/submissionId";
 import { PrerequisiteNote } from "@/components/public/PrerequisiteNote";
 import { pressable } from "@/lib/pressable";
-import { okJson } from "@/lib/okJson";
+import { loadFailed, okJson } from "@/lib/okJson";
 import { LoadFailed } from "@/components/common/States";
 import { useState, useEffect } from "react";
 import { paymentCodeMessage } from "@/lib/paymentErrors";
@@ -80,7 +80,7 @@ function StepIndicator({ steps, current, hasPrograms }: { steps: StepKey[]; curr
   return (
     <div className="flex max-w-full items-center justify-center mb-8" data-testid="apply-steps">
       {STEPS.map((step, idx) => (
-        <div key={step.id} className="flex items-center">
+        <div key={step.id} className="flex items-center" aria-current={step.id === current ? "step" : undefined}>
           <div className="flex flex-col items-center">
             <div
               className={cn(
@@ -96,7 +96,8 @@ function StepIndicator({ steps, current, hasPrograms }: { steps: StepKey[]; curr
             </div>
             <span
               className={cn(
-                "text-xs mt-1 hidden sm:block font-medium text-center",
+                // On a phone only the numbers are seen; a screen reader still says which step it is.
+                "sr-only text-xs font-medium text-center sm:not-sr-only sm:mt-1 sm:block",
                 STEPS.length > 4 && "max-w-24",
                 step.id <= current ? "text-foreground" : "text-muted-foreground",
               )}
@@ -484,7 +485,7 @@ export default function SchoolApply() {
   const wantedProgramId = new URLSearchParams(search).get("program");
   const [wantedDone, setWantedDone] = useKeptState(keep + "wanted", false);
 
-  const { data: school, isLoading: isSchoolLoading, error: schoolError } = useGetSchoolBySlug(slug, {
+  const { data: school, isLoading: isSchoolLoading, error: schoolError, refetch: refetchSchool } = useGetSchoolBySlug(slug, {
     query: { enabled: !!slug },
   });
   const schoolErr = schoolError as { status?: number; data?: unknown } | null;
@@ -603,10 +604,19 @@ export default function SchoolApply() {
   // courses are reached by choosing that program.
   const shownCourses = hasPrograms ? schoolCourses.filter((c) => isStandalone(c.id) || c.programId === selectedProgramId) : schoolCourses;
 
+  const [coursesOf, setCoursesOf] = useState<string | null>(null);
+  useEffect(() => {
+    if (!courses || !coursesOf) return;
+    setCoursesOf(null);
+    setSelectedCourseIds((prev) => [...new Set([...prev, ...schoolCourses.filter((c) => c.programId === coursesOf).map((c) => c.id)])]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [courses, coursesOf]);
   const chooseProgram = (programId: string | null) => {
     setSelectedProgramId(programId);
     // Another program is another tuition and another smallest share: the sponsor's promise is asked again.
     setSponsor((sp) => (sp.responsible ? { ...sp, responsible: false } : sp));
+    // Chosen before the courses arrived (a slow phone): they are added when they do.
+    setCoursesOf(courses ? null : programId);
     if (programId) {
       // Picking a program selects its courses (still adjustable below).
       setSelectedCourseIds((prev) => [...prev.filter(isStandalone), ...schoolCourses.filter((c) => c.programId === programId).map((c) => c.id)]);
@@ -831,6 +841,15 @@ export default function SchoolApply() {
 
   if (!school && unavailable) return <SchoolUnavailable />;
 
+  // No answer isn't "no such school".
+  if (!school && loadFailed(schoolErr)) {
+    return (
+      <PublicLayout>
+        <div className="container mx-auto max-w-lg px-4 py-28"><LoadFailed onRetry={() => void refetchSchool()} /></div>
+      </PublicLayout>
+    );
+  }
+
   if (!school) {
     return (
       <PublicLayout>
@@ -857,6 +876,14 @@ export default function SchoolApply() {
       return (
         <SchoolShell school={schoolRecord}>
           <div className="container mx-auto max-w-lg px-4 py-28" role="status" aria-label={t("schoolSite.loading")}><Skeleton className="h-64 w-full rounded-xl" /></div>
+        </SchoolShell>
+      );
+    }
+    // Without the programs and the school's own words they would join for something else than they came for.
+    if (programsFailed) {
+      return (
+        <SchoolShell school={schoolRecord}>
+          <div className="container mx-auto max-w-lg px-4 py-28"><LoadFailed onRetry={() => void refetchPrograms()} /></div>
         </SchoolShell>
       );
     }
@@ -1061,9 +1088,9 @@ export default function SchoolApply() {
             </div>
             )}
 
-            {isProgramsLoading || programsFailed || (hasPrograms && shownCourses.length === 0) ? null : coursesFailed && !courses ? (
+            {isProgramsLoading || programsFailed ? null : coursesFailed && !courses ? (
               <LoadFailed onRetry={() => void refetchCourses()} />
-            ) : isCoursesLoading ? (
+            ) : hasPrograms && shownCourses.length === 0 ? null : isCoursesLoading ? (
               <div className="space-y-3">
                 {[1, 2, 3].map((i) => (
                   <Skeleton key={i} className="h-20 w-full rounded-xl" />
