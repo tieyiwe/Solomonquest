@@ -3,6 +3,7 @@ import type { PaymentQuotes, PayerPayment } from "@/lib/admissionPayments";
 import { supabase } from "@/lib/supabase";
 import { failureText } from "@/lib/apiClient";
 import { publicFetch } from "@/lib/publicFetch";
+import { formatMoneyCents } from "@/i18n/format";
 
 /**
  * Shapes and helpers for program pricing, the application fee and the
@@ -120,34 +121,8 @@ export interface ApplicationSummary {
   enrollment?: { course: { id: string; title: string } | null; enrolled: boolean; declined: boolean; waitingApproval?: boolean; prerequisite?: PublicPrerequisite | null } | null;
 }
 
-export function formatMoney(cents: number, currency?: string | null): string {
-  try {
-    return new Intl.NumberFormat(undefined, { style: "currency", currency: (currency || "usd").toUpperCase() }).format(cents / 100);
-  } catch {
-    return `${(cents / 100).toFixed(2)} ${(currency || "").toUpperCase()}`;
-  }
-}
-
-/** "Free" for no plan or 0, otherwise the formatted amount. */
-export function priceLabel(price: ProgramPrice | null | undefined): string {
-  if (!price || !(price.amountCents > 0)) return "Free";
-  return formatMoney(price.amountCents, price.currency);
-}
-
-/** "or 3 installments of $1,500.00" style hint, when installments are offered. */
-export function installmentHint(price: ProgramPrice | null | undefined): string | null {
-  if (price && price.amountCents > 0 && price.allowInstallments && price.installmentMode === "flexible") return "or pay any amount, any time, until it's paid";
-  if (!price || !(price.amountCents > 0) || !price.allowInstallments || price.installmentCount < 2) return null;
-  const each = Math.ceil(price.amountCents / price.installmentCount);
-  return `${price.allowFullPayment ? "or " : ""}${price.installmentCount} installments of about ${formatMoney(each, price.currency)}`;
-}
-
-export const FEE_STATUS_LABEL: Record<FeeStatus, string> = {
-  not_required: "No fee",
-  awaiting_payment: "Awaiting payment",
-  paid: "Fee paid",
-  waived: "Fee waived",
-};
+/** Money in the reader's language (the browser's own was used, and "Free" was English everywhere). */
+export const formatMoney = (cents: number, currency?: string | null): string => formatMoneyCents(cents, currency ?? undefined);
 
 export class ApiError extends Error {
   status: number;

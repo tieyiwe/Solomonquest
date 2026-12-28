@@ -30,12 +30,13 @@ import {
   ApiError,
   CURRENCIES,
   formatMoney,
-  priceLabel,
   type AdmissionDetails,
   type ExtraLink,
   type NextStep,
   type ProgramPrice,
 } from "@/lib/admissions";
+import { priceText } from "@/components/admissions/pricingText";
+import { LoadFailed } from "@/components/common/States";
 import { Rich } from "@/components/accounting/Rich";
 import { t } from "@/i18n";
 import { BackLink } from "@/components/layout/BackLink";
@@ -317,6 +318,8 @@ function EmailPreview({ body }: { body: Record<string, unknown> }) {
   const [html, setHtml] = useState<string>("");
   const [subject, setSubject] = useState<string>("");
   const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const seq = useRef(0);
 
   useEffect(() => {
@@ -327,10 +330,11 @@ function EmailPreview({ body }: { body: Record<string, unknown> }) {
         if (n !== seq.current) return;
         setHtml(r.html);
         setSubject(r.subject);
+        setFailed(false);
       })
-      .catch(() => {})
+      .catch(() => n === seq.current && setFailed(true))
       .finally(() => n === seq.current && setLoading(false));
-  }, [debounced]);
+  }, [debounced, attempt]);
 
   return (
     <div className="rounded-xl border bg-muted/30 overflow-hidden" data-testid="email-preview">
@@ -339,7 +343,7 @@ function EmailPreview({ body }: { body: Record<string, unknown> }) {
         <span className="truncate"><span className="text-muted-foreground">{t("admin.admissionSettings.subject")}</span> {subject || "…"}</span>
         {loading && <Loader2 className="h-3 w-3 animate-spin ml-auto" />}
       </div>
-      <iframe title={t("admin.admissionSettings.emailPreview")} sandbox="" srcDoc={html} className="w-full h-[640px] bg-white" />
+      {failed ? <LoadFailed className="m-3" onRetry={() => setAttempt((n) => n + 1)} /> : <iframe title={t("admin.admissionSettings.emailPreview")} sandbox="" srcDoc={html} className="w-full h-[640px] bg-white" />}
     </div>
   );
 }
@@ -365,7 +369,8 @@ function DetailsSettings({ data, onSaved }: { data: SettingsResponse; onSaved: (
     setSaving(true);
     try {
       const r = await api<{ details: AdmissionDetails }>("/admissions/settings/details", { method: "PUT", body: JSON.stringify(d) });
-      setD(r.details);
+      // Unless something was typed while it was on its way.
+      setD((now) => (now === d ? r.details : now));
       toast.success(t("admin.admissionSettings.detailsSaved"));
       onSaved();
     } catch (err) {
@@ -584,11 +589,11 @@ function ProgramOverrides({ data, onSaved }: { data: SettingsResponse; onSaved: 
             <Label htmlFor="ovr-program">{t("admin.admissionSettings.program")}</Label>
             <select id="ovr-program" className="h-10 w-full rounded-md border border-input bg-background px-2 text-sm" value={programId} onChange={(e) => setProgramId(e.target.value)}>
               {data.programs.map((p) => (
-                <option key={p.id} value={p.id}>{p.name} · {priceLabel(p.price)}</option>
+                <option key={p.id} value={p.id}>{p.name} · {priceText(p.price)}</option>
               ))}
             </select>
             <p className="text-xs text-muted-foreground">
-              {t("admin.admissionSettings.price", { price: priceLabel(program?.price) })}{" "}
+              {t("admin.admissionSettings.price", { price: priceText(program?.price) })}{" "}
               <Link href="/dashboard/admin/programs" className="text-primary hover:underline">{t("admin.admissionSettings.changeInPrograms")}</Link>
             </p>
           </div>
@@ -651,10 +656,12 @@ function ProgramOverrides({ data, onSaved }: { data: SettingsResponse; onSaved: 
 
 export default function AdminAdmissionSettings() {
   const queryClient = useQueryClient();
-  const { data, isLoading, error } = useQuery<SettingsResponse>({
+  const { data, isLoading, refetch } = useQuery<SettingsResponse>({
     queryKey: ["admission-settings"],
     queryFn: () => api<SettingsResponse>("/admissions/settings"),
   });
+  // A tab opened once stays in the page: what was typed in it is still there on coming back.
+  const [opened, setOpened] = useState<string[]>([]);
   const refresh = () => queryClient.invalidateQueries({ queryKey: ["admission-settings"] });
 
   return (
@@ -668,23 +675,21 @@ export default function AdminAdmissionSettings() {
         {isLoading ? (
           <Skeleton className="h-64 w-full" />
         ) : !data ? (
-          <Card>
-            <CardContent className="p-6 text-sm text-destructive">{(error as Error)?.message || t("admin.admissionSettings.loadFailed")}</CardContent>
-          </Card>
+          <LoadFailed onRetry={() => void refetch()} />
         ) : (
-          <Tabs defaultValue="details">
+          <Tabs defaultValue="details" onValueChange={(v) => setOpened((o) => (o.includes(v) ? o : [...o, v]))}>
             <TabsList className="flex-wrap h-auto">
               <TabsTrigger value="details">{t("admin.admissionSettings.tabDetails")}</TabsTrigger>
               <TabsTrigger value="fee">{t("admin.admissionSettings.applicationFee")}</TabsTrigger>
               <TabsTrigger value="programs">{t("admin.admissionSettings.tabPrograms")}</TabsTrigger>
             </TabsList>
-            <TabsContent value="details" className="mt-4">
+            <TabsContent value="details" forceMount className="mt-4 data-[state=inactive]:hidden">
               <DetailsSettings data={data} onSaved={refresh} />
             </TabsContent>
-            <TabsContent value="fee" className="mt-4 max-w-2xl">
+            <TabsContent value="fee" forceMount={opened.includes("fee") || undefined} className="mt-4 max-w-2xl data-[state=inactive]:hidden">
               <FeeSettings data={data} onSaved={refresh} />
             </TabsContent>
-            <TabsContent value="programs" className="mt-4">
+            <TabsContent value="programs" forceMount={opened.includes("programs") || undefined} className="mt-4 data-[state=inactive]:hidden">
               <ProgramOverrides data={data} onSaved={refresh} />
             </TabsContent>
           </Tabs>

@@ -40,6 +40,7 @@ import { admissionPaymentError, type AdminPayment } from "@/lib/admissionPayment
 /** The fee was paid by card while the admin was recording or waiving it: the text for that, else null. */
 const paidByCard = (err: unknown): string | null => (err instanceof ApiError && err.code === "paid_by_card" ? admissionPaymentError(err.code) : null);
 import { t } from "@/i18n";
+import { LoadFailed } from "@/components/common/States";
 import { formatDistance } from "@/i18n/format";
 
 // Fee + approval-email fields GET /applications adds for admins.
@@ -813,15 +814,22 @@ export default function AdminAdmissions() {
   const [selectedApp, setSelectedApp] = useState<Application | null>(null);
   const [publishing, setPublishing] = useState(false);
 
-  const { data: school, refetch: refetchSchool } = useGetMySchool();
+  const { data: school, isError: schoolFailed, refetch: refetchSchool } = useGetMySchool();
   const isOpen = (school as any)?.applicationsOpen ?? false;
 
   const opensAt = ((school as { applicationsOpenAt?: string | null } | undefined)?.applicationsOpenAt) ?? null;
   // Who is waiting to be told (one e-mail each, the moment applications open).
-  const { data: waitlist } = useQuery<WaitlistResponse>({ queryKey: WAITLIST_KEY, queryFn: () => api<WaitlistResponse>("/admissions/waitlist") });
+  const { data: waitlist, refetch: refetchWaitlist } = useQuery<WaitlistResponse>({ queryKey: WAITLIST_KEY, queryFn: () => api<WaitlistResponse>("/admissions/waitlist") });
   const waiting = waitlist?.waiting ?? 0;
   const [askOpen, setAskOpen] = useState(false);
-  const wantOpen = () => (waiting > 0 ? setAskOpen(true) : void togglePublish());
+  // Counted again now: somebody may have joined since this page was opened, and the e-mails can't be taken back.
+  const wantOpen = async () => {
+    setPublishing(true);
+    const now = (await refetchWaitlist()).data?.waiting ?? waiting;
+    setPublishing(false);
+    if (now > 0) setAskOpen(true);
+    else void togglePublish();
+  };
 
   const planOpening = async (at: string | null) => {
     if (!school?.id) return false;
@@ -860,7 +868,7 @@ export default function AdminAdmissions() {
 
   // All of the school's applications (GET /applications has no status
   // filter); the tabs filter here, and the counts are over all of them.
-  const { data: applications, isLoading } = useListApplications();
+  const { data: applications, isLoading, isError: applicationsFailed, refetch: refetchApplications } = useListApplications();
   const [updating, setUpdating] = useState(false);
   const [prerequisiteAsk, setPrerequisiteAsk] = useState<(PrerequisiteMissing & { id: string; notes?: string; opts?: StatusChangeOptions; student: string }) | null>(null);
   // After an approval: the confirmation dialog, and the student it opens.
@@ -1057,8 +1065,8 @@ export default function AdminAdmissions() {
                 {t("admin.admissions.settings")}
               </Link>
             </Button>
-            <Button
-              onClick={() => (isOpen ? void togglePublish() : wantOpen())}
+            {school && <Button
+              onClick={() => void (isOpen ? togglePublish() : wantOpen())}
               disabled={publishing}
               variant={isOpen ? "outline" : "default"}
               className="h-auto min-h-9 max-w-full whitespace-normal rounded-full py-1.5 text-left"
@@ -1071,12 +1079,14 @@ export default function AdminAdmissions() {
                 <Globe className="h-4 w-4 mr-2" />
               )}
               {isOpen ? t("admin.admissions.closeApplications") : t("admin.admissions.publishNow")}
-            </Button>
+            </Button>}
             </div>
-            <span className={`inline-flex items-center gap-1.5 text-xs font-medium ${isOpen ? "text-success" : "text-muted-foreground"}`}>
+            {/* Not read is not "closed". */}
+            {!school && schoolFailed && <LoadFailed onRetry={() => void refetchSchool()} />}
+            {school && <span className={`inline-flex items-center gap-1.5 text-xs font-medium ${isOpen ? "text-success" : "text-muted-foreground"}`}>
               <span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${isOpen ? "bg-success" : "bg-muted-foreground/50"}`} />
               {isOpen ? t("admin.admissions.isLive") : t("admin.admissions.isClosed")}
-            </span>
+            </span>}
           </div>
         </div>
 
@@ -1117,7 +1127,7 @@ export default function AdminAdmissions() {
                   <span className="truncate">{t(tab.label)}</span>
                   <Icon className={`hidden sm:block h-3.5 w-3.5 shrink-0 ${cfg.color ?? ""}`} aria-hidden="true" />
                 </p>
-                <p className="sq-numeral mt-1.5 sm:mt-2 text-[1.6rem] sm:text-[2rem] text-foreground">{count}</p>
+                <p className="sq-numeral mt-1.5 sm:mt-2 text-[1.6rem] sm:text-[2rem] text-foreground">{applications ? count : "—"}</p>
                 <span aria-hidden="true" className={`mt-2 block h-0.5 rounded-full transition-colors ${statusFilter === tab.value ? "bg-gold" : "bg-transparent"}`} />
               </button>
             );
@@ -1141,6 +1151,8 @@ export default function AdminAdmissions() {
                   </div>
                 ))}
               </div>
+            ) : applicationsFailed && !applications ? (
+              <LoadFailed className="m-4" onRetry={() => void refetchApplications()} />
             ) : apps.length === 0 ? (
               <div className="flex flex-col items-center px-6 py-16 text-center">
                 <span className="flex h-12 w-12 items-center justify-center rounded-full bg-muted text-muted-foreground">
@@ -1150,12 +1162,12 @@ export default function AdminAdmissions() {
                 <p className="mt-1 max-w-sm text-sm text-muted-foreground">
                   {statusFilter !== "all"
                     ? t("admin.admissions.noneWithStatus", { status: STATUS_CONFIG[statusFilter] ? t(STATUS_CONFIG[statusFilter].label) : statusFilter })
-                    : isOpen
+                    : isOpen || !school
                     ? t("admin.admissions.noneSubmitted")
                     : t("admin.admissions.noneClosedNext")}
                 </p>
-                {statusFilter === "all" && !isOpen && (
-                  <Button className="mt-5 rounded-full" onClick={wantOpen} disabled={publishing}>
+                {statusFilter === "all" && school && !isOpen && (
+                  <Button className="mt-5 rounded-full" onClick={() => void wantOpen()} disabled={publishing}>
                     <Globe className="h-4 w-4 mr-2" aria-hidden="true" />
                     {t("admin.admissions.publishNow")}
                   </Button>

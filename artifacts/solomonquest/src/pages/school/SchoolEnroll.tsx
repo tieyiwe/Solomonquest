@@ -2,6 +2,8 @@ import { PrerequisiteNote } from "@/components/public/PrerequisiteNote";
 import { useEffect, useState } from "react";
 import { useKeptState, useOnChange } from "@/lib/keptState";
 import { paymentCodeMessage } from "@/lib/paymentErrors";
+import { LoadFailed } from "@/components/common/States";
+import { loadFailed } from "@/lib/okJson";
 import { SchoolUnavailable } from "@/components/public/SchoolUnavailable";
 import { isSchoolUnavailable } from "@/lib/publicFetch";
 import { Link, useLocation, useParams } from "wouter";
@@ -69,9 +71,9 @@ export default function SchoolEnroll() {
   const [error, setError] = useState<string | null>(null);
   useOnChange(() => setStep(isGuest ? "details" : "review"), [isGuest]);
 
-  const { data: school, isLoading: isSchoolLoading, error: schoolError } = useGetSchoolBySlug(slug, { query: { queryKey: getGetSchoolBySlugQueryKey(slug), enabled: !!slug } });
+  const { data: school, isLoading: isSchoolLoading, error: schoolError, refetch: refetchSchool } = useGetSchoolBySlug(slug, { query: { queryKey: getGetSchoolBySlugQueryKey(slug), enabled: !!slug } });
   const schoolErr = schoolError as { status?: number; data?: unknown } | null;
-  const { data: list, isLoading: isListLoading } = useQuery({
+  const { data: list, isLoading: isListLoading, refetch: refetchList } = useQuery({
     queryKey: ["standalone-courses", school?.id],
     queryFn: () => fetchStandaloneCourses(String(school!.id)),
     enabled: !!school?.id,
@@ -99,6 +101,15 @@ export default function SchoolEnroll() {
 
   // A suspended school: "temporarily unavailable" (platform staff may preview it).
   if (!school && isSchoolUnavailable(schoolErr?.status, schoolErr?.data)) return <SchoolUnavailable />;
+
+  // No answer isn't "no such school" or "not open for enrollment".
+  if ((!school && loadFailed(schoolErr)) || (school && !list)) {
+    return (
+      <PublicLayout>
+        <div className="container mx-auto max-w-md px-4 py-24"><LoadFailed onRetry={() => void (school ? refetchList() : refetchSchool())} /></div>
+      </PublicLayout>
+    );
+  }
 
   if (!school || !course || !pricing || list?.enrollmentOpen === false) {
     return (

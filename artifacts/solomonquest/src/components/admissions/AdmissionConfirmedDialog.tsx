@@ -209,7 +209,7 @@ export function AdmissionConfirmedDialog({
     }
   };
 
-  const action = "min-h-11 min-w-0 w-full justify-start text-left gap-2 rounded-xl px-3.5 text-[13px] sm:text-sm font-medium";
+  const action = "h-auto min-h-11 whitespace-normal py-2 min-w-0 w-full justify-start text-left gap-2 rounded-xl px-3.5 text-[13px] sm:text-sm font-medium";
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -360,19 +360,19 @@ export function AdmissionConfirmedDialog({
               <div className="grid grid-cols-2 gap-2">
                 <Button variant="outline" className={action} onClick={copyLink} disabled={busy !== null || !a.student.email}>
                   {busy === "copy" ? <Loader2 className="h-4 w-4 shrink-0 animate-spin" /> : <Link2 className="h-4 w-4 shrink-0" aria-hidden="true" />}
-                  <span className="truncate">{t("admin.admissions.confirm.copyLink")}</span>
+                  <span className="min-w-0 break-words">{t("admin.admissions.confirm.copyLink")}</span>
                 </Button>
                 <Button variant="outline" className={action} onClick={resend} disabled={busy !== null}>
                   {busy === "resend" ? <Loader2 className="h-4 w-4 shrink-0 animate-spin" /> : <RefreshCw className="h-4 w-4 shrink-0" aria-hidden="true" />}
-                  <span className="truncate">{t("admin.admissions.confirm.resend")}</span>
+                  <span className="min-w-0 break-words">{t("admin.admissions.confirm.resend")}</span>
                 </Button>
                 <Button variant="outline" className={action} onClick={openPreview} disabled={busy !== null || !emailStatus}>
                   {busy === "preview" ? <Loader2 className="h-4 w-4 shrink-0 animate-spin" /> : <Eye className="h-4 w-4 shrink-0" aria-hidden="true" />}
-                  <span className="truncate">{t("admin.admissions.confirm.preview")}</span>
+                  <span className="min-w-0 break-words">{t("admin.admissions.confirm.preview")}</span>
                 </Button>
                 <Button variant="outline" className={action} onClick={() => onViewStudent?.(a.student.id)} disabled={!onViewStudent}>
                   <UserRound className="h-4 w-4 shrink-0" aria-hidden="true" />
-                  <span className="truncate">{t("admin.admissions.confirm.viewStudent")}</span>
+                  <span className="min-w-0 break-words">{t("admin.admissions.confirm.viewStudent")}</span>
                 </Button>
               </div>
 

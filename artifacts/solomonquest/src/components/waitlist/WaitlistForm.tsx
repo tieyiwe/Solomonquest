@@ -1,9 +1,10 @@
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { BellRing, CheckCircle2, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { t } from "@/i18n";
+import { useKeptState } from "@/lib/keptState";
 import { fillWords, joinWaitlist, openingText } from "@/lib/waitlist";
 
 /**
@@ -31,12 +32,21 @@ export function WaitlistForm({
   opensAt?: string | null;
 }) {
   const id = useId();
-  const [programId, setProgramId] = useState(chosen && programs.some((p) => p.id === chosen) ? chosen : "");
-  const [name, setName] = useState("");
-  const [email, setEmail] = useState("");
+  // What is typed, and the thank-you, survive a change of language (lib/keptState.ts).
+  const keep = `waitlist:${school.id}:${fixed ? (programs[0]?.id ?? "") : ""}:`;
+  const [programId, setProgramId] = useKeptState(keep + "program", chosen && programs.some((p) => p.id === chosen) ? chosen : "");
+  const [name, setName] = useKeptState(keep + "name", "");
+  const [email, setEmail] = useKeptState(keep + "email", "");
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
-  const [joined, setJoined] = useState<string | null>(null);
+  const [wrong, setWrong] = useState<"name" | "email" | null>(null);
+  const [joined, setJoined] = useKeptState<string | null>(keep + "joined", null);
+  // The form is gone once they joined: the keyboard and a screen reader go to the thank-you.
+  const thanks = useRef<HTMLDivElement>(null);
+  const sent = useRef(false);
+  useEffect(() => {
+    if (joined && sent.current) thanks.current?.focus();
+  }, [joined]);
 
   const program = programs.find((p) => p.id === programId) ?? null;
   const values = { schoolName: school.name, programName: program?.name ?? t("waitlist.form.ourPrograms") };
@@ -48,11 +58,18 @@ export function WaitlistForm({
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (busy) return;
-    if (!name.trim()) return setProblem(t("waitlist.form.nameRequired"));
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) return setProblem(t("waitlist.form.emailInvalid"));
+    const fix = (box: "name" | "email", says: string) => {
+      setProblem(says);
+      setWrong(box);
+      document.getElementById(`${id}-${box}`)?.focus();
+    };
+    if (!name.trim()) return fix("name", t("waitlist.form.nameRequired"));
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) return fix("email", t("waitlist.form.emailInvalid"));
     setBusy(true);
     setProblem(null);
-    const r = await joinWaitlist(school.id, { name: name.trim(), email: email.trim(), programId: programId || null });
+    setWrong(null);
+    sent.current = true;
+    const r = await joinWaitlist(school.id, { name: name.trim(), email: email.trim(), programId: program?.id ?? null });
     setBusy(false);
     if (r.result === "joined") setJoined(email.trim());
     else if (r.result === "open") window.location.reload();
@@ -79,7 +96,7 @@ export function WaitlistForm({
       </div>
 
       {joined ? (
-        <div className="rounded-2xl border border-success/30 bg-success/10 p-6 text-center" role="status" data-testid="waitlist-joined">
+        <div className="rounded-2xl border border-success/30 bg-success/10 p-6 text-center focus:outline-none" role="status" ref={thanks} tabIndex={-1} data-testid="waitlist-joined">
           <CheckCircle2 className="mx-auto mb-3 h-8 w-8 text-success" aria-hidden="true" />
           <p className="font-serif text-xl font-semibold text-foreground">{t("waitlist.form.doneTitle")}</p>
           <p className="mt-2 break-words text-sm text-muted-foreground">{t("waitlist.form.doneBody", { email: joined })}</p>
@@ -97,13 +114,13 @@ export function WaitlistForm({
           )}
           <div className="space-y-1.5">
             <Label htmlFor={`${id}-name`}>{t("waitlist.form.name")}</Label>
-            <Input id={`${id}-name`} className="h-11" autoComplete="name" maxLength={100} value={name} onChange={(e) => { setName(e.target.value); setProblem(null); }} required />
+            <Input id={`${id}-name`} className="h-11" autoComplete="name" maxLength={100} value={name} aria-invalid={wrong === "name"} aria-describedby={wrong === "name" ? `${id}-problem` : undefined} onChange={(e) => { setName(e.target.value); setProblem(null); setWrong(null); }} required />
           </div>
           <div className="space-y-1.5">
             <Label htmlFor={`${id}-email`}>{t("waitlist.form.email")}</Label>
-            <Input id={`${id}-email`} className="h-11" type="email" inputMode="email" autoComplete="email" maxLength={254} placeholder={t("schoolSite.guest.emailPlaceholder")} value={email} onChange={(e) => { setEmail(e.target.value); setProblem(null); }} required />
+            <Input id={`${id}-email`} className="h-11" type="email" inputMode="email" autoComplete="email" maxLength={254} placeholder={t("schoolSite.guest.emailPlaceholder")} value={email} aria-invalid={wrong === "email"} aria-describedby={wrong === "email" ? `${id}-problem` : undefined} onChange={(e) => { setEmail(e.target.value); setProblem(null); setWrong(null); }} required />
           </div>
-          {problem && <p className="text-sm text-destructive" role="alert">{problem}</p>}
+          {problem && <p id={`${id}-problem`} className="text-sm text-destructive" role="alert">{problem}</p>}
           <Button type="submit" className="h-auto min-h-11 w-full whitespace-normal py-2.5" disabled={busy}>
             {busy && <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />}
             {t("waitlist.form.submit")}

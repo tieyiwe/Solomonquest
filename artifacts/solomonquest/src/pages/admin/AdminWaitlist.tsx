@@ -36,9 +36,11 @@ function PeopleList() {
 
   const people = data?.people ?? [];
   const programs = useMemo(() => [...new Map(people.map((p) => [p.programId ?? "any", programOf(p)])).entries()].sort((a, b) => a[1].localeCompare(b[1])), [people]);
+  // The last person of the chosen program is gone, and with them the choice.
+  const only = programs.some(([id]) => id === program) ? program : "";
   const list = people.filter((p) =>
     (show === "all" || (show === "informed") === !!p.informedAt) &&
-    (!program || (p.programId ?? "any") === program) &&
+    (!only || (p.programId ?? "any") === only) &&
     `${p.name} ${p.email}`.toLowerCase().includes(search.trim().toLowerCase()));
 
   const status = (p: WaitlistPerson) => (p.informedAt ? t("waitlist.admin.informed") : p.failed ? t("waitlist.admin.failed") : t("waitlist.admin.waiting"));
@@ -63,7 +65,8 @@ function PeopleList() {
   };
 
   if (isLoading) return <Skeleton className="h-64 w-full" />;
-  if (isError || !data) return <LoadFailed onRetry={() => void refetch()} />;
+  // Read once stays on the page when reading it again fails.
+  if (!data) return isError ? <LoadFailed onRetry={() => void refetch()} /> : <Skeleton className="h-64 w-full" />;
   if (!data.available) return <Card><CardContent className="p-6 text-sm text-muted-foreground">{t("waitlist.admin.setup")}</CardContent></Card>;
   if (!people.length) return (
     <Card>
@@ -93,7 +96,7 @@ function PeopleList() {
           <Input className="pl-9" value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t("waitlist.admin.search")} aria-label={t("waitlist.admin.search")} />
         </div>
         {programs.length > 1 && (
-          <select className="h-10 min-w-0 max-w-full flex-1 basis-48 rounded-md border border-input bg-background px-2 text-sm sm:flex-none" aria-label={t("waitlist.admin.col.program")} value={program} onChange={(e) => setProgram(e.target.value)}>
+          <select className="h-10 min-w-0 max-w-full flex-1 basis-48 rounded-md border border-input bg-background px-2 text-sm sm:flex-none" aria-label={t("waitlist.admin.col.program")} value={only} onChange={(e) => setProgram(e.target.value)}>
             <option value="">{t("waitlist.admin.everyProgram")}</option>
             {programs.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
           </select>
@@ -146,7 +149,8 @@ function PeopleList() {
 function Messages() {
   const { data, isLoading, isError, refetch } = useQuery<TextResponse>({ queryKey: [...WAITLIST_KEY, "text", getLocale()], queryFn: () => api<TextResponse>(`/admissions/waitlist/text?locale=${getLocale()}`) });
   if (isLoading) return <Skeleton className="h-64 w-full" />;
-  if (isError || !data) return <LoadFailed onRetry={() => void refetch()} />;
+  // What is being typed stays when a refresh fails.
+  if (!data) return isError ? <LoadFailed onRetry={() => void refetch()} /> : <Skeleton className="h-64 w-full" />;
   return <MessagesForm data={data} onSaved={() => void refetch()} />;
 }
 
@@ -162,6 +166,8 @@ function MessagesForm({ data, onSaved }: { data: TextResponse; onSaved: () => vo
   const [saving, setSaving] = useState(false);
   const [testing, setTesting] = useState(false);
   const [preview, setPreview] = useState<{ subject: string; html: string } | null>(null);
+  const [previewFailed, setPreviewFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const seq = useRef(0);
   const own = (Object.keys(standard) as (keyof Words)[]).some((k) => w[k].trim() && w[k].trim() !== standard[k]);
   // Unchanged is saved as "standard": visitors then keep reading it in their own language.
@@ -171,16 +177,22 @@ function MessagesForm({ data, onSaved }: { data: TextResponse; onSaved: () => vo
     const n = ++seq.current;
     const timer = setTimeout(() => {
       api<{ subject: string; html: string }>("/admissions/waitlist/preview", { method: "POST", body: JSON.stringify({ ...JSON.parse(body), locale: getLocale() }) })
-        .then((r) => n === seq.current && setPreview(r)).catch(() => {});
+        .then((r) => {
+          if (n !== seq.current) return;
+          setPreview(r);
+          setPreviewFailed(false);
+        })
+        .catch(() => n === seq.current && setPreviewFailed(true));
     }, 400);
     return () => clearTimeout(timer);
-  }, [body]);
+  }, [body, attempt]);
 
   const save = async () => {
     setSaving(true);
     try {
       const r = await api<{ text: Words }>("/admissions/waitlist/text", { method: "PUT", body });
-      setW(start(r.text));
+      // Unless something was typed while it was on its way.
+      setW((now) => (now === w ? start(r.text) : now));
       toast.success(t("waitlist.admin.saved"));
       onSaved();
     } catch (err) {
@@ -233,7 +245,7 @@ function MessagesForm({ data, onSaved }: { data: TextResponse; onSaved: () => vo
         <p className="text-sm font-semibold">{t("waitlist.admin.text.preview")}</p>
         <div className="overflow-hidden rounded-xl border bg-muted/30" data-testid="waitlist-preview">
           <p className="truncate border-b bg-card px-3 py-2 text-xs"><span className="text-muted-foreground">{t("admin.admissionSettings.subject")}</span> {preview?.subject ?? "…"}</p>
-          <iframe title={t("admin.admissionSettings.emailPreview")} sandbox="" srcDoc={preview?.html ?? ""} className="h-[600px] w-full bg-white" />
+          {previewFailed ? <LoadFailed className="m-3" onRetry={() => setAttempt((n) => n + 1)} /> : <iframe title={t("admin.admissionSettings.emailPreview")} sandbox="" srcDoc={preview?.html ?? ""} className="h-[600px] w-full bg-white" />}
         </div>
       </div>
     </div>
@@ -242,6 +254,8 @@ function MessagesForm({ data, onSaved }: { data: TextResponse; onSaved: () => vo
 
 export default function AdminWaitlist() {
   const first = new URLSearchParams(window.location.search).get("tab") === "messages" ? "messages" : "people";
+  // A tab opened once stays in the page: what was typed in it is still there on coming back.
+  const [opened, setOpened] = useState(first === "messages");
   return (
     <AdminLayout>
       <BackLink href="/dashboard/admin/admissions" label={t("admin.admissionSettings.backToAdmissions")} />
@@ -250,13 +264,13 @@ export default function AdminWaitlist() {
           <h1>{t("waitlist.admin.title")}</h1>
           <p className="mt-0.5 text-muted-foreground">{t("waitlist.admin.subtitle")}</p>
         </div>
-        <Tabs defaultValue={first}>
+        <Tabs defaultValue={first} onValueChange={(v) => v === "messages" && setOpened(true)}>
           <TabsList className="h-auto flex-wrap">
             <TabsTrigger value="people">{t("waitlist.admin.tabPeople")}</TabsTrigger>
             <TabsTrigger value="messages">{t("waitlist.admin.tabMessages")}</TabsTrigger>
           </TabsList>
           <TabsContent value="people" className="mt-4"><PeopleList /></TabsContent>
-          <TabsContent value="messages" className="mt-4"><Messages /></TabsContent>
+          <TabsContent value="messages" forceMount={opened || undefined} className="mt-4 data-[state=inactive]:hidden"><Messages /></TabsContent>
         </Tabs>
       </div>
     </AdminLayout>

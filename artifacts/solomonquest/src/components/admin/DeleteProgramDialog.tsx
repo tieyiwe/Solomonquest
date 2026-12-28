@@ -15,6 +15,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent } from "@/components/ui/card";
+import { LoadFailed } from "@/components/common/States";
 import { Rich } from "@/components/accounting/Rich";
 import { ApiError, apiJson } from "@/lib/apiClient";
 import { t } from "@/i18n";
@@ -285,7 +286,7 @@ function useNow(offsetMs: number, everyMs = 30_000): number {
 }
 
 export function DeletedProgramsList({ onRestore, restoringId }: { onRestore: (p: DeletedProgram) => void; restoringId: string | null }) {
-  const { data, isLoading } = useDeletedPrograms();
+  const { data, isLoading, refetch } = useDeletedPrograms();
   const now = useNow(data?.offsetMs ?? 0);
   const B = "admin.programs.bin";
 
@@ -296,10 +297,11 @@ export function DeletedProgramsList({ onRestore, restoringId }: { onRestore: (p:
       </div>
     );
   }
-  if (data && !data.available) {
+  if (!data) return <LoadFailed onRetry={() => void refetch()} />;
+  if (!data.available) {
     return <p className="text-sm text-muted-foreground py-10 text-center">{t(`${B}.unavailable`)}</p>;
   }
-  const list = data?.programs ?? [];
+  const list = data.programs ?? [];
   return (
     <div className="space-y-3">
       <p className="text-sm text-muted-foreground">{t(`${B}.intro`)}</p>

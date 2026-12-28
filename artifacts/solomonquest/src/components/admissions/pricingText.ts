@@ -3,8 +3,7 @@ import { formatMoneyCents } from "@/i18n/format";
 import type { ProgramPrice } from "@/lib/admissions";
 
 /**
- * Translated versions of lib/admissions' priceLabel / installmentHint for the
- * public pages (same rules; money in the reader's language, currency the school's).
+ * A program's price in words: money in the reader's language, currency the school's.
  */
 export function priceText(price: ProgramPrice | null | undefined): string {
   if (!price || !(price.amountCents > 0)) return t("schoolSite.pricing.free");

@@ -1751,7 +1751,13 @@
   "`keepalive` requests over 64 KB fail,": null,
   "A count on a button that isn't what is sent,": null,
   "A second mail system nobody watches": null,
-  "A count-only request (HEAD) used to notice a missing table": null
+  "A count-only request (HEAD) used to notice a missing table": null,
+  "Unsaved text in a tab of the same page": null,
+  "A slow Save that puts the answer over what was typed meanwhile": null,
+  "A filter whose choice disappears": null,
+  "A choice made before the list it needs has arrived": null,
+  "A warning based on a count read when the page was opened": null,
+  "The keyboard's place when the pressed button goes away": null
  },
  "runs": [
   {
