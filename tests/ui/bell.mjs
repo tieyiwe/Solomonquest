@@ -47,7 +47,10 @@ export async function bellJourneys(env) {
         expect(one("select is_read from notifications where title like 'QXN%'") === "t", "still unread");
         await page.keyboard.press("Escape");
         await dialog(page).waitFor({ state: "detached" });
-        expect(await page.evaluate(() => /otif/.test(document.activeElement?.getAttribute("aria-label") ?? "")), "the keyboard lost its place");
+        // Given back a moment after the window is gone.
+        await page.waitForFunction(() => document.activeElement?.getAttribute("data-testid") === "bell-button", null, { timeout: 3000 }).catch(() => { throw new Error("the keyboard lost its place"); });
+        await page.waitForTimeout(300);
+        expect(await page.evaluate(() => document.activeElement?.getAttribute("data-testid")) === "bell-button", "the keyboard didn't stay on the bell");
       });
     });
   }
