@@ -17,13 +17,14 @@ import { LETTERS, idsOf, fillPath, probeBody } from "./world.mjs";
 import { BODIES } from "./bodies.mjs";
 
 // Not sweepable generically (each has its own suite or check):
-//   applying / enrolling is how anyone asks to join another school (join, standalone),
+//   applying / enrolling is how anyone asks to join another school (join, standalone), and the
+//   waiting list is a form for any visitor (waitlist),
 //   switching school, webhooks and cron (public, money), account-level settings.
 //   POST /tuition-payments and POST /zelle/reports/:id/cancel belong to the payer's side of
 //   admissions: a charge is started (and a payer's own pending Zelle report withdrawn) for the
 //   school of the plan or report, from that school's apply page, whichever school the person is
 //   working in. The answers hold only the payer's own charge there (suites/standalone, money).
-const WRITE_SKIP = /^(POST \/tuition-payments$|POST \/zelle\/reports\/:id\/cancel$|POST \/applications$|POST \/standalone-enrollments$|POST \/me\/active-school|POST \/internal\/|POST \/stripe\/webhook|POST \/schools\/create|POST \/school-requests|POST \/agent\/|POST \/convert\/|POST \/chat\/translate|POST \/activity-log|PUT \/users\/me\/|POST \/users\/me\/|POST \/guest-applications|POST \/transcripts\/verify|POST \/invitations\/accept|POST \/admissions\/apply|POST \/applications\/start|POST \/apply|POST \/me\/email-verification|POST \/super-admin\/view\/end)/;
+const WRITE_SKIP = /^(POST \/tuition-payments$|POST \/zelle\/reports\/:id\/cancel$|POST \/applications$|POST \/standalone-enrollments$|POST \/schools\/:id\/waitlist$|POST \/me\/active-school|POST \/internal\/|POST \/stripe\/webhook|POST \/schools\/create|POST \/school-requests|POST \/agent\/|POST \/convert\/|POST \/chat\/translate|POST \/activity-log|PUT \/users\/me\/|POST \/users\/me\/|POST \/guest-applications|POST \/transcripts\/verify|POST \/invitations\/accept|POST \/admissions\/apply|POST \/applications\/start|POST \/apply|POST \/me\/email-verification|POST \/super-admin\/view\/end)/;
 const WRITE_ROUTES = routes.filter((l) => !l.startsWith("GET ") && !WRITE_SKIP.test(l));
 const aliasByEmail = Object.fromEntries(PEOPLE.map((p) => [emailOf(p), p]));
 const bodyFor = (line, V) => ({ ...probeBody(V), ...(BODIES[line]?.(V) ?? {}) });

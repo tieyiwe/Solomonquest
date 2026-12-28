@@ -189,6 +189,7 @@ const ASSIST_REFUSED_WRITES: RegExp[] = [
   /^\/schools\/[^/]+\/(ownership-transfer|transfer-code)(\/|$)/,
   /^\/tuition-payments(\/|$)/,
   /^\/zelle\/reports(\/|$)/,
+  /^\/schools\/[^/]+\/waitlist$/,
   /^\/users\/me\/(avatar|join-school)$/,
 ];
 

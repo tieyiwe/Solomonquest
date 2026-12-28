@@ -168,6 +168,8 @@ for (const [role, who] of Object.entries(CAST)) {
 
 /** Every write route through which a staff member (in no course) changes something, and the tables it may touch. */
 const STAFF_MAY = {
+  // A public form: anyone, signed in or not, asks to be told when applications open.
+  "POST /schools/:id/waitlist": ["application_waitlist"],
   "POST /chat/channels": ["chat_channels", "chat_channel_members"],
   "POST /messages": ["internal_messages"],
   "POST /notes": ["notes"],
@@ -197,6 +199,7 @@ await check("staff: the API lets a staff member change exactly what is listed he
 
 /** What tS1 (teaches cS1 only) may change while every id in the request names tS2's course cS2 and its student. */
 const OTHER_TEACHER_MAY = {
+  "POST /schools/:id/waitlist": ["application_waitlist"], // the same public form
   "POST /chat/channels": ["chat_channels", "chat_channel_members"],
   "POST /courses": ["courses", "course_audit_log"],
   "POST /messages": ["internal_messages"],
