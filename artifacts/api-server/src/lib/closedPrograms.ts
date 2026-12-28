@@ -21,6 +21,8 @@ export const PROGRAM_CLOSED = {
   apply: { code: "program_closed", error: "This program is closed, so it isn't taking applications." },
   /** To someone paying for an application the school hasn't decided. */
   pay: { code: "program_closed", error: "This program has closed since you applied, so there is nothing to pay now. Contact the school." },
+  /** To someone paying for an enrollment that can't happen any more. */
+  gone: { code: "no_longer_available", error: "This is no longer available, so there is nothing to pay now. Contact the school." },
   /** To the staff adding or inviting a student. */
   enroll: { code: "program_closed", error: "This program is closed. Open it again before adding students to it." },
   /** To the person invited into it. */
@@ -53,6 +55,43 @@ async function programsOf(courseIds: readonly string[]): Promise<Map<string, str
 export async function anyClosed(target: { programId?: string | null; courseIds?: readonly string[] | null }): Promise<boolean> {
   const ofCourses = target.courseIds?.length ? [...(await programsOf(target.courseIds)).values()] : [];
   return (await closedAmong([target.programId, ...ofCourses])).size > 0;
+}
+
+/**
+ * True when nothing can come of an application or an enrollment any more:
+ * its school is suspended or archived, its program is in Deleted programs or
+ * was deleted for good, or its course was deleted or moved into a program.
+ * Whatever is paid for it could only be given back, so nobody starts paying,
+ * also not when the school had already said yes.
+ */
+export async function applicationIsForGone(app: Record<string, unknown>): Promise<boolean> {
+  if (app.status === "approved") return false;
+  const school = must(await supabaseAdmin.from("schools").select("is_active, deleted_at").eq("id", app.school_id as string).maybeSingle());
+  if (!school || school.is_active === false || school.deleted_at) return true;
+  if (app.kind === "enrollment") {
+    if (!app.enroll_course_id) return true;
+    const course = must(await supabaseAdmin.from("courses").select("program_id").eq("id", app.enroll_course_id as string).maybeSingle());
+    return !course || !!course.program_id;
+  }
+  // A program deleted for good leaves only its name behind.
+  if (!app.program_id && app.program_name_snapshot) return true;
+  let programs: (string | null)[] = [app.program_id as string | null];
+  if (!app.program_id) {
+    const picks = must(await supabaseAdmin.from("application_course_selections").select("course_id").eq("application_id", app.id as string));
+    programs = [...(await programsOf((picks ?? []).map((p) => p.course_id as string))).values()];
+  }
+  // Nothing chosen: a school without programs. (Chosen courses that were
+  // deleted leave no trace, so those look the same and stay payable.)
+  if (programs.length === 0 || programs.some((p) => !p)) return false;
+  // "*": deleted_at may not be there yet (program-soft-delete.sql).
+  const rows = must(await supabaseAdmin.from("programs").select("*").in("id", programs as string[]));
+  return !(rows ?? []).some((p) => !p.deleted_at);
+}
+
+/** What someone is told who tries to pay for it, or null: they may pay. `accepted`: the school has said yes, so closing doesn't matter. */
+export async function nothingToPayFor(app: Record<string, unknown>, accepted = false): Promise<{ code: string; error: string } | null> {
+  if (await applicationIsForGone(app)) return app.kind === "enrollment" ? PROGRAM_CLOSED.gone : PROGRAM_CLOSED.pay;
+  return !accepted && (await applicationIsForClosed(app)) ? PROGRAM_CLOSED.pay : null;
 }
 
 /**

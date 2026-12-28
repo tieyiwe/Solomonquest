@@ -128,7 +128,8 @@
     "stripeNote": "Payment is handled securely by Stripe on the school's own account.",
     "courses": "Courses",
     "yourDashboard": "Your dashboard",
-    "programClosed": "This program has closed since you applied. The school can still decide on your application. There is nothing to pay for now. If you have questions, contact the school."
+    "programClosed": "This program has closed since you applied. The school can still decide on your application. There is nothing to pay for now. If you have questions, contact the school.",
+    "noLongerAvailable": "This is no longer available, so there is nothing to pay for now. If you have questions, contact the school."
   },
   "page": {
     "highlights": "{{school}} highlights",

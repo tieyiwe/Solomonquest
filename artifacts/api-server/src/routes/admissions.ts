@@ -3,7 +3,7 @@ import { comesBack, waitlistText } from "../lib/applicationWaitlist";
 import { prerequisitesOf, publicPrerequisite } from "../lib/prerequisites";
 import { missingForApplication } from "./applications";
 import { linkWithSchool } from "../lib/notificationSchool";
-import { PROGRAM_CLOSED, applicationIsForClosed } from "../lib/closedPrograms";
+import { nothingToPayFor } from "../lib/closedPrograms";
 import { Router, type IRouter, type Response } from "express";
 import { supabaseAdmin } from "../lib/supabase";
 import { requireAuth, optionalAuth, type AuthenticatedRequest } from "../middlewares/auth";
@@ -508,9 +508,9 @@ async function summarize(app: Record<string, unknown>, includeAdminFields: boole
       : Promise.resolve({ data: null }),
     supabaseAdmin.from("application_course_selections").select("course_id, courses ( id, title )").eq("application_id", app.id as string),
   ]);
-  const [stripe, zelle, payment, closed] = await Promise.all([loadStripeReadiness(schoolId), zelleOn(schoolId), loadAdmissionPayment(app.id as string).catch(() => null), applicationIsForClosed(app)]);
-  // Closed since they applied, and not decided: nothing is asked for now.
-  const askPayment = !!payment && isPayable(payment, app.status) && !(closed && !payment.accepted_at);
+  const [stripe, zelle, payment, closed] = await Promise.all([loadStripeReadiness(schoolId), zelleOn(schoolId), loadAdmissionPayment(app.id as string).catch(() => null), nothingToPayFor(app)]);
+  // Closed since they applied, and not decided, or gone altogether: nothing is asked for now.
+  const askPayment = !!payment && isPayable(payment, app.status) && !(closed && (!payment.accepted_at || (await nothingToPayFor(app, true))));
   return {
     id: app.id,
     status: app.status,
@@ -524,7 +524,9 @@ async function summarize(app: Record<string, unknown>, includeAdminFields: boole
     programId,
     programName: (program as { name?: string } | null)?.name ?? null,
     // The program closed and the school hasn't decided: the school still can, but there is nothing to pay.
-    programClosed: closed && app.status !== "rejected",
+    programClosed: !!closed && app.kind !== "enrollment" && app.status !== "rejected",
+    // The same of a stand-alone course: it is gone, or its school is closed.
+    noLongerAvailable: !!closed && app.kind === "enrollment" && app.status !== "rejected",
     price: mapPrice(plan as Record<string, unknown> | null),
     courses: ((selections ?? []) as { course_id: string; courses?: { id: string; title: string } | { id: string; title: string }[] | null }[])
       .map((s) => (Array.isArray(s.courses) ? s.courses[0] : s.courses))
@@ -582,8 +584,9 @@ async function startFeeCheckout(app: Record<string, unknown>, res: Response, url
     res.status(400).json({ error: app.fee_status === "paid" ? "This application fee is already paid." : "No application fee is due." });
     return;
   }
-  if (await applicationIsForClosed(app)) {
-    res.status(409).json(PROGRAM_CLOSED.pay);
+  const closed = await nothingToPayFor(app);
+  if (closed) {
+    res.status(409).json(closed);
     return;
   }
   if (!isStripeConfigured()) {
@@ -793,7 +796,7 @@ router.post("/guest-applications/status", async (req: AuthenticatedRequest, res)
     accountReady: !!app.applicant_id && app.status === "approved",
     // How to pay a fee that is due: card (Stripe), the school's Zelle, and/or its own instructions.
     payment:
-      app.fee_status === "awaiting_payment" && app.status !== "rejected" && !summary.programClosed
+      app.fee_status === "awaiting_payment" && app.status !== "rejected" && !summary.programClosed && !summary.noLongerAvailable
         ? {
             zelle: zelle && usd ? zelle : null,
             instructions: payment?.paymentInstructions ?? null,

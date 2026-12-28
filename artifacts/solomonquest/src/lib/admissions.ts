@@ -117,6 +117,8 @@ export interface ApplicationSummary {
   kind?: "application" | "enrollment";
   /** The program closed after they applied and the school hasn't decided: nothing to pay now. */
   programClosed?: boolean;
+  /** An enrollment whose course is gone, or whose school is closed: nothing is asked for. */
+  noLongerAvailable?: boolean;
   enrollment?: { course: { id: string; title: string } | null; enrolled: boolean; declined: boolean; waitingApproval?: boolean; prerequisite?: PublicPrerequisite | null } | null;
 }
 
