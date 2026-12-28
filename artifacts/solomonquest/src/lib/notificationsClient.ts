@@ -13,6 +13,8 @@ export interface NotificationItem {
   id: string;
   type: string;
   message: string;
+  title?: string | null;
+  body?: string | null;
   link?: string | null;
   read: boolean;
   created_at: string;
@@ -67,5 +69,21 @@ export function linkInSchool(link: string | null | undefined, schoolId: string |
  */
 export function openNotificationLink(item: NotificationItem, navigate: (path: string) => void): void {
   const link = linkInSchool(item.link, item.schoolId);
-  if (link) navigate(link);
+  if (!link) return;
+  const samePage = pathOf(link) === window.location.pathname.replace(/\/+$/, "");
+  navigate(link);
+  // Already on that page: many pages read the section, tab or item in the
+  // address only as they open, so the address changed and the screen didn't.
+  if (samePage) window.dispatchEvent(new Event(REOPEN_PAGE));
+}
+
+/** The page on screen starts afresh from its address (App.tsx, SchoolScopedRouter). */
+export const REOPEN_PAGE = "sq:reopen-page";
+
+const pathOf = (link: string) => `${import.meta.env.BASE_URL.replace(/\/$/, "")}${link.split(/[?#]/)[0]}`.replace(/\/+$/, "");
+
+/** Whether there is a page to go to: a notice with no link, or that only names the list of notices, is read where it is. */
+export function hasPage(item: NotificationItem): boolean {
+  const link = safeRedirectPath(item.link ?? null);
+  return !!link && !/^\/notifications\/?(?:[?#]|$)/.test(link);
 }

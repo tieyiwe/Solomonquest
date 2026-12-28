@@ -1504,7 +1504,7 @@
       "summary": "Get the alerts you need, by email or only in the app, and clear the rest.",
       "before": [],
       "steps": [
-        { "action": "Tap the bell in the top bar. A dot means something new; tap a notification to open what it's about." },
+        { "action": "Tap the bell in the top bar. A dot means something new; tap a notification to read it in full, then Go to page to see what it's about." },
         { "action": "To see everything, tap View all notifications at the bottom of the bell, or open the Notifications page. Tap one to open it, or Mark all read to clear the dots.", "where": "Notifications", "link": "/notifications" },
         { "action": "Open your account menu and choose Notification Settings.", "where": "Account menu > Notification Settings", "link": "/settings/notifications" },
         { "action": "Switch Email Notifications off if you only want alerts in the app, and turn individual topics on or off.", "tip": "Changes save automatically." }

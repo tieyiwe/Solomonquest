@@ -1,5 +1,6 @@
 import { ASSIST_NOTICE_KEY } from "@/components/admin/AssistDoneNotice";
 import { useState, useEffect, useRef, useCallback, useId } from "react";
+import { NotificationDetail } from "@/components/NotificationDetail";
 import { SafeImage } from "@/components/common/SafeImage";
 import { useAuth } from "@/contexts/AuthContext";
 import { useMyFeatures } from "@/lib/roleFeatures";
@@ -122,6 +123,7 @@ export function NotificationBell() {
   const [messages, setMessages] = useState<MessageItem[]>([]);
   const [loadingNotifs, setLoadingNotifs] = useState(false);
   const [loadingMsgs, setLoadingMsgs] = useState(false);
+  const [detail, setDetail] = useState<NotificationItem | null>(null);
   const dropdownRef = useRef<HTMLDivElement>(null);
   const bellRef = useRef<HTMLButtonElement>(null);
 
@@ -310,10 +312,9 @@ export function NotificationBell() {
         setNotifCount((c) => Math.max(0, c - 1));
         readNotification(notif.id, queryClient).catch(() => {});
       }
-      // In its school: the link carries ?school= (SchoolFromLink switches).
-      openNotificationLink(notif, navigate);
+      setDetail(notif);
     },
-    [navigate, queryClient]
+    [queryClient]
   );
 
   const handleMsgClick = useCallback(
@@ -332,6 +333,7 @@ export function NotificationBell() {
       {/* Bell button */}
       <button
         ref={bellRef}
+        data-testid="bell-button"
         onClick={handleBellClick}
         className={[
           "relative p-2 rounded-full transition-colors",
@@ -458,7 +460,7 @@ export function NotificationBell() {
                             ].join(" ")}
                           />
                           <div className="flex-1 min-w-0">
-                            <p className="text-sm text-foreground leading-snug break-words">
+                            <p className="text-sm text-foreground leading-snug break-words line-clamp-3">
                               {notif.message}
                             </p>
                             <p className="text-xs text-muted-foreground mt-0.5 flex flex-wrap items-center gap-x-2">
@@ -567,6 +569,19 @@ export function NotificationBell() {
           </div>
         </div>
       )}
+
+      <NotificationDetail
+        item={detail}
+        showSchool={!!detail && showSchoolOf(detail, user?.schoolId, mySchools?.schools?.length ?? 0)}
+        onClose={() => setDetail(null)}
+        // The row that was tapped is gone with the list: back to the bell.
+        onCloseAutoFocus={(e) => { e.preventDefault(); bellRef.current?.focus({ preventScroll: true }); }}
+        onOpen={(n) => {
+          setDetail(null);
+          // In its school: the link carries ?school= (SchoolFromLink switches).
+          openNotificationLink(n, navigate);
+        }}
+      />
     </div>
   );
 }

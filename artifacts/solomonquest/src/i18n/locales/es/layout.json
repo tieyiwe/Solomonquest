@@ -79,6 +79,8 @@
     "noUsers": "No se encontraron usuarios."
   },
   "bell": {
+    "detailTitle": "Notificación",
+    "goToPage": "Ir a la página",
     "newNotification": "Nueva notificación",
     "newMessage": "Nuevo mensaje: {{subject}}",
     "loadNotificationsFailed": "No se pudieron cargar las notificaciones",

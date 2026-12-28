@@ -1055,7 +1055,7 @@
       "summary": "Recibe las alertas que necesitas, por correo o solo en la app, y despeja el resto.",
       "before": [],
       "steps": [
-        { "action": "Toca la campana de la barra superior. Un punto indica algo nuevo; toca una notificación para abrir lo que trata." },
+        { "action": "Toca la campana de la barra superior. Un punto indica algo nuevo; toca una notificación para leerla entera y luego Ir a la página para ver de qué trata." },
         { "action": "Para verlo todo, toca Ver todas las notificaciones al final de la campana, o abre la página Notificaciones. Toca una para abrirla, o Marcar todo como leído para quitar los puntos.", "where": "Notificaciones" },
         { "action": "Abre el menú de tu cuenta y elige Configuración de notificaciones.", "where": "Menú de la cuenta > Configuración de notificaciones" },
         { "action": "Desactiva Notificaciones por correo si solo quieres alertas en la app, y activa o desactiva cada tema.", "tip": "Los cambios se guardan solos." }

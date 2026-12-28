@@ -11,6 +11,11 @@ const router: IRouter = Router();
 // the Notifications page, the student badge and e-mail, but the bell's
 // Notifications count and list leave it out: one message used to count twice.
 const MESSAGE_TYPE = "new_message";
+
+const fullText = (metadata: unknown): string | null => {
+  const full = (metadata as { fullText?: unknown } | null)?.fullText;
+  return typeof full === "string" && full ? full : null;
+};
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function missingSchoolColumn(err: { code?: string; message?: string } | null): boolean {
@@ -59,6 +64,9 @@ router.get("/notifications", requireAuth, async (req: AuthenticatedRequest, res)
     id: n.id,
     type: n.type ?? "info",
     message: n.title ? `${n.title}${n.body ? ` — ${n.body}` : ""}` : (n.message as string | null) ?? "",
+    title: n.title ?? null,
+    // All of an announcement's words when read in full; the list and the e-mail carry the start of it.
+    body: fullText(n.metadata) ?? n.body ?? null,
     link: n.link ?? (n.metadata as Record<string, unknown> | null)?.link ?? null,
     read: n.is_read ?? false,
     created_at: n.created_at,

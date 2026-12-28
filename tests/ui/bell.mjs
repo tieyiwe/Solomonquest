@@ -1,0 +1,110 @@
+// The bell: tapping a notification opens it, wherever the person is, and its button leads to the
+// very thing it is about, also when that page is already on screen.
+// `UI_FILTER="bell:" pnpm test:ui`.
+import path from "node:path";
+
+export async function bellJourneys(env) {
+  const { expect, u, sql, BASE, SHOTS, newContext, newPage, signInScript, settle, setWorld } = env;
+  const one = (q) => sql(q).trim();
+  const lit = (s) => `'${String(s).replace(/'/g, "''")}'`;
+  const note = (who, title, body, link, meta = {}) => sql(`insert into notifications (user_id, type, title, body, link, school_id, metadata) values ('${u(who)}', 'announcement', ${lit(title)}, ${lit(body)}, ${link ? lit(link) : "null"}, ${who === "superP" ? "null" : `'${u("sA")}'`}, ${lit(JSON.stringify(meta))}::jsonb)`);
+  const clean = () => sql("delete from notifications where title like 'QXN%'; delete from internal_messages where subject like 'QXN%'");
+  const check = (name, fn) => env.check(`bell: ${name}`, async () => { setWorld("multi"); clean(); try { await fn(); } finally { clean(); setWorld("core"); } });
+  const visit = async (dev, lang, who, url, fn) => {
+    const c = await newContext(dev, { lang });
+    c.setDefaultTimeout(9000);
+    try {
+      await signInScript(c, who);
+      const page = await newPage(c);
+      await page.goto(BASE + url, { waitUntil: "load" });
+      await settle(page, 1200);
+      await fn(page);
+      c.__problems.length = 0;
+    } catch (e) {
+      await c.pages()[0]?.screenshot({ path: path.join(SHOTS, "bell-stuck.png") }).catch(() => {});
+      throw e;
+    } finally { await c.close(); }
+  };
+  const openBell = async (page) => { await page.locator('[data-testid="bell-button"], button[aria-label*="otif"]').filter({ visible: true }).first().click(); };
+  const tapNote = async (page, title) => { await openBell(page); await page.getByTestId("bell-notification").filter({ hasText: title }).click(); };
+  const dialog = (page) => page.getByTestId("notification-detail");
+  const LONG = `${"All of the news in one long paragraph. ".repeat(12)}QXN-THE-END`;
+
+  for (const [dev, lang] of [["iPhone SE", "fr"], ["Desktop", "en"]]) {
+    await check(`an announcement tapped on the page it links to opens with all of its words (${dev}, ${lang})`, async () => {
+      note("adminA", "QXN Snow day", `${LONG.slice(0, 297)}...`, `/dashboard/admin?school=${u("sA")}`, { fullText: LONG });
+      await visit(dev, lang, "adminA", "/dashboard/admin", async (page) => {
+        await tapNote(page, "QXN Snow day");
+        await dialog(page).waitFor();
+        const text = await dialog(page).innerText();
+        expect(text.includes("QXN Snow day") && text.includes("QXN-THE-END"), `cut short: ${text.slice(-80)}`);
+        expect(!/notifications\.|undefined|\{\{/.test(text), `raw text: ${text}`);
+        const w = await page.evaluate(() => [document.documentElement.scrollWidth, innerWidth]);
+        expect(w[0] <= w[1] + 1, `sideways ${w}`);
+        await page.waitForTimeout(500);
+        await page.screenshot({ path: path.join(SHOTS, `bell-detail-${lang}.png`) });
+        for (let i = 0; i < 30 && one("select is_read from notifications where title like 'QXN%'") !== "t"; i++) await page.waitForTimeout(100);
+        expect(one("select is_read from notifications where title like 'QXN%'") === "t", "still unread");
+        await page.keyboard.press("Escape");
+        await dialog(page).waitFor({ state: "detached" });
+        expect(await page.evaluate(() => /otif/.test(document.activeElement?.getAttribute("aria-label") ?? "")), "the keyboard lost its place");
+      });
+    });
+  }
+
+  await check("a super admin already in the console is taken to the section a notification names", async () => {
+    note("superP", "QXN New request", "A school asks to join.", "/super_admin?section=school-requests");
+    await visit("Desktop", "en", "superP", "/super_admin?section=schools", async (page) => {
+      const heading = () => page.evaluate(() => document.querySelector("main h1, main h2, h1")?.textContent ?? "");
+      const before = await heading();
+      await tapNote(page, "QXN New request");
+      await page.getByTestId("notification-open").click().catch(() => {});
+      await page.getByText(/school requests/i).filter({ visible: true }).nth(1).waitFor().catch(() => {});
+      await settle(page, 700);
+      expect(new URL(page.url()).searchParams.get("section") === "school-requests" && (await heading()) !== before, `still on "${await heading()}" (${page.url()})`);
+      await page.screenshot({ path: path.join(SHOTS, "bell-console.png") });
+    });
+  });
+
+  await check("a notification about a tab of the page on screen shows that tab", async () => {
+    note("adminA", "QXN Zelle payment", "Someone paid.", "/dashboard/admin/accounting?tab=zelle");
+    await visit("Desktop", "en", "adminA", "/dashboard/admin/accounting", async (page) => {
+      await tapNote(page, "QXN Zelle payment");
+      await page.getByTestId("notification-open").click();
+      await page.waitForFunction(() => /zelle/i.test(document.querySelector('[role=tab][data-state=active], [role=tab][aria-selected=true]')?.textContent ?? ""));
+    });
+  });
+
+  await check("a message tapped in the bell opens that message, from another page and from Messages itself", async () => {
+    const body = `${"Long letter to the admin. ".repeat(10)}QXN-LAST-WORD`;
+    for (const n of ["one", "two"]) sql(`insert into internal_messages (school_id, from_user_id, to_user_id, subject, body, is_read) values ('${u("sA")}', '${u("p2")}', '${u("adminA")}', 'QXN ${n}', ${lit(body + n)}, false)`);
+    await visit("iPhone 13", "en", "adminA", "/dashboard/admin", async (page) => {
+      const tapMessage = async (n) => {
+        await openBell(page);
+        await page.getByRole("button", { name: /^Messages/ }).filter({ visible: true }).last().click();
+        await page.locator("li button").filter({ hasText: `QXN ${n}` }).last().click();
+        await page.getByText(`QXN-LAST-WORD${n}`).waitFor();
+      };
+      await tapMessage("one");
+      await tapMessage("two");
+      expect(one("select count(*) from internal_messages where subject like 'QXN%' and is_read") === "2", "not marked read");
+      // One that is gone says so.
+      await page.goto(`${BASE}/messages?id=${u("sA")}`, { waitUntil: "load" });
+      await page.getByText("We couldn't find that.").waitFor();
+    });
+  });
+
+  await check("on the Notifications page, one with nowhere to go opens in place; one with a page goes there", async () => {
+    note("adminA", "QXN Reminder", "Bring the keys.", "/notifications");
+    note("adminA", "QXN Branding", "Look at this.", "/dashboard/admin/branding");
+    await visit("iPhone 13", "en", "adminA", "/notifications", async (page) => {
+      await page.getByTestId("notification-row").filter({ hasText: "QXN Reminder" }).click();
+      await dialog(page).waitFor();
+      expect((await page.getByTestId("notification-open").count()) === 0, "a button that leads nowhere");
+      await page.keyboard.press("Escape");
+      await dialog(page).waitFor({ state: "detached" });
+      await page.getByTestId("notification-row").filter({ hasText: "QXN Branding" }).click();
+      await page.waitForURL(/\/dashboard\/admin\/branding/);
+    });
+  });
+}

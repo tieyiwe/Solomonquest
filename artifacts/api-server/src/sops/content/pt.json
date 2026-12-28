@@ -1055,7 +1055,7 @@
       "summary": "Receba os alertas de que precisa, por e-mail ou só no app, e limpe o resto.",
       "before": [],
       "steps": [
-        { "action": "Toque no sino da barra superior. Um ponto indica novidade; toque numa notificação para abrir o assunto dela." },
+        { "action": "Toque no sino da barra superior. Um ponto indica novidade; toque numa notificação para lê-la por inteiro e depois em Ir para a página para ver o assunto." },
         { "action": "Para ver tudo, toque em Ver todas as notificações no fim do sino, ou abra a página Notificações. Toque em uma para abri-la, ou em Marcar todas como lidas para limpar os pontos.", "where": "Notificações" },
         { "action": "Abra o menu da conta e escolha Configurações de notificação.", "where": "Menu da conta > Configurações de notificação" },
         { "action": "Desative Notificações por e-mail se quiser alertas só no app, e ative ou desative cada tema.", "tip": "As mudanças são salvas automaticamente." }

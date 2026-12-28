@@ -1,4 +1,5 @@
 import { LoadFailed } from "@/components/common/States";
+import { NotificationDetail } from "@/components/NotificationDetail";
 import { useEffect, useState, useCallback } from "react";
 import { RoleLayout } from "@/components/layout/RoleLayout";
 import { useLocation } from "wouter";
@@ -19,6 +20,7 @@ import {
   readAllNotifications,
   readNotification,
   openNotificationLink,
+  hasPage,
   showSchoolOf,
   type NotificationItem,
 } from "@/lib/notificationsClient";
@@ -42,6 +44,7 @@ function NotificationsList() {
   const { user } = useAuth();
   const { data: mySchools } = useMySchools();
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
+  const [detail, setDetail] = useState<NotificationItem | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
   const [failed, setFailed] = useState(false);
@@ -87,6 +90,8 @@ function NotificationsList() {
       setNotifications((prev) => prev.map((n) => (n.id === notif.id ? { ...n, read: true } : n)));
       readNotification(notif.id, queryClient).catch(() => {});
     }
+    // Nothing to go to: read it here.
+    if (!hasPage(notif)) return setDetail(notif);
     // In its school: the link carries ?school= (SchoolFromLink switches).
     openNotificationLink(notif, navigate);
   };
@@ -159,6 +164,12 @@ function NotificationsList() {
           )}
         </CardContent>
       </Card>
+      <NotificationDetail
+        item={detail}
+        showSchool={!!detail && showSchoolOf(detail, user?.schoolId, mySchools?.schools?.length ?? 0)}
+        onClose={() => setDetail(null)}
+        onOpen={(n) => { setDetail(null); openNotificationLink(n, navigate); }}
+      />
     </div>
   );
 }

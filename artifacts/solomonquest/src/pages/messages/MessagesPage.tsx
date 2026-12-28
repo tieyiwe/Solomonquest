@@ -7,7 +7,9 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
 import { Send, Inbox, ArrowLeft, Search, Edit, Reply, Home } from "lucide-react";
-import { Link } from "wouter";
+import { Link, useLocation, useSearch } from "wouter";
+import { announceNotificationsChanged } from "@/lib/notificationsClient";
+import { isHelping } from "@/lib/helpSession";
 import { dashboardPathForRole } from "@/lib/roleHome";
 import { SchoolTopBar } from "@/components/schools/SchoolTopBar";
 import { useIsMobile } from "@/hooks/use-mobile";
@@ -146,6 +148,8 @@ export default function MessagesPage() {
   const userId = user?.id ?? "";
   const isMobile = useIsMobile();
 
+  const [, navigate] = useLocation();
+  const openAsked = useRef(0);
   const [folder, setFolder] = useState<Folder>("inbox");
   // Which read failed ("" = none): the list then says so, not "No messages yet".
   const [failed, setFailed] = useState<"" | "folder" | "search">("");
@@ -393,12 +397,38 @@ export default function MessagesPage() {
       setMessages((prev) =>
         prev.map((m) => (m.id === msg.id ? { ...m, read: true } : m))
       );
+      if (!msg.read) announceNotificationsChanged();
     } catch {
       /* keep the preview */
     }
   }
 
+  // One named in the address (the bell, a notification, an e-mail): opened,
+  // then dropped from the address so the same one can be opened again.
+  // With ?school= the app may still be moving to that school (SchoolFromLink):
+  // it is asked for there, once the parameter is gone.
+  const asks = new URLSearchParams(useSearch());
+  const wanted = asks.has("school") && !isHelping() ? null : asks.get("id");
+  useEffect(() => {
+    if (!userId || !wanted) return;
+    navigate("/messages", { replace: true });
+    const asked = ++openAsked.current;
+    void (async () => {
+      const res = await apiFetch(`/api/messages/${encodeURIComponent(wanted)}`).catch(() => null);
+      if (asked !== openAsked.current) return;
+      if (!res?.ok) {
+        toast.error(res && res.status < 500 ? t("common.errors.notFound") : t("common.loadFailed"));
+        return;
+      }
+      setSelectedMessage({ ...normalizeMessage(await res.json()), read: true });
+      setPanelState("detail");
+      setMessages((prev) => prev.map((m) => (m.id === wanted ? { ...m, read: true } : m)));
+      announceNotificationsChanged();
+    })();
+  }, [userId, wanted]);
+
   function openMessage(msg: Message) {
+    openAsked.current++;
     setSelectedMessage(msg);
     setPanelState("detail");
     markRead(msg);

@@ -198,7 +198,8 @@ async function notifyAnnouncementAudience(a: {
     recipients.push({ userId: l.parentId, link: "/dashboard/parent", forStudentId: l.studentId });
   }
 
-  const body = a.content.length > 300 ? `${a.content.slice(0, 297)}...` : a.content;
+  const cut = a.content.length > 300;
+  const body = cut ? `${a.content.slice(0, 297)}...` : a.content;
   dispatchNotifications({
     recipients,
     type: "announcement",
@@ -208,7 +209,7 @@ async function notifyAnnouncementAudience(a: {
       : msg("notifications.announcement.title", { title: a.title }),
     body: body || a.title,
     excludeUserId: a.authorId,
-    metadata: { announcementId: a.announcementId, courseId: a.courseId },
+    metadata: { announcementId: a.announcementId, courseId: a.courseId, ...(cut ? { fullText: a.content } : {}) },
     schoolId: a.schoolId,
     courseId: a.courseId,
     // Only people (and parents of students) who still belong to the school.

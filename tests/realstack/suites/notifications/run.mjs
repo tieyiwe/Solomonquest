@@ -245,6 +245,16 @@ await check("course announcement: enrolled members (and their parents while the 
   schoolNamedEverywhere();
 });
 
+await check("a long announcement: the notification and its e-mail carry the start, the bell opens all of its words", async () => {
+  const long = `${"Bring boots and a coat. ".repeat(30)}THE-LAST-WORD`;
+  ok(await call("POST", "/announcements", "tA", { title: "Long trip", content: long, courseId: "cA" }), "post");
+  await until(() => rowsOfType("announcement").length, "announcement rows");
+  await quiet();
+  const n = ok(await call("GET", "/notifications?limit=20&messages=0", "s1"), "list").find((x) => x.type === "announcement");
+  expect(n.body === long, `opened: ${String(n.body).slice(-60)}`);
+  expect(/Long trip/.test(n.title) && !n.message.includes("THE-LAST-WORD") && n.message.length < 400, `listed: ${n.message.length}`);
+});
+
 await check("school-wide announcement: every member by membership (also those working in another school), nobody else", async () => {
   ok(await call("POST", "/announcements", "adminA", { title: "Holiday", content: "Closed Friday" }), "post");
   await until(() => rowsOfType("announcement").length, "announcement rows");

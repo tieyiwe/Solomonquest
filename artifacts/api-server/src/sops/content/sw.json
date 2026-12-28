@@ -1055,7 +1055,7 @@
       "summary": "Pokea arifa unazohitaji, kwa barua pepe au ndani ya programu tu, na uondoe zilizobaki.",
       "before": [],
       "steps": [
-        { "action": "Gusa kengele kwenye upau wa juu. Nukta inaonyesha kuna jipya; gusa arifa kufungua inachohusu." },
+        { "action": "Gusa kengele kwenye upau wa juu. Nukta inaonyesha kuna jipya; gusa arifa kuisoma yote, kisha Nenda kwenye ukurasa kuona inachohusu." },
         { "action": "Kuona kila kitu, gusa Tazama arifa zote chini ya kengele, au fungua ukurasa wa Arifa. Gusa moja kuifungua, au Weka zote kama zimesomwa kuondoa vitone.", "where": "Arifa" },
         { "action": "Fungua menyu ya akaunti na uchague Mipangilio ya arifa.", "where": "Menyu ya akaunti > Mipangilio ya arifa" },
         { "action": "Zima Arifa kwa barua pepe kama unataka arifa ndani ya programu tu, na uwashe au uzime kila mada.", "tip": "Mabadiliko huhifadhiwa yenyewe." }

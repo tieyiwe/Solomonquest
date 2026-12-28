@@ -1055,7 +1055,7 @@
       "summary": "Recevez les alertes utiles, par e-mail ou seulement dans l'application, et faites le tri.",
       "before": [],
       "steps": [
-        { "action": "Touchez la cloche dans la barre du haut. Un point signale du nouveau ; touchez une notification pour ouvrir ce qu'elle concerne." },
+        { "action": "Touchez la cloche dans la barre du haut. Un point signale du nouveau ; touchez une notification pour la lire en entier, puis Aller à la page pour voir ce qu'elle concerne." },
         { "action": "Pour tout voir, touchez Voir toutes les notifications en bas de la cloche, ou ouvrez la page Notifications. Touchez-en une pour l'ouvrir, ou Tout marquer comme lu pour effacer les points.", "where": "Notifications" },
         { "action": "Ouvrez le menu du compte et choisissez Paramètres de notification.", "where": "Menu du compte > Paramètres de notification" },
         { "action": "Désactivez Notifications par e-mail si vous ne voulez que des alertes dans l'application, et activez ou désactivez chaque thème.", "tip": "Les changements sont enregistrés automatiquement." }

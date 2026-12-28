@@ -21,6 +21,7 @@ import { DeepLinks } from "@/components/search/DeepLinks";
 import { registerServiceWorker } from "@/lib/pwa";
 import { MaintenanceScreen } from "@/components/MaintenanceScreen";
 import { LockScreen } from "@/components/LockScreen";
+import { REOPEN_PAGE } from "@/lib/notificationsClient";
 import { isSignInPage } from "@/lib/idleLock";
 import { SchoolThemeSync } from "@/hooks/useSchoolTheme";
 import { I18nProvider, LocaleFromProfile } from "@/i18n/I18nProvider";
@@ -131,6 +132,17 @@ function SchoolScopedRouter() {
   // screen empty for good). Visitors who aren't signed in wait for nothing.
   const coming = isLoading && !user && (!!session || startedSignedIn);
   const [waited, setWaited] = useState(false);
+  // A notification about the page already on screen (lib/notificationsClient.ts):
+  // it starts afresh from the new address, with what is new in it.
+  const [reopened, setReopened] = useState(0);
+  useEffect(() => {
+    const reopen = () => {
+      void queryClient.invalidateQueries();
+      setReopened((n) => n + 1);
+    };
+    window.addEventListener(REOPEN_PAGE, reopen);
+    return () => window.removeEventListener(REOPEN_PAGE, reopen);
+  }, []);
   useEffect(() => {
     if (!coming) {
       setWaited(false);
@@ -148,7 +160,7 @@ function SchoolScopedRouter() {
       </div>
     );
   }
-  return <Router key={`${user?.id ?? "-"}:${user?.schoolId ?? "-"}`} />;
+  return <Router key={`${user?.id ?? "-"}:${user?.schoolId ?? "-"}:${reopened}`} />;
 }
 
 function App() {

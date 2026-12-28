@@ -79,6 +79,8 @@
     "noUsers": "Hakuna watumiaji waliopatikana."
   },
   "bell": {
+    "detailTitle": "Arifa",
+    "goToPage": "Nenda kwenye ukurasa",
     "newNotification": "Arifa mpya",
     "newMessage": "Ujumbe mpya: {{subject}}",
     "loadNotificationsFailed": "Imeshindwa kupakia arifa",
