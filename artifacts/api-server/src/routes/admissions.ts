@@ -1,4 +1,3 @@
-import { must } from "../lib/must";
 import { findAccountByEmail } from "../lib/guestApplications";
 import { comesBack, waitlistText } from "../lib/applicationWaitlist";
 import { prerequisitesOf, publicPrerequisite } from "../lib/prerequisites";

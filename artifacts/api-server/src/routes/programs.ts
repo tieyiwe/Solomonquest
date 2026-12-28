@@ -338,8 +338,6 @@ router.patch("/programs/:id", requireAuth, async (req: AuthenticatedRequest, res
   // Still not deleted when the edit lands (a delete may have just moved it to the bin).
   let query = supabaseAdmin.from("programs").update(updates).eq("id", id);
   if ("deleted_at" in current) query = query.is("deleted_at", null);
-  // A date chosen in the moment somebody else opened it: an open program has none.
-  if (opening.at && isActive === undefined) query = query.eq("is_active", false);
   if (req.userRole !== "super_admin") {
     query = query.eq("school_id", req.schoolId ?? "");
   }
@@ -364,13 +362,6 @@ router.patch("/programs/:id", requireAuth, async (req: AuthenticatedRequest, res
   if (prerequisiteSetupMissing(error)) {
     res.status(503).json(PREREQUISITE_SETUP);
     return;
-  }
-  if (error?.code === "PGRST116" && opening.at && isActive === undefined) {
-    const now = await findProgram(req, id).catch(() => null);
-    if (now && !isDeleted(now) && now.is_active !== false) {
-      res.status(409).json(OPENING_WHILE_OPEN);
-      return;
-    }
   }
   if (error || !data) {
     res.status(404).json({ error: "Program not found" });

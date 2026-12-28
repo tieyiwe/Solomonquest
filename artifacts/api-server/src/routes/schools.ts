@@ -797,10 +797,6 @@ router.patch("/schools/:id", requireAuth, async (req: AuthenticatedRequest, res)
     res.status(409).json({ error: "Another school already has this name. Please choose a different one.", field: "name" });
     return;
   }
-  if (error?.code === "PGRST116" && opening.at && applicationsOpen === undefined) {
-    res.status(409).json(OPENING_WHILE_OPEN);
-    return;
-  }
   if (error || !data) {
     res.status(404).json({ error: "School not found" });
     return;
