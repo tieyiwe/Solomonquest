@@ -482,8 +482,9 @@ await check("what they applied for is gone (program in Deleted programs, deleted
     expect(v.programClosed === true && v.payment === null && w.programClosed === true && w.admissionPayment.payable === false && w.admissionPayment.ways === null, `${what}: page ${v.programClosed} ${JSON.stringify(v.payment)} ${JSON.stringify(w.admissionPayment)}`);
     if (back) { ok(await feePay(a), what + ": back, fee"); ok(await pay(b, "checkout"), what + ": back, deposit"); }
   }
-  // Nothing chosen at all (a school without programs) isn't gone.
-  const plain = await applies({ programId: undefined }); ok(await feePay(plain), "nothing chosen"); expect((await page(plain)).programClosed === false, "nothing chosen: said to be closed");
+  // Neither a program nor courses on it (an old one, or its courses were deleted): still payable, approving it lets them in.
+  const plain = await applies(); sql(`update student_applications set program_id=null, program_name_snapshot=null where id='${plain.id}'`);
+  ok(await feePay(plain), "nothing chosen"); expect((await page(plain)).programClosed === false, "nothing chosen: said to be closed");
 }));
 
 await check("approving someone who chose courses of two programs, one of them in Deleted programs: enrolled in and billed for the one that is left", async () => {

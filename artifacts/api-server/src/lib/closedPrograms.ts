@@ -80,8 +80,9 @@ export async function applicationIsForGone(app: Record<string, unknown>): Promis
     const picks = must(await supabaseAdmin.from("application_course_selections").select("course_id").eq("application_id", app.id as string));
     programs = [...(await programsOf((picks ?? []).map((p) => p.course_id as string))).values()];
   }
-  // Nothing chosen: a school without programs. (Chosen courses that were
-  // deleted leave no trace, so those look the same and stay payable.)
+  // No program and no courses: an old application, or one whose courses were
+  // deleted since (they leave no trace). Approving it still lets the person
+  // into the school, so it stays payable.
   if (programs.length === 0 || programs.some((p) => !p)) return false;
   // "*": deleted_at may not be there yet (program-soft-delete.sql).
   const rows = must(await supabaseAdmin.from("programs").select("*").in("id", programs as string[]));
