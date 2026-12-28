@@ -1439,6 +1439,8 @@
       "nothingRemoved": "Rien n'est effacé tant qu'il se trouve dans Programmes supprimés.",
       "keptList": "Cela comprend {{list}}.",
       "kept": {
+        "waiting_one": "{{count}} personne en attente de l'ouverture",
+        "waiting_other": "{{count}} personnes en attente de l'ouverture",
         "submissions_one": "{{count}} devoir rendu",
         "submissions_other": "{{count}} devoirs rendus",
         "grades_one": "{{count}} note",

@@ -417,7 +417,7 @@ async function commitStudents(req: AuthenticatedRequest, schoolId: string, rows:
         ? await linkOrInviteParents({ studentId: v.profileId, schoolId, emails: v.parents, invitedBy, sendEmail })
         : [];
       // Said, and importing the file again puts it right (it was reported as "unchanged").
-      if (notAdded) { results.push({ row: v.row, label, success: false, error: "Could not be saved", id: v.profileId }); continue; }
+      if (notAdded || parents.some((p) => p.outcome === "failed")) { results.push({ row: v.row, label, success: false, error: "Could not be saved", id: v.profileId }); continue; }
       const changed = added > 0 || parents.some((p) => p.outcome === "linked" || p.outcome === "invited");
       results.push({ row: v.row, label, success: true, id: v.profileId, action: changed ? "student_updated" : "unchanged" });
     }

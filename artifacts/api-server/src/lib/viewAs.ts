@@ -125,6 +125,15 @@ export async function viewedBy(req: Request): Promise<Viewer | null> {
   return (await seen(req))?.who ?? null;
 }
 
+/** Who is at the keyboard of the view this request comes from, or null when it isn't one. Throws when it can't tell. */
+export async function viewerIdOf(req: Request): Promise<string | null> {
+  const s = await seen(req).catch((err) => { if (noTable(err as { code?: string })) return null; throw err; });
+  if (!s?.who) return null;
+  const { data, error } = await supabaseAdmin.from("view_as_sessions").select("viewed_by").eq("session_id", s.id).single();
+  if (error) throw Object.assign(new Error(error.message), { code: error.code });
+  return (data.viewed_by as string | null) ?? null;
+}
+
 /** The view this request comes from (its id in view_as_sessions), or null: for the logs, which name both people. */
 export async function viewOf(req: Request): Promise<string | null> {
   const s = await seen(req).catch(() => null);

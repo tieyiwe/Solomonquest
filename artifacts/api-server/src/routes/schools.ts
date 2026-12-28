@@ -23,6 +23,8 @@ import { isLibraryCover } from "../lib/coverLibrary";
 import { requireOwnerPower, tellOwnerPowerUsed } from "../lib/ownerPowers";
 import { publicCustomCss, validateBranding } from "../lib/brandingValidation";
 import { publicSchoolVisible } from "../lib/publicSchool";
+import { invalidateCachedProfilesForSchool } from "../lib/profileCache";
+import { DOMAIN_CHANGED, SCHOOL_DELETED } from "../lib/schoolDoors";
 
 const router: IRouter = Router();
 
@@ -569,28 +571,33 @@ router.post(
       return;
     }
 
+    // The answer is about the address that was looked up. Another one put in
+    // meanwhile was marked "verified": never approved, never proved.
+    const save = async (status: "verified" | "failed") =>
+      ((must(await supabaseAdmin.from("schools").update({ custom_domain_status: status })
+        .eq("id", id).eq("custom_domain", school.custom_domain).eq("custom_domain_token", school.custom_domain_token).select("id"))) ?? []).length > 0;
+
+    let found = false, answered = true;
     try {
       const records = await resolveTxt(`_solomonquest-verify.${school.custom_domain}`);
-      const found = records.some((chunks) => chunks.join("").trim() === school.custom_domain_token);
-
-      if (!found) {
-        await supabaseAdmin.from("schools").update({ custom_domain_status: "failed" }).eq("id", id);
-        res.status(422).json({
-          verified: false,
-          error: "TXT record not found yet. DNS changes can take up to a few hours to propagate — try again shortly.",
-        });
-        return;
-      }
-
-      await supabaseAdmin.from("schools").update({ custom_domain_status: "verified" }).eq("id", id);
-      res.json({ verified: true, status: "verified" });
-    } catch (err: any) {
-      await supabaseAdmin.from("schools").update({ custom_domain_status: "failed" }).eq("id", id);
-      res.status(422).json({
-        verified: false,
-        error: "Could not find that DNS record yet. Double-check it was added correctly, then try again.",
-      });
+      found = records.some((chunks) => chunks.join("").trim() === school.custom_domain_token);
+    } catch {
+      answered = false;
     }
+    if (!(await save(found ? "verified" : "failed"))) {
+      res.status(409).json(DOMAIN_CHANGED);
+      return;
+    }
+    if (found) {
+      res.json({ verified: true, status: "verified" });
+      return;
+    }
+    res.status(422).json({
+      verified: false,
+      error: answered
+        ? "TXT record not found yet. DNS changes can take up to a few hours to propagate — try again shortly."
+        : "Could not find that DNS record yet. Double-check it was added correctly, then try again.",
+    });
   }
 );
 
@@ -707,6 +714,10 @@ router.patch("/schools/:id", requireAuth, async (req: AuthenticatedRequest, res)
     res.status(403).json({ error: "Only a platform administrator can suspend or reactivate a school" });
     return;
   }
+  if (isActive !== undefined && typeof isActive !== "boolean") {
+    res.status(400).json({ error: "isActive must be true or false" });
+    return;
+  }
   if (applicationsOpen !== undefined && typeof applicationsOpen !== "boolean") {
     res.status(400).json({ error: "applicationsOpen must be true or false" });
     return;
@@ -764,8 +775,18 @@ router.patch("/schools/:id", requireAuth, async (req: AuthenticatedRequest, res)
   let change = supabaseAdmin.from("schools").update(updates).eq("id", id);
   // A date chosen in the moment somebody else opened applications would close nothing and plan nothing.
   if (opening.at && applicationsOpen === undefined) change = change.eq("applications_open", false);
+  // A deleted school only comes back by being restored (super-admin.ts).
+  if (isActive !== undefined) change = change.is("deleted_at", null);
   const { data, error } = await change.select().single();
 
+  if (error?.code === "PGRST116" && (isActive !== undefined || (opening.at && applicationsOpen === undefined))) {
+    // The school is there, and one of the two conditions above no longer held.
+    const now = must(await supabaseAdmin.from("schools").select("deleted_at").eq("id", id).maybeSingle());
+    if (now && (now.deleted_at ? isActive !== undefined : !!opening.at)) {
+      res.status(409).json(now.deleted_at ? SCHOOL_DELETED : OPENING_WHILE_OPEN);
+      return;
+    }
+  }
   if (error && /description|website|country/.test(error.message ?? "") && /column|schema cache/i.test(error.message ?? "")) {
     // school-profile.sql not run yet: say so instead of "saved" (the text was being thrown away).
     res.status(503).json({ error: "This field can't be saved until the platform runs school-profile.sql.", code: "migration_missing" });
@@ -785,6 +806,12 @@ router.patch("/schools/:id", requireAuth, async (req: AuthenticatedRequest, res)
     return;
   }
 
+  if (isActive !== undefined) {
+    // At once, not when each person's remembered profile runs out; and written
+    // down like the console's own switch.
+    invalidateCachedProfilesForSchool(id);
+    void logPlatformAction({ action: isActive ? "school_activated" : "school_deactivated", performedBy: req.userId, targetType: "school", targetId: id, targetName: String(data.name ?? "") });
+  }
   res.json(mapSchool(data));
   if (applicationsOpen !== undefined || opening.at !== undefined) forgetNextOpening();
   // Opened (or reactivated while open): the people who asked to be told hear it now.

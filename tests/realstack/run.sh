@@ -65,7 +65,7 @@ for s in $SUITES; do
     help)          cmd=(env POST_SETTLE_MS=30 timeout 900 node suites/help/run.mjs) ;;
     delete-users)  cmd=(env NODE_ENV=production timeout 600 node suites/delete/users.mjs) ;;
     delete-errors) cmd=(env NODE_ENV=production timeout 600 node suites/delete/errors.mjs) ;;
-    schools)       cmd=(bash -c "timeout 600 node suites/schools/run.mjs && timeout 600 node suites/schools/lifecycle.mjs && timeout 600 node suites/schools/no-school.mjs && timeout 600 node suites/schools/owner-delete.mjs") ;;
+    schools)       cmd=(bash -c "timeout 600 node suites/schools/run.mjs && timeout 600 node suites/schools/lifecycle.mjs && timeout 600 node suites/schools/no-school.mjs && timeout 600 node suites/schools/owner-delete.mjs && timeout 900 node suites/schools/doors.mjs") ;;
     courses)       cmd=(timeout 600 node suites/courses/run.mjs) ;;
     quizzes)       cmd=(timeout 900 node suites/quizzes/run.mjs) ;;
     attendance-roll) cmd=(timeout 600 node suites/attendance-roll/run.mjs) ;;

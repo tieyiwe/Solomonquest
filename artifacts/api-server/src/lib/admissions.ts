@@ -448,7 +448,7 @@ export function applyProgramOverride(details: AdmissionDetails, override: Progra
   if (!override) return details;
   return {
     ...details,
-    message: override.congratsMessage && override.congratsMessage.trim() ? str(override.congratsMessage, LIMITS.message) : details.message,
+    message: str(override.congratsMessage, LIMITS.message) || details.message,
     nextSteps: Array.isArray(override.nextSteps) && override.nextSteps.length > 0 ? sanitizeSteps(override.nextSteps, []) : details.nextSteps,
   };
 }

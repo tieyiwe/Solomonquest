@@ -43,6 +43,7 @@ export interface ProgramImpact {
   certificates: number;
   pendingInvitations: number;
   forumTopics: number;
+  waiting: number;
 }
 
 interface DeletePreview {
@@ -55,7 +56,7 @@ interface DeletePreview {
   retentionDays: number;
 }
 
-const KEPT_KINDS = ["submissions", "grades", "quizAttempts", "attendanceRecords", "chatMessages", "applications", "tuitionRecords", "certificates"] as const;
+const KEPT_KINDS = ["submissions", "grades", "quizAttempts", "attendanceRecords", "chatMessages", "applications", "tuitionRecords", "certificates", "waiting"] as const;
 
 const P = "admin.programs.del";
 

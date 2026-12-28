@@ -1439,6 +1439,8 @@
       "nothingRemoved": "Hakuna kinachofutwa wakati iko kwenye Programu zilizofutwa.",
       "keptList": "Hii inajumuisha {{list}}.",
       "kept": {
+        "waiting_one": "mtu {{count}} anayesubiri kujua itakapofunguliwa",
+        "waiting_other": "watu {{count}} wanaosubiri kujua itakapofunguliwa",
         "submissions_one": "kazi {{count}} iliyowasilishwa",
         "submissions_other": "kazi {{count}} zilizowasilishwa",
         "grades_one": "alama {{count}}",

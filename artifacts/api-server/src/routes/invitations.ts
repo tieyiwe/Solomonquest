@@ -233,6 +233,21 @@ export async function sendInvitationEmail(invitation: Record<string, unknown>, i
   }
 }
 
+/** failed: a look-up went wrong, so nothing was done (importing the file again does it). */
+export interface ParentOutcome { email: string; outcome: "linked" | "invited" | "already" | "skipped" | "failed"; error?: string }
+
+/**
+ * A read that decides whether a parent is written to, asked a second time when
+ * it fails: "no answer" was taken for "no such person" and "not invited yet",
+ * and the parent was invited again.
+ */
+async function sure<T>(ask: () => PromiseLike<{ data: T; error: { message: string; code?: string } | null }>): Promise<T> {
+  const first = await ask();
+  if (!first.error) return first.data;
+  await new Promise((r) => setTimeout(r, 300));
+  return must(await ask());
+}
+
 /**
  * Parent/guardian emails from the students import, for a student who now
  * has an account: an existing parent of the school is linked at once; anyone
@@ -245,55 +260,60 @@ export async function linkOrInviteParents(opts: {
   emails: string[];
   invitedBy: string;
   sendEmail: boolean;
-}): Promise<{ email: string; outcome: "linked" | "invited" | "already" | "skipped"; error?: string }[]> {
-  const out: { email: string; outcome: "linked" | "invited" | "already" | "skipped"; error?: string }[] = [];
+}): Promise<ParentOutcome[]> {
+  const out: ParentOutcome[] = [];
   for (const raw of opts.emails) {
     const email = raw.trim().toLowerCase();
     if (!email || !SINGLE_EMAIL_RX.test(email)) { out.push({ email, outcome: "skipped", error: "invalid email" }); continue; }
-    const { data: parent } = await supabaseAdmin
-      .from("profiles")
-      .select("id, role, school_id")
-      .eq("email", email)
-      .maybeSingle();
-    // Their role in THIS school (they may be working in another of their schools right now).
-    const roleHere = parent ? await schoolRoleOf(parent.id as string, opts.schoolId) : null;
-    if (parent && roleHere === "parent") {
-      const { data: link } = await supabaseAdmin
-        .from("parent_student_links")
+    try {
+      const parent = await sure(() => supabaseAdmin
+        .from("profiles")
+        .select("id, role, school_id")
+        .eq("email", email)
+        .maybeSingle());
+      // Their role in THIS school (they may be working in another of their schools right now).
+      const roleHere = parent ? await schoolRoleOf(parent.id as string, opts.schoolId) : null;
+      if (parent && roleHere === "parent") {
+        const link = await sure(() => supabaseAdmin
+          .from("parent_student_links")
+          .select("id")
+          .eq("parent_id", parent.id as string)
+          .eq("student_id", opts.studentId)
+          .maybeSingle());
+        if (link) { out.push({ email, outcome: "already" }); continue; }
+        const { error } = await supabaseAdmin
+          .from("parent_student_links")
+          .upsert({ parent_id: parent.id, student_id: opts.studentId }, { onConflict: "parent_id,student_id" });
+        out.push(error ? { email, outcome: "skipped", error: error.message } : { email, outcome: "linked" });
+        continue;
+      }
+      if (parent && roleHere && roleHere !== "parent") {
+        out.push({ email, outcome: "skipped", error: "already a member of the school with another role" });
+        continue;
+      }
+      const pending = await sure(() => supabaseAdmin
+        .from("invitations")
         .select("id")
-        .eq("parent_id", parent.id as string)
+        .eq("school_id", opts.schoolId)
+        .eq("email", email)
+        .eq("role", "parent")
         .eq("student_id", opts.studentId)
-        .maybeSingle();
-      if (link) { out.push({ email, outcome: "already" }); continue; }
-      const { error } = await supabaseAdmin
-        .from("parent_student_links")
-        .upsert({ parent_id: parent.id, student_id: opts.studentId }, { onConflict: "parent_id,student_id" });
-      out.push(error ? { email, outcome: "skipped", error: error.message } : { email, outcome: "linked" });
-      continue;
+        .eq("status", "pending")
+        .limit(1));
+      if ((pending ?? []).length > 0) { out.push({ email, outcome: "already" }); continue; }
+      const r = await createInvitation({
+        email,
+        role: "parent",
+        studentId: opts.studentId,
+        schoolId: opts.schoolId,
+        invitedBy: opts.invitedBy,
+        sendEmail: opts.sendEmail,
+      });
+      out.push(r.ok ? { email, outcome: "invited" } : { email, outcome: "skipped", error: r.error });
+    } catch (err) {
+      console.warn("[invitations] parent not linked or invited, a look-up failed:", (err as Error).message);
+      out.push({ email, outcome: "failed", error: "Could not be saved" });
     }
-    if (parent && roleHere && roleHere !== "parent") {
-      out.push({ email, outcome: "skipped", error: "already a member of the school with another role" });
-      continue;
-    }
-    const { data: pending } = await supabaseAdmin
-      .from("invitations")
-      .select("id")
-      .eq("school_id", opts.schoolId)
-      .eq("email", email)
-      .eq("role", "parent")
-      .eq("student_id", opts.studentId)
-      .eq("status", "pending")
-      .limit(1);
-    if ((pending ?? []).length > 0) { out.push({ email, outcome: "already" }); continue; }
-    const r = await createInvitation({
-      email,
-      role: "parent",
-      studentId: opts.studentId,
-      schoolId: opts.schoolId,
-      invitedBy: opts.invitedBy,
-      sendEmail: opts.sendEmail,
-    });
-    out.push(r.ok ? { email, outcome: "invited" } : { email, outcome: "skipped", error: r.error });
   }
   return out;
 }

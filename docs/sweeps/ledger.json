@@ -1757,7 +1757,18 @@
   "A payment settled another way with its card page still open": null,
   "One of several is hidden": null,
   "A decision taken back that stops halfway": null,
-  "A form sent again after its answer was lost": null
+  "A form sent again after its answer was lost": null,
+  "A waiting period counted from the wrong step": null,
+  "A decision left open after the same thing was done another way": null,
+  "Undo that gives back more than was taken": null,
+  "A check that takes time, then a write by id alone": null,
+  "\"Not yourself\" checked on the borrowed account": null,
+  "\"Nothing in it, so delete it now\" without a newly added table": null,
+  "A remembered \"nothing\" past its age": null,
+  "\"The same answer either way\" that promises what isn't done": null,
+  "One bad row stops the batch": null,
+  "A return that starts nothing": null,
+  "A visitor's own words that become a link in our e-mail": null
  },
  "runs": [
   {

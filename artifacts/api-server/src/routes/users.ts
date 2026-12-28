@@ -13,6 +13,7 @@ import { supabaseAdmin } from "../lib/supabase";
 import { seesStudentContact } from "../lib/studentContact";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { sendPasswordResetEmail } from "../lib/email";
+import { viewerIdOf } from "../lib/viewAs";
 import { mailErrorName } from "../lib/healthLog";
 import { notifyUsers } from "../lib/notifications";
 import { logger } from "../lib/logger";
@@ -1014,7 +1015,9 @@ router.patch("/users/:id/role", requireAuth, async (req: AuthenticatedRequest, r
 
   // Changing your own role (a misclick in the same table used to manage
   // everyone else) could lock you out of the only place this is undone.
-  if (id === req.userId) {
+  // Nor through somebody else's account: a tester trusted to look around as an
+  // admin made themselves one for good.
+  if (id === req.userId || id === (await viewerIdOf(req))) {
     res.status(400).json({ error: "You cannot change your own role" });
     return;
   }
@@ -1245,6 +1248,11 @@ router.patch("/users/:id/test-mode", requireAuth, async (req: AuthenticatedReque
 
   if (typeof enabled !== "boolean") {
     res.status(400).json({ error: "enabled (boolean) is required" });
+    return;
+  }
+  // A tester's own Test Mode is given by an admin, not taken while viewing one.
+  if (id === (await viewerIdOf(req))) {
+    res.status(403).json({ error: "You can't change your own Test Mode while viewing as someone else.", code: "own_test_mode" });
     return;
   }
 

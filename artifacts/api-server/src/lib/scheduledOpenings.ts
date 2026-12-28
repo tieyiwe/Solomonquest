@@ -57,7 +57,8 @@ export async function openDueApplications(now = new Date()): Promise<number> {
   // opened only if it is still closed and still planned for that same time.
   const [schools, programs] = await Promise.all([
     supabaseAdmin.from("schools").select("id, applications_open_at").lte("applications_open_at", at).eq("applications_open", false).eq("is_active", true).is("deleted_at", null).limit(200),
-    supabaseAdmin.from("programs").select("id, school_id, name, opens_at").lte("opens_at", at).eq("is_active", false).is("deleted_at", null).limit(200),
+    supabaseAdmin.from("programs").select("id, school_id, name, opens_at, schools!inner(id)").lte("opens_at", at).eq("is_active", false).is("deleted_at", null)
+      .eq("schools.is_active", true).is("schools.deleted_at", null).limit(200),
   ]);
   const error = schools.error ?? programs.error;
   if (error) {
@@ -134,10 +135,10 @@ export function openAndTellSoon(): void {
 }
 async function look(): Promise<void> {
   const first = async (table: string, column: string) => {
-    let q = supabaseAdmin.from(table).select(column).not(column, "is", null).is("deleted_at", null);
+    let q = supabaseAdmin.from(table).select(table === "schools" ? column : `${column}, schools!inner(id)`).not(column, "is", null).is("deleted_at", null);
     // A suspended school's date waits for it: it would keep the gate looking forever.
     if (table === "schools") q = q.eq("is_active", true).eq("applications_open", false);
-    else q = q.eq("is_active", false);
+    else q = q.eq("is_active", false).eq("schools.is_active", true).is("schools.deleted_at", null);
     const { data, error } = await q.order(column, { ascending: true }).limit(1);
     if (error) throw error;
     const v = (data?.[0] as unknown as Record<string, string> | undefined)?.[column];

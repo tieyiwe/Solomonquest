@@ -1439,6 +1439,8 @@
       "nothingRemoved": "No se borra nada mientras esté en Programas eliminados.",
       "keptList": "Esto incluye {{list}}.",
       "kept": {
+        "waiting_one": "{{count}} persona que espera saber cuándo abre",
+        "waiting_other": "{{count}} personas que esperan saber cuándo abre",
         "submissions_one": "{{count}} entrega",
         "submissions_other": "{{count}} entregas",
         "grades_one": "{{count}} calificación",

@@ -1439,6 +1439,8 @@
       "nothingRemoved": "Nothing is removed while it's in Deleted programs.",
       "keptList": "This includes {{list}}.",
       "kept": {
+        "waiting_one": "{{count}} person waiting to hear when it opens",
+        "waiting_other": "{{count}} people waiting to hear when it opens",
         "submissions_one": "{{count}} submission",
         "submissions_other": "{{count}} submissions",
         "grades_one": "{{count}} grade",
