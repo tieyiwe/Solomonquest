@@ -44,7 +44,7 @@ export const visitorGuides: Guide[] = [
       { title: "Start on the home page", text: "Go to the SolomonQuest home page and tap Join a School.", target: "join" },
       { title: "Search by name", text: "Type part of your school's name. Results update as you type.", screen: "join", target: "search", set: { search: { value: "Westbrook" } } },
       { title: "Pick your school", text: "Tap your school to open its application.", target: "r1" },
-      { title: "Explore and apply", text: "On the school's own page, Apply Now opens the same application. A school that isn't taking applications says so: ask it for an invitation instead. Your school may also share a direct link such as solomonquest.com/your-school.", screen: "page", target: "apply-now", tip: "Can't find it? Your school may not have a public page yet. Ask them for an invitation link instead." },
+      { title: "Explore and apply", text: "On the school's own page, Apply Now opens the same application. A school that isn't taking applications says so: leave your name and email there, and you get an email when they open. Your school may also share a direct link such as solomonquest.com/your-school.", screen: "page", target: "apply-now", tip: "Can't find it? Your school may not have a public page yet. Ask them for an invitation link instead." },
     ],
     related: ["apply-to-a-school", "accept-an-invite"],
   },
