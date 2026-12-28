@@ -3,6 +3,7 @@ import { supabaseAdmin } from "./supabase";
 import { logger } from "./logger";
 import { deliver } from "./notifications";
 import { memberIdsWithRole } from "./memberships";
+import { dispatchWaitlistSoon } from "./applicationWaitlist";
 import { t } from "../i18n";
 
 /**
@@ -64,22 +65,27 @@ export async function openDueApplications(now = new Date()): Promise<number> {
     throw new Error(error.message);
   }
   const opened: Opened[] = [];
+  // One that can't be saved doesn't hold up the others: it is tried again, and the failure still told.
+  let failed: string | null = null;
   for (const s of schools.data ?? []) {
     const { data, error: e } = await supabaseAdmin.from("schools").update({ applications_open: true, applications_open_at: null })
       .eq("id", s.id).eq("applications_open", false).eq("applications_open_at", s.applications_open_at).select("id");
-    if (e) throw new Error(e.message);
-    if (data?.length) opened.push({ schoolId: s.id as string, programId: null, programName: null, at: s.applications_open_at as string });
+    if (e) failed ??= e.message;
+    else if (data?.length) opened.push({ schoolId: s.id as string, programId: null, programName: null, at: s.applications_open_at as string });
   }
   for (const p of programs.data ?? []) {
     const { data, error: e } = await supabaseAdmin.from("programs").update({ is_active: true, opens_at: null, closed_at: null })
       .eq("id", p.id).eq("is_active", false).eq("opens_at", p.opens_at).is("deleted_at", null).select("id");
-    if (e) throw new Error(e.message);
-    if (data?.length) opened.push({ schoolId: p.school_id as string, programId: p.id as string, programName: p.name as string, at: p.opens_at as string });
+    if (e) failed ??= e.message;
+    else if (data?.length) opened.push({ schoolId: p.school_id as string, programId: p.id as string, programName: p.name as string, at: p.opens_at as string });
   }
   if (opened.length) {
     logger.info({ schools: opened.filter((o) => !o.programId).length, programs: opened.filter((o) => o.programId).length }, "[openings] applications opened on schedule");
     void tellAdmins(opened);
+    // Here, not only after the scheduled jobs: a visitor may be what opened it, and the server sleep again.
+    dispatchWaitlistSoon();
   }
+  if (failed) throw new Error(failed);
   return opened.length;
 }
 
@@ -108,14 +114,23 @@ async function tellAdmins(opened: Opened[]): Promise<void> {
 }
 
 // ─── The gate ───────────────────────────────────────────────────────────────
-const KNOWN_MS = 60_000;
-const RETRY_MS = 15_000;
+/** Short: another server may have been told a new date meanwhile. */
+const KNOWN_MS = 10_000;
+/** While application-waitlist.sql hasn't run. */
+const NOT_SET_UP_MS = 60_000;
 let known: { next: number | null; until: number } | null = null;
 let looking: Promise<void> | null = null;
 
-/** The next planned opening, remembered for a minute. Forgotten when one is changed here. */
+/** The next planned opening, remembered for a moment. Forgotten when one is changed here. */
 export function forgetNextOpening(): void {
   known = null;
+}
+/** A school or program is back (reactivated, restored): a date that passed meanwhile opens it now, and the people waiting for it are told. */
+export function openAndTellSoon(): void {
+  forgetNextOpening();
+  void openDueApplications()
+    .catch((err) => logger.warn({ err: (err as Error).message }, "[openings] a planned opening could not be done now"))
+    .then(dispatchWaitlistSoon);
 }
 async function look(): Promise<void> {
   const first = async (table: string, column: string) => {
@@ -132,8 +147,9 @@ async function look(): Promise<void> {
     const [a, b] = await Promise.all([first("schools", "applications_open_at"), first("programs", "opens_at")]);
     known = { next: a === null ? b : b === null ? a : Math.min(a, b), until: Date.now() + KNOWN_MS };
   } catch (err) {
-    // Not there yet, or the database doesn't answer: never in the way of the request.
-    known = { next: null, until: Date.now() + (openingSetupMissing(err as Problem) ? KNOWN_MS : RETRY_MS) };
+    // Never in the way of the request. A database that didn't answer is asked
+    // again by the next one: "nothing planned" would keep a due opening shut.
+    known = openingSetupMissing(err as Problem) ? { next: null, until: Date.now() + NOT_SET_UP_MS } : null;
   }
 }
 const lookOnce = () => (looking ??= look().finally(() => { looking = null; }));
@@ -143,14 +159,14 @@ const ABOUT_SCHOOLS = /^\/(schools|programs|courses\/public|applications|guest-a
 export async function openingsGate(req: Request, _res: Response, next: NextFunction): Promise<void> {
   if (!ABOUT_SCHOOLS.test(req.path)) return next();
   try {
-    if (!known) await lookOnce();
-    else if (known.until < Date.now()) void lookOnce();
+    // Waited for when it is old, too: after a quiet hour the first visitor is the one it is for.
+    if (!known || known.until < Date.now()) await lookOnce();
     if (known?.next != null && known.next <= Date.now()) {
       await openDueApplications();
       await lookOnce();
     }
   } catch (err) {
-    known = { next: null, until: Date.now() + RETRY_MS };
+    known = null;
     logger.warn({ err: (err as Error).message }, "[openings] a planned opening could not be done now");
   }
   next();

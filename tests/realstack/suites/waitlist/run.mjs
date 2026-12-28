@@ -280,6 +280,49 @@ const secondServer = async (tag, fn) => {
 };
 const alphaOpen = (b = base) => fetch(`${b}/schools/slug/alpha`).then((r) => r.json()).then((j) => j.applicationsOpen);
 
+await check("a server that was asleep: the first visitor after the chosen time finds it open, though the date was chosen on another server", async () => {
+  await secondServer("asleep", async (b2) => {
+    expect((await alphaOpen(b2)) === false, "closed");
+    ok(await call("PATCH", "/schools/sA", "adminA", { applicationsOpenAt: inMs(2500) }), "chosen on the first server");
+    // A minute goes by. The minute's scheduled work ran just before the time, so it can't be what opens it.
+    const now = Date.now; let later = 40_000;
+    Date.now = () => now() + later;
+    try {
+      await fetch(`${b2}/internal/run-scheduled`, { method: "POST", headers: { "x-cron-secret": process.env.CRON_SECRET } });
+      expect(one(`select applications_open from schools where id = '${u("sA")}'`) === "f", "opened before its time");
+      await sleep(2700); later = 80_000;
+      expect((await alphaOpen(b2)) === true, "the first visitor was told it is closed");
+    } finally { Date.now = now; }
+  });
+});
+
+await check("the first visitor opens it: the waiting list is told then, not at the next scheduled run", async () => {
+  await run(); await join();
+  ok(await call("PATCH", "/schools/sA", "adminA", { applicationsOpenAt: inMs(1000) }), "chosen");
+  await sleep(1200);
+  expect((await alphaOpen()) === true, "open"); await quiet();
+  expect(mails("wanda@wait.test").length === 1, "nobody was told");
+});
+
+await check("a suspended or archived school comes back: its list is told at once, and a date that passed meanwhile opens it for the first visitor", async () => {
+  const back = [
+    ["reactivated in the console", `is_active = false`, () => call("PATCH", "/super-admin/schools/sA/toggle-active", "super", { isActive: true })],
+    ["reactivated by an edit", `is_active = false`, () => call("PATCH", "/schools/sA", "super", { isActive: true })],
+    ["restored from the archive", `is_active = false, deleted_at = now()`, async () => {
+      sql(`delete from school_archive where school_id = '${u("sA")}'; insert into school_archive (school_id, school_data, restore_deadline) values ('${u("sA")}', '{"name":"Alpha"}', now() + interval '20 days')`);
+      return call("POST", `/super-admin/archive/${one(`select id from school_archive where school_id = '${u("sA")}'`)}/restore`, "super");
+    }],
+  ];
+  for (const [what, state, act] of back) {
+    sql(`delete from application_waitlist; update schools set applications_open = true, ${state} where id = '${u("sA")}'; insert into application_waitlist (school_id, name, email) values ('${u("sA")}', 'Wanda', 'wanda@wait.test')`);
+    emails.length = 0; await run(); ok(await act(), what); await quiet();
+    expect(mails("wanda@wait.test").length === 1, `${what}: the list wasn't told`);
+    sql(`update schools set applications_open = false, applications_open_at = now() - interval '1 hour', ${state} where id = '${u("sA")}'`);
+    await fetch(`${base}/schools/slug/beta`); ok(await act(), what);
+    expect((await alphaOpen()) === true, `${what}: the first visitor found it closed`);
+  }
+});
+
 await check("an address we gave up on asks again: they are told next time", async () => {
   await join(); sql(`update application_waitlist set attempts = 12, last_error = 'send_failed', next_try_at = now() + interval '12 hours'`);
   expect(JSON.stringify(ok(await join(), "again", 201)) === '{"joined":true}', "the answer tells who is on the list");
@@ -295,6 +338,33 @@ await check("told, and the database can't write it down for a while: still one e
   expect(refused >= 2 && mails().length === 1, `sent ${mails().length}, refused ${refused}`);
   sql(`update application_waitlist set next_try_at = null`); await run(); await quiet();
   expect(mails().length === 1 && waiting() === 0, `e-mails ${mails().length}, waiting ${waiting()}`);
+});
+
+await check("one planned opening that can't be saved doesn't hold up the others; a database that failed once isn't remembered as 'nothing planned'", async () => {
+  sql(`update schools set applications_open_at = now() - interval '2 minutes' where id = '${u("sA")}'; update schools set applications_open_at = now() - interval '1 minute' where id = '${u("sB")}'; update programs set opens_at = now() - interval '1 minute' where id = '${u("pShut")}'`);
+  gw.failRest = (m, p) => (m === "PATCH" && p.includes("/schools") && p.includes(u("sA")) ? { status: 503, body: { message: "down" } } : null);
+  try { await run(); } finally { gw.failRest = null; }
+  expect(one(`select applications_open from schools where id = '${u("sB")}'`) === "t" && one(`select is_active from programs where id = '${u("pShut")}'`) === "t", "held up by the first");
+  await secondServer("hiccup", async (b2) => {
+    gw.failRest = (m, p) => (m === "GET" && p.includes("applications_open_at=not.is.null") ? { status: 503, body: { message: "down" } } : null);
+    try { await alphaOpen(b2); } finally { gw.failRest = null; }
+    expect((await alphaOpen(b2)) === true, "the next visitor still found it closed");
+  });
+});
+
+await check("a date chosen in the moment someone else opens it, or left over from before: closing by hand stays closed", async () => {
+  const at = inMs(86_400_000);
+  const meanwhile = (table, q) => { let done = false; gw.failRest = (m, p) => { if (m === "PATCH" && p.includes(`/${table}`) && !done) { done = true; sql(q); } return null; }; };
+  meanwhile("programs", `update programs set is_active = true where id = '${u("pShut")}'`);
+  let r; try { r = await call("PATCH", "/programs/pShut", "adminA", { opensAt: at }); } finally { gw.failRest = null; }
+  expect(r.status === 409 && r.json.code === "opening_while_open", "program: " + show(r));
+  expect(one(`select opens_at is null from programs where id = '${u("pShut")}'`) === "t", "an open program with a date");
+  meanwhile("schools", `update schools set applications_open = true where id = '${u("sA")}'`);
+  try { r = await call("PATCH", "/schools/sA", "adminA", { applicationsOpenAt: at }); } finally { gw.failRest = null; }
+  expect(r.status === 409 && r.json.code === "opening_while_open", "school: " + show(r));
+  sql(`update programs set is_active = true, opens_at = now() + interval '1 day' where id = '${u("pShut")}'; update schools set applications_open = true, applications_open_at = now() + interval '1 day' where id = '${u("sA")}'`);
+  expect(ok(await call("PATCH", "/programs/pShut", "adminA", { isActive: false }), "close").opensAt === null, "the program would open again by itself");
+  expect(ok(await openSchool(false), "close").applicationsOpenAt === null, "the school would open again by itself");
 });
 
 await check("a name can't carry a link into the school's e-mail; names with a dot are fine", async () => {
