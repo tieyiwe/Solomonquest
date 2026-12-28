@@ -6,7 +6,7 @@ import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { requireSchoolRole, schoolRoleOf, tenantLookupFailed, type SchoolRole } from "../lib/tenant";
 import { enrollStudentInCourse } from "../lib/enrollment";
 import { PROGRAM_CLOSED } from "../lib/closedPrograms";
-import { forgetNextOpening, openingSetupMissing, OPENING_SETUP, OPENING_WHILE_OPEN, readOpening } from "../lib/scheduledOpenings";
+import { forgetNextOpening, openAndTellSoon, openingSetupMissing, OPENING_SETUP, OPENING_WHILE_OPEN, readOpening } from "../lib/scheduledOpenings";
 import { dispatchWaitlistSoon } from "../lib/applicationWaitlist";
 import { notifyUsers, schoolMemberIds } from "../lib/notifications";
 import { msg, t, formatLongDateL } from "../i18n";
@@ -332,10 +332,14 @@ router.patch("/programs/:id", requireAuth, async (req: AuthenticatedRequest, res
     return;
   }
   if ("opens_at" in current && (willBeOpen || opening.at !== undefined)) updates.opens_at = willBeOpen ? null : opening.at;
+  // Closed by hand without a new date: one left over from before doesn't open it again.
+  else if (current.is_active !== false && current.opens_at) updates.opens_at = null;
 
   // Still not deleted when the edit lands (a delete may have just moved it to the bin).
   let query = supabaseAdmin.from("programs").update(updates).eq("id", id);
   if ("deleted_at" in current) query = query.is("deleted_at", null);
+  // A date chosen in the moment somebody else opened it: an open program has none.
+  if (opening.at && isActive === undefined) query = query.eq("is_active", false);
   if (req.userRole !== "super_admin") {
     query = query.eq("school_id", req.schoolId ?? "");
   }
@@ -349,6 +353,13 @@ router.patch("/programs/:id", requireAuth, async (req: AuthenticatedRequest, res
   if (prerequisiteSetupMissing(error)) {
     res.status(503).json(PREREQUISITE_SETUP);
     return;
+  }
+  if (error?.code === "PGRST116" && opening.at && isActive === undefined) {
+    const now = await findProgram(req, id).catch(() => null);
+    if (now && !isDeleted(now) && now.is_active !== false) {
+      res.status(409).json(OPENING_WHILE_OPEN);
+      return;
+    }
   }
   if (error || !data) {
     res.status(404).json({ error: "Program not found" });
@@ -723,8 +734,7 @@ router.post("/programs/:id/restore", requireAuth, async (req: AuthenticatedReque
     });
     void notifyOtherAdmins(req, program.school_id, "program_restored", program.name);
     res.json(mapProgram(row));
-    forgetNextOpening();
-    dispatchWaitlistSoon();
+    openAndTellSoon();
   } catch (err) {
     logger.error({ err: (err as { message?: string })?.message ?? String(err), programId: id }, "[programs] restore failed");
     res.status(500).json({ error: "Couldn't restore the program. Try again." });

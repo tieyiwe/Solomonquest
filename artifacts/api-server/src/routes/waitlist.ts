@@ -32,7 +32,8 @@ const one = (v: unknown) => String(Array.isArray(v) ? v[0] : (v ?? ""));
 router.post("/schools/:id/waitlist", optionalAuth, async (req: AuthenticatedRequest, res): Promise<void> => {
   const schoolId = one(req.params.id);
   const body = (req.body ?? {}) as Record<string, unknown>;
-  const name = cleanName(body.name);
+  // "evil.com" becomes "evil. com": mail programs turn the first into a link. "Ma.Theresa" is still her name.
+  const name = cleanName(typeof body.name === "string" ? body.name.replace(/[.\u3002\uff0e\uff61](?=[\p{L}\p{N}]{2,})/gu, ". ") : body.name);
   // A name with an address in it is an advertisement, sent out under the school's name.
   if (!name || /https?:|www\.|\/\/|@/i.test(name)) {
     res.status(400).json({ code: "name_required", error: "Enter your name" });
@@ -103,6 +104,17 @@ router.post("/schools/:id/waitlist", optionalAuth, async (req: AuthenticatedRequ
     logger.error({ err: insertError.message, schoolId }, "[waitlist] join failed");
     res.status(503).json({ code: "try_again", error: "Something went wrong. Please try again." });
     return;
+  }
+  if (insertError) {
+    // On the list, but their mailbox refused us for three days and we gave up: they ask again, so we try again.
+    let again = supabaseAdmin.from("application_waitlist").update({ attempts: 0, next_try_at: null, last_error: null })
+      .eq("school_id", schoolId).eq("email", email).is("notified_at", null).gte("attempts", MAX_TRIES);
+    again = programId === null ? again.is("program_id", null) : again.eq("program_id", programId as string);
+    const { error: againError } = await again;
+    if (againError) {
+      res.status(503).json({ code: "try_again", error: "Something went wrong. Please try again." });
+      return;
+    }
   }
   res.status(201).json({ joined: true });
   // Opened in this very moment: they are told now, not left behind.

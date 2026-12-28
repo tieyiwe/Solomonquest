@@ -13,6 +13,7 @@ import { namedUuid } from "../lib/namedUuid";
 import { supabaseAdmin } from "../lib/supabase";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { logger } from "../lib/logger";
+import { openAndTellSoon } from "../lib/scheduledOpenings";
 import { notifyUsers } from "../lib/notifications";
 import { msg } from "../i18n";
 import { becameOwner, OWNS_SCHOOL, refuseOwnerDemotion } from "../lib/ownerRole";
@@ -498,6 +499,8 @@ router.patch(
       invalidateCachedProfilesForSchool(id);
 
       res.json({ id, is_active: newActive });
+      // Back: a date that passed meanwhile opens its applications, and the people waiting are told.
+      if (newActive) openAndTellSoon();
     } catch (err) {
       console.error("Toggle active error:", err);
       res.status(500).json({ error: "Internal server error" });
@@ -1842,6 +1845,8 @@ router.post(
       // "their school is closed" runs out (they were refused as "suspended"
       // for up to 30 seconds after the restore).
       invalidateCachedProfilesForSchool(String(archiveEntry.school_id));
+      // Its applications may have been due, and people waiting for them.
+      openAndTellSoon();
 
       // A school whose owner was deleted while it was archived comes back
       // without an owner: its longest-standing admin becomes the owner.

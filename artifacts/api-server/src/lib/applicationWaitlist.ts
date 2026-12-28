@@ -103,6 +103,8 @@ const PEOPLE = 25;
 const AT_ONCE = 5;
 let running: Promise<number> | null = null;
 let again = false;
+/** Told, but the database couldn't write it down: written down, not told again, when they come round. */
+const toldUnrecorded = new Set<string>();
 
 /** Writes to everybody whose school or program is open now. Returns how many people were told. */
 export function dispatchWaitlist(): Promise<number> {
@@ -126,6 +128,9 @@ export function dispatchWaitlistSoon(): void {
   void dispatchWaitlist().catch((err) => logger.warn({ err: (err as Error).message }, "[waitlist] not sent now; the scheduled run tries again"));
 }
 
+const recordTold = async (ids: string[]) =>
+  (await supabaseAdmin.from("application_waitlist").update({ notified_at: new Date().toISOString(), next_try_at: null, last_error: null }).in("id", ids)).error;
+
 async function run(): Promise<number> {
   let told = 0;
   for (;;) {
@@ -137,7 +142,9 @@ async function run(): Promise<number> {
     const rows = (data ?? []) as Row[];
     if (!rows.length) return told;
     const people = new Map<string, Row[]>();
-    for (const r of rows) people.set(`${r.school_id}|${r.email}`, [...(people.get(`${r.school_id}|${r.email}`) ?? []), r]);
+    const already = rows.map((r) => r.id as string).filter((id) => toldUnrecorded.has(id));
+    if (already.length && !(await recordTold(already))) already.forEach((id) => toldUnrecorded.delete(id));
+    for (const r of rows) if (!already.includes(r.id as string)) people.set(`${r.school_id}|${r.email}`, [...(people.get(`${r.school_id}|${r.email}`) ?? []), r]);
     const ids = <T,>(xs: T[]) => [...new Set(xs.filter(Boolean))] as string[];
     const schoolIds = ids(rows.map((r) => r.school_id));
     const programIds = ids(rows.map((r) => r.program_id));
@@ -182,12 +189,14 @@ async function run(): Promise<number> {
           continue;
         }
         told += 1;
-        const { error: e } = await supabaseAdmin.from("application_waitlist").update({ notified_at: new Date().toISOString(), next_try_at: null, last_error: null }).in("id", rowIds);
-        if (e) {
+        if (await recordTold(rowIds)) {
           // Sent but not written down: once more, or they would be written to twice.
           await new Promise((r) => setTimeout(r, 500));
-          const retry = await supabaseAdmin.from("application_waitlist").update({ notified_at: new Date().toISOString(), next_try_at: null, last_error: null }).in("id", rowIds);
-          if (retry.error) logger.error({ err: retry.error.message, rowIds }, "[waitlist] told, but not recorded");
+          const error = await recordTold(rowIds);
+          if (error) {
+            rowIds.forEach((id) => toldUnrecorded.add(id));
+            logger.error({ err: error.message, rowIds }, "[waitlist] told, but not recorded");
+          }
         }
       }
     };

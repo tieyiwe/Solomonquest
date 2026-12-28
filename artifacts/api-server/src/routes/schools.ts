@@ -1,6 +1,5 @@
 import { refuseSchoolOwesMoney } from "../lib/moneyOwed";
-import { forgetNextOpening, OPENING_SETUP, OPENING_WHILE_OPEN, readOpening } from "../lib/scheduledOpenings";
-import { dispatchWaitlistSoon } from "../lib/applicationWaitlist";
+import { forgetNextOpening, openAndTellSoon, OPENING_SETUP, OPENING_WHILE_OPEN, readOpening } from "../lib/scheduledOpenings";
 import { appUrl, OWN_ORIGINS } from "../lib/appUrl";
 import { Router, type IRouter } from "express";
 import { randomBytes } from "crypto";
@@ -758,6 +757,8 @@ router.patch("/schools/:id", requireAuth, async (req: AuthenticatedRequest, res)
     }
     // Open now: a date planned earlier has nothing left to do.
     if (now && "applications_open_at" in now && (willBeOpen || opening.at !== undefined)) updates.applications_open_at = willBeOpen ? null : opening.at;
+    // Closed by hand without a new date: one left over from before doesn't open it again.
+    else if (now?.applications_open === true && now.applications_open_at) updates.applications_open_at = null;
   }
 
   let change = supabaseAdmin.from("schools").update(updates).eq("id", id);
@@ -775,6 +776,10 @@ router.patch("/schools/:id", requireAuth, async (req: AuthenticatedRequest, res)
     res.status(409).json({ error: "Another school already has this name. Please choose a different one.", field: "name" });
     return;
   }
+  if (error?.code === "PGRST116" && opening.at && applicationsOpen === undefined) {
+    res.status(409).json(OPENING_WHILE_OPEN);
+    return;
+  }
   if (error || !data) {
     res.status(404).json({ error: "School not found" });
     return;
@@ -783,7 +788,7 @@ router.patch("/schools/:id", requireAuth, async (req: AuthenticatedRequest, res)
   res.json(mapSchool(data));
   if (applicationsOpen !== undefined || opening.at !== undefined) forgetNextOpening();
   // Opened (or reactivated while open): the people who asked to be told hear it now.
-  if (applicationsOpen === true || isActive === true) dispatchWaitlistSoon();
+  if (applicationsOpen === true || isActive === true) openAndTellSoon();
 });
 
 // Ownership moves only through routes/ownership-transfer.ts: the owner starts a
