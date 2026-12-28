@@ -4,6 +4,7 @@ import type Stripe from "stripe";
 import { supabaseAdmin } from "./supabase";
 import { logger } from "./logger";
 import { must, mustIfThere } from "./must";
+import { withoutHiddenCourses } from "./deletedPrograms";
 import { enrollStudentInCourse } from "./enrollment";
 import { ensureMembership, upsertMembership } from "./memberships";
 import { invalidateCachedProfile } from "./profileCache";
@@ -658,8 +659,9 @@ export async function runApprovalSideEffects(app: Record<string, unknown>, plan:
   await creditAdmissionPayment((billed as Record<string, unknown> | null) ?? app);
 
   // 3. Enrol in the selected courses (each cascades to its program's other
-  // courses; a stand-alone course's own price is charged there).
-  const courseIds = await applicationCourseIds(app);
+  // courses; a stand-alone course's own price is charged there). Not in those
+  // of a program in Deleted programs, when they chose from others as well.
+  const courseIds = (await withoutHiddenCourses((await applicationCourseIds(app)).map((course_id) => ({ course_id })))).map((c) => c.course_id);
   for (const courseId of courseIds) await enrollStudentInCourse(courseId, applicantId);
 
   // 4. In-app notification.
@@ -853,10 +855,10 @@ export async function markApplicationFeePaid(
     updated = { id: now.id, applicant_id: now.applicant_id, school_id: now.school_id, fee_stripe_session_id: now.fee_stripe_session_id };
   }
   if (!updated) return null;
-
-  if (opts.notifyAdmins !== false) {
   // Paid another way: a card page left open could take it a second time.
   if (opts.method !== "stripe") await closeApplicationCheckout(updated);
+
+  if (opts.notifyAdmins !== false) {
     // Every admin of THAT school and its owner, by membership, through the
     // shared delivery (lib/admissionsAlerts.ts). It used to go to the profiles
     // active in the school as admins only (an admin working in another of
