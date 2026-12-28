@@ -13,6 +13,7 @@ import { supabaseAdmin } from "../lib/supabase";
 import { seesStudentContact } from "../lib/studentContact";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { sendPasswordResetEmail } from "../lib/email";
+import { mailErrorName } from "../lib/healthLog";
 import { notifyUsers } from "../lib/notifications";
 import { logger } from "../lib/logger";
 import { has, msg, recipientLocale, t, type Locale } from "../i18n";
@@ -1401,11 +1402,18 @@ router.post("/users/:id/reset-password", requireAuth, async (req: AuthenticatedR
     return;
   }
 
-  await sendPasswordResetEmail({
-    to: userEmail,
-    resetUrl: resetLink,
-    locale: await recipientLocale(id),
-  });
+  // It used to say "sent" whether or not it left.
+  try {
+    await sendPasswordResetEmail({
+      to: userEmail,
+      resetUrl: resetLink,
+      locale: await recipientLocale(id),
+    });
+  } catch (err) {
+    logger.error({ err: mailErrorName(err) }, "password reset e-mail not sent");
+    res.status(502).json({ code: "email_unavailable", error: "We can't send emails right now. Try again in a few minutes." });
+    return;
+  }
 
   logPlatformAction({
     action: "user.password_reset_sent",

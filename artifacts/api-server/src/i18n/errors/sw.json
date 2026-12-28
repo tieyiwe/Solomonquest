@@ -322,6 +322,7 @@
  "Enter a phone number the school can reach you on.": "Andika namba ya simu ambayo shule inaweza kukupata.",
  "Enter a valid domain, e.g. school.edu": "Andika kikoa sahihi, kwa mfano shule.edu",
  "Enter a valid email address for the person you are sponsoring.": "Andika barua pepe sahihi ya mtu unayemfadhili.",
+ "We can't send emails right now. Try again in a few minutes.": "Hatuwezi kutuma barua pepe kwa sasa. Jaribu tena baada ya dakika chache.",
  "Enter a valid email address.": "Andika barua pepe sahihi.",
  "Enter a valid phone number, or leave it empty.": "Andika namba sahihi ya simu, au iache tupu.",
  "Enter a whole number from {{1}} to {{2}}, or 0 for no limit.": "Weka namba kamili kutoka {{1}} hadi {{2}}, au 0 kwa kutokuwa na kikomo.",

@@ -199,4 +199,49 @@ await check("messages: a reply goes only to the other person of the conversation
   expect((await res({ title: "Reading list" })).status < 300, "a normal resource is saved");
 });
 
+await check("forgot password: our own mail server sends the link, for every kind of account; nobody learns who has an account; no flood; a mail server that refuses is said to everyone", async () => {
+  let ip = 0;
+  const ask = (body, headers = {}) => raw("POST", "/auth/forgot-password", null, body, { "X-Forwarded-For": `10.89.0.${++ip}`, ...headers });
+  const mails = (to) => ctx.emails.filter((m) => m.to === to);
+  const until = async (ok) => { for (let i = 0; i < 40 && !ok(); i++) await new Promise((r) => setTimeout(r, 50)); };
+  const link = (m) => decodeURIComponent((m.html.match(/href="([^"]*verify[^"]*)"/) ?? [])[1]?.replace(/&amp;/g, "&") ?? "");
+  sql(`insert into auth.users (id, email) values ('00000000-0000-4000-8000-00000000f0f0', 'alone@x.test')`);
+  for (const to of ["owner@x.test", "admina2@x.test", "boss@x.test", "alone@x.test"]) {
+    const r = await ask({ email: ` ${to.toUpperCase()} `, locale: "fr", next: "/dashboard/x?y=1" });
+    expect(r.status === 200 && JSON.stringify(r.json) === '{"ok":true}', `${to}: ${show(r)}`);
+    await until(() => mails(to).length);
+    expect(mails(to).length === 1, `${to}: ${mails(to).length} e-mails`);
+    expect(/redirect_to=https?:\/\/[^/]+\/auth\/reset-password\?next=\/dashboard\/x\?y=1/.test(link(mails(to)[0]).replace(/%2F/gi, "/").replace(/%3F/gi, "?").replace(/%3D/gi, "=")), `the link: ${link(mails(to)[0])}`);
+    expect(/lang="fr"/.test(mails(to)[0].html), "not in the language of the page");
+  }
+  // Nobody has it: the same answer, no e-mail.
+  const none = await ask({ email: "nobody@x.test" });
+  expect(none.status === 200 && JSON.stringify(none.json) === '{"ok":true}', `unknown: ${show(none)}`);
+  // Again within a minute, from other places: the same answer, nothing more sent.
+  for (let i = 0; i < 4; i++) expect((await ask({ email: "owner@x.test" })).status === 200, "again");
+  await new Promise((r) => setTimeout(r, 300));
+  expect(mails("owner@x.test").length === 1 && mails("nobody@x.test").length === 0, `flooded: ${mails("owner@x.test").length}, unknown: ${mails("nobody@x.test").length}`);
+  // A page elsewhere, or a site that isn't a school's own address, gets nowhere.
+  for (const [i, next] of ["//evil.test", "https://evil.test", "/\\evil.test", { a: 1 }, 7].entries()) {
+    const to = `next${i}@x.test`;
+    sql(`insert into auth.users (id, email) values (gen_random_uuid(), '${to}')`);
+    await ask({ email: to, next }, {});
+    await until(() => mails(to).length);
+    expect(mails(to).length === 1 && !/evil/.test(mails(to)[0].html), `${JSON.stringify(next)}: ${link(mails(to)[0] ?? { html: "" })}`);
+  }
+  for (const email of [undefined, null, 5, {}, ["owner@x.test"], "", "x", "a@b", `${"a".repeat(300)}@x.test`]) expect((await ask({ email })).status === 400, `taken: ${JSON.stringify(email)}`);
+  // The mail server refuses us: said, and the same to everyone.
+  globalThis.__mailDown = true;
+  try {
+    const [a, b] = [await ask({ email: "adminA@x.test" }), await ask({ email: "nobody2@x.test" })];
+    expect(a.status === 503 && a.json.code === "email_unavailable" && JSON.stringify(a) === JSON.stringify(b), `mail down: ${show(a)} / ${show(b)}`);
+    const byAdmin = await call("POST", `/users/${u("adminA2")}/reset-password`, "owner");
+    expect(byAdmin.status === 502, `an admin is told "sent": ${show(byAdmin)}`);
+  } finally { globalThis.__mailDown = false; }
+  // 30 in a quarter of an hour from one place, whatever the spelling.
+  const codes = [];
+  for (let i = 0; i < 32; i++) codes.push((await raw("POST", i % 2 ? "/Auth/Forgot-Password/" : "/auth/forgot-password", null, { email: "x" }, { "X-Forwarded-For": "10.89.9.9" })).status);
+  expect(codes[29] === 400 && codes[30] === 429, codes.join());
+});
+
 process.exit(ctx.finish() ? 1 : 0);

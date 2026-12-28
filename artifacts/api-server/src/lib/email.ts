@@ -207,6 +207,27 @@ export async function sendRenderedEmail(to: string, subject: string, html: strin
   await tr.sendMail({ from: FROM, to, subject, html });
 }
 
+const MAIL_ANSWERS_MS = 12_000;
+/** Whether the mail server lets us in right now (a wrong password, or a server that doesn't answer: no). */
+export async function mailServerAnswers(): Promise<boolean> {
+  const tr = getTransporter();
+  if (!tr) return false;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    await Promise.race([
+      tr.verify(),
+      new Promise((_, no) => { timer = setTimeout(() => no(Object.assign(new Error('no answer'), { code: 'ETIMEDOUT' })), MAIL_ANSWERS_MS); }),
+    ]);
+    return true;
+  } catch (err) {
+    noteHealth('email_failed', mailErrorName(err));
+    console.error(`[email] The mail server refused us: ${mailErrorName(err)}`);
+    return false;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export function isSmtpConfigured(): boolean {
   return Boolean(process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS);
 }
@@ -578,6 +599,7 @@ export interface PasswordResetParams {
   resetUrl: string;
 }
 
+/** Throws when it couldn't be sent: the person is waiting for this one. */
 export async function sendPasswordResetEmail({
   to,
   resetUrl,
@@ -597,7 +619,7 @@ export async function sendPasswordResetEmail({
     </div>
   `;
 
-  await send(to, subject, baseLayout(subject, body, { locale: l }));
+  await sendEmailOrThrow(to, subject, baseLayout(subject, body, { locale: l }));
 }
 
 // ─── 5. Resource Notification ─────────────────────────────────────────────────

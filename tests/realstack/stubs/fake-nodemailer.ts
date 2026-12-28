@@ -2,7 +2,7 @@
 const sent: any[] = ((globalThis as any).__emails ??= []);
 export default {
   createTransport() {
-    return { sendMail: async (m: any) => { sent.push(m); return { messageId: "fake" }; }, verify: async () => true };
+    return { sendMail: async (m: any) => { if ((globalThis as any).__mailDown) throw Object.assign(new Error("Invalid login"), { code: "EAUTH", responseCode: 535 }); sent.push(m); return { messageId: "fake" }; }, verify: async () => { if ((globalThis as any).__mailDown) throw Object.assign(new Error("Invalid login"), { code: "EAUTH", responseCode: 535 }); return true; } };
   },
 };
 export type Transporter = any;

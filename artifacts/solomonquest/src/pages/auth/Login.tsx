@@ -15,7 +15,7 @@ import { clearImpersonationState } from "@/lib/impersonation";
 import { clearViewState } from "@/lib/viewOnly";
 import { forgetHelping } from "@/lib/helpSession";
 import { rich } from "@/components/public/RichText";
-import { t } from "@/i18n";
+import { getLocale, t } from "@/i18n";
 import { authErrorMessage } from "./authErrors";
 import { safeRedirectPath } from "@/lib/roleHome";
 
@@ -157,10 +157,16 @@ export default function Login() {
   async function onResetSubmit(data: ResetFormValues) {
     setIsLoading(true);
     try {
-      const { error } = await supabase.auth.resetPasswordForEmail(data.email, {
-        redirectTo: `${window.location.origin}/auth/reset-password${redirectTo ? `?next=${encodeURIComponent(redirectTo)}` : ""}`,
+      // Sent by our own server, with the mail settings every other e-mail uses.
+      const res = await fetch("/api/auth/forgot-password", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: data.email, next: redirectTo ?? undefined, locale: getLocale() }),
       });
-      if (error) throw error;
+      if (!res.ok) {
+        toast.error(t(res.status === 429 ? "auth.errors.rateLimited" : "auth.login.resetFailed"));
+        return;
+      }
       setResetSent(true);
     } catch (error: unknown) {
       toast.error(authErrorMessage(error, t("auth.login.resetFailed")));

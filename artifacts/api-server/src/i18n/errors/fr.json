@@ -322,6 +322,7 @@
  "Enter a phone number the school can reach you on.": "Saisissez un numéro de téléphone où l'école peut vous joindre.",
  "Enter a valid domain, e.g. school.edu": "Saisissez un domaine valide, par exemple ecole.edu",
  "Enter a valid email address for the person you are sponsoring.": "Saisissez une adresse e-mail valide pour la personne que vous parrainez.",
+ "We can't send emails right now. Try again in a few minutes.": "Nous ne pouvons pas envoyer d'e-mails pour le moment. Réessayez dans quelques minutes.",
  "Enter a valid email address.": "Saisissez une adresse e-mail valide.",
  "Enter a valid phone number, or leave it empty.": "Saisissez un numéro de téléphone valide, ou laissez le champ vide.",
  "Enter a whole number from {{1}} to {{2}}, or 0 for no limit.": "Saisissez un nombre entier de {{1}} à {{2}}, ou 0 pour aucune limite.",

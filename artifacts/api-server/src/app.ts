@@ -185,6 +185,8 @@ const PUBLIC_SUBMISSION_PATHS = [/^\/applications\/?$/, /^\/guest-applications\/
 // Per IP here; the per-email limits (one code a minute, five an hour, five
 // tries per code) are kept in the database so every instance shares them.
 const guestCodeLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 10, message: tooMany });
+// "Forgot password?": per IP, room for a class in one computer lab (routes/forgot-password.ts has the limit per address).
+const forgotPasswordLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 30, message: tooMany });
 const guestVerifyLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 30, message: tooMany });
 const guestStatusLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 120, message: tooMany });
 const HEAVY_WORK_PATHS = [/^\/convert\//];
@@ -359,6 +361,7 @@ app.use("/api", limitWrites(chatUploadLimiter, CHAT_UPLOAD_PATHS));
 app.use("/api", limitWrites(accountChangeLimiter, ACCOUNT_CHANGE_PATHS));
 // The same per-IP limit for a school request's email code (routes/school-requests.ts).
 app.use("/api", limitWrites(guestCodeLimiter, [/^\/guest-applications\/send-code\/?$/, /^\/school-requests\/send-code\/?$/, /^\/me\/email-verification\/send-code\/?$/]));
+app.use("/api", limitWrites(forgotPasswordLimiter, [/^\/auth\/forgot-password\/?$/]));
 app.use("/api", limitWrites(guestVerifyLimiter, [/^\/guest-applications\/verify-code\/?$/]));
 app.use("/api", limitWrites(guestStatusLimiter, [/^\/guest-applications\/(status|fee-checkout(\/confirm)?|admission-payment\/(checkout|confirm|terms))\/?$/, /^\/schools\/[^/]+\/donations\/confirm\/?$/]));
 

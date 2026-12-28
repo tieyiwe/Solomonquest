@@ -648,3 +648,4 @@ Each entry is a kind of bug that was missed before. Check every one on every swe
 - **Text tidied while it is being typed:** splitting and trimming on each key ate spaces and new lines. Tidy when saving.
 - **`keepalive` requests over 64 KB fail,** so a long note was never saved. Test saving at the largest allowed size.
 - **A count on a button that isn't what is sent,** and "Saved" with no request behind it: compare both with the request itself.
+- **A second mail system nobody watches:** "Forgot password?" was sent by the sign-in service with mail settings of its own, so it failed while every e-mail the app sends arrived, and neither the Health page nor any test saw it. List every message people wait for and who sends it; what we can send ourselves goes through `lib/email.ts`, and a test follows it from the button to its result, with the mail server refusing too.

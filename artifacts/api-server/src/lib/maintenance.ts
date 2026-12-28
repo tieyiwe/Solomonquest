@@ -18,9 +18,10 @@ import { viewedBy } from "./viewAs";
  *  - Stripe's webhook (mounted before this), the scheduled work, health checks;
  *  - GET /auth/me: who is signed in stays signed in;
  *  - a quiz already being taken: its time runs on, so its answers are saved
- *    and handed in as usual. No new attempt starts.
+ *    and handed in as usual. No new attempt starts;
+ *  - a forgotten password: a super admin may need theirs to end it.
  */
-const ALWAYS = /^\/(?:$|healthz\/?$|internal\/|platform\/status\/?$)/i;
+const ALWAYS = /^\/(?:$|healthz\/?$|internal\/|platform\/status\/?$|auth\/forgot-password\/?$)/i;
 const QUIZ = /^\/quizzes\/([^/]+)(\/attempts(?:\/([^/]+)(\/answers)?)?)?\/?$/i;
 
 export async function maintenanceOn(): Promise<{ message: string; since: string | null } | null> {

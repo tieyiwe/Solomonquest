@@ -464,12 +464,44 @@ export async function journeys(env) {
     await c2.close();
   });
 
+  await jcheck("Forgot password? all the way: our e-mail, its link, a new password, and signing in with it", async () => {
+    const before = ctx.emails.length;
+    const c = await newContext("iPhone 13", { lang: "en" });
+    const page = await newPage(c);
+    await page.goto(BASE + "/auth/login?reset=1", { waitUntil: "load" });
+    await page.locator('input[type="email"]').fill("sa2@x.test");
+    await tap(page.getByRole("button", { name: /send/i }), "Send reset link");
+    await page.getByText("sa2@x.test").waitFor({ timeout: 15000 });
+    let mail;
+    for (let i = 0; i < 60 && !mail; i++) { mail = ctx.emails.slice(before).find((m) => m.to === "sa2@x.test"); if (!mail) await page.waitForTimeout(100); }
+    expect(!!mail, "no e-mail left");
+    const link = mail.html.match(/href="([^"]*verify[^"]*)"/)[1].replace(/&amp;/g, "&");
+    const landing = (await fetch(link, { redirect: "manual" })).headers.get("location");
+    expect(/\/auth\/reset-password/.test(landing), `the link lands on ${landing}`);
+    await page.goto(BASE + landing.replace(/^https?:\/\/[^/]+/, ""), { waitUntil: "load" });
+    const boxes = page.locator("input[type=password]");
+    await boxes.first().waitFor({ timeout: 15000 });
+    await boxes.nth(0).fill("Brand-new-Pass-2026!");
+    await boxes.nth(1).fill("Brand-new-Pass-2026!");
+    await tap(page.locator('button[type="submit"]').last(), "Save");
+    await page.waitForURL(/\/auth\/login|\/dashboard/, { timeout: 15000 });
+    await c.close();
+    const c2 = await newContext("iPhone 13", { lang: "en" });
+    const p2 = await newPage(c2);
+    await p2.goto(BASE + "/auth/login", { waitUntil: "load" });
+    await p2.locator('input[type="email"]').fill("sa2@x.test");
+    await p2.locator('input[type="password"]').fill("Brand-new-Pass-2026!");
+    await tap(p2.locator('button[type="submit"]').last(), "Sign in");
+    await p2.waitForURL(/\/dashboard/, { timeout: 20000 });
+    await c2.close();
+  });
+
   await jcheck("Forgot password? takes the address (straight away, after typing one on the sign-in form, and again after going back), sends that one, and the sign-in form still takes typing", async () => {
     for (const [dev, typedFirst] of [["iPhone 13", false], ["Desktop", true]]) {
       const c = await newContext(dev);
       const page = await newPage(c);
       const asked = [];
-      await page.route("**/auth/v1/recover*", (r) => { asked.push(r.request().postDataJSON()?.email); return r.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "*" }, body: "{}" }); });
+      await page.route("**/api/auth/forgot-password", (r) => { asked.push(r.request().postDataJSON()?.email); return r.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "*" }, body: "{}" }); });
       const box = page.locator('input[type="email"]');
       const type = async (v, where) => { await box.click(); await page.keyboard.type(v); const now = await box.inputValue(); expect(now === v, `${dev}, ${where}: typed ${v}, the box shows "${now}"`); };
       await page.goto(BASE + "/auth/login", { waitUntil: "load" });
@@ -485,9 +517,9 @@ export async function journeys(env) {
       await tap(page.getByRole("button", { name: /send/i }), "Send reset link");
       await page.getByText("sent@x.test").waitFor({ timeout: 8000 });
       expect(asked.length === 1 && asked[0] === "sent@x.test", `${dev}: asked for ${asked}`);
-      // The service can't send it (a wrong mail password in Supabase): said in words, not "{}".
-      await page.unroute("**/auth/v1/recover*");
-      await page.route("**/auth/v1/recover*", (r) => r.fulfill({ status: 500, contentType: "application/json", headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "*" }, body: '{"code":500,"error_code":"unexpected_failure","msg":"Error sending recovery email"}' }));
+      // The service can't send it (the mail server refuses us): said in words.
+      await page.unroute("**/api/auth/forgot-password");
+      await page.route("**/api/auth/forgot-password", (r) => r.fulfill({ status: 503, contentType: "application/json", headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "*" }, body: '{"code":"email_unavailable","error":"We can\'t send emails right now."}' }));
       await tap(page.getByRole("button", { name: /return to sign in/i }), "Return to sign in");
       await tap(page.getByRole("button", { name: /forgot password/i }), "Forgot password? third time");
       await type("sent@x.test", "reset, third time");
