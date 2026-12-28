@@ -196,6 +196,7 @@
       "platform_account": "Es una cuenta del equipo de la plataforma, así que no puede ser admitida en una escuela. Pídele que se postule con otro correo.",
       "applicant_missing": "La cuenta del solicitante ya no existe, así que no se puede admitir.",
       "already_approved": "Esta solicitud ya está aprobada y el estudiante está inscrito. Gestiona al estudiante desde Usuarios.",
+      "program_gone": "El programa que solicitó esta persona se eliminó definitivamente, así que aprobarla no la inscribiría en nada. Rechaza la solicitud o invítala a otro programa.",
       "program_deleted": "Este programa está en Programas eliminados. Restáuralo primero.",
       "account_create_failed": "No se pudo crear la cuenta del estudiante, así que la solicitud no se aprobó. Inténtalo de nuevo en un momento."
     },
@@ -1822,7 +1823,7 @@
     "adminAccess": "Acceso de administrador",
     "adminAccessOff": "Acceso de administrador quitado del modo de prueba de {{name}}",
     "adminAccessOn": "{{name}} ahora también puede ver como administrador en el modo de prueba",
-    "adminAccessTitle": "Permitir también que este probador conocido vea como administrador en el modo de prueba; normalmente se limita a su propio rol o inferior",
+    "adminAccessTitle": "Permitir también que este probador conocido vea como administrador en el modo de prueba; normalmente se limita a su propio rol o inferior. Puede mirar y probar el trabajo diario, pero no cambiar roles, eliminar ni manejar dinero.",
     "adminRole": "Administrador",
     "archive": "Archivar",
     "archiveFor": "Archivar invitación de {{email}}",

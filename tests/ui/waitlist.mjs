@@ -407,4 +407,41 @@ export async function waitlistJourneys(env) {
       await page.emulateMedia({ colorScheme: "dark" }); await page.evaluate(() => document.documentElement.classList.add("dark")); await page.waitForTimeout(400); await shot(page, "dark-messages");
     });
   });
+
+  for (const [dev, lang] of [["iPhone SE", "es"], ["Desktop", "en"]]) await check(`waitlist: applications that close while a visitor is applying bring them to the waiting list, with what they typed (${dev}, ${lang})`, async () => {
+    sql(`insert into programs (school_id, name, is_active) values ('${A}', 'QXW Nursing', true); update schools set applications_open = true where id = '${A}'`);
+    await visit(dev, lang, null, `/${slug()}/apply?program=${one("select id from programs where name = 'QXW Nursing'")}`, async (page) => {
+      await page.getByTestId("program-picker").waitFor({ timeout: 8000 });
+      await page.getByTestId("apply-continue").click();
+      const step = page.getByTestId("guest-details"); await step.waitFor({ timeout: 8000 });
+      await step.locator("input").nth(0).fill("Clara"); await step.locator("input").nth(1).fill("Closed"); await step.locator("input[type=email]").fill("clara@wait.test");
+      sql(`update schools set applications_open = false where id = '${A}'`);
+      await page.getByTestId("guest-send-code").click();
+      const form = page.getByTestId("waitlist-form"); await form.waitFor({ timeout: 8000 });
+      await page.getByTestId("closed-meanwhile").waitFor({ timeout: 2000 });
+      expect((await page.evaluate(() => document.activeElement?.getAttribute("data-testid"))) === "closed-meanwhile", "the keyboard and a screen reader aren't taken to the news");
+      await noRaw(page); await fits(page); await shot(page, `closed-meanwhile-${dev.replace(/ /g, "")}-${lang}`);
+      await form.locator("button[type=submit]").click();
+      await page.getByTestId("waitlist-joined").waitFor({ timeout: 8000 });
+      expect((await page.getByTestId("closed-meanwhile").count()) === 0, "still says it wasn't sent, next to the thank-you");
+    });
+    expect(one("select string_agg(w.name || '|' || w.email || '|' || p.name, ',') from application_waitlist w join programs p on p.id = w.program_id") === "Clara Closed|clara@wait.test|QXW Nursing", "stored: " + one("select coalesce(string_agg(name || '|' || email, ','), '') from application_waitlist"));
+  });
+
+  await check("waitlist: applications that close while a signed-in person fills in the form: sending it leads to the waiting list, not to a dead end", async () => {
+    sql(`insert into programs (school_id, name, is_active) values ('${A}', 'QXW Nursing', true); update schools set applications_open = true where id = '${A}'`);
+    await visit("iPhone 13", "en", "own", `/${slug()}/apply?program=${one("select id from programs where name = 'QXW Nursing'")}`, async (page) => {
+      await page.getByTestId("program-picker").waitFor({ timeout: 8000 });
+      const send = page.getByTestId("apply-submit");
+      await page.getByTestId("apply-continue").click();
+      const form = page.getByTestId("apply-review"); await form.waitFor({ timeout: 8000 });
+      for (const box of await page.locator("main input[required]:not([type=checkbox]), main textarea[required]").all()) await box.fill("An answer");
+      await form.click();
+      sql(`update schools set applications_open = false where id = '${A}'`);
+      await send.click();
+      await page.getByTestId("closed-meanwhile").waitFor({ timeout: 8000 });
+      const values = await page.getByTestId("waitlist-form").locator("input").evaluateAll((x) => x.map((e) => e.value));
+      expect(values.every(Boolean) && values[1].includes("@"), "not filled in: " + values.join(" | "));
+    });
+  });
 }

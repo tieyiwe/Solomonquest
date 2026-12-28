@@ -12,6 +12,7 @@ import { effectivePermissions, getGrantedPermissions, isMissingSupervisorTable, 
 import { isSuspendedIn } from "../lib/memberSuspensions";
 import { onAnswered } from "../lib/onAnswered";
 import { staleSchoolRefusal } from "../lib/activeSchoolGuard";
+import { TESTER_LIMIT, testerMayNot } from "../lib/testerLimits";
 import { viewedBy, viewIsOver, viewOf } from "../lib/viewAs";
 import { helpTokenOf, recordHelpAction, resolveHelp, type HelpContext } from "../lib/helpSessions";
 
@@ -366,6 +367,22 @@ async function authenticate(
     if (off) {
       res.status(off.status).json(off.body);
       return;
+    }
+
+    // A tester viewing as an admin (lib/testerLimits.ts). Only a tester or a
+    // platform administrator can view as an admin (routes/impersonation.ts).
+    if (isWrite && req.viewAs && cached?.role === "admin" && testerMayNot(req.method, apiPathOf(req), req.body)) {
+      let viewer: Awaited<ReturnType<typeof viewedBy>>;
+      try {
+        viewer = await viewedBy(req);
+      } catch {
+        res.status(503).json({ error: "Service temporarily unavailable. Please try again." });
+        return;
+      }
+      if (viewer !== "super_admin") {
+        res.status(403).json(TESTER_LIMIT);
+        return;
+      }
     }
 
     // Presence + daily activity (throttled, fire-and-forget; see lib/userActivity.ts).

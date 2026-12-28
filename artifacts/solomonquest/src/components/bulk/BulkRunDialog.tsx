@@ -52,6 +52,7 @@ const KNOWN_REASONS = new Set([
   "applicant_missing",
   "already_approved",
   "program_deleted",
+  "program_gone",
   "program_closed",
   "prerequisite_missing",
   "owns_school",

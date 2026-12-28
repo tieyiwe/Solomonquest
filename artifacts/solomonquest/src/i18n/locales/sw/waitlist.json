@@ -11,6 +11,7 @@
     "name": "Jina lako",
     "email": "Barua pepe",
     "submit": "Nijulishe maombi yatakapofunguliwa",
+    "closedMeanwhile": "Maombi yalifungwa ulipokuwa unajaza lako, kwa hiyo halikutumwa. Jiunge na orodha ya kusubiri na tutakuandikia mara tu yatakapofunguliwa.",
     "privacy": "Ni {{school}} pekee inayoona taarifa zako. Utapata barua pepe moja tu, maombi yatakapofunguliwa.",
     "doneTitle": "Uko kwenye orodha",
     "doneBody": "Asante! Tutaandika kwa {{email}} mara tu maombi yatakapofunguliwa, pamoja na kiungo cha kuomba.",

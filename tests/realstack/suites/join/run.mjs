@@ -149,7 +149,7 @@ await check("codes: per-IP limit on sending (different emails, same IP)", async 
 
 await check("codes: closed school -> 409 'ask for an invitation'; unknown school 404; bad email 400", async () => {
   const c = await sendCode("c@x.test", "sB");
-  expect(c.status === 409 && c.json.code === "applications_closed" && /invitation/i.test(c.json.error), "closed " + show(c));
+  expect(c.status === 409 && c.json.code === "applications_closed" && /waiting list/i.test(c.json.error) && !/invitation/i.test(c.json.error), "closed " + show(c));
   const nf = await sendCode("c@x.test", "00000000-0000-4000-8000-00000000abcd");
   expect(nf.status === 404, "unknown school " + show(nf));
   const bad = await sendCode("not-an-email");

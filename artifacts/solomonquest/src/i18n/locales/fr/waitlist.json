@@ -11,6 +11,7 @@
     "name": "Votre nom",
     "email": "Adresse e-mail",
     "submit": "Prévenez-moi à l'ouverture",
+    "closedMeanwhile": "Les candidatures ont fermé pendant que vous remplissiez la vôtre, elle n'a donc pas été envoyée. Inscrivez-vous sur la liste d'attente et nous vous écrirons dès l'ouverture.",
     "privacy": "Seule l'école {{school}} voit vos coordonnées. Vous recevrez un seul e-mail, à l'ouverture des candidatures.",
     "doneTitle": "Vous êtes sur la liste",
     "doneBody": "Merci ! Nous écrirons à {{email}} dès l'ouverture des candidatures, avec le lien pour postuler.",

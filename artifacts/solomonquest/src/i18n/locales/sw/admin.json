@@ -196,6 +196,7 @@
       "platform_account": "Hii ni akaunti ya wafanyakazi wa jukwaa, kwa hivyo haiwezi kudahiliwa shuleni. Mwombe aombe kwa barua pepe nyingine.",
       "applicant_missing": "Akaunti ya mwombaji haipo tena, kwa hiyo hawezi kukubaliwa.",
       "already_approved": "Ombi hili tayari limeidhinishwa na mwanafunzi amesajiliwa. Msimamie mwanafunzi kutoka Watumiaji.",
+      "program_gone": "Programu ambayo mtu huyu aliomba imefutwa kabisa, kwa hiyo kuidhinisha hakutamwandikisha popote. Kataa ombi, au mwalike kwenye programu nyingine.",
       "program_deleted": "Programu hii iko kwenye Programu zilizofutwa. Irejeshe kwanza.",
       "account_create_failed": "Akaunti ya mwanafunzi haikuweza kufunguliwa, kwa hiyo ombi halikuidhinishwa. Jaribu tena baada ya muda mfupi."
     },
@@ -1822,7 +1823,7 @@
     "adminAccess": "Ruhusa ya msimamizi",
     "adminAccessOff": "Ruhusa ya msimamizi imeondolewa kwenye hali ya majaribio ya {{name}}",
     "adminAccessOn": "{{name}} sasa anaweza pia kuona kama msimamizi katika hali ya majaribio",
-    "adminAccessTitle": "Pia mruhusu mjaribu huyu anayejulikana kuona kama msimamizi katika hali ya majaribio — kwa kawaida imewekewa kikomo cha jukumu lake au chini",
+    "adminAccessTitle": "Pia mruhusu mjaribu huyu anayejulikana kuona kama msimamizi katika hali ya majaribio — kwa kawaida imewekewa kikomo cha jukumu lake au chini. Anaweza kuangalia na kujaribu kazi za kila siku, lakini si kubadilisha majukumu, kufuta au kushughulikia pesa.",
     "adminRole": "Msimamizi",
     "archive": "Hifadhi",
     "archiveFor": "Hifadhi mwaliko wa {{email}}",

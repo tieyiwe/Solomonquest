@@ -487,6 +487,19 @@ await check("what they applied for is gone (program in Deleted programs, deleted
   ok(await feePay(plain), "nothing chosen"); expect((await page(plain)).programClosed === false, "nothing chosen: said to be closed");
 }));
 
+await check("approving someone whose program was deleted for good is refused (one by one, and in bulk) and says so; with a course that is still there, or with nothing ever chosen, they are let in", async () => {
+  const gone = async (picks) => { const a = await applies(); sql(`update student_applications set program_name_snapshot='Diploma', program_id=null where id='${a.id}'; delete from application_course_selections where application_id='${a.id}'${picks ? `; insert into application_course_selections (application_id, course_id) values ('${a.id}', '${u("cP1")}')` : ""}`); return a; };
+  const a = await gone(false), accounts = one("select count(*) from auth.users"), mails = emails.length;
+  const r = await status(a.id, "approved"), w = await status(a.id, "approved", { waiveFee: true });
+  const b = await call("POST", "/bulk/applications/status", "adminA", { ids: [a.id], status: "approved" });
+  expect([r, w].every((x) => x.status === 409 && x.json.code === "program_gone") && JSON.stringify(b.json).includes("program_gone"), `${show(r)} ${show(w)} bulk ${show(b)}`);
+  expect(one(`select status from student_applications where id='${a.id}'`) !== "approved" && one("select count(*) from auth.users") === accounts && emails.length === mails, "something happened all the same");
+  ok(await status(a.id, "rejected"), "reject still works");
+  const kept = await gone(true); ok(await status(kept.id, "approved", { waiveFee: true, waivePayment: true }), "a course is left"); expect(enrolled(kept.id) === 1, "not enrolled in the course that is left");
+  const plain = await applies(); sql(`update student_applications set program_id=null, program_name_snapshot=null where id='${plain.id}'; delete from application_course_selections where application_id='${plain.id}'`);
+  ok(await status(plain.id, "approved", { waiveFee: true, waivePayment: true }), "nothing chosen");
+});
+
 await check("approving someone who chose courses of two programs, one of them in Deleted programs: enrolled in and billed for the one that is left", async () => {
   sql(`insert into courses (id, school_id, title, is_published, program_id) values ('00000000-0000-4000-a000-00000000c201','${u("sA")}','Welding',true,'${u("prog2")}');
        insert into tuition_plans (school_id, program_id, amount_cents, currency, allow_full_payment, allow_installments, installment_count) values ('${u("sA")}','${u("prog2")}',70000,'usd',true,false,1)`);

@@ -200,7 +200,7 @@
       "code_cooldown": "Aguarde {{seconds}} segundos antes de pedir outro código.",
       "too_many_codes": "Foram enviados códigos demais para este endereço. Tente de novo daqui a uma hora.",
       "email_unavailable": "Não conseguimos enviar o e-mail agora. Tente mais tarde ou peça um convite à escola.",
-      "applications_closed": "Esta escola não está recebendo inscrições agora. Peça um convite à escola.",
+      "applications_closed": "Esta escola não está recebendo inscrições agora. Entre na lista de espera na página dela para ser avisado quando abrirem.",
       "guest_applications_unavailable": "Ainda não é possível se inscrever sem conta. Entre para se inscrever ou peça um convite à escola.",
       "invalid_code": "Digite o código de 6 dígitos do e-mail.",
       "wrong_code_one": "Esse código não está certo. Resta {{count}} tentativa.",

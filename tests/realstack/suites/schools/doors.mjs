@@ -308,12 +308,38 @@ await check("Test Mode: a tester looking around as an admin can't make themselve
   const as = async (method, p, body) => { const r = await fetch(ctx.base + p, { method, headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json", "X-Forwarded-For": "10.7.7.7" }, body: JSON.stringify(body) }); return { status: r.status, json: await r.json().catch(() => null) }; };
   const role = await as("PATCH", `/users/${u("s2")}/role`, { role: "admin" });
   expect(one(`select role from profiles where id = '${u("s2")}'`) === "student", `the tester is now an admin for good (${role.status})`);
-  expect(role.status === 400, show(role));
-  const bulk = await as("POST", "/bulk/users/role", { ids: [u("s2")], role: "teacher" });
-  expect(bulk.status < 300 && one(`select role from profiles where id = '${u("s2")}'`) === "student", `through the bulk action: ${show(bulk)}`);
+  expect(role.status === 403, show(role));
+  await as("POST", "/bulk/users/role", { ids: [u("s2")], role: "teacher" });
+  expect(one(`select role from profiles where id = '${u("s2")}'`) === "student", "through the bulk action");
   const mode = await as("PATCH", `/users/${u("s2")}/test-mode`, { enabled: true, adminAccess: true });
   expect(mode.status === 403, `their own Test Mode: ${show(mode)}`);
-  const other = await as("PATCH", `/users/${u("s3")}/role`, { role: "teacher" });
-  expect(other.status === 200, `what an admin does otherwise still works: ${show(other)}`);
+});
+await check("Test Mode: a tester viewing as an admin looks and tries things, but changes nobody's role, deletes nothing and touches no money; a platform admin viewing as the same admin still can", async () => {
+  sql(`update profiles set test_mode_enabled = true, test_mode_admin_access = true where id = '${u("s2")}'`);
+  const who = (token) => async (method, p, body) => { const r = await fetch(ctx.base + p, { method, headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json", "X-Forwarded-For": "10.7.7.8" }, body: body === undefined ? undefined : JSON.stringify(body) }); return { status: r.status, json: await r.json().catch(() => null) }; };
+  const as = who(ok(await call("POST", "/admin/impersonate/adminA2", "s2", {}), "view").session.access_token);
+  const course = one(`select id from courses where school_id = '${u("sA")}' limit 1`), x = "00000000-0000-4000-a000-0000000000ff";
+  const world = () => one(`select concat_ws('|', (select string_agg(id::text || role, ',' order by id) from profiles), (select count(*) from courses), (select count(*) from programs), (select count(*) from invitations), (select count(*) from tuition_plans), (select count(*) from tuition_payments))`);
+  const was = world(), slipped = [];
+  for (const [m, p, b] of [
+    ["PATCH", `/users/${u("s3")}/role`, { role: "teacher" }], ["PATCH", `/Users/${u("s3")}/Role/`, { role: "teacher" }], ["PATCH", `/users/${u("s3")}/test-mode`, { enabled: true }],
+    ["POST", "/bulk/users/role", { ids: [u("s3")], role: "teacher" }], ["POST", "/invitations", { email: "x@x.test", role: "admin" }], ["POST", "/invitations/bulk", { emails: ["y@x.test"], role: "admin" }],
+    ["POST", "/bulk/invitations/send", { ids: [x] }], ["POST", "/bulk-import/students/commit", { rows: [] }], ["PUT", "/permissions", {}],
+    ["DELETE", `/users/${u("s3")}`], ["DELETE", `/courses/${course}`], ["DELETE", `/programs/${u("pOpen")}`], ["POST", "/bulk/users/delete", { ids: [u("s3")], confirmCount: 1 }], ["POST", "/bulk/invitations/delete", { ids: [x] }],
+    ["DELETE", `/announcements/${x}`], ["POST", `/schools/${u("sA")}/request-deletion`, {}],
+    ["POST", "/tuition-plans", { programId: u("pOpen"), amountCents: 100 }], ["PUT", "/tuition/registration-fee", {}], ["PUT", "/admissions/settings/fee", {}], ["PUT", `/admissions/programs/${u("pOpen")}`, {}], ["PUT", "/admissions/payment-settings", {}],
+    ["POST", `/admissions/refunds/${x}/sent`, {}], ["POST", `/applications/${x}/fee-received`, {}], ["POST", `/applications/${x}/waive-fee`, {}], ["POST", `/applications/${x}/admission-payment/waive`, {}],
+    ["PATCH", `/applications/${x}/status`, { status: "approved", waiveFee: true }], ["PATCH", `/applications/${x}/status`, { status: "approved", waivePayment: true }], ["POST", "/accounting/expenses", { amountCents: 5 }],
+    ["POST", `/accounting/students/${u("s1")}/ledger`, {}], ["PUT", "/accounting/zelle/settings", {}], ["PUT", "/giving/settings", {}], ["POST", `/schools/${u("sA")}/stripe/connect`, {}], ["POST", `/users/${u("s1")}/lift-suspension`, {}],
+  ]) { const r = await as(m, p, b); if (r.status !== 403 || r.json?.code !== "tester_limit") slipped.push(`${m} ${p} ${r.status} ${r.json?.code}`); }
+  expect(!slipped.length && world() === was, `went through: ${slipped.join("; ")}${world() === was ? "" : " (something changed)"}`);
+  // Looking, and the rest of an admin's work.
+  for (const p of ["/users", "/tuition-plans", "/invitations", "/admissions/settings"]) expect((await as("GET", p)).status === 200, "looking at " + p);
+  ok(await as("PATCH", `/programs/${u("pOpen")}`, { name: "Nursing II" }), "renaming a program");
+  expect((await as("PATCH", `/applications/${x}/status`, { status: "approved", waiveFee: false })).status === 404, "deciding an application");
+  // Viewing a teacher is as before; a platform admin's view isn't a tester's.
+  const boss = who(ok(await call("POST", "/admin/impersonate/adminA2", "super", {}), "platform view").session.access_token);
+  expect((await boss("PATCH", `/users/${u("s3")}/role`, { role: "teacher" })).status === 200, "a platform admin's view");
+  expect((await call("PATCH", `/users/${u("s3")}/role`, "adminA2", { role: "student" })).status === 200, "the admin themself");
 });
 process.exit(ctx.finish() ? 1 : 0);

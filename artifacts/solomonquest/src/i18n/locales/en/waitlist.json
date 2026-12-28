@@ -11,6 +11,7 @@
     "name": "Your name",
     "email": "Email address",
     "submit": "Tell me when applications open",
+    "closedMeanwhile": "Applications closed while you were filling in yours, so it wasn't sent. Join the waiting list and we'll write to you as soon as they open.",
     "privacy": "Only {{school}} sees your details. You'll get one email, when applications open.",
     "doneTitle": "You're on the list",
     "doneBody": "Thank you! We'll write to {{email}} as soon as applications open, with the link to apply.",

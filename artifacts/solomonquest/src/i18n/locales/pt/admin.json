@@ -196,6 +196,7 @@
       "platform_account": "Esta é uma conta da equipe da plataforma, então não pode ser admitida numa escola. Peça que se inscreva com outro e-mail.",
       "applicant_missing": "A conta do candidato não existe mais, então não é possível admiti-lo.",
       "already_approved": "Esta inscrição já foi aprovada e o aluno está matriculado. Gerencie o aluno em Usuários.",
+      "program_gone": "O programa para o qual esta pessoa se candidatou foi excluído definitivamente, então aprovar não a matricularia em nada. Rejeite a candidatura ou convide-a para outro programa.",
       "program_deleted": "Este programa está em Programas excluídos. Restaure-o primeiro.",
       "account_create_failed": "Não foi possível criar a conta do aluno, então a inscrição não foi aprovada. Tente de novo daqui a pouco."
     },
@@ -1822,7 +1823,7 @@
     "adminAccess": "Acesso de administrador",
     "adminAccessOff": "Acesso de administrador removido do Modo de teste de {{name}}",
     "adminAccessOn": "{{name}} agora também pode ver como administrador no Modo de teste",
-    "adminAccessTitle": "Permitir também que este testador conhecido veja como administrador no Modo de teste — normalmente o Modo de teste se limita à própria função ou inferior",
+    "adminAccessTitle": "Permitir também que este testador conhecido veja como administrador no Modo de teste — normalmente o Modo de teste se limita à própria função ou inferior. Ele pode olhar e experimentar o trabalho do dia a dia, mas não alterar funções, excluir nem lidar com dinheiro.",
     "adminRole": "Administrador",
     "archive": "Arquivar",
     "archiveFor": "Arquivar convite de {{email}}",

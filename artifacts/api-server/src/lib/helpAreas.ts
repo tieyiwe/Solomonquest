@@ -131,14 +131,18 @@ const hit = (list: Never[], method: string, path: string) => list.some((r) => (!
 const ownPath = (path: string, helpedId: string | undefined) =>
   helpedId ? path.replace(/^\/users\/([0-9a-f-]{32,36})(?=\/|$)/, (all, id: string) => (id.replace(/-/g, "") === helpedId.toLowerCase().replace(/-/g, "") ? "/users/me" : all)) : path;
 
+/** A path the way Express compares it: any case, with or without a trailing slash. */
+export const plainPath = (rawPath: string) => rawPath.split("?")[0].toLowerCase().replace(/\/{2,}/g, "/").replace(/\/+$/, "") || "/";
+/** The area a path (from plainPath) belongs to. */
+export const areaOf = (path: string): HelpArea | undefined => AREA_OF.find(([rx]) => rx.test(path))?.[1];
+
 /** What one request needs. `known: false` when no rule names its path (treated as settings). */
 export function classify(rawMethod: string, rawPath: string, helpedId?: string): { kind: "never" } | { kind: "open" } | { kind: "areas"; areas: HelpArea[]; known: boolean } {
   const method = rawMethod.toUpperCase() === "HEAD" ? "GET" : rawMethod.toUpperCase();
-  // Compared the way Express routes: any case, with or without a trailing slash.
-  const path = rawPath.split("?")[0].toLowerCase().replace(/\/{2,}/g, "/").replace(/\/+$/, "") || "/";
+  const path = plainPath(rawPath);
   if (hit(NEVER, method, path)) return { kind: "never" };
   if (hit(ALWAYS_OPEN, method, path)) return { kind: "open" };
-  const area = AREA_OF.find(([rx]) => rx.test(ownPath(path, helpedId)))?.[1];
+  const area = areaOf(ownPath(path, helpedId));
   const areas: HelpArea[] = [area ?? "settings"];
   if (method === "DELETE" || (method !== "GET" && /\/(delete|void|revoke|end|archive|delete-permanently)$/.test(path))) areas.push("delete");
   return { kind: "areas", areas, known: area !== undefined };

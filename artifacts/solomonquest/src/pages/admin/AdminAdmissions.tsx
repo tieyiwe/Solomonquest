@@ -998,7 +998,7 @@ export default function AdminAdmissions() {
         setTransferAsk({ id, notes, opts, name: app?.applicantName || t("admin.admissions.confirm.theStudent") });
       } else if (err instanceof ApiError && (err.code === "sponsor_unconfirmed" || err.code === "sponsored_account_exists")) {
         setSponsorAsk({ code: err.code, id, notes, opts, app: (applications as Application[] | undefined)?.find((a) => a.id === id) });
-      } else if (err instanceof ApiError && (err.code === "applicant_is_staff_elsewhere" || err.code === "application_rejected" || err.code === "platform_account" || err.code === "applicant_missing" || err.code === "already_approved" || err.code === "program_deleted" || err.code === "account_create_failed")) {
+      } else if (err instanceof ApiError && (err.code === "applicant_is_staff_elsewhere" || err.code === "application_rejected" || err.code === "platform_account" || err.code === "applicant_missing" || err.code === "already_approved" || err.code === "program_deleted" || err.code === "program_gone" || err.code === "account_create_failed")) {
         toast.error(t(`admin.admissions.blocked.${err.code}`));
       } else {
         toast.error((err as Error).message || t("admin.admissions.updateFailed"));

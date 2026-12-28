@@ -52,6 +52,12 @@ export const PROGRAM_DELETED = {
   error: "This program is in Deleted programs. Restore it first.",
 } as const;
 
+/** Approving someone whose program was deleted for good: there is nothing left to let them into. */
+export const PROGRAM_GONE = {
+  code: "program_gone",
+  error: "The program this person applied for was deleted for good, so approving would enroll them in nothing. Reject the application, or invite them to another program.",
+} as const;
+
 const HIDDEN_TTL_MS = 15_000;
 const MISSING_TTL_MS = 5 * 60_000;
 const CHUNK = 150;

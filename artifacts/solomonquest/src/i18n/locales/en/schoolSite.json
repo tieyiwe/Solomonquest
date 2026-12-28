@@ -200,7 +200,7 @@
       "code_cooldown": "Please wait {{seconds}} seconds before asking for another code.",
       "too_many_codes": "Too many codes were sent to this address. Try again in an hour.",
       "email_unavailable": "We couldn't send the email right now. Try again later, or ask the school for an invitation.",
-      "applications_closed": "This school isn't accepting applications right now. Ask the school for an invitation.",
+      "applications_closed": "This school isn't accepting applications right now. Join the waiting list on its page to be told when they open.",
       "guest_applications_unavailable": "Applying without an account isn't available yet. Sign in to apply, or ask the school for an invitation.",
       "invalid_code": "Enter the 6-digit code from the email.",
       "wrong_code_one": "That code isn't right. {{count}} try left.",

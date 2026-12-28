@@ -11,6 +11,7 @@
     "name": "Seu nome",
     "email": "E-mail",
     "submit": "Avise-me quando as inscrições abrirem",
+    "closedMeanwhile": "As inscrições fecharam enquanto você preenchia a sua, por isso ela não foi enviada. Entre na lista de espera e avisaremos assim que abrirem.",
     "privacy": "Só {{school}} vê seus dados. Você receberá um único e-mail, quando as inscrições abrirem.",
     "doneTitle": "Você está na lista",
     "doneBody": "Obrigado! Escreveremos para {{email}} assim que as inscrições abrirem, com o link para se candidatar.",

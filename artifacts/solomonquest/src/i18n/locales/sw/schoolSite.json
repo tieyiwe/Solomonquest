@@ -200,7 +200,7 @@
       "code_cooldown": "Tafadhali subiri sekunde {{seconds}} kabla ya kuomba nambari nyingine.",
       "too_many_codes": "Nambari nyingi mno zimetumwa kwa anwani hii. Jaribu tena baada ya saa moja.",
       "email_unavailable": "Hatukuweza kutuma barua pepe sasa hivi. Jaribu tena baadaye, au iombe shule ikutumie mwaliko.",
-      "applications_closed": "Shule hii haipokei maombi kwa sasa. Iombe shule ikutumie mwaliko.",
+      "applications_closed": "Shule hii haipokei maombi kwa sasa. Jiunge na orodha ya kusubiri kwenye ukurasa wake ili uarifiwe yatakapofunguliwa.",
       "guest_applications_unavailable": "Bado haiwezekani kuomba bila akaunti. Ingia ili uombe, au iombe shule ikutumie mwaliko.",
       "invalid_code": "Weka nambari ya tarakimu 6 iliyo kwenye barua pepe.",
       "wrong_code_one": "Nambari hiyo si sahihi. Imebaki jaribio {{count}}.",

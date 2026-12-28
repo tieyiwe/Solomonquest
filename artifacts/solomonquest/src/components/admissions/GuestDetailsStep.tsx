@@ -76,6 +76,7 @@ export function GuestDetailsStep({
   signInHref,
   enrollCourseId,
   sponsoring = false,
+  onClosed,
 }: {
   schoolId: string;
   schoolName: string;
@@ -87,6 +88,8 @@ export function GuestDetailsStep({
   enrollCourseId?: string;
   /** Applying for someone they sponsor: these are the sponsor's details. */
   sponsoring?: boolean;
+  /** Applications closed since the page was opened. */
+  onClosed?: () => void;
 }) {
   const enrolling = !!enrollCourseId;
   // The code box stays open through a change of language (lib/keptState.ts).
@@ -125,6 +128,7 @@ export function GuestDetailsStep({
     try {
       const r = await post("/guest-applications/send-code", enrolling ? { email, schoolId, locale: getLocale(), purpose: "enroll", courseId: enrollCourseId } : { email, schoolId, locale: getLocale() });
       if (!r.ok) {
+        if (r.body.code === "applications_closed" && onClosed) return onClosed();
         setError(guestErrorText(r.status, r.body as ServerError));
         if (r.body.code === "code_cooldown" && sentTo === email) setResendAt(Date.now() + Number(r.body.retryAfterSeconds ?? 60) * 1000);
         return;

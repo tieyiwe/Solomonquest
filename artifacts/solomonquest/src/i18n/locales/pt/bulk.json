@@ -60,6 +60,7 @@
     "rate_limited": "Muitas ações em massa. Aguarde alguns minutos e tente novamente.",
     "stopped": "Interrompido antes deste",
     "program_deleted": "Este programa está em Programas excluídos. Restaure-o primeiro.",
+    "program_gone": "O programa para o qual esta pessoa se candidatou foi excluído definitivamente, então aprovar não a matricularia em nada. Rejeite a candidatura ou convide-a para outro programa.",
     "program_closed": "Este programa está fechado. Reabra-o antes de adicionar alunos.",
     "has_payment_records": "Tem pagamentos registrados na Contabilidade. Exclua este aluno individualmente para confirmar.",
     "blocked_by_database": "O banco de dados recusou a exclusão desta pessoa, então nada foi alterado. O administrador da plataforma pode ver o motivo exato nos registros do servidor.",

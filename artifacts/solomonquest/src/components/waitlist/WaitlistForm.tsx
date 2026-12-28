@@ -20,6 +20,7 @@ export function WaitlistForm({
   fixed,
   words,
   opensAt,
+  meanwhile,
 }: {
   school: { id: string; name: string };
   /** What one can wait for. */
@@ -30,13 +31,15 @@ export function WaitlistForm({
   words?: { title: string | null; message: string | null } | null;
   /** When the school opens by itself. */
   opensAt?: string | null;
+  /** Applications closed while they were applying: said so, with what they had typed about themself. */
+  meanwhile?: { name: string; email: string } | null;
 }) {
   const id = useId();
   // What is typed, and the thank-you, survive a change of language (lib/keptState.ts).
   const keep = `waitlist:${school.id}:${fixed ? (programs[0]?.id ?? "") : ""}:`;
   const [programId, setProgramId] = useKeptState(keep + "program", chosen && programs.some((p) => p.id === chosen) ? chosen : "");
-  const [name, setName] = useKeptState(keep + "name", "");
-  const [email, setEmail] = useKeptState(keep + "email", "");
+  const [name, setName] = useKeptState(keep + "name", meanwhile?.name ?? "");
+  const [email, setEmail] = useKeptState(keep + "email", meanwhile?.email ?? "");
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [wrong, setWrong] = useState<"name" | "email" | null>(null);
@@ -47,6 +50,12 @@ export function WaitlistForm({
   useEffect(() => {
     if (joined && sent.current) thanks.current?.focus();
   }, [joined]);
+
+  // The page they were on is gone: the news comes first, also for the keyboard and a screen reader.
+  const news = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    news.current?.focus();
+  }, []);
 
   const program = programs.find((p) => p.id === programId) ?? null;
   const values = { schoolName: school.name, programName: program?.name ?? t("waitlist.form.ourPrograms") };
@@ -78,6 +87,11 @@ export function WaitlistForm({
 
   return (
     <div className="text-left">
+      {meanwhile && !joined && (
+        <p ref={news} tabIndex={-1} role="alert" className="mb-8 rounded-xl border border-warning/40 bg-warning/10 px-4 py-3 text-sm text-foreground focus:outline-none" data-testid="closed-meanwhile">
+          {t("waitlist.form.closedMeanwhile")}
+        </p>
+      )}
       <div className="text-center">
         <div className="mx-auto mb-6 flex h-16 w-16 items-center justify-center rounded-full border border-gold-fill/40 bg-gold-fill/10">
           <BellRing className="h-7 w-7 text-gold-ink" aria-hidden="true" />

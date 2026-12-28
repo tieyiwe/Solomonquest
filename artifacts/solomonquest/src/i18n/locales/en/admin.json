@@ -196,6 +196,7 @@
       "platform_account": "This is a platform staff account, so it can't be admitted to a school. Ask them to apply with a different email address.",
       "applicant_missing": "The applicant's account no longer exists, so they can't be admitted.",
       "already_approved": "This application is already approved and the student is enrolled. Manage the student from Users instead.",
+      "program_gone": "The program this person applied for was deleted for good, so approving would enroll them in nothing. Reject the application, or invite them to another program.",
       "program_deleted": "This program is in Deleted programs. Restore it first.",
       "account_create_failed": "The student's account couldn't be created, so the application wasn't approved. Try again in a moment."
     },
@@ -1822,7 +1823,7 @@
     "adminAccess": "Admin access",
     "adminAccessOff": "Admin access removed from {{name}}'s Test Mode",
     "adminAccessOn": "{{name}} can now also view as admin in Test Mode",
-    "adminAccessTitle": "Also let this known tester view as admin in Test Mode — normally Test Mode is capped at their own role or below",
+    "adminAccessTitle": "Also let this known tester view as admin in Test Mode — normally Test Mode is capped at their own role or below. They can look around and try the everyday work, but not change roles, delete or handle money.",
     "adminRole": "Admin",
     "archive": "Archive",
     "archiveFor": "Archive invitation for {{email}}",

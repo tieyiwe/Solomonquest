@@ -196,6 +196,7 @@
       "platform_account": "C'est un compte de l'équipe de la plateforme : il ne peut pas être admis dans une école. Demandez-lui de postuler avec une autre adresse e-mail.",
       "applicant_missing": "Le compte du candidat n'existe plus ; il ne peut donc pas être admis.",
       "already_approved": "Cette candidature est déjà approuvée et l'élève est inscrit. Gérez l'élève depuis Utilisateurs.",
+      "program_gone": "Le programme demandé par cette personne a été supprimé définitivement : l'approuver ne l'inscrirait à rien. Refusez la candidature ou invitez la personne dans un autre programme.",
       "program_deleted": "Ce programme se trouve dans Programmes supprimés. Restaurez-le d'abord.",
       "account_create_failed": "Le compte de l'élève n'a pas pu être créé, la candidature n'a donc pas été approuvée. Réessayez dans un instant."
     },
@@ -1822,7 +1823,7 @@
     "adminAccess": "Accès administrateur",
     "adminAccessOff": "Accès administrateur retiré du mode test de {{name}}",
     "adminAccessOn": "{{name}} peut maintenant aussi voir en tant qu'administrateur en mode test",
-    "adminAccessTitle": "Autoriser aussi ce testeur connu à voir en tant qu'administrateur en mode test — normalement limité à son propre rôle ou inférieur",
+    "adminAccessTitle": "Autoriser aussi ce testeur connu à voir en tant qu'administrateur en mode test — normalement limité à son propre rôle ou inférieur. Il peut tout regarder et essayer le travail courant, mais pas changer les rôles, supprimer ni gérer l'argent.",
     "adminRole": "Administrateur",
     "archive": "Archiver",
     "archiveFor": "Archiver l'invitation de {{email}}",

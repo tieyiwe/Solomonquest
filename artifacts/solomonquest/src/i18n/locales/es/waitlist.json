@@ -11,6 +11,7 @@
     "name": "Su nombre",
     "email": "Correo electrónico",
     "submit": "Avíseme cuando se abran",
+    "closedMeanwhile": "Las solicitudes se cerraron mientras usted rellenaba la suya, por lo que no se envió. Apúntese a la lista de espera y le escribiremos en cuanto se abran.",
     "privacy": "Solo {{school}} ve sus datos. Recibirá un único correo, cuando se abran las solicitudes.",
     "doneTitle": "Ya está en la lista",
     "doneBody": "¡Gracias! Escribiremos a {{email}} en cuanto se abran las solicitudes, con el enlace para presentar la suya.",

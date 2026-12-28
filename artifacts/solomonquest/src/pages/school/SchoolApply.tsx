@@ -483,6 +483,8 @@ export default function SchoolApply() {
   const [selectedProgramId, setSelectedProgramId] = useKeptState<string | null>(keep + "program", null);
   // "Apply" on one program of the school's page (?program=): chosen already.
   const wantedProgramId = new URLSearchParams(search).get("program");
+  // Applications closed while this one was being filled in: on to the waiting list.
+  const [closedMeanwhile, setClosedMeanwhile] = useKeptState(keep + "closed", false);
   const [wantedDone, setWantedDone] = useKeptState(keep + "wanted", false);
 
   const { data: school, isLoading: isSchoolLoading, error: schoolError, refetch: refetchSchool } = useGetSchoolBySlug(slug, {
@@ -666,6 +668,13 @@ export default function SchoolApply() {
     return true;
   };
 
+  const nowClosed = () => {
+    setClosedMeanwhile(true);
+    void refetchSchool();
+    void refetchPrograms();
+    window.scrollTo({ top: 0 });
+  };
+
   const handleSubmit = async () => {
     if (!school) return;
     if (!user || !session) {
@@ -705,6 +714,7 @@ export default function SchoolApply() {
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
         if (answerRequired(err)) return;
+        if (err.code === "applications_closed") return nowClosed();
         if (err.code === "program_closed") throw new Error(t("schoolSite.apply.programClosed"));
         throw new Error(err.error || err.message || t("schoolSite.apply.submitFailed"));
       }
@@ -796,7 +806,7 @@ export default function SchoolApply() {
           goTo("details");
           return;
         }
-        if (body.code === "applications_closed") throw new Error(t("schoolSite.guest.errors.applications_closed"));
+        if (body.code === "applications_closed") return nowClosed();
         if (body.code === "program_closed") throw new Error(t("schoolSite.apply.programClosed"));
         if (sponsoring && body.code) throw new Error(givingErrorText(body, body.error || t("schoolSite.apply.submitFailed")));
         throw new Error(body.error || t("schoolSite.apply.submitFailed"));
@@ -869,7 +879,7 @@ export default function SchoolApply() {
   const schoolRecord = school as unknown as Record<string, unknown> & { name: string; slug: string };
 
   // Closed (the school, or the program they came for): leave a name and an address to be told.
-  const schoolClosed = !(school as any).applicationsOpen;
+  const schoolClosed = closedMeanwhile || !(school as any).applicationsOpen;
   const waitFor = !schoolClosed && !sponsoring && wantedProgramId ? (admissions?.opening ?? []).find((p) => p.id === wantedProgramId) : undefined;
   if (schoolClosed || waitFor) {
     if (isProgramsLoading) {
@@ -895,9 +905,10 @@ export default function SchoolApply() {
             key={waitFor?.id ?? "school"}
             school={{ id: school.id, name: school.name }}
             programs={waitFor ? [waitFor] : [...programs.map((p) => ({ id: p.id, name: p.name })), ...(admissions?.opening ?? [])]}
-            chosen={wantedProgramId}
+            chosen={closedMeanwhile ? selectedProgramId : wantedProgramId}
             fixed={!!waitFor}
             words={admissions?.waitlist}
+            meanwhile={closedMeanwhile ? (isGuest ? { name: `${guest.firstName} ${guest.lastName}`.trim(), email: guest.email.trim() } : { name: `${user?.firstName ?? ""} ${user?.lastName ?? ""}`.trim(), email: user?.email ?? "" }) : null}
             opensAt={(school as unknown as { applicationsOpenAt?: string | null }).applicationsOpenAt ?? null}
           />
           <div className="mt-8 flex flex-wrap justify-center gap-2">
@@ -970,6 +981,7 @@ export default function SchoolApply() {
             value={guest}
             onChange={setGuest}
             sponsoring={sponsoring}
+            onClosed={nowClosed}
             onContinue={() => goTo(sponsoring ? "sponsor" : "form")}
             signInHref={`/auth/login?redirect=${encodeURIComponent(applyPath + (backQuery ? `?${backQuery}` : ""))}`}
           />
@@ -1251,7 +1263,7 @@ export default function SchoolApply() {
                 <ArrowLeft className="mr-2 h-4 w-4" />
                 {t("common.back")}
               </Button>
-              <Button onClick={() => goTo("review")} disabled={!canProceedStep2() || (isGuest && !guest.verification)}>
+              <Button data-testid="apply-review" onClick={() => goTo("review")} disabled={!canProceedStep2() || (isGuest && !guest.verification)}>
                 {t("schoolSite.apply.reviewButton")}
                 <ArrowRight className="ml-2 h-4 w-4" />
               </Button>
@@ -1470,7 +1482,7 @@ export default function SchoolApply() {
                 <ArrowLeft className="mr-2 h-4 w-4" />
                 {t("common.back")}
               </Button>
-              <Button onClick={handleSubmit} disabled={submitting} size="lg">
+              <Button data-testid="apply-submit" onClick={handleSubmit} disabled={submitting} size="lg">
                 {submitting ? (
                   <>
                     <Loader2 className="mr-2 h-4 w-4 animate-spin" />

@@ -71,7 +71,7 @@ import {
   loadSchoolAdmissionSettings,
   runApprovalSideEffects,
 } from "../lib/admissionApproval";
-import { isHiddenProgram, PROGRAM_DELETED, withoutHiddenCourses } from "../lib/deletedPrograms";
+import { isHiddenProgram, PROGRAM_DELETED, PROGRAM_GONE, withoutHiddenCourses } from "../lib/deletedPrograms";
 import { alertAdmissions } from "../lib/admissionsAlerts";
 import { checkSponsorship, loadSponsor, mapSponsor, sponsorLocale, sponsorName, sponsorsBySchool, type CleanSponsorship } from "../lib/sponsorship";
 import { GIVING_SETUP_ERROR, givingTableMissing } from "../lib/givingSettings";
@@ -704,7 +704,7 @@ async function submitSponsored(
 
 const APPLICATIONS_CLOSED = {
   code: "applications_closed",
-  error: "This school isn't accepting applications right now. Ask the school for an invitation.",
+  error: "This school isn't accepting applications right now. Join the waiting list on the school's page to be told when they open.",
 };
 
 /** The school a guest is applying to, if it takes applications now. */
@@ -1253,6 +1253,11 @@ router.patch(
           .select("course_id")
           .eq("application_id", id));
         const rows = (picks ?? []) as { course_id: string }[];
+        // A program deleted for good leaves only its name behind.
+        if (!existing.program_id && existing.program_name_snapshot && rows.length === 0) {
+          res.status(409).json(PROGRAM_GONE);
+          return;
+        }
         inBin = rows.length > 0 && (await withoutHiddenCourses(rows)).length === 0;
       }
       if (inBin) {
