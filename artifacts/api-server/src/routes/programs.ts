@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { must } from "../lib/must";
+import { must, mustIfThere } from "../lib/must";
 import { supabaseAdmin } from "../lib/supabase";
 import { memberIdsWithRole } from "../lib/memberships";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
@@ -43,8 +43,8 @@ router.post("/programs", requireAuth, async (req: AuthenticatedRequest, res): Pr
 
   const { name, code, description, level } = req.body;
 
-  if (!name) {
-    res.status(400).json({ error: "name is required" });
+  if (typeof name !== "string" || !name.trim()) {
+    res.status(400).json({ error: "A program needs a name" });
     return;
   }
   const dates = readProgramDates({ startDate: req.body.startDate, endDate: req.body.endDate });
@@ -339,8 +339,19 @@ router.patch("/programs/:id", requireAuth, async (req: AuthenticatedRequest, res
   if (req.userRole !== "super_admin") {
     query = query.eq("school_id", req.schoolId ?? "");
   }
+  // A date chosen in the moment a colleague opens the program stayed behind:
+  // closed again later, it opened by itself on a day nobody planned any more.
+  const stillClosed = !!opening.at && isActive === undefined;
+  if (stillClosed) query = query.eq("is_active", false);
 
   const { data, error } = await query.select().single();
+  if (stillClosed && error?.code === "PGRST116") {
+    const now = await findProgram(req, id);
+    if (now && !isDeleted(now)) {
+      res.status(409).json(OPENING_WHILE_OPEN);
+      return;
+    }
+  }
 
   if (missingProgramDates(error)) {
     res.status(503).json(PROGRAM_DATES_SETUP);
@@ -371,7 +382,8 @@ router.patch("/programs/:id", requireAuth, async (req: AuthenticatedRequest, res
 // (any status) in one of its courses, a course teacher, a submission, quiz
 // attempt, attendance record or grade in its courses, an application, a
 // tuition charge, a chat message (program or course channels), a
-// certificate, a forum topic, or a pending invitation into it.
+// certificate, a forum topic, a pending invitation into it, or somebody
+// waiting to hear when it opens.
 //
 //   * No activity: deleted at once after a single confirm. Its courses (no
 //     students in them) are kept as standalone courses, never deleted.
@@ -415,6 +427,8 @@ export interface ProgramImpact {
   certificates: number;
   pendingInvitations: number;
   forumTopics: number;
+  /** People who asked to be told when it opens, and are still waiting. */
+  waiting: number;
 }
 
 /** Real counts of what a program holds (see "Activity" above). */
@@ -463,7 +477,7 @@ async function programImpact(programId: string): Promise<{ impact: ProgramImpact
   if (planIds.length) tuitionOr.push(`tuition_plan_id.in.(${planIds.join(",")})`);
   const scopedOr = inCourses ? `program_id.eq.${programId},course_id.in.(${courseIds.join(",")})` : `program_id.eq.${programId}`;
 
-  const [applications, tuitionRecords, chatMessages, submissions, quizAttempts, attendanceRecords, grades, certificates, pendingInvitations, forumTopics] =
+  const [applications, tuitionRecords, chatMessages, submissions, quizAttempts, attendanceRecords, grades, certificates, pendingInvitations, forumTopics, waiting] =
     await Promise.all([
       count(supabaseAdmin.from("student_applications").select("id", head).eq("program_id", programId)),
       count(supabaseAdmin.from("tuition_payments").select("id", head).or(tuitionOr.join(","))),
@@ -475,6 +489,8 @@ async function programImpact(programId: string): Promise<{ impact: ProgramImpact
       count(supabaseAdmin.from("certificates").select("id", head).or(scopedOr)),
       count(supabaseAdmin.from("invitations").select("id", head).eq("program_id", programId).eq("status", "pending")),
       count(supabaseAdmin.from("forum_topics").select("id", head).or(scopedOr)),
+      // Deleting the program deletes them. (No table before application-waitlist.sql.)
+      supabaseAdmin.from("application_waitlist").select("id").eq("program_id", programId).is("notified_at", null).then((r) => (mustIfThere(r) ?? []).length),
     ]);
 
   const impact: ProgramImpact = {
@@ -492,6 +508,7 @@ async function programImpact(programId: string): Promise<{ impact: ProgramImpact
     certificates,
     pendingInvitations,
     forumTopics,
+    waiting,
   };
   const hasActivity = enrollments.length > 0 || Object.entries(impact).some(([k, v]) => k !== "courses" && v > 0);
   return { impact, hasActivity, courseIds };

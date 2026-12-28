@@ -1,3 +1,4 @@
+import { must } from "../lib/must";
 import { findAccountByEmail } from "../lib/guestApplications";
 import { comesBack, waitlistText } from "../lib/applicationWaitlist";
 import { prerequisitesOf, publicPrerequisite } from "../lib/prerequisites";
@@ -365,7 +366,7 @@ router.put("/admissions/programs/:programId", requireAuth, async (req: Authentic
   const applicationFeeCents = (body.applicationFeeCents as number | null | undefined) ?? null;
 
   if (applicationFeeCents === null && !message && !nextSteps) {
-    await supabaseAdmin.from("program_admission_settings").delete().eq("program_id", programId).eq("school_id", schoolId);
+    must(await supabaseAdmin.from("program_admission_settings").delete().eq("program_id", programId).eq("school_id", schoolId));
     res.json({ override: null });
     return;
   }

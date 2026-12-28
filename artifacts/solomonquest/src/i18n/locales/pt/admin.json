@@ -1439,6 +1439,8 @@
       "nothingRemoved": "Nada é apagado enquanto ele estiver em Programas excluídos.",
       "keptList": "Isso inclui {{list}}.",
       "kept": {
+        "waiting_one": "{{count}} pessoa à espera de saber quando abre",
+        "waiting_other": "{{count}} pessoas à espera de saber quando abre",
         "submissions_one": "{{count}} entrega",
         "submissions_other": "{{count}} entregas",
         "grades_one": "{{count}} nota",
