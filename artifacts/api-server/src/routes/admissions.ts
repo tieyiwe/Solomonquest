@@ -11,6 +11,7 @@ import { publicSchoolVisible } from "../lib/publicSchool";
 import { otherSchoolsOf, schoolRoleOf, tenantLookupFailed } from "../lib/tenant";
 import { getStripe, isStripeConfigured } from "../lib/stripe";
 import { logger } from "../lib/logger";
+import { must } from "../lib/must";
 import { sendEmailOrThrow } from "../lib/email";
 import { renderAdmissionEmail } from "../lib/admissionEmail";
 import { recipientLocale } from "../i18n";
@@ -34,6 +35,7 @@ import {
 import {
   APP_URL,
   accountLinkFor,
+  closeApplicationCheckout,
   congratulationsEmailPreview,
   describeAdmission,
   feeConfigFromRow,
@@ -609,7 +611,7 @@ async function startFeeCheckout(app: Record<string, unknown>, res: Response, url
   const meta: Record<string, string> = { type: "application_fee", applicationId: app.id as string, schoolId: app.school_id as string, ...(enrollment ? { kind: "enrollment" } : {}) };
   const productName = enrollment ? await enrollmentLineName(app) : `Application fee - ${String(school.name ?? "School").slice(0, 200)}`;
   const fresh = async () =>
-    ((await supabaseAdmin.from("student_applications").select("status, fee_status, fee_stripe_session_id, fee_stripe_payment_intent_id").eq("id", app.id as string).maybeSingle()).data ?? {}) as Record<string, unknown>;
+    (must(await supabaseAdmin.from("student_applications").select("status, fee_status, fee_stripe_session_id, fee_stripe_payment_intent_id").eq("id", app.id as string).maybeSingle()) ?? {}) as Record<string, unknown>;
   try {
     // One open checkout per fee: a second tab (or a second click after the
     // first page was left open) closes the earlier one, so it can't be paid
@@ -637,7 +639,8 @@ async function startFeeCheckout(app: Record<string, unknown>, res: Response, url
           { stripeAccount: school.stripe_connect_account_id as string }
         ),
       store: async (session) => {
-        await supabaseAdmin.from("student_applications").update({ fee_stripe_session_id: session.id }).eq("id", app.id as string);
+        // Not given out unless it is noted: the next one couldn't close it, and both could be paid.
+        must(await supabaseAdmin.from("student_applications").update({ fee_stripe_session_id: session.id }).eq("id", app.id as string));
       },
     });
     if (!made.ok) {
@@ -913,6 +916,8 @@ router.post("/applications/:id/waive-fee", requireAuth, async (req: Authenticate
     res.status(409).json({ error: "The fee was paid or waived in the meantime. Refresh to see it." });
     return;
   }
+  // A card page left open could still take the money.
+  await closeApplicationCheckout(data as Record<string, unknown>);
   // An enrollment with nothing left to pay now: enrolled.
   if (app.kind === "enrollment") {
     const done = await completeEnrollment(app.id as string, { actorId: req.userId ?? null });

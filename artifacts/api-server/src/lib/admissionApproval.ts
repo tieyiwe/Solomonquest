@@ -838,7 +838,7 @@ export async function markApplicationFeePaid(
       .update(values)
       .eq("id", applicationId)
       .eq("fee_status", "awaiting_payment")
-      .select("id, applicant_id, school_id")
+      .select("id, applicant_id, school_id, fee_stripe_session_id")
       .maybeSingle();
   let { data: updated, error } = await run({ ...patch, ...methodCols });
   if (error && /fee_payment_(method|reference)/.test(error.message ?? "") && opts.method === "stripe") {
@@ -847,14 +847,16 @@ export async function markApplicationFeePaid(
   if (error) {
     // Marked, and only the answer lost? Known by its own reference; the admin
     // was told "no longer awaiting payment: mark it not received or refund it".
-    const now = must(await supabaseAdmin.from("student_applications").select("id, applicant_id, school_id, fee_status, fee_payment_reference, fee_stripe_payment_intent_id").eq("id", applicationId).maybeSingle());
+    const now = must(await supabaseAdmin.from("student_applications").select("id, applicant_id, school_id, fee_status, fee_payment_reference, fee_stripe_payment_intent_id, fee_stripe_session_id").eq("id", applicationId).maybeSingle());
     const mine = now?.fee_status === "paid" && (opts.method === "stripe" ? !!opts.stripePaymentIntentId && now.fee_stripe_payment_intent_id === opts.stripePaymentIntentId : !!opts.reference && now.fee_payment_reference === opts.reference);
     if (!mine) throw error;
-    updated = { id: now.id, applicant_id: now.applicant_id, school_id: now.school_id };
+    updated = { id: now.id, applicant_id: now.applicant_id, school_id: now.school_id, fee_stripe_session_id: now.fee_stripe_session_id };
   }
   if (!updated) return null;
 
   if (opts.notifyAdmins !== false) {
+  // Paid another way: a card page left open could take it a second time.
+  if (opts.method !== "stripe") await closeApplicationCheckout(updated);
     // Every admin of THAT school and its owner, by membership, through the
     // shared delivery (lib/admissionsAlerts.ts). It used to go to the profiles
     // active in the school as admins only (an admin working in another of

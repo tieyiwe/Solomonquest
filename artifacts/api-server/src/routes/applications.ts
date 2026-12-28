@@ -1520,6 +1520,9 @@ router.patch(
     // Rejected: an open card checkout for its fee can't be paid any more.
     // What was paid to complete the admission goes back to the person who paid.
     if (status === "rejected") {
+    // Let go here: a card page left open could still take the money.
+    if (updatePayload.fee_status === "waived") await closeApplicationCheckout(updated);
+
       await closeApplicationCheckout(updated as Record<string, unknown>);
       if (payment) payment = await onApplicationDeclined(id);
     } else if (payment) {
@@ -1697,7 +1700,7 @@ async function changeEnrollmentStatus(
       .update({ fee_status: "waived", fee_waived_by: req.userId, fee_waived_at: new Date().toISOString(), fee_waiver_reason: body.waiverReason?.trim().slice(0, 500) || null })
       .eq("id", id)
       .eq("fee_status", "awaiting_payment")
-      .select("id")
+      .select("id, school_id, fee_stripe_session_id")
       .maybeSingle();
     if (!waived) {
       const { data: cur } = await supabaseAdmin.from("student_applications").select("fee_status").eq("id", id).maybeSingle();
@@ -1772,6 +1775,8 @@ async function acceptApplication(
 /**
  * The payment an approval was waiting for has arrived: runs the approval
  * itself, through the same route an admin's click uses (every check, the
+    } else {
+      await closeApplicationCheckout(waived);
  * account, the tuition, the enrolment and the emails, once).
  */
 export async function finishAcceptedApplication(app: Record<string, unknown>, payment: AdmissionPaymentRow): Promise<{ ok: true } | { ok: false; code: string | null; error: string; again: boolean }> {
@@ -1821,6 +1826,7 @@ async function attachGuestAccount(
     });
   } catch (err) {
     console.error("[applications] Could not create the applicant's account:", String((err as Error)?.message ?? err));
+  if (fee.fee_status === "waived") await closeApplicationCheckout(existing);
     await undo();
     return { ok: false, status: 502, body: { code: "account_create_failed", error: "The student's account could not be created, so the application was not approved. Try again in a moment." } };
   }
