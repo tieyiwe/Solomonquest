@@ -1259,6 +1259,69 @@ await check("guest enrolment into an address taken by an unconfirmed sign-up: th
   expect(pw() !== before && pw().length > 0, "the stranger's password was replaced");
 });
 
+await check("the course is gone since they asked (moved into a program, deleted, or its school closed): nothing can be paid for it, and its page asks for nothing; put back, it can", async () => {
+  await price("cPrice", { mode: "price", priceCents: 50000 });
+  stripeOn();
+  try {
+    const page = async (r) => ok(await call("POST", "/guest-applications/status", null, { token: r.json.statusToken }), "page");
+    const go = (r) => call("POST", "/guest-applications/fee-checkout", null, { token: r.json.statusToken });
+    const c = u("cPrice"), school = u("sA");
+    for (const [i, [what, gone, back]] of [
+      ["in a program", `update courses set program_id='${u("pA")}' where id='${c}'`, `update courses set program_id=null where id='${c}'`],
+      ["suspended", `update schools set is_active=false where id='${school}'`, `update schools set is_active=true where id='${school}'`],
+      ["archived", `update schools set deleted_at=now() where id='${school}'`, `update schools set deleted_at=null where id='${school}'`],
+      ["deleted", `delete from courses where id='${c}'`, ""],
+    ].entries()) {
+      const r = await guestEnroll(`gone${i}@x.test`, "cPrice"); expect(r.status === 201, show(r));
+      const mine = i === 0 ? ok(await call("POST", "/standalone-enrollments", "s1", { courseId: "cPrice" }), "signed in", 201) : null;
+      const made = sessions.size;
+      sql(gone);
+      const x = await go(r), v = await page(r), y = mine && (await call("POST", `/applications/${mine.id}/fee-checkout`, "s1", {}));
+      if (back) sql(back);
+      expect(x.status === 409 && x.json.code === "no_longer_available" && (!y || y.json.code === "no_longer_available") && sessions.size === made, `${what}: ${show(x)} ${y ? show(y) : ""}`);
+      expect(v.noLongerAvailable === true && v.payment === null, `${what}: page ${JSON.stringify(v).slice(0, 400)}`);
+      if (back) { ok(await go(r), what + ": back"); expect((await page(r)).noLongerAvailable === false, "back"); }
+    }
+  } finally { stripeOff(); sql(`update schools set is_active=true, deleted_at=null where id='${u("sA")}'`); }
+});
+
+await check("the database doesn't say whether they paid the enrollment fee before: they aren't asked for it again, and a guest's confirmation isn't used up", async () => {
+  await price("cFeeFlex", { mode: "fee", feeCents: 5000, priceCents: 60000, installments: "flexible" });
+  await price("cFeeFixed", { mode: "fee", feeCents: 5000, priceCents: 60000, installments: "fixed" });
+  const a = ok(await call("POST", "/standalone-enrollments", "s1", { courseId: "cFeeFlex" }), "first", 201);
+  ok(await call("POST", `/applications/${a.id}/fee-received`, "adminA", {}), "paid");
+  const failing = async (rx, fn) => { ctx.allow500(); let hits = 0; gw.failRest = (m, p) => { const f = rx.test(`${m} ${p}`); if (f) hits++; return f; }; try { return await fn(); } finally { gw.failRest = null; expect(hits > 0, "the fault was never met " + rx); } };
+  const r = await failing(/^GET \/tuition_payments\?.*charge_kind/, () => call("POST", "/standalone-enrollments", "s1", { courseId: "cFeeFixed" }));
+  expect(r.status >= 500, "asked for the fee a second time: " + show(r));
+  expect(ok(await call("POST", "/standalone-enrollments", "s1", { courseId: "cFeeFixed" }), "again", 201).status === "enrolled", "enrolled without paying again");
+  // A guest: whichever lookup fails after the confirmation was claimed.
+  const tk = await ticket("lookup@x.test", "cFeeFlex");
+  const send = () => call("POST", "/guest-enrollments", null, { verificationToken: tk, firstName: "Gina", lastName: "Guest", courseId: "cFeeFlex", locale: "en" });
+  const g = await failing(/^GET \/(tuition_plans|registration_fees)/, send); expect(g.status >= 500, show(g));
+  const again = await send(); expect(again.status === 201 && again.json.status === "awaiting_payment", "the confirmation was used up by the failure: " + show(again));
+});
+
+await check("each database request failing in turn: a guest's enrollment, free and paid, is made whole or can be sent again", async () => {
+  await price("cPrice", { mode: "price", priceCents: 50000 }); await price("cFree", { mode: "free" }); ctx.allow500();
+  const wrong = [];
+  for (const course of ["cPrice", "cFree"]) {
+    let k = 0;
+    for (; k < 120; k++) {
+      const email = `walk${course}${k}@x.test`.toLowerCase(), ip = { "X-Forwarded-For": `10.61.${course === "cFree" ? 1 : 2}.${k + 1}` };
+      ok(await call("POST", "/guest-applications/send-code", null, { email, schoolId: "sA", locale: "en" }, ip), "send code");
+      const tk = ok(await call("POST", "/guest-applications/verify-code", null, { email, code: lastCode(email) }, ip), "verify").verificationToken; let i = 0, hit = null;
+      const send = () => call("POST", "/guest-enrollments", null, { verificationToken: tk, firstName: "Gina", lastName: "Guest", courseId: course, locale: "en" }, ip);
+      gw.fault = (service, m, p) => { if (service !== "rest" || i++ !== k) return false; hit = `${m} ${p.split("?")[0]}`; return "fail"; };
+      let r; try { r = await send(); } finally { gw.fault = null; }
+      await settle(60); if (!hit) break;
+      const again = r.status < 300 ? r : await send();
+      const id = authUser(email), kept = n(`select count(*) from student_applications where applicant_email='${email}' and status not in ('rejected')`);
+      if (again.status >= 300 || kept !== 1 || (course === "cFree" && again.json.status === "enrolled" && !enrolments(id))) wrong.push(`${course} #${k} ${hit}: ${r.status}, then ${show(again).slice(0, 170)}, ${kept} stored`);
+    }
+    expect(k > 5 && k < 120, `${course}: ${k} walked`);
+  }
+  expect(!wrong.length, "\n   " + wrong.join("\n   "));
+});
 
 const failed = ctx.finish();
 https.request = realHttpsRequest;

@@ -872,6 +872,38 @@ await check("applying: the school's questions can't be loaded: it says so with R
   }
 });
 
+await check("applying: the answer gets lost and Submit is pressed again: one application, and its page opens (there were two)", async () => {
+  sql(`update schools set applications_open = true where id = '${u("sA")}';
+    insert into programs (id, school_id, name, is_active) values ('00000000-0000-4000-b000-0000000004f2', '${u("sA")}', 'QX_twice_program', true)`);
+  const mine = () => Number(sql(`select count(*) from student_applications where applicant_id = '${u("sB1")}' and school_id = '${u("sA")}'`).trim());
+  const c = await newContext("iPhone SE");
+  try {
+    await signInScript(c, "sB1");
+    const page = await newPage(c);
+    let sent = 0; const before = mine();
+    await page.route("**/api/applications", async (r) => {
+      if (r.request().method() !== "POST" || sent++ > 0) return r.fallback();
+      await fetch(`${API}/api/applications`, { method: "POST", headers: { "Content-Type": "application/json", Authorization: r.request().headers().authorization }, body: r.request().postData() });
+      await r.abort("connectionreset");
+    });
+    await page.goto(BASE + "/alpha/apply", { waitUntil: "load" });
+    await page.getByTestId("program-picker").getByRole("button", { name: /QX_twice_program/ }).click({ timeout: 15000 });
+    await page.getByTestId("apply-continue").click();
+    await page.getByRole("button", { name: "Review Application" }).click();
+    const submit = page.getByRole("button", { name: "Submit Application" });
+    await submit.click();
+    for (let i = 0; i < 50 && mine() === before; i++) await page.waitForTimeout(100);
+    expect(mine() === before + 1, "the first one arrived");
+    await page.waitForTimeout(500); await submit.click();
+    await page.waitForURL(/\/applications\/[0-9a-f-]{36}/, { timeout: 15000 });
+    expect(sent === 2 && mine() === before + 1, `${mine() - before} applications after ${sent} tries`);
+    c.__problems.length = 0;
+  } finally {
+    await c.close();
+    sql(`delete from student_applications where applicant_id = '${u("sB1")}' and school_id = '${u("sA")}'; delete from programs where name = 'QX_twice_program'; update schools set applications_open = false where id = '${u("sA")}'`);
+  }
+});
+
 await check("teacher: marking work lowers the number waiting for a mark at once", async () => {
   const r = await ctx.call("POST", "/assignments/essay/submissions", "s1", { content: "QX_my_answer" });
   expect(r.status < 300, `hand in: ${r.status}`);

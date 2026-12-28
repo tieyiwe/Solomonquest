@@ -16,6 +16,8 @@ export function paymentCodeMessage(code: unknown, currency = "usd"): string | nu
       return t("accounting.payErrors.paymentProcessing");
     case "program_closed":
       return t("schoolSite.status.programClosed");
+    case "no_longer_available":
+      return t("schoolSite.status.noLongerAvailable");
     case "not_a_student":
       return t("accounting.payErrors.notAStudent");
     case "registration_over_price":

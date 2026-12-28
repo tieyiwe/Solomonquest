@@ -128,7 +128,8 @@
     "stripeNote": "Malipo yanashughulikiwa kwa usalama na Stripe kwenye akaunti ya shule yenyewe.",
     "courses": "Kozi",
     "yourDashboard": "Dashibodi yako",
-    "programClosed": "Programu hii imefungwa tangu ulipotuma ombi. Shule bado inaweza kuamua kuhusu ombi lako. Hakuna cha kulipa kwa sasa. Ukiwa na maswali, wasiliana na shule."
+    "programClosed": "Programu hii imefungwa tangu ulipotuma ombi. Shule bado inaweza kuamua kuhusu ombi lako. Hakuna cha kulipa kwa sasa. Ukiwa na maswali, wasiliana na shule.",
+    "noLongerAvailable": "Hii haipatikani tena, kwa hiyo hakuna cha kulipa kwa sasa. Ukiwa na maswali, wasiliana na shule."
   },
   "page": {
     "highlights": "Mambo muhimu ya {{school}}",

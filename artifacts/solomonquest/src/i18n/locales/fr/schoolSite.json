@@ -128,7 +128,8 @@
     "stripeNote": "Le paiement est traité en toute sécurité par Stripe, sur le compte de l'école.",
     "courses": "Cours",
     "yourDashboard": "Votre tableau de bord",
-    "programClosed": "Ce programme a fermé depuis votre candidature. L'école peut encore se prononcer sur votre candidature. Il n'y a rien à payer pour l'instant. Pour toute question, contactez l'école."
+    "programClosed": "Ce programme a fermé depuis votre candidature. L'école peut encore se prononcer sur votre candidature. Il n'y a rien à payer pour l'instant. Pour toute question, contactez l'école.",
+    "noLongerAvailable": "Ceci n'est plus disponible, il n'y a donc rien à payer pour l'instant. Pour toute question, contactez l'école."
   },
   "page": {
     "highlights": "Temps forts de {{school}}",

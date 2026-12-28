@@ -1,3 +1,4 @@
+import { useSubmissionId } from "@/lib/submissionId";
 import { PrerequisiteNote } from "@/components/public/PrerequisiteNote";
 import { pressable } from "@/lib/pressable";
 import { okJson } from "@/lib/okJson";
@@ -476,6 +477,7 @@ export default function SchoolApply() {
   const [selectedCourseIds, setSelectedCourseIds] = useKeptState<string[]>(keep + "courses", []);
   const [formResponses, setFormResponses] = useKeptState<Record<string, string | boolean>>(keep + "answers", {});
   const [submitting, setSubmitting] = useState(false);
+  const submission = useSubmissionId();
   const [message, setMessage] = useKeptState(keep + "message", "");
   const [selectedProgramId, setSelectedProgramId] = useKeptState<string | null>(keep + "program", null);
   // "Apply" on one program of the school's page (?program=): chosen already.
@@ -686,7 +688,8 @@ export default function SchoolApply() {
           "Content-Type": "application/json",
           Authorization: `Bearer ${session.access_token}`,
         },
-        body: JSON.stringify(payload),
+        // The same id when it is sent again after a lost answer: one application.
+        body: JSON.stringify({ ...payload, requestId: submission.idFor(payload) }),
       });
 
       if (!res.ok) {
@@ -757,20 +760,21 @@ export default function SchoolApply() {
     }
     setSubmitting(true);
     try {
+      const application = {
+        ...who,
+        ...(sponsoring ? { sponsorship: sponsorshipPayload(sponsor, minPercent) } : {}),
+        schoolId: school.id,
+        programId: selectedProgramId ?? undefined,
+        courseIds: selectedCourseIds,
+        formResponses: Object.entries(formResponses)
+          .filter(([, value]) => value !== "" && value !== undefined)
+          .map(([fieldId, value]) => ({ fieldId, value: String(value) })),
+        message: message.trim() || undefined,
+      };
       const res = await fetch(url, {
         method: "POST",
         headers: { "Content-Type": "application/json", ...headers },
-        body: JSON.stringify({
-          ...who,
-          ...(sponsoring ? { sponsorship: sponsorshipPayload(sponsor, minPercent) } : {}),
-          schoolId: school.id,
-          programId: selectedProgramId ?? undefined,
-          courseIds: selectedCourseIds,
-          formResponses: Object.entries(formResponses)
-            .filter(([, value]) => value !== "" && value !== undefined)
-            .map(([fieldId, value]) => ({ fieldId, value: String(value) })),
-          message: message.trim() || undefined,
-        }),
+        body: JSON.stringify({ ...application, requestId: submission.idFor(application) }),
       });
       const body = (await res.json().catch(() => ({}))) as { statusToken?: string; requiresPayment?: boolean; code?: string; question?: string; error?: string; minPercent?: number };
       if (!res.ok || !body.statusToken) {

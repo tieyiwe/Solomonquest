@@ -128,7 +128,8 @@
     "stripeNote": "O pagamento é processado com segurança pelo Stripe, na conta da própria escola.",
     "courses": "Cursos",
     "yourDashboard": "Seu painel",
-    "programClosed": "Este programa foi fechado depois da sua candidatura. A escola ainda pode decidir sobre ela. Não há nada a pagar por enquanto. Se tiver dúvidas, fale com a escola."
+    "programClosed": "Este programa foi fechado depois da sua candidatura. A escola ainda pode decidir sobre ela. Não há nada a pagar por enquanto. Se tiver dúvidas, fale com a escola.",
+    "noLongerAvailable": "Isto já não está disponível, então não há nada a pagar por enquanto. Se tiver dúvidas, fale com a escola."
   },
   "page": {
     "highlights": "Destaques da {{school}}",

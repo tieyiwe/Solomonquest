@@ -1752,7 +1752,12 @@
   "A count on a button that isn't what is sent,": null,
   "A second mail system nobody watches": null,
   "A count-only request (HEAD) used to notice a missing table": null,
-  "A link to the page already on screen, and an address no page reads": null
+  "A link to the page already on screen, and an address no page reads": null,
+  "Something gone that can still be paid for": null,
+  "A payment settled another way with its card page still open": null,
+  "One of several is hidden": null,
+  "A decision taken back that stops halfway": null,
+  "A form sent again after its answer was lost": null
  },
  "runs": [
   {

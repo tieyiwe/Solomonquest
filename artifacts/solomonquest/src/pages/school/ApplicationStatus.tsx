@@ -232,9 +232,9 @@ export default function ApplicationStatus() {
           </p>
         )}
 
-        {app.programClosed && (
+        {(app.programClosed || app.noLongerAvailable) && (
           <Card className="border-warning/50" role="status" data-testid="program-closed">
-            <CardContent className="p-5 text-sm text-foreground">{t("schoolSite.status.programClosed")}</CardContent>
+            <CardContent className="p-5 text-sm text-foreground">{t(app.noLongerAvailable ? "schoolSite.status.noLongerAvailable" : "schoolSite.status.programClosed")}</CardContent>
           </Card>
         )}
 
@@ -243,7 +243,7 @@ export default function ApplicationStatus() {
         )}
 
         {/* Rejected / declined: nothing is asked for any more (the API refuses a checkout). */}
-        {fee.status !== "not_required" && !((app.status === "rejected" || app.programClosed) && fee.status === "awaiting_payment") && (
+        {fee.status !== "not_required" && !((app.status === "rejected" || app.programClosed || app.noLongerAvailable) && fee.status === "awaiting_payment") && (
           <Card className={fee.status === "awaiting_payment" ? "border-warning/50" : ""} data-testid="fee-card">
             <CardHeader className="pb-2">
               <CardTitle className="text-base flex items-center gap-2">

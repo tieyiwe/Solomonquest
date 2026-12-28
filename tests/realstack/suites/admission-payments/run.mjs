@@ -8,6 +8,10 @@ import http from "node:http";
 import https from "node:https";
 import crypto from "node:crypto";
 import { makeCtx } from "../../realctx.mjs";
+import path from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { gw } from "../../gateway.mjs";
+import { tokenFor } from "../../harness.mjs";
 import { seedObject as coreSeed } from "../seed-core.mjs";
 
 const seedObject = () => {
@@ -450,6 +454,224 @@ await check("bulk approve: unpaid ones are left out with the reason, ones due af
   ok(await setRules({ applicantWhen: "approval" }), "rules"); const b = await applies();
   const r = await call("POST", "/bulk/applications/status", "adminA", { ids: [a.id, b.id], status: "approved" });
   expect(r.status < 300 && JSON.stringify(r.json).includes("payment_unpaid"), show(r)); expect(row(b.id).accepted_at && appStatus(b.id) === "under_review", "b waits");
+});
+
+// ── What it was for is gone, a payment page left open, half-done changes ────
+const feeOn = (cents = 2500) => sql(`insert into school_admission_settings (school_id, application_fee_enabled, application_fee_cents, application_fee_currency) values ('${u("sA")}', true, ${cents}, 'usd') on conflict (school_id) do update set application_fee_enabled=true, application_fee_cents=${cents}`);
+const feePay = (a) => call("POST", "/guest-applications/fee-checkout", null, { token: a.statusToken }, nextIp());
+const appOf = (id) => JSON.parse(one(`select row_to_json(a) from student_applications a where id='${id}'`));
+const failing = async (rx, fn) => { ctx.allow500(); let hits = 0; gw.failRest = (m, p) => { const f = rx.test(`${m} ${p}`); if (f) hits++; return f; }; try { return await fn(); } finally { gw.failRest = null; expect(hits > 0, "the fault was never met " + rx); } };
+
+await check("what they applied for is gone (program in Deleted programs, deleted for good, school suspended or archived): neither the fee nor the deposit can be paid, also once accepted", () => withStripe(async () => {
+  feeOn(); ok(await setRules({ applicantWhen: "approval" }), "rules");
+  const prog = u("prog1"), school = u("sA");
+  for (const [what, gone, back] of [
+    ["in the bin", `update programs set deleted_at=now(), purge_after=now()+interval '10 days' where id='${prog}'`, `update programs set deleted_at=null, purge_after=null where id='${prog}'`],
+    ["suspended", `update schools set is_active=false where id='${school}'`, `update schools set is_active=true where id='${school}'`],
+    ["archived", `update schools set deleted_at=now() where id='${school}'`, `update schools set deleted_at=null where id='${school}'`],
+    ["deleted for good", `update student_applications set program_name_snapshot='Diploma', program_id=null where program_id='${prog}'`, ""],
+  ]) {
+    const a = await applies(), b = await applies();
+    ok(await status(b.id, "approved", { waiveFee: true }), "accepted"); expect(row(b.id).accepted_at, "accepted");
+    sql(gone); globalThis.__resetDeletedPrograms?.();
+    const made = sessions.size;
+    const f = await feePay(a), d = await pay(b, "checkout");
+    const v = await page(a), w = await page(b);
+    if (back) sql(back); globalThis.__resetDeletedPrograms?.();
+    expect(f.status === 409 && f.json.code === "program_closed" && d.status === 409 && d.json.code === "program_closed" && sessions.size === made, `${what}: fee ${show(f)} deposit ${show(d)}`);
+    expect(v.programClosed === true && v.payment === null && w.programClosed === true && w.admissionPayment.payable === false && w.admissionPayment.ways === null, `${what}: page ${v.programClosed} ${JSON.stringify(v.payment)} ${JSON.stringify(w.admissionPayment)}`);
+    if (back) { ok(await feePay(a), what + ": back, fee"); ok(await pay(b, "checkout"), what + ": back, deposit"); }
+  }
+  // Neither a program nor courses on it (an old one, or its courses were deleted): still payable, approving it lets them in.
+  const plain = await applies(); sql(`update student_applications set program_id=null, program_name_snapshot=null where id='${plain.id}'`);
+  ok(await feePay(plain), "nothing chosen"); expect((await page(plain)).programClosed === false, "nothing chosen: said to be closed");
+}));
+
+await check("approving someone who chose courses of two programs, one of them in Deleted programs: enrolled in and billed for the one that is left", async () => {
+  sql(`insert into courses (id, school_id, title, is_published, program_id) values ('00000000-0000-4000-a000-00000000c201','${u("sA")}','Welding',true,'${u("prog2")}');
+       insert into tuition_plans (school_id, program_id, amount_cents, currency, allow_full_payment, allow_installments, installment_count) values ('${u("sA")}','${u("prog2")}',70000,'usd',true,false,1)`);
+  const a = await applies({ programId: undefined, courseIds: ["cP1", "00000000-0000-4000-a000-00000000c201"] });
+  sql(`update programs set deleted_at=now(), purge_after=now()+interval '10 days' where id='${u("prog2")}'`); globalThis.__resetDeletedPrograms?.();
+  const r = ok(await status(a.id, "approved"), "approve");
+  const inIt = n(`select count(*) from course_enrollments e join student_applications s on s.applicant_id=e.student_id where s.id='${a.id}' and e.course_id='00000000-0000-4000-a000-00000000c201'`);
+  const billed = one(`select string_agg(p.amount_cents::text, ',' order by p.amount_cents) from tuition_payments p join student_applications s on s.applicant_id=p.student_id where s.id='${a.id}'`);
+  sql(`update programs set deleted_at=null, purge_after=null where id='${u("prog2")}'`); globalThis.__resetDeletedPrograms?.();
+  expect(r.status === "approved" && enrolled(a.id) === 1 && inIt === 0 && billed === "20000,120000", `in the deleted one: ${inIt}, billed ${billed}`);
+});
+
+await check("a fee that is waived, or came by Zelle, while the card page is open: the card page is closed, so it can't be paid twice", () => withStripe(async () => {
+  feeOn();
+  for (const [what, settleIt] of [
+    ["waive", (a) => call("POST", `/applications/${a.id}/waive-fee`, "adminA", { reason: "Hardship" })],
+    ["received", (a) => call("POST", `/applications/${a.id}/fee-received`, "adminA", { reference: "Z-9" })],
+    ["approved without it", (a) => status(a.id, "approved", { waiveFee: true })],
+  ]) {
+    const a = await applies(); ok(await feePay(a), "checkout"); const s = lastSession(); expect(s.status === "open", "open");
+    ok(await settleIt(a), what); await settle(100);
+    expect(s.status === "expired", `${what}: the card page is still ${s.status}`);
+  }
+  // Accepted with the fee let go, and the deposit still to come.
+  ok(await setRules({ applicantWhen: "approval" }), "rules");
+  const b = await applies(); ok(await feePay(b), "checkout"); const s = lastSession();
+  ok(await status(b.id, "approved", { waiveFee: true }), "accept"); expect(row(b.id).accepted_at && s.status === "expired", `accepted: ${s.status}`);
+}));
+
+await check("the database fails while an approval is taken back, or a decline is re-opened: said so, and doing it again puts it right", () => withStripe(async () => {
+  ok(await setRules({ applicantWhen: "approval" }), "rules");
+  const a = await applies(); ok(await status(a.id, "approved"), "accept");
+  const r = await failing(/^PATCH \/admission_payments/, () => status(a.id, "under_review"));
+  expect(r.status >= 500, "said done, with the approval still standing: " + show(r) + " " + row(a.id).accepted_at);
+  ok(await status(a.id, "under_review"), "again"); expect(row(a.id).accepted_at === null && (await pay(a, "checkout")).json.code === "not_yet", "taken back");
+  ok(await setRules({ applicantWhen: "application" }), "rules");
+  const b = await applies(); ok(await call("POST", `/applications/${b.id}/admission-payment/received`, "adminA", { method: "zelle" }), "received");
+  ok(await status(b.id, "rejected"), "decline"); expect(row(b.id).status === "refund_owed", "owed");
+  const q = await failing(/^PATCH \/admission_payments/, () => status(b.id, "under_review"));
+  expect(q.status >= 500, "said done, with the refund still owed: " + show(q));
+  ok(await status(b.id, "under_review"), "again"); expect(row(b.id).status === "paid", "the money counts again: " + row(b.id).status);
+}));
+
+await check("declined while the database fails, then re-opened: the earlier approval doesn't come back by itself", () => withStripe(async () => {
+  ok(await setRules({ applicantWhen: "approval" }), "rules");
+  const a = await applies(); ok(await status(a.id, "approved"), "accept");
+  await failing(/^PATCH \/admission_payments/, () => status(a.id, "rejected"));
+  expect(appStatus(a.id) === "rejected", "declined");
+  ok(await status(a.id, "under_review"), "re-open");
+  expect(row(a.id).accepted_at === null && (await pay(a, "checkout")).json.code === "not_yet", "still accepted " + row(a.id).accepted_at);
+}));
+
+await check("a card page that can't be noted down isn't given out (a second one beside it could be paid too)", () => withStripe(async () => {
+  feeOn(); const a = await applies();
+  const r = await failing(/^PATCH \/student_applications/, () => feePay(a));
+  expect(r.status >= 500 && !r.json.url, "given out: " + show(r));
+  ok(await feePay(a), "again"); expect(appOf(a.id).fee_stripe_session_id === lastSession().id, "noted");
+}));
+
+await check("the same application sent twice (a double click, or the answer lost): one application, one deposit, the school told once; as a guest too", async () => {
+  ok(await setRules({ applicantWhen: "application" }), "rules");
+  const body = { schoolId: "sA", programId: "prog1", requestId: "00000000-0000-4000-a000-0000000000aa" };
+  const all = await Promise.all(Array.from({ length: 5 }, () => call("POST", "/applications", "loner", body)));
+  const later = await call("POST", "/applications", "loner", body); await settle(200);
+  expect([...all, later].every((r) => r.status === 201 && r.json.id === later.json.id && r.json.admissionPayment?.amountCents === 20000), all.map(show).join(" | ") + show(later));
+  expect(n(`select count(*) from student_applications where applicant_id='${u("loner")}'`) === 1 && n(`select count(*) from admission_payments`) === 1, "stored once");
+  expect(n(`select count(*) from notifications where user_id='${u("adminA")}' and type like '%application%'`) === 1, "told: " + one(`select string_agg(type, ',') from notifications where user_id='${u("adminA")}'`));
+  // The same words from someone else, or with another choice, are another application.
+  const other = ok(await call("POST", "/applications", "sB1", body), "someone else", 201); expect(other.id !== later.json.id, "mixed up");
+  const changed = ok(await call("POST", "/applications", "loner", { ...body, programId: "prog2" }), "another program", 201); expect(changed.id !== later.json.id && u(changed.programId) === u("prog2"), "the first answer for another choice " + JSON.stringify(changed));
+  // A guest whose answer got lost: the confirmation is used, their application is there.
+  const email = `lost${++who}@x.test`, guest = { verificationToken: await ticket(email), firstName: "Gina", lastName: "Guest", schoolId: "sA", programId: "prog1", locale: "en", requestId: "00000000-0000-4000-a000-0000000000ab" };
+  const first = ok(await call("POST", "/guest-applications", null, guest, nextIp()), "guest", 201);
+  const twice = ok(await call("POST", "/guest-applications", null, guest, nextIp()), "again", 201);
+  expect(twice.id === first.id && twice.statusToken === first.statusToken && twice.admissionPayment?.amountCents === 20000 && n(`select count(*) from student_applications where applicant_email='${email}'`) === 1, JSON.stringify(twice));
+  expect((await call("POST", "/guest-applications", null, { ...guest, requestId: undefined }, nextIp())).status === 401, "the confirmation is still used once");
+  expect((await call("POST", "/guest-applications", null, { ...guest, verificationToken: "x".repeat(43) }, nextIp())).status === 401, "nobody else gets it");
+  // A sponsor, signed in.
+  const sponsor = { ...body, requestId: "00000000-0000-4000-a000-0000000000ac", sponsorship: { firstName: "Lou", lastName: "Loner", student: { firstName: "Stella", lastName: "Star", email: "stella.twice@x.test" }, phone: "+1 555 010 2030", relationship: "friend", percent: 80, responsible: true } };
+  const s1 = ok(await call("POST", "/applications", "loner", sponsor), "sponsor", 201), s2 = ok(await call("POST", "/applications", "loner", sponsor), "sponsor again", 201);
+  expect(s1.id === s2.id && s1.statusToken === s2.statusToken && n(`select count(*) from application_sponsors`) === 1, "sponsored once");
+});
+
+await check("an application whose saving fails halfway leaves nothing behind, and can be sent again", async () => {
+  ok(await setRules({ applicantWhen: "application" }), "rules");
+  const body = { schoolId: "sA", programId: "prog1", requestId: "00000000-0000-4000-a000-0000000000ba" };
+  const r = await failing(/^POST \/admission_payments/, () => call("POST", "/applications", "loner", body));
+  expect(r.status >= 500 && n(`select count(*) from student_applications where applicant_id='${u("loner")}'`) === 0, "left " + show(r));
+  // Stored, and only the database's answer lost.
+  let done = false;
+  gw.fault = (service, method, path) => { if (!done && service === "rest" && method === "POST" && /^\/?student_applications/.test(path)) { done = true; return "lose"; } return false; };
+  let l; try { l = await call("POST", "/applications", "loner", body); } finally { gw.fault = null; }
+  expect(done, "the fault was never met");
+  if (l.status !== 201) ok(await call("POST", "/applications", "loner", body), "again", 201);
+  expect(n(`select count(*) from student_applications where applicant_id='${u("loner")}'`) === 1 && n(`select count(*) from admission_payments`) === 1, "one, with what is due");
+});
+
+await check("notes and reasons that aren't text are refused plainly", async () => {
+  const a = await applies();
+  for (const bad of [{ notes: { a: 1 } }, { rejectionReason: ["x"] }, { waiverReason: 5, waiveFee: true }, { notes: "x".repeat(5001) }]) {
+    const r = await status(a.id, "under_review", bad); expect(r.status === 400, JSON.stringify(bad).slice(0, 60) + show(r));
+  }
+  expect(appStatus(a.id) === "submitted", "unchanged");
+  ok(await status(a.id, "under_review", { notes: null }), "empty is fine");
+});
+
+await check("two servers decide the same application at once: one decision, billed and enrolled once; an approval is never both given and refused", async () => {
+  const mod2 = await import(pathToFileURL(process.env.APP_OUT || path.join(path.dirname(fileURLToPath(import.meta.url)), "../../out/app.mjs")).href + "?instance=2");
+  const srv = mod2.app.listen(0); await new Promise((r) => srv.once("listening", r));
+  const base2 = `http://127.0.0.1:${srv.address().port}/api`;
+  try {
+    const decideOn2 = async (id, s) => { const r = await fetch(`${base2}/applications/${id}/status`, { method: "PATCH", headers: { "Content-Type": "application/json", Authorization: `Bearer ${tokenFor("adminA2")}`, "X-Forwarded-For": "10.88.3.3" }, body: JSON.stringify({ status: s }) }); return { status: r.status, text: await r.text() }; };
+    for (const [one1, two2] of [["approved", "approved"], ["approved", "rejected"], ["rejected", "approved"]]) for (let k = 0; k < 3; k++) {
+      const a = await applies();
+      const [x, y] = await Promise.all([status(a.id, one1), decideOn2(a.id, two2)]);
+      await settle(150);
+      const st = appStatus(a.id), inIt = enrolled(a.id);
+      expect((st === "approved") === (inIt === 1), `${one1}/${two2}: ${st}, enrolled ${inIt} ${x.status} ${y.status} ${y.text.slice(0, 200)}`);
+      expect(n(`select count(*) from tuition_payments p join student_applications s on s.applicant_id=p.student_id where s.id='${a.id}' and p.amount_cents=120000`) === (st === "approved" ? 1 : 0), `${one1}/${two2}: billed`);
+    }
+  } finally { srv.close(); }
+});
+
+await check("deciding, waiving and reading an application: only this school's admins, whoever else they are", async () => {
+  feeOn(); ok(await setRules({ applicantWhen: "application" }), "rules");
+  const a = await applies(), before = JSON.stringify(appOf(a.id));
+  for (const who of [null, "adminB", "tA", "s1", "p1", "sB1", "loner", "superP"]) {
+    for (const [m, p, b] of [
+      ["PATCH", `/applications/${a.id}/status`, { status: "approved", waiveFee: true }], ["PATCH", `/applications/${a.id}/status`, { status: "rejected" }],
+      ["POST", `/applications/${a.id}/waive-fee`, {}], ["POST", `/applications/${a.id}/fee-received`, {}], ["POST", `/applications/${a.id}/admission-payment/received`, { method: "cash" }],
+      ["POST", `/applications/${a.id}/admission-payment/waive`, {}], ["POST", "/bulk/applications/status", { ids: [a.id], status: "approved" }], ["GET", `/applications/${a.id}`], ["GET", `/applications/${a.id}/summary`], ["POST", `/applications/${a.id}/fee-checkout`, {}],
+    ]) {
+      const r = await call(m, p, who, b);
+      expect(r.status >= 400 && r.status < 500 || p.includes("bulk"), `${who} ${m} ${p}: ${show(r)}`);
+    }
+  }
+  expect(JSON.stringify(appOf(a.id)) === before && row(a.id).status === "due", "changed");
+});
+
+/** `act` with its 1st, 2nd, 3rd … database request failing: whatever it answers, doing it again must end right, and what is said to be done is done. */
+const eachFailing = async (what, start, act, right, max = 70) => {
+  ctx.allow500(); const wrong = []; let k = 0;
+  for (; k < max; k++) {
+    const x = await start(); let i = 0, hit = null;
+    gw.fault = (service, m, p) => { if (service !== "rest" || i++ !== k) return false; hit = `${m} ${p.split("?")[0]}`; return "fail"; };
+    let r; try { r = await act(x); } finally { gw.fault = null; }
+    await settle(60);
+    if (!hit) break;
+    const said = r.status < 300;
+    const first = said ? await right(x, r) : null;
+    if (first) { wrong.push(`#${k} ${hit}: said done, but ${first}`); continue; }
+    if (!said) { const again = await act(x); await settle(60); const then = again.status < 300 || again.json?.code === "already_done" ? await right(x, again) : `the second try: ${show(again).slice(0, 160)}`; if (then) wrong.push(`#${k} ${hit} (${r.status}): ${then}`); }
+  }
+  expect(k > 3 && k < max, `${what}: ${k} requests walked`); expect(!wrong.length, `${what}:\n   ` + wrong.join("\n   "));
+};
+const reqId = () => crypto.randomUUID();
+const guestForm = async (extra = {}) => { const email = `walk${++who}@x.test`; return { email, body: { verificationToken: await ticket(email), firstName: "Gina", lastName: "Guest", schoolId: "sA", programId: "prog1", courseIds: ["cP1"], locale: "en", requestId: reqId(), ...extra } }; };
+const storedRight = (email) => { const [a, p, c] = [n(`select count(*) from student_applications where applicant_email='${email}'`), n(`select count(*) from admission_payments p join student_applications a on a.id=p.application_id where a.applicant_email='${email}'`), n(`select count(*) from application_course_selections c join student_applications a on a.id=c.application_id where a.applicant_email='${email}'`)]; return a === 1 && p === 1 && c === 1 ? null : `${a} applications, ${p} payments, ${c} courses`; };
+
+await check("each database request failing in turn: a guest's application is stored whole or not at all, and sending it again works", async () => {
+  ok(await setRules({ applicantWhen: "application" }), "rules");
+  await eachFailing("guest", () => guestForm(), (x) => call("POST", "/guest-applications", null, x.body, nextIp()), (x) => storedRight(x.email));
+});
+
+await check("each database request failing in turn: a sponsor's application, with the sponsor, whole or not at all", async () => {
+  ok(await setRules({ applicantWhen: "application", sponsorWhen: "application" }), "rules");
+  await eachFailing("sponsor", async () => { const student = `kid${++who}@x.test`; return { student, ...(await guestForm({ sponsorship: { student: { firstName: "Stella", lastName: "Star", email: student }, phone: "+1 555 010 2030", relationship: "friend", percent: 80, responsible: true } })) }; },
+    (x) => call("POST", "/guest-applications", null, x.body, nextIp()),
+    (x) => storedRight(x.student) ?? (n(`select count(*) from application_sponsors s join student_applications a on a.id=s.application_id where a.applicant_email='${x.student}'`) === 1 ? null : "no sponsor"));
+});
+
+await check("each database request failing in turn: accepting, taking it back, declining", async () => {
+  ok(await setRules({ applicantWhen: "approval" }), "rules");
+  await eachFailing("accept", () => applies(), (a) => status(a.id, "approved"), (a) => (row(a.id).accepted_at && enrolled(a.id) === 0 ? null : "not accepted"));
+  const accepted = async () => { const a = await applies(); ok(await status(a.id, "approved"), "accept"); return a; };
+  await eachFailing("take back", accepted, (a) => status(a.id, "under_review"), (a) => (!row(a.id).accepted_at && appStatus(a.id) === "under_review" ? null : `${appStatus(a.id)}, accepted ${row(a.id).accepted_at}`));
+  await eachFailing("decline", accepted, (a) => status(a.id, "rejected"), (a) => (appStatus(a.id) === "rejected" ? null : appStatus(a.id)));
+});
+
+await check("each database request failing in turn: letting the fee go, and marking it received", async () => {
+  feeOn();
+  const settled = (want) => (a) => (appOf(a.id).fee_status === want ? null : appOf(a.id).fee_status);
+  const twice = (r) => ([400, 409].includes(r.status) ? { ...r, status: 200 } : r); // "nothing left to waive": done by the first try
+  await eachFailing("waive", () => applies(), async (a) => twice(await call("POST", `/applications/${a.id}/waive-fee`, "adminA", { reason: "Hardship" })), settled("waived"));
+  await eachFailing("received", () => applies(), async (a) => twice(await call("POST", `/applications/${a.id}/fee-received`, "adminA", { reference: "Z" })), settled("paid"));
 });
 
 await check("the browser can't touch either table; before the SQL file runs everything works as before", async () => {

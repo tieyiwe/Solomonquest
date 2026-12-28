@@ -206,7 +206,9 @@ async function hasRegistrationCharge(schoolId: string, studentId: string): Promi
     .eq("student_id", studentId)
     .eq("charge_kind", "registration")
     .limit(1);
-  if (error) return false;
+  // Not known is not "never": they were asked for the fee a second time. Only
+  // without the column (registration-fees.sql not run) is there none to find.
+  if (error && !["42703", "PGRST204"].includes(error.code ?? "")) throw new Error(error.message);
   return (data ?? []).length > 0;
 }
 
