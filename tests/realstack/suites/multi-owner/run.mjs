@@ -175,6 +175,14 @@ await check("overview: only the schools they administer, each school's figures i
   expect(r2.schools.find((x) => x.schoolId === "sB").students === HEADCOUNT.sB.students + 1 && r2.schools.find((x) => x.schoolId === "sA").students === HEADCOUNT.sA.students, "per-school counts after a change");
 });
 
+await check("overview: nothing of a school that suspended them, though they are an admin of it on paper", async () => {
+  await switchTo("own", "sB");
+  sql(`insert into school_member_suspensions (school_id, user_id) values ('${u("sA")}', '${u("own")}')`);
+  const r = ok(await call("GET", "/me/schools/overview", "own"), "overview");
+  expect(!r.schools.some((x) => x.schoolId === "sA") && r.schools.length === 3, `they still get the figures of ${JSON.stringify(r.schools.map((x) => x.schoolId))}`);
+  expect(r.totals.schools === 3 && r.totals.students === r.schools.reduce((n, x) => n + x.students, 0), `and in the totals: ${JSON.stringify(r.totals)}`);
+});
+
 await check("platform console: a school's people are counted by membership, wherever they are working right now", async () => {
   sql(`delete from school_memberships where user_id = '${u("adminA")}'; update profiles set role = 'super_admin', school_id = null where id = '${u("adminA")}'`);
   mod.invalidateCachedProfile(u("adminA"));
