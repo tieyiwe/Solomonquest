@@ -291,4 +291,131 @@ export async function stepJourneys(env) {
     }
     expect(issues.length === 0, issues.join("\n     "));
   });
+
+  await scheck("a course on a phone: Back in a lesson goes to the list of modules, forward to the lesson; a video watched in full counts even when its last report was lost", async () => {
+    const issues = [], say = (ok, what) => { if (!ok) issues.push(what); };
+    sql(`insert into course_modules (id, course_id, title, is_published) values ('${u("stMod")}', '${u("cA2")}', 'QX_A_unit', true);
+         insert into course_lessons (id, course_id, module_id, title, is_published) values ('${u("stLes")}', '${u("cA2")}', '${u("stMod")}', 'QX_A_lesson', true);
+         insert into course_module_items (course_id, module_id, item_type, lesson_id) values ('${u("cA2")}', '${u("stMod")}', 'lesson', '${u("stLes")}');
+         insert into assignments (id, course_id, title, assignment_type, video_url, require_full_watch, is_published) values ('${u("stVid")}', '${u("cA2")}', 'QX_A_film', 'video', '/qx-film.mp4', true, true)`);
+    const course = `/dashboard/student/courses/${u("cA2")}`;
+    {
+      const { c, page } = await open("sA1", "/dashboard/student");
+      await page.goto(BASE + course, { waitUntil: "load" });
+      await page.getByRole("tab").nth(1).click();
+      const list = page.getByTestId("student-modules"), lesson = page.getByTestId("lesson-reader");
+      await list.getByText("QX_A_lesson").click();
+      await lesson.waitFor();
+      await page.goBack();
+      await list.waitFor({ timeout: 4000 }).catch(() => issues.push(`lesson: Back goes to ${new URL(page.url()).pathname}`));
+      if (await list.count()) {
+        await page.goForward();
+        await lesson.waitFor({ timeout: 4000 }).catch(() => issues.push("lesson: forward doesn't open it again"));
+        await page.goBack();
+        await list.waitFor({ timeout: 4000 });
+        await page.goBack();
+        await page.waitForURL((x) => x.pathname === "/dashboard/student", { timeout: 4000 }).catch(() => issues.push(`the list: Back goes to ${page.url()}`));
+      }
+      await c.close();
+    }
+    {
+      const { c, page } = await open("sA1", "/dashboard/student/assignments");
+      let reports = 0;
+      await page.route((x) => x.pathname.endsWith("/watch-progress"), (r) => (r.request().method() === "POST" && ++reports === 1 ? r.abort() : r.fallback()));
+      await page.getByText("QX_A_film").first().click();
+      const film = page.locator("video");
+      await film.waitFor({ state: "attached" });
+      // The film itself can't be played here: its element says it has been played to the end.
+      await film.evaluate((v) => {
+        let at = 0;
+        Object.defineProperty(v, "duration", { get: () => 10 });
+        Object.defineProperty(v, "currentTime", { get: () => at, set: (x) => { at = x; } });
+        v.dispatchEvent(new Event("loadedmetadata"));
+        for (at = 0; at <= 10; at += 0.5) v.dispatchEvent(new Event("timeupdate"));
+        at = 10;
+        v.dispatchEvent(new Event("ended"));
+      });
+      const done = () => sql(`select count(*) from video_watch_progress where assignment_id = '${u("stVid")}' and completed`).trim() === "1";
+      for (let i = 0; i < 40 && !done(); i++) await page.waitForTimeout(500);
+      say(done(), `the film: watched to the end, and the server never heard it (${reports} reports)`);
+      c.__problems.length = 0;
+      await c.close();
+    }
+    expect(issues.length === 0, issues.join("\n     "));
+  });
+
+  await scheck("the first visit with a keyboard, a screen reader and a phone turned sideways: the tour is announced, holds the keyboard, can be read and skipped, and gives the place back", async () => {
+    const issues = [], say = (ok, what) => { if (!ok) issues.push(what); };
+    for (const [who, p, lang] of [["sA1", "/dashboard/student", "sw"], ["own", "/dashboard/admin", "fr"]]) {
+      const c = await newContext("iPhone SE", { lang });
+      await signInScript(c, who);
+      await c.addInitScript(() => { try { for (const k of Object.keys(localStorage)) if (k.startsWith("tour_done_")) localStorage.removeItem(k); } catch { /* blocked */ } });
+      const page = await newPage(c);
+      await page.goto(BASE + p, { waitUntil: "load" });
+      const card = page.locator("[style*='blur'] > div").first();
+      await card.waitFor({ timeout: 10000 });
+      await page.waitForTimeout(700);
+      const box = page.getByRole("dialog");
+      say((await box.count()) === 1 && (await box.locator("h2").count()) === 1, `${who}: the tour isn't announced as a dialog`);
+      const inside = () => card.evaluate((e) => e.contains(document.activeElement));
+      let out = 0;
+      for (let i = 0; i < 25; i++) { await page.keyboard.press("Tab"); if (!(await inside())) out++; }
+      say(!out, `${who}: ${out} of 25 presses of Tab were on the page behind the tour`);
+      await page.setViewportSize({ width: 568, height: 320 });
+      await page.waitForTimeout(400);
+      for (const b of [card.locator("button").first(), card.locator("button").last()]) {
+        await b.scrollIntoViewIfNeeded().catch(() => {});
+        const r = await b.boundingBox();
+        say(r && r.y >= 0 && r.y + r.height <= 320, `${who}: sideways, "${(await b.innerText()) || (await b.getAttribute("aria-label"))}" can't be reached (${r && Math.round(r.y)}px)`);
+      }
+      await page.keyboard.press("Escape");
+      await card.waitFor({ state: "detached", timeout: 2500 }).catch(() => issues.push(`${who}: Escape doesn't skip it`));
+      c.__problems.length = 0;
+      await c.close();
+    }
+    expect(issues.length === 0, issues.join("\n     "));
+  });
+
+  await scheck("giving to a school: what is missing is said at its own box, and the keyboard goes there", async () => {
+    const issues = [], say = (ok, what) => { if (!ok) issues.push(what); };
+    sql(`insert into school_giving_settings (school_id, donations_enabled, donation_instructions) values ('${u("sA")}', true, 'office') on conflict (school_id) do update set donations_enabled = true, donation_instructions = 'office'`);
+    const { c, page } = await open(null, "/alpha/donate", { lang: "fr" });
+    const at = () => page.evaluate(() => { const a = document.activeElement; return `${a?.id} ${a?.getAttribute("aria-invalid")} ${document.getElementById(a?.getAttribute("aria-describedby") ?? "")?.innerText ?? ""}`; });
+    const give = page.getByTestId("donate-form").locator("button[type=submit]");
+    await give.click();
+    say(/^donate-amount true ./.test(await at()), `no amount: "${await at()}"`);
+    await page.locator("#donate-amount").fill("20");
+    await give.click();
+    say(/^donate-name true ./.test(await at()), `no name: "${await at()}"`);
+    await page.locator("#donate-name").fill("QX Giver");
+    await page.locator("#donate-email").fill("nobody");
+    await page.locator("#donate-email").press("Enter");
+    say(/^donate-email true ./.test(await at()), `no e-mail: "${await at()}"`);
+    await c.close();
+    expect(issues.length === 0, issues.join("\n     "));
+  });
+
+  await scheck("answering in the forum: the topic stays on the page while the reply arrives, a refusal says why, and the reactions say which one is yours", async () => {
+    const issues = [], say = (ok, what) => { if (!ok) issues.push(what); };
+    const { c, page } = await open("sA1", `/forum/topics/${u("ft_cA1")}`, { lang: "sw" });
+    await page.locator("h1").last().waitFor();
+    const like = page.getByRole("button", { name: /\p{L}{3,}/u }).filter({ hasText: "👍" }).first();
+    say((await like.count()) === 1 && (await like.getAttribute("aria-pressed")) === "false", "a reaction has no words, or doesn't say whether it is yours");
+    await page.evaluate(() => { window.__gone = 0; const h = [...document.querySelectorAll("h1")].at(-1); new MutationObserver(() => { if (!h.isConnected) window.__gone++; }).observe(document.body, { childList: true, subtree: true }); });
+    const box = page.locator("form textarea").last();
+    let refuse = true;
+    await page.route((x) => /\/forum\/topics\/[^/]+\/comments$/.test(x.pathname), (r) => (refuse ? r.fulfill({ status: 403, contentType: "application/json", body: '{"error":"QX reason"}' }) : r.fallback()));
+    await box.fill("QX_A_reply one");
+    await page.locator("form button[type=submit]").last().click();
+    await page.getByText("QX reason").waitFor({ timeout: 3000 }).catch(() => issues.push("a refused reply doesn't say why"));
+    say((await box.inputValue()) === "QX_A_reply one", "a refused reply loses the words");
+    refuse = false;
+    await page.locator("form button[type=submit]").last().click();
+    await page.getByText("QX_A_reply one").last().waitFor();
+    await settle(page, 800);
+    say((await page.evaluate(() => window.__gone)) === 0, "the page went blank after the reply, and the place on it was lost");
+    c.__problems.length = 0;
+    await c.close();
+    expect(issues.length === 0, issues.join("\n     "));
+  });
 }

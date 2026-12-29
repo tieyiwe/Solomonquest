@@ -968,22 +968,21 @@ function RemindersTab({ schoolId }: { schoolId: string | undefined }) {
     class_date: "",
   });
 
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   // Load reminders
   useEffect(() => {
     if (!schoolId) return;
     setLoading(true);
-    apiFetch(`/api/reminders?school_id=${schoolId}`)
-      .then((r) => r.json())
-      .then((data) => {
-        if (Array.isArray(data)) setReminders(data);
-      })
-      .catch(() => {})
+    setFailed(false);
+    // "No reminders", or no teacher to choose, only when that is the answer.
+    Promise.all([
+      apiFetch(`/api/reminders?school_id=${schoolId}`).then(okJson).then((data) => setReminders(Array.isArray(data) ? data : [])),
+      apiFetch(`/api/users?school_id=${schoolId}&role=teacher`).then(okJson).then((data) => setTeachers(Array.isArray(data) ? data : [])),
+    ])
+      .catch(() => setFailed(true))
       .finally(() => setLoading(false));
-    apiFetch(`/api/users?school_id=${schoolId}&role=teacher`)
-      .then((r) => r.json())
-      .then((data) => setTeachers(Array.isArray(data) ? data : []))
-      .catch(() => {});
-  }, [schoolId]);
+  }, [schoolId, attempt]);
 
   const setF = (key: string, value: string) => setForm((f) => ({ ...f, [key]: value }));
   const teacherName = (m: { firstName?: string | null; lastName?: string | null; email?: string | null }) =>
@@ -1092,6 +1091,8 @@ function RemindersTab({ schoolId }: { schoolId: string | undefined }) {
               <Skeleton key={i} className="h-16 w-full rounded-lg" />
             ))}
           </div>
+        ) : failed ? (
+          <LoadFailed onRetry={() => setAttempt((n) => n + 1)} />
         ) : reminders.length === 0 ? (
           <div className="text-center py-10 text-muted-foreground text-sm border rounded-xl">
             {t("admin.settings.noReminders")}

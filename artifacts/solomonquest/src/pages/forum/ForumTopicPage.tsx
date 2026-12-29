@@ -239,7 +239,10 @@ function ReactionBar({
             key={type}
             onClick={() => onReact(type)}
             disabled={disabled}
+            type="button"
             title={t(labelKey)}
+            aria-label={count > 0 ? `${t(labelKey)}, ${count}` : t(labelKey)}
+            aria-pressed={active}
             className={cn(
               "inline-flex items-center gap-1 px-2.5 py-1 min-h-9 sm:min-h-0 rounded-full text-xs font-medium border transition-all",
               "hover:scale-105 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
@@ -304,7 +307,7 @@ function CommentCard({
               <button
                 onClick={() => onDelete(comment.id)}
                 className={cn(
-                  "opacity-0 group-hover:opacity-100 transition-opacity",
+                  "opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity",
                   "text-muted-foreground hover:text-destructive text-xs flex items-center gap-1 rounded px-1.5 py-0.5",
                   "hover:bg-destructive/10 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
                 )}
@@ -371,28 +374,27 @@ function ForumTopicPageContent() {
   // ── Fetch topic (the single GET returns the topic's own comments too,
   // there is no separate "list comments" endpoint) ──
   const [failed, setFailed] = useState(false);
-  const fetchTopic = useCallback(async () => {
+  /** `quiet`: the page stays as it is meanwhile (it went blank after every reply, and the place on it was lost). */
+  const fetchTopic = useCallback(async (quiet = false) => {
     if (!topicId) return;
-    setIsLoadingTopic(true);
-    setIsLoadingComments(true);
-    setFailed(false);
+    if (!quiet) {
+      setIsLoadingTopic(true);
+      setIsLoadingComments(true);
+      setFailed(false);
+    }
     try {
       const res = await apiFetch(`/api/forum/topics/${topicId}`);
       const raw = await okJson(res);
       setTopic(normalizeTopic(raw));
       setComments(((raw.comments ?? []) as any[]).map(normalizeComment));
     } catch (err: any) {
-      setFailed(loadFailed(err));
+      if (!quiet) setFailed(loadFailed(err));
     } finally {
       setIsLoadingTopic(false);
       setIsLoadingComments(false);
     }
   }, [topicId]);
 
-  // Kept as an alias so the rest of the file (posting a comment, deleting
-  // one, etc.) can ask for a fresh comment list without duplicating the
-  // fetch — refetching the topic is the only way to get one.
-  const fetchComments = fetchTopic;
 
   // ── Realtime subscription ──
   useEffect(() => {
@@ -408,20 +410,8 @@ function ForumTopicPageContent() {
           table: "forum_comments",
           filter: `topic_id=eq.${topicId}`,
         },
-        (payload) => {
-          const newRow = payload.new as ForumComment;
-          setComments((prev) => {
-            if (prev.some((c) => c.id === newRow.id)) return prev;
-            return [
-              ...prev,
-              {
-                ...newRow,
-                reaction_counts: defaultReactions(),
-                my_reaction: null,
-              },
-            ];
-          });
-        }
+        // The row alone carries no name to show: read the replies again, quietly.
+        () => void fetchTopic(true)
       )
       .on(
         "postgres_changes",
@@ -443,10 +433,10 @@ function ForumTopicPageContent() {
       supabase.removeChannel(channel);
       channelRef.current = null;
     };
-  }, [topicId]);
+  }, [topicId, fetchTopic]);
 
   useEffect(() => {
-    fetchTopic();
+    void fetchTopic();
   }, [fetchTopic]);
 
   // ── Topic reaction ──
@@ -566,11 +556,11 @@ function ForumTopicPageContent() {
       });
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
-        throw new Error((err as any).message ?? t("forum.topic.postFailed"));
+        throw new Error((err as any).error ?? (err as any).message ?? t("forum.topic.postFailed"));
       }
       setNewComment("");
       setMentionedUserIds([]);
-      fetchComments(); // fallback refresh; realtime handles live append
+      await fetchTopic(true);
       toast.success(t("forum.topic.posted"));
       setTimeout(() => commentEndRef.current?.scrollIntoView({ behavior: "smooth" }), 200);
     } catch (err: any) {
@@ -787,8 +777,8 @@ function ForumTopicPageContent() {
           <div className="px-5 py-4 border-b bg-muted/20">
             <div className="flex items-center gap-3">
               <Avatar
-                name={[user.first_name, user.last_name].filter(Boolean).join(" ") || t("forum.topic.me")}
-                url={(user as any).avatar_url}
+                name={[user.firstName, user.lastName].filter(Boolean).join(" ") || t("forum.topic.me")}
+                url={user.avatarUrl}
                 size="sm"
               />
               <span className="text-sm font-medium text-foreground">

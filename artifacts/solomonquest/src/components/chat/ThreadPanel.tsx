@@ -81,6 +81,14 @@ export function ThreadPanel({
     };
   }, [channelId, parent.id, attempt]);
 
+  // Closed: the keyboard goes back to where the thread was opened from.
+  useEffect(() => {
+    const opener = document.activeElement as HTMLElement | null;
+    return () => {
+      if (opener?.isConnected && document.activeElement === document.body) opener.focus({ preventScroll: true });
+    };
+  }, []);
+
   // Focus: the composer on desktop, the heading on phones (no surprise keyboard).
   useEffect(() => {
     if (mobile) headingRef.current?.focus();
@@ -274,7 +282,7 @@ export function ThreadPanel({
         />
         <div className="flex items-center gap-3 px-4 my-3 text-xs text-muted-foreground">
           <span>
-            {t("chat.row.replies", { count: replies.length })}
+            {t("chat.row.replies", { count: loading || failed ? Math.max(parent.thread_count ?? 0, replies.length) : replies.length })}
           </span>
           <span className="h-px flex-1 bg-border" />
         </div>

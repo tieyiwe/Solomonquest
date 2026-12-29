@@ -232,7 +232,7 @@ export async function walkJourneys(env) {
   // The server answers who one is and nothing else: a page says that it couldn't load, and never
   // "nothing here yet", which reads as "it is all gone" or "there is nothing to do".
   // Standing explanations that say "no" or "nothing" whatever the reads answered.
-  const STANDING = ["nothing else is needed", "No payment processor is connected yet", "They belong to no school"];
+  const STANDING = ["nothing else is needed", "No payment processor is connected yet", "They belong to no school", "Nothing was changed"];
   const KNOWN = /^\/api\/(notes|notifications\/unread-count|permissions\/my|me\/email-verification|auth\/me|me\/(memberships|active-school|schools)|schools\/[^/]+|platform\/status|features?|presence)/;
   for (const [who, dev, lang] of [["owner", "iPhone 13", "en"], ["teacher", "iPhone SE", "en"], ["student", "iPhone 13", "en"], ["parent", "iPhone SE", "en"], ["super admin", "Desktop", "en"]]) {
     setWorld("multi");
@@ -250,7 +250,7 @@ export async function walkJourneys(env) {
           });
           await page.goto(BASE + p, { waitUntil: "load" });
           await settle(page, 6500);
-          const r = await page.evaluate((STANDING) => {
+          const looks = () => page.evaluate((STANDING) => {
             const seen = (e) => e.getClientRects().length;
             const main = document.querySelector("main") ?? document.body;
             const words = STANDING.reduce((w, x) => w.replaceAll(x, " "), main.innerText.replace(/\s+/g, " "));
@@ -259,11 +259,23 @@ export async function walkJourneys(env) {
               loading: [...main.querySelectorAll(".animate-spin,.animate-pulse")].filter((e) => seen(e) && !e.textContent.trim()).length, blank: words.trim().length < 20 };
           }, STANDING);
           const bad = [];
-          if (refused.length) {
-            if (!r.said) bad.push(`nothing says that ${[...new Set(refused)].slice(0, 4).join(", ")} couldn't be read`);
-            if (r.empty.length) bad.push(`"${r.empty.join('" "')}"`);
-            if (r.loading) bad.push(`still loading (${r.loading})`);
-            if (r.blank) bad.push("blank");
+          const judge = async (where) => {
+            const r = await looks(), what = [...new Set(refused)].slice(0, 4).join(", ");
+            if (!refused.length) return;
+            if (!r.said) bad.push(`${where}nothing says that ${what} couldn't be read`);
+            if (r.empty.length) bad.push(`${where}"${r.empty.join('" "')}"`);
+            if (r.loading) bad.push(`${where}still loading (${r.loading})`);
+            if (r.blank) bad.push(`${where}blank`);
+          };
+          await judge("");
+          // Every tab of the page as well: it reads its own things.
+          const tabs = page.locator("main [role=tab]:visible:not([disabled])"), n = p.includes("?tab=") ? 0 : await tabs.count();
+          for (let i = 1; i < Math.min(n, 9); i++) {
+            const name = (await tabs.nth(i).innerText().catch(() => "")).trim();
+            refused.length = 0;
+            await tabs.nth(i).click({ timeout: 2000 }).catch(() => {});
+            await settle(page, 3500);
+            await judge(`[${name}] `);
           }
           const line = `${who} ${p.replace(/[0-9a-f]{8}-[0-9a-f-]{27}/g, "ID")}: ${bad.join(" | ")}`;
           if (process.env.WALK_LOG) fs.appendFileSync(process.env.WALK_LOG, `DOWN ${line || "ok"}\n`);

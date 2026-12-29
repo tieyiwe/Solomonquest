@@ -2093,7 +2093,7 @@ export async function journeys(env) {
     expect(cut === 0, `${cut} steps cut off`);
     // Nothing can be skipped, and each gap is named.
     const next = page.getByTestId("sponsor-continue");
-    const says = async (re, what) => { await tap(next, "Continue (sponsor step)"); const m = await page.getByTestId("sponsor-missing").innerText().catch(() => ""); expect(re.test(m), `${what}: says "${m}"`); };
+    const says = async (re, what) => { await tap(next, "Continue (sponsor step)"); const m = await page.getByTestId("sponsor-missing").innerText().catch(() => ""); expect(re.test(m), `${what}: says "${m}"`); const at = await page.evaluate(() => document.activeElement?.id); expect(at?.startsWith("sp-"), `${what}: the keyboard is not taken to the box (${at})`); };
     await says(/name/i, "no student");
     await page.locator("#sp-first").fill("Stella");
     await page.locator("#sp-last").fill("Star");

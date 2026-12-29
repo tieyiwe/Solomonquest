@@ -21,7 +21,12 @@ export function useTour(role?: UserRole | null) {
     // Not for platform staff viewing or assisting a school: the tour is the school admin's.
     if (!role || langPending || isInsideSchool()) return;
     const key = getTourKey(role);
-    const done = localStorage.getItem(key);
+    let done: string | null = null;
+    try {
+      done = localStorage.getItem(key);
+    } catch {
+      return undefined; // storage blocked: it could never be remembered as seen
+    }
     if (!done) {
       // Small delay so layouts render first
       const t = setTimeout(() => setShowTour(true), 800);

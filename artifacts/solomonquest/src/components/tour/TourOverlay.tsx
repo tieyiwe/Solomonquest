@@ -1,5 +1,5 @@
-import { useState, useEffect, useCallback } from "react";
-import { createPortal } from "react-dom";
+import { useState, useEffect, useCallback, useRef } from "react";
+import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { Button } from "@/components/ui/button";
 import { X, ChevronLeft, ChevronRight, Sparkles } from "lucide-react";
 import { getTourSteps, getTourKey, type UserRole } from "./tourData";
@@ -19,6 +19,7 @@ export function TourOverlay({ role, onClose }: TourOverlayProps) {
   // Closing: the overlay fades for 300ms; meanwhile it takes no taps and is
   // hidden from assistive tech (and from a second "Get Started" tap).
   const [closing, setClosing] = useState(false);
+  const nextButton = useRef<HTMLButtonElement>(null);
 
   // Fade in on mount
   useEffect(() => {
@@ -69,9 +70,18 @@ export function TourOverlay({ role, onClose }: TourOverlayProps) {
       : "opacity-0 -translate-x-8"
     : "opacity-100 translate-x-0";
 
-  return createPortal(
-    <div
-      className="fixed inset-0 z-[9999] flex items-center justify-center p-4 pb-[max(1rem,env(safe-area-inset-bottom))]"
+  // A real dialog: a screen reader hears that it opened and what it says, the
+  // keyboard stays in it, Escape skips it, and the place on the page is kept.
+  // Turned sideways a phone is shorter than the card: it scrolls.
+  return (
+    <DialogPrimitive.Root open={!closing} onOpenChange={(o) => { if (!o && !closing) handleClose(); }}>
+    <DialogPrimitive.Portal forceMount>
+    <DialogPrimitive.Content
+      forceMount
+      aria-describedby="tour-step-text"
+      onPointerDownOutside={(e) => e.preventDefault()}
+      onOpenAutoFocus={(e) => { e.preventDefault(); nextButton.current?.focus(); }}
+      className="fixed inset-0 z-[9999] flex overflow-y-auto outline-none p-4 pb-[max(1rem,env(safe-area-inset-bottom))]"
       aria-hidden={closing || undefined}
       style={{
         pointerEvents: closing ? "none" : undefined,
@@ -82,7 +92,7 @@ export function TourOverlay({ role, onClose }: TourOverlayProps) {
       }}
     >
       <div
-        className="w-full max-w-lg bg-card rounded-2xl shadow-2xl overflow-hidden"
+        className="m-auto w-full max-w-lg shrink-0 bg-card rounded-2xl shadow-2xl overflow-hidden"
         style={{
           transform: visible ? "scale(1)" : "scale(0.92)",
           transition: "transform 0.35s cubic-bezier(.22,.68,0,1.2)",
@@ -124,8 +134,10 @@ export function TourOverlay({ role, onClose }: TourOverlayProps) {
 
         {/* Text */}
         <div className={`px-6 pt-5 pb-2 transition-all duration-280 ease-out ${slideClass}`}>
-          <h2 className="text-xl font-bold text-foreground mb-2">{step.title}</h2>
-          <p className="text-sm text-muted-foreground leading-relaxed">{step.description}</p>
+          <div id="tour-step-text" aria-live="polite">
+            <DialogPrimitive.Title className="text-xl font-bold text-foreground mb-2">{step.title}</DialogPrimitive.Title>
+            <p className="text-sm text-muted-foreground leading-relaxed">{step.description}</p>
+          </div>
           {step.tip && (
             <div className="mt-3 flex items-start gap-2 bg-primary/5 border border-primary/10 rounded-lg px-3 py-2">
               <span className="text-primary text-sm mt-0.5 shrink-0">💡</span>
@@ -146,6 +158,7 @@ export function TourOverlay({ role, onClose }: TourOverlayProps) {
                   : "w-2 h-2 bg-muted hover:bg-muted-foreground/30"
               }`}
               aria-label={t("tour.goToStep", { n: i + 1 })}
+              aria-current={i === currentStep ? "step" : undefined}
             />
           ))}
         </div>
@@ -167,7 +180,7 @@ export function TourOverlay({ role, onClose }: TourOverlayProps) {
                 {t("common.back")}
               </Button>
             )}
-            <Button size="sm" onClick={handleNext} className="px-5">
+            <Button ref={nextButton} size="sm" onClick={handleNext} className="px-5">
               {isLast ? (
                 t("tour.getStarted")
               ) : (
@@ -180,8 +193,9 @@ export function TourOverlay({ role, onClose }: TourOverlayProps) {
           </div>
         </div>
       </div>
-    </div>,
-    document.body
+    </DialogPrimitive.Content>
+    </DialogPrimitive.Portal>
+    </DialogPrimitive.Root>
   );
 }
 

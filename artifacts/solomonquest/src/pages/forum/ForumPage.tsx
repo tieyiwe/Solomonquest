@@ -557,7 +557,9 @@ function FilterPill({
 }) {
   return (
     <button
+      type="button"
       onClick={onClick}
+      aria-pressed={active}
       className={cn(
         "shrink-0 px-3 py-2 min-h-10 sm:min-h-0 sm:py-1 rounded-full text-sm font-medium transition-all whitespace-nowrap max-w-[16rem] truncate",
         active
