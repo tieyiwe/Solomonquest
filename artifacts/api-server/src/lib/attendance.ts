@@ -76,6 +76,20 @@ export function scheduledOn(c: CourseScheduleRow, date: string): boolean {
   return days.includes(weekdayOf(date));
 }
 
+/**
+ * Does the course have class on `date` (today): its schedule, a one-off live
+ * class, a session already opened (by the teacher, or by the roll), or a live
+ * video class running now? Students can only be there by themselves on such a day.
+ */
+export async function hasClassOn(course: CourseScheduleRow, date: string): Promise<boolean> {
+  if (scheduledOn(course, date)) return true;
+  const [{ data: sess }, { data: video }] = await Promise.all([
+    supabaseAdmin.from("attendance_sessions").select("id").eq("course_id", course.id).eq("session_date", date).maybeSingle(),
+    supabaseAdmin.from("video_sessions").select("id").eq("course_id", course.id).eq("is_active", true).gte("started_at", liveSince()).limit(1),
+  ]);
+  return !!sess || (video ?? []).length > 0;
+}
+
 /** The scheduled start of the session on `date` as an ISO instant, when the course has a meeting time. */
 export function scheduledStart(c: CourseScheduleRow, date: string): string | null {
   if (!c.meeting_time || !/^([01]\d|2[0-3]):[0-5]\d$/.test(c.meeting_time)) return null;

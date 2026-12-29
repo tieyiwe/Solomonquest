@@ -13,10 +13,12 @@ import {
   COURSE_SCHEDULE_COLUMNS,
   courseTimezone,
   ensureSession,
+  hasClassOn,
   isEnrolledStudent,
   liveSince,
   localDate,
   recordArrival,
+  scheduledOn,
   startedRecently,
   type ArrivalMethod,
   type CourseScheduleRow,
@@ -31,7 +33,7 @@ const router: IRouter = Router();
  * Automatic attendance from calls: an enrolled student of the course who
  * opens its live video session (POST /video/sessions/:id/join) or joins a
  * group call in the course's chat channel (POST /video/chat-calls) is marked
- * present for that day (late after the session start + grace window). First
+ * present for that day, when the course has class (late after the session start + grace window). First
  * join wins, rejoins only update the last-join time, and a teacher's mark
  * is never changed. Teachers, admins and anyone not actively enrolled are
  * not recorded; calls in channels with no course (school-wide, DMs, private
@@ -49,11 +51,28 @@ async function captureCallAttendance(
     const course = data as unknown as CourseScheduleRow | null;
     if (!course || course.school_id !== req.schoolId) return null;
     if (!(await isEnrolledStudent(course, req.userId, req.userRole))) return null;
+    // Any student can ring the course's chat, any evening: that alone is not a
+    // class (the same days as checking in by oneself).
+    if (method === "call" && !(await hasClassOn(course, localDate(courseTimezone(course))))) return null;
     const r = await recordArrival(course, req.userId, method, { startsAt: startsAt ?? null });
     return { status: r.status, recorded: r.recorded, alreadyRecorded: r.alreadyRecorded, checkedInAt: r.checkedInAt, sessionDate: r.sessionDate };
   } catch (err) {
     logger.warn({ err }, "attendance capture from call failed");
     return null;
+  }
+}
+
+/** The course's teacher in its chat call (started or joined): that makes it a class today, whatever the schedule says. */
+async function openCallSession(req: AuthenticatedRequest, courseId: string | null): Promise<void> {
+  if (!courseId || req.userRole !== "teacher") return;
+  try {
+    const { data } = await supabaseAdmin.from("courses").select(COURSE_SCHEDULE_COLUMNS).eq("id", courseId).maybeSingle();
+    const course = data as unknown as CourseScheduleRow | null;
+    if (!course || course.school_id !== req.schoolId || course.teacher_id !== req.userId) return;
+    const today = localDate(courseTimezone(course));
+    await ensureSession(course, today, { source: "call", startedBy: req.userId, startsAt: scheduledOn(course, today) ? null : new Date().toISOString() });
+  } catch (err) {
+    logger.warn({ err }, "could not open attendance session for a course call");
   }
 }
 
@@ -317,6 +336,7 @@ router.post("/video/chat-calls", requireAuth, requireSchoolFeature("video_calls"
     // Course channels: joining (or starting) the call is attendance.
     const { data: channel } = await supabaseAdmin.from("chat_channels").select("id, course_id").eq("id", channel_id).maybeSingle();
     const channelCourseId = (channel?.course_id as string | null) ?? null;
+    await openCallSession(req, channelCourseId);
 
     if (existingCall) {
       // A call nobody ever ended is reused weeks later: "late" isn't measured from back then.
