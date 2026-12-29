@@ -3,7 +3,7 @@ import { featuresFor } from "../lib/roleFeatures";
 import { supabaseAdmin } from "../lib/supabase";
 import { activeCourseIdsOf } from "../lib/courseAccess";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
-import { mapExtension, type Extension } from "../lib/lateWork";
+import { effectiveDueDate, mapExtension, type Extension } from "../lib/lateWork";
 
 const router: IRouter = Router();
 
@@ -180,7 +180,7 @@ router.get("/calendar", requireAuth, async (req: AuthenticatedRequest, res): Pro
           link: courseLink(role, a.course_id as string),
         });
       }
-      const date = extByAssignment.get(a.id as string)?.extendedDueAt ?? (a.due_date as string | null);
+      const date = effectiveDueDate(a.due_date as string | null, extByAssignment.get(a.id as string));
       if (!inWindow(date)) continue;
       events.push({
         id: a.id as string,

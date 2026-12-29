@@ -281,7 +281,10 @@ export async function computeCourseGrade(courseId: string, studentId: string, op
       .from("assignments")
       .select("id, points_possible, submissions:submissions(grade, student_id)")
       .eq("course_id", courseId)
-      .eq("is_published", true),
+      .eq("is_published", true)
+      // This student's only: the database hands over at most 1,000 rows of an
+      // embedded list, and in a bigger course theirs could be left out.
+      .eq("submissions.student_id", studentId),
     // "*": tolerates a database without release_scores_immediately.
     supabaseAdmin.from("quizzes").select("*").eq("course_id", courseId),
     supabaseAdmin.from("attendance").select("status").eq("course_id", courseId).eq("student_id", studentId),

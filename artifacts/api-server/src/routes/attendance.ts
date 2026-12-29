@@ -20,6 +20,7 @@ import {
   isIsoDate,
   isSchoolAdmin,
   loadMarkableCourse,
+  hasClassOn,
   liveSince,
   localDate,
   recordArrival,
@@ -777,15 +778,7 @@ router.post("/attendance/checkin", requireAuth, async (req: AuthenticatedRequest
   // one-off live class date, a session the teacher started today, or a live
   // video session running now).
   const today = localDate(courseTimezone(course));
-  let meets = scheduledOn(course, today);
-  if (!meets) {
-    const [{ data: sess }, { data: video }] = await Promise.all([
-      supabaseAdmin.from("attendance_sessions").select("id").eq("course_id", course.id).eq("session_date", today).maybeSingle(),
-      supabaseAdmin.from("video_sessions").select("id").eq("course_id", course.id).eq("is_active", true).gte("started_at", liveSince()).limit(1),
-    ]);
-    meets = !!sess || (video ?? []).length > 0;
-  }
-  if (!meets) {
+  if (!(await hasClassOn(course, today))) {
     res.status(400).json({ error: "No live class scheduled for today" });
     return;
   }

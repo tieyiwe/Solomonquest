@@ -581,6 +581,9 @@ export default function StudentQuizTake() {
         setSaveState("saved");
         // Answers changed while that save was on its way.
         if (JSON.stringify({ answers: answersRef.current }) !== st.saved) void pushAnswers();
+        // The server has them all: the copy here is only for what it doesn't
+        // have. Left behind, it went on top of newer answers given on another device.
+        else writeLocalAnswers(attemptId, null);
         return;
       }
       setSaveState("error");
@@ -592,6 +595,11 @@ export default function StudentQuizTake() {
   );
   useEffect(() => {
     if (!started || submitted || !attemptId) return;
+    if (JSON.stringify({ answers }) === saver.current.saved) {
+      writeLocalAnswers(attemptId, null);
+      setSaveState((v) => (v === "error" ? "saved" : v));
+      return;
+    }
     writeLocalAnswers(attemptId, answers);
     if (!online) {
       setSaveState("error");

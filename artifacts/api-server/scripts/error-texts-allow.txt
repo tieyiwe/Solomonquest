@@ -21,6 +21,7 @@ The course has no published assignments | has a code; the page says it (certific
 {{1}} assignment(s) not yet submitted and graded | has a code; the page says it (certificates)
 Course grade {{1}}% is below the {{2}}% pass mark | has a code; the page says it (certificates)
 Course content {{1}}% complete | has a code; the page says it (certificates)
+A quiz is still waiting to be marked | has a code; the page says it (certificates)
 Course progress could not be checked | has a code; the page says it (certificates)
 Certificate of Completion | starting text of a document or message the school edits
 This is to certify that {studentName} has successfully completed {courseName} at {schoolName}, awarded on {date}. | starting text of a document or message the school edits

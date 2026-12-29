@@ -4,6 +4,7 @@ import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { schoolRolesOf } from "../lib/tenant";
 import { computeCourseGrade, computeCourseGrades } from "../lib/gradingEngine";
 import {
+  awaitingQuizMarks,
   canIssue,
   getCertificateSettings,
   issueCertificate,
@@ -222,6 +223,9 @@ async function computePendingCertificates(schoolId: string) {
     const batch = await computeCourseGrades(courseId, candidates);
     const grades = candidates.map((sid) => [sid, batch.get(sid)?.overallPercent ?? null] as const);
     let passing = grades.filter(([, pct]) => pct !== null && pct >= settings.passPercent);
+    if (passing.length === 0) continue;
+    const waiting = await awaitingQuizMarks(courseId, passing.map(([sid]) => sid));
+    passing = passing.filter(([sid]) => !waiting.has(sid));
     if (passing.length === 0) continue;
     // Everything in the course's modules done too, as for automatic issuing
     // (lib/certificates.ts checkCourseEligibility).

@@ -678,6 +678,7 @@
  "Please keep messages under 4,000 characters.": "Tafadhali andika ujumbe usiozidi herufi 4,000.",
  "Please try again.": "Tafadhali jaribu tena.",
  "Please wait {{1}} seconds before asking for another code.": "Subiri sekunde {{1}} kabla ya kuomba msimbo mwingine.",
+ "A student already has {{1}} points on this assignment. Change that grade first, or make it worth at least {{2}} points.": "Mwanafunzi mmoja tayari ana alama {{1}} kwenye kazi hii. Badilisha alama hiyo kwanza, au ifanye kazi hii iwe na thamani ya angalau alama {{2}}.",
  "Points must be a whole number between 0 and {{1}}": "Alama lazima ziwe namba kamili kuanzia 0 hadi {{1}}",
  "Points must be between 0 and 1000": "Alama lazima ziwe kati ya 0 na 1000",
  "Points must be between 0 and {{1}}": "Alama lazima ziwe kati ya 0 na {{1}}",

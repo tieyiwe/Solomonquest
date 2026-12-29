@@ -87,4 +87,28 @@ await check("a live class nobody ended is over after a few hours: not listed, ca
   ok(await call("POST", "/attendance/checkin", "s1", { course_id: u("cA") }), "check-in to a class running now");
 });
 
+await check("a call students start in the course chat on a day without class is no attendance; one the teacher starts or joins, or on a class day, is", async () => {
+  const ch = "00000000-0000-4000-b000-0000000000c1";
+  const none = `update courses set meeting_days = '{}', is_live = false, class_date = null where id = '${u("cA")}'; delete from attendance; delete from attendance_sessions; delete from chat_calls`;
+  sql(`${none};
+       insert into chat_channels (id, school_id, course_id, name, type) values ('${ch}', '${u("sA")}', '${u("cA")}', 'Biology', 'course');
+       insert into chat_channel_members (channel_id, user_id) values ('${ch}', '${u("s1")}'), ('${ch}', '${u("s2")}'), ('${ch}', '${u("tA")}')`);
+  const join = async (who) => { const r = await call("POST", "/video/chat-calls", who, { channel_id: ch }); expect(r.status === 200 || r.status === 201, `${who}: ${r.status} ${r.text.slice(0, 200)}`); return r.json.attendance; };
+  const marks = () => one(`select coalesce(string_agg(student_id::text || ' ' || status, ', '), 'none') from attendance`);
+  const sessions = () => one(`select count(*) from attendance_sessions`);
+  // Sunday evening: Sam rings the class chat, Sue picks up. Nobody teaches.
+  const a = await join("s1"); await join("s2");
+  expect(marks() === "none" && sessions() === "0" && !a?.recorded, `students gave themselves a class: ${marks()}, ${sessions()} session(s)`);
+  expect((await call("POST", "/attendance/checkin", "s1", { course_id: u("cA") })).status === 400, "and the check-in opened with it");
+  // The teacher joins the same call: now it is a class.
+  await join("tA");
+  expect((await join("s2"))?.recorded === true && marks().startsWith(u("s2")), `after the teacher joined: ${marks()}`);
+  // A call the teacher starts.
+  sql(none); await join("tA");
+  expect((await join("s1"))?.recorded === true, `the teacher's own call: ${marks()}`);
+  // On a day the course meets, a student may be the first in the call.
+  sql(`${none}; update courses set meeting_days = '{0,1,2,3,4,5,6}' where id = '${u("cA")}'`);
+  expect((await join("s1"))?.recorded === true, `on a class day: ${marks()}`);
+});
+
 process.exit(ctx.finish() ? 1 : 0);
