@@ -67,6 +67,7 @@ const KNOWN_REASONS = new Set([
   "busy",
   "rate_limited",
   "not_attempted",
+  "answer_lost",
   "stopped",
   "error",
 ]);
@@ -163,7 +164,9 @@ export function BulkRunDialog({
         const status = (err as { status?: number })?.status;
         const refusal = (err as { body?: { code?: string } })?.body?.code;
         const code = refusal && KNOWN_REASONS.has(refusal) ? refusal : status === 429 ? "rate_limited" : status === 409 ? "busy" : "not_attempted";
-        for (const id of ids.slice(i)) all.push({ id, outcome: "failed", code, error: (err as Error)?.message });
+        // No answer, or one from in between: these may well be done, only what comes after was never sent.
+        const lost = code === "not_attempted" && (status === undefined || status >= 502);
+        for (const id of ids.slice(i)) all.push({ id, outcome: "failed", code: lost && chunk.includes(id) ? "answer_lost" : code, error: (err as Error)?.message });
         setResults([...all]);
         break;
       }

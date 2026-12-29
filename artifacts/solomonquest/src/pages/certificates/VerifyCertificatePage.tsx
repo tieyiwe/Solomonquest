@@ -24,6 +24,8 @@ export default function VerifyCertificatePage() {
   const [, setLocation] = useLocation();
   const code = (params.code ?? "").trim();
   const [input, setInput] = useState(code);
+  // The same number again (after a failure): asked again.
+  const [attempt, setAttempt] = useState(0);
   const [state, setState] = useState<{
     loading: boolean;
     result: VerifyResult | null;
@@ -55,12 +57,12 @@ export default function VerifyCertificatePage() {
         setState({ loading: false, result: (await r.json()) as VerifyResult, notFound: false, error: null });
       })
       .catch(
-        (e) => !cancelled && setState({ loading: false, result: null, notFound: false, error: (e as Error).message }),
+        () => !cancelled && setState({ loading: false, result: null, notFound: false, error: t("verify.cert.unavailable") }),
       );
     return () => {
       cancelled = true;
     };
-  }, [code]);
+  }, [code, attempt]);
 
   useEffect(() => {
     document.title = t("verify.cert.docTitle");
@@ -86,7 +88,8 @@ export default function VerifyCertificatePage() {
             onSubmit={(e) => {
               e.preventDefault();
               const c = input.trim().toUpperCase();
-              if (c) setLocation(`/verify/${encodeURIComponent(c)}`);
+              if (c === code) setAttempt((n) => n + 1);
+              else if (c) setLocation(`/verify/${encodeURIComponent(c)}`);
             }}
           >
             <label htmlFor="cert-number" className="sr-only">
@@ -94,6 +97,7 @@ export default function VerifyCertificatePage() {
             </label>
             <Input
               id="cert-number"
+              required
               value={input}
               onChange={(e) => setInput(e.target.value)}
               placeholder={t("verify.cert.placeholder")}

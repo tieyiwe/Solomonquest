@@ -497,4 +497,49 @@ export async function stepJourneys(env) {
     await c.close();
     expect(issues.length === 0, issues.join("\n     "));
   });
+
+  await scheck("many at once: when the answer is lost, it says that it isn't known whether they were done, not that they weren't", async () => {
+    const { c, page } = await open("own", "/dashboard/admin/courses", { dev: "Desktop" });
+    await page.route((x) => x.pathname.startsWith("/api/bulk/"), async (r) => {
+      const x = new URL(r.request().url()), headers = { ...r.request().headers() };
+      delete headers.host;
+      await r.fetch({ url: API + x.pathname, headers });
+      return r.abort();
+    });
+    await page.getByTestId("bulk-row-checkbox").first().click();
+    await page.getByTestId("bulk-courses-unpublish").first().click();
+    await page.getByTestId("bulk-run").click();
+    const said = await page.getByTestId("bulk-not-done").innerText();
+    c.__problems.length = 0;
+    await c.close();
+    expect(!/Not sent/i.test(said), `it was done, and the page says: ${said.replace(/\s+/g, " ")}`);
+  });
+
+  await scheck("checking a certificate while the line is down: said in words, and the same number can be checked again", async () => {
+    const { c, page } = await open(null, "/verify", { lang: "fr" });
+    let down = true, asked = 0;
+    await page.route((x) => x.pathname.startsWith("/api/certificates/verify/"), (r) => { asked++; return down ? r.abort() : r.fallback(); });
+    await page.locator("#cert-number").fill("QX-NOPE-1");
+    await page.locator("form button[type=submit]").first().click();
+    await page.waitForTimeout(1200);
+    const said = await page.locator("[aria-live=polite]").first().innerText();
+    down = false;
+    await page.locator("form button[type=submit]").first().click();
+    await page.waitForTimeout(1500);
+    c.__problems.length = 0;
+    await c.close();
+    expect(!/fetch/i.test(said) && asked === 2, `said "${said}"; pressing the button again asked ${asked - 1} more times`);
+  });
+
+  await scheck("back from the payment page while the server can't say whether the money came: the page says not to pay again", async () => {
+    sql(`update student_applications set fee_status = 'awaiting_payment', fee_amount_cents = 5000, fee_currency = 'usd', status = 'submitted' where id = '${u("app_sA_1")}'`);
+    const { c, page } = await open("sA1", "/dashboard/student", { lang: "fr" });
+    await page.route((x) => x.pathname.endsWith("/fee-checkout/confirm"), (r) => r.fulfill({ status: 503, contentType: "application/json", body: '{"error":"down"}' }));
+    await page.goto(`${BASE}/applications/${u("app_sA_1")}?checkout=success`, { waitUntil: "load" });
+    await page.waitForTimeout(11000);
+    const words = (await page.locator("main").last().innerText()).replace(/\s+/g, " ");
+    c.__problems.length = 0;
+    await c.close();
+    expect(/Ne payez pas une deuxième fois/.test(words), `it only asks for the money again: ${words.slice(0, 500)}`);
+  });
 }

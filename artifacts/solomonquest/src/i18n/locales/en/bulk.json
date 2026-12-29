@@ -47,6 +47,7 @@
     "platform_account": "A platform staff account can't be admitted",
     "applicant_missing": "The applicant's account no longer exists",
     "already_approved": "Already approved and enrolled",
+    "answer_lost": "The connection was lost, so we don't know if this was done. Check the list before you try again.",
     "not_attempted": "Not sent: the request was refused. Try again.",
     "error": "Something went wrong",
     "owns_school": "Owns a school. Transfer ownership first.",

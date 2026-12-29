@@ -47,6 +47,7 @@
     "platform_account": "Uma conta da equipe da plataforma não pode ser admitida",
     "applicant_missing": "A conta do candidato não existe mais",
     "already_approved": "Já aprovado e matriculado",
+    "answer_lost": "A conexão caiu, então não sabemos se isto foi feito. Confira a lista antes de tentar de novo.",
     "not_attempted": "Não enviado: a solicitação foi recusada. Tente novamente.",
     "error": "Algo deu errado",
     "owns_school": "É dono de uma escola. Transfira a propriedade primeiro.",

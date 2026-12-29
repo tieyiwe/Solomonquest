@@ -1,3 +1,4 @@
+import { StillConfirming } from "@/components/payments/StillConfirming";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { dropReturnParam } from "@/lib/returnParam";
 import { paymentCodeMessage } from "@/lib/paymentErrors";
@@ -46,6 +47,7 @@ export default function ApplicationStatus() {
   const queryClient = useQueryClient();
   const [paying, setPaying] = useState(false);
   const [confirming, setConfirming] = useState(false);
+  const [unconfirmed, setUnconfirmed] = useState(false);
   const handledReturn = useRef(false);
 
   const {
@@ -117,11 +119,13 @@ export default function ApplicationStatus() {
         if (r.feeStatus === "paid" || tries >= 5) {
           setConfirming(false);
           if (r.feeStatus === "paid") { toast.success(t("schoolSite.status.paidToast")); dropReturnParam("checkout"); }
+          else setUnconfirmed(true);
           return;
         }
       } catch {
         if (tries >= 5) {
           setConfirming(false);
+          setUnconfirmed(true);
           return;
         }
       }
@@ -284,6 +288,7 @@ export default function ApplicationStatus() {
                   <p className="text-sm text-muted-foreground">
                     {enrolling ? t("schoolSite.enroll.payToEnroll") : cardOk ? t("schoolSite.status.savedBody") : t("zelle.fee.savedBodyZelle")}
                   </p>
+                  {unconfirmed && <StillConfirming />}
                   {cardOk && (
                   <>
                   <Button onClick={payNow} disabled={paying || confirming} className="w-full sm:w-auto">

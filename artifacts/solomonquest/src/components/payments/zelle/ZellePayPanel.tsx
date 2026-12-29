@@ -17,6 +17,7 @@ import {
 import { toast } from "sonner";
 import { Check, CheckCircle2, Clock, Copy, Download, FileText, Loader2, QrCode, Send, XCircle } from "lucide-react";
 import { apiJson, money, toCents } from "@/components/accounting/shared";
+import { LoadFailed } from "@/components/common/States";
 import { cn } from "@/lib/utils";
 import { t } from "@/i18n";
 import { formatDateTime } from "@/i18n/format";
@@ -193,7 +194,9 @@ export function ZellePayPanel({
     }
   };
 
-  if (loadError || !info || !info.zelle) return null;
+  // What is on screen stays when reading it again fails: right after "I've sent it", the whole panel used to vanish.
+  if (!info) return loadError ? <LoadFailed onRetry={() => void load()} /> : null;
+  if (!info.zelle) return null;
   const reports = info.reports;
   if (!available && reports.length === 0) return null;
   const zelle = info.zelle;

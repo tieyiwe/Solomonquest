@@ -1,3 +1,4 @@
+import { StillConfirming } from "@/components/payments/StillConfirming";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { dropReturnParam } from "@/lib/returnParam";
 import { paymentCodeMessage } from "@/lib/paymentErrors";
@@ -67,6 +68,7 @@ export default function GuestApplicationStatus() {
   const queryClient = useQueryClient();
   const [paying, setPaying] = useState(false);
   const [confirming, setConfirming] = useState(false);
+  const [unconfirmed, setUnconfirmed] = useState(false);
   const handledReturn = useRef(false);
 
   // Only the server saying "no such link" makes it invalid; no answer, a busy or a failing server doesn't.
@@ -130,11 +132,13 @@ export default function GuestApplicationStatus() {
         if (r.body.feeStatus === "paid" || tries >= 5) {
           setConfirming(false);
           if (r.body.feeStatus === "paid") { toast.success(t("schoolSite.status.paidToast")); dropReturnParam("checkout"); }
+          else setUnconfirmed(true);
           return;
         }
       } catch {
         if (tries >= 5) {
           setConfirming(false);
+          setUnconfirmed(true);
           return;
         }
       }
@@ -333,6 +337,7 @@ export default function GuestApplicationStatus() {
               {fee.status === "awaiting_payment" && (
                 <>
                   <p className="text-sm text-muted-foreground">{enrolling ? t("schoolSite.enroll.payToEnroll") : t("schoolSite.guestStatus.feeDue")}</p>
+                  {unconfirmed && <StillConfirming />}
                   {cardOk && (
                     <div className="space-y-1.5">
                       <Button onClick={payNow} disabled={paying || confirming} className="w-full sm:w-auto" data-testid="guest-pay-card">

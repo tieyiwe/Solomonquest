@@ -108,8 +108,11 @@ export default function StudentTuition() {
     const checkout = new URLSearchParams(search).get("checkout");
     if (checkout === "success") {
       toast.success(t("student.tuition.paymentReceived"));
-      queryClient.invalidateQueries({ queryKey: ["tuition-payments-me"] });
-      queryClient.invalidateQueries({ queryKey: ["tuition-statement-me"] });
+      // Stripe tells the server a moment later: read again, or the balance still asks for what was just paid.
+      for (const wait of [0, 4000, 12000]) setTimeout(() => {
+        queryClient.invalidateQueries({ queryKey: ["tuition-payments-me"] });
+        queryClient.invalidateQueries({ queryKey: ["tuition-statement-me"] });
+      }, wait);
     } else if (checkout === "cancelled") {
       toast.info(t("student.tuition.paymentCancelled"));
     }
