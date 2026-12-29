@@ -404,7 +404,7 @@ export async function waivePayment(p: AdmissionPaymentRow, actorId: string | nul
 export async function releaseRegistrationDeposits(schoolId: string, studentId: string): Promise<void> {
   const me = await again(async () => must(await supabaseAdmin.from("profiles").select("email").eq("id", studentId).maybeSingle()));
   const email = String(me?.email ?? "").trim().toLowerCase();
-  const open =() => supabaseAdmin.from("student_applications").select("*").eq("school_id", schoolId).not("status", "in", "(approved,rejected)");
+  const open = () => supabaseAdmin.from("student_applications").select("*").eq("school_id", schoolId).not("status", "in", "(approved,rejected)");
   const [own, guest] = await Promise.all([
     open().eq("applicant_id", studentId),
     // Applied without an account, with the address that is now theirs.

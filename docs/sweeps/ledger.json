@@ -1922,7 +1922,11 @@
   "A repair with rules of its own": null,
   "\"Tried once\" that counts a database error as a try": null,
   "Waiting for mail before answering a payment provider": null,
-  "A background line of the test's own step taken for a finding": null
+  "A background line of the test's own step taken for a finding": null,
+  "Belonging taken for trust": null,
+  "Background work with one try": null,
+  "A job that claims everything before it does anything": null,
+  "Suspended by the school and suspended by the platform are two things": null
  },
  "runs": [
   {
