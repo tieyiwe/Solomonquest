@@ -7,7 +7,7 @@
 export const LEAVES = /sign out|log out|d[ée]connexion|toka|exit (school|view)|quitter|print|imprimer|chapisha/i;
 
 /** What `page` does when each of its buttons is pressed: a list of what is wrong. */
-export async function pressAll({ page, c, url, settle, max = 40 }) {
+export async function pressAll({ page, c, url, settle, max = 40, shell = new Set() }) {
   const bad = [], seen = new Set();
   await page.route((x) => /^\/(api|rest|storage)\//.test(x.pathname), (r) => (r.request().method() === "GET" ? r.fallback() : r.fulfill({ status: 503, contentType: "application/json", body: '{"error":"Service temporarily unavailable. Please try again."}' })));
   await page.addInitScript(() => {
@@ -34,11 +34,13 @@ export async function pressAll({ page, c, url, settle, max = 40 }) {
     });
     const name = (b) => (b.getAttribute("aria-label") || b.innerText || b.title || b.id || b.getAttribute("aria-labelledby") || "?").replace(/\s+/g, " ").trim().slice(0, 60);
     // One of each: the same button on every row of a list is pressed once.
-    return window.__buttons.map((b, i) => ({ i, name: name(b), key: `${b.getAttribute("role") ?? "button"}:${b.dataset.testid?.replace(/[0-9a-f-]{30,}/g, "") ?? ""}:${name(b).replace(/\d+/g, "#").replace(/QX_\S+|(?<= )\p{Lu}\w+ \p{Lu}\w+$/gu, "X")}`, on: b.getAttribute("aria-selected") === "true" || b.getAttribute("aria-pressed") === "true" || b.getAttribute("aria-current") === "true" || b.getAttribute("data-state") === "on", type: b.type, form: !!b.form }));
+    return window.__buttons.map((b, i) => ({ i, name: name(b), key: `${b.getAttribute("role") ?? "button"}:${b.dataset.testid?.replace(/[0-9a-f-]{30,}/g, "") ?? ""}:${name(b).replace(/\d+/g, "#").replace(/QX_\S+|(?<= )\p{Lu}\w+ \p{Lu}\w+$/gu, "X")}`, on: b.getAttribute("aria-selected") === "true" || b.getAttribute("aria-pressed") === "true" || b.getAttribute("aria-current") === "true" || b.getAttribute("data-state") === "on" || (b.getAttribute("role") === "radio" && b.getAttribute("aria-checked") === "true"), bar: !b.closest("main,[role=dialog],[role=alertdialog]") }));
   });
   const press = async (b, where) => {
     if (seen.has(where + b.key) || LEAVES.test(b.name) || b.on) return "skip";
     seen.add(where + b.key);
+    // The bars around the page are the same on every page: once per person.
+    if (b.bar && !where) { if (shell.has(b.key)) return "skip"; shell.add(b.key); }
     const was = page.url();
     asked.length = 0;
     await page.evaluate((i) => {

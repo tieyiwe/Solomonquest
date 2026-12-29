@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, Fragment } from "react";
 import { createPortal } from "react-dom";
-import { announceDockPanel, DOCK_PANEL_CLASS, useDockPanelSync } from "@/components/layout/dockEvents";
+import { announceDockPanel, DOCK_PANEL_CLASS, useDockPanelSync, useDockPanelKeyboard } from "@/components/layout/dockEvents";
 import { useLocation } from "wouter";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/lib/supabase";
@@ -153,6 +153,7 @@ export function AgentWidget({ variant = "header" }: { variant?: "header" | "dock
   const closePanel = useCallback(() => setOpen(false), []);
   const panelId = `assistant-${variant}`;
   useDockPanelSync(panelId, closePanel);
+  const panel = useDockPanelKeyboard(open, closePanel);
 
   const canUseAgent =
     user?.role === "admin" || user?.role === "super_admin" || user?.role === "teacher" || user?.role === "staff";
@@ -184,7 +185,8 @@ export function AgentWidget({ variant = "header" }: { variant?: "header" | "dock
     if (!text || loading) return;
     setInput("");
     setPendingAction(null);
-    setMessages((prev) => [...prev, { id: crypto.randomUUID(), role: "user", content: text }]);
+    const asked = crypto.randomUUID();
+    setMessages((prev) => [...prev, { id: asked, role: "user", content: text }]);
     setLoading(true);
     try {
       const res = await authedFetch("/api/agent/chat", {
@@ -205,6 +207,9 @@ export function AgentWidget({ variant = "header" }: { variant?: "header" | "dock
         setLocation(data.path);
       }
     } catch (err: any) {
+      // Not answered: the question goes back into the box, to be sent again.
+      setMessages((prev) => prev.filter((m) => m.id !== asked));
+      setInput((now) => now || text);
       toast.error(err.message || t("assistant.somethingWrong"));
     } finally {
       setLoading(false);
@@ -260,7 +265,7 @@ export function AgentWidget({ variant = "header" }: { variant?: "header" | "dock
 
       {/* Panel */}
       {open && createPortal(
-        <div role="dialog" aria-label={agentName} data-dock-panel="assistant" className={`${DOCK_PANEL_CLASS[variant]} bg-card shadow-2xl border border-border flex flex-col overflow-hidden animate-in fade-in ${variant === "header" ? "slide-in-from-top-2" : "slide-in-from-bottom-4"} duration-200 motion-reduce:animate-none`}>
+        <div ref={panel} tabIndex={-1} role="dialog" aria-label={agentName} data-dock-panel="assistant" className={`${DOCK_PANEL_CLASS[variant]} bg-card shadow-2xl border border-border outline-none flex flex-col overflow-hidden animate-in fade-in ${variant === "header" ? "slide-in-from-top-2" : "slide-in-from-bottom-4"} duration-200 motion-reduce:animate-none`}>
           <div className="relative flex items-center justify-between px-4 py-3.5 shrink-0 bg-brand text-white overflow-hidden">
             <div className="absolute inset-0 opacity-10 bg-[radial-gradient(circle_at_20%_-20%,white,transparent_60%)]" />
             <div className="relative flex items-center gap-2.5">
@@ -277,7 +282,7 @@ export function AgentWidget({ variant = "header" }: { variant?: "header" | "dock
             </button>
           </div>
 
-          <div ref={scrollRef} className="flex-1 overflow-y-auto p-4 space-y-4 bg-muted/30">
+          <div ref={scrollRef} role="log" className="flex-1 overflow-y-auto p-4 space-y-4 bg-muted/30">
             {messages.length === 0 && (
               <div className="text-center text-sm text-muted-foreground mt-8 px-4">
                 <div className="h-12 w-12 mx-auto mb-3 rounded-2xl bg-primary/10 flex items-center justify-center">
@@ -344,7 +349,7 @@ export function AgentWidget({ variant = "header" }: { variant?: "header" | "dock
               onChange={(e) => setInput(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && handleSend()}
               placeholder={t("assistant.placeholder", { name: agentName })}
-              disabled={loading}
+              aria-label={t("assistant.placeholder", { name: agentName })}
               className="rounded-full border-border focus-visible:ring-primary/30"
             />
             <Button aria-label={t("common.send")}

@@ -1,6 +1,6 @@
 import { useCallback, useState } from "react";
 import { createPortal } from "react-dom";
-import { announceDockPanel, DOCK_PANEL_CLASS, useDockPanelSync } from "@/components/layout/dockEvents";
+import { announceDockPanel, DOCK_PANEL_CLASS, useDockPanelSync, useDockPanelKeyboard } from "@/components/layout/dockEvents";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -108,6 +108,7 @@ export function NotesWidget({ variant = "header" }: { variant?: "header" | "dock
   const close = useCallback(() => setOpen(false), []);
   const panelId = `notes-${variant}`;
   useDockPanelSync(panelId, close);
+  const panel = useDockPanelKeyboard(open, close);
 
   const toggle = () => {
     if (!open) announceDockPanel(panelId);
@@ -136,10 +137,12 @@ export function NotesWidget({ variant = "header" }: { variant?: "header" | "dock
 
       {open && createPortal(
         <div
+          ref={panel}
+          tabIndex={-1}
           role="dialog"
           aria-label={t("notes.title")}
           data-dock-panel="notes"
-          className={`${DOCK_PANEL_CLASS[variant]} bg-card shadow-2xl border border-border flex flex-col overflow-hidden animate-in fade-in ${variant === "header" ? "slide-in-from-top-2" : "slide-in-from-bottom-2"} duration-200 motion-reduce:animate-none`}
+          className={`${DOCK_PANEL_CLASS[variant]} bg-card shadow-2xl border border-border outline-none flex flex-col overflow-hidden animate-in fade-in ${variant === "header" ? "slide-in-from-top-2" : "slide-in-from-bottom-2"} duration-200 motion-reduce:animate-none`}
         >
           <div className="flex items-center justify-between gap-2 px-4 py-3 border-b border-border shrink-0">
             <div className="flex items-center gap-2.5 min-w-0">

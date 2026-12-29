@@ -10,6 +10,7 @@ import {
   LifeBuoy, BookOpenCheck, Clock, Zap, Sparkles,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { RememberOpener, useReturnFocus } from "@/hooks/use-return-focus";
 import { LoadFailed } from "@/components/common/States";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/lib/supabase";
@@ -143,6 +144,7 @@ const PALETTE_CLASS =
   "data-[state=open]:animate-in data-[state=open]:fade-in-0 md:data-[state=open]:zoom-in-95 motion-reduce:animate-none";
 
 export function GlobalSearch() {
+  const { opener, onCloseAutoFocus } = useReturnFocus();
   const { user } = useAuth();
   const role = user?.role;
   const [, navigate] = useLocation();
@@ -307,7 +309,9 @@ export function GlobalSearch() {
             style={keyboardStyle ? { bottom: keyboardStyle.bottom } : undefined}
             aria-describedby={undefined}
             data-testid="search-palette"
+            onCloseAutoFocus={onCloseAutoFocus}
           >
+            <RememberOpener opener={opener} />
             <DialogPrimitive.Title className="sr-only">{t("search.open")}</DialogPrimitive.Title>
             <CommandPrimitive shouldFilter={false} loop className="flex min-h-0 flex-1 flex-col">
               <div className="flex items-center gap-2 border-b px-3 md:px-4" cmdk-input-wrapper="">

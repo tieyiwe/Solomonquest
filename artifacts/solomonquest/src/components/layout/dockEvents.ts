@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 
 /**
  * Notes and the assistant share one spot on screen: opening one panel asks
@@ -15,6 +15,32 @@ export function useDockPanelSync(id: string, close: () => void) {
     window.addEventListener("sq-dock-open", onOpen);
     return () => window.removeEventListener("sq-dock-open", onOpen);
   }, [id, close]);
+}
+
+/**
+ * An open panel takes the keyboard (a screen reader says its name), closes on
+ * Escape and gives the keyboard back to what opened it. The page behind stays
+ * usable, so Tab is free to leave. Put the ref on the panel, with tabIndex -1.
+ */
+export function useDockPanelKeyboard(open: boolean, close: () => void) {
+  const panel = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const opener = document.activeElement as HTMLElement | null;
+    const el = panel.current;
+    el?.focus({ preventScroll: true });
+    const onKey = (e: KeyboardEvent) => {
+      // A dialog or menu opened from the panel closes first.
+      if (e.key === "Escape" && !e.defaultPrevented) close();
+    };
+    el?.addEventListener("keydown", onKey);
+    return () => {
+      el?.removeEventListener("keydown", onKey);
+      const at = document.activeElement;
+      if ((!at || at === document.body || el?.contains(at)) && opener?.isConnected) opener.focus({ preventScroll: true });
+    };
+  }, [open, close]);
+  return panel;
 }
 
 /** Panel placement per dock: under the top bar (tablet/desktop) or a bottom sheet (phone). */

@@ -211,12 +211,12 @@ export async function walkJourneys(env) {
   for (const [who, dev, lang] of [["visitor", "iPhone SE", "en"], ["owner", "Desktop", "en"], ["teacher", "iPhone 13", "en"], ["student", "iPhone SE", "en"], ["parent", "iPhone 13", "en"], ["super admin", "Desktop", "en"], ["no school", "iPhone SE", "en"], ["a super admin assisting a school", "Desktop", "en"]]) {
     setWorld("multi");
     await check(`buttons: every button as ${who} (${dev}) does something, its box has a name, takes and gives back the keyboard, and a refused change is said`, async () => {
-      const me = PEOPLE()[who], issues = [], queue = [...me.pages].filter((p) => !process.env.BUTTONS_PAGE || p.includes(process.env.BUTTONS_PAGE));
+      const me = PEOPLE()[who], issues = [], shell = new Set(), queue = [...me.pages].filter((p) => !process.env.BUTTONS_PAGE || p.includes(process.env.BUTTONS_PAGE));
       await Promise.all([1, 2, 3].map(async () => {
         for (let p = queue.shift(); p; p = queue.shift()) {
           const { c, page } = await tab(me.as, dev, lang, me.inside);
           page.setDefaultTimeout(8000);
-          const found = await pressAll({ page, c, url: BASE + p, settle }).catch((e) => [`stopped: ${e.message.split("\n")[0]}`]);
+          const found = await pressAll({ page, c, url: BASE + p, settle, shell }).catch((e) => [`stopped: ${e.message.split("\n")[0]}`]);
           if (process.env.WALK_LOG) fs.appendFileSync(process.env.WALK_LOG, `BUTTONS ${who} ${p}: ${found.join(" | ") || "ok"}\n`);
           for (const x of found) issues.push(`${p.replace(/[0-9a-f]{8}-[0-9a-f-]{27}/g, "ID")}: ${x}`);
           c.__problems.length = 0;
