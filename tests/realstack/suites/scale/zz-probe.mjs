@@ -1,0 +1,40 @@
+const realFetch = globalThis.fetch; let nq = 0, bytes = 0; let urls = {};
+globalThis.fetch = async (i, o) => { const h = typeof i === "string" ? i : i?.url ?? String(i); const db = h.includes("/rest/v1/"); if (db) { nq++; const k = h.split("/rest/v1/")[1].split("?")[0]; urls[k] = (urls[k] ?? 0) + 1; } const r = await realFetch(i, o); if (db) r.clone().arrayBuffer().then((b) => (bytes += b.byteLength)).catch(() => {}); return r; };
+const { makeCtx } = await import("../../realctx.mjs"); const { alias } = await import("../../harness.mjs"); const { seedObject } = await import("../seed-core.mjs");
+const ctx = await makeCtx({ name: "probe", seedObject }); const { call, check, sql, A, quiet } = ctx; const u = (a) => A.toU.get(a) ?? alias(a);
+const S = (i) => `('5ca1e000-0000-4000-a000-' || lpad(to_hex(${i}), 12, '0'))::uuid`;
+await check("probe", async () => {
+  const N = 1500;
+  sql(`insert into auth.users (id, email, email_confirmed_at) select ${S("i")}, 'many'||i||'@x.test', now() from generate_series(1,${N}) i;
+   insert into profiles (id, school_id, role, first_name, last_name, email) select ${S("i")}, '${u("sA")}', 'student', 'Many'||i, 'S', 'many'||i||'@x.test' from generate_series(1,${N}) i on conflict (id) do update set school_id=excluded.school_id, role=excluded.role;
+   insert into school_memberships (user_id, school_id, role) select ${S("i")}, '${u("sA")}', 'student' from generate_series(1,${N}) i on conflict do nothing;`);
+  sql(`insert into chat_channels (id, school_id, name, type, created_by, school_default) values ('c0000000-0000-4000-a000-000000000000','${u("sA")}','General','public','${u("adminA")}', true) on conflict do nothing;
+   insert into chat_channels (id, school_id, name, type, created_by) select ('c0000000-0000-4000-a000-'||lpad(to_hex(g),12,'0'))::uuid, '${u("sA")}', 'Ch'||g, 'private', '${u("tA")}' from generate_series(1,60) g;
+   insert into chat_channel_members (channel_id, user_id) select id, '${u("s1")}' from chat_channels where school_id='${u("sA")}' on conflict do nothing;
+   insert into chat_channel_members (channel_id, user_id) select c.id, ${S("i")} from chat_channels c, generate_series(1,${N}) i where c.school_id='${u("sA")}' and (c.name='General' or i % 10 = 0) on conflict do nothing;
+   insert into chat_messages (channel_id, sender_id, content, created_at) select ('c0000000-0000-4000-a000-'||lpad(to_hex(g%61),12,'0'))::uuid, ${S("1+g%"+N)}, 'message number '||g||repeat(' text',20), now() - g*interval '4 minutes' from generate_series(1,300000) g;`);
+  sql(`insert into forum_topics (id, school_id, title, content, posted_by, created_at) select ('f0000000-0000-4000-a000-'||lpad(to_hex(g),12,'0'))::uuid, '${u("sA")}', 'Topic '||g, repeat('forum text ', 150), '${u("tA")}', now()-g*interval '6 hours' from generate_series(1,3000) g;
+   insert into forum_comments (topic_id, content, posted_by) select ('f0000000-0000-4000-a000-'||lpad(to_hex(1+g%3000),12,'0'))::uuid, 'comment '||g, ${S("1+g%"+N)} from generate_series(1,60000) g;
+   insert into announcements (school_id, title, content, posted_by, created_at) select '${u("sA")}', 'News '||g, repeat('news text ', 150), '${u("adminA")}', now()-g*interval '12 hours' from generate_series(1,3000) g;
+   insert into internal_messages (school_id, from_user_id, to_user_id, subject, body, is_read, created_at) select '${u("sA")}', ${S("1+g%"+N)}, '${u("s1")}', 'Subj '||g, repeat('mail text ', 100), g%3>0, now()-g*interval '1 hour' from generate_series(1,8000) g;
+   insert into notifications (user_id, school_id, type, title, body, is_read, created_at, metadata) select case when g%20=0 then '${u("s1")}'::uuid else ${S("1+g%"+N)} end, '${u("sA")}', 'chat_message', 'T'||g, 'b', g%4>0, now()-g*interval '1 minute', '{"collapseKey":"chat:x"}' from generate_series(1,300000) g; analyze;`);
+  const run = async (m, p, who, body) => { nq = 0; bytes = 0; urls = {}; const t = Date.now(); const r = await call(m, p, who, body); const ms = Date.now() - t; await new Promise((x) => setTimeout(x, 60)); const top = Object.entries(urls).sort((a, b) => b[1] - a[1]).slice(0, 4).map((x) => x.join(":")).join(" "); console.log(`${m} ${p.slice(0, 60)} ${who}: ${r.status} ${ms} ms, ${nq} queries, db ${(bytes / 1e6).toFixed(2)} MB, answer ${(r.text.length / 1e6).toFixed(2)} MB, items ${Array.isArray(r.json) ? r.json.length : Object.keys(r.json ?? {}).length} | ${top}`); return r; };
+  const C = "c0000000-0000-4000-a000-000000000000", F = "f0000000-0000-4000-a000-000000000001";
+  for (const who of ["s1", "adminA"]) {
+    await run("GET", "/auth/me", who);
+    await run("GET", "/chat/channels", who);
+    await run("GET", "/chat/channels", who);
+    await run("GET", `/chat/channels/${C}/messages?limit=50`, who);
+    await run("GET", `/chat/channels/${C}/members`, who);
+    await run("GET", "/forum/topics", who); await run("GET", `/forum/topics/${F}`, who); await run("GET", `/forum/topics/${F}/comments`, who);
+    await run("GET", "/announcements", who); await run("GET", "/messages/inbox", who); await run("GET", "/messages/inbox?folder=unread", who);
+    await run("GET", "/notifications/unread-count", who); await run("GET", "/notifications", who); await run("GET", "/notifications?limit=20&messages=0", who);
+     await run("GET", "/users/search?query=many", who);
+  }
+  for (const p of ["/analytics/admin", "/analytics/admin/teacher-activity", "/dashboard/admin/stats"]) await run("GET", p, "adminA");
+  await run("POST", `/chat/channels/${C}/messages`, "s1", { content: "hello all" });
+  const t = Date.now(); nq = 0; await quiet(3000); console.log("after one General message: fan-out", nq, "queries", Date.now() - t, "ms;", Object.entries(urls).map((x) => x.join(":")).join(" "));
+  await run("POST", `/chat/channels/${C}/read`, "s1");
+  await run("POST", `/forum/topics/${F}/comments`, "s1", { content: "c" });
+});
+process.exit(ctx.finish() ? 1 : 0);

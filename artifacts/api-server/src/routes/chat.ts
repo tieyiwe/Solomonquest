@@ -439,12 +439,13 @@ router.get(
     const channelIds = baseChannels.map((c) => c.id as string);
     const memberCountByChannel = new Map<string, number>();
     if (channelIds.length > 0) {
-      const { data: memberRows } = await supabaseAdmin
-        .from("chat_channel_members")
-        .select("channel_id")
-        .in("channel_id", channelIds);
-      for (const r of (memberRows ?? []) as Array<{ channel_id: string }>) {
-        memberCountByChannel.set(r.channel_id, (memberCountByChannel.get(r.channel_id) ?? 0) + 1);
+      // Counted by the database, not by reading every member of every conversation.
+      const { data: counts } = await supabaseAdmin
+        .from("chat_channels")
+        .select("id, chat_channel_members(count)")
+        .in("id", channelIds);
+      for (const r of (counts ?? []) as Array<{ id: string; chat_channel_members: { count: number }[] }>) {
+        memberCountByChannel.set(r.id, r.chat_channel_members?.[0]?.count ?? 0);
       }
     }
 

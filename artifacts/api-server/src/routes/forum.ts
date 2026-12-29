@@ -361,7 +361,8 @@ async function enrichTopics(topics: Record<string, unknown>[], viewerId?: string
     posterIds.length
       ? supabaseAdmin.from("profiles").select("id, first_name, last_name, avatar_url").in("id", posterIds)
       : Promise.resolve({ data: [] as Record<string, unknown>[] }),
-    supabaseAdmin.from("forum_comments").select("topic_id").in("topic_id", topicIds),
+    // Counted by the database: every comment of the school was read to count them.
+    supabaseAdmin.from("forum_topics").select("id, forum_comments(count)").in("id", topicIds),
     supabaseAdmin.from("forum_reactions").select("topic_id, reaction, user_id").in("topic_id", topicIds),
     supabaseAdmin.from("forum_mentions").select("topic_id, mentioned_user_id").in("topic_id", topicIds),
   ]);
@@ -369,9 +370,8 @@ async function enrichTopics(topics: Record<string, unknown>[], viewerId?: string
   const profileById = new Map((profilesRes.data ?? []).map((p) => [p.id as string, p]));
 
   const commentCountByTopic = new Map<string, number>();
-  for (const c of commentsRes.data ?? []) {
-    const tid = c.topic_id as string;
-    commentCountByTopic.set(tid, (commentCountByTopic.get(tid) ?? 0) + 1);
+  for (const t of (commentsRes.data ?? []) as { id: string; forum_comments: { count: number }[] }[]) {
+    commentCountByTopic.set(t.id, t.forum_comments?.[0]?.count ?? 0);
   }
 
   const reactionRowsByTopic = new Map<string, { reaction: string; user_id: string }[]>();
