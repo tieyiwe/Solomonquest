@@ -285,6 +285,23 @@ await check("a live quiz the teacher works on: a half-written question is neithe
   expect(s2.questions.length === 3, `who starts later is asked ${s2.questions.length} of 3`);
 });
 
+await check("a question saved blank before a student started and finished while they are at it isn't counted against them; one being reworded as they hand in still counts; the start page counts what is asked", async () => {
+  const n = ok(await call("POST", "/quizzes/qh/questions", "tA", { type: "multiple_choice", question: "" }), "blank", 201).id;
+  expect(ok(await call("GET", "/quizzes/qh", "s1"), "start page").question_count === 2, "the start page counts the unwritten question");
+  const sam = await start("s1", "qh");
+  expect(sam.questions.length === 2, `asked ${sam.questions.length}`);
+  ok(await call("PUT", `/quizzes/qh/questions/${n}`, "tA", { question: "New one?", options: MC("optB"), correct_answer: "optB" }), "finished meanwhile");
+  const again = await start("s1", "qh");
+  expect(again.resumed && again.questions.length === 2, `after a reload: ${again.questions.length} questions`);
+  // The teacher has emptied a question's text to write it anew when Sam hands in.
+  ok(await call("PUT", "/quizzes/qh/questions/h1", "tA", { question: "" }), "reworded");
+  const list = ok(await call("GET", "/quizzes/qh/attempts", "tA"), "teacher's list").find((x) => x.id === sam.id);
+  expect(list.answers_detail.length === 0 && !list.graded_answers, "an open attempt shows marks");
+  const r = ok(await call("PUT", `/quizzes/qh/attempts/${sam.id}`, "s1", { answers: { h1: "optA", h2: "False" } }), "hand in");
+  const row = attemptRow(sam.id);
+  expect(Number(row.score) === 100 && row.graded_answers.length === 2, `everything he was asked is right: ${row.score}, ${row.graded_answers.length} marked, ${r.status}`);
+});
+
 await check("a bank with unfinished questions: they are never drawn; a quiz with nothing finished in it can't be started", async () => {
   sql(`update question_bank_questions set correct_answer = null, options = null where id in ('${u("bq1")}', '${u("bq2")}'); update question_bank_questions set question = ' ' where id = '${u("bq3")}'`);
   for (const who of ["s1", "s2", "s2s"]) {

@@ -264,6 +264,19 @@ await check("mail server down: an invitation and the assistant's broadcast are n
   const later = await call("POST", `/invitations/${id}/send`, "adminA");
   expect(later.status === 200, `when the mail works again: ${show(later)}`);
   expect(ctx.emails.some((m) => m.to === "down1@x.test") && state("down1@x.test") === "pending/sent", `then: ${state("down1@x.test")}`);
+  // The students' list, "send now": the same, and what waits doesn't run out after a week.
+  globalThis.__mailDown = true;
+  try {
+    const list = await call("POST", "/bulk-import/students/commit", "adminA", { sendInvitations: true, rows: [{ name: "Down Three", email: "down3@x.test" }] });
+    expect(list.json.results?.[0]?.held === true && state("down3@x.test") === "pending/held", `the import: ${show(list)}`);
+    expect(one("select expires_at > now() + interval '300 days' from invitations where email = 'down3@x.test'") === "t", "it runs out in a week, unsent");
+  } finally { globalThis.__mailDown = false; }
+  // One an SQL file had closed because it had run out can be sent again, alone and in a list.
+  sql("update invitations set status = 'expired', expires_at = now() - interval '3 days' where email in ('down1@x.test', 'down3@x.test')");
+  const old = await call("POST", `/invitations/${id}/send`, "adminA");
+  const id3 = one("select id from invitations where email = 'down3@x.test'");
+  const olds = await call("POST", "/bulk/invitations/send", "adminA", { ids: [id3] });
+  expect(old.status === 200 && olds.json.succeeded === 1 && state("down1@x.test").startsWith("pending") && state("down3@x.test").startsWith("pending"), `run out: ${show(old)} / ${show(olds)}`);
 });
 
 await check("forgot password: the link works for ten minutes, once, and only as we made it", async () => {

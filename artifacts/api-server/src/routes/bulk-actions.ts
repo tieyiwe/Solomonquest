@@ -427,7 +427,7 @@ bulkRoute("/bulk/invitations/send", {
   async scope(req, ids) {
     const rows = await inSchool<{ id: string; status: string | null }>("invitations", "id, status", ids, req.schoolId!);
     const out = new Map<string, ItemResult | null>();
-    for (const [id, inv] of rows) out.set(id, inv.status !== "pending" ? skip(id, "already_accepted", "Already accepted") : null);
+    for (const [id, inv] of rows) out.set(id, inv.status === "accepted" ? skip(id, "already_accepted", "Already accepted") : null);
     return out;
   },
   run: async (req, id) => fromInvoke(id, await invokeRoute(sendInviteHandlers(), req, { params: { id } })),

@@ -44,28 +44,30 @@ let running = 0;
 export async function pdfText(data: Buffer): Promise<{ text: string; pages: number }> {
   if (running >= AT_ONCE) throw new PdfRefused("pdf_busy", "Other files are being converted right now. Please try again in a minute.");
   running++;
-  const worker = new Worker(WORKER, {
-    eval: true,
-    workerData: { lib: import.meta.resolve("pdf-parse"), data: new Uint8Array(data), maxChars: MAX_TEXT_CHARS },
-    resourceLimits: { maxOldGenerationSizeMb: MAX_MEMORY_MB },
-    // It needs none of the server's keys.
-    env: {},
-  });
+  let worker: Worker | undefined;
   let timer: NodeJS.Timeout | undefined;
   try {
+    // In here: a thread that can't be started gives its place back too.
+    const w = (worker = new Worker(WORKER, {
+      eval: true,
+      workerData: { lib: import.meta.resolve("pdf-parse"), data: new Uint8Array(data), maxChars: MAX_TEXT_CHARS },
+      resourceLimits: { maxOldGenerationSizeMb: MAX_MEMORY_MB },
+      // It needs none of the server's keys.
+      env: {},
+    }));
     return await new Promise((resolve, reject) => {
       timer = setTimeout(() => reject(tooBig()), maxMs());
-      worker.once("message", (m: { text?: string; total?: number; tooBig?: boolean; error?: string }) => {
+      w.once("message", (m: { text?: string; total?: number; tooBig?: boolean; error?: string }) => {
         if (m.tooBig) reject(tooBig());
         else if (m.error !== undefined) reject(new PdfRefused("pdf_unreadable", UNREADABLE));
         else resolve({ text: m.text ?? "", pages: m.total ?? 0 });
       });
-      worker.once("error", (err: Error & { code?: string }) => reject(err.code === "ERR_WORKER_OUT_OF_MEMORY" ? tooBig() : err));
-      worker.once("exit", () => reject(new PdfRefused("pdf_unreadable", UNREADABLE)));
+      w.once("error", (err: Error & { code?: string }) => reject(err.code === "ERR_WORKER_OUT_OF_MEMORY" ? tooBig() : err));
+      w.once("exit", () => reject(new PdfRefused("pdf_unreadable", UNREADABLE)));
     });
   } finally {
     clearTimeout(timer);
     // Its place is free once it has really stopped.
-    void worker.terminate().catch(() => {}).then(() => { running--; });
+    void Promise.resolve(worker?.terminate()).catch(() => {}).then(() => { running--; });
   }
 }

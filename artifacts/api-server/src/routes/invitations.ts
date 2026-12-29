@@ -184,7 +184,7 @@ export async function createInvitation(params: CreateInviteParams): Promise<Crea
   // with its Send button). It was listed as sent, and the person never heard.
   const emailed = sendEmail ? await sendInvitationEmail(invitation, invitedBy) : null;
   if (emailed === false) {
-    const { error } = await supabaseAdmin.from("invitations").update({ email_status: "held" }).eq("id", invitation.id as string);
+    const { error } = await supabaseAdmin.from("invitations").update({ email_status: "held", expires_at: new Date(Date.now() + HELD_DAYS * 86_400_000).toISOString() }).eq("id", invitation.id as string);
     if (error) console.error("[invitations] could not mark as not sent:", error.message);
   }
 
@@ -194,7 +194,7 @@ export async function createInvitation(params: CreateInviteParams): Promise<Crea
     targetType: "invitation",
     targetId: invitation.id as string,
     targetName: email,
-    metadata: { role, ...(sendEmail ? {} : { held: true }) },
+    metadata: { role, ...(sendEmail ? { emailed } : { held: true }) },
   });
 
   return { ok: true, invitation, emailed };
@@ -534,7 +534,8 @@ router.post(
         res.status(404).json({ error: "Invitation not found" });
         return;
       }
-      if (invitation.status !== "pending") {
+      // "expired": one that had run out when an SQL file closed those. It can be sent again too.
+      if (invitation.status === "accepted") {
         res.status(409).json({ error: "This invitation has already been accepted", code: "already_accepted" });
         return;
       }
@@ -546,9 +547,10 @@ router.post(
       const wasHeld = (invitation as Record<string, unknown>).email_status === "held";
       const { error: upError } = await supabaseAdmin
         .from("invitations")
-        .update({ expires_at: expiresAt, ...(wasHeld ? { email_status: "sent" } : {}) })
+        .update({ status: "pending", expires_at: expiresAt, ...(wasHeld ? { email_status: "sent" } : {}) })
         .eq("id", invitation.id)
-        .eq("school_id", schoolId);
+        .eq("school_id", schoolId)
+        .neq("status", "accepted");
       if (upError) {
         res.status(500).json({ error: "Failed to update the invitation" });
         return;

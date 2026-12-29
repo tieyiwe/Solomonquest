@@ -293,7 +293,7 @@ function studentAttemptView(attempt: Record<string, unknown>, released: boolean)
   const { graded_answers, score, earned_points, total_points, passed, drawn_question_ids, ...rest } = attempt;
   void drawn_question_ids;
   return released
-    ? { ...rest, graded_answers, score, earned_points, total_points, passed, scores_released: true }
+    ? { ...rest, graded_answers: attempt.status === "in_progress" ? null : graded_answers, score, earned_points, total_points, passed, scores_released: true }
     : { ...rest, score: null, earned_points: null, total_points: null, passed: null, scores_released: false };
 }
 
@@ -313,8 +313,36 @@ async function attemptQuestions(quizId: string, attempt: Record<string, unknown>
   // Not a question still being written, nor one added after the student
   // started: their page never showed it, and it was marked as left blank.
   const started = Date.parse(String(attempt.started_at ?? ""));
-  const asked = (fixed ?? []).filter((q) => !questionProblem(q) && !(Date.parse(String(q.created_at ?? "")) > started));
+  const shown = askedIds(attempt);
+  const asked = (fixed ?? []).filter((q) => {
+    const problem = questionProblem(q);
+    // Being rewritten at this moment: it was asked, and its answer counts.
+    if (shown) return shown.has(q.id as string) && (!problem || problem === "blank_question");
+    return !problem && !(Date.parse(String(q.created_at ?? "")) > started);
+  });
   return [...asked, ...(await loadBankQuestionsAsQuizRows(drawnIdsOf(attempt), quizId))];
+}
+
+/**
+ * The quiz's own questions an open attempt was started with, or null when that
+ * wasn't noted (rememberAsked). When they were made doesn't say it: one saved
+ * blank before a student started and finished after wasn't on their page, and
+ * was marked as left blank.
+ */
+function askedIds(attempt: Record<string, unknown>): Set<string> | null {
+  if (attempt.status !== "in_progress" || !Array.isArray(attempt.graded_answers)) return null;
+  return new Set((attempt.graded_answers as Record<string, unknown>[]).map((g) => String(g?.question_id)));
+}
+
+/** Notes, on an attempt just started, which questions it was given. Kept where their marks will be once it is handed in. */
+async function rememberAsked(attemptId: string, questions: Record<string, unknown>[]): Promise<void> {
+  const { error } = await supabaseAdmin
+    .from("quiz_attempts")
+    .update({ graded_answers: questions.filter((q) => q.from_bank !== true).map((q) => ({ question_id: q.id })) })
+    .eq("id", attemptId)
+    .eq("status", "in_progress")
+    .is("graded_answers", null);
+  if (error) logger.warn({ err: error.message, attemptId }, "[quizzes] the questions of an attempt were not noted");
 }
 
 /** Deadline of a timed attempt (ms), or null when the quiz has no time limit. */
@@ -636,8 +664,10 @@ router.get("/quizzes/:id", requireAuth, async (req: AuthenticatedRequest, res): 
       }
     }
     const safeQuestions = access.isManager ? questions ?? [] : [];
-    const questionCount = (questions ?? []).length;
-    const hasEssay = (questions ?? []).some((q) => String(q.type ?? q.question_type ?? "") === "essay");
+    // A student is told of the questions they will be asked, not of one still being written.
+    const counted = access.isManager ? questions ?? [] : (questions ?? []).filter((q) => !questionProblem(q));
+    const questionCount = counted.length;
+    const hasEssay = counted.some((q) => String(q.type ?? q.question_type ?? "") === "essay");
 
     // Random-draw rules (question banks): students get their drawn questions
     // when they start an attempt; here they only learn how many to expect.
@@ -1256,7 +1286,9 @@ router.post(
       }
 
       // The attempt's full question set (fixed + drawn), answer keys stripped.
-      const attemptQs = sanitizeQuestionsForStudent(await attemptQuestions(id, data));
+      const given = await attemptQuestions(id, data);
+      if (created) await rememberAsked(data.id as string, given);
+      const attemptQs = sanitizeQuestionsForStudent(given);
       const deadline = attemptDeadline(quiz, data);
 
       res.status(created ? 201 : 200).json({
@@ -1551,7 +1583,9 @@ router.get(
         res.json(
           (data ?? []).map((a) => ({
             ...a,
-            answers_detail: ((a.graded_answers as Record<string, unknown>[] | null) ?? []).map((g) => {
+            // Until it is handed in there are no marks, only the note of what was asked.
+            ...(a.status === "in_progress" ? { graded_answers: null } : {}),
+            answers_detail: (a.status === "in_progress" ? [] : (a.graded_answers as Record<string, unknown>[] | null) ?? []).map((g) => {
               const q = qById.get(g.question_id as string);
               // A multiple-choice answer is stored as the option id; show its text.
               const opt = Array.isArray(q?.options)

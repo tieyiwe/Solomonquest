@@ -53,6 +53,12 @@ insert into public.tuition_ledger_entries (school_id, student_id, payment_id, in
   select '00000000-0000-4000-8000-0000000000a1', '00000000-0000-4000-8000-0000000000e1', case when p.id::text like '%d1' then p.id end, case when p.id::text like '%d1' then i.id end, 10000, 'payment', 'cash', 'manual', current_date, 'R-' || right(p.id::text, 2)
     from public.tuition_payments p left join public.tuition_installments i on i.payment_id = p.id;
 insert into public.school_creation_requests (requester_id, requester_name, requester_email, suggested_school_name, status, school_id, reason, website) values ('00000000-0000-4000-8000-0000000000e1', 'Kept Child', 'kept@drill.test', 'Drill School', 'approved', '00000000-0000-4000-8000-0000000000a1', 'Words for the platform only', 'https://old.drill.test');
+-- The same, round 2: a feature the school switched off for a role, a quiz with
+-- no limit on tries (the old column beside it says 1), an invitation that ran
+-- out and can be sent again.
+insert into public.role_permissions (school_id, role, feature, is_enabled) values ('00000000-0000-4000-8000-0000000000a1', 'student', 'chat', false);
+insert into public.quizzes (course_id, title, attempt_limit) values ('00000000-0000-4000-8000-0000000000c1', 'As often as you like', null);
+insert into public.invitations (email, role, school_id, expires_at, status) values ('late@drill.test', 'teacher', '00000000-0000-4000-8000-0000000000a1', now() - interval '10 days', 'pending');
 select public.purge_user('00000000-0000-4000-8000-0000000000e2');
 select public.purge_school('00000000-0000-4000-8000-0000000000a2');
 SQL

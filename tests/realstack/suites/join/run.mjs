@@ -403,6 +403,11 @@ await check("Reject pressed twice, by two admins at once, or Under review twice:
   expect(rs.every((r) => r.status === 200), rs.map(show).join(" | "));
   await settle();
   expect(mailsTo("loner@x.test") - before === 1, "signed-in e-mails: " + (mailsTo("loner@x.test") - before));
+  // Both reject, each with a reason of their own: one is kept, the other is told it was not.
+  const w = await guestApply("two-reasons@x.test");
+  const why = await Promise.all([["adminA", "No places left"], ["adminA2", "Papers missing"]].map(([a, rejectionReason]) => call("PATCH", `/applications/${w.id}/status`, a, { status: "rejected", rejectionReason })));
+  const kept = one(`select rejection_reason from student_applications where id = '${u(w.id)}'`);
+  expect(why.filter((r) => r.status === 200).length === 1 && why.find((r) => r.status === 200).json.rejectionReason === kept && why.some((r) => r.status === 409), `kept "${kept}": ` + why.map(show).join(" | "));
   // Two different decisions at once: one stands, the other is told.
   const c = await guestApply("two-minds@x.test");
   const two = await Promise.all([call("PATCH", `/applications/${c.id}/status`, "adminA", { status: "rejected" }), call("PATCH", `/applications/${c.id}/status`, "adminA2", { status: "under_review" })]);

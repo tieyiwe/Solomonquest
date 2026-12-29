@@ -403,6 +403,14 @@ await check("work: one with students' work needs the password; without it, with 
   expect(n(`select count(*) from quizzes`) === 1, "someone else deleted it");
 });
 
+await check("work: a quiz deleted while someone is taking it: the copy shows what they had answered so far, not the note of what they were asked", async () => {
+  quiz();
+  sql("update quiz_attempts set status = 'in_progress', submitted_at = null, score = null, graded_answers = (select jsonb_agg(jsonb_build_object('question_id', g ->> 'question_id')) from jsonb_array_elements(graded_answers) g)");
+  expect((await call("DELETE", `/quizzes/${Q}`, "tA", pw("tA"))).status === 204, "deleted");
+  const q = ok(await call("GET", `/deleted-work/${ok(await call("GET", "/deleted-work", "adminA"), "list")[0].id}`, "adminA"), "copy");
+  expect(q.work.find((w) => w.studentName === "Sue Two").tries[0].answers[0]?.answer === "A stone", show({ json: q.work }));
+});
+
 await check("work: the copy has the questions, every student's answers, grade and feedback and the file; only that school's admins see it; it goes after a year with the files", async () => {
   quiz(); assignment();
   // Both presses of a double click: one deletes, the other finds nothing, one copy.

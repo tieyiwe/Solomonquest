@@ -555,6 +555,15 @@ await check("converting a PDF: read on its own thread, so a hostile file of a fe
   } finally { delete process.env.PDF_CONVERT_MAX_MS; }
   await new Promise((r) => setTimeout(r, 300));
   expect((await call("POST", "/convert/pdf-to-docx", "tA", form(pdf(1, 5)))).status === 200, "the next one is converted");
+  // A thread that can't be started (no memory left) gives its place back.
+  ctx.allow500();
+  const { createRequire, syncBuiltinESMExports } = await import("node:module");
+  const threads = createRequire(import.meta.url)("node:worker_threads"), real = threads.Worker;
+  threads.Worker = class { constructor() { throw new Error("no thread"); } }; syncBuiltinESMExports();
+  try { for (let i = 0; i < 3; i++) await call("POST", "/convert/pdf-to-docx", "tA", form(pdf(1, 5))); } finally { threads.Worker = real; syncBuiltinESMExports(); }
+  await new Promise((r) => setTimeout(r, 50));
+  const after = await call("POST", "/convert/pdf-to-docx", "tA", form(pdf(1, 5)));
+  expect(after.status === 200, `after threads that didn't start: ${after.status} ${after.text.slice(0, 120)}`);
   const broken = await call("POST", "/convert/pdf-to-docx", "tA", form(Buffer.from("%PDF-1.4 nothing here")));
   expect(broken.status === 400 && broken.json?.code === "pdf_unreadable", `a broken one: ${broken.status} ${broken.text.slice(0, 150)}`);
 });

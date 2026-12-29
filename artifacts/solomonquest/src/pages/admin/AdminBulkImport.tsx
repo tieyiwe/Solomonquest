@@ -242,8 +242,10 @@ export default function AdminBulkImport() {
       setResult(r);
       qc.invalidateQueries();
       if (kind === "students") {
-        const invited = r.results.filter((x) => x.action === "invited").length;
-        toast.success(sendNow ? t("admin.bulk.invitationsSent", { count: invited }) : t("onboard.import.invitationsHeld", { count: invited }));
+        const invited = r.results.filter((x) => x.action === "invited");
+        // One whose e-mail didn't leave is held too: it isn't counted as sent.
+        const sent = invited.filter((x) => !x.held).length;
+        toast.success(sendNow && (sent > 0 || !invited.length) ? t("admin.bulk.invitationsSent", { count: sent }) : t("onboard.import.invitationsHeld", { count: invited.length }));
       } else if (kind === "courses") toast.success(t("admin.bulk.coursesCreated", { count: r.succeeded }));
       else toast.success(t("onboard.import.gradesSaved", { count: r.succeeded }));
     } catch (e) {

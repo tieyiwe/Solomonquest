@@ -1548,7 +1548,9 @@ router.patch(
         res.json({ ...formatApplication(current), congratsEmail: null, alreadyApproved: true, admission: await describeAdmission(current) });
         return;
       }
-      if (!approving && current?.status === status) {
+      // The same decision, in the same words. Another reason or note was not saved: they are told.
+      const sameWords = (notes === undefined || (notes ?? "") === (current?.notes ?? "")) && (rejectionReason === undefined || (rejectionReason ?? "") === (current?.rejection_reason ?? ""));
+      if (!approving && current?.status === status && sameWords) {
         res.json(formatApplication(current));
         return;
       }

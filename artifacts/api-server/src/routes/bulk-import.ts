@@ -360,7 +360,7 @@ async function commitStudents(req: AuthenticatedRequest, schoolId: string, rows:
         parentEmails: v.parents,
       });
       results.push(r.ok
-        ? { row: v.row, label, success: true, id: r.invitation.id as string, invitationId: r.invitation.id as string, action: "invited", held: !sendEmail }
+        ? { row: v.row, label, success: true, id: r.invitation.id as string, invitationId: r.invitation.id as string, action: "invited", held: !sendEmail || r.emailed === false }
         : { row: v.row, label, success: false, error: r.error, ...(r.code ? { code: r.code } : {}) });
       continue;
     }
