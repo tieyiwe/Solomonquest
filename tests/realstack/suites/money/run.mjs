@@ -305,6 +305,37 @@ await check("two admins (or a double click) sending the same balance reminder at
   expect(got.filter((r) => r.sent === 1).length === 1 && got.filter((r) => r.skippedRecent === 1).length === 2, JSON.stringify(got.map((r) => [r.sent, r.skippedRecent])));
 });
 
+await check("a balance reminder pressed on two servers at once is sent once; one that reached nobody can be sent again at once, and Send anyway always goes", async () => {
+  ok(await setPlan({ courseId: "cS", amountCents: 50000, currency: "usd", allowFullPayment: true, allowInstallments: false }), "price", 201);
+  ok(await enroll("cS", "s1"), "enrol", 201);
+  await ctx.settle(300);
+  const mod2 = await import(pathToFileURL(process.env.APP_OUT || path.join(RS_HERE, "out/app.mjs")).href + "?instance=reminders");
+  const server2 = mod2.app.listen(0);
+  await new Promise((r) => server2.once("listening", r));
+  const bases = [base, `http://127.0.0.1:${server2.address().port}/api`];
+  const send = (b, extra = {}) => fetch(`${b}/accounting/reminders/send`, { method: "POST", headers: { Authorization: `Bearer ${tokenFor("adminA")}`, "Content-Type": "application/json" }, body: JSON.stringify({ studentIds: [u("s1")], ...extra }) }).then((r) => r.json());
+  const heard = () => [emails.filter((m) => m.to === "s1@x.test").length, Number(one(`select count(*) from notifications where type = 'tuition_reminder'`))].join();
+  try {
+    sql(`delete from notifications; delete from tuition_reminders`); emails.length = 0;
+    // Nobody hears: the notices are off.
+    sql(`update profiles set notification_prefs = '{"tuition": false}' where id = '${u("s1")}'`);
+    const off = await send(bases[0]);
+    expect(off.failed === 1 && heard() === "0,0", "off " + JSON.stringify(off));
+    sql(`update profiles set notification_prefs = '{}' where id = '${u("s1")}'`);
+    const both = await Promise.all([0, 1, 0, 1].map((i) => send(bases[i])));
+    await ctx.settle(300);
+    expect(heard() === "1,1" && both.filter((r) => r.sent === 1).length === 1 && both.filter((r) => r.skippedRecent === 1).length === 3, `${heard()} ${JSON.stringify(both.map((r) => [r.sent, r.skippedRecent, r.failed]))}`);
+    const again = await send(bases[1], { override: true });
+    expect(again.sent === 1 && heard() === "2,2", "on purpose " + heard());
+  } finally { server2.close(); }
+});
+
+await check("more than 200 Zelle reports waiting: the number shown is how many wait, not how many are listed", async () => {
+  sql(`insert into manual_payment_reports (school_id, payer_id, student_id, purpose, amount_cents, currency, memo_code, status) select '${u("sA")}', '${u("s1")}', '${u("s1")}', 'tuition', 100 + g, 'usd', 'SQ-MANY-' || g, 'pending' from generate_series(1, 230) g`);
+  const r = ok(await call("GET", "/accounting/zelle/reports?status=pending", "adminA"), "queue");
+  expect(r.reports.length === 200 && r.pendingCount === 230, `${r.reports.length} listed, ${r.pendingCount} said to wait`);
+});
+
 await check("emailing a receipt or a balance reminder to parents reaches only parents at that school", async () => {
   ok(await setPlan({ courseId: "cS", amountCents: 50000, currency: "usd", allowFullPayment: true, allowInstallments: false }), "price", 201);
   ok(await enroll("cS", "s1"), "enrol", 201);

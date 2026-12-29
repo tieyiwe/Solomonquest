@@ -8,6 +8,7 @@ import { getSchoolPaymentInfo, lastRemindedMap, loadStudentLedgers, type SchoolP
 import { buildReminderL, reminderEmailHtml, reminderEmailText } from "./tuitionEmails";
 import { recipientLocales, t, type Locale } from "../i18n";
 import { parentsForSchoolMany } from "./parentBooks";
+import { claimNotificationEvent, releaseEvents } from "./notifications";
 import { linkWithSchool } from "./notificationSchool";
 
 /**
@@ -189,14 +190,43 @@ const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
 /**
  * One send at a time per school: a double click, or two admins, each found
  * nobody reminded yet and everyone got the same reminder twice. The second
- * now sees the first one's history and leaves those students out.
+ * now sees the first one's history and leaves those students out. That is one
+ * server only: claimStudents does the same across servers.
  */
 export function sendReminders(req: ReminderRequest) {
   return inTurn(`reminders:${req.schoolId}`, () => sendRemindersNow(req));
 }
 
+const claimKey = (schoolId: string, studentId: string) => `tuition-reminder:${schoolId}:${studentId}`;
+
+/** Leaves out the students another server is reminding right now. "Send anyway" (override) is on purpose and always goes. */
+async function claimStudents(req: ReminderRequest, prep: Prepared): Promise<void> {
+  if (req.override) return;
+  const mine = new Set<string>();
+  for (let i = 0; i < prep.eligible.length; i += 20) {
+    await Promise.all(prep.eligible.slice(i, i + 20).map(async ({ studentId }) => {
+      if (await claimNotificationEvent(claimKey(req.schoolId, studentId), 3600)) mine.add(studentId);
+    }));
+  }
+  prep.skippedRecent.push(...prep.eligible.filter((e) => !mine.has(e.studentId)).map((e) => e.studentId));
+  prep.eligible = prep.eligible.filter((e) => mine.has(e.studentId));
+}
+
 async function sendRemindersNow(req: ReminderRequest) {
   const prep = await prepare(req);
+  await claimStudents(req, prep);
+  const claimed = req.override ? [] : prep.eligible.map((e) => e.studentId);
+  const told = new Set<string>();
+  try {
+    return await deliverReminders(req, prep, told);
+  } finally {
+    // Nobody heard anything about these: they can be reminded again at once.
+    const free = claimed.filter((id) => !told.has(id)).map((id) => claimKey(req.schoolId, id));
+    for (let i = 0; i < free.length; i += 100) await releaseEvents(free.slice(i, i + 100)).catch((err) => logger.warn({ err: String(err?.message ?? err) }, "tuition reminders: a claim could not be given back"));
+  }
+}
+
+async function deliverReminders(req: ReminderRequest, prep: Prepared, told: Set<string>) {
   const smtp = isSmtpConfigured();
   const studentIds = prep.eligible.map((e) => e.studentId);
   const links = req.notifyParents ? await parentLinks(studentIds, req.schoolId) : new Map<string, string[]>();
@@ -325,6 +355,7 @@ async function sendRemindersNow(req: ReminderRequest) {
       error: !own ? "Student profile not found" : es === "failed" ? "Email could not be sent" : channels.length === 0 && pCount === 0 ? "Notifications are turned off for this student" : undefined,
     });
     if (channels.length || pCount) {
+      told.add(e.studentId);
       const st = e.statement;
       history.push({
         school_id: req.schoolId,
