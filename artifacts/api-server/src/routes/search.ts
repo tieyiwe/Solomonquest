@@ -1,4 +1,4 @@
-import { studentsNow } from "../lib/courseLeavers";
+import { firstKept, studentsNow } from "../lib/courseLeavers";
 import { Router, type IRouter } from "express";
 import { featuresFor } from "../lib/roleFeatures";
 import { supabaseAdmin } from "../lib/supabase";
@@ -13,11 +13,6 @@ const COURSE_LIMIT = 8;
 const SUBMISSION_LIMIT = 8;
 /** Assignments, quizzes, programs, applications, announcements: a few each. */
 const GROUP_LIMIT = 5;
-
-// Candidate pool size fetched before in-memory filtering for submissions
-// (see note below on why that search can't be done as a single PostgREST
-// .or() filter across a joined table).
-const SUBMISSION_CANDIDATE_LIMIT = 200;
 
 // PostgREST's .or() filter string treats ',', '(', ')', and '.' as syntax
 // (condition separators / grouping / operator delimiters) — stripping only
@@ -336,118 +331,68 @@ async function searchCourses(req: AuthenticatedRequest, q: string): Promise<Cour
 }
 
 async function searchSubmissions(req: AuthenticatedRequest, q: string): Promise<SubmissionResult[]> {
-  // Submissions search can't be done as a single .or() filter string the
-  // way users/courses are: the match needs to span a joined assignment
-  // title or student name, and the *authorization* scope (which
-  // assignment/course ids the caller may see) differs entirely by role.
-  // So: first resolve the authorized assignment/student scope exactly the
-  // way submissions.ts's own routes do, fetch a bounded candidate pool
-  // within that scope, then filter by the search text in memory. This
-  // trades a little extra row-fetching for never having to build a
-  // cross-table filter string from user input.
-  let assignmentIds: string[] | null = null; // null = no assignment-id restriction (student path uses student_id instead)
-  let studentIdFilter: string | null = null;
+  // Two questions to the database (the assignment's title, the student's
+  // name), each within what the caller may see. The newest 200 of their
+  // submissions used to be read and looked through here, so older work was
+  // never found.
+  const role = req.userRole;
+  const mine = role === "student";
+  // staff/parent/unknown role: no submission list exists for them elsewhere either.
+  if (!mine && role !== "teacher" && role !== "admin" && role !== "super_admin") return [];
+  // Everyone but a super admin: the school they are working in only (a
+  // student or teacher of two schools finds each school's work in that one).
+  if (role !== "super_admin" && !req.schoolId) return [];
 
-  if (req.userRole === "student") {
-    studentIdFilter = req.userId ?? "";
-  } else if (req.userRole === "teacher") {
-    // Their courses in the ACTIVE school only: a teacher of two schools
-    // doesn't see the other school's work while working in this one.
-    if (!req.schoolId) return [];
-    const { data: courses } = await supabaseAdmin
-      .from("courses")
-      .select("id")
-      .eq("teacher_id", req.userId ?? "")
-      .eq("school_id", req.schoolId);
-    const courseIds = (courses ?? []).map((c) => c.id as string);
-    if (courseIds.length === 0) return [];
-    const { data: assignments } = await supabaseAdmin
-      .from("assignments")
-      .select("id")
-      .in("course_id", courseIds);
-    assignmentIds = (assignments ?? []).map((a) => a.id as string);
-    if (assignmentIds.length === 0) return [];
-  } else if (req.userRole === "admin" || req.userRole === "super_admin") {
-    let courseQuery = supabaseAdmin.from("courses").select("id");
-    if (req.userRole !== "super_admin") {
-      if (!req.schoolId) return [];
-      courseQuery = courseQuery.eq("school_id", req.schoolId);
-    }
-    const { data: courses } = await courseQuery;
-    const courseIds = (courses ?? []).map((c) => c.id as string);
-    if (courseIds.length === 0) return [];
-    const { data: assignments } = await supabaseAdmin
-      .from("assignments")
-      .select("id")
-      .in("course_id", courseIds);
-    assignmentIds = (assignments ?? []).map((a) => a.id as string);
-    if (assignmentIds.length === 0) return [];
-  } else {
-    // staff/parent/unknown role — no submission-listing route exists for
-    // them elsewhere in the app either, so no search results.
-    return [];
-  }
+  type Row = {
+    id: string; assignment_id: string; student_id: string | null; submitted_at: string | null;
+    profiles: { first_name: string | null; last_name: string | null } | null;
+    assignments: { title: string | null; course_id: string; courses: { id: string; title: string | null } | null } | null;
+  };
+  const nameOf = (r: Row) => [r.profiles?.first_name, r.profiles?.last_name].filter(Boolean).join(" ");
+  const base = (from: number, to: number, byName: boolean) => {
+    let query = supabaseAdmin
+      .from("submissions")
+      .select(`id, assignment_id, student_id, submitted_at, profiles:student_id${byName ? "!inner" : ""}(first_name, last_name), assignments:assignment_id!inner(title, course_id, courses:course_id!inner(id, title, school_id, teacher_id))`)
+      .order("submitted_at", { ascending: false, nullsFirst: false })
+      .order("id")
+      .range(from, to);
+    if (mine) query = query.eq("student_id", req.userId ?? "");
+    if (role === "teacher") query = query.eq("assignments.courses.teacher_id", req.userId ?? "");
+    if (role !== "super_admin") query = query.eq("assignments.courses.school_id", req.schoolId ?? "");
+    return query;
+  };
 
-  let submissionsQuery = supabaseAdmin
-    .from("submissions")
-    .select("id, assignment_id, student_id, grade, status, assignments(id, title, course_id, courses(id, title, school_id))")
-    .order("submitted_at", { ascending: false, nullsFirst: false })
-    .order("id")
-    .limit(SUBMISSION_CANDIDATE_LIMIT);
-
-  if (studentIdFilter !== null) {
-    submissionsQuery = submissionsQuery.eq("student_id", studentIdFilter);
-  } else if (assignmentIds) {
-    submissionsQuery = submissionsQuery.in("assignment_id", assignmentIds);
-  }
-
-  const { data: rows, error } = await submissionsQuery;
-  if (error || !rows) return [];
-
-  const studentIds = Array.from(new Set(rows.map((r) => r.student_id as string).filter(Boolean)));
-  const { data: profiles } = studentIds.length
-    ? await supabaseAdmin.from("profiles").select("id, first_name, last_name").in("id", studentIds)
-    : { data: [] as { id: string; first_name: string | null; last_name: string | null }[] };
-  const nameById = new Map(
-    (profiles ?? []).map((p) => [p.id, [p.first_name, p.last_name].filter(Boolean).join(" ")])
-  );
-
-  const needle = q.toLowerCase();
   // A teacher finds the work of the students who take the course now.
-  const now = await studentsNow(req.userRole, rows.map((r) => (r.assignments as unknown as { course_id?: string } | null)?.course_id ?? ""));
-
-  const matches: SubmissionResult[] = [];
-  for (const row of rows) {
-    type CourseRel = { id: string; title: string; school_id?: string | null };
-    const assignment = row.assignments as unknown as { id: string; title: string; course_id: string; courses: CourseRel | CourseRel[] | null } | null;
-    if (!now(assignment?.course_id, row.student_id)) continue;
-    const assignmentTitle = assignment?.title ?? "";
-    const studentName = row.student_id ? nameById.get(row.student_id as string) ?? "" : "";
-    const courseRel = Array.isArray(assignment?.courses) ? assignment?.courses[0] : assignment?.courses;
-    const courseTitle = courseRel?.title ?? "";
-    // A student of two schools sees only the active school's submissions.
-    if (req.userRole !== "super_admin" && (courseRel?.school_id ?? null) !== (req.schoolId ?? null)) continue;
-
-    if (
-      !assignmentTitle.toLowerCase().includes(needle) &&
-      !studentName.toLowerCase().includes(needle)
-    ) {
-      continue;
-    }
-
-    matches.push({
-      type: "submission",
-      id: row.id as string,
-      title: assignmentTitle || "Untitled assignment",
-      subtitle: [studentName, courseTitle].filter(Boolean).join(" · "),
-      assignmentId: row.assignment_id as string,
-      courseId: assignment?.course_id ?? courseRel?.id ?? null,
-    });
-
-    if (matches.length >= SUBMISSION_LIMIT) break;
+  let now: (courseId: unknown, studentId: unknown) => boolean = () => true;
+  if (role === "teacher") {
+    const { data: courses } = await supabaseAdmin.from("courses").select("id").eq("teacher_id", req.userId ?? "").eq("school_id", req.schoolId ?? "");
+    now = await studentsNow(role, (courses ?? []).map((c) => c.id as string));
   }
+  const taught = (r: Row) => now(r.assignments?.course_id, r.student_id);
+  const needle = q.trim().toLowerCase();
+  const words = needle.split(/\s+/);
+  const [byTitle, byName] = await Promise.all([
+    firstKept<Row>(SUBMISSION_LIMIT, (from, to) => base(from, to, false).ilike("assignments.title", `%${q}%`), taught),
+    // Every word in the first or last name; "Ann Lee" as typed is checked on the full name.
+    firstKept<Row>(
+      SUBMISSION_LIMIT,
+      (from, to) => words.reduce((query, w) => query.or(`first_name.ilike.%${w}%,last_name.ilike.%${w}%`, { referencedTable: "profiles" }), base(from, to, true)),
+      (r) => taught(r) && nameOf(r).toLowerCase().includes(words.join(" "))
+    ),
+  ]);
 
-  return matches;
+  const found = new Map([...byTitle, ...byName].map((r) => [r.id, r]));
+  return [...found.values()]
+    .sort((a, b) => String(b.submitted_at ?? "").localeCompare(String(a.submitted_at ?? "")))
+    .slice(0, SUBMISSION_LIMIT)
+    .map((r) => ({
+      type: "submission" as const,
+      id: r.id,
+      title: r.assignments?.title || "Untitled assignment",
+      subtitle: [nameOf(r), r.assignments?.courses?.title].filter(Boolean).join(" · "),
+      assignmentId: r.assignment_id,
+      courseId: r.assignments?.course_id ?? null,
+    }));
 }
 
 // GET /search?q=<query> — global quick-jump search across users, courses,

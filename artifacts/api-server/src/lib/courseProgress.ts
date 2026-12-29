@@ -453,3 +453,27 @@ export async function lockedItemError(
     throw err;
   }
 }
+
+/**
+ * Which of these assignments (or quizzes) wait for something else in their
+ * course for this student, with what they wait for. For lists: only courses
+ * that have one of them in a module are worked out. Not opened yet (a start
+ * date) isn't here: isNotOpenYet() says that. Open while course-modules.sql
+ * isn't run; any other failed lookup is thrown, never "nothing is locked".
+ */
+export async function lockedItems(studentId: string, type: "assignment" | "quiz", ids: string[]): Promise<Map<string, ItemState>> {
+  const out = new Map<string, ItemState>();
+  if (ids.length === 0) return out;
+  try {
+    const column = type === "assignment" ? "assignment_id" : "quiz_id";
+    const placed = must(await supabaseAdmin.from("course_module_items").select("course_id").in(column, ids));
+    const wanted = new Set(ids);
+    const states = await Promise.all([...new Set((placed ?? []).map((r) => r.course_id as string))].map((c) => getStudentCourseState(c, studentId)));
+    for (const i of states.flatMap((s) => s.modules).flatMap((m) => m.items)) {
+      if (i.itemType === type && i.locked && !i.opensAt && wanted.has(i.targetId)) out.set(i.targetId, i);
+    }
+  } catch (err) {
+    if (!notThere((err as { dbCode?: string }).dbCode)) throw err;
+  }
+  return out;
+}

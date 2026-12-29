@@ -428,7 +428,7 @@
  "Failed to save certificate settings": "Impossible d'enregistrer les réglages des certificats",
  "Failed to save edit history": "Impossible d'enregistrer l'historique des modifications",
  "Failed to save extension": "Impossible d'enregistrer le délai supplémentaire",
- "Failed to save marks": "Impossible d'enregistrer les notes",
+ "Someone else marked this while you had it open. Reload to see their mark, then change it if you need to.": "Quelqu'un d'autre a noté ce travail pendant que vous l'aviez ouvert. Rechargez la page pour voir sa note, puis modifiez-la si nécessaire.",
  "Failed to save program settings": "Impossible d'enregistrer les réglages du programme",
  "Failed to save the application fee": "Impossible d'enregistrer les frais de candidature",
  "Failed to save the grade": "Impossible d'enregistrer la note",

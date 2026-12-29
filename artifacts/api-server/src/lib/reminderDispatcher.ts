@@ -17,18 +17,25 @@ const BATCH = 100;
 const RETRY_FOR_MS = 24 * 60 * 60 * 1000;
 
 async function recipientsFor(r: Record<string, unknown>): Promise<string[]> {
-  if (r.target_user_id) return [r.target_user_id as string];
-
   if (r.type === "teacher_to_student" && r.course_id) {
-    const { data, error } = await supabaseAdmin
+    // Written by the course's teacher, about their course: not once somebody else teaches it.
+    const { data: course, error: courseError } = await supabaseAdmin.from("courses").select("teacher_id").eq("id", r.course_id as string).maybeSingle();
+    if (courseError) throw new Error(courseError.message);
+    if (!course || course.teacher_id !== r.created_by) return [];
+    // To the class as it is now; one planned for a single student too (they may have dropped the course since).
+    let roster = supabaseAdmin
       .from("course_enrollments")
       .select("student_id")
       .eq("course_id", r.course_id as string)
       .eq("status", "active");
+    if (r.target_user_id) roster = roster.eq("student_id", r.target_user_id as string);
+    const { data, error } = await roster;
     // A roster that couldn't be read is not an empty class.
     if (error) throw new Error(error.message);
     return (data ?? []).map((e) => e.student_id as string);
   }
+
+  if (r.target_user_id) return [r.target_user_id as string];
 
   if (r.target_role === "teacher" && r.school_id) {
     // A course-scoped admin reminder goes to that course's teacher only.

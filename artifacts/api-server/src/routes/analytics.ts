@@ -1,4 +1,4 @@
-import { studentsNow } from "../lib/courseLeavers";
+import { firstKept, studentsNow } from "../lib/courseLeavers";
 import { Router, type IRouter } from "express";
 import { withoutHiddenCourses } from "../lib/deletedPrograms";
 import { attendancePercentOf, tallyAttendance } from "../lib/attendanceStats";
@@ -513,17 +513,22 @@ router.get("/analytics/teacher", requireAuth, async (req: AuthenticatedRequest, 
 
       const rAssignIds = Object.keys(assignIdToTitle);
       if (rAssignIds.length > 0) {
-        const { data: rSubs } = await supabaseAdmin
-          .from("submissions")
-          // profiles has no full_name column — selecting it made PostgREST
-          // reject the whole query, so recent_submissions was always [].
-          .select("assignment_id, student_id, submitted_at, grade, profiles:student_id(first_name, last_name)")
-          .in("assignment_id", rAssignIds)
-          .order("submitted_at", { ascending: false })
-          .limit(100);
         const now = await studentsNow("teacher", myCourseIds);
+        const rSubs = await firstKept<any>(
+          10,
+          (from, to) => supabaseAdmin
+            .from("submissions")
+            // profiles has no full_name column — selecting it made PostgREST
+            // reject the whole query, so recent_submissions was always [].
+            .select("assignment_id, student_id, submitted_at, grade, profiles:student_id(first_name, last_name), assignments:assignment_id!inner(course_id)")
+            .in("assignments.course_id", myCourseIds)
+            .order("submitted_at", { ascending: false, nullsFirst: false })
+            .order("id")
+            .range(from, to),
+          (s) => now(rCourseOf.get(s.assignment_id), s.student_id)
+        );
 
-        recent_submissions = (rSubs ?? []).filter((s: any) => now(rCourseOf.get(s.assignment_id), s.student_id)).slice(0, 10).map((s: any) => {
+        recent_submissions = rSubs.map((s: any) => {
           const profile = Array.isArray(s.profiles) ? s.profiles[0] : s.profiles;
           const name = `${profile?.first_name ?? ""} ${profile?.last_name ?? ""}`.trim() || "Unknown";
           const percent = percentOf(s.grade, rPointsOf.get(s.assignment_id));

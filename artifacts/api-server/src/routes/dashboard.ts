@@ -1,5 +1,5 @@
 import { PENDING_APPLICATION_STATUSES } from "../lib/admissions";
-import { studentsNow } from "../lib/courseLeavers";
+import { firstKept, studentsNow } from "../lib/courseLeavers";
 import { fetchAllIn } from "../lib/studentProgress";
 import { Router, type IRouter } from "express";
 import { supabaseAdmin } from "../lib/supabase";
@@ -176,18 +176,21 @@ router.get("/dashboard/teacher/stats", requireAuth, async (req: AuthenticatedReq
 
   // Recent activity
   const recentActivity = courseIds.length > 0 && assignmentsOn && recordsShown ? await (async () => {
-    const { data: subs } = await supabaseAdmin
-      .from("submissions")
-      .select("id, status, submitted_at")
-      .in("assignment_id",
-        courseIds.length > 0
-          ? ((await supabaseAdmin.from("assignments").select("id").in("course_id", courseIds)).data ?? []).map((a: Record<string, unknown>) => a.id as string)
-          : ["__none__"]
-      )
-      .order("submitted_at", { ascending: false })
-      .limit(5);
+    // Of the students who take the course now, like the figure to grade above.
+    const now = await studentsNow("teacher", courseIds);
+    const subs = await firstKept<Record<string, unknown>>(
+      5,
+      (from, to) => supabaseAdmin
+        .from("submissions")
+        .select("id, status, submitted_at, student_id, assignments:assignment_id!inner(course_id)")
+        .in("assignments.course_id", courseIds)
+        .order("submitted_at", { ascending: false, nullsFirst: false })
+        .order("id")
+        .range(from, to),
+      (s) => now((s.assignments as { course_id?: string } | null)?.course_id, s.student_id)
+    );
 
-    return (subs ?? []).map((s: Record<string, unknown>) => ({
+    return subs.map((s: Record<string, unknown>) => ({
       id: s.id as string,
       type: "submission",
       description: `New submission (${s.status})`,
@@ -266,7 +269,7 @@ router.get("/dashboard/student/stats", requireAuth, async (req: AuthenticatedReq
         .select("id, status, submitted_at, assignments:assignment_id!inner(course_id)")
         .eq("student_id", userId)
         .in("assignments.course_id", courseIds)
-        .order("submitted_at", { ascending: false })
+        .order("submitted_at", { ascending: false, nullsFirst: false })
         .limit(5)
     : { data: [] as Record<string, unknown>[] };
 

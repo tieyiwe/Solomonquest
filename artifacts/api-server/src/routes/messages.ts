@@ -323,6 +323,17 @@ router.get(
     const fromProfile = msg.from_profile as Record<string, unknown> | null;
     const toProfile = msg.to_profile as Record<string, unknown> | null;
 
+    // The answers in it that were written to the reader are read with it: they
+    // are in no list of their own, so the unread count stayed up for good.
+    if (!isViewOnly(req) && !req.helpSession && (replies ?? []).some((r) => !r.is_read && r.from_user_id !== userId)) {
+      await supabaseAdmin
+        .from("internal_messages")
+        .update({ is_read: true, read_at: new Date().toISOString() })
+        .in("id", (replies ?? []).map((r) => r.id as string))
+        .eq("to_user_id", userId)
+        .eq("is_read", false);
+    }
+
     const thread = (replies ?? []).map((r: Record<string, unknown>) => {
       const rProfile = r.profiles as Record<string, unknown> | null;
       return {
@@ -566,22 +577,34 @@ router.delete(
       return;
     }
 
-    const deletedBy = (msg.deleted_by as string[]) ?? [];
-    if (!deletedBy.includes(userId)) {
-      deletedBy.push(userId);
+    // Written only over the list that was read: both people deleting it at the
+    // same moment each wrote their own name alone, and it came back for one.
+    let stored = msg.deleted_by as string[] | null;
+    for (let attempt = 0; attempt < 5; attempt++) {
+      const deletedBy = stored ?? [];
+      if (deletedBy.includes(userId)) {
+        res.json({ success: true });
+        return;
+      }
+      let write = supabaseAdmin.from("internal_messages").update({ deleted_by: [...deletedBy, userId] }).eq("id", messageId);
+      write = stored === null ? write.is("deleted_by", null) : write.eq("deleted_by", JSON.stringify(stored));
+      const { data: written, error: updateError } = await write.select("id").maybeSingle();
+      if (updateError) {
+        res.status(500).json({ error: updateError.message });
+        return;
+      }
+      if (written) {
+        res.json({ success: true });
+        return;
+      }
+      const { data: again } = await supabaseAdmin.from("internal_messages").select("deleted_by").eq("id", messageId).maybeSingle();
+      if (!again) {
+        res.status(404).json({ error: "Message not found" });
+        return;
+      }
+      stored = again.deleted_by as string[] | null;
     }
-
-    const { error: updateError } = await supabaseAdmin
-      .from("internal_messages")
-      .update({ deleted_by: deletedBy })
-      .eq("id", messageId);
-
-    if (updateError) {
-      res.status(500).json({ error: updateError.message });
-      return;
-    }
-
-    res.json({ success: true });
+    res.status(503).json({ error: "Service temporarily unavailable. Please try again." });
   }
 );
 

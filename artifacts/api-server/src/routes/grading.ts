@@ -7,7 +7,7 @@ import { gradeSubmission, computeCourseGrade, computeCourseGrades, resultsNotCou
 import { loadArchivedCourseGrades } from "../lib/archivedGrades";
 import { hiddenIndex } from "../lib/deletedPrograms";
 import { loadPriorGrades, priorTranscriptEntry, summarizeTranscript } from "../lib/priorGrades";
-import { LEAVER_GRADES_DAYS, leaversOf, studentsNow } from "../lib/courseLeavers";
+import { LEAVER_GRADES_DAYS, firstKept, leaversOf, studentsNow } from "../lib/courseLeavers";
 import { schoolRoleOf, type SchoolRole } from "../lib/tenant";
 
 // A school id no school has: "no school" matches nothing (an empty string is not a uuid and errors).
@@ -72,54 +72,63 @@ router.get("/submissions", requireAuth, async (req: AuthenticatedRequest, res) =
       return;
     }
 
-    let query = supabaseAdmin
-      .from("submissions")
-      .select(`
-        id,
-        submitted_at,
-        grade,
-        feedback,
-        graded_at,
-        graded_by,
-        student_id,
-        assignment_id,
-        profiles:student_id (
+    const list = () => {
+      let query = supabaseAdmin
+        .from("submissions")
+        .select(`
           id,
-          first_name,
-          last_name
-        ),
-        assignments:assignment_id!inner (
-          id,
-          title,
-          course_id
-        )
-      `);
+          submitted_at,
+          grade,
+          feedback,
+          graded_at,
+          graded_by,
+          student_id,
+          assignment_id,
+          profiles:student_id (
+            id,
+            first_name,
+            last_name
+          ),
+          assignments:assignment_id!inner (
+            id,
+            title,
+            course_id
+          )
+        `);
 
-    // `!inner` is load-bearing: filtering on an embedded resource without
-    // it doesn't drop non-matching parent rows in PostgREST — it just nulls
-    // the embed. So this returned EVERY submission on the platform (with
-    // student names and emails) to any teacher/admin, for any course_id.
-    query = courseIds.length === 1
-      ? query.eq("assignments.course_id", courseIds[0])
-      : query.in("assignments.course_id", courseIds);
-    if (assignment_id) {
-      query = query.eq("assignment_id", assignment_id as string);
-    }
-    if (req.query.ungraded === "1" || req.query.ungraded === "true") {
-      query = query.is("grade", null);
-    }
-    const parsedLimit = parseInt(String(req.query.limit ?? ""), 10);
-    if (Number.isFinite(parsedLimit)) {
-      query = query.order("submitted_at", { ascending: false }).limit(Math.min(Math.max(parsedLimit, 1), 1000));
-    }
-
-    const { data, error } = await query;
-
-    if (error) throw error;
+      // `!inner` is load-bearing: filtering on an embedded resource without
+      // it doesn't drop non-matching parent rows in PostgREST — it just nulls
+      // the embed. So this returned EVERY submission on the platform (with
+      // student names and emails) to any teacher/admin, for any course_id.
+      query = courseIds.length === 1
+        ? query.eq("assignments.course_id", courseIds[0])
+        : query.in("assignments.course_id", courseIds);
+      if (assignment_id) {
+        query = query.eq("assignment_id", assignment_id as string);
+      }
+      if (req.query.ungraded === "1" || req.query.ungraded === "true") {
+        query = query.is("grade", null);
+      }
+      return query;
+    };
 
     // A teacher's list is about the students who take the course now.
     const now = await studentsNow(req.userRole, courseIds);
-    const submissions = (data || []).filter((s: any) => now(s.assignments?.course_id, s.student_id)).map((s: any) => ({
+    const shown = (s: any) => now(s.assignments?.course_id, s.student_id);
+    const parsedLimit = parseInt(String(req.query.limit ?? ""), 10);
+    let rows: any[];
+    if (Number.isFinite(parsedLimit)) {
+      rows = await firstKept(
+        Math.min(Math.max(parsedLimit, 1), 1000),
+        (from, to) => list().order("submitted_at", { ascending: false, nullsFirst: false }).order("id").range(from, to),
+        shown
+      );
+    } else {
+      const { data, error } = await list();
+      if (error) throw error;
+      rows = (data ?? []).filter(shown);
+    }
+    const submissions = rows.map((s: any) => ({
       id: s.id,
       submitted_at: s.submitted_at,
       grade: s.grade,

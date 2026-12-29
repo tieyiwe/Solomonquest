@@ -428,7 +428,7 @@
  "Failed to save certificate settings": "Não foi possível salvar as configurações de certificados",
  "Failed to save edit history": "Não foi possível salvar o histórico de edições",
  "Failed to save extension": "Não foi possível salvar a prorrogação",
- "Failed to save marks": "Não foi possível salvar as notas",
+ "Someone else marked this while you had it open. Reload to see their mark, then change it if you need to.": "Outra pessoa deu uma nota enquanto você tinha isto aberto. Recarregue para ver a nota dela e altere-a se for preciso.",
  "Failed to save program settings": "Não foi possível salvar as configurações do programa",
  "Failed to save the application fee": "Não foi possível salvar a taxa de candidatura",
  "Failed to save the grade": "Não foi possível salvar a nota",

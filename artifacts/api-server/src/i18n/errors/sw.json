@@ -428,7 +428,7 @@
  "Failed to save certificate settings": "Imeshindikana kuhifadhi mipangilio ya vyeti",
  "Failed to save edit history": "Imeshindikana kuhifadhi historia ya uhariri",
  "Failed to save extension": "Imeshindikana kuhifadhi muda wa ziada",
- "Failed to save marks": "Imeshindikana kuhifadhi alama",
+ "Someone else marked this while you had it open. Reload to see their mark, then change it if you need to.": "Mtu mwingine amesahihisha hii wakati ulikuwa umeifungua. Pakia upya ukurasa uone alama aliyotoa, kisha uibadilishe ikihitajika.",
  "Failed to save program settings": "Imeshindikana kuhifadhi mipangilio ya programu",
  "Failed to save the application fee": "Imeshindikana kuhifadhi ada ya maombi",
  "Failed to save the grade": "Imeshindikana kuhifadhi alama",

@@ -41,15 +41,17 @@ const NOT_FOUND = "This share code isn't valid. It may have been mistyped, or it
 // student or staff member: the school they are working in. Someone who
 // studies in two schools used to list, and could revoke, the other school's
 // codes from here.
-type Target = { ok: true; studentId: string; schoolId: string | null; adminScope?: string } | { ok: false; status: number; error: string };
+type Target = { ok: true; studentId: string; schoolId: string | null; adminScope?: string; former?: boolean } | { ok: false; status: number; error: string };
 
 /**
  * Whose shares the caller may manage. Students (and staff, who also have a
  * transcript page) manage only their own; school admins those of students
  * in THEIR school (from the caller's profile, never the request); super
- * admins any student's.
+ * admins any student's. `former`: looking at and withdrawing what was made
+ * while they were a student (a code goes on showing the record after they
+ * leave, or become a teacher); making a new one is for students only.
  */
-async function resolveTarget(req: AuthenticatedRequest, requestedStudentId: unknown): Promise<Target> {
+async function resolveTarget(req: AuthenticatedRequest, requestedStudentId: unknown, opts: { former?: boolean } = {}): Promise<Target> {
   const role = req.userRole;
   const userId = req.userId;
   if (!userId) return { ok: false, status: 401, error: "Unauthorized" };
@@ -69,7 +71,7 @@ async function resolveTarget(req: AuthenticatedRequest, requestedStudentId: unkn
       .maybeSingle();
     if (!student) return { ok: false, status: 404, error: "Student not found" };
     if (role === "super_admin") {
-      if (student.role !== "student") return { ok: false, status: 400, error: "Transcripts can only be shared for students" };
+      if (student.role !== "student" && !opts.former) return { ok: false, status: 400, error: "Transcripts can only be shared for students" };
       return { ok: true, studentId: student.id as string, schoolId: (student.school_id as string | null) ?? null };
     }
     // A school admin: a student of THEIR school (who may be working in
@@ -82,6 +84,8 @@ async function resolveTarget(req: AuthenticatedRequest, requestedStudentId: unkn
     } catch {
       return { ok: false, status: 503, error: "Service temporarily unavailable. Please try again." };
     }
+    // (adminScope keeps a former student's list to the codes made in this school.)
+    if (roleHere !== "student" && opts.former) return { ok: true, studentId: student.id as string, schoolId: req.schoolId ?? null, adminScope: req.schoolId, former: true };
     if (!roleHere) return { ok: false, status: 404, error: "Student not found" };
     if (roleHere !== "student") return { ok: false, status: 400, error: "Transcripts can only be shared for students" };
     return { ok: true, studentId: student.id as string, schoolId: req.schoolId ?? null, adminScope: req.schoolId };
@@ -121,7 +125,7 @@ function missingTable(res: Response, error: { message?: string; code?: string } 
 
 // ─── GET /transcripts/shares ─────────────────────────────────────────────────
 router.get("/transcripts/shares", requireAuth, async (req: AuthenticatedRequest, res): Promise<void> => {
-  const target = await resolveTarget(req, req.query.studentId ?? req.query.student_id);
+  const target = await resolveTarget(req, req.query.studentId ?? req.query.student_id, { former: true });
   if (!target.ok) {
     res.status(target.status).json({ error: target.error });
     return;
@@ -142,7 +146,13 @@ router.get("/transcripts/shares", requireAuth, async (req: AuthenticatedRequest,
   }
 
   const now = Date.now();
-  res.json({ shares: (data ?? []).filter((s) => isLive(s, now)).map(toShareJson) });
+  const shares = (data ?? []).filter((s) => isLive(s, now)).map(toShareJson);
+  // Nothing of this school's: they answer like someone who doesn't exist.
+  if (target.former && shares.length === 0) {
+    res.status(404).json({ error: "Student not found" });
+    return;
+  }
+  res.json({ shares });
 });
 
 // ─── POST /transcripts/shares ────────────────────────────────────────────────
@@ -258,7 +268,7 @@ router.delete("/transcripts/shares/:id", requireAuth, async (req: AuthenticatedR
 
   // Same rules as creating: the student themselves, an admin of the
   // student's school, or a super admin. Anyone else sees "not found".
-  const target = await resolveTarget(req, share.student_id);
+  const target = await resolveTarget(req, share.student_id, { former: true });
   if (!target.ok || target.studentId !== share.student_id || (target.adminScope && share.school_id !== target.adminScope)) {
     res.status(404).json({ error: "Share not found" });
     return;

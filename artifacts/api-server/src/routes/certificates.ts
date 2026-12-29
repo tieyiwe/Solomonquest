@@ -83,7 +83,8 @@ router.put("/certificates/settings", requireAuth, async (req: AuthenticatedReque
   const title = String(b.title ?? "").trim();
   const bodyTemplate = String(b.bodyTemplate ?? "").trim();
   const accentColor = String(b.accentColor ?? DEFAULT_ACCENT).trim();
-  const passPercent = Number(b.passPercent);
+  // An emptied box is not 0 ("everybody passes"): Number("") and Number(null) are.
+  const passPercent = String(b.passPercent ?? "").trim() === "" ? NaN : Number(b.passPercent);
   const issueMode = b.issueMode === "auto" ? "auto" : b.issueMode === "approval" ? "approval" : null;
 
   if (!title || title.length > 120) { res.status(400).json({ error: "Title is required (max 120 characters)" }); return; }

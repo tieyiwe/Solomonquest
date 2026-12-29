@@ -1,0 +1,283 @@
+// Classwork suite (second round of the deep sweep of 2026-12-28): what a
+// student's work goes through around the mark. Work locked by a prerequisite
+// gives nothing away; "due soon" and planned reminders reach who they are
+// about; lists cut to a few rows are cut after leaving out who isn't in them;
+// two people marking at once; the parent overview; withdrawing a share code;
+// finding old work; messages; work without a maximum.
+//
+// Cast (plus seed-core's people): s2s studies at Alpha and Beta; pTwo is the
+// parent of a child who left Alpha; root a super admin.
+//
+//   node suites/classwork/run.mjs [filter]
+import { makeCtx } from "../../realctx.mjs";
+import { alias } from "../../harness.mjs";
+import { seedObject as coreSeed } from "../seed-core.mjs";
+
+const PAST = (d) => new Date(Date.now() - d * 86_400_000).toISOString();
+function seedObject() {
+  const S = coreSeed();
+  S.profiles.push(
+    { id: "root", role: "super_admin", school_id: null, first_name: "Ro", last_name: "Ot", email: "root@x.test" },
+    { id: "s2s", role: "student", school_id: "sA", first_name: "Two", last_name: "Schools", email: "s2s@x.test" },
+    { id: "sLeft", role: "student", school_id: "sB", first_name: "Lea", last_name: "Left", email: "left@x.test" },
+    { id: "pTwo", role: "parent", school_id: "sA", first_name: "Pol", last_name: "Parent", email: "ptwo@x.test" },
+  );
+  S.course_enrollments.push({ course_id: "cA", student_id: "s2s", status: "active" });
+  S.parent_student_links.push({ id: "l2", parent_id: "pTwo", student_id: "sLeft" });
+  const a = (id, extra = {}) => ({ id, course_id: "cA", title: `Work ${id}`, points_possible: 10, is_published: true, created_at: PAST(5), ...extra });
+  S.assignments.push(
+    a("aFree", { instructions: "FREE_TEXT" }),
+    a("aLock", { title: "Locked essay", description: "SECRET_DESC", instructions: "SECRET_TEXT", file_url: "https://files.test/SECRET_FILE.pdf", video_url: "https://www.youtube.com/watch?v=SECRETVID00" }),
+    a("aVid", { assignment_type: "video", video_url: "https://www.youtube.com/watch?v=dQw4w9WgXcQ" }),
+    a("aVidDraft", { assignment_type: "video", video_url: "https://www.youtube.com/watch?v=dQw4w9WgXcQ", is_published: false }),
+    a("aVidLock", { assignment_type: "video", video_url: "https://www.youtube.com/watch?v=dQw4w9WgXcQ" }),
+  );
+  S.quizzes.push(
+    { id: "qLock", course_id: "cA", title: "Locked quiz", description: "SECRET_QUIZ", is_published: true },
+    { id: "qMark", course_id: "cA", title: "Essays", is_published: true },
+  );
+  const essay = (id, i) => ({ id, quiz_id: "qMark", type: "essay", question_type: "essay", question: `Essay ${id}`, question_text: `Essay ${id}`, points: 5, order_index: i, sort_order: i, created_at: PAST(5) });
+  S.quiz_questions.push(essay("e1", 0), essay("e2", 1));
+  S.course_modules = [{ id: "mod", course_id: "cA", title: "Unit", position: 0, is_published: true }];
+  S.course_lessons = [{ id: "les", course_id: "cA", module_id: "mod", title: "Read first", is_published: true }];
+  const item = (id, type, col, target, position, seq) => ({ id, course_id: "cA", module_id: "mod", item_type: type, [col]: target, position, is_sequential: seq });
+  S.course_module_items = [
+    item("it1", "lesson", "lesson_id", "les", 0, false),
+    item("it2", "assignment", "assignment_id", "aLock", 1, true),
+    item("it3", "quiz", "quiz_id", "qLock", 2, true),
+    item("it4", "assignment", "assignment_id", "aVidLock", 3, true),
+  ];
+  S.lesson_completions = [];
+  return S;
+}
+
+const ctx = await makeCtx({ name: "classwork", seedObject });
+const { call, check, expect, ok, sql, A, quiet } = ctx;
+const u = (a) => (/^[0-9a-f]{8}-[0-9a-f-]{27}$/i.test(a) ? a : A.toU.get(a) ?? alias(a));
+const one = (q) => sql(q).trim();
+const count = (q) => Number(one(q));
+const cron = async () => { ok(await call("POST", "/internal/run-scheduled", null, {}, { "X-Cron-Secret": process.env.CRON_SECRET }), "scheduled run"); await quiet(); };
+const told = (who, type) => JSON.parse(one(`select coalesce(json_agg(json_build_object('title', title, 'body', body) order by created_at), '[]') from notifications where user_id = '${u(who)}' and type = '${type}'`) || "[]");
+const hand = (id, assignment, student, extra = "now()") => sql(`insert into submissions (id, assignment_id, student_id, status, content, submitted_at) values ('${u(id)}', '${u(assignment)}', '${u(student)}', 'submitted', 'x', ${extra})`);
+
+// ── locked by a prerequisite ────────────────────────────────────────────────
+
+await check("locked work: its text, file and video don't leave the server before what comes first is done; the title and the reason do", async () => {
+  for (const p of ["/courses/cA/assignments", "/assignments/pending", "/assignments/aLock", "/quizzes?course_id=cA", "/quizzes/qLock"]) {
+    const r = await call("GET", p, "s1");
+    expect(r.status === 200 || r.status === 403, `${p}: ${r.status}`);
+    expect(!/SECRET/.test(r.text), `${p} gives away locked work: ${r.text.match(/.{0,30}SECRET\w+/)?.[0]}`);
+  }
+  const list = ok(await call("GET", "/courses/cA/assignments", "s1"), "list");
+  const locked = list.find((x) => x.id === "aLock");
+  expect(locked?.locked === true && locked.lockTitle === "Read first" && locked.title === "Locked essay", `the list says it is locked and by what: ${JSON.stringify(locked)}`);
+  const free = list.find((x) => x.id === "aFree");
+  expect(free.locked === false && free.instructions === "FREE_TEXT", "work outside the modules stays readable");
+  // The quiz's start says so by code.
+  const s = await call("POST", "/quizzes/qLock/attempts", "s1");
+  expect(s.status === 403 && s.json?.code === "locked", `starting it: ${s.status} ${s.text}`);
+  // Teachers and admins see everything.
+  for (const who of ["tA", "adminA"]) expect(/SECRET_TEXT/.test((await call("GET", "/courses/cA/assignments", who)).text), `${who} reads the instructions`);
+  // The lesson read: open.
+  ok(await call("POST", "/lessons/les/complete", "s1", {}), "lesson done");
+  const open = ok(await call("GET", "/assignments/aLock", "s1"), "opened");
+  expect(open.instructions === "SECRET_TEXT" && open.locked === false, `after the lesson: ${JSON.stringify(open).slice(0, 200)}`);
+  // Handed in and the lesson undone: one's own work stays readable.
+  hand("subL", "aLock", "s1");
+  sql(`delete from lesson_completions`);
+  expect(/SECRET_TEXT/.test((await call("GET", "/assignments/aLock", "s1")).text), "work already handed in stays readable");
+});
+
+await check("watch progress: not for a draft, a locked video, or a course one isn't in", async () => {
+  const body = { watchedSeconds: 5, durationSeconds: 60 };
+  ok(await call("POST", "/assignments/aVid/watch-progress", "s1", body), "an open video");
+  for (const m of ["GET", "POST"]) {
+    const draft = await call(m, "/assignments/aVidDraft/watch-progress", "s1", m === "POST" ? body : undefined);
+    expect(draft.status === 404, `${m} on a draft: ${draft.status}`);
+    const out = await call(m, "/assignments/aVid/watch-progress", "s3", m === "POST" ? body : undefined);
+    expect(out.status === 403 || out.status === 404, `${m} by someone outside the course: ${out.status}`);
+  }
+  const locked = await call("POST", "/assignments/aVidLock/watch-progress", "s1", body);
+  expect(locked.status === 403 && locked.json?.code === "locked", `a locked video: ${locked.status} ${locked.text}`);
+  expect(count(`select count(*) from video_watch_progress where assignment_id <> '${u("aVid")}'`) === 0, "progress was recorded for a video nobody may watch");
+});
+
+// ── reminders ───────────────────────────────────────────────────────────────
+
+await check("due soon: someone with more time is reminded before their own date, with that date, once", async () => {
+  sql(`update assignments set due_date = now() - interval '2 days' where id = '${u("aFree")}';
+       update assignments set due_date = now() + interval '5 hours' where id = '${u("aVid")}';
+       insert into assignment_extensions (assignment_id, student_id, extended_due_at) values
+         ('${u("aFree")}', '${u("s1")}', now() + interval '10 hours'),
+         ('${u("aFree")}', '${u("sDrop")}', now() + interval '10 hours'),
+         ('${u("aVid")}', '${u("s2")}', now() + interval '3 days')`);
+  await cron(); await cron();
+  const s1 = told("s1", "assignment_due_soon");
+  expect(s1.filter((n) => /Work aFree/.test(n.title + n.body)).length === 1, `s1 is told once of the date they were given: ${JSON.stringify(s1)}`);
+  expect(told("s2", "assignment_due_soon").length === 0, `s2 has three more days: ${JSON.stringify(told("s2", "assignment_due_soon"))}`);
+  expect(told("sDrop", "assignment_due_soon").length === 0, "somebody who dropped the course was reminded");
+  // ... and three days later it is s2's turn.
+  sql(`update assignment_extensions set extended_due_at = now() + interval '20 hours' where student_id = '${u("s2")}'`);
+  await cron(); await cron();
+  expect(told("s2", "assignment_due_soon").length === 1, `s2 the day before their own date: ${JSON.stringify(told("s2", "assignment_due_soon"))}`);
+  expect(told("s1", "assignment_due_soon").filter((n) => /Work aVid/.test(n.title + n.body)).length === 1, "the others were told again");
+});
+
+await check("due soon: handed in, or a later date for the whole class, ends the reminder for more time", async () => {
+  sql(`update assignments set due_date = now() - interval '2 days' where id = '${u("aFree")}';
+       update assignments set due_date = now() + interval '5 days' where id = '${u("aVid")}';
+       insert into assignment_extensions (assignment_id, student_id, extended_due_at) values
+         ('${u("aFree")}', '${u("s1")}', now() + interval '10 hours'), ('${u("aVid")}', '${u("s2")}', now() + interval '10 hours')`);
+  hand("subF", "aFree", "s1");
+  await cron();
+  expect(told("s1", "assignment_due_soon").length === 0, "handed in already");
+  expect(told("s2", "assignment_due_soon").length === 0, "the class has longer than the extension: not due tomorrow");
+});
+
+await check("a teacher's planned reminder: not to someone who dropped the course, and not once the teacher no longer teaches it", async () => {
+  const plan = async (who, body) => ok(await call("POST", "/reminders", who, { send_at: new Date(Date.now() + 60_000).toISOString(), ...body }), "planned");
+  await plan("tA", { target_role: "student", target_user_id: u("s1"), course_id: u("cA"), message: "One stays" });
+  await plan("tA", { target_role: "student", target_user_id: u("s2"), course_id: u("cA"), message: "One dropped" });
+  sql(`update course_enrollments set status = 'dropped' where student_id = '${u("s2")}'; update reminders set send_at = now() - interval '1 minute'`);
+  await cron();
+  expect(told("s1", "reminder").length === 1, `s1 still gets theirs: ${JSON.stringify(told("s1", "reminder"))}`);
+  expect(told("s2", "reminder").length === 0, "the student who dropped the course got the reminder");
+  await plan("tA", { target_role: "student", course_id: u("cA"), message: "From the old teacher" });
+  sql(`update courses set teacher_id = '${u("tA2")}' where id = '${u("cA")}'; update reminders set send_at = now() - interval '1 minute' where sent = false`);
+  await cron();
+  expect(told("s1", "reminder").length === 1, "a reminder went out in the name of a teacher who no longer teaches the course");
+});
+
+// ── lists cut to a few rows ─────────────────────────────────────────────────
+
+await check("a teacher's short lists (to grade, latest work, latest activity) are cut after leaving out who left, and work without a time comes last", async () => {
+  sql(`insert into submissions (assignment_id, student_id, status, content, submitted_at) select id, '${u("sDrop")}', 'submitted', 'x', now() from assignments where course_id = '${u("cA")}'`);
+  sql(`insert into assignments (course_id, title, points_possible, is_published) select '${u("cA")}', 'Extra ' || g, 10, true from generate_series(1, 120) g;
+       insert into submissions (assignment_id, student_id, status, content, submitted_at) select id, '${u("sDrop")}', 'submitted', 'x', now() from assignments where title like 'Extra %'`);
+  hand("subOld", "aFree", "s1", "now() - interval '3 days'");
+  hand("subNone", "aVid", "s1", "null");
+  const g = ok(await call("GET", "/submissions?course_id=cA&ungraded=1&limit=5", "tA"), "to grade");
+  expect(g.submissions.length === 2 && g.submissions[0].id === "subOld", `to grade: ${JSON.stringify(g.submissions.map((s) => s.id))}`);
+  const d = ok(await call("GET", "/dashboard/teacher/stats", "tA"), "teacher stats");
+  expect(d.recentActivity.length === 2 && d.recentActivity[0].id === "subOld", `latest activity: ${JSON.stringify(d.recentActivity)}`);
+  const an = ok(await call("GET", "/analytics/teacher", "tA"), "teacher analytics");
+  expect(an.recent_submissions.length === 2 && an.recent_submissions[0].assignment_title === "Work aFree", `latest work: ${JSON.stringify(an.recent_submissions)}`);
+  const s = ok(await call("GET", "/dashboard/student/stats", "s1"), "student stats");
+  expect(s.recentActivity[0].id === "subOld", `the student's latest: ${JSON.stringify(s.recentActivity)}`);
+});
+
+// ── two people marking ──────────────────────────────────────────────────────
+
+const attempt = () => sql(`insert into quiz_attempts (id, quiz_id, student_id, status, started_at, submitted_at, answers, graded_answers, earned_points, total_points, score) values
+  ('${u("att")}', '${u("qMark")}', '${u("s1")}', 'submitted', now() - interval '1 hour', now(), '{"${u("e1")}":"one","${u("e2")}":"two"}',
+   '[{"question_id":"${u("e1")}","manual":true,"score":null,"max_score":5},{"question_id":"${u("e2")}","manual":true,"score":null,"max_score":5}]', 0, 10, 0)`);
+const markOf = (q) => one(`select x->>'score' from quiz_attempts a, jsonb_array_elements(to_jsonb(a.graded_answers)) x where a.id = '${u("att")}' and x->>'question_id' = '${u(q)}'`);
+
+await check("two people marking one quiz attempt at the same moment: both marks stay, whoever is last", async () => {
+  for (let i = 0; i < 6; i++) {
+    sql(`delete from quiz_attempts`);
+    attempt();
+    const r = await Promise.all([
+      call("PATCH", "/quizzes/qMark/attempts/att/grade", "tA", { scores: { [u("e1")]: 3 } }),
+      call("PATCH", "/quizzes/qMark/attempts/att/grade", "adminA", { scores: { [u("e2")]: 4 } }),
+    ]);
+    expect(r.every((x) => x.status === 200), `round ${i}: ${r.map((x) => `${x.status} ${x.text.slice(0, 80)}`)}`);
+    expect(markOf("e1") === "3" && markOf("e2") === "4", `round ${i}: a mark was lost: e1=${markOf("e1")} e2=${markOf("e2")}`);
+    expect(one(`select status || earned_points::numeric::int from quiz_attempts where id = '${u("att")}'`) === "graded7", `round ${i}: status and points don't follow`);
+  }
+});
+
+await check("a mark someone else gave since the page was opened isn't replaced unseen: quiz answers and assignments", async () => {
+  attempt();
+  ok(await call("PATCH", "/quizzes/qMark/attempts/att/grade", "tA", { scores: { [u("e1")]: 3 }, seen: { [u("e1")]: null } }), "first marker");
+  const second = await call("PATCH", "/quizzes/qMark/attempts/att/grade", "adminA", { scores: { [u("e1")]: 1 }, seen: { [u("e1")]: null } });
+  expect(second.status === 409 && second.json?.code === "marked_meanwhile" && markOf("e1") === "3", `second marker, old page: ${second.status} ${second.text} e1=${markOf("e1")}`);
+  ok(await call("PATCH", "/quizzes/qMark/attempts/att/grade", "adminA", { scores: { [u("e1")]: 1 }, seen: { [u("e1")]: 3 } }), "changing a mark one has seen");
+  hand("subM", "aFree", "s1");
+  ok(await call("PATCH", "/submissions/subM/grade", "tA", { grade: 9, feedback: "Good", seenGradedAt: null }), "first marker");
+  const late = await call("PATCH", "/submissions/subM/grade", "adminA", { grade: 2, seenGradedAt: null });
+  expect(late.status === 409 && late.json?.code === "marked_meanwhile", `second marker, old page: ${late.status} ${late.text}`);
+  expect(one(`select grade from submissions where id = '${u("subM")}'`) === "9", "the first mark was replaced");
+  const seen = ok(await call("GET", "/assignments/aFree/submissions", "tA"), "reload")[0].gradedAt;
+  ok(await call("PATCH", "/submissions/subM/grade", "tA", { grade: 8, seenGradedAt: seen }), "after reloading");
+  // A new score without a word about the feedback keeps it, on the transcript too.
+  expect(one(`select feedback from transcripts where submission_id = '${u("subM")}'`) === "Good", "the feedback left the transcript");
+});
+
+await check("two people grading one submission at the same moment: one is told, never both 'saved'", async () => {
+  hand("subR", "aFree", "s1");
+  const r = await Promise.all([1, 2, 3, 4].map((g) => call("PATCH", "/submissions/subR/grade", g % 2 ? "tA" : "adminA", { grade: g, seenGradedAt: null })));
+  expect(r.filter((x) => x.status === 200).length === 1 && r.filter((x) => x.json?.code === "marked_meanwhile").length === 3, `answers: ${r.map((x) => `${x.status} ${x.json?.code ?? ""}`)}`);
+});
+
+// ── parents, shares, search, messages ───────────────────────────────────────
+
+await check("parent overview: closed once the child is no longer a student of the school", async () => {
+  sql(`insert into school_memberships (user_id, school_id, role) values ('${u("sLeft")}', '${u("sB")}', 'student') on conflict do nothing;
+       insert into tuition_payments (student_id, school_id, amount_cents, currency, status, payment_method) values ('${u("sLeft")}', '${u("sA")}', 12345, 'usd', 'paid', 'full')`);
+  const r = await call("GET", "/parents/children/sLeft/overview", "pTwo");
+  expect(r.status === 403 || r.status === 404, `${r.status} ${r.text.slice(0, 200)}`);
+  ok(await call("GET", "/parents/children/s1/overview", "p1"), "a child still at the school");
+  // Somebody else's child stays refused.
+  expect((await call("GET", "/parents/children/s2/overview", "p1")).status === 403, "another family's child");
+});
+
+await check("share codes of someone who is no longer a student: the super admin and the school that made it can see and withdraw them, nobody else, and no new ones are made", async () => {
+  const add = (id) => sql(`insert into transcript_shares (id, student_id, school_id, code_hash) values ('${u(id)}', '${u("sLeft")}', '${u("sA")}', '${id}')`);
+  add("sh1"); add("sh2");
+  sql(`update profiles set role = 'teacher' where id = '${u("sLeft")}'`);
+  expect(ok(await call("GET", "/transcripts/shares?studentId=sLeft", "root"), "the super admin's list").shares.length === 2, "both are listed");
+  for (const who of ["adminB", "tA", "s2"]) expect((await call("DELETE", "/transcripts/shares/sh1", who)).status === 404, `${who} withdrew it`);
+  ok(await call("DELETE", "/transcripts/shares/sh1", "root"), "the super admin withdraws it");
+  ok(await call("DELETE", "/transcripts/shares/sh2", "adminA"), "the school that made it withdraws it");
+  expect(count(`select count(*) from transcript_shares where revoked_at is null`) === 0, "still live");
+  expect((await call("POST", "/transcripts/shares", "root", { studentId: u("sLeft") })).status >= 400, "a new code for someone who isn't a student");
+});
+
+await check("search finds a student's work however much came after it, by title and by name", async () => {
+  sql(`update assignments set title = 'Photosynthesis essay' where id = '${u("aFree")}'`);
+  hand("subPh", "aFree", "s2", "now() - interval '90 days'");
+  sql(`insert into assignments (course_id, title, points_possible, is_published) select '${u("cA")}', 'Extra ' || g, 10, true from generate_series(1, 230) g;
+       insert into submissions (assignment_id, student_id, status, content, submitted_at) select a.id, p.id, 'submitted', 'x', now() from assignments a, profiles p where a.title like 'Extra %' and p.id in ('${u("s1")}', '${u("s2")}', '${u("s2s")}')`);
+  for (const who of ["tA", "adminA", "s2"]) for (const q of ["photosynth"]) {
+    const r = ok(await call("GET", `/search?q=${encodeURIComponent(q)}`, who), "search");
+    expect(r.submissions.some((s) => s.id === "subPh"), `${who} searching "${q}": ${JSON.stringify(r.submissions.map((s) => s.title))}`);
+  }
+  sql(`delete from submissions where student_id = '${u("s2")}' and id <> '${u("subPh")}'`);
+  for (const who of ["tA", "adminA"]) for (const q of ["Sue Two", "sue", "e  tw"]) {
+    const r = ok(await call("GET", `/search?q=${encodeURIComponent(q)}`, who), "search by name");
+    expect(r.submissions.length === 1 && r.submissions[0].id === "subPh", `${who} searching "${q}": ${JSON.stringify(r.submissions.map((s) => s.subtitle))}`);
+  }
+  for (const who of ["tB", "adminB", "p1", "s1"]) expect(!ok(await call("GET", "/search?q=photosynth", who), who).submissions.length, `${who} found it`);
+});
+
+await check("messages: both people deleting at once both keep it deleted; a reply is read once its conversation is opened", async () => {
+  for (let i = 0; i < 8; i++) {
+    const m = ok(await call("POST", "/messages", "tA", { to_user_id: u("s1"), subject: "Hi", body: `n${i}` }), "sent");
+    const r = await Promise.all(["tA", "s1"].map((who) => call("DELETE", `/messages/${m.id}`, who)));
+    expect(r.every((x) => x.status === 200), `deleting: ${r.map((x) => x.status)}`);
+    expect(count(`select jsonb_array_length(deleted_by) from internal_messages where id = '${u(m.id)}'`) === 2, `round ${i}: it came back for one of them`);
+  }
+  const m = ok(await call("POST", "/messages", "tA", { to_user_id: u("s1"), subject: "Topic", body: "one" }), "sent");
+  ok(await call("POST", "/messages", "s1", { to_user_id: u("tA"), subject: "Re: Topic", body: "two", parent_id: u(m.id) }), "answered");
+  expect(ok(await call("GET", "/messages/unread-count", "tA"), "count").count === 1, "the answer is unread");
+  expect(ok(await call("GET", `/messages/${m.id}`, "tA"), "opened").thread.length === 1, "the answer is shown");
+  expect(ok(await call("GET", "/messages/unread-count", "tA"), "count").count === 0, "the answer was read and still counts as unread");
+  // Reading one's own conversation doesn't read the other's copy.
+  ok(await call("POST", "/messages", "tA", { to_user_id: u("s1"), subject: "Re: Topic", body: "three", parent_id: u(m.id) }), "again");
+  ok(await call("GET", `/messages/${m.id}`, "tA"), "opened by its writer");
+  expect(one(`select is_read from internal_messages where body = 'three'`) === "f", "the writer's look counted as the reader's");
+});
+
+await check("an emptied number box is refused, not saved as 0: the certificate pass mark, the at-risk limits, a school's price", async () => {
+  const cert = { enabled: true, title: "Certificate", bodyTemplate: "For {{student}}", accentColor: "#c9a054", issueMode: "approval", signatories: [] };
+  ok(await call("PUT", "/certificates/settings", "adminA", { ...cert, passPercent: 60 }), "a pass mark");
+  for (const empty of ["", null, " "]) {
+    expect((await call("PUT", "/certificates/settings", "adminA", { ...cert, passPercent: empty })).status === 400, `pass mark ${JSON.stringify(empty)}`);
+    expect((await call("PUT", "/at-risk/settings", "adminA", { minGradePercent: empty })).status === 400, `lowest grade ${JSON.stringify(empty)}`);
+    expect((await call("PATCH", "/super-admin/schools/sA/subscription", "root", { billing_amount_cents: empty })).status === 400, `price ${JSON.stringify(empty)}`);
+  }
+  ok(await call("PUT", "/at-risk/settings", "adminA", { minGradePercent: 0 }), "a typed 0 is a 0");
+});
+
+process.exit(ctx.finish() ? 1 : 0);
