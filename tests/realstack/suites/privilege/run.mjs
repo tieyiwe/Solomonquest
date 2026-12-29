@@ -579,4 +579,27 @@ await check("a quiz's attempt limit is for the people of its course; who left ke
   const hidden = await ask("s1"); expect(hidden.status === 404, `unpublished: ${show(hidden)}`);
 });
 
+await check("suspended by one of their schools: they can't come in there again by enrolling, applying or an older invitation, and keep working in the other", async () => {
+  // s2 studies in Alpha and in Gamma, works in Gamma; Alpha has suspended them.
+  sql(`insert into school_memberships (user_id, school_id, role) values ('${u("s2")}', '${u("sC")}', 'student') on conflict (user_id, school_id) do nothing;
+       update profiles set school_id = '${u("sC")}' where id = '${u("s2")}'; update schools set applications_open = true where id = '${u("sA")}';
+       insert into courses (id, school_id, teacher_id, title, is_published) values ('0c0c0c0c-0000-4000-8000-000000000001', '${u("sA")}', '${u("tA")}', 'Open course', true) on conflict do nothing;
+       insert into school_member_suspensions (school_id, user_id) values ('${u("sA")}', '${u("s2")}')`);
+  const token = "tok-" + Date.now();
+  sql(`insert into invitations (school_id, email, role, token, status, expires_at) values ('${u("sA")}', 's2@x.test', 'student', '${token}', 'pending', now() + interval '1 day')`);
+  const tries = {
+    enrol: () => call("POST", "/standalone-enrollments", "s2", { courseId: "0c0c0c0c-0000-4000-8000-000000000001" }),
+    apply: () => call("POST", "/applications", "s2", { schoolId: u("sA"), programId: u("progA"), message: "again" }),
+    accept: () => call("POST", `/invitations/accept/${token}`, "s2", {}),
+    "switch": () => call("POST", "/me/active-school", "s2", { schoolId: u("sA") }),
+  };
+  const got = [];
+  for (const [k, f] of Object.entries(tries)) { const r = await f(); if (r.status !== 403 || r.json?.code !== "member_suspended") got.push(`${k}: ${show(r)}`); }
+  expect(!got.length, got.join(" | "));
+  expect(one(`select school_id from profiles where id = '${u("s2")}'`) === u("sC") && one(`select status from invitations where token = '${token}'`) === "pending", "moved, or the invitation is used up");
+  // Lifted, each works again.
+  sql(`delete from school_member_suspensions where user_id = '${u("s2")}'`);
+  for (const k of ["enrol", "apply", "accept"]) { const r = await tries[k](); expect(r.status < 300, `${k} once it is lifted: ${show(r)}`); }
+});
+
 process.exit(ctx.finish() ? 1 : 0);

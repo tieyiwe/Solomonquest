@@ -1,4 +1,4 @@
-import { isSuspendedIn, schoolsSuspending } from "../lib/memberSuspensions";
+import { isSuspendedIn, MEMBER_SUSPENDED, schoolsSuspending } from "../lib/memberSuspensions";
 import { Router, type IRouter, type Response } from "express";
 import { requireAuth, requireAuthAnySchool, type AuthenticatedRequest } from "../middlewares/auth";
 import { supabaseAdmin } from "../lib/supabase";
@@ -158,7 +158,7 @@ router.post("/me/active-school", requireAuthAnySchool, async (req: Authenticated
       return;
     }
     if (await isSuspendedIn(req.userId!, schoolId)) {
-      res.status(403).json({ error: "Your access to this school has been suspended. Contact the school.", code: "member_suspended" });
+      res.status(403).json(MEMBER_SUSPENDED);
       return;
     }
     const previousSchoolId = req.schoolId ?? null;

@@ -314,16 +314,18 @@ await check("Test Mode ends with the role it was given for: someone demoted or g
     ["tA", "a teacher made a student in bulk", () => call("POST", "/bulk/users/role", "adminA", { ids: [u("tA")], role: "student" })],
     ["adminA2", "demoted by a super admin", () => call("PATCH", "/users/adminA2/role", "super", { role: "teacher" })],
     ["adminA2", "demoted in the platform console", () => call("PATCH", "/super-admin/users/adminA2/role", "super", { role: "student" })],
+    ["tA2", "a teacher who took up an invitation as staff", () => { sql(`insert into invitations (school_id, email, role, token, status, expires_at) values ('${u("sA")}', 'tA2@x.test', 'staff', 'tok-role', 'pending', now() + interval '1 day')`); return call("POST", "/invitations/accept/tok-role", "tA2", {}); }],
     ["super2", "a super admin made a teacher", () => call("PATCH", "/super-admin/users/super2/role", "super", { role: "teacher" })],
   ]) {
     ctx.seed();
     // Somebody to view as: an admin who isn't the owner.
     ok(await call("PATCH", "/users/stA/role", "adminA", { role: "admin" }), "another admin");
     if (who === "super2") sql(`update profiles set test_mode_enabled = true, test_mode_admin_access = true where id = '${u(who)}'`);
-    else ok(await call("PATCH", `/users/${who}/test-mode`, who === "tA" ? "adminA" : who, { enabled: true, adminAccess: true }), "Test Mode");
+    else ok(await call("PATCH", `/users/${who}/test-mode`, who.startsWith("tA") ? "adminA" : who, { enabled: true, adminAccess: true }), "Test Mode");
     ok(await act(), how);
     expect(flags(who) === "false|false", `${how}: Test Mode stayed on (${flags(who)})`);
     if (who === "super2") continue;
+    if (who.startsWith("tA")) expect(one(`select count(*) from courses where teacher_id = '${u(who)}'`) === "0", `${how}: still the teacher of a course`);
     const r = await call("POST", "/admin/impersonate/stA", who, {});
     expect(r.status === 403, `${how}: opened an admin's sign-in: ${r.status}`);
   }
