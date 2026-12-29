@@ -11,6 +11,8 @@
   "action": {
     "recipients": "destinatarios",
     "reminder": "Programar un recordatorio para {{target}}: \"{{message}}\"",
+    "course": "Curso: {{course}}",
+    "when": "Se enviará: {{when}}",
     "announcement": "Publicar anuncio: \"{{title}}\"",
     "viaEmail": "correo electrónico",
     "viaChat": "chat de la app",

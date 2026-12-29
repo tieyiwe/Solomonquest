@@ -11,6 +11,8 @@
   "action": {
     "recipients": "recipients",
     "reminder": "Schedule a reminder for {{target}}: \"{{message}}\"",
+    "course": "Course: {{course}}",
+    "when": "Goes out: {{when}}",
     "announcement": "Post announcement: \"{{title}}\"",
     "viaEmail": "email",
     "viaChat": "in-app chat",

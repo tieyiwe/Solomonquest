@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
 import { Sparkles, X, Send, Loader2, Check, XCircle } from "lucide-react";
 import { hasKey, t } from "@/i18n";
+import { formatDateTime } from "@/i18n/format";
 
 interface ChatMessage {
   id: string;
@@ -19,6 +20,8 @@ interface ChatMessage {
 interface PendingAction {
   name: string;
   input: Record<string, unknown>;
+  /** The course it is for, when it is for one. */
+  courseTitle?: string | null;
 }
 
 async function authedFetch(path: string, init?: RequestInit) {
@@ -42,11 +45,11 @@ function targetPlural(role: string | undefined): string {
 function actionLabel(action: PendingAction): string {
   if (action.name === "create_reminder") {
     const input = action.input as { message?: string; target_role?: string; send_at?: string };
-    return t("assistant.action.reminder", { target: input.target_role ?? t("assistant.action.recipients"), message: input.message ?? "" });
+    return t("assistant.action.reminder", { target: targetPlural(input.target_role), message: input.message ?? "" });
   }
   if (action.name === "create_announcement") {
-    const input = action.input as { title?: string };
-    return t("assistant.action.announcement", { title: input.title ?? "" });
+    const input = action.input as { title?: string; content?: string };
+    return [t("assistant.action.announcement", { title: input.title ?? "" }), input.content].filter(Boolean).join("\n");
   }
   if (action.name === "send_broadcast") {
     const input = action.input as { target_role?: string; method?: string; subject?: string; message?: string };
@@ -189,7 +192,8 @@ export function AgentWidget({ variant = "header" }: { variant?: "header" | "dock
     try {
       const res = await authedFetch("/api/agent/chat", {
         method: "POST",
-        body: JSON.stringify({ message: text }),
+        // Their time zone: "tomorrow at five" is five where they are.
+        body: JSON.stringify({ message: text, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || t("assistant.requestFailed"));
@@ -198,7 +202,7 @@ export function AgentWidget({ variant = "header" }: { variant?: "header" | "dock
         setMessages((prev) => [...prev, { id: crypto.randomUUID(), role: "assistant", content: data.message }]);
       }
       if (data.type === "tool_use" && data.tool) {
-        setPendingAction({ name: data.tool.name, input: data.tool.input });
+        setPendingAction({ name: data.tool.name, input: data.tool.input, courseTitle: data.tool.courseTitle });
       }
       if (data.type === "navigate" && data.path) {
         setOpen(false);
@@ -323,7 +327,13 @@ export function AgentWidget({ variant = "header" }: { variant?: "header" | "dock
                   <Sparkles className="h-3.5 w-3.5" />
                   {t("assistant.confirmAction")}
                 </p>
-                <p className="text-warning mb-3 leading-relaxed">{actionLabel(pendingAction)}</p>
+                <p className="text-warning leading-relaxed whitespace-pre-line break-words">{actionLabel(pendingAction)}</p>
+                {/* Nothing is confirmed unseen: which course, and when. */}
+                {pendingAction.courseTitle && <p className="text-warning" data-testid="action-course">{t("assistant.action.course", { course: pendingAction.courseTitle })}</p>}
+                {typeof pendingAction.input.send_at === "string" && !isNaN(Date.parse(pendingAction.input.send_at)) && (
+                  <p className="text-warning" data-testid="action-when">{t("assistant.action.when", { when: formatDateTime(pendingAction.input.send_at) })}</p>
+                )}
+                <div className="mb-3" />
                 <div className="flex gap-2">
                   <Button size="sm" onClick={handleConfirmAction} disabled={actionLoading} className="shadow-sm">
                     {actionLoading ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <Check className="mr-1.5 h-3.5 w-3.5" />}

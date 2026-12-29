@@ -172,7 +172,7 @@ const ROLE_HOME: Record<string, string> = {
  * panel) plus parents linked to the school's students. The author is never
  * notified; per-user preferences ("announcements") are applied downstream.
  */
-async function notifyAnnouncementAudience(a: {
+export async function notifyAnnouncementAudience(a: {
   announcementId: string;
   schoolId: string | null;
   courseId: string | null;

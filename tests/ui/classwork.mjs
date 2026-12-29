@@ -12,8 +12,15 @@ export async function classworkJourneys(env) {
     return { c, page };
   };
 
+  /** Two draft modules at the end of course cA (every check has a fresh seed). */
+  const modules = () => {
+    const [mA, mB] = ["a", "b"].map((n) => `00000000-0000-4000-8000-0000000c1a6${n}`);
+    sql(`insert into course_modules (id, course_id, title, position, is_published) values ('${mA}', '${u("cA")}', 'QXone', 50, false), ('${mB}', '${u("cA")}', 'QXtwo', 51, false) on conflict do nothing`);
+  };
+
   await check("classwork: a list that can't be read says so with Try again, never \"nothing here\": people, students, assignments, submissions, resources, quizzes, reminders, analytics, balances, notes, the bell, chat, question banks, the platform console", async () => {
     const issues = [];
+    modules();
     const look = async (who, label, p, blocked, steps) => {
       const { c, page } = await open(who);
       let down = true;
@@ -29,7 +36,7 @@ export async function classworkJourneys(env) {
         await said.first().getByRole("button").click();
         await said.first().waitFor({ state: "detached", timeout: 9000 }).catch(() => {});
         if (await said.count()) issues.push(`${label}: Try again doesn't load it`);
-      } catch (e) { issues.push(`${label}: ${e.message.split("\n").slice(0, 2).join(" ")}`); } finally { c.__problems.length = 0; await c.close(); }
+      } catch (e) { issues.push(`${label}: ${e.message.split("\n").slice(0, 12).join(" ")}`); } finally { c.__problems.length = 0; await c.close(); }
     };
     const tab = (name) => (page) => page.getByRole("tab", { name }).first().click();
     const course = `/dashboard/teacher/courses/${u("cA")}`;
@@ -48,7 +55,12 @@ export async function classworkJourneys(env) {
     await look("adminA", "the activity log", "/dashboard/admin/analytics", /\/activity-log$/);
     await look("adminA", "the students' balances", "/dashboard/admin/accounting?tab=students", /\/accounting\/balances$/);
     await look("s1", "chat", "/chat", /\/chat\/channels$/);
-    await look("s1", "the bell", "/dashboard/student", /^\/api\/notifications$/, (page) => page.locator("button[aria-label]").filter({ visible: true }).and(page.getByRole("button", { name: /notifications/i })).first().click());
+    await look("tA", "the bell", "/dashboard/teacher", /^\/api\/notifications$/, (page) => page.locator('[data-testid="bell-button"], button[aria-label*="otif"]').filter({ visible: true }).first().click());
+    await look("adminA", "the digests sent", "/dashboard/admin/parent-digest", /\/parent-digest\/runs$/);
+    await look("adminA", "what a module can hold", `/dashboard/admin/courses/${u("cA")}/modules`, /\/courses\/[^/]+\/assignments$/, (page) => page.getByRole("button", { name: /add assignment \/ quiz/i }).first().click());
+    await look("adminA", "the search", "/dashboard/admin", /^\/api\/search$/, async (page) => {
+      await page.evaluate(() => window.dispatchEvent(new CustomEvent("sq-open-search", { detail: { query: "zzqx" } })));
+    });
     for (const [section, blocked] of [["schools", /super-admin\/schools$/], ["school-requests", /\/school-requests$/], ["deletion-requests", /deletion-requests$/], ["subscriptions", /super-admin\/subscriptions$/], ["archive", /super-admin\/archive$/], ["audit-log", /super-admin\/audit-log$/]])
       await look("superP", `the console's ${section}`, `/super_admin?section=${section}`, blocked);
     expect(issues.length === 0, issues.join("\n     "));
@@ -97,6 +109,41 @@ export async function classworkJourneys(env) {
     await a.page.getByRole("button", { name: /^save/i }).first().click();
     await settle(a.page, 1200);
     if (one("select count(*) from certificate_settings where pass_percent = 0") !== "0") issues.push("an empty pass mark was saved as 0: everybody passes");
+    a.c.__problems.length = 0;
+    await a.c.close();
+    expect(issues.length === 0, issues.join("\n     "));
+  });
+
+  await check("classwork: the assistant's question names the course, the time and the whole text before anything is sent; a module order that wasn't saved doesn't stay on screen", async () => {
+    const issues = [];
+    modules();
+    const t = await open("tA");
+    let asked = null;
+    await t.page.route((x) => x.pathname === "/api/agent/chat", (r) => { asked = r.request().postDataJSON(); return r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ type: "tool_use", message: "", tool: { name: asked.message, courseTitle: "QX_course", input: asked.message === "create_reminder" ? { message: "QX bring it", target_role: "student", send_at: "2099-01-05T12:00:00Z" } : { title: "QX trip", content: "QX the whole text" } } }) }); });
+    await t.page.goto(BASE + "/dashboard/teacher", { waitUntil: "load" });
+    await settle(t.page, 1200);
+    await t.page.locator("button[aria-expanded]").filter({ hasText: /Sol/ }).filter({ visible: true }).first().click();
+    const panel = t.page.locator('[data-dock-panel="assistant"]');
+    for (const [what, words] of [["create_reminder", [/QX_course/, /2099/, /QX bring it/, /students/]], ["create_announcement", [/QX_course/, /QX the whole text/]]]) {
+      await panel.getByRole("textbox").fill(what);
+      await panel.getByRole("textbox").press("Enter");
+      await panel.getByRole("button", { name: "Confirm" }).waitFor({ timeout: 9000 });
+      const text = await panel.innerText();
+      for (const w of words) if (!w.test(text)) issues.push(`${what}: the question doesn't say ${w}`);
+    }
+    if (!asked?.timeZone) issues.push("the assistant isn't told the time zone");
+    t.c.__problems.length = 0;
+    await t.c.close();
+
+    const a = await open("adminA");
+    await a.page.route((x) => /\/modules\/order$/.test(x.pathname), (r) => r.fulfill({ status: 500, contentType: "application/json", body: '{"error":"QX500"}' }));
+    await a.page.goto(BASE + `/dashboard/admin/courses/${u("cA")}/modules`, { waitUntil: "load" });
+    const cards = a.page.getByTestId("module-card");
+    await cards.filter({ hasText: "QXtwo" }).waitFor();
+    await cards.filter({ hasText: "QXtwo" }).getByRole("button", { name: "Move module up" }).click();
+    await settle(a.page, 1500);
+    const order = (await cards.allInnerTexts()).join(" ");
+    if (order.indexOf("QXone") > order.indexOf("QXtwo")) issues.push("the refused order is still shown");
     a.c.__problems.length = 0;
     await a.c.close();
     expect(issues.length === 0, issues.join("\n     "));

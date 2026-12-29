@@ -12,7 +12,7 @@ import {
 import { AdminLayout } from "@/components/layout/AdminLayout";
 import PageHeader from "@/components/layout/PageHeader";
 import { HelpLink } from "@/help/components/HelpLink";
-import { EmptyState, LoadingRows } from "@/components/common/States";
+import { EmptyState, LoadFailed, LoadingRows } from "@/components/common/States";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -517,6 +517,9 @@ function IssueDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (v: 
     enabled: open && (kind === "program" || !!targetId),
   });
 
+  // A list that couldn't be read is not an empty one.
+  const unread = [kind === "course" ? courses : programs, students].find((x) => x.isError && !x.data);
+
   useEffect(() => { setStudentId(""); }, [kind, targetId]);
   useEffect(() => { if (!open) { setTargetId(""); setStudentId(""); } }, [open]);
 
@@ -555,6 +558,7 @@ function IssueDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (v: 
             <label className="flex items-center gap-2 text-sm"><RadioGroupItem value="course" /> {t("admin.certificates.course")}</label>
             <label className="flex items-center gap-2 text-sm"><RadioGroupItem value="program" /> {t("admin.certificates.program")}</label>
           </RadioGroup>
+          {unread && <LoadFailed onRetry={() => void unread.refetch()} />}
           <div className="space-y-1.5">
             <Label>{kind === "course" ? t("admin.certificates.course") : t("admin.certificates.program")}</Label>
             <Select value={targetId} onValueChange={setTargetId}>

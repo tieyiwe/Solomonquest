@@ -9,6 +9,7 @@
 // parent of a child who left Alpha; root a super admin.
 //
 //   node suites/classwork/run.mjs [filter]
+import http from "node:http";
 import { makeCtx } from "../../realctx.mjs";
 import { alias } from "../../harness.mjs";
 import { seedObject as coreSeed } from "../seed-core.mjs";
@@ -278,6 +279,19 @@ await check("an emptied number box is refused, not saved as 0: the certificate p
     expect((await call("PATCH", "/super-admin/schools/sA/subscription", "root", { billing_amount_cents: empty })).status === 400, `price ${JSON.stringify(empty)}`);
   }
   ok(await call("PUT", "/at-risk/settings", "adminA", { minGradePercent: 0 }), "a typed 0 is a 0");
+  const bank = ok(await call("POST", "/question-banks", "adminA", { name: "Boxes" }), "a bank");
+  const q = { type: "short_answer", question: "Why?" };
+  expect((await call("POST", `/question-banks/${bank.id}/questions`, "adminA", { ...q, points: "" })).status === 400, "a bank question's points");
+  expect(ok(await call("POST", `/question-banks/${bank.id}/questions`, "adminA", { ...q, points: 0 }), "0 points").points === 0, "a typed 0 is a 0");
+});
+
+await check("parents' digests: a history that can't be read is not 'nothing sent yet' (that asks for a second send)", async () => {
+  sql(`revoke select on digest_runs from service_role`);
+  try {
+    const r = await call("GET", "/parent-digest/runs", "adminA");
+    expect(r.status === 500, `${r.status} ${r.text.slice(0, 100)}`);
+  } finally { sql(`grant select on digest_runs to service_role`); }
+  ok(await call("GET", "/parent-digest/runs", "adminA"), "readable again");
 });
 
 await check("work without a maximum has no percentage and counts in no average, in every place that shows a mark", async () => {
@@ -304,5 +318,62 @@ await check("school figures: 'active this week' counts students, not hand-ins, a
   const course = ok(await call("GET", "/analytics/teacher", "tA"), "teacher").courses.find((c) => c.course_id === "cA" || c.course_id === u("cA"));
   expect(course?.attendance_rate === 100, `the one student in the course was there: ${course?.attendance_rate}%`);
 });
+
+// ── the AI assistant's actions (a local stand-in for the model) ─────────────
+
+const asked = [];
+/** What the "model" answers: given what it was sent. */
+let answer = () => ({ type: "text", text: "Noted." });
+const model = http.createServer((req, res) => {
+  let raw = "";
+  req.on("data", (c) => (raw += c));
+  req.on("end", () => {
+    const sent = JSON.parse(raw);
+    asked.push(sent);
+    res.writeHead(200, { "content-type": "application/json" });
+    res.end(JSON.stringify({ id: "msg_1", type: "message", role: "assistant", model: "stub", content: [answer(sent)], stop_reason: "end_turn", stop_sequence: null, usage: { input_tokens: 1, output_tokens: 1 } }));
+  });
+});
+await new Promise((r) => model.listen(0, "127.0.0.1", r));
+process.env.ANTHROPIC_API_KEY = "test-key";
+process.env.ANTHROPIC_BASE_URL = `http://127.0.0.1:${model.address().port}`;
+const use = (name, input) => ({ type: "tool_use", id: "tu_1", name, input });
+
+await check("the assistant: a teacher's reminder can name a course of theirs, at the time in their own zone, in all five languages; it opens pages they can open", async () => {
+  // All the model knows of a course is what it is sent.
+  answer = (sent) => use("create_reminder", { message: "Bring your book", target_role: "student", send_at: "2099-01-05T17:00:00", course_id: /Biology[^,\n]*?([0-9a-f]{8}-[0-9a-f-]{27})/.exec(sent.system)?.[1] ?? "biology" });
+  for (const [lang, message] of Object.entries({ en: "Remind my biology class tomorrow at five", pt: "Mande um lembrete para a turma de biologia", fr: "Envoie un rappel à la classe de biologie", es: "Envía un recordatorio a la clase de biología", sw: "Tuma kikumbusho kwa darasa la biolojia" })) {
+    const r = ok(await call("POST", "/agent/chat", "tA", { message, timeZone: "America/New_York" }), lang);
+    expect(asked.at(-1).tools?.some((x) => x.name === "create_reminder"), `${lang}: the model was not given the reminder tool`);
+    expect(r.type === "tool_use" && r.tool.courseTitle === "Biology", `${lang}: ${JSON.stringify(r)}`);
+    expect(r.tool.input.send_at === "2099-01-05T22:00:00.000Z", `${lang}: five in New York is 22:00 UTC, not ${r.tool.input.send_at}`);
+    if (lang === "en") ok(await call("POST", "/agent/execute-action", "tA", { tool: r.tool.name, input: r.tool.input }), "confirmed");
+  }
+  expect(!/History/.test(asked.at(-1).system), "another school's course in the prompt");
+  answer = () => use("open_report", { page: "reminders" });
+  const path = {};
+  for (const who of ["tA", "adminA"]) path[who] = ok(await call("POST", "/agent/chat", who, { message: "open the reminders" }), who).path;
+  expect(path.tA === "/dashboard/teacher/reminders" && path.adminA === "/dashboard/admin/reminders", JSON.stringify(path));
+});
+
+await check("the assistant: an announcement it posts is told to its people, once; odd input is refused in words, never a crash; another school's course is refused", async () => {
+  const run = (who, tool, input) => call("POST", "/agent/execute-action", who, { tool, input });
+  sql(`delete from notifications where type = 'announcement'`);
+  ok(await run("tA", "create_announcement", { title: "Trip on Friday", content: "Bring lunch", course_id: u("cA") }), "posted");
+  await quiet();
+  expect(told("s1", "announcement").length === 1, `a student of the course was told ${told("s1", "announcement").length} times`);
+  expect(told("sLeft", "announcement").length === 0, "someone who isn't in the course was told");
+  for (const [tool, input] of [
+    ["create_announcement", { title: 5 }], ["create_announcement", { title: "x", course_id: { a: 1 } }], ["create_announcement", { title: "x", course_id: u("cB") }], ["create_announcement", { title: "x" }],
+    ["post_forum_note", { title: 5, content: ["x"] }], ["post_forum_note", { title: "x" }],
+    ["create_reminder", { message: " ", target_role: "student", send_at: "2099-01-01", course_id: u("cA") }], ["create_reminder", { message: "x", target_role: "student", send_at: "2099-01-01", course_id: u("cB") }],
+    ["create_reminder", { message: "x", target_role: "student", send_at: {}, course_id: u("cA") }], ["create_reminder", { message: "x", target_role: "teacher", send_at: "2099-01-01" }],
+    ["send_broadcast", { target_role: "student", method: "email", subject: "x", message: "x" }], ["drop_tables", {}],
+  ]) {
+    const r = await run("tA", tool, input);
+    expect(r.status >= 400 && r.status < 500, `${tool} ${JSON.stringify(input)}: ${r.status} ${r.text.slice(0, 120)}`);
+  }
+});
+model.close();
 
 process.exit(ctx.finish() ? 1 : 0);
