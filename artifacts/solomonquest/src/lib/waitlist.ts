@@ -55,5 +55,5 @@ export interface WaitlistPerson {
   informedAt: string | null;
   failed: boolean;
 }
-export interface WaitlistResponse { available: boolean; waiting: number; people: WaitlistPerson[] }
+export interface WaitlistResponse { available: boolean; waiting: number; /** Those who are mailed the moment applications open: not the ones waiting for a program that stays closed. */ toTell?: number; people: WaitlistPerson[] }
 export const WAITLIST_KEY = ["application-waitlist"] as const;

@@ -151,6 +151,18 @@ await check("two servers, many openings at once: 60 people, 60 e-mails", async (
   expect(waiting() === 0, "waiting " + waiting());
 });
 
+await check("before opening, the school is told how many people will be mailed: not those waiting for a program that stays closed or is deleted, nor those given up on", async () => {
+  const add = (email, program = null, attempts = 0) => sql(`insert into application_waitlist (school_id, program_id, name, email, attempts) values ('${u("sA")}', ${program ? `'${u(program)}'` : "null"}, 'P', '${email}', ${attempts})`);
+  sql(`update programs set deleted_at = now() where id = '${u("pOld")}'; update programs set is_active = true where id = '${u("pOld")}'`);
+  add("bible@wait.test", "pShut"); add("old@wait.test", "pOld"); add("lost@wait.test", null, 12);
+  const list = async () => ok(await call("GET", "/admissions/waitlist", "adminA"), "list");
+  let l = await list(); expect(l.waiting === 4 - 1 && l.toTell === 0, `nobody: ${l.waiting} ${l.toTell}`);
+  add("a@wait.test"); add("a@wait.test", "pOpen"); add("b@wait.test", "pOpen"); add("bible@wait.test", "pOpen");
+  l = await list(); expect(l.toTell === 3, "said " + l.toTell);
+  ok(await openSchool(true), "open"); await quiet();
+  expect(mails().length === l.toTell, `${mails().length} e-mails, ${l.toTell} announced`);
+});
+
 await check("the mail server is away: nothing is lost or counted, and it goes out later; an address that is refused is tried again, then shown", async () => {
   await join(); globalThis.__mailDown = true;
   try { ok(await openSchool(true), "open"); await quiet(); } finally { globalThis.__mailDown = false; }

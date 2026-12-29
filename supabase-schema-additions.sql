@@ -319,9 +319,16 @@ UPDATE public.invitations SET status = 'expired' WHERE accepted_at IS NULL AND e
 -- ─── Course resources publish workflow ─────────────────────────────────────────
 -- Resources previously showed to students the instant a teacher added them.
 -- Add a draft/publish gate matching assignments and quizzes.
-ALTER TABLE public.course_resources ADD COLUMN IF NOT EXISTS is_published boolean NOT NULL DEFAULT false;
--- Existing resources were already visible to students; keep that behavior on upgrade.
-UPDATE public.course_resources SET is_published = true WHERE is_published IS NOT true;
+-- Existing resources were already visible to students; keep that behavior on
+-- upgrade. Only when the column is added: run again (every file is, after a
+-- backup is restored), it showed students everything their teachers had hidden.
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'course_resources' AND column_name = 'is_published') THEN
+    ALTER TABLE public.course_resources ADD COLUMN is_published boolean NOT NULL DEFAULT false;
+    UPDATE public.course_resources SET is_published = true;
+  END IF;
+END $$;
 
 -- ─── Structured course semester/term dates ─────────────────────────────────────
 -- courses.term stays a free-text label (e.g. "Spring 2026" or a custom name),

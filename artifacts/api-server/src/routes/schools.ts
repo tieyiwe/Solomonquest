@@ -5,6 +5,7 @@ import { Router, type IRouter } from "express";
 import { randomBytes } from "crypto";
 import { resolveTxt } from "dns/promises";
 import { must } from "../lib/must";
+import { likeExact } from "../lib/like";
 import { supabaseAdmin } from "../lib/supabase";
 import { insertAuditRow } from "../lib/auditLog";
 import { platformStaffWith } from "../lib/platformPermissions";
@@ -226,10 +227,10 @@ router.post("/schools/create", requireAuth, async (req: AuthenticatedRequest, re
   const nameConflict = must(await supabaseAdmin
     .from("schools")
     .select("id")
-    .ilike("name", name)
-    .maybeSingle());
+    .ilike("name", likeExact(name))
+    .limit(1));
 
-  if (nameConflict) {
+  if (nameConflict?.length) {
     res.status(409).json({ error: "A school with this name already exists. Please choose a different name." });
     return;
   }

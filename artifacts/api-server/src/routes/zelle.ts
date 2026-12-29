@@ -643,7 +643,7 @@ router.get("/accounting/zelle/reports", requireAuth, async (req: AuthenticatedRe
     const emailById = new Map((emails ?? []).map((p) => [p.id as string, (p.email as string) ?? null]));
     res.json({
       reports: rows.map((r) => ({ ...mapReport(r, names), payerEmail: emailById.get(r.payer_id) ?? null, payerIsStudent: r.payer_id === r.student_id })),
-      pendingCount: status === "pending" ? rows.length : await pendingCount(schoolId),
+      pendingCount: rows.length < 200 && status === "pending" ? rows.length : await pendingCount(schoolId),
       setUp: true,
     });
   } catch (err) {

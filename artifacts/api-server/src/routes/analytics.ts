@@ -41,7 +41,7 @@ router.get("/analytics/admin", requireAuth, async (req: AuthenticatedRequest, re
 
     const { data: enrollmentRows } = await supabaseAdmin
       .from("course_enrollments")
-      .select("enrolled_at, courses!inner(school_id)")
+      .select("course_id, enrolled_at, courses!inner(school_id)")
       .eq("courses.school_id", schoolId)
       .gte("enrolled_at", twelveMonthsAgo.toISOString())
       .eq("status", "active");
@@ -50,7 +50,7 @@ router.get("/analytics/admin", requireAuth, async (req: AuthenticatedRequest, re
     const buckets: Record<string, number> = {};
     // Pre-fill all 12 months with 0
     for (let i = 11; i >= 0; i--) buckets[monthKey(monthStart(i))] = 0;
-    for (const row of enrollmentRows ?? []) {
+    for (const row of await withoutHiddenCourses((enrollmentRows ?? []) as Record<string, unknown>[])) {
       const key = monthKey(new Date((row as any).enrolled_at));
       if (key in buckets) buckets[key]++;
     }
@@ -83,7 +83,8 @@ router.get("/analytics/admin", requireAuth, async (req: AuthenticatedRequest, re
       .select("id, title")
       .eq("school_id", schoolId);
 
-    const courseList = courseRows ?? [];
+    // Not the courses of a program in Deleted programs, here and below.
+    const courseList = await withoutHiddenCourses(courseRows ?? [], "id");
     const courseIds = courseList.map((c: any) => c.id as string);
 
     let top_courses: { course_id: string; name: string; enrolled_count: number; avg_grade: number | null }[] = [];
@@ -215,7 +216,7 @@ router.get("/analytics/admin", requireAuth, async (req: AuthenticatedRequest, re
         .in("teacher_id", teacherIds);
 
       const coursesByTeacher: Record<string, string[]> = {};
-      for (const c of teacherCourses ?? []) {
+      for (const c of await withoutHiddenCourses(teacherCourses ?? [], "id")) {
         if (!coursesByTeacher[(c as any).teacher_id]) coursesByTeacher[(c as any).teacher_id] = [];
         coursesByTeacher[(c as any).teacher_id].push((c as any).id as string);
       }
@@ -228,6 +229,7 @@ router.get("/analytics/admin", requireAuth, async (req: AuthenticatedRequest, re
         const { data: tAssigns } = await supabaseAdmin
           .from("assignments")
           .select("id, course_id, points_possible")
+          .eq("is_published", true)
           .in("course_id", allTeacherCourseIds);
 
         const tAssignToCourse: Record<string, string> = {};

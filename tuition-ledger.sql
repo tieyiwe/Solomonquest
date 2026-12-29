@@ -173,55 +173,66 @@ end $$;
 -- (or, for a payment with no installment rows, its full amount once the
 -- payment was marked paid). Importing exactly those amounts, one ledger row
 -- per paid installment, makes the computed balance identical.
-insert into public.tuition_ledger_entries
-  (school_id, student_id, payment_id, installment_id, amount_cents, currency,
-   kind, method, reference, note, paid_on, source, recorded_at)
-select
-  p.school_id,
-  p.student_id,
-  p.id,
-  i.id,
-  i.amount_cents,
-  coalesce(p.currency, 'usd'),
-  'payment',
-  case when i.stripe_payment_intent_id is not null then 'online' else 'other' end,
-  i.stripe_payment_intent_id,
-  'Imported from the payment records that existed before the ledger',
-  coalesce(i.paid_at, p.updated_at, p.created_at)::date,
-  'backfill',
-  coalesce(i.paid_at, p.updated_at, p.created_at)
-from public.tuition_installments i
-join public.tuition_payments p on p.id = i.payment_id
-where i.status = 'paid'
-  and i.amount_cents > 0
-  and not exists (
-    select 1 from public.tuition_ledger_entries l
-    where l.installment_id = i.id and l.source = 'backfill'
-  );
+--
+-- Only into an empty ledger. From then on the app writes every payment here
+-- itself and also marks the installment paid: run again (every file is, after
+-- a backup is restored), this counted each of those payments a second time.
+do $$
+begin
+  if exists (select 1 from public.tuition_ledger_entries) then
+    return;
+  end if;
 
-insert into public.tuition_ledger_entries
-  (school_id, student_id, payment_id, amount_cents, currency,
-   kind, method, note, paid_on, source, recorded_at)
-select
-  p.school_id,
-  p.student_id,
-  p.id,
-  p.amount_cents,
-  coalesce(p.currency, 'usd'),
-  'payment',
-  'other',
-  'Imported from the payment records that existed before the ledger',
-  coalesce(p.updated_at, p.created_at)::date,
-  'backfill',
-  coalesce(p.updated_at, p.created_at)
-from public.tuition_payments p
-where p.status = 'paid'
-  and p.amount_cents > 0
-  and not exists (select 1 from public.tuition_installments i where i.payment_id = p.id)
-  and not exists (
-    select 1 from public.tuition_ledger_entries l
-    where l.payment_id = p.id and l.source = 'backfill'
-  );
+  insert into public.tuition_ledger_entries
+    (school_id, student_id, payment_id, installment_id, amount_cents, currency,
+     kind, method, reference, note, paid_on, source, recorded_at)
+  select
+    p.school_id,
+    p.student_id,
+    p.id,
+    i.id,
+    i.amount_cents,
+    coalesce(p.currency, 'usd'),
+    'payment',
+    case when i.stripe_payment_intent_id is not null then 'online' else 'other' end,
+    i.stripe_payment_intent_id,
+    'Imported from the payment records that existed before the ledger',
+    coalesce(i.paid_at, p.updated_at, p.created_at)::date,
+    'backfill',
+    coalesce(i.paid_at, p.updated_at, p.created_at)
+  from public.tuition_installments i
+  join public.tuition_payments p on p.id = i.payment_id
+  where i.status = 'paid'
+    and i.amount_cents > 0
+    and not exists (
+      select 1 from public.tuition_ledger_entries l
+      where l.installment_id = i.id and l.source = 'backfill'
+    );
+
+  insert into public.tuition_ledger_entries
+    (school_id, student_id, payment_id, amount_cents, currency,
+     kind, method, note, paid_on, source, recorded_at)
+  select
+    p.school_id,
+    p.student_id,
+    p.id,
+    p.amount_cents,
+    coalesce(p.currency, 'usd'),
+    'payment',
+    'other',
+    'Imported from the payment records that existed before the ledger',
+    coalesce(p.updated_at, p.created_at)::date,
+    'backfill',
+    coalesce(p.updated_at, p.created_at)
+  from public.tuition_payments p
+  where p.status = 'paid'
+    and p.amount_cents > 0
+    and not exists (select 1 from public.tuition_installments i where i.payment_id = p.id)
+    and not exists (
+      select 1 from public.tuition_ledger_entries l
+      where l.payment_id = p.id and l.source = 'backfill'
+    );
+end $$;
 
 -- Receipt numbers for imported payments (R-YYYYMMDD-XXXXXXXX, the same format
 -- the API uses for new ones).

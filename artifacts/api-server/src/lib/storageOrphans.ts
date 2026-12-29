@@ -57,11 +57,22 @@ export function parseGraceDays(raw: unknown): number | null {
 }
 
 export async function findOrphanFiles(graceDays: number, limit?: number): Promise<FindResult> {
-  const { data, error } = await supabaseAdmin.rpc("find_orphan_storage", {
-    p_dry_run: true,
-    p_grace_days: graceDays,
-    ...(limit ? { p_limit: limit } : {}),
-  });
+  // The database answers at most 1,000 rows at a time, also to a function:
+  // a school deleted for good kept every file after the platform's first 1,000.
+  const PAGE = 1000;
+  const rows: Record<string, unknown>[] = [];
+  let error: { message?: string } | null = null;
+  for (let from = 0; ; from += PAGE) {
+    const page = await supabaseAdmin
+      .rpc("find_orphan_storage", { p_dry_run: true, p_grace_days: graceDays, ...(limit ? { p_limit: limit } : {}) })
+      .order("bucket")
+      .order("name")
+      .range(from, from + PAGE - 1);
+    error = page.error;
+    const got = (Array.isArray(page.data) ? page.data : []) as Record<string, unknown>[];
+    rows.push(...got);
+    if (error || got.length < PAGE) break;
+  }
   if (error) {
     const message = String(error.message ?? "");
     if (/find_orphan_storage/i.test(message) && /(does not exist|could not find|schema cache)/i.test(message)) {
@@ -71,7 +82,7 @@ export async function findOrphanFiles(graceDays: number, limit?: number): Promis
     return { ok: false, status: 500, error: "Could not list unused files. Nothing was deleted." };
   }
   const files: OrphanFile[] = [];
-  for (const row of (Array.isArray(data) ? data : []) as Record<string, unknown>[]) {
+  for (const row of rows) {
     const bucket = String(row.bucket ?? "");
     const name = String(row.name ?? "");
     // Belt and braces: only our buckets, only clean paths.

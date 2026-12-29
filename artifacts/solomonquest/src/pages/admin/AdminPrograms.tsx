@@ -480,7 +480,7 @@ function ProgramFormDialog({
   const { data: allPrograms, isError: programsFailed, refetch: refetchPrograms } = useListPrograms();
 
   const { data: waitlist } = useQuery<WaitlistResponse>({ queryKey: WAITLIST_KEY, queryFn: () => api<WaitlistResponse>("/admissions/waitlist"), enabled: open && mode === "edit" });
-  const waiting = program ? (waitlist?.people ?? []).filter((p) => p.programId === program.id && !p.informedAt).length : 0;
+  const waiting = program ? (waitlist?.people ?? []).filter((p) => p.programId === program.id && !p.informedAt && !p.failed).length : 0;
 
   const set = (key: keyof ProgramFormData, value: string | boolean | PrerequisiteValue) =>
     setForm((f) => ({ ...f, [key]: value }));

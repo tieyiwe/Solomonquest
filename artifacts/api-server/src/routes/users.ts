@@ -1,5 +1,5 @@
 import { appUrl } from "../lib/appUrl";
-import { accountInSchools, purgeAccount } from "../lib/deleteAccount";
+import { accountInSchools, forgetAddress, purgeAccount } from "../lib/deleteAccount";
 import { callerMayUse, featureOffBody } from "../lib/roleFeatures";
 import { filesOfPerson, removePersonFiles } from "../lib/personFiles";
 import { suspendedInSchool } from "../lib/memberSuspensions";
@@ -436,6 +436,7 @@ router.delete("/users/:id", requireAuth, async (req: AuthenticatedRequest, res):
   await removePersonFiles(uploads, id);
   // An older invitation still in their mail would let them sign up and in again.
   await closeOpenInvitations(target.email as string | null, role === "super_admin" ? null : req.schoolId ?? null);
+  await forgetAddress(target.email as string | null);
   // The SQL removed the auth row; this only cleans up if it didn't.
   await Promise.resolve()
     .then(() => supabaseAdmin.auth.admin.deleteUser(id))

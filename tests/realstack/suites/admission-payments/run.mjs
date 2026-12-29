@@ -441,6 +441,25 @@ await check("paid, but enrolment is blocked: the school is told, the money is sa
   ok(await status(a.id, "approved", { transferStudent: true }), "again"); expect(enrolled(a.id) === 1 && ledger(a.id).length === 1, "done");
 }));
 
+await check("paid on a page opened before the school was suspended or archived: the money is recorded, nobody is enrolled there or congratulated, the school is told why in its language, and it is finished once it is open again", () => withStripe(async () => {
+  ok(await setRules({ applicantWhen: "approval" }), "rules");
+  const school = u("sA");
+  try {
+    for (const [state, close] of [["suspended", "is_active=false"], ["archived", "deleted_at=now()"]]) {
+      const a = await applies(); ok(await status(a.id, "approved"), "approve"); const s = await card(a);
+      sql(`update schools set ${close} where id='${school}'; update profiles set locale='es' where id='${u("adminA")}'`); emails.length = 0;
+      expect((await event("checkout.session.completed", s)) === 200, "webhook"); await settle(300);
+      expect(row(a.id).status === "paid" && appStatus(a.id) === "under_review" && studentOf(a.id) === "", `${state}: ${row(a.id).status} ${appStatus(a.id)} ${studentOf(a.id)}`);
+      expect(!mailTo(a.email).some((x) => /admitted|Welcome|Congratulations|accepted/i.test(x.subject)), state + ": " + mailTo(a.email).map((x) => x.subject));
+      const told = one(`select body from notifications where user_id='${u("adminA")}' and type='admission_payment_stuck' order by created_at desc limit 1`);
+      expect(/escuela está suspendida o archivada/.test(told), state + " told: " + told);
+      sql(`update schools set is_active=true, deleted_at=null where id='${school}'`);
+      ok(await status(a.id, "approved"), "open again"); await settle(200);
+      expect(enrolled(a.id) === 1 && ledger(a.id).length === 1, state + ": finished");
+    }
+  } finally { sql(`update schools set is_active=true, deleted_at=null where id='${school}'; update profiles set locale=null where id='${u("adminA")}'`); }
+}));
+
 await check("an account deleted with a deposit: the money still shows as owed back", async () => {
   ok(await setRules({ applicantWhen: "application" }), "rules");
   const a = await applies(); ok(await call("POST", `/applications/${a.id}/admission-payment/received`, "adminA", { method: "zelle" }), "received"); const id = row(a.id).id;
@@ -581,6 +600,27 @@ await check("the same application sent twice (a double click, or the answer lost
   const sponsor = { ...body, requestId: "00000000-0000-4000-a000-0000000000ac", sponsorship: { firstName: "Lou", lastName: "Loner", student: { firstName: "Stella", lastName: "Star", email: "stella.twice@x.test" }, phone: "+1 555 010 2030", relationship: "friend", percent: 80, responsible: true } };
   const s1 = ok(await call("POST", "/applications", "loner", sponsor), "sponsor", 201), s2 = ok(await call("POST", "/applications", "loner", sponsor), "sponsor again", 201);
   expect(s1.id === s2.id && s1.statusToken === s2.statusToken && n(`select count(*) from application_sponsors`) === 1, "sponsored once");
+});
+
+await check("the answer got lost and applications (or the program) closed meanwhile: the same form again says it went in, a new one is told it is closed", async () => {
+  ok(await setRules({ applicantWhen: "application" }), "rules");
+  const body = { schoolId: "sA", programId: "prog1", requestId: "00000000-0000-4000-a000-0000000000ca" };
+  const sponsor = { ...body, sponsorship: { firstName: "Lou", lastName: "Loner", student: { firstName: "Stella", lastName: "Star", email: "stella.closed@x.test" }, phone: "+1 555 010 2030", relationship: "friend", percent: 80, responsible: true } };
+  const course = { schoolId: "sA", courseIds: ["cP1"], requestId: "00000000-0000-4000-a000-0000000000cb" };
+  const forms = [body, sponsor, course];
+  const first = []; for (const f of forms) first.push(ok(await call("POST", "/applications", "loner", f), "sent", 201));
+  try {
+    for (const close of [`update schools set applications_open=false where id='${u("sA")}'`, `update programs set is_active=false where id='${u("prog1")}'`]) {
+      sql(close);
+      for (let i = 0; i < forms.length; i++) {
+        const r = await call("POST", "/applications", "loner", forms[i]);
+        expect(r.status === 201 && r.json.id === first[i].id && r.json.statusToken === first[i].statusToken && r.json.requiresPayment === first[i].requiresPayment && r.json.admissionPayment?.amountCents === first[i].admissionPayment?.amountCents, `form ${i}: ${show(r)}`);
+      }
+      expect((await call("POST", "/applications", "loner", { ...body, requestId: undefined })).status === 409, "a new one");
+      const other = await call("POST", "/applications", "sB1", body); expect(other.status === 409 && !JSON.stringify(other.json).includes(first[0].id), "someone else " + show(other));
+      sql(`update schools set applications_open=true where id='${u("sA")}'`);
+    }
+  } finally { sql(`update schools set applications_open=true where id='${u("sA")}'; update programs set is_active=true where id='${u("prog1")}'`); }
 });
 
 await check("an application whose saving fails halfway leaves nothing behind, and can be sent again", async () => {

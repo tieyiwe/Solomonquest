@@ -19,6 +19,7 @@ import { linkWithSchool } from "./notificationSchool";
 import { sendPaymentConfirmation } from "./paymentConfirmation";
 import { sendAdmissionPaymentDue, sendAdmissionPaymentReceived, sendAdmissionPaymentReturned } from "./admissionPaymentEmails";
 import { formatMoneyL, isLocale, recipientLocale, schoolLocale, t, toLocale, type Locale } from "../i18n";
+import { translateError } from "../i18n/errors";
 import type { RefundLike } from "./stripeRefunds";
 
 /**
@@ -454,6 +455,8 @@ export async function markPaymentReceived(
   return paid;
 }
 
+const SCHOOL_NOT_OPEN = "The school is suspended or archived at the moment.";
+
 export type AfterPaid = "enrolled" | "waiting_review" | "declined" | "blocked" | "credited" | "nothing";
 
 /**
@@ -481,7 +484,12 @@ export function afterPaymentReceived(paymentId: string, opts: { first?: boolean;
     }
     if (p.accepted_at) {
       const { finishAcceptedApplication } = await import("../routes/applications");
-      const done = await finishAcceptedApplication(app as Record<string, unknown>, p);
+      // Paid on a page opened before the school was suspended or archived: the
+      // money is kept, nobody is enrolled in (or welcomed to) a closed school.
+      const school = must(await supabaseAdmin.from("schools").select("is_active, deleted_at").eq("id", p.school_id).maybeSingle());
+      const done = !school || school.is_active === false || school.deleted_at
+        ? { ok: false as const, code: "school_closed", error: SCHOOL_NOT_OPEN, again: false }
+        : await finishAcceptedApplication(app as Record<string, unknown>, p);
       if (done.ok) {
         if (opts.first && p.payer_kind === "sponsor") await emailReceived(p, true);
         return "enrolled";
@@ -493,7 +501,7 @@ export function afterPaymentReceived(paymentId: string, opts: { first?: boolean;
         type: "admission_payment_stuck",
         titleKey: "notifications.admission_payment_stuck.title",
         bodyKey: "notifications.admission_payment_stuck.body",
-        params: (l) => ({ name: p.student_name, amount: formatMoneyL(totalOf(p), p.currency, l), reason: done.error }),
+        params: (l) => ({ name: p.student_name, amount: formatMoneyL(totalOf(p), p.currency, l), reason: translateError(done.error, l) ?? done.error }),
         category: "tuition",
         transactional: true,
         // Once, however often Stripe tries again.

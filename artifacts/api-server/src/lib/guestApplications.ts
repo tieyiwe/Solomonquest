@@ -2,6 +2,7 @@ import { appUrl } from "./appUrl";
 import { createHash, createHmac, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
 import { supabaseAdmin } from "./supabase";
 import { logger } from "./logger";
+import { likeExact } from "./like";
 import { invalidateCachedProfile } from "./profileCache";
 
 /**
@@ -164,11 +165,12 @@ export interface AccountMatch {
 /** The account (profile) with this email address, compared case-insensitively, if any. */
 export async function findAccountByEmail(email: string): Promise<AccountMatch | null> {
   const wanted = email.trim().toLowerCase();
-  // "_" and "%" are LIKE wildcards: candidates are compared exactly below.
+  // "_" and "%" are LIKE wildcards: unescaped, twenty addresses that looked
+  // like this one hid it. Candidates are still compared exactly below.
   const { data, error } = await supabaseAdmin
     .from("profiles")
     .select("id, role, school_id, email, first_name, last_name")
-    .ilike("email", wanted)
+    .ilike("email", likeExact(wanted))
     .limit(20);
   if (error) throw new Error(error.message);
   const match = (data ?? []).find((p) => String(p.email ?? "").trim().toLowerCase() === wanted);

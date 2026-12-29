@@ -1,7 +1,7 @@
 import { paymentRecordsOf } from "../lib/paymentRecords";
 import { describePurgeError } from "../lib/purgeErrors";
 import { owedBySchool, refuseSchoolOwesMoney } from "../lib/moneyOwed";
-import { accountInSchools, purgeAccount } from "../lib/deleteAccount";
+import { accountInSchools, forgetAddress, purgeAccount } from "../lib/deleteAccount";
 import { filesOfPerson, removePersonFiles } from "../lib/personFiles";
 import { verifiedFor } from "../lib/accountEmail";
 import { Router, type IRouter, type Response } from "express";
@@ -1076,6 +1076,7 @@ router.delete(
       await removePersonFiles(uploads, id);
       // An older invitation still in their mail would let them sign up and in again.
       await closeOpenInvitations(profile?.email as string | null | undefined, null);
+      await forgetAddress(profile?.email as string | null | undefined);
       // The SQL removed the auth row; this only cleans up if it didn't.
       await Promise.resolve()
     .then(() => supabaseAdmin.auth.admin.deleteUser(id))

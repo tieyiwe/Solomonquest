@@ -351,6 +351,19 @@ await check("approve guest whose email is a student of another school: confirm t
   expect(authUsers("sb1@x.test") === 1, "no new account");
 });
 
+await check("approve guest whose address has an underscore, when dozens of others look like it: attached to their own account; names with $ signs arrive as written in the letter", async () => {
+  sql(`insert into auth.users (id, email, email_confirmed_at, raw_user_meta_data) select gen_random_uuid(), 'gi' || chr(97 + g % 26) || chr(97 + g / 26) || 'a@x.test', now(), '{}' from generate_series(0, 59) g where not (chr(97 + g % 26) = 'n' and g / 26 = 0)`);
+  sql(`insert into auth.users (id, email, email_confirmed_at, raw_user_meta_data) values (gen_random_uuid(), 'gi__a@x.test', now(), '{}'); update programs set name = 'Cash $$ and $& Co' where id = '${u("prog1")}'`);
+  const mine = one(`select id from auth.users where email = 'gi__a@x.test'`);
+  sql(`update profiles set first_name = 'Gi$$na' where id = '${mine}'`);
+  const g = await guestApply("gi__a@x.test", { firstName: "Gi$$na" });
+  ok(await approve("adminA", g.id), "approve");
+  expect(one(`select applicant_id from student_applications where id='${u(g.id)}'`) === mine, "attached to " + one(`select applicant_id from student_applications where id='${u(g.id)}'`));
+  await settle();
+  const html = emails.filter((m) => m.to === "gi__a@x.test").at(-1).html;
+  expect(html.includes("Congratulations, Gi$$na") && html.includes("Welcome to Cash $$ and $&amp; Co!"), "letter: " + html.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").slice(0, 600));
+});
+
 await check("reject guest: no account; rejection email with the status link; status page shows it", async () => {
   const app = await guestApply();
   ok(await call("PATCH", `/applications/${app.id}/status`, "adminA", { status: "rejected", rejectionReason: "Class is full" }), "reject");
@@ -366,6 +379,31 @@ await check("reject guest: no account; rejection email with the status link; sta
   ok(await call("PATCH", `/applications/${app.id}/status`, "adminA", { status: "under_review" }), "re-open");
   ok(await approve("adminA", app.id), "approve after re-opening");
   expect(authUsers("gina@x.test") === 1, "one account");
+});
+
+await check("Reject pressed twice, by two admins at once, or Under review twice: the applicant hears once (guest, signed-in, sponsor's page left alone)", async () => {
+  const mailsTo = (to) => emails.filter((m) => m.to === to).length;
+  const a = await guestApply("twice@x.test");
+  await settle();
+  for (const status of ["under_review", "rejected"]) {
+    const before = mailsTo("twice@x.test");
+    const rs = await Promise.all(["adminA", "adminA2", "adminA", "adminA2"].map((w) => call("PATCH", `/applications/${a.id}/status`, w, { status, rejectionReason: "No places left" })));
+    expect(rs.every((r) => r.status === 200 && r.json.status === status), rs.map(show).join(" | "));
+    await settle();
+    expect(mailsTo("twice@x.test") - before === 1, `${status}: guest e-mails ${mailsTo("twice@x.test") - before}`);
+  }
+  const mine = ok(await call("POST", "/applications", "loner", { schoolId: "sA", programId: "prog1", formResponses: [{ fieldId: "fPrev", value: "Harbor High" }] }), "signed-in", 201);
+  await settle();
+  const before = mailsTo("loner@x.test");
+  const rs = await Promise.all(["adminA", "adminA2", "adminA"].map((w) => call("PATCH", `/applications/${mine.id}/status`, w, { status: "rejected" })));
+  expect(rs.every((r) => r.status === 200), rs.map(show).join(" | "));
+  await settle();
+  expect(mailsTo("loner@x.test") - before === 1, "signed-in e-mails: " + (mailsTo("loner@x.test") - before));
+  // Two different decisions at once: one stands, the other is told.
+  const c = await guestApply("two-minds@x.test");
+  const two = await Promise.all([call("PATCH", `/applications/${c.id}/status`, "adminA", { status: "rejected" }), call("PATCH", `/applications/${c.id}/status`, "adminA2", { status: "under_review" })]);
+  const said = two.filter((r) => r.status === 200).map((r) => r.json.status);
+  expect(said.includes(appRow(c.id).status) && two.every((r) => [200, 409].includes(r.status)), two.map(show).join(" | "));
 });
 
 await check("concurrent double approve (two admins at once): one account, one membership, one charge, one email", async () => {

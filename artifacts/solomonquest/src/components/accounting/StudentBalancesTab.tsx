@@ -32,6 +32,7 @@ export interface BalanceRow {
   otherCurrencies: CurrencyTotals[];
   nextDueDate: string | null;
   nextDueAmountCents: number | null;
+  nextDueCurrency?: string | null;
   lastPaymentAt: string | null;
   lastRemindedAt: string | null;
   plans: { paymentId: string; label: string; currency: string }[];
@@ -305,7 +306,7 @@ export function StudentBalancesTab({ onDataChanged, onOpenSettings }: { onDataCh
                       </TableCell>
                       <TableCell className="text-sm whitespace-nowrap">
                         {r.nextDueDate ? (
-                          <span className={r.isOverdue ? "text-destructive" : ""}>{day(r.nextDueDate)}<br /><span className="text-xs text-muted-foreground">{money(r.nextDueAmountCents, r.currency)}</span></span>
+                          <span className={r.isOverdue ? "text-destructive" : ""}>{day(r.nextDueDate)}<br /><span className="text-xs text-muted-foreground">{money(r.nextDueAmountCents, r.nextDueCurrency ?? r.currency)}</span></span>
                         ) : "—"}
                       </TableCell>
                       <TableCell className="text-xs text-muted-foreground whitespace-nowrap">
@@ -353,7 +354,7 @@ export function StudentBalancesTab({ onDataChanged, onOpenSettings }: { onDataCh
                   </div>
                   <p className="text-xs text-muted-foreground">
                     {r.nextDueDate
-                      ? t(r.isOverdue ? "accounting.balances.nextLineWasDue" : "accounting.balances.nextLine", { amount: money(r.nextDueAmountCents, r.currency), date: day(r.nextDueDate) })
+                      ? t(r.isOverdue ? "accounting.balances.nextLineWasDue" : "accounting.balances.nextLine", { amount: money(r.nextDueAmountCents, r.nextDueCurrency ?? r.currency), date: day(r.nextDueDate) })
                       : r.balanceCents > 0
                         ? t("accounting.balances.owedNoDate", { amount: money(r.balanceCents, r.currency) })
                         : t("accounting.balances.nothingDue")}

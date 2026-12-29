@@ -1,10 +1,11 @@
+import { PENDING_APPLICATION_STATUSES } from "../lib/admissions";
 import { studentsNow } from "../lib/courseLeavers";
 import { fetchAllIn } from "../lib/studentProgress";
 import { Router, type IRouter } from "express";
 import { supabaseAdmin } from "../lib/supabase";
 import { computeCourseGrade } from "../lib/gradingEngine";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
-import { hiddenIndex } from "../lib/deletedPrograms";
+import { hiddenIndex, withoutHiddenCourses } from "../lib/deletedPrograms";
 import { activeCourseIdsOf } from "../lib/courseAccess";
 import { memberIdsWithRole, type MembershipRole } from "../lib/memberships";
 import { callerMayUse } from "../lib/roleFeatures";
@@ -51,7 +52,7 @@ router.get("/dashboard/admin/stats", requireAuth, async (req: AuthenticatedReque
     membersWithRole(schoolId, "student"),
     membersWithRole(schoolId, "teacher"),
     supabaseAdmin.from("courses").select("*", { count: "exact", head: true }).eq("school_id", schoolId),
-    supabaseAdmin.from("student_applications").select("*", { count: "exact", head: true }).eq("school_id", schoolId).eq("status", "submitted"),
+    supabaseAdmin.from("student_applications").select("*", { count: "exact", head: true }).eq("school_id", schoolId).in("status", PENDING_APPLICATION_STATUSES),
     supabaseAdmin.from("programs").select("*", { count: "exact", head: true }).eq("school_id", schoolId).eq("is_active", true),
   ]);
 
@@ -120,7 +121,7 @@ router.get("/dashboard/teacher/stats", requireAuth, async (req: AuthenticatedReq
     .eq("teacher_id", userId)
     .eq("school_id", req.schoolId ?? NO_SCHOOL);
 
-  const courseIds = (myCourses ?? []).map((c: Record<string, unknown>) => c.id as string);
+  const courseIds = (await withoutHiddenCourses(myCourses ?? [], "id")).map((c: Record<string, unknown>) => c.id as string);
   const totalCourses = courseIds.length;
 
   let totalStudents = 0;

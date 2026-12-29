@@ -350,6 +350,61 @@ await check("a program in Deleted programs is not offered anywhere: the public a
   expect(key && after[key] === before[key] - 1, `dashboard ${key}: ${before[key]} -> ${after[key]}`);
 });
 
+await check("an owner of two schools reads the same figures on My schools, the school's dashboard and the platform's page: courses and enrolments of a program in Deleted programs left out, an application being looked at still counted", async () => {
+  sql(`insert into school_memberships (user_id, school_id, role) values ('${u("adminA")}', '${u("sB")}', 'admin') on conflict (user_id, school_id) do update set role = 'admin';
+       update programs set deleted_at = now() where id = '${u("prog1")}';
+       insert into course_enrollments (course_id, student_id, status, enrolled_at) values ('${u("cP1")}', '${u("stuSp")}', 'active', now()) on conflict do nothing;
+       update student_applications set status = 'under_review' where id = (select id from student_applications where school_id = '${u("sA")}' and status = 'submitted' limit 1)`);
+  globalThis.__resetDeletedPrograms?.();
+  const pending = n(`select count(*) from student_applications where school_id = '${u("sA")}' and status in ('submitted','received','under_review','finalizing')`);
+  const courses = n(`select count(*) from courses where school_id = '${u("sA")}' and is_published and program_id is distinct from '${u("prog1")}'`);
+  const month = new Date().toISOString().slice(0, 8) + "01";
+  const enrolled = n(`select count(*) from course_enrollments e join courses c on c.id = e.course_id where c.school_id = '${u("sA")}' and e.enrolled_at >= '${month}' and c.program_id is distinct from '${u("prog1")}'`);
+  const mine = ok(await call("GET", "/me/schools/overview", "adminA"), "overview").schools.find((x) => x.schoolId === "sA" || x.schoolId === u("sA"));
+  const dash = ok(await call("GET", "/dashboard/admin/stats", "adminA"), "dashboard");
+  const got = { courses: mine.activeCourses, enrolled: mine.newEnrolmentsThisMonth, pending: mine.pendingApplications, dashPending: dash.pendingApplications };
+  expect(got.courses === courses && got.enrolled === enrolled && got.pending === pending && got.dashPending === pending, `expected ${courses} courses, ${enrolled} enrolments, ${pending} waiting: ` + JSON.stringify(got));
+  sql(`delete from school_memberships where user_id = '${u("adminA")}' and school_id = '${u("sB")}'`);
+});
+
+await check("a course of a program in Deleted programs counts in no figure: one average and one attendance for a student on every page, and the teacher's and the school's figures without it", async () => {
+  const k = (n) => `00000000-0000-4000-8000-00000000fa0${n}`;
+  sql(`update programs set deleted_at = now() where id = '${u("prog1")}';
+       insert into auth.users (id, email) values ('${k(0)}', 'una@x.test');
+       update profiles set first_name = 'Una', role = 'student', school_id = '${u("sA")}', email = 'una@x.test' where id = '${k(0)}';
+       insert into school_memberships (user_id, school_id, role) values ('${k(0)}', '${u("sA")}', 'student') on conflict do nothing;
+       insert into course_enrollments (course_id, student_id, status) values ('${u("cSolo")}', '${k(0)}', 'active'), ('${u("cP1")}', '${k(0)}', 'active');
+       insert into assignments (id, course_id, title, is_published, points_possible, due_date) values ('${k(1)}', '${u("cSolo")}', 'Glaze', true, 10, null), ('${k(2)}', '${u("cP1")}', 'Sums', true, 10, now() + interval '2 days'), ('${k(3)}', '${u("cP1")}', 'More sums', true, 10, now() + interval '2 days'), ('${k(4)}', '${u("cSolo")}', 'Draft', false, 10, null);
+       insert into submissions (assignment_id, student_id, status, grade, submitted_at) values ('${k(1)}', '${k(0)}', 'graded', 9, now()), ('${k(2)}', '${k(0)}', 'graded', 1, now()), ('${k(4)}', '${k(0)}', 'graded', 0, now()), ('${k(3)}', '${k(0)}', 'submitted', null, now());
+       insert into attendance (course_id, student_id, session_date, status) values ('${u("cSolo")}', '${k(0)}', current_date - 1, 'present'), ('${u("cP1")}', '${k(0)}', current_date - 1, 'absent')`);
+  globalThis.__resetDeletedPrograms?.();
+  const get = async (p, who) => ok(await call("GET", p, who), p);
+  const report = await get(`/students/${k(0)}/progress-report`, "adminA");
+  const mine = await get("/dashboard/student/stats", k(0));
+  const roll = await get(`/students/${k(0)}/attendance`, "adminA");
+  const desk = await get("/dashboard/teacher/stats", "tA");
+  const school = await get("/analytics/admin", "adminA");
+  const tom = school.teacher_performance.find((x) => x.name.startsWith("Tom"));
+  const solo = n(`select count(*) from course_enrollments where course_id = '${u("cSolo")}' and status = 'active'`);
+  const marks = JSON.parse(one(`select coalesce(json_agg(100.0 * s.grade / a.points_possible), '[]') from submissions s join assignments a on a.id = s.assignment_id where a.course_id = '${u("cSolo")}' and a.is_published and s.grade is not null`));
+  const got = { report: [report.summary.averageGrade, report.summary.attendancePercent], mine: [mine.averageGrade, mine.enrolledCourses], roll: [roll.overall.percent, roll.records?.length], desk: [desk.totalCourses, desk.totalStudents, desk.dueThisWeek], tom: [tom?.courses, tom?.avg_student_grade] };
+  const want = { report: [90, 100], mine: [90, 1], roll: [100, 1], desk: [1, solo, 0], tom: [1, Math.round((marks.reduce((a, b) => a + Number(b), 0) / marks.length) * 10) / 10] };
+  expect(JSON.stringify(got) === JSON.stringify(want), `expected ${JSON.stringify(want)}, got ${JSON.stringify(got)}`);
+});
+
+await check("a deleted account takes its invitation (name, e-mail, the parents' addresses) and its e-mail codes along; an open invitation from another school stays", async () => {
+  const id = "00000000-0000-4000-8000-00000000d001";
+  sql(`insert into auth.users (id, email) values ('${id}', 'ina_vited@x.test');
+       update profiles set first_name = 'Ina', role = 'student', school_id = '${u("sA")}', email = 'ina_vited@x.test' where id = '${id}';
+       insert into school_memberships (user_id, school_id, role) values ('${id}', '${u("sA")}', 'student') on conflict do nothing;
+       insert into invitations (school_id, email, role, status, accepted_at, first_name, parent_emails) values
+         ('${u("sA")}', 'ina_vited@x.test', 'student', 'accepted', now(), 'Ina', '["mum@x.test"]'), ('${u("sB")}', 'ina_vited@x.test', 'student', 'pending', null, 'Ina', null), ('${u("sA")}', 'inaXvited@x.test', 'student', 'accepted', now(), 'Other', null);
+       insert into application_email_codes (school_id, email, code_hash, expires_at) values ('${u("sA")}', 'ina_vited@x.test', repeat('a', 64), now())`);
+  ok(await call("DELETE", `/users/${id}`, "adminA", {}), "delete");
+  const left = sql(`select status || ' ' || email from invitations where first_name in ('Ina','Other') union all select 'code ' || email from application_email_codes where email = 'ina_vited@x.test' order by 1`).trim().split("\n").join(", ");
+  expect(left === "accepted inaXvited@x.test, pending ina_vited@x.test", "left: " + left);
+});
+
 await check("the platform deleting a student who has no school: asked about their payment records in every school, never a 500", async () => {
   // Fred left Alpha; his books at Beta remain. He has no school now.
   sql(`delete from school_memberships where user_id='${u("stuFormer")}'; update profiles set school_id = null where id='${u("stuFormer")}'`);
