@@ -2535,7 +2535,8 @@ export async function journeys(env) {
       await auditPage(adm.page, adm.c, "received form", { phone: true });
       await tap(adm.page.getByTestId("admission-received-confirm"), "I received it");
       await until(adm.page, `select a.status || '/' || (p.applied_at is not null) from student_applications a join admission_payments p on p.application_id = a.id where a.id = '${a.id}'`, "approved/true", "enrolled and credited");
-      expect(sql(`select string_agg(l.kind || l.amount_cents, ',') from tuition_ledger_entries l join student_applications a on a.applicant_id = l.student_id where a.id = '${a.id}'`).trim() === "payment20000", "on the tuition account once");
+      // Marked as moved first, written to the account just after.
+      await until(adm.page, `select string_agg(l.kind || l.amount_cents, ',') from tuition_ledger_entries l join student_applications a on a.applicant_id = l.student_id where a.id = '${a.id}'`, "payment20000", "on the tuition account once");
       await me.page.reload({ waitUntil: "load" });
       await me.page.getByTestId("guest-approved").waitFor({ timeout: 15000 });
       // A sponsor.
