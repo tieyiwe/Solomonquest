@@ -144,6 +144,31 @@ export interface CourseEligibility {
  * When the course has modules, every published module item must also be
  * complete (lib/courseProgress).
  */
+/**
+ * The students whose newest try at one of the course's published quizzes still
+ * waits for a teacher's mark. Until then its written answers count as 0: a
+ * certificate would keep a percent that isn't theirs. Throws when it can't be read.
+ */
+export async function awaitingQuizMarks(courseId: string, studentIds: string[]): Promise<Set<string>> {
+  const out = new Set<string>();
+  const quizzes = must(await supabaseAdmin.from("quizzes").select("id").eq("course_id", courseId).eq("is_published", true));
+  if (!quizzes?.length || !studentIds.length) return out;
+  const tries = must(await supabaseAdmin
+    .from("quiz_attempts")
+    .select("quiz_id, student_id, status")
+    .in("quiz_id", quizzes.map((q) => q.id as string))
+    .in("student_id", studentIds)
+    .in("status", ["submitted", "graded"])
+    .order("submitted_at", { ascending: false }));
+  const seen = new Set<string>();
+  for (const a of tries ?? []) {
+    const key = `${a.quiz_id}:${a.student_id}`;
+    if (!seen.has(key) && a.status === "submitted") out.add(a.student_id as string);
+    seen.add(key);
+  }
+  return out;
+}
+
 export async function checkCourseEligibility(
   studentId: string,
   courseId: string,
@@ -188,6 +213,9 @@ export async function checkCourseEligibility(
       publishedAssignments: assignmentIds.length,
       gradedAssignments: gradedCount,
     };
+  }
+  if ((await awaitingQuizMarks(courseId, [studentId])).has(studentId)) {
+    return { eligible: false, reason: "A quiz is still waiting to be marked", finalPercent: pct, publishedAssignments: assignmentIds.length, gradedAssignments: gradedCount };
   }
   // Course modules (course-modules.sql): when the course has module items,
   // every one of them must be done too. Courses without modules, or a

@@ -187,6 +187,17 @@ await check("a roll of 200 with part of the class list unread is not half saved"
   expect(saved() === 200, `${saved()} saved the second time (200)`);
 });
 
+await check("a course of 1,600: each student's own grade is on their page, the transcript and in the gradebook, whoever's work comes first", async () => {
+  moreStudents(1600);
+  const work = "5ca1e000-0000-4000-b000-0000000000aa";
+  sql(`insert into assignments (id, course_id, title, is_published, points_possible) values ('${work}', '${u("cA")}', 'Big exam', true, 100);
+       insert into submissions (assignment_id, student_id, status, grade, submitted_at, graded_at) select '${work}', ('5ca1e000-0000-4000-a000-' || lpad(to_hex(i), 12, '0'))::uuid, 'graded', 50, now(), now() from generate_series(1, 1600) i;
+       insert into submissions (assignment_id, student_id, status, grade, submitted_at, graded_at) values ('${work}', '${u("s1")}', 'graded', 80, now(), now())`);
+  const t = ok(await call("GET", "/transcript/s1", "s1"), "transcript").courses.find((c) => c.id === "cA");
+  const d = ok(await call("GET", "/dashboard/student/stats", "s1"), "dashboard");
+  expect(t?.courseAverage === 80 && d.averageGrade === 80, `Sam has 80: the transcript says ${t?.courseAverage}, the dashboard ${d.averageGrade}`);
+});
+
 await check("one student's progress reads that student's work, not the whole class's", async () => {
   moreStudents(400);
   sql(`insert into assignments (id, course_id, title, is_published, due_date) select ('5ca1ea00-0000-4000-a000-' || lpad(a::text, 12, '0'))::uuid, '${u("cA")}', 'Work ' || a, true, now() - interval '3 days' from generate_series(1, 5) a;

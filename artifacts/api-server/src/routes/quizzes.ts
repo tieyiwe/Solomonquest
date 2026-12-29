@@ -47,7 +47,7 @@ async function quizCourseId(quizId: string): Promise<string | null> {
   const { data } = await supabaseAdmin.from("quizzes").select("course_id").eq("id", quizId).maybeSingle();
   return (data?.course_id as string | null | undefined) ?? null;
 }
-import { drawQuestionsForQuiz, drawnIdsOf, loadBankQuestionsAsQuizRows } from "../lib/questionBanks";
+import { AUTO_GRADE_TYPES, drawQuestionsForQuiz, drawnIdsOf, loadBankQuestionsAsQuizRows, questionProblem } from "../lib/questionBanks";
 import {
   isNotOpenYet,
   notOpenRefusal,
@@ -213,7 +213,6 @@ export function sanitizeQuestionsForStudent(questions: Record<string, unknown>[]
 }
 
 const QUIZ_QUESTION_TYPES = new Set(["multiple_choice", "true_false", "short_answer", "essay", "fill_blank"]);
-const AUTO_GRADE_TYPES = new Set(["multiple_choice", "true_false", "fill_blank"]);
 /** Answers submitted this long after the time limit still count (network lag, a slow last save). */
 const TIME_LIMIT_GRACE_MS = 2 * 60 * 1000;
 
@@ -271,18 +270,10 @@ async function publishProblem(quizId: string): Promise<{ code: string; error: st
   if ((questions ?? []).length === 0 && !hasDraws) return { code: "no_questions", error: "Add at least one question before publishing" };
   for (const q of questions ?? []) {
     const text = String(q.question ?? q.question_text ?? "").trim();
-    if (!text) return { code: "blank_question", error: "Every question needs text before publishing" };
-    const type = String(q.type ?? q.question_type ?? "");
-    const answer = q.correct_answer;
-    if (AUTO_GRADE_TYPES.has(type) && (answer === null || answer === undefined || String(answer).trim() === "")) {
-      return { code: "missing_answer", error: `Mark the correct answer for "${text.slice(0, 60)}" before publishing` };
-    }
-    if (type === "multiple_choice") {
-      const opts = Array.isArray(q.options) ? (q.options as Record<string, unknown>[]) : [];
-      if (opts.filter((o) => String(o?.text ?? "").trim()).length < 2) {
-        return { code: "missing_options", error: `"${text.slice(0, 60)}" needs at least two answer choices` };
-      }
-    }
+    const code = questionProblem(q);
+    if (code === "blank_question") return { code, error: "Every question needs text before publishing" };
+    if (code === "missing_answer") return { code, error: `Mark the correct answer for "${text.slice(0, 60)}" before publishing` };
+    if (code === "missing_options") return { code, error: `"${text.slice(0, 60)}" needs at least two answer choices` };
   }
   return null;
 }
@@ -319,7 +310,11 @@ async function attemptQuestions(quizId: string, attempt: Record<string, unknown>
     .order("order_index", { ascending: true })
     .order("created_at", { ascending: true })
     .order("id", { ascending: true }));
-  return [...(fixed ?? []), ...(await loadBankQuestionsAsQuizRows(drawnIdsOf(attempt), quizId))];
+  // Not a question still being written, nor one added after the student
+  // started: their page never showed it, and it was marked as left blank.
+  const started = Date.parse(String(attempt.started_at ?? ""));
+  const asked = (fixed ?? []).filter((q) => !questionProblem(q) && !(Date.parse(String(q.created_at ?? "")) > started));
+  return [...asked, ...(await loadBankQuestionsAsQuizRows(drawnIdsOf(attempt), quizId))];
 }
 
 /** Deadline of a timed attempt (ms), or null when the quiz has no time limit. */
@@ -1205,12 +1200,7 @@ router.post(
       // questions all came from a bank that was deleted afterwards had none
       // left, and students started (and used up attempts on) an empty quiz.
       if (drawnIds.length === 0) {
-        const { count: fixedCount, error: countError } = await supabaseAdmin
-          .from("quiz_questions")
-          .select("id", { count: "exact", head: true })
-          .eq("quiz_id", id);
-        if (countError) throw new Error(countError.message);
-        if (!fixedCount) {
+        if ((await attemptQuestions(id, {})).length === 0) {
           res.status(409).json({ code: "no_questions", error: "This quiz has no questions yet" });
           return;
         }

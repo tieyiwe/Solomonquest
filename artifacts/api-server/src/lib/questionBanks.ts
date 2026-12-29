@@ -4,6 +4,27 @@ import { must } from "./must";
 
 export const QUESTION_TYPES = new Set(["multiple_choice", "true_false", "short_answer", "essay", "fill_blank"]);
 
+/** Types marked automatically: they need a right answer. */
+export const AUTO_GRADE_TYPES = new Set(["multiple_choice", "true_false", "fill_blank"]);
+
+/**
+ * What a question still lacks before students can be asked it, or null. A
+ * quiz with such a question can't be published; one in a published quiz (the
+ * builder saves a blank question first and fills it in as the teacher types)
+ * or in a bank is left out until it is finished: nobody could get it right.
+ */
+export function questionProblem(q: Record<string, unknown>): "blank_question" | "missing_answer" | "missing_options" | null {
+  if (!String(q.question ?? q.question_text ?? "").trim()) return "blank_question";
+  const type = String(q.type ?? q.question_type ?? "");
+  const answer = q.correct_answer;
+  if (AUTO_GRADE_TYPES.has(type) && (answer === null || answer === undefined || String(answer).trim() === "")) return "missing_answer";
+  if (type === "multiple_choice") {
+    const opts = Array.isArray(q.options) ? (q.options as Record<string, unknown>[]) : [];
+    if (opts.filter((o) => String(o?.text ?? "").trim()).length < 2) return "missing_options";
+  }
+  return null;
+}
+
 function shuffle<T>(arr: T[]): T[] {
   const a = [...arr];
   for (let i = a.length - 1; i > 0; i--) {
@@ -35,10 +56,10 @@ export async function drawQuestionsForQuiz(quizId: string): Promise<string[]> {
   const chosen: string[] = [];
   const seen = new Set<string>();
   for (const rule of rules ?? []) {
-    let q = supabaseAdmin.from("question_bank_questions").select("id").eq("bank_id", rule.bank_id as string);
+    let q = supabaseAdmin.from("question_bank_questions").select("id, type, question, options, correct_answer").eq("bank_id", rule.bank_id as string);
     if (rule.tag) q = q.contains("tags", [rule.tag as string]);
     const pool = must(await q.limit(5000));
-    const candidates = (pool ?? []).map((r) => r.id as string).filter((id) => !seen.has(id));
+    const candidates = (pool ?? []).filter((r) => !questionProblem(r)).map((r) => r.id as string).filter((id) => !seen.has(id));
     for (const id of shuffle(candidates).slice(0, Math.max(0, Number(rule.draw_count) || 0))) {
       seen.add(id);
       chosen.push(id);

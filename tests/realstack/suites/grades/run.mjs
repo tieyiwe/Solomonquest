@@ -379,4 +379,18 @@ await check("certificate: none is issued by itself while the course's lessons, a
   await grade(); expect(certs() === "1", "none once everything is done");
 });
 
+await check("certificate: not issued while a written answer waits for its mark: it would keep a percent that isn't the student's", async () => {
+  sql(`insert into certificate_settings (school_id, enabled, configured_at, issue_mode, pass_percent) values ('${u("sA")}', true, now(), 'auto', 60);
+       insert into quizzes (id, course_id, title, is_published, release_scores_immediately) values ('${id(300)}', '${u("cA")}', 'Final', true, true);
+       insert into quiz_questions (id, quiz_id, question, question_text, type, question_type, points, correct_answer, order_index, created_at) values ('${id(301)}', '${id(300)}', 'True?', 'True?', 'true_false', 'true_false', 50, '"True"', 0, now() - interval '1 day'), ('${id(302)}', '${id(300)}', 'Why?', 'Why?', 'essay', 'essay', 50, null, 1, now() - interval '1 day')`);
+  const certs = () => one(`select coalesce(string_agg(final_percent::text, ','), 'none') from certificates where student_id = '${u("s1")}'`);
+  const a = ok(await call("POST", `/quizzes/${id(300)}/attempts`, "s1"), "start", 201);
+  ok(await call("PUT", `/quizzes/${id(300)}/attempts/${a.id}`, "s1", { answers: { [id(301)]: "True", [id(302)]: "Because" } }), "hand in"); await settle(300);
+  work(1); handed(1);
+  ok(await call("PATCH", `/submissions/${id(101)}/grade`, "tA", { grade: 100 }), "the last assignment marked"); await settle(400);
+  expect(certs() === "none", `issued at ${certs()} % with the essay unread`);
+  ok(await call("PATCH", `/quizzes/${id(300)}/attempts/${a.id}/grade`, "tA", { scores: { [id(302)]: 50 } }), "the essay marked"); await settle(400);
+  expect(Number(certs()) === 100, `once everything is marked: ${certs()}`);
+});
+
 process.exit(ctx.finish() ? 1 : 0);
