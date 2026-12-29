@@ -521,9 +521,13 @@ async function validatePriorGrades(schoolId: string, rows: Record<string, unknow
         studentName = names.get(studentProfileId) || null;
       } else if (who.email && pending.get(who.email)?.role === "student") {
         pendingEmail = who.email;
+        studentName = fullName(pending.get(who.email)) || null;
         iss.warn("pending_student", "Invited, not joined yet: the grade is attached when they accept");
       } else if (who.sid && !who.email) iss.error("unknown_student_id", `No student with ID ${who.sid} in your school`, { id: who.sid });
       else iss.error("unknown_student", `No student or pending student invitation for ${label} in your school`, { student: label });
+      // The file says whose grades these are: not this person's (a brother's or sister's address, a slip by one row).
+      const nameInFile = s(r.nameInFile, 200);
+      if (studentName && namesDiffer(nameInFile, studentName)) iss.warn("grade_other_name", `The file says ${nameInFile}, but this address or student ID is ${studentName}'s`, { file: nameInFile, name: studentName });
     }
 
     const { fields, errors, warnings } = checkPriorFields(r);

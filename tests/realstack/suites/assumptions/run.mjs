@@ -102,6 +102,18 @@ await check("siblings: an import says when a row's address is another student's,
   expect(b.rows[0].warningCodes.some((w) => w.code === "other_name" && w.params?.name === "Ana Silva"), "Bruno replaces Ana's invitation without a word: " + JSON.stringify(b.rows[0].warningCodes));
 });
 
+await check("siblings: past grades whose file names somebody else than the address says so", async () => {
+  const grade = { course: "Algebra", term: "Fall", percent: "90" };
+  const rows = [
+    { ...grade, studentEmail: "s1@x.test", nameInFile: "Zoe One" },
+    { ...grade, studentEmail: "s1@x.test", nameInFile: "one, SAM", term: "Spring" },
+    { ...grade, studentEmail: "s1@x.test", term: "Summer" },
+  ];
+  const v = ok(await call("POST", "/bulk-import/prior-grades/validate", "adminA", { rows }), "validate");
+  const said = v.rows.map((r) => r.warningCodes.filter((w) => w.code === "grade_other_name").map((w) => `${w.params.file}/${w.params.name}`).join());
+  expect(said.join("|") === "Zoe One/Sam One||", "Zoe's grades go on Sam's transcript without a word: " + JSON.stringify(v.rows.map((r) => r.warningCodes)));
+});
+
 await check("siblings: a second child can't be enrolled (or charged) into the first child's account from the school page", async () => {
   const a = await guestApply("mum@x.test", "Ana", "Silva");
   ok(await approve(a.id), "Ana is let in");

@@ -11,7 +11,7 @@ import { PROGRAM_CLOSED, anyClosed } from "../lib/closedPrograms";
 import { notifyUsers } from "../lib/notifications";
 import { has, localeForEmail, msg, recipientLocale, t } from "../i18n";
 import { logPlatformAction } from "../lib/auditLog";
-import { clearTestMode, ensureMembership, getMembership, isMembershipRole, removeMembership, setActiveSchool, setMemberRole, unassignFromSchoolCourses, upsertMembership, type MembershipRole } from "../lib/memberships";
+import { endOldRole, ensureMembership, getMembership, isMembershipRole, removeMembership, setActiveSchool, setMemberRole, upsertMembership, type MembershipRole } from "../lib/memberships";
 import { studentLimit } from "../lib/platformLimits";
 import { schoolRoleOf } from "../lib/tenant";
 import { isSuspendedIn, MEMBER_SUSPENDED } from "../lib/memberSuspensions";
@@ -330,6 +330,57 @@ export async function linkOrInviteParents(opts: {
     }
   }
   return out;
+}
+
+/** The parents named in the import, once their child is in. Their addresses go when each was seen to. */
+async function inviteImportedParents(invitation: Record<string, unknown>, studentId: string): Promise<void> {
+  const done = await linkOrInviteParents({
+    studentId,
+    schoolId: invitation.school_id as string,
+    emails: ((invitation.parent_emails as unknown[] | null) ?? []).map(String),
+    invitedBy: (invitation.invited_by as string | null) ?? "",
+    sendEmail: true,
+  });
+  if (done.some((d) => d.outcome === "failed")) return;
+  must(await supabaseAdmin.from("invitations").update({ parent_emails: null }).eq("id", invitation.id as string));
+}
+
+/**
+ * The hourly job: a student who is in, whose parents were never seen to (the
+ * server stopped between the two). The used invitation can't be opened again,
+ * so nobody would have: neither the school nor the parent is told anything.
+ * Someone already written to for this child isn't written to again.
+ */
+export async function finishImportedParents(now = Date.now()): Promise<number> {
+  const ago = (ms: number) => new Date(now - ms).toISOString();
+  const { data, error } = await supabaseAdmin
+    .from("invitations")
+    .select("*")
+    .eq("role", "student")
+    .eq("status", "accepted")
+    .not("parent_emails", "is", null)
+    .gte("accepted_at", ago(3 * 86_400_000))
+    .lte("accepted_at", ago(10 * 60_000))
+    .limit(200);
+  // prior-grades.sql not run yet: there are none.
+  if (error && /parent_emails/.test(error.message ?? "")) return 0;
+  let finished = 0;
+  for (const invitation of must({ data, error }) ?? []) {
+    try {
+      const emails = Array.isArray(invitation.parent_emails) ? (invitation.parent_emails as unknown[]).map((e) => String(e).trim().toLowerCase()) : [];
+      if (!emails.length || !(await schoolOpen(invitation.school_id as string))) continue;
+      const student = must(await supabaseAdmin.from("profiles").select("id").eq("email", String(invitation.email).trim().toLowerCase()).maybeSingle());
+      if (!student || (await schoolRoleOf(student.id as string, invitation.school_id as string)) !== "student") continue;
+      // Whatever became of an earlier one (it ran out, was used): that parent was written to.
+      const sent = must(await supabaseAdmin.from("invitations").select("email").eq("school_id", invitation.school_id as string).eq("student_id", student.id as string).in("email", emails)) ?? [];
+      const told = new Set(sent.map((r) => String(r.email).toLowerCase()));
+      await inviteImportedParents({ ...invitation, parent_emails: emails.filter((e) => !told.has(e)) }, student.id as string);
+      finished++;
+    } catch (err) {
+      console.warn("[invitations] imported parents not finished:", (err as Error).message);
+    }
+  }
+  return finished;
 }
 
 // ─── POST /invitations — admin creates invite ─────────────────────────────────
@@ -871,6 +922,13 @@ router.post(
       if (callerRole?.school_id && callerRole.school_id !== invitation.school_id && isMembershipRole(callerRole.role)) {
         await ensureMembership(userId!, callerRole.school_id as string, callerRole.role, { orThrow: true });
       }
+      // A teacher of this school who accepts a student, staff or parent
+      // invitation to it is no longer the teacher of its courses (course access
+      // trusts the course's teacher, whatever their role), nor does a Test Mode
+      // given for the old role go on. Before the new role is written: stopped in
+      // between, they kept rosters and grading as a "student", and opening the
+      // invitation again found the role in place and let them.
+      if (current) await endOldRole(userId!, invitation.school_id, invitation.role as MembershipRole);
       const membershipSaved = await upsertMembership(userId!, invitation.school_id, invitation.role, { orThrow: true });
       // Without the memberships table (school-memberships.sql not run yet)
       // the person's current school can't be kept, so moving them would
@@ -896,17 +954,6 @@ router.post(
       }
 
       invalidateCachedProfile(userId!);
-
-      // A teacher of this school who accepts a student, staff or
-      // parent invitation to it is no longer the teacher of its courses:
-      // course access trusts the course's teacher, whatever their role, so
-      // they kept rosters and grading as a "student". The same rule as a
-      // role change or a removal (lib/memberships.ts).
-      if (current && current.role !== invitation.role && ["student", "parent", "staff"].includes(invitation.role as string)) {
-        await unassignFromSchoolCourses(userId!, invitation.school_id);
-      }
-      // Nor does a Test Mode given for the old role go on.
-      if (current && current.role !== invitation.role) await clearTestMode(userId!);
 
       // Auto-enroll user in school's public chat channels (non-blocking)
       enrollUserInSchoolChannels(userId!, invitation.school_id, invitation.invited_by).catch((e) =>
@@ -966,9 +1013,7 @@ router.post(
       // Past grades imported for this email while the invitation was
       // pending (prior-grades.sql) now belong to the account.
       if (invitation.role === "student") {
-        claimPendingPriorGrades(userId!, invitation.email, [invitation.school_id]).catch((e) =>
-          console.warn("[invitations] prior grades claim error:", e)
-        );
+        await claimPendingPriorGrades(userId!, invitation.email, [invitation.school_id]);
       }
 
       // A parent invitation links the new account to the student it was
@@ -1017,13 +1062,7 @@ router.post(
       // (the same link accepted twice at once invited each parent twice).
       const parentEmails = (invitation as Record<string, unknown>).parent_emails;
       if (firstAccept && invitation.role === "student" && Array.isArray(parentEmails) && parentEmails.length > 0) {
-        linkOrInviteParents({
-          studentId: userId!,
-          schoolId: invitation.school_id,
-          emails: (parentEmails as unknown[]).map(String),
-          invitedBy: invitation.invited_by ?? "",
-          sendEmail: true,
-        }).catch((e) => console.warn("[invitations] parent invite error:", e));
+        inviteImportedParents(invitation as Record<string, unknown>, userId!).catch((e) => console.warn("[invitations] parent invite error:", e));
       }
       if (firstAccept) notifyInviterOfAcceptance(invitation as Record<string, unknown>, userId!);
 

@@ -829,7 +829,7 @@ export async function markApplicationFeePaid(
     notifyAdmins?: boolean;
   }
 ): Promise<{ id: string; applicant_id: string; school_id: string } | null> {
-  const patch: Record<string, unknown> = { fee_status: "paid", fee_paid_at: opts.paidAt ?? new Date().toISOString() };
+  const patch: Record<string, unknown> = { fee_status: "paid", fee_paid_at: opts.paidAt ?? new Date().toISOString(), updated_at: new Date().toISOString() };
   if (opts.stripeSessionId) patch.fee_stripe_session_id = opts.stripeSessionId;
   if (opts.method === "stripe") patch.fee_stripe_payment_intent_id = opts.stripePaymentIntentId ?? null;
   // zelle-payments.sql adds these; the Stripe path keeps working without it.

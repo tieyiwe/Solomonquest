@@ -72,7 +72,7 @@ export async function tellSchoolOfDonation(d: DonationRow, what: "promised" | "r
       type: `donation_${what}`,
       category: "tuition",
       email: what === "received",
-      title: (l) => t(l, `notifications.donation_${what}.title`),
+      title: (l) => t(l, `notifications.donation_${what}.title`, { name: d.donor_name, amount: formatMoneyL(d.amount_cents, d.currency, l) }),
       body: (l) => t(l, `notifications.donation_${what}.body`, { name: d.donor_name, amount: formatMoneyL(d.amount_cents, d.currency, l), reference: d.reference }),
       link: "/dashboard/admin/giving?tab=donations",
       schoolId: d.school_id,
@@ -118,6 +118,9 @@ export async function thankDonor(d: DonationRow): Promise<boolean> {
   }
 }
 
+/** The school is told and the donor thanked, once each, before Stripe is answered: after the answer it never asks again. */
+const tellOfGift = async (d: DonationRow): Promise<void> => { await Promise.all([tellSchoolOfDonation(d, "received"), thankDonor(d)]); };
+
 /**
  * A Checkout Session tagged `type: donation`. The metadata can be written by
  * anyone with a connected Stripe account, so everything is checked against
@@ -152,10 +155,12 @@ export async function handleDonationSession(eventAccount: string | null | undefi
     .select()
     .maybeSingle();
   if (error) throw new Error(error.message);
-  if (!updated) return "ignored: replay";
-  const row = updated as DonationRow;
-  void tellSchoolOfDonation(row, "received");
-  void thankDonor(row);
+  if (!updated) {
+    // Received, and the server stopped before anybody was told: Stripe sends it again.
+    if (d.stripe_payment_intent_id === pi && d.status === "received" && !d.thanked_at) await tellOfGift(d);
+    return "ignored: replay";
+  }
+  await tellOfGift(updated as DonationRow);
   return "received";
 }
 

@@ -1444,7 +1444,7 @@ router.patch(
 
     // An unpaid application fee blocks approval unless the admin waives it
     // here (recorded with who and when). See POST /applications/:id/waive-fee.
-    const updatePayload: Record<string, unknown> = { status };
+    const updatePayload: Record<string, unknown> = { status, updated_at: new Date().toISOString() };
     // Kept with an acceptance that waits for a payment too: whoever then pays is let in.
     if (prerequisiteApproved) Object.assign(updatePayload, { prerequisite_state: "approved", prerequisite_approved_by: req.userId, prerequisite_approved_at: new Date().toISOString() });
     if (approving && !alreadyApproved) {
@@ -1633,6 +1633,9 @@ router.patch(
         updated = attached.application;
         newAccount = attached.created;
       }
+      // Finishing an approval that was cut off: the account it had made is still this approval's.
+      const cutSince = (req as { cutSince?: string }).cutSince;
+      if (cutSince && !newAccount && updated.sponsored === true) newAccount = await madeByCutApproval(updated.applicant_id as string, cutSince);
       if (confirmSponsorId) {
         await supabaseAdmin.from("application_sponsors").update({ contacted_at: new Date().toISOString(), contacted_by: req.userId ?? null }).eq("id", confirmSponsorId).is("contacted_at", null);
       }
@@ -1987,7 +1990,7 @@ export async function finishCutApprovals(): Promise<number> {
       ok = done.outcome === "enrolled" || done.outcome === "already_enrolled";
     } else {
       // What the admin confirmed the first time stands.
-      const actor = { userId: (app.reviewed_by as string | null) ?? undefined, userRole: "admin", schoolId: app.school_id as string } as unknown as AuthenticatedRequest;
+      const actor = { userId: (app.reviewed_by as string | null) ?? undefined, userRole: "admin", schoolId: app.school_id as string, cutSince: app.reviewed_at as string } as unknown as AuthenticatedRequest;
       const { status } = await invokeRoute(routeHandlers(router, "patch", "/applications/:id/status"), actor, {
         params: { id },
         body: { status: "approved", sponsorConfirmed: true, transferStudent: true, existingAccountConfirmed: true },
@@ -1998,6 +2001,18 @@ export async function finishCutApprovals(): Promise<number> {
     if (ok) finished++;
   }
   return finished;
+}
+
+/**
+ * Made after that approval began, and nobody has opened it yet. The sponsor who
+ * applied for a new student follows them; finishing the approval later found
+ * "an account that was there already" and left the sponsor (often the parent
+ * who paid) without access. Not known: no access, the school can give it.
+ */
+async function madeByCutApproval(studentId: string, since: string): Promise<boolean> {
+  const { data, error } = await supabaseAdmin.auth.admin.getUserById(studentId);
+  const user = error ? null : data?.user;
+  return !!user && !user.email_confirmed_at && !user.last_sign_in_at && Date.parse(user.created_at) >= Date.parse(since);
 }
 
 /**

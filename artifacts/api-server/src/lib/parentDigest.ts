@@ -1,5 +1,6 @@
 import { appendAll } from "./appendAll";
 import { must } from "./must";
+import { claimNotificationEvent } from "./notifications";
 import { appUrl } from "./appUrl";
 import { hiddenIndex } from "./deletedPrograms";
 import { supabaseAdmin } from "./supabase";
@@ -628,6 +629,58 @@ async function withRetries<T>(what: () => Promise<T>, tries = 3): Promise<T> {
   }
 }
 
+const emailKey = (runId: string, parentId: string) => `digest:${runId}:${parentId}`;
+
+/** Who a run that was cut off had reached. */
+async function alreadyTold(runId: string): Promise<{ inApp: Set<string>; emails: number }> {
+  const inApp = new Set<string>();
+  for (let from = 0; ; from += 1000) {
+    const rows = must(await supabaseAdmin.from("notifications").select("id, user_id").eq("type", "digest").eq("metadata->>digestRunId", runId).order("id").range(from, from + 999)) ?? [];
+    for (const r of rows) inApp.add(r.user_id as string);
+    if (rows.length < 1000) break;
+  }
+  const { count, error } = await supabaseAdmin.from("notification_events").select("key", { count: "exact", head: true }).like("key", `digest:${runId}:%`);
+  if (error) throw new Error(error.message);
+  return { inApp, emails: count ?? 0 };
+}
+
+/**
+ * The hourly job: digests that were being sent when the server stopped (a new
+ * version, or asleep after "Send now" had answered). The run said "running" for
+ * good and the parents further down the list never got theirs.
+ */
+const STALLED_MS = 30 * 60_000;
+export async function resumeCutDigests(now = Date.now()): Promise<number> {
+  const { data, error } = await supabaseAdmin
+    .from("digest_runs")
+    .select("id, school_id, trigger")
+    .eq("status", "running")
+    .gte("started_at", new Date(now - 24 * 3_600_000).toISOString())
+    .lte("started_at", new Date(now - STALLED_MS).toISOString())
+    .limit(20);
+  if (error) {
+    if (error.code === "42P01" || error.code === "PGRST205") return 0; // parent-digest.sql not run yet
+    throw new Error(error.message);
+  }
+  let resumed = 0;
+  for (const run of data ?? []) {
+    const [row, school] = await Promise.all([
+      supabaseAdmin.from("school_digest_settings").select("*").eq("school_id", run.school_id as string).maybeSingle().then(must),
+      supabaseAdmin.from("schools").select("is_active, deleted_at").eq("id", run.school_id as string).maybeSingle().then(must),
+    ]);
+    // Switched off, or the school closed, since: nobody else is written to.
+    if (!row || (run.trigger === "scheduled" && row.enabled === false) || !school || school.is_active === false || school.deleted_at) {
+      await updateRun(run.id as string, { status: "failed", finished_at: new Date(now).toISOString() });
+      continue;
+    }
+    if (!(await claimNotificationEvent(`digest_resume:${run.id as string}`, STALLED_MS / 1000))) continue; // another server is on it
+    logger.warn({ runId: run.id }, "[digest] a send the server was stopped in is finished now");
+    await executeRun(run.id as string, run.school_id as string, mapSettingsRow(row), true);
+    resumed++;
+  }
+  return resumed;
+}
+
 /**
  * Delivers one run: resolves the audience, skips parents who turned the
  * digest off, writes every in-app notification, then sends emails one at a
@@ -636,9 +689,12 @@ async function withRetries<T>(what: () => Promise<T>, tries = 3): Promise<T> {
  *
  * "not started" when it failed before anybody was sent anything: a scheduled
  * run is then tried again (digestDispatcher).
+ *
+ * `resume`: a run whose server stopped (resumeCutDigests). Whoever has it
+ * already is passed over: the bell by its own rows, the e-mail by its claim.
  */
-export async function executeRun(runId: string, schoolId: string, settings: DigestSettings): Promise<"sent" | "not started" | "stopped"> {
-  let sending = false;
+export async function executeRun(runId: string, schoolId: string, settings: DigestSettings, resume = false): Promise<"sent" | "not started" | "stopped"> {
+  let sending = resume;
   try {
     const audience = await withRetries(() => resolveAudience(schoolId, settings));
     const { deliver, optedOut } = partitionByOptOut(Array.from(audience.parents.values()));
@@ -658,7 +714,8 @@ export async function executeRun(runId: string, schoolId: string, settings: Dige
       schoolCourses: audience.schoolCourses,
     }));
 
-    const rows = Array.from(digests.values()).map((d) => {
+    const told = resume ? await alreadyTold(runId) : { inApp: new Set<string>(), emails: 0 };
+    const rows = Array.from(digests.values()).filter((d) => !told.inApp.has(d.parentId)).map((d) => {
       const n = renderDigestInApp(d);
       return {
         user_id: d.parentId,
@@ -670,7 +727,7 @@ export async function executeRun(runId: string, schoolId: string, settings: Dige
         is_read: false,
       };
     });
-    let inApp = 0;
+    let inApp = told.inApp.size;
     sending = true;
     for (let i = 0; i < rows.length; i += 500) {
       const part = rows.slice(i, i + 500);
@@ -681,13 +738,16 @@ export async function executeRun(runId: string, schoolId: string, settings: Dige
     await updateRun(runId, { in_app_sent: inApp });
 
     const smtp = isSmtpConfigured();
-    let sent = 0;
+    let sent = told.emails;
     let failed = 0;
     const profiles = new Map(deliver.map((p) => [p.id, p]));
     for (const d of digests.values()) {
       const p = profiles.get(d.parentId);
       if (!p || !digestChannels(p.notification_prefs as Record<string, unknown>, !!p.email, smtp).email) continue;
       const { subject, html } = renderDigestEmail(d, APP_URL);
+      // A long list takes minutes, and the server may stop on the way: who was
+      // written to is known one by one, so the rest can be written to later.
+      if (!(await claimNotificationEvent(emailKey(runId, d.parentId)))) continue;
       try {
         await sendRenderedEmail(p.email as string, subject, html);
         sent += 1;

@@ -6,7 +6,7 @@ import { getStripe, isStripeConfigured } from "./stripe";
 import { closeOpenCheckout, inTurn } from "./checkoutGuard";
 import { isFeatureEnabled } from "./featureFlags";
 import { fixedSplit, includedFeeProblem, loadRegistrationFees, MIN_FEE_CENTS, resolveRegistrationFee, type RegistrationFeeRow } from "./enrollmentCharges";
-import { getSchoolPaymentInfo, hasChargeKind, recordLedgerEntry } from "./tuitionLedger";
+import { catchUpStatuses, getSchoolPaymentInfo, hasChargeKind, recordLedgerEntry, type LedgerRow } from "./tuitionLedger";
 import { loadProgramPlan } from "./admissionApproval";
 import type { PlanRow } from "./programTuition";
 import { loadGivingSettings, minPercentFor } from "./givingSettings";
@@ -615,7 +615,13 @@ export async function creditAdmissionPayment(app: Record<string, unknown>): Prom
         if (Date.now() - Date.parse(p.applied_at) < 2 * 60_000) return true;
         const since = must(await supabaseAdmin.from("tuition_ledger_entries").select("id").eq("school_id", p.school_id).eq("student_id", studentId).eq("kind", "payment").gte("recorded_at", p.applied_at).limit(1));
         if (since?.length) return true;
-      } else if (must(await supabaseAdmin.from("tuition_ledger_entries").select("id").eq("source", "stripe").eq("reference", p.stripe_payment_intent_id as string).limit(1))?.length) return true;
+      } else {
+        const there = must(await supabaseAdmin.from("tuition_ledger_entries").select("*").eq("source", "stripe").eq("reference", p.stripe_payment_intent_id as string).limit(1));
+        if (there?.length) {
+          await catchUpStatuses(there[0] as LedgerRow);
+          return true;
+        }
+      }
       claimed = p;
     } else {
       claimed = await move(p.id, ["paid", "kept"], { applied_at: stamp(), status: "paid" }, { unapplied: true });
@@ -849,6 +855,37 @@ export async function unstickCardRefund(p: AdmissionPaymentRow): Promise<Admissi
     logger.warn({ err: String((err as Error)?.message ?? err), paymentId: p.id }, "[admission-payments] a refund under way could not be checked");
     return p;
   }
+}
+
+/**
+ * The hourly job: an application declined just before the server stopped. It
+ * said "declined", so nobody declined it again, and the deposit stayed where
+ * it was: "paid" on no list anybody reads, or "on its way" without Stripe ever
+ * having been asked. Three days, like the other repairs; older ones an admin sees.
+ */
+export async function finishCutRefunds(now = Date.now()): Promise<number> {
+  const ago = (ms: number) => new Date(now - ms).toISOString();
+  const [kept, sending] = await Promise.all([
+    supabaseAdmin.from("admission_payments").select("*, student_applications!inner(status, updated_at)").is("applied_at", null).eq("status", "paid")
+      .eq("student_applications.status", "rejected").gte("student_applications.updated_at", ago(3 * 86_400_000)).lte("student_applications.updated_at", ago(10 * 60_000)).limit(50),
+    supabaseAdmin.from("admission_payments").select("*").is("applied_at", null).eq("status", "refunding").gte("updated_at", ago(3 * 86_400_000)).lte("updated_at", ago(10 * 60_000)).limit(50),
+  ]);
+  if (paymentsTableMissing(kept.error ?? sending.error)) return 0;
+  let finished = 0;
+  for (const p of must(kept) ?? []) if (await onApplicationDeclined(p.application_id as string)) finished++;
+  for (const p of (must(sending) ?? []) as AdmissionPaymentRow[]) {
+    try {
+      const account = await schoolAccount(p.school_id);
+      // One the bank is still working on is in Stripe already: only looked up.
+      const asked = account ? ((await getStripe().refunds.list({ payment_intent: p.stripe_payment_intent_id as string, limit: 100 }, { stripeAccount: account })).data ?? []).length > 0 : false;
+      if (asked) await syncCardRefund(p, account as string);
+      else await emailReturned(await sendCardRefund(p));
+      finished++;
+    } catch (err) {
+      logger.warn({ err: String((err as Error)?.message ?? err), paymentId: p.id }, "[admission-payments] a refund under way could not be finished");
+    }
+  }
+  return finished;
 }
 
 /** An admin tries the card refund again. Null when it isn't owed any more. */

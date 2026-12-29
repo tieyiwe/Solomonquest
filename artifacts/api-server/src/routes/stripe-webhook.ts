@@ -9,7 +9,7 @@ import { logger } from "../lib/logger";
 import { handleApplicationFeeSession } from "../lib/admissionApproval";
 import { recordInstallmentPayment } from "../lib/tuitionLedgerHooks";
 import { applicationKind, onEnrollmentFeeSession } from "../lib/standaloneEnrollment";
-import { isMissingRelation, loadStudentLedger } from "../lib/tuitionLedger";
+import { catchUpStatuses, isMissingRelation, loadStudentLedger, type LedgerRow } from "../lib/tuitionLedger";
 import { must } from "../lib/must";
 import { moneyFor } from "../lib/zellePayments";
 import { alertAdmissions } from "../lib/admissionsAlerts";
@@ -22,11 +22,11 @@ import { applyStripeRefund, catchUpLatePayment, refundsOfCharge, type RefundLike
 
 const router: IRouter = Router();
 
-/** Whether a Stripe payment is in the ledger. Throws when that can't be read (no ledger yet: it isn't). */
-async function recordedInLedger(reference: string): Promise<boolean> {
-  const { data, error } = await supabaseAdmin.from("tuition_ledger_entries").select("id").eq("source", "stripe").eq("reference", reference).maybeSingle();
+/** A Stripe payment's entry in the ledger. Throws when that can't be read (no ledger yet: there is none). */
+async function recordedInLedger(reference: string): Promise<LedgerRow | null> {
+  const { data, error } = await supabaseAdmin.from("tuition_ledger_entries").select("*").eq("source", "stripe").eq("reference", reference).maybeSingle();
   if (error && !isMissingRelation(error)) throw new Error(error.message);
-  return !!data;
+  return (data as LedgerRow | null) ?? null;
 }
 
 /**
@@ -230,7 +230,10 @@ router.post(
           // the rest as credit, and the school is told so it can refund it.
           const reference =
             (typeof session.payment_intent === "string" ? session.payment_intent : session.payment_intent?.id) ?? session.id;
-          if (await recordedInLedger(reference)) {
+          const recorded = await recordedInLedger(reference);
+          if (recorded) {
+            // The server may have stopped right after writing it: the installment still said "pending".
+            await catchUpStatuses(recorded);
             await catchUpIfLate(event);
             logger.info({ paymentId, installmentId }, "Stripe webhook replay for a tuition payment already recorded — ignoring");
             res.json({ received: true });

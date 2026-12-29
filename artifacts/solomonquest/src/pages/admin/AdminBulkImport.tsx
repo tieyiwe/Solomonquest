@@ -53,6 +53,7 @@ const COLUMNS: Record<Kind, ColumnSpec[]> = {
   "prior-grades": [
     { key: "studentEmail", label: "student_email", required: true, aliases: ["studentemail", "email", "emailaddress", "student"], hint: "onboard.import.hintPriorStudent" },
     { key: "studentId", label: "student_id", aliases: ["studentid", "uniquestudentid", "id"], hint: "onboard.import.hintPriorStudentId", preview: false },
+    { key: "nameInFile", label: "student_name", aliases: ["studentname", "name", "fullname"], hint: "onboard.import.hintPriorName", preview: false },
     { key: "course", label: "course", required: true, aliases: ["course", "coursename", "coursetitle", "title", "subject"], hint: "onboard.import.hintPriorCourse" },
     { key: "courseCode", label: "course_code", aliases: ["coursecode", "code"], hint: "onboard.import.hintPriorCode" },
     { key: "term", label: "term", required: true, aliases: ["term", "termname", "semester", "period"], hint: "onboard.import.hintPriorTerm" },

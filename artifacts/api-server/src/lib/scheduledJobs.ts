@@ -9,6 +9,7 @@ import { HEALTH_KEEP_DAYS, healthJob } from "./healthLog";
 import { ANNOUNCEMENT_KEEP_DAYS, finishAnnouncements } from "./platformAnnouncements";
 import { dispatchDueReminders } from "./reminderDispatcher";
 import { dispatchDueDigests } from "./digestDispatcher";
+import { resumeCutDigests } from "./parentDigest";
 import { dispatchDueOpenings } from "./availability";
 import { dispatchDueSoon } from "./dueSoon";
 import { dispatchProgramReminders } from "./programReminders";
@@ -16,6 +17,7 @@ import { openDueApplications } from "./scheduledOpenings";
 import { dispatchWaitlist, pruneWaitlist } from "./applicationWaitlist";
 import { invalidateHiddenIndex } from "./deletedPrograms";
 import { repairConfirmedWithoutEntry } from "./zellePayments";
+import { finishCutStatuses } from "./tuitionLedger";
 
 /**
  * One entry point for the periodic work: scheduled reminders, scheduled
@@ -219,6 +221,8 @@ async function runOnce(): Promise<ScheduledRunResult> {
   // Applications whose chosen time has come, before anything slower; then the people waiting for them.
   const applicationsOpened = await healthJob("application_openings", openDueApplications, 0);
   const waitlistTold = await healthJob("application_waitlist", dispatchWaitlist, 0);
+  // First: what is started below isn't taken for one that was cut off.
+  const digestsResumed = await healthJob("digests_repair", resumeCutDigests, 0);
   const [reminders, digests, openings] = await Promise.all([
     healthJob("reminders", dispatchDueReminders, 0),
     healthJob("digests", dispatchDueDigests, 0),
@@ -230,8 +234,14 @@ async function runOnce(): Promise<ScheduledRunResult> {
   const programReminders = await healthJob("program_reminders", dispatchProgramReminders, 0);
   // A Zelle payment marked confirmed whose ledger entry was never written (lib/zellePayments.ts).
   await healthJob("zelle_repair", repairConfirmedWithoutEntry, undefined as unknown);
+  // A payment written just before a restart, whose installment never said so (lib/tuitionLedger.ts).
+  await healthJob("statuses_repair", finishCutStatuses, 0);
+  // A deposit to give back after a decline a restart cut off (lib/admissionPayments.ts).
+  await healthJob("refunds_repair", async () => (await import("./admissionPayments")).finishCutRefunds(), 0);
   // An approval or enrolment a restart cut off half-way (routes/applications.ts).
-  await healthJob("approvals_repair", async () => (await import("../routes/applications")).finishCutApprovals(), 0);
+  await healthJob("approvals_repair", async () => (await (await import("./standaloneEnrollment")).finishPaidEnrollments()) + (await (await import("../routes/applications")).finishCutApprovals()), 0);
+  // Parents named in an import, whose child joined just as the server stopped (routes/invitations.ts).
+  await healthJob("import_parents", async () => (await import("../routes/invitations")).finishImportedParents(), 0);
   await healthJob("deleted_programs", purgeDeletedProgramsIfDue, 0);
   const retention = await healthJob<ScheduledRunResult["retention"]>("retention", runRetentionIfDue, "unavailable");
   await healthJob("help_sweep", sweepHelp, undefined);
@@ -239,7 +249,7 @@ async function runOnce(): Promise<ScheduledRunResult> {
   await healthJob("cleanup", runApiCleanupIfDue, undefined);
   // Announcements whose sending stopped half-way (a server that went to sleep).
   await healthJob("announcements", finishAnnouncements, undefined);
-  return { reminders, digests, openings, dueSoon, programReminders, applicationsOpened, waitlistTold, retention, ms: Date.now() - t0 };
+  return { reminders, digests: digests + digestsResumed, openings, dueSoon, programReminders, applicationsOpened, waitlistTold, retention, ms: Date.now() - t0 };
 }
 
 /** Runs every scheduled job once. Concurrent callers in this process share one run. */

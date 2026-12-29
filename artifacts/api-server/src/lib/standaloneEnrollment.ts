@@ -989,6 +989,38 @@ export async function afterEnrollmentFeePaid(applicationId: string, payment: Enr
   return completeEnrollment(applicationId, { payment, actorId });
 }
 
+/**
+ * The hourly job: a course paid for by Zelle, and the server stopped between
+ * "paid" and the enrolment. The report said "confirmed" and couldn't be
+ * confirmed again, so the money was in no book, the student in no course, and
+ * nobody was told (a card payment is sent again by Stripe). Once per server;
+ * one that can't be enrolled is the admins' to decide, and they hear of it once.
+ */
+const paidTried = new Set<string>();
+export async function finishPaidEnrollments(now = Date.now()): Promise<number> {
+  const { data, error } = await supabaseAdmin
+    .from("student_applications")
+    .select("*")
+    .eq("kind", "enrollment")
+    .eq("status", "submitted")
+    .eq("fee_status", "paid")
+    .eq("fee_payment_method", "zelle")
+    .gt("created_at", new Date(now - 60 * 86_400_000).toISOString())
+    .lt("updated_at", new Date(now - 10 * 60_000).toISOString())
+    .limit(50);
+  // standalone-enrollment.sql not run yet: there are none.
+  if (error && ["42703", "PGRST204"].includes(error.code ?? "")) return 0;
+  let finished = 0;
+  for (const app of must({ data, error }) ?? []) {
+    if (paidTried.has(app.id as string)) continue;
+    paidTried.add(app.id as string);
+    const done = await completeEnrollment(app.id as string, {});
+    if (done.outcome === "enrolled" || done.outcome === "already_enrolled") finished++;
+    else if (done.outcome === "blocked") await notifyStuck(app as Record<string, unknown>, Number(app.fee_amount_cents) || 0, String(app.fee_currency ?? "usd"), done);
+  }
+  return finished;
+}
+
 /** The kind of a row (null when standalone-enrollment.sql hasn't run, or no such row). */
 export async function applicationKind(applicationId: string | null | undefined): Promise<string | null> {
   if (!applicationId || !UUID.test(applicationId)) return null;

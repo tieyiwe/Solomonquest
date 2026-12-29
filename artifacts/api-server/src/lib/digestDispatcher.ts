@@ -7,13 +7,12 @@ import { executeRun, mapSettingsRow, scheduleFor } from "./parentDigest";
  * dispatcher. For each enabled school whose next_run_at is due it:
  *
  *   1. computes the following slot from the schedule (timezone/DST aware);
- *   2. claims the due slot atomically —
+ *   2. records a digest_runs row (unique per school + scheduled slot), so when
+ *      two server instances see the same due row only one of them sends;
+ *   3. moves the slot on —
  *        update school_digest_settings set next_run_at = <next>
  *        where school_id = $1 and next_run_at = <the value it read>
- *      — so when two server instances see the same due row, only one update
- *      matches and only that instance sends;
- *   3. records a digest_runs row (unique per school + scheduled slot, a
- *      second guard) and delivers it.
+ *      — and delivers the run.
  *
  * Disabled schools, manual-only schedules and suspended schools are skipped.
  */
@@ -47,17 +46,22 @@ export async function dispatchDueDigests(now = new Date()): Promise<number> {
     const { data: school, error: schoolError } = await supabaseAdmin.from("schools").select("is_active").eq("id", settings.schoolId).maybeSingle();
     if (schoolError) continue;
 
-    const { data: claimed } = await supabaseAdmin
+    const take = () => supabaseAdmin
       .from("school_digest_settings")
       .update({ next_run_at: next, last_run_at: now.toISOString() })
       .eq("school_id", settings.schoolId)
       .eq("next_run_at", slot)
       .select("school_id")
       .maybeSingle();
-    if (!claimed) continue; // another instance took it (or settings changed)
 
-    if (school && school.is_active === false) continue;
+    if (school && school.is_active === false) {
+      await take();
+      continue;
+    }
 
+    // The run first (one per slot), the slot after it. The other way round, a
+    // server that stopped in between left no run at all, and the parents
+    // without a digest until next week. A run is finished later (resumeCutDigests).
     const { data: run, error: runError } = await supabaseAdmin
       .from("digest_runs")
       .insert({ school_id: settings.schoolId, trigger: "scheduled", scheduled_for: slot, status: "running" })
@@ -65,11 +69,17 @@ export async function dispatchDueDigests(now = new Date()): Promise<number> {
       .single();
     if (runError || !run) {
       logger.warn({ err: runError, schoolId: settings.schoolId }, "[digest] could not record scheduled run (already sent?)");
-      // Not "already sent" (the slot's unique row): the slot is given back, or
-      // this week's digest would never go out and no run would say so.
-      if (runError && runError.code !== "23505") {
-        await supabaseAdmin.from("school_digest_settings").update({ next_run_at: slot, last_run_at: row.last_run_at ?? null }).eq("school_id", settings.schoolId).eq("next_run_at", next as string);
+      // Another server is at it, or was, and stopped: then the slot is still to be moved on.
+      if (runError?.code === "23505") {
+        const { data: theirs } = await supabaseAdmin.from("digest_runs").select("started_at").eq("school_id", settings.schoolId).eq("trigger", "scheduled").eq("scheduled_for", slot).maybeSingle();
+        if (theirs && now.getTime() - Date.parse(theirs.started_at as string) > 10 * 60_000) await take();
       }
+      continue;
+    }
+    const { data: claimed } = await take();
+    if (!claimed) {
+      // Changed or switched off just now, or the database didn't answer: the next tick decides.
+      await supabaseAdmin.from("digest_runs").delete().eq("id", run.id as string);
       continue;
     }
     started++;

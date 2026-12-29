@@ -157,6 +157,7 @@ export async function setActiveSchool(userId: string, schoolId: string, role: Me
  */
 export async function setMemberRole(userId: string, schoolId: string, role: MembershipRole): Promise<string | null> {
   if (!userId || !schoolId || !isMembershipRole(role)) return null;
+  await endOldRole(userId, schoolId, role);
   const args = { p_user: userId, p_school: schoolId, p_role: role };
   let { data, error } = await supabaseAdmin.rpc("sq_set_member_role", args);
   if (crossed(error)) ({ data, error } = await supabaseAdmin.rpc("sq_set_member_role", args));
@@ -184,6 +185,25 @@ export async function setMemberRole(userId: string, schoolId: string, role: Memb
   // Also when the role is this one already: the last try may have stopped here.
   if (typeof data === "string") await closeOpenInvitationsOf(userId, schoolId);
   return typeof data === "string" ? data : null;
+}
+
+/**
+ * What the role they have now gave them ends BEFORE the new one is written. The
+ * other way round, a server that stopped in between left a "student" who was
+ * still the teacher of the school's courses, or a demoted admin with their Test
+ * Mode: the screen already showed the new role, so nobody did it again.
+ */
+export async function endOldRole(userId: string, schoolId: string, role: MembershipRole): Promise<void> {
+  const [current, profile, school] = await Promise.all([
+    getMembership(userId, schoolId),
+    supabaseAdmin.from("profiles").select("role, school_id").eq("id", userId).maybeSingle().then(must),
+    supabaseAdmin.from("schools").select("owner_id").eq("id", schoolId).maybeSingle().then(must),
+  ]);
+  const had = current?.role ?? (profile?.school_id === schoolId ? (profile?.role as string | null) : null);
+  // Not somebody here, or a change the database will refuse: nothing is taken.
+  if (!had || !isMembershipRole(had) || (school?.owner_id === userId && role !== "admin")) return;
+  if (role !== "admin" && role !== "teacher") await unassignFromSchoolCourses(userId, schoolId);
+  if (had !== role) await clearTestMode(userId);
 }
 
 /**
