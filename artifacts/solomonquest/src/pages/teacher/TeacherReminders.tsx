@@ -37,7 +37,7 @@ import {
 import { ArrowLeft, Bell, Loader2, Trash2, Search } from "lucide-react";
 import { Link } from "wouter";
 import { toast } from "sonner";
-import { EmptyState } from "@/components/common/States";
+import { EmptyState, LoadFailed } from "@/components/common/States";
 import { isoToLocalInput } from "@/components/assignments/Schedule";
 import { t } from "@/i18n";
 import { formatDateTime } from "@/i18n/format";
@@ -94,6 +94,7 @@ export default function TeacherReminders() {
   const [sendAt, setSendAt] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
+  const [listFailed, setListFailed] = useState(false);
   const fetchReminders = async () => {
     setLoadingReminders(true);
     try {
@@ -102,7 +103,9 @@ export default function TeacherReminders() {
       if (!res.ok) throw new Error(t("teacher.reminders.loadError"));
       const data = await res.json();
       setReminders(data);
+      setListFailed(false);
     } catch (err: any) {
+      setListFailed(true);
       toast.error(err.message || t("teacher.reminders.loadError"));
     } finally {
       setLoadingReminders(false);
@@ -397,6 +400,8 @@ export default function TeacherReminders() {
                   <Skeleton key={i} className="h-10 w-full" />
                 ))}
               </div>
+            ) : listFailed ? (
+              <div className="p-4"><LoadFailed onRetry={() => void fetchReminders()} /></div>
             ) : reminders.length === 0 ? (
               <EmptyState
                 icon={Bell}

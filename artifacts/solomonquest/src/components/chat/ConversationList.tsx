@@ -1,3 +1,4 @@
+import { LoadFailed } from "@/components/common/States";
 import { memo, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Link } from "wouter";
 import {
@@ -440,6 +441,8 @@ export function ConversationList({
   onCreated,
   onOpenDm,
   loading,
+  failed,
+  onRetry,
 }: {
   // The bell is in the page's top bar (components/schools/SchoolTopBar.tsx).
   channels: Channel[];
@@ -456,6 +459,9 @@ export function ConversationList({
   onCreated: (ch: Channel) => void;
   onOpenDm: (userId: string, name: string) => Promise<boolean>;
   loading: boolean;
+  /** The list couldn't be read: "no messages yet" is not said then. */
+  failed?: boolean;
+  onRetry?: () => void;
 }) {
   const [query, setQuery] = useState("");
   const [dialog, setDialog] = useState<null | "direct" | "private">(null);
@@ -573,6 +579,8 @@ export function ConversationList({
               </div>
             ))}
           </div>
+        ) : failed && channels.length === 0 ? (
+          <LoadFailed className="mt-2" onRetry={() => onRetry?.()} />
         ) : (
           <>
             {groups.channels.length > 0 && (

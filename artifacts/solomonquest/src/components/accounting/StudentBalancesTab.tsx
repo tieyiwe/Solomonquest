@@ -1,3 +1,4 @@
+import { LoadFailed } from "@/components/common/States";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -94,11 +95,16 @@ export function StudentBalancesTab({ onDataChanged, onOpenSettings }: { onDataCh
     return p.toString();
   }, [q, status, programId, courseId, overdueOnly, minOwed, maxOwed, sort]);
 
+  // The list for these filters couldn't be read: never shown as "nobody", nor as the previous filters' rows.
+  const [failed, setFailed] = useState(false);
   const load = useCallback(async () => {
     setLoading(true);
     try {
+      setFailed(false);
       setData(await apiJson<BalancesResponse>(`/api/accounting/balances?${query}`));
     } catch (e: any) {
+      setFailed(true);
+      setData(null);
       toast.error(e.message || t("accounting.balances.loadFailed"));
     } finally {
       setLoading(false);
@@ -259,6 +265,8 @@ export function StudentBalancesTab({ onDataChanged, onOpenSettings }: { onDataCh
 
       {loading && !data ? (
         <Skeleton className="h-48" />
+      ) : failed ? (
+        <LoadFailed onRetry={() => void load()} />
       ) : rows.length === 0 ? (
         <Card><CardContent className="py-10 text-center text-sm text-muted-foreground">{t("accounting.balances.noMatch")}</CardContent></Card>
       ) : (

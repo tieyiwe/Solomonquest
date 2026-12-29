@@ -1,3 +1,4 @@
+import { LoadFailed } from "@/components/common/States";
 import { ASSIST_NOTICE_KEY } from "@/components/admin/AssistDoneNotice";
 import { useState, useEffect, useRef, useCallback, useId } from "react";
 import { NotificationDetail } from "@/components/NotificationDetail";
@@ -241,14 +242,18 @@ export function NotificationBell() {
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, [open]);
 
+  const [notifsFailed, setNotifsFailed] = useState(false);
+  const [msgsFailed, setMsgsFailed] = useState(false);
   const fetchNotifications = useCallback(async () => {
     setLoadingNotifs(true);
+    setNotifsFailed(false);
     try {
       const res = await apiFetch("/api/notifications?limit=20&messages=0");
       if (!res.ok) throw new Error("Failed");
       const data = await res.json();
       setNotifications(data.notifications ?? data ?? []);
     } catch {
+      setNotifsFailed(true);
       toast.error(t("layout.bell.loadNotificationsFailed"));
     } finally {
       setLoadingNotifs(false);
@@ -257,6 +262,7 @@ export function NotificationBell() {
 
   const fetchMessages = useCallback(async () => {
     setLoadingMsgs(true);
+    setMsgsFailed(false);
     try {
       const res = await apiFetch("/api/messages/inbox?folder=unread");
       if (!res.ok) throw new Error("Failed");
@@ -273,6 +279,7 @@ export function NotificationBell() {
         }))
       );
     } catch {
+      setMsgsFailed(true);
       toast.error(t("layout.bell.loadMessagesFailed"));
     } finally {
       setLoadingMsgs(false);
@@ -435,6 +442,8 @@ export function NotificationBell() {
                   <div className="py-8 text-center text-muted-foreground text-sm">
                     {t("common.loading")}
                   </div>
+                ) : notifsFailed && notifications.length === 0 ? (
+                  <LoadFailed className="m-3" onRetry={() => void fetchNotifications()} />
                 ) : notifications.length === 0 ? (
                   <div className="py-8 text-center text-muted-foreground text-sm">
                     {t("layout.bell.noNotifications")}
@@ -499,6 +508,8 @@ export function NotificationBell() {
                   <div className="py-8 text-center text-muted-foreground text-sm">
                     {t("common.loading")}
                   </div>
+                ) : msgsFailed && messages.length === 0 ? (
+                  <LoadFailed className="m-3" onRetry={() => void fetchMessages()} />
                 ) : messages.length === 0 ? (
                   <div className="py-8 text-center text-muted-foreground text-sm">
                     {t("layout.bell.noUnreadMessages")}

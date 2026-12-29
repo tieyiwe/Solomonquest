@@ -1,3 +1,4 @@
+import { LoadFailed } from "@/components/common/States";
 import { useState, useEffect, useCallback } from "react";
 import { Link } from "wouter";
 import { AdminLayout } from "@/components/layout/AdminLayout";
@@ -274,9 +275,11 @@ export default function AdminResources() {
   const setField = (key: keyof AddResourceForm, value: string) =>
     setForm((f) => ({ ...f, [key]: value }));
 
+  const [listFailed, setListFailed] = useState(false);
   const fetchResources = useCallback(async () => {
     if (!schoolId) return;
     setLoading(true);
+    setListFailed(false);
     try {
       const token = await getToken();
       const res = await fetch(`/api/school-resources?school_id=${schoolId}`, {
@@ -286,6 +289,7 @@ export default function AdminResources() {
       const data = await res.json();
       setResources(Array.isArray(data) ? data : data.resources ?? []);
     } catch (err: any) {
+      setListFailed(true);
       toast.error(err.message || t("admin.resources.loadFailed"));
     } finally {
       setLoading(false);
@@ -481,6 +485,8 @@ export default function AdminResources() {
             <Loader2 className="h-8 w-8 mx-auto mb-3 animate-spin opacity-40" />
             <p>{t("admin.resources.loading")}</p>
           </div>
+        ) : listFailed && resources.length === 0 ? (
+          <LoadFailed onRetry={() => void fetchResources()} />
         ) : filtered.length === 0 ? (
           <div className="text-center py-20 text-muted-foreground">
             <FolderOpen className="h-10 w-10 mx-auto mb-3 opacity-30" />

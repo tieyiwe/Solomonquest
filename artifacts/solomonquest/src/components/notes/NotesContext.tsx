@@ -23,6 +23,8 @@ async function authedFetch(path: string, init?: RequestInit) {
 interface NotesContextValue {
   notes: Note[];
   loading: boolean;
+  /** The last read failed: "no notes yet" would be a lie. */
+  failed: boolean;
   refresh: () => Promise<void>;
   createNote: () => Promise<Note | null>;
   updateNote: (id: string, patch: Partial<Note>) => Promise<void>;
@@ -37,6 +39,7 @@ export function NotesProvider({ children }: { children: ReactNode }) {
   const { notes: notesOn } = useMyFeatures();
   const [notes, setNotes] = useState<Note[]>([]);
   const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
   const notesRef = useRef<Note[]>([]);
   notesRef.current = notes;
   const loadedFor = useRef<string | null>(null);
@@ -56,6 +59,7 @@ export function NotesProvider({ children }: { children: ReactNode }) {
       setNotes([]);
     }
     setLoading(true);
+    setFailed(false);
     try {
       const res = await authedFetch("/api/notes");
       const data = await res.json().catch(() => ({}));
@@ -69,9 +73,11 @@ export function NotesProvider({ children }: { children: ReactNode }) {
         // Switched off for this role (the answer can arrive before the switches do).
         setNotes([]);
       } else {
+        setFailed(true);
         console.error("[notes] Failed to load notes:", data?.error);
       }
     } catch (err) {
+      setFailed(true);
       console.error("[notes] Failed to load notes:", err);
     } finally {
       setLoading(false);
@@ -211,7 +217,7 @@ export function NotesProvider({ children }: { children: ReactNode }) {
   }, []);
 
   return (
-    <NotesContext.Provider value={{ notes, loading, refresh, createNote, updateNote, deleteNote }}>
+    <NotesContext.Provider value={{ notes, loading, failed, refresh, createNote, updateNote, deleteNote }}>
       {children}
     </NotesContext.Provider>
   );
