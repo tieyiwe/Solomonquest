@@ -31,6 +31,19 @@ export function parseCsv(text: string): string[][] {
   return rows.filter((r) => r.some((cell) => cell.trim() !== ""));
 }
 
+/**
+ * A file's words. Excel's plain "CSV" is saved in the old Windows letters, not
+ * UTF-8: read as UTF-8, José and Zoë came in as Jos\uFFFD and Zo\uFFFD.
+ */
+export async function readTextFile(file: Blob): Promise<string> {
+  const bytes = await file.arrayBuffer();
+  try {
+    return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  } catch {
+    return new TextDecoder("windows-1252").decode(bytes);
+  }
+}
+
 /** Neutralises spreadsheet formula injection (=, +, -, @, tab, CR at the start) in text; a number (-5) stays a number. */
 function safeCell(v: unknown): string {
   let s = v == null ? "" : String(v);

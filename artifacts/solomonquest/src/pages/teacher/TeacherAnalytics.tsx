@@ -8,7 +8,6 @@ import { SidebarSchoolBrand } from "@/components/brand/SchoolLogo";
 import { Link, useLocation } from "wouter";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/lib/supabase";
-import { toast } from "sonner";
 import {
   LayoutDashboard,
   BookOpen,
@@ -213,7 +212,7 @@ export default function TeacherAnalytics() {
     setLoading(true);
     apiFetch<TeacherAnalyticsData>("/api/analytics/teacher")
       .then(setAnalytics)
-      .catch(() => { setFailed(true); toast.error(t("teacher.analytics.loadError")); })
+      .catch(() => setFailed(true))
       .finally(() => setLoading(false));
   }, [attempt]);
 

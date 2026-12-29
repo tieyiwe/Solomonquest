@@ -39,16 +39,18 @@ export interface GradeSubmissionParams {
 
 export type GradeSubmissionResult =
   | { ok: true; submission: Record<string, unknown> }
-  | { ok: false; status: number; error: string; code?: string; grade?: number | null; gradedAt?: string | null };
+  | { ok: false; status: number; error: string; code?: string; grade?: number | null; gradedAt?: string | null; mine?: boolean };
 
 /** The refusal when someone else marked it since the page that is saving was loaded. */
 export const MARKED_MEANWHILE = { code: "marked_meanwhile", error: "Someone else marked this while you had it open. Reload to see their mark, then change it if you need to." } as const;
 
-const meanwhile = (s: Record<string, unknown>): GradeSubmissionResult => ({
+const meanwhile = (s: Record<string, unknown>, marker: string | undefined): GradeSubmissionResult => ({
   ok: false, status: 409, ...MARKED_MEANWHILE,
   // The score as given, before any late penalty: what the marker's box shows.
   grade: ((s.raw_grade ?? s.grade) as number | null | undefined) ?? null,
   gradedAt: (s.graded_at as string | null) ?? null,
+  // Their own mark: the answer to their last save got lost, nobody else marked it.
+  mine: !!marker && s.graded_by === marker,
 });
 
 export async function gradeSubmission(params: GradeSubmissionParams): Promise<GradeSubmissionResult> {
@@ -81,7 +83,7 @@ export async function gradeSubmission(params: GradeSubmissionParams): Promise<Gr
 
   const gradedAt = (existing.graded_at as string | null) ?? null;
   const instant = (v: string | null) => (v ? Date.parse(v) : null);
-  if (params.seenGradedAt !== undefined && instant(params.seenGradedAt) !== instant(gradedAt)) return meanwhile(existing);
+  if (params.seenGradedAt !== undefined && instant(params.seenGradedAt) !== instant(gradedAt)) return meanwhile(existing, gradedBy);
 
   const updates: Record<string, unknown> = {
     status: "graded",
@@ -170,7 +172,7 @@ export async function gradeSubmission(params: GradeSubmissionParams): Promise<Gr
   if (!updated) {
     if (params.seenGradedAt !== undefined) {
       const { data: now } = await supabaseAdmin.from("submissions").select("*").eq("id", submissionId).maybeSingle();
-      if (now && instant((now.graded_at as string | null) ?? null) !== instant(gradedAt)) return meanwhile(now);
+      if (now && instant((now.graded_at as string | null) ?? null) !== instant(gradedAt)) return meanwhile(now, gradedBy);
     }
     return { ok: false, status: 409, error: "The student handed in this work again just now. Reload to see it, then grade it." };
   }

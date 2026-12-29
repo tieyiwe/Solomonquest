@@ -60,10 +60,11 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
+import { loadFailed } from "@/lib/okJson";
 import { EmptyState, LoadFailed } from "@/components/common/States";
 import { HelpLink } from "@/help/components/HelpLink";
 import { isScheduled, formatScheduleDate } from "@/components/assignments/Schedule";
-import { markedMeanwhile, refreshGraded, refreshSubmissions } from "@/lib/gradesChanged";
+import { markedMeanwhile, refreshGraded, refreshSubmissions, sendMark } from "@/lib/gradesChanged";
 import { t } from "@/i18n";
 import { MessagePersonButton } from "@/components/chat/MessagePerson";
 
@@ -217,7 +218,12 @@ function GradingPanel({
 
   const onError = (err: unknown) => {
     const theirs = markedMeanwhile(err);
-    if (!theirs) return void toast.error(t("teacher.gradebook.gradeSaveError"));
+    if (!theirs) {
+      toast.error(t("teacher.gradebook.gradeSaveError"));
+      // An answer that got lost may have been a mark that was saved: the table says.
+      if (loadFailed(err)) onSaved();
+      return;
+    }
     // Said once, with the other mark; what was typed stays, and saving again replaces it.
     if (openNow.current === sent) seenGradedAt.current = theirs.gradedAt;
     toast.error(t("teacher.gradebook.markedMeanwhile", { grade: theirs.grade ?? "—" }));
@@ -252,10 +258,7 @@ function GradingPanel({
         }
         rubricScores[c.id] = score;
       }
-      gradeSubmission.mutate(
-        { id: selection.submissionId, data: { rubricScores, feedback, seenGradedAt: seenGradedAt.current } as any },
-        { onSuccess, onError }
-      );
+      void sendMark(gradeSubmission.mutateAsync, selection.submissionId, { rubricScores, feedback, seenGradedAt: seenGradedAt.current }).then(onSuccess, onError);
       return;
     }
 
@@ -268,10 +271,7 @@ function GradingPanel({
       toast.error(t("teacher.gradebook.gradeRange", { max: selection.pointsPossible ?? "∞" }));
       return;
     }
-    gradeSubmission.mutate(
-      { id: selection.submissionId, data: { grade: numGrade, feedback, seenGradedAt: seenGradedAt.current } as any },
-      { onSuccess, onError }
-    );
+    void sendMark(gradeSubmission.mutateAsync, selection.submissionId, { grade: numGrade, feedback, seenGradedAt: seenGradedAt.current }).then(onSuccess, onError);
   };
 
   const pct =

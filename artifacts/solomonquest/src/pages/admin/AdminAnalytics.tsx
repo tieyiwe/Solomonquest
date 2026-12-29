@@ -5,7 +5,6 @@ import { SidebarSchoolBrand } from "@/components/brand/SchoolLogo";
 import { Link, useLocation } from "wouter";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/lib/supabase";
-import { toast } from "sonner";
 import {
   LayoutDashboard,
   Users,
@@ -261,12 +260,12 @@ export default function AdminAnalytics() {
     setAnalyticsLoading(true);
     apiFetch<DashboardStats>("/api/dashboard/admin/stats")
       .then(setStats)
-      .catch(() => { setFailed(true); toast.error(t("admin.analytics.statsFailed")); })
+      .catch(() => setFailed(true))
       .finally(() => setStatsLoading(false));
 
     apiFetch<AdminAnalyticsData>("/api/analytics/admin")
       .then(setAnalytics)
-      .catch(() => { setFailed(true); toast.error(t("admin.analytics.analyticsFailed")); })
+      .catch(() => setFailed(true))
       .finally(() => setAnalyticsLoading(false));
   }, [attempt]);
 
@@ -604,7 +603,7 @@ function TeacherActivityRanking() {
     setFailed(false);
     apiFetch<{ teachers: TeacherActivity[] }>("/api/analytics/admin/teacher-activity")
       .then((d) => setTeachers(d.teachers ?? []))
-      .catch(() => { setFailed(true); toast.error(t("admin.analytics.teacherActivityFailed")); })
+      .catch(() => setFailed(true))
       .finally(() => setLoading(false));
   }, [attempt]);
 

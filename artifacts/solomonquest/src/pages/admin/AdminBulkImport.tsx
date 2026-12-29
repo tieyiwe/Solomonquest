@@ -18,7 +18,7 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { apiJson } from "@/lib/apiClient";
 import { platformRefusal } from "@/lib/platformStatus";
 import { supabase } from "@/lib/supabase";
-import { downloadCsv, parseCsv } from "@/lib/csv";
+import { downloadCsv, parseCsv, readTextFile } from "@/lib/csv";
 import { HelpLink } from "@/help/components/HelpLink";
 import { hasKey, t } from "@/i18n";
 
@@ -229,7 +229,7 @@ export default function AdminBulkImport() {
     reset();
     setFileName(file.name);
     if (file.size > MAX_BYTES[kind]) { toast.error(t("onboard.import.tooLarge", { mb: MAX_BYTES[kind] / 1024 / 1024 })); return; }
-    const text = await file.text();
+    const text = await readTextFile(file);
     const table = parseCsv(text);
     if (table.length < 2) { toast.error(t("admin.bulk.noRows")); return; }
     const { rows, unknown, missing } = mapRows(kind, table);

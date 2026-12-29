@@ -40,7 +40,22 @@ export function refreshAfterOwnWork(queryClient: QueryClient): void {
  * their mark, and when, so that saving again is a choice. Null for any other
  * failure.
  */
-export function markedMeanwhile(err: unknown): { grade: number | null; gradedAt: string | null } | null {
-  const body = (err as { data?: { code?: string; grade?: number | null; gradedAt?: string | null } | null } | null)?.data;
-  return body?.code === "marked_meanwhile" ? { grade: body.grade ?? null, gradedAt: body.gradedAt ?? null } : null;
+export function markedMeanwhile(err: unknown): { grade: number | null; gradedAt: string | null; mine: boolean } | null {
+  const body = (err as { data?: { code?: string; grade?: number | null; gradedAt?: string | null; mine?: boolean } | null } | null)?.data;
+  return body?.code === "marked_meanwhile" ? { grade: body.grade ?? null, gradedAt: body.gradedAt ?? null, mine: body.mine === true } : null;
+}
+
+/**
+ * Sends a mark. When the one it would replace is this person's own (saved, but
+ * the answer got lost on the way back) it is sent again over that one: they
+ * were told that "someone else" had marked it.
+ */
+export async function sendMark<R>(send: (v: { id: string; data: any }) => Promise<R>, id: string, data: Record<string, unknown>): Promise<R> {
+  try {
+    return await send({ id, data });
+  } catch (err) {
+    const before = markedMeanwhile(err);
+    if (!before?.mine) throw err;
+    return send({ id, data: { ...data, seenGradedAt: before.gradedAt } });
+  }
 }

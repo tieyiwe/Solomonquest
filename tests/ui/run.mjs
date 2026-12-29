@@ -32,6 +32,7 @@ import { lateJourneys } from "./late.mjs";
 import { stepJourneys } from "./steps.mjs";
 import { walkJourneys } from "./walk.mjs";
 import { markingJourneys } from "./marking.mjs";
+import { round5Journeys } from "./round5.mjs";
 import { quizJourneys, attendanceJourneys, viewAsJourneys, quizSeed } from "./nothing-lost.mjs";
 
 const HERE = path.dirname(new URL(import.meta.url).pathname);
@@ -1028,6 +1029,7 @@ await journeys(env);
 await againJourneys(env);
 await classworkJourneys(env);
 await markingJourneys(env);
+await round5Journeys(env);
 await docsJourneys(env);
 await lockJourneys(env);
 await staffJourneys(env);
