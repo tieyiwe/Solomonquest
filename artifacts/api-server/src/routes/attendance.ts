@@ -1,3 +1,4 @@
+import { withoutHiddenCourses } from "../lib/deletedPrograms";
 import { must } from "../lib/must";
 import { studentsNow } from "../lib/courseLeavers";
 import { Router, type IRouter } from "express";
@@ -646,7 +647,8 @@ router.get("/students/:id/attendance", requireAuth, async (req: AuthenticatedReq
     return;
   }
   const { data: enrollments } = await supabaseAdmin.from("course_enrollments").select("course_id").eq("student_id", studentId).eq("status", "active");
-  let courseIds = (enrollments ?? []).map((e) => e.course_id as string);
+  // A program in Deleted programs counts in no percentage (as in the progress report).
+  let courseIds = (await withoutHiddenCourses(enrollments ?? [])).map((e) => e.course_id as string);
 
   let allowed = false;
   if (role === "super_admin") allowed = true;

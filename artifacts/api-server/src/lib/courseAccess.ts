@@ -1,5 +1,5 @@
 import { supabaseAdmin } from "./supabase";
-import { hiddenIndex } from "./deletedPrograms";
+import { hiddenIndex, withoutHiddenCourses } from "./deletedPrograms";
 
 // A school id no school has: "no school" matches nothing (an empty string is not a uuid and errors).
 const NO_SCHOOL = "00000000-0000-0000-0000-000000000000";
@@ -36,7 +36,8 @@ export async function activeCourseIdsOf(studentIds: readonly string[], schoolId?
   if (ids.length === 0) return new Set();
   const { data, error } = await supabaseAdmin.from("course_enrollments").select("course_id").in("student_id", ids).eq("status", "active");
   if (error) throw new Error(error.message);
-  const courseIds = [...new Set((data ?? []).map((e) => e.course_id as string))];
+  // Never the courses of a program in Deleted programs: hidden from everyone.
+  const courseIds = [...new Set((await withoutHiddenCourses(data ?? [])).map((e) => e.course_id as string))];
   if (schoolId === undefined || courseIds.length === 0) return new Set(courseIds);
   const out = new Set<string>();
   for (let i = 0; i < courseIds.length; i += 150) {

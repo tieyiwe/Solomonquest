@@ -5,7 +5,7 @@ import { Router, type IRouter } from "express";
 import { supabaseAdmin } from "../lib/supabase";
 import { computeCourseGrade } from "../lib/gradingEngine";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
-import { hiddenIndex } from "../lib/deletedPrograms";
+import { hiddenIndex, withoutHiddenCourses } from "../lib/deletedPrograms";
 import { activeCourseIdsOf } from "../lib/courseAccess";
 import { memberIdsWithRole, type MembershipRole } from "../lib/memberships";
 import { callerMayUse } from "../lib/roleFeatures";
@@ -121,7 +121,7 @@ router.get("/dashboard/teacher/stats", requireAuth, async (req: AuthenticatedReq
     .eq("teacher_id", userId)
     .eq("school_id", req.schoolId ?? NO_SCHOOL);
 
-  const courseIds = (myCourses ?? []).map((c: Record<string, unknown>) => c.id as string);
+  const courseIds = (await withoutHiddenCourses(myCourses ?? [], "id")).map((c: Record<string, unknown>) => c.id as string);
   const totalCourses = courseIds.length;
 
   let totalStudents = 0;
