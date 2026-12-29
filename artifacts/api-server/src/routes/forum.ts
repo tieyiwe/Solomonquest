@@ -90,7 +90,7 @@ async function getProfile(userId: string) {
  * Through the shared delivery: the "forum" preference, the school's name,
  * and new comments on one topic collapse into one unread notification.
  */
-type ForumNotice = { collapse?: "comments" | "reactions"; email?: boolean };
+type ForumNotice = { collapse?: "comments" | "reactions" | "mentions"; email?: boolean; emailCap?: { key: string; anHour: number } };
 
 async function whoCanSeeTopic(topicId: string, userIds: string[]): Promise<{ ids: string[]; schoolId: string | null }> {
   const { data: topic } = await supabaseAdmin
@@ -150,6 +150,7 @@ function notifyForum(userIds: string[], topicId: string, title: Localized, link:
       metadata: { topicId },
       collapseKey: opts.collapse ? `forum_${opts.collapse}:${topicId}` : undefined,
       email: opts.email,
+      emailCap: opts.emailCap,
     });
   })().catch((err) => logger.error({ err }, "[forum] notification failed"));
 }
@@ -196,7 +197,12 @@ async function recordMentions(
     }))
   );
 
-  notifyForum(unique, target.topicIdForNotice, notifTitle, notifLink, "forum_mention");
+  // Twenty people a comment, and every one was a new notice and e-mail: one
+  // member could fill mailboxes in the school's name.
+  notifyForum(unique, target.topicIdForNotice, notifTitle, notifLink, "forum_mention", {
+    collapse: "mentions",
+    emailCap: { key: `forum_mentions_by:${authorId ?? ""}`, anHour: 5 },
+  });
 }
 
 /**

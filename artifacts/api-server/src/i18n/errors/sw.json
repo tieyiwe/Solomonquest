@@ -914,6 +914,7 @@
  "The student's account could not be created, so the application was not approved. Try again in a moment.": "Akaunti ya mwanafunzi haikuweza kuundwa, kwa hiyo ombi halikuidhinishwa. Jaribu tena baada ya muda mfupi.",
  "The student's account could not be created. Try again in a moment.": "Akaunti ya mwanafunzi haikuweza kuundwa. Jaribu tena baada ya muda mfupi.",
  "The student's email address already has an account. Check with the student before approving. The sponsor won't be able to see their progress until you give them access.": "Barua pepe ya mwanafunzi tayari ina akaunti. Hakikisha na mwanafunzi kabla ya kuidhinisha. Mfadhili hataweza kuona maendeleo yake hadi umpe ufikiaji.",
+ "The title can have at most {{1}} characters and the text {{2}}.": "Kichwa kinaweza kuwa na herufi zisizozidi {{1}} na maandishi {{2}}.",
  "The subject can have at most {{1}} characters and the message {{2}}.": "Mada inaweza kuwa na herufi zisizozidi {{1}} na ujumbe {{2}}.",
  "The supervisor was added but their permissions could not be saved. Edit them from Platform team.": "Msimamizi ameongezwa lakini ruhusa zake hazikuweza kuhifadhiwa. Zihariri kwenye Timu ya jukwaa.",
  "The title can have at most 300 characters, the description 5000 and the section 200.": "Kichwa kisizidi herufi 300, maelezo 5000 na sehemu 200.",

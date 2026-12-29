@@ -914,6 +914,7 @@
  "The student's account could not be created, so the application was not approved. Try again in a moment.": "Não foi possível criar a conta do aluno, por isso a candidatura não foi aprovada. Tente novamente em instantes.",
  "The student's account could not be created. Try again in a moment.": "Não foi possível criar a conta do aluno. Tente novamente em instantes.",
  "The student's email address already has an account. Check with the student before approving. The sponsor won't be able to see their progress until you give them access.": "O e-mail do aluno já tem uma conta. Confirme com o aluno antes de aprovar. O patrocinador não poderá ver o progresso dele até que você dê acesso.",
+ "The title can have at most {{1}} characters and the text {{2}}.": "O título pode ter no máximo {{1}} caracteres e o texto {{2}}.",
  "The subject can have at most {{1}} characters and the message {{2}}.": "O assunto pode ter no máximo {{1}} caracteres e a mensagem {{2}}.",
  "The supervisor was added but their permissions could not be saved. Edit them from Platform team.": "O supervisor foi adicionado, mas não foi possível salvar as permissões. Edite-as em Equipe da plataforma.",
  "The title can have at most 300 characters, the description 5000 and the section 200.": "O título pode ter no máximo 300 caracteres, a descrição 5000 e a seção 200.",

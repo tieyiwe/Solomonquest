@@ -179,6 +179,9 @@ const EMAIL_SENDING_PATHS = [
   /^\/transcripts\/release\/?$/,
   /^\/giving\/sponsorships\/[^/]+(\/email)?\/?$/,
   /^\/agent\/execute-action\/?$/,
+  // Each one goes to a whole class or school.
+  /^\/announcements\/?$/,
+  /^\/reminders\/?$/,
 ];
 // Enrolling in a stand-alone course from the school page (standalone-enrollment.sql) counts like applying.
 const PUBLIC_SUBMISSION_PATHS = [/^\/applications\/?$/, /^\/guest-applications\/?$/, /^\/school-requests\/?$/, /^\/guest-enrollments\/?$/, /^\/standalone-enrollments\/?$/, /^\/schools\/[^/]+\/donations\/?$/];
@@ -203,6 +206,14 @@ const UPLOAD_PATHS = [/^\/assignments\/[^/]+\/submissions\/upload\/?$/i];
 // any conversation they are in. Counted apart from homework.
 const chatUploadLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 40, keyGenerator: verifiedUserOrIp, message: tooMany });
 const CHAT_UPLOAD_PATHS = [/^\/chat\/channels\/[^/]+\/attachments\/?$/i];
+// Writing to other people: every text is stored for years, up to 20,000
+// characters each, and most send a notice and an e-mail. With only the
+// general 300 a minute, one member could store gigabytes a day at the
+// school's cost and write to everybody in it within minutes.
+const chatPostLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 240, keyGenerator: verifiedUserOrIp, message: tooMany });
+const CHAT_POST_PATHS = [/^\/chat\/channels\/[^/]+\/messages\/?$/, /^\/chat\/messages\/[^/]+\/?$/];
+const postingLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 60, keyGenerator: verifiedUserOrIp, message: tooMany });
+const POSTING_PATHS = [/^\/messages\/?$/, /^\/forum\/topics\/?$/, /^\/forum\/topics\/[^/]+\/comments\/?$/];
 
 // Request logging. Every log line is paid CPU + log volume on a
 // usage-billed deployment, so: health checks are never logged, and in
@@ -363,6 +374,8 @@ app.use("/api", limitWrites(waitlistLimiter, [/^\/schools\/[^/]+\/waitlist\/?$/]
 app.use("/api", limitWrites(heavyWorkLimiter, HEAVY_WORK_PATHS));
 app.use("/api", limitWrites(uploadLimiter, UPLOAD_PATHS));
 app.use("/api", limitWrites(chatUploadLimiter, CHAT_UPLOAD_PATHS));
+app.use("/api", limitWrites(chatPostLimiter, CHAT_POST_PATHS));
+app.use("/api", limitWrites(postingLimiter, POSTING_PATHS));
 app.use("/api", limitWrites(accountChangeLimiter, ACCOUNT_CHANGE_PATHS));
 // The same per-IP limit for a school request's email code (routes/school-requests.ts).
 app.use("/api", limitWrites(guestCodeLimiter, [/^\/guest-applications\/send-code\/?$/, /^\/school-requests\/send-code\/?$/, /^\/me\/email-verification\/send-code\/?$/]));

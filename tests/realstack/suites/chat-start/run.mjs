@@ -615,4 +615,17 @@ await check("a text cut in the middle of an emoji is still saved: the notice of 
   expect(body === "a".repeat(139) + "…", `the notice says: ${JSON.stringify(body)}`);
 });
 
+await check("writing to others has a limit per person: 60 messages and forum posts, 240 chat messages in 15 minutes; the others go on", async () => {
+  sql(`insert into forum_topics (id, school_id, title, content, posted_by) values ('${u("ftF")}', '${u("sA")}', 'Flood', 'x', '${u("tA")}')`);
+  const many = async (n, send) => { const st = []; for (let i = 0; i < n; i += 20) st.push(...(await Promise.all(Array.from({ length: Math.min(20, n - i) }, (_, j) => send(i + j)))).map((r) => r.status)); return st; };
+  const forum = await many(64, (i) => call("POST", "/forum/topics/ftF/comments", "s2", { content: `c${i}` }));
+  expect(forum.filter((s) => s < 300).length === 60 && forum.filter((s) => s === 429).length === 4, `forum: ${forum.filter((s) => s < 300).length} of 64 went through`);
+  expect((await call("POST", "/messages", "s2", { to_user_id: u("s1"), subject: "Hi", body: "x" })).status === 429, "messages count with them");
+  ok(await call("GET", "/messages/inbox", "s2"), "reading isn't limited");
+  ok(await call("POST", "/messages", "s1", { to_user_id: u("s2"), subject: "Hi", body: "x" }), "another person");
+  const dm = ok(await start("s3", "s2"), "start");
+  const chat = await many(244, (i) => call("POST", `/chat/channels/${dm.id}/messages`, "s3", { content: `m${i}` }));
+  expect(chat.filter((s) => s < 300).length === 240, `chat: ${chat.filter((s) => s < 300).length} of 244 went through`);
+});
+
 process.exit(ctx.finish() ? 1 : 0);
