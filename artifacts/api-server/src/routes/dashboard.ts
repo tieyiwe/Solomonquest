@@ -1,3 +1,4 @@
+import { PENDING_APPLICATION_STATUSES } from "../lib/admissions";
 import { studentsNow } from "../lib/courseLeavers";
 import { fetchAllIn } from "../lib/studentProgress";
 import { Router, type IRouter } from "express";
@@ -51,7 +52,7 @@ router.get("/dashboard/admin/stats", requireAuth, async (req: AuthenticatedReque
     membersWithRole(schoolId, "student"),
     membersWithRole(schoolId, "teacher"),
     supabaseAdmin.from("courses").select("*", { count: "exact", head: true }).eq("school_id", schoolId),
-    supabaseAdmin.from("student_applications").select("*", { count: "exact", head: true }).eq("school_id", schoolId).eq("status", "submitted"),
+    supabaseAdmin.from("student_applications").select("*", { count: "exact", head: true }).eq("school_id", schoolId).in("status", PENDING_APPLICATION_STATUSES),
     supabaseAdmin.from("programs").select("*", { count: "exact", head: true }).eq("school_id", schoolId).eq("is_active", true),
   ]);
 

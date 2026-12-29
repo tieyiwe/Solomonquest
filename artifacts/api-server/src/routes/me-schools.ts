@@ -13,6 +13,8 @@ import { tuitionRevenueForRange } from "../lib/tuitionLedger";
 import { buildBalanceRows } from "../lib/tuitionBalances";
 import { normCurrency } from "../lib/tuitionLedgerCore";
 import { schoolAtRiskCount } from "./progress-reports";
+import { hiddenIndex } from "../lib/deletedPrograms";
+import { PENDING_APPLICATION_STATUSES } from "../lib/admissions";
 
 /**
  * One account, several schools (school-memberships.sql).
@@ -281,7 +283,6 @@ type CountFigures = Pick<SchoolFigures, "students" | "teachers" | "activeCourses
 type ActivityFigures = Pick<SchoolFigures, "activeToday" | "active7d" | "active30d">;
 
 const figuresCache = new TtlCache<SchoolFigures>(60_000, 500);
-const PENDING_APPLICATION_STATUSES = ["submitted", "received", "under_review", "finalizing"];
 
 const isoDay = (d: Date) => d.toISOString().slice(0, 10);
 const addDays = (day: string, n: number) => {
@@ -429,9 +430,36 @@ async function outstanding(schoolId: string): Promise<Money[]> {
   return moneyList(sums);
 }
 
+/**
+ * Courses of a program in "Deleted programs", and enrolments in them, don't
+ * count: the school's own dashboard and the platform's page leave them out too.
+ */
+async function leaveOutDeletedPrograms(counts: Map<string, CountFigures>, monthStart: string): Promise<void> {
+  const programs = [...(await hiddenIndex()).programIds];
+  if (programs.length === 0) return;
+  await Promise.all(
+    [...counts].map(async ([id, c]) => {
+      const [courses, enrolments] = await Promise.all([
+        headCount(supabaseAdmin.from("courses").select("id", { count: "exact", head: true }).eq("school_id", id).eq("is_published", true).in("program_id", programs)),
+        headCount(
+          supabaseAdmin
+            .from("course_enrollments")
+            .select("course_id, courses!inner(school_id, program_id)", { count: "exact", head: true })
+            .eq("courses.school_id", id)
+            .in("courses.program_id", programs)
+            .gte("enrolled_at", `${monthStart}T00:00:00.000Z`),
+        ),
+      ]);
+      c.activeCourses = Math.max(0, c.activeCourses - courses);
+      c.newEnrolmentsThisMonth = Math.max(0, c.newEnrolmentsThisMonth - enrolments);
+    }),
+  );
+}
+
 async function computeFigures(ids: string[], monthStart: string, today: string): Promise<Map<string, SchoolFigures>> {
   const onlineSince = new Date(Date.now() - ONLINE_WINDOW_MS).toISOString();
   const [counts, activity] = await Promise.all([loadCounts(ids, monthStart, today, onlineSince), loadActivity(ids, today)]);
+  await leaveOutDeletedPrograms(counts, monthStart);
   const figures = new Map<string, SchoolFigures>();
   await Promise.all(
     ids.map(async (id) => {

@@ -350,6 +350,36 @@ await check("a program in Deleted programs is not offered anywhere: the public a
   expect(key && after[key] === before[key] - 1, `dashboard ${key}: ${before[key]} -> ${after[key]}`);
 });
 
+await check("an owner of two schools reads the same figures on My schools, the school's dashboard and the platform's page: courses and enrolments of a program in Deleted programs left out, an application being looked at still counted", async () => {
+  sql(`insert into school_memberships (user_id, school_id, role) values ('${u("adminA")}', '${u("sB")}', 'admin') on conflict (user_id, school_id) do update set role = 'admin';
+       update programs set deleted_at = now() where id = '${u("prog1")}';
+       insert into course_enrollments (course_id, student_id, status, enrolled_at) values ('${u("cP1")}', '${u("stuSp")}', 'active', now()) on conflict do nothing;
+       update student_applications set status = 'under_review' where id = (select id from student_applications where school_id = '${u("sA")}' and status = 'submitted' limit 1)`);
+  globalThis.__resetDeletedPrograms?.();
+  const pending = n(`select count(*) from student_applications where school_id = '${u("sA")}' and status in ('submitted','received','under_review','finalizing')`);
+  const courses = n(`select count(*) from courses where school_id = '${u("sA")}' and is_published and program_id is distinct from '${u("prog1")}'`);
+  const month = new Date().toISOString().slice(0, 8) + "01";
+  const enrolled = n(`select count(*) from course_enrollments e join courses c on c.id = e.course_id where c.school_id = '${u("sA")}' and e.enrolled_at >= '${month}' and c.program_id is distinct from '${u("prog1")}'`);
+  const mine = ok(await call("GET", "/me/schools/overview", "adminA"), "overview").schools.find((x) => x.schoolId === "sA" || x.schoolId === u("sA"));
+  const dash = ok(await call("GET", "/dashboard/admin/stats", "adminA"), "dashboard");
+  const got = { courses: mine.activeCourses, enrolled: mine.newEnrolmentsThisMonth, pending: mine.pendingApplications, dashPending: dash.pendingApplications };
+  expect(got.courses === courses && got.enrolled === enrolled && got.pending === pending && got.dashPending === pending, `expected ${courses} courses, ${enrolled} enrolments, ${pending} waiting: ` + JSON.stringify(got));
+  sql(`delete from school_memberships where user_id = '${u("adminA")}' and school_id = '${u("sB")}'`);
+});
+
+await check("a deleted account takes its invitation (name, e-mail, the parents' addresses) and its e-mail codes along; an open invitation from another school stays", async () => {
+  const id = "00000000-0000-4000-8000-00000000d001";
+  sql(`insert into auth.users (id, email) values ('${id}', 'ina_vited@x.test');
+       update profiles set first_name = 'Ina', role = 'student', school_id = '${u("sA")}', email = 'ina_vited@x.test' where id = '${id}';
+       insert into school_memberships (user_id, school_id, role) values ('${id}', '${u("sA")}', 'student') on conflict do nothing;
+       insert into invitations (school_id, email, role, status, accepted_at, first_name, parent_emails) values
+         ('${u("sA")}', 'ina_vited@x.test', 'student', 'accepted', now(), 'Ina', '["mum@x.test"]'), ('${u("sB")}', 'ina_vited@x.test', 'student', 'pending', null, 'Ina', null), ('${u("sA")}', 'inaXvited@x.test', 'student', 'accepted', now(), 'Other', null);
+       insert into application_email_codes (school_id, email, code_hash, expires_at) values ('${u("sA")}', 'ina_vited@x.test', repeat('a', 64), now())`);
+  ok(await call("DELETE", `/users/${id}`, "adminA", {}), "delete");
+  const left = sql(`select status || ' ' || email from invitations where first_name in ('Ina','Other') union all select 'code ' || email from application_email_codes where email = 'ina_vited@x.test' order by 1`).trim().split("\n").join(", ");
+  expect(left === "accepted inaXvited@x.test, pending ina_vited@x.test", "left: " + left);
+});
+
 await check("the platform deleting a student who has no school: asked about their payment records in every school, never a 500", async () => {
   // Fred left Alpha; his books at Beta remain. He has no school now.
   sql(`delete from school_memberships where user_id='${u("stuFormer")}'; update profiles set school_id = null where id='${u("stuFormer")}'`);
