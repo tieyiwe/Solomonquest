@@ -45,6 +45,7 @@ const KNOWN_REASONS = new Set([
   "payment_refund_open",
   "sponsor_unconfirmed",
   "sponsored_account_exists",
+  "account_other_name",
   "applicant_in_other_school",
   "applicant_is_staff_elsewhere",
   "application_rejected",

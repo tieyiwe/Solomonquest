@@ -88,7 +88,7 @@ jobs:
           - name: enrollment
             suites: standalone prerequisites waitlist giving admission-payments books money
           - name: people
-            suites: help settings-grading member-ids role-permissions chat-start privilege role-sweep owner-powers lifecycle ownership-transfer gates safety acting acting-diff agreed-rules platform
+            suites: help settings-grading member-ids role-permissions chat-start privilege role-sweep owner-powers lifecycle ownership-transfer gates safety acting acting-diff agreed-rules assumptions platform
           - name: isolation
             suites: isolation isolation-db isolation-shapes
           - name: isolation-writes

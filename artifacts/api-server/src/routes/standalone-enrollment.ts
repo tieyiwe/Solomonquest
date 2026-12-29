@@ -8,7 +8,7 @@ import { isStripeConfigured } from "../lib/stripe";
 import { loadZelleSettings } from "../lib/zellePayments";
 import { studentLimit } from "../lib/platformLimits";
 import { tenantLookupFailed } from "../lib/tenant";
-import { applicationReference, cleanName, accountForProvedEmail, guestSetupMissing, GUEST_SETUP_ERROR, isTokenShaped, sha256Hex } from "../lib/guestApplications";
+import { applicationReference, cleanName, accountForProvedEmail, fullName, guestSetupMissing, GUEST_SETUP_ERROR, isTokenShaped, namesDiffer, sha256Hex } from "../lib/guestApplications";
 import {
   ENROLL_SETUP_ERROR,
   checkEnrollingAccount,
@@ -242,7 +242,8 @@ router.post("/guest-enrollments", async (req, res): Promise<void> => {
   // Someone who already has an account enrols into it (they proved the email is theirs).
   let accountId: string | null = null;
   try {
-    accountId = (await accountForProvedEmail(email))?.id ?? null;
+    const account = await accountForProvedEmail(email);
+    accountId = account?.id ?? null;
     if (accountId) {
       const closed = await suspensionRefusal(accountId, course.schoolId);
       if (closed) {
@@ -258,6 +259,13 @@ router.post("/guest-enrollments", async (req, res): Promise<void> => {
         await alreadyIn(res, course, { accountExisted: true, paymentOptions: await paymentOptions(course.schoolId) });
         return;
       }
+    }
+    // Somebody else's (a brother or sister's, with the same parent's address):
+    // said before anything is paid, not after the course is on their account.
+    // (An account without a school may be a stranger's sign-up with this address: it stops nobody.)
+    if (account?.school_id && namesDiffer(`${firstName} ${lastName}`, fullName(account))) {
+      res.status(409).json({ code: "account_other_name", error: "This email address is already used by another student, in another name. Each student needs an email address of their own. If it is your account, enter the name it has." });
+      return;
     }
   } catch {
     tenantLookupFailed(res);

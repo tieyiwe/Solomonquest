@@ -66,6 +66,7 @@
     "has_payment_records": "A des paiements enregistrés dans la Comptabilité. Supprimez cet élève individuellement pour confirmer.",
     "blocked_by_database": "La base de données a refusé de supprimer cette personne, rien n'a donc été modifié. L'administrateur de la plateforme peut voir la raison exacte dans les journaux du serveur.",
     "sponsor_unconfirmed": "Contactez d'abord le parrain, puis acceptez depuis la candidature.",
+    "account_other_name": "Cette adresse a un compte à un autre nom (frère ou sœur ?). Acceptez depuis la candidature.",
     "sponsored_account_exists": "L'étudiant parrainé a déjà un compte. Acceptez depuis la candidature.",
     "payment_unpaid": "Le paiement attendu avec cette candidature n'est pas encore arrivé.",
     "payment_returned": "Ce qui avait été payé avec cette candidature a été rendu.",

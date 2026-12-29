@@ -1,4 +1,5 @@
 import { signCourseCopies } from "../lib/deletedWork";
+import { typedTitle } from "../lib/confirmPassword";
 import { Router, type IRouter, type Response } from "express";
 import { teacherOfRecordLink } from "../lib/staffLinks";
 import { supabaseAdmin } from "../lib/supabase";
@@ -684,8 +685,7 @@ router.delete("/courses/:id", requireAuth, async (req: AuthenticatedRequest, res
   }
   const check = await verifyCurrentPassword(req.userId ?? "", body.password);
   if (check === "no_password") {
-    const typed = typeof body.confirmName === "string" ? body.confirmName.trim().toLowerCase() : "";
-    if (!typed || typed !== String(courseRow?.title ?? "").trim().toLowerCase()) {
+    if (!typedTitle(body.confirmName, courseRow?.title)) {
       res.status(403).json({ code: "confirm_name_mismatch", error: "Type the course's title exactly to confirm." });
       return;
     }

@@ -293,6 +293,7 @@
     "errors": {
       "staff_here": "This email belongs to a staff or parent account at this school, so it can't enroll as a student. Use a different email address, or ask the school.",
       "platform_account": "Platform accounts can't enroll in a school's course. Use a different email address.",
+      "account_other_name": "This email address is already used by another student, in another name. Each student needs an email address of their own. If it is your account, enter the name it has.",
       "previously_enrolled": "You were enrolled in this course before. Ask the school to enroll you again.",
       "not_open": "This course isn't open for enrollment right now.",
       "unavailable": "Enrolling from the school page isn't available yet. Ask the school to enroll you.",

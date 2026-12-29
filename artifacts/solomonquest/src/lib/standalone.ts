@@ -83,6 +83,8 @@ export function enrollErrorText(code: string | undefined, fallback?: string): st
   switch (code) {
     case "staff_here":
       return t("schoolSite.enroll.errors.staff_here");
+    case "account_other_name":
+      return t("schoolSite.enroll.errors.account_other_name");
     case "platform_account":
       return t("schoolSite.enroll.errors.platform_account");
     case "previously_enrolled":

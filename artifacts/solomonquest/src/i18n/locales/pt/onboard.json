@@ -74,6 +74,7 @@
     "bad_email": "\"{{email}}\" não é um e-mail válido",
     "duplicate_row": "Duplicata da linha {{row}} neste arquivo",
     "id_email_mismatch": "O ID de aluno {{id}} pertence a outro e-mail",
+    "other_name": "Este e-mail é de {{name}} aqui. Para um irmão ou irmã, use outro e-mail",
     "other_role": "Já está na sua escola com outra função ({{role}})",
     "pending_other_role": "Tem um convite pendente com outra função ({{role}})",
     "other_school": "Tem uma conta SolomonQuest em outra escola; ao aceitar, passa para a sua",

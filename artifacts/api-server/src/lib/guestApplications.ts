@@ -162,6 +162,23 @@ export interface AccountMatch {
   last_name: string | null;
 }
 
+/**
+ * Whether two names are plainly two people: a mother applies for each of her
+ * children with her own address, and the second child was put into the first
+ * one's account without a word. Letter case, accents, the order and a middle
+ * name don't matter; a missing name says nothing.
+ */
+export function namesDiffer(a: string | null | undefined, b: string | null | undefined): boolean {
+  const words = (v: string | null | undefined) =>
+    String(v ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().split(/[^\p{L}\p{M}\p{N}]+/u).filter(Boolean);
+  const [short, long] = [words(a), words(b)].sort((x, y) => x.length - y.length);
+  return short.length > 0 && !short.every((w) => long.includes(w));
+}
+
+export const ACCOUNT_OTHER_NAME = "This email address already has an account in another person's name. Approving puts this applicant's courses, grades and bills in that account. For a brother or sister, ask the family to apply with another email address.";
+
+export const fullName = (p: { first_name?: unknown; last_name?: unknown } | null | undefined): string => [p?.first_name, p?.last_name].filter(Boolean).join(" ");
+
 /** The account (profile) with this email address, compared case-insensitively, if any. */
 export async function findAccountByEmail(email: string): Promise<AccountMatch | null> {
   const wanted = email.trim().toLowerCase();

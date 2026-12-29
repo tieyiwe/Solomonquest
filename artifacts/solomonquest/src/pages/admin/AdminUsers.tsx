@@ -428,7 +428,7 @@ function DeleteUserDialog({ userId, userName, open, onOpenChange }: { userId: st
   // A student with payments recorded in Accounting: the server asks before
   // deleting them with the student (their count), and the admin confirms.
   const [payments, setPayments] = useState<number | null>(null);
-  const matches = typed.trim().toLowerCase() === userName.trim().toLowerCase();
+  const matches = typed.normalize("NFC").trim().toLowerCase() === userName.normalize("NFC").trim().toLowerCase();
   const handleDelete = async () => {
     setLoading(true);
     try {

@@ -154,6 +154,11 @@
       "body": "{{sponsor}} promised to pay a share of {{student}}'s tuition. Confirm it with them before approving: {{phone}}, {{email}}. Approving sends the letters to both of them.",
       "confirm": "Yes, approve"
     },
+    "account_other_name": {
+      "title": "Is this the same person?",
+      "body": "{{studentEmail}} already has an account in the name of {{account}}. If you approve, {{student}}'s courses, grades and bills go into {{account}}'s account. If {{student}} is a brother or sister, ask the family to apply with another email address.",
+      "confirm": "Same person, approve"
+    },
     "sponsored_account_exists": {
       "title": "This student already has an account",
       "body": "{{studentEmail}} already belongs to someone on SolomonQuest. Check with that person that {{sponsor}} is really sponsoring them. {{sponsor}} won't see their grades or tuition until you give access in Giving.",

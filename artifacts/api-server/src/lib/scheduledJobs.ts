@@ -230,6 +230,8 @@ async function runOnce(): Promise<ScheduledRunResult> {
   const programReminders = await healthJob("program_reminders", dispatchProgramReminders, 0);
   // A Zelle payment marked confirmed whose ledger entry was never written (lib/zellePayments.ts).
   await healthJob("zelle_repair", repairConfirmedWithoutEntry, undefined as unknown);
+  // An approval or enrolment a restart cut off half-way (routes/applications.ts).
+  await healthJob("approvals_repair", async () => (await import("../routes/applications")).finishCutApprovals(), 0);
   await healthJob("deleted_programs", purgeDeletedProgramsIfDue, 0);
   const retention = await healthJob<ScheduledRunResult["retention"]>("retention", runRetentionIfDue, "unavailable");
   await healthJob("help_sweep", sweepHelp, undefined);

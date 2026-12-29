@@ -74,6 +74,7 @@
     "bad_email": "\"{{email}}\" is not a valid email",
     "duplicate_row": "Duplicate of row {{row}} in this file",
     "id_email_mismatch": "Student ID {{id}} belongs to a different email",
+    "other_name": "This address belongs to {{name}} here. For a brother or sister, use another email address",
     "other_role": "Already in your school with another role ({{role}})",
     "pending_other_role": "Has a pending invitation with another role ({{role}})",
     "other_school": "Has a SolomonQuest account at another school; accepting moves them to yours",

@@ -340,7 +340,7 @@ await check("approve guest whose address was taken by an unconfirmed sign-up: th
 });
 
 await check("approve guest whose email is a student of another school: confirm transfer, then both memberships (multi-school)", async () => {
-  const app = await guestApply("sb1@x.test");
+  const app = await guestApply("sb1@x.test", { firstName: "Bo", lastName: "Beta" });
   const first = await approve("adminA", app.id);
   expect(first.status === 409 && first.json.code === "applicant_in_other_school", "asks to confirm " + show(first));
   expect(appRow(app.id).status === "submitted" && appRow(app.id).applicant_id === null, "nothing changed yet");

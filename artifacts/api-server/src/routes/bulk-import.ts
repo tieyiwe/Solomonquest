@@ -1,3 +1,4 @@
+import { fullName, namesDiffer } from "../lib/guestApplications";
 import { missingPrerequisites, PREREQUISITE_LOOKUP_FAILED, prerequisiteRefusal } from "../lib/prerequisites";
 import { Router, type IRouter, type Response } from "express";
 import { must, mustIfThere } from "../lib/must";
@@ -52,7 +53,8 @@ const EMAIL_RX = /^[^\s@,;<>"]+@[^\s@,;<>"]+\.[^\s@,;<>"]+$/;
 
 const one = (v: string | string[] | undefined): string => (Array.isArray(v) ? v[0] ?? "" : v ?? "");
 const s = (v: unknown, max = 500) => String(v ?? "").trim().slice(0, max);
-const key = (v: string) => v.trim().toLowerCase();
+// NFC: a file made on a Mac can hold "ã" as two characters; the school's own list holds one.
+const key = (v: string) => v.normalize("NFC").trim().toLowerCase();
 
 function guard(req: AuthenticatedRequest, res: Response): string | null {
   if (req.userRole !== "admin" && req.userRole !== "super_admin") {
@@ -147,8 +149,8 @@ interface StudentRowResult {
   warningCodes: Issue[];
 }
 
-interface PendingInvite { id: string; role: string; email: string; email_status?: string | null; parent_emails?: unknown; course_ids?: unknown; program_id?: string | null }
-interface FoundProfile { id: string; email: string | null; school_id: string | null; role: string | null }
+interface PendingInvite { id: string; role: string; email: string; email_status?: string | null; parent_emails?: unknown; course_ids?: unknown; program_id?: string | null; first_name?: string | null; last_name?: string | null }
+interface FoundProfile { id: string; email: string | null; school_id: string | null; role: string | null; first_name?: string | null; last_name?: string | null }
 
 /** Students of this school among the given profiles (active school or a student membership). */
 async function studentsOfSchool(schoolId: string, profiles: FoundProfile[]): Promise<Set<string>> {
@@ -161,7 +163,7 @@ async function profilesBy(column: "email" | "id", values: string[]): Promise<Fou
   for (let i = 0; i < values.length; i += 200) {
     const data = must(await supabaseAdmin
       .from("profiles")
-      .select("id, email, school_id, role")
+      .select("id, email, school_id, role, first_name, last_name")
       .in(column, values.slice(i, i + 200)));
     out.push(...((data ?? []) as FoundProfile[]));
   }
@@ -193,9 +195,9 @@ async function pendingInvitesBy(schoolId: string, emails: string[], withExtra: b
     const chunk = emails.slice(i, i + 200);
     const q = (cols: string) =>
       supabaseAdmin.from("invitations").select(cols).eq("school_id", schoolId).eq("status", "pending").in("email", chunk);
-    let data = mustIfThere(await q(withExtra ? "id, email, role, expires_at, email_status, parent_emails, course_ids, program_id" : "id, email, role, expires_at"));
+    let data = mustIfThere(await q(withExtra ? "id, email, role, expires_at, email_status, parent_emails, course_ids, program_id, first_name, last_name" : "id, email, role, expires_at"));
     // prior-grades.sql not run yet: no held invitations or parent emails.
-    if (!data && withExtra) data = must(await q("id, email, role, expires_at, course_ids, program_id"));
+    if (!data && withExtra) data = must(await q("id, email, role, expires_at, course_ids, program_id, first_name, last_name"));
     for (const inv of (data ?? []) as unknown as (PendingInvite & { expires_at: string | null })[]) {
       if (inv.email && (!inv.expires_at || Date.parse(inv.expires_at) > now)) out.set(key(inv.email), inv);
     }
@@ -288,6 +290,9 @@ async function validateStudents(schoolId: string, rows: Record<string, unknown>[
         if (existing) iss.warn("other_school", "Has a SolomonQuest account at another school; accepting moves them to yours");
       }
     }
+    // Two children with one parent's address: the second went into the first one's account, or took over the invitation.
+    const other = action === "update_member" ? fullName(sidMember ?? byEmail.get(email)) : action === "update_invitation" ? fullName(pendingInvites.get(email)) : "";
+    if (namesDiffer(name, other)) iss.warn("other_name", `This address belongs to ${other} here. For a brother or sister, use another email address`, { name: other });
     if (!name && action === "invite") iss.error("name_required", "Name is required");
 
     let programId: string | null = null;

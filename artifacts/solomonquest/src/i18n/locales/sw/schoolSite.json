@@ -293,6 +293,7 @@
     "errors": {
       "staff_here": "Barua pepe hii ni ya akaunti ya mfanyakazi au mzazi katika shule hii, kwa hiyo haiwezi kujisajili kama mwanafunzi. Tumia barua pepe nyingine, au uliza shule.",
       "platform_account": "Akaunti za jukwaa haziwezi kujisajili katika kozi ya shule. Tumia barua pepe nyingine.",
+      "account_other_name": "Barua pepe hii tayari inatumiwa na mwanafunzi mwingine, kwa jina jingine. Kila mwanafunzi anahitaji barua pepe yake. Kama akaunti ni yako, andika jina lililopo kwenye akaunti.",
       "previously_enrolled": "Ulisajiliwa katika kozi hii hapo awali. Iombe shule ikusajili tena.",
       "not_open": "Kozi hii haiko wazi kwa usajili kwa sasa.",
       "unavailable": "Usajili kupitia ukurasa wa shule bado haupatikani. Iombe shule ikusajili.",
