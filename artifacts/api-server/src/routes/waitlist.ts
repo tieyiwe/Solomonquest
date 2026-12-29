@@ -130,7 +130,7 @@ router.get("/admissions/waitlist", requireAuth, async (req: AuthenticatedRequest
     res.json({ available: false, waiting: 0, people: [] });
     return;
   }
-  const { data: programs, error: programError } = error ? { data: null, error } : await supabaseAdmin.from("programs").select("id, name").eq("school_id", schoolId);
+  const { data: programs, error: programError } = error ? { data: null, error } : await supabaseAdmin.from("programs").select("*").eq("school_id", schoolId);
   if (error || programError) {
     res.status(500).json({ error: "The list could not be loaded" });
     return;
@@ -145,7 +145,12 @@ router.get("/admissions/waitlist", requireAuth, async (req: AuthenticatedRequest
     // Tried for three days without success: the school can contact them another way.
     failed: !r.notified_at && Number(r.attempts) >= MAX_TRIES,
   }));
-  res.json({ available: true, waiting: new Set(people.filter((p) => !p.informedAt).map((p) => p.email)).size, people });
+  const waiting = people.filter((p) => !p.informedAt);
+  // Who is mailed the moment applications open (claim_application_waitlist): not who waits for a program that stays closed.
+  const open = new Set((programs ?? []).filter((p) => p.is_active !== false && !p.deleted_at).map((p) => p.id as string));
+  const toTell = waiting.filter((p) => !p.failed && (!p.programId || open.has(p.programId as string)));
+  const count = (list: typeof people) => new Set(list.map((p) => p.email)).size;
+  res.json({ available: true, waiting: count(waiting), toTell: count(toTell), people });
 });
 
 router.get("/admissions/waitlist/text", requireAuth, async (req: AuthenticatedRequest, res): Promise<void> => {
