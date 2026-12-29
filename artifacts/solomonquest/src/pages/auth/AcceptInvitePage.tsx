@@ -3,6 +3,7 @@ import { Link, useLocation, useParams } from "wouter";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
+import { useKeptForm } from "@/lib/keptState";
 import { supabase } from "@/lib/supabase";
 import type { Session } from "@supabase/supabase-js";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
@@ -82,11 +83,13 @@ export default function AcceptInvitePage() {
     resolver: zodResolver(makeSchema()),
     defaultValues: { firstName: "", lastName: "", phone: "", password: "" },
   });
+  useKeptForm("invite:form", form);
 
   // Pre-fill the name an admin supplied in a bulk import (still editable).
   useEffect(() => {
     if (invite?.firstName || invite?.lastName) {
-      form.reset({ ...form.getValues(), firstName: invite.firstName ?? "", lastName: invite.lastName ?? "" });
+      const typed = form.getValues(); // already typed (the language was changed): kept
+      form.reset({ ...typed, firstName: typed.firstName || (invite.firstName ?? ""), lastName: typed.lastName || (invite.lastName ?? "") });
     }
   }, [invite]); // eslint-disable-line react-hooks/exhaustive-deps
 

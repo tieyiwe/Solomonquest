@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useLocation, useSearch } from "wouter";
+import { useKeptForm } from "@/lib/keptState";
 import { safeRedirectPath } from "@/lib/roleHome";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -168,6 +169,7 @@ function StartSchoolSignUp() {
       password: "",
     },
   });
+  useKeptForm("register:form", form);
 
   async function onSubmit(data: RegisterFormValues) {
     setIsLoading(true);

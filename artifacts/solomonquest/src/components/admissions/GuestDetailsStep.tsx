@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import { useKeptState } from "@/lib/keptState";
+import { useEffect, useRef, useState } from "react";
+import { useKeptState, useOnChange } from "@/lib/keptState";
 import { Link } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -168,6 +168,19 @@ export function GuestDetailsStep({
 
   const codeStage = !!sentTo && sentTo === email && !verified;
 
+  // The button that was pressed is gone: the keyboard goes on where the next thing is done.
+  const codeBox = useRef<HTMLInputElement>(null), confirmed = useRef<HTMLDivElement>(null);
+  useOnChange(() => {
+    if (codeStage) codeBox.current?.focus();
+    else if (verified) confirmed.current?.focus();
+  }, [codeStage, verified]);
+  const onEnter = (e: React.KeyboardEvent) => {
+    if (e.key !== "Enter" || busy !== null) return;
+    if (codeStage) void verify();
+    else if (verified) { if (namesOk) onContinue(); }
+    else void sendCode();
+  };
+
   return (
     <div className="space-y-6" data-testid="guest-details">
       <div>
@@ -180,11 +193,11 @@ export function GuestDetailsStep({
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="space-y-1.5">
               <Label htmlFor="guest-first-name">{t("schoolSite.guest.firstName")}</Label>
-              <Input id="guest-first-name" autoComplete="given-name" maxLength={100} value={value.firstName} onChange={(e) => set({ firstName: e.target.value })} />
+              <Input id="guest-first-name" autoComplete="given-name" maxLength={100} required onKeyDown={onEnter} value={value.firstName} onChange={(e) => set({ firstName: e.target.value })} />
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="guest-last-name">{t("schoolSite.guest.lastName")}</Label>
-              <Input id="guest-last-name" autoComplete="family-name" maxLength={100} value={value.lastName} onChange={(e) => set({ lastName: e.target.value })} />
+              <Input id="guest-last-name" autoComplete="family-name" maxLength={100} required onKeyDown={onEnter} value={value.lastName} onChange={(e) => set({ lastName: e.target.value })} />
             </div>
           </div>
           <div className="space-y-1.5">
@@ -195,6 +208,8 @@ export function GuestDetailsStep({
               inputMode="email"
               autoComplete="email"
               placeholder={t("schoolSite.guest.emailPlaceholder")}
+              required
+              onKeyDown={onEnter}
               value={value.email}
               onChange={(e) => set({ email: e.target.value })}
               readOnly={codeStage}
@@ -202,7 +217,7 @@ export function GuestDetailsStep({
           </div>
 
           {verified ? (
-            <div className="flex items-start gap-3 rounded-xl border border-success/30 bg-success/10 p-3" role="status" data-testid="guest-verified">
+            <div className="flex items-start gap-3 rounded-xl border border-success/30 bg-success/10 p-3 focus:outline-none" role="status" ref={confirmed} tabIndex={-1} data-testid="guest-verified">
               <ShieldCheck className="h-5 w-5 shrink-0 text-success" aria-hidden="true" />
               <div className="min-w-0 text-sm">
                 <p className="font-semibold text-success">{t("schoolSite.guest.verified")}</p>
@@ -227,9 +242,10 @@ export function GuestDetailsStep({
                     className="text-center font-mono text-lg tracking-[0.4em]"
                     value={code}
                     onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter") void verify();
-                    }}
+                    ref={codeBox}
+                    aria-invalid={!!error}
+                    aria-describedby={error ? "guest-error" : undefined}
+                    onKeyDown={onEnter}
                   />
                 </div>
                 <Button onClick={verify} disabled={busy !== null || code.length !== 6} className="sm:mb-0">
@@ -263,7 +279,7 @@ export function GuestDetailsStep({
           )}
 
           {error && (
-            <p className="text-sm text-destructive" role="alert" data-testid="guest-error">
+            <p id="guest-error" className="text-sm text-destructive" role="alert" data-testid="guest-error">
               {error}
             </p>
           )}

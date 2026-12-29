@@ -52,6 +52,7 @@ import { EMPTY_SPONSOR, SponsorStep, sponsorMissing, sponsorPercent, sponsorship
 import { fetchPublicGiving, givingErrorText, moneyText, relationshipLabel, shareCents } from "@/lib/giving";
 import { HeartHandshake } from "lucide-react";
 import { useKeptState, useOnChange } from "@/lib/keptState";
+import { useSteps } from "@/lib/steps";
 
 interface ApplicationFormField {
   id: string;
@@ -74,6 +75,9 @@ const ACCOUNT_STEPS: StepKey[] = ["courses", "form", "review"];
 const GUEST_STEPS: StepKey[] = ["courses", "details", "form", "review"];
 // Applying for someone they sponsor (?sponsor=1): the student and the pledge too.
 const withSponsor = (steps: StepKey[]): StepKey[] => steps.flatMap((s): StepKey[] => (s === "form" ? ["sponsor", "form"] : [s]));
+
+const stepName = (key: StepKey, hasPrograms: boolean) =>
+  key === "courses" && hasPrograms ? t("schoolSite.apply.chooseProgram") : key === "sponsor" ? t("giving.sponsor.step") : t(`schoolSite.apply.steps.${key}`);
 
 function StepIndicator({ steps, current, hasPrograms }: { steps: StepKey[]; current: number; hasPrograms: boolean }) {
   const STEPS = steps.map((key, i) => ({ id: i + 1, key }));
@@ -102,7 +106,7 @@ function StepIndicator({ steps, current, hasPrograms }: { steps: StepKey[]; curr
                 step.id <= current ? "text-foreground" : "text-muted-foreground",
               )}
             >
-              {step.key === "courses" && hasPrograms ? t("schoolSite.apply.chooseProgram") : step.key === "sponsor" ? t("giving.sponsor.step") : t(`schoolSite.apply.steps.${step.key}`)}
+              {stepName(step.key, hasPrograms)}
             </span>
           </div>
           {idx < STEPS.length - 1 && (
@@ -146,7 +150,7 @@ interface TuitionPaymentResult {
  */
 const isFlexible = (p: TuitionPlanInfo) => p.allowInstallments && p.installmentMode === "flexible";
 
-function TuitionSummary({ courseIds, accessToken }: { courseIds: string[]; accessToken: string }) {
+function TuitionSummary({ courseIds, accessToken, onLeave }: { courseIds: string[]; accessToken: string; onLeave: () => void }) {
   const [plans, setPlans] = useState<TuitionPlanInfo[]>([]);
   const [loading, setLoading] = useState(true);
   const [methodByPlan, setMethodByPlan] = useState<Record<string, "full" | "installments" | "flexible">>({});
@@ -216,6 +220,7 @@ function TuitionSummary({ courseIds, accessToken }: { courseIds: string[]; acces
       if (checkoutRes.ok) {
         const { url } = await checkoutRes.json();
         if (url) {
+          onLeave();
           window.location.href = url;
           return;
         }
@@ -360,7 +365,7 @@ function FormFieldRenderer({
     case "dropdown":
       return (
         <Select value={(value as string) || ""} onValueChange={(v) => onChange(v)}>
-          <SelectTrigger id={field.id}>
+          <SelectTrigger id={field.id} aria-required={field.required}>
             <SelectValue placeholder={field.placeholder || t("schoolSite.apply.selectOption")} />
           </SelectTrigger>
           <SelectContent>
@@ -397,6 +402,7 @@ function FormFieldRenderer({
         <div className="flex items-center gap-2">
           <Checkbox
             id={field.id}
+            aria-required={field.required}
             checked={(value as boolean) || false}
             onCheckedChange={(checked) => onChange(!!checked)}
           />
@@ -464,11 +470,8 @@ export default function SchoolApply() {
   const steps = sponsoring ? withSponsor(baseSteps) : baseSteps;
   const [stepIdx, setStepIdx] = useKeptState(keep + "step", 0);
   const current = steps[Math.min(stepIdx, steps.length - 1)];
-  const goTo = (key: StepKey) => {
-    setStepIdx(Math.max(0, steps.indexOf(key)));
-    // The next step starts at its top, not where the last one was scrolled to.
-    window.scrollTo({ top: 0 });
-  };
+  const { goTo: goToStep, heading: stepHeading, leaving } = useSteps(stepIdx, setStepIdx, stepIdx > 0);
+  const goTo = (key: StepKey) => goToStep(Math.max(0, steps.indexOf(key)));
   // A visitor without an account: their name and their verified email.
   const [guest, setGuest] = useKeptState<GuestIdentity>(keep + "guest", { firstName: "", lastName: "", email: "", verification: null });
   // Signing in (or out) mid-way switches between the two step lists.
@@ -648,16 +651,11 @@ export default function SchoolApply() {
 
   const canProceedStep1 = selectedCourseIds.length > 0 || !!selectedProgramId;
 
-  const canProceedStep2 = () => {
-    if (isFormLoading || formFailed) return false;
-    if (!formConfig?.fields) return true;
-    return formConfig.fields
-      .filter((f) => f.required)
-      .every((f) => {
-        const val = formResponses[f.id];
-        return val !== undefined && val !== "" && val !== false;
-      });
-  };
+  const unanswered = (formConfig?.fields ?? []).find((f) => {
+    const val = formResponses[f.id];
+    return f.required && (val === undefined || val === "" || val === false);
+  });
+  const canProceedStep2 = () => !isFormLoading && !formFailed && !unanswered;
 
   // The school added a question it must have since this page was opened.
   const answerRequired = (body: { code?: string; question?: string }) => {
@@ -734,6 +732,7 @@ export default function SchoolApply() {
             method: "POST",
           });
           if (url) {
+            leaving();
             window.location.href = url;
             return;
           }
@@ -823,6 +822,7 @@ export default function SchoolApply() {
           });
           const { url } = (await co.json().catch(() => ({}))) as { url?: string | null };
           if (co.ok && url) {
+            leaving();
             window.location.href = url;
             return;
           }
@@ -973,6 +973,9 @@ export default function SchoolApply() {
         </div>
 
         <StepIndicator steps={steps} current={stepIdx + 1} hasPrograms={hasPrograms} />
+        <h2 ref={stepHeading} tabIndex={-1} className="sr-only" data-testid="apply-step-name">
+          {`${t("help.player.stepOf", { n: stepIdx + 1, total: steps.length })}: ${stepName(current, hasPrograms)}`}
+        </h2>
 
         {current === "details" && (
           <GuestDetailsStep
@@ -1258,6 +1261,10 @@ export default function SchoolApply() {
               </Card>
             )}
 
+            {/* Why Review can't be pressed yet. */}
+            {unanswered && !isFormLoading && !formFailed && (
+              <p className="text-right text-sm text-muted-foreground" data-testid="apply-unanswered">{t("schoolSite.apply.answerRequired", { question: unanswered.label })}</p>
+            )}
             <div className="flex justify-between pt-2">
               <Button variant="outline" onClick={() => goTo(sponsoring ? "sponsor" : isGuest ? "details" : "courses")}>
                 <ArrowLeft className="mr-2 h-4 w-4" />
@@ -1371,7 +1378,7 @@ export default function SchoolApply() {
             {/* Stand-alone courses only: a course inside a program is billed the
                 program's tuition, never a price of its own (the server refuses it too). */}
             {session && !sponsoring && standaloneSelected.length > 0 && !impliedProgram && (
-              <TuitionSummary courseIds={standaloneSelected} accessToken={session.access_token} />
+              <TuitionSummary courseIds={standaloneSelected} accessToken={session.access_token} onLeave={leaving} />
             )}
 
             {formConfig?.fields && formConfig.fields.length > 0 && (
