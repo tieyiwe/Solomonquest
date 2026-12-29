@@ -1,3 +1,4 @@
+import { LoadFailed } from "@/components/common/States";
 import { memo, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Link } from "wouter";
 import {
@@ -440,6 +441,7 @@ export function ConversationList({
   onCreated,
   onOpenDm,
   loading,
+  onRetry,
 }: {
   // The bell is in the page's top bar (components/schools/SchoolTopBar.tsx).
   channels: Channel[];
@@ -456,6 +458,8 @@ export function ConversationList({
   onCreated: (ch: Channel) => void;
   onOpenDm: (userId: string, name: string) => Promise<boolean>;
   loading: boolean;
+  /** Set when the list couldn't be read: that is not "no conversations". */
+  onRetry?: () => void;
 }) {
   const [query, setQuery] = useState("");
   const [dialog, setDialog] = useState<null | "direct" | "private">(null);
@@ -561,7 +565,9 @@ export function ConversationList({
       </div>
 
       <div ref={navRef} onKeyDown={onNavKeyDown} className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-2 pb-4" aria-label={t("chat.list.conversations")}>
-        {loading && channels.length === 0 ? (
+        {onRetry && !loading && channels.length === 0 ? (
+          <LoadFailed onRetry={onRetry} className="mx-1 mt-3 border-sidebar-border bg-sidebar-accent/40 text-sidebar-foreground [&_button]:text-foreground" />
+        ) : loading && channels.length === 0 ? (
           <div className="space-y-2 px-1 pt-2" aria-hidden="true">
             {Array.from({ length: 6 }).map((_, i) => (
               <div key={i} className="flex items-center gap-3 px-2 py-2">

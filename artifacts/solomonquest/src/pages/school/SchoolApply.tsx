@@ -470,7 +470,8 @@ export default function SchoolApply() {
   const steps = sponsoring ? withSponsor(baseSteps) : baseSteps;
   const [stepIdx, setStepIdx] = useKeptState(keep + "step", 0);
   const current = steps[Math.min(stepIdx, steps.length - 1)];
-  const { goTo: goToStep, heading: stepHeading, leaving } = useSteps(stepIdx, setStepIdx, stepIdx > 0);
+  const [closedMeanwhile, setClosedMeanwhile] = useKeptState(keep + "closed", false);
+  const { goTo: goToStep, heading: stepHeading, leaving } = useSteps(stepIdx, setStepIdx, stepIdx > 0 && !closedMeanwhile);
   const goTo = (key: StepKey) => goToStep(Math.max(0, steps.indexOf(key)));
   // A visitor without an account: their name and their verified email.
   const [guest, setGuest] = useKeptState<GuestIdentity>(keep + "guest", { firstName: "", lastName: "", email: "", verification: null });
@@ -487,7 +488,6 @@ export default function SchoolApply() {
   // "Apply" on one program of the school's page (?program=): chosen already.
   const wantedProgramId = new URLSearchParams(search).get("program");
   // Applications closed while this one was being filled in: on to the waiting list.
-  const [closedMeanwhile, setClosedMeanwhile] = useKeptState(keep + "closed", false);
   const [wantedDone, setWantedDone] = useKeptState(keep + "wanted", false);
 
   const { data: school, isLoading: isSchoolLoading, error: schoolError, refetch: refetchSchool } = useGetSchoolBySlug(slug, {

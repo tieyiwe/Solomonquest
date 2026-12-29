@@ -36,7 +36,7 @@ export async function walkJourneys(env) {
   // Who, what they open, and the letters of the schools whose content they may see.
   const PEOPLE = () => ({
     visitor: { as: null, sees: "A", pages: VISIT("alpha", u("cA2")) },
-    owner: { as: "own", sees: "A", pages: [...ADMIN(), ...SHARED(), "/sops", `${A}/courses/${u("cA1")}/modules`, `${A}/students/${u("sA1")}/transcript`, `/reports/students/${u("sA1")}`, `/receipts/${u("le_sA")}`, `/certificates/${u("cert_sA")}`, `/forum/topics/${u("ft_sA")}`, `${S}/courses/${u("cA1")}/video`] },
+    owner: { as: "own", sees: "A", pages: [...ADMIN(), ...SHARED(), "/sops", "/sops/admin-launch-checklist", "/help/admin-record-payment", `/ownership-transfer/${u("sA1")}`, `${A}/courses/${u("cA1")}/modules`, `${A}/students/${u("sA1")}/transcript`, `/reports/students/${u("sA1")}`, `/receipts/${u("le_sA")}`, `/certificates/${u("cert_sA")}`, `/forum/topics/${u("ft_sA")}`, `${S}/courses/${u("cA1")}/video`] },
     "second admin": { as: "adminA", sees: "A", pages: [...ADMIN(), "/calendar", "/chat", "/profile", "/help"] },
     teacher: { as: "tA", sees: "A", pages: [...TEACH(), ...SHARED(), "/sops", `${T}/courses/${u("cA2")}`, `${T}/courses/${u("cA2")}?tab=assignments`, `${T}/courses/${u("cA2")}/assignments`, `/forum/topics/${u("ft_cA2")}`, `/reports/students/${u("sA1")}`, `${S}/courses/${u("cA2")}/video`] },
     staff: { as: "ss", sees: "C", pages: [...LEARN(), ...SHARED(), "/sops", `${A}/terms`] },
@@ -231,7 +231,9 @@ export async function walkJourneys(env) {
 
   // The server answers who one is and nothing else: a page says that it couldn't load, and never
   // "nothing here yet", which reads as "it is all gone" or "there is nothing to do".
-  const KNOWN = /^\/api\/(auth\/me|me\/(memberships|active-school|schools)|schools\/[^/]+|platform\/status|features?|presence)/;
+  // Standing explanations that say "no" or "nothing" whatever the reads answered.
+  const STANDING = ["nothing else is needed", "No payment processor is connected yet", "They belong to no school"];
+  const KNOWN = /^\/api\/(notes|notifications\/unread-count|permissions\/my|me\/email-verification|auth\/me|me\/(memberships|active-school|schools)|schools\/[^/]+|platform\/status|features?|presence)/;
   for (const [who, dev, lang] of [["owner", "iPhone 13", "en"], ["teacher", "iPhone SE", "en"], ["student", "iPhone 13", "en"], ["parent", "iPhone SE", "en"], ["super admin", "Desktop", "en"]]) {
     setWorld("multi");
     await check(`down: every page as ${who} (${dev}) when nothing can be read says so, and never that there is nothing`, async () => {
@@ -248,14 +250,14 @@ export async function walkJourneys(env) {
           });
           await page.goto(BASE + p, { waitUntil: "load" });
           await settle(page, 6500);
-          const r = await page.evaluate(() => {
+          const r = await page.evaluate((STANDING) => {
             const seen = (e) => e.getClientRects().length;
             const main = document.querySelector("main") ?? document.body;
-            const words = main.innerText.replace(/\s+/g, " ");
+            const words = STANDING.reduce((w, x) => w.replaceAll(x, " "), main.innerText.replace(/\s+/g, " "));
             return { said: [...document.querySelectorAll("[data-testid=load-failed],[role=alert],[data-sonner-toast]")].filter(seen).length > 0 || /couldn.t|could not|failed|went wrong|unavailable|try again/i.test(words),
               empty: [...new Set((words.match(/(?:\bNo |\bNothing |\bnobody |You (?:don.t|haven.t|have no)|haven.t|All caught up|\bnot? yet)[^.!?]{0,50}/gi) ?? []).map((x) => x.trim()))].slice(0, 5),
               loading: [...main.querySelectorAll(".animate-spin,.animate-pulse")].filter((e) => seen(e) && !e.textContent.trim()).length, blank: words.trim().length < 20 };
-          });
+          }, STANDING);
           const bad = [];
           if (refused.length) {
             if (!r.said) bad.push(`nothing says that ${[...new Set(refused)].slice(0, 4).join(", ")} couldn't be read`);

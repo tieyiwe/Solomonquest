@@ -421,13 +421,25 @@ export default function SuperAdminDashboard() {
   const [rejectSchoolRequestNotes, setRejectSchoolRequestNotes] = useState("");
   const [rejectingSchoolRequest, setRejectingSchoolRequest] = useState(false);
 
+  // Lists that have never been read, because the read failed: "No schools found"
+  // or "No deletion requests" would be untrue. A failed refresh keeps what was read before.
+  const readOnce = useRef(new Set<string>());
+  const [reread, setReread] = useState(0);
+  const [unread, setUnread] = useState<Record<string, boolean>>({});
+  const readIs = useCallback((ok: boolean, ...sections: string[]) => {
+    if (ok) sections.forEach((x) => readOnce.current.add(x));
+    setUnread((u) => ({ ...u, ...Object.fromEntries(sections.map((x) => [x, !readOnce.current.has(x)])) }));
+  }, []);
+
   const fetchSchoolRequests = useCallback(async () => {
     setSchoolRequestsLoading(true);
     try {
       const res = await apiFetch("/api/school-requests");
       if (!res.ok) throw new Error();
       setSchoolRequests(await res.json());
+      readIs(true, "school-requests");
     } catch {
+      readIs(false, "school-requests");
       toast.error(t("superAdmin.failedToLoadSchoolRequests"));
     } finally {
       setSchoolRequestsLoading(false);
@@ -584,6 +596,7 @@ export default function SuperAdminDashboard() {
   const [usageDrilldownUsers, setUsageDrilldownUsers] = useState<UserUsage[] | null>(null);
   const [usageDrilldownLoading, setUsageDrilldownLoading] = useState(false);
 
+  const [usageFailed, setUsageFailed] = useState(false);
   const latestUsage = useLatest(), latestDrilldown = useLatest();
   const fetchUsage = useCallback(async (days: string) => {
     const stillWanted = latestUsage();
@@ -592,9 +605,12 @@ export default function SuperAdminDashboard() {
       const res = await apiFetch(`/api/super-admin/usage?days=${days}`);
       if (!res.ok) throw new Error();
       const data = await res.json();
-      if (stillWanted()) setUsageSchools(data.schools ?? []);
+      if (stillWanted()) { setUsageSchools(data.schools ?? []); setUsageFailed(false); }
     } catch {
-      if (stillWanted()) toast.error(t("superAdmin.failedToLoadUsageData"));
+      if (!stillWanted()) return;
+      setUsageSchools([]);
+      setUsageFailed(true);
+      toast.error(t("superAdmin.failedToLoadUsageData"));
     } finally {
       if (stillWanted()) setUsageLoading(false);
     }
@@ -613,7 +629,6 @@ export default function SuperAdminDashboard() {
     } catch {
       if (!stillWanted()) return;
       toast.error(t("superAdmin.failedToLoadPerUserUsage"));
-      setUsageDrilldownUsers([]);
     } finally {
       if (stillWanted()) setUsageDrilldownLoading(false);
     }
@@ -706,7 +721,9 @@ export default function SuperAdminDashboard() {
       if (!res.ok) throw new Error(t("superAdmin.failedToFetchDashboard"));
       const json = await res.json();
       setDashboardData(json);
+      readIs(true, "dashboard");
     } catch {
+      readIs(false, "dashboard");
       toast.error(t("superAdmin.failedToLoadDashboardData"));
     } finally {
       setDashboardLoading(false);
@@ -733,7 +750,9 @@ export default function SuperAdminDashboard() {
       if (!res.ok) throw new Error();
       const raw = (await res.json()) as Array<School & { owner_email?: string | null }>;
       setSchools(raw.map((s) => ({ ...s, ownerEmail: s.owner_email ?? null })));
+      readIs(true, "schools", "school-assist");
     } catch {
+      readIs(false, "schools", "school-assist");
       toast.error(t("superAdmin.failedToLoadSchools"));
     } finally {
       setSchoolsLoading(false);
@@ -743,6 +762,7 @@ export default function SuperAdminDashboard() {
   // Nobody is listed until at least two letters are typed; the server refuses more, too.
   const userSearchReady = (userSearch.match(/[\p{L}\p{N}]/gu) ?? []).length >= 2;
   const userSearchTurn = useRef(0);
+  const [usersFailed, setUsersFailed] = useState(false);
   const fetchUsers = useCallback(async () => {
     const turn = ++userSearchTurn.current;
     if (!userSearchReady) {
@@ -752,6 +772,7 @@ export default function SuperAdminDashboard() {
       return;
     }
     setUsersLoading(true);
+    setUsersFailed(false);
     try {
       const res = await apiFetch(`/api/super-admin/users?search=${encodeURIComponent(userSearch.trim())}`);
       if (!res.ok) throw new Error();
@@ -761,7 +782,10 @@ export default function SuperAdminDashboard() {
       setUsers(found.users);
       setMoreUsers(found.more);
     } catch {
-      if (turn === userSearchTurn.current) toast.error(t("superAdmin.failedToLoadUsers"));
+      if (turn !== userSearchTurn.current) return;
+      setUsers([]);
+      setUsersFailed(true);
+      toast.error(t("superAdmin.failedToLoadUsers"));
     } finally {
       if (turn === userSearchTurn.current) setUsersLoading(false);
     }
@@ -773,7 +797,9 @@ export default function SuperAdminDashboard() {
       const res = await apiFetch("/api/super-admin/deletion-requests");
       if (!res.ok) throw new Error();
       setDeletionRequests(await res.json());
+      readIs(true, "deletion-requests");
     } catch {
+      readIs(false, "deletion-requests");
       toast.error(t("superAdmin.failedToLoadDeletionRequests"));
     } finally {
       setDeletionLoading(false);
@@ -786,7 +812,9 @@ export default function SuperAdminDashboard() {
       const res = await apiFetch("/api/super-admin/domain-requests");
       if (!res.ok) throw new Error();
       setDomainRequests(await res.json());
+      readIs(true, "domain-requests");
     } catch {
+      readIs(false, "domain-requests");
       toast.error(t("superAdmin.failedToLoadDomainRequests"));
     } finally {
       setDomainRequestsLoading(false);
@@ -801,7 +829,9 @@ export default function SuperAdminDashboard() {
       const data = await res.json();
       setSubscriptionsSummary(data.summary);
       setSubscriptionSchools(data.schools);
+      readIs(true, "subscriptions");
     } catch {
+      readIs(false, "subscriptions");
       toast.error(t("superAdmin.failedToLoadSubscriptions"));
     } finally {
       setSubscriptionsLoading(false);
@@ -902,13 +932,16 @@ export default function SuperAdminDashboard() {
       const res = await apiFetch("/api/super-admin/archive");
       if (!res.ok) throw new Error();
       setArchive(await res.json());
+      readIs(true, "archive");
     } catch {
+      readIs(false, "archive");
       toast.error(t("superAdmin.failedToLoadArchive"));
     } finally {
       setArchiveLoading(false);
     }
   }, []);
 
+  const [auditFailed, setAuditFailed] = useState(false);
   const latestAudit = useLatest();
   const fetchAuditLogs = useCallback(async () => {
     const stillWanted = latestAudit();
@@ -921,9 +954,12 @@ export default function SuperAdminDashboard() {
       const res = await apiFetch(`/api/super-admin/audit-log?${params}`);
       if (!res.ok) throw new Error();
       const answer = await res.json();
-      if (stillWanted()) setAuditLogs(answer);
+      if (stillWanted()) { setAuditLogs(answer); setAuditFailed(false); }
     } catch {
-      if (stillWanted()) toast.error(t("superAdmin.failedToLoadAuditLog"));
+      if (!stillWanted()) return;
+      setAuditLogs([]);
+      setAuditFailed(true);
+      toast.error(t("superAdmin.failedToLoadAuditLog"));
     } finally {
       if (stillWanted()) setAuditLoading(false);
     }
@@ -942,7 +978,7 @@ export default function SuperAdminDashboard() {
     if (activeSection === "archive") fetchArchive();
     if (activeSection === "audit-log") fetchAuditLogs();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeSection]);
+  }, [activeSection, reread]);
 
   useEffect(() => {
     if (activeSection !== "users" || !canSee("users")) return;
@@ -1335,7 +1371,8 @@ export default function SuperAdminDashboard() {
           <MaintenanceNotice onOpen={canSee("platform-settings") && activeSection !== "platform-settings" ? () => setActiveSection("platform-settings") : null} />
 
           {/* DASHBOARD */}
-          {activeSection === "dashboard" && (
+          {unread[activeSection] && <LoadFailed onRetry={() => setReread((n) => n + 1)} />}
+          {activeSection === "dashboard" && !unread["dashboard"] && (
             <div>
               {dashboardLoading && <LoadingStats className="mb-6" />}
               {dashboardData && (
@@ -1504,7 +1541,7 @@ export default function SuperAdminDashboard() {
           )}
 
           {/* SCHOOLS */}
-          {activeSection === "schools" && (
+          {activeSection === "schools" && !unread["schools"] && (
             <div>
               <div className="flex flex-wrap gap-3 mb-4">
                 <Input
@@ -1746,7 +1783,7 @@ export default function SuperAdminDashboard() {
           )}
 
           {/* SCHOOL REQUESTS */}
-          {activeSection === "school-requests" && (
+          {activeSection === "school-requests" && !unread["school-requests"] && (
             <div>
               {schoolRequestsLoading && <LoadingRows />}
               <div className="bg-card rounded-lg border border-border overflow-x-auto">
@@ -1971,7 +2008,7 @@ export default function SuperAdminDashboard() {
                     ))}
                   </tbody>
                 </table>
-                {filteredUsers.length === 0 && !usersLoading && (
+                {usersFailed && userSearchReady && !usersLoading ? <LoadFailed onRetry={() => void fetchUsers()} className="m-4" /> : filteredUsers.length === 0 && !usersLoading && (
                   <div data-testid={userSearchReady ? "people-none" : "people-search-hint"}>
                     {userSearchReady ? (
                       <EmptyState compact icon={Users} title={t("superAdmin.noUsersFound")} description={t("superAdmin.tryADifferentSearchOrFilter")} className="m-4" />
@@ -1986,7 +2023,7 @@ export default function SuperAdminDashboard() {
           )}
 
           {/* DELETION REQUESTS */}
-          {activeSection === "deletion-requests" && (
+          {activeSection === "deletion-requests" && !unread["deletion-requests"] && (
             <div>
               {deletionLoading && <LoadingRows />}
               <div className="bg-card rounded-lg border border-border overflow-x-auto">
@@ -2042,7 +2079,7 @@ export default function SuperAdminDashboard() {
           )}
 
           {/* SUBSCRIPTIONS */}
-          {activeSection === "subscriptions" && (
+          {activeSection === "subscriptions" && !unread["subscriptions"] && (
             <div>
               <p className="text-muted-foreground text-sm mb-4">
                 {t("superAdmin.noPaymentProcessorIsConnectedYet")}
@@ -2104,7 +2141,7 @@ export default function SuperAdminDashboard() {
           )}
 
           {/* DOMAIN REQUESTS */}
-          {activeSection === "domain-requests" && (
+          {activeSection === "domain-requests" && !unread["domain-requests"] && (
             <div>
               <p className="text-muted-foreground text-sm mb-4">
                 {t("superAdmin.whenASchoolAdminSubmitsA")}
@@ -2222,7 +2259,7 @@ export default function SuperAdminDashboard() {
                     ))}
                   </tbody>
                 </table>
-                {usageSchools.length === 0 && !usageLoading && (
+                {usageFailed && !usageLoading ? <LoadFailed onRetry={() => void fetchUsage(usageDays)} className="m-4" /> : usageSchools.length === 0 && !usageLoading && (
                   <p className="text-muted-foreground text-sm text-center py-8">{t("superAdmin.noUsageRecordedInThisPeriod")}</p>
                 )}
               </div>
@@ -2230,7 +2267,7 @@ export default function SuperAdminDashboard() {
           )}
 
           {/* ARCHIVE */}
-          {activeSection === "archive" && (
+          {activeSection === "archive" && !unread["archive"] && (
             <div>
               {archiveLoading && <LoadingRows />}
               <div className="bg-card rounded-lg border border-border overflow-x-auto">
@@ -2396,7 +2433,7 @@ export default function SuperAdminDashboard() {
                     ))}
                   </tbody>
                 </table>
-                {auditLogs.length === 0 && !auditLoading && (
+                {auditFailed && !auditLoading ? <LoadFailed onRetry={() => void fetchAuditLogs()} className="m-4" /> : auditLogs.length === 0 && !auditLoading && (
                   <EmptyState compact icon={FileText} title={t("superAdmin.noAuditLogsFound")} description={t("superAdmin.tryADifferentSearchOrFilter")} className="m-4" />
                 )}
               </div>
@@ -2408,7 +2445,7 @@ export default function SuperAdminDashboard() {
           {activeSection === "platform-announcements" && isSuper && <PlatformAnnouncements refreshKey={teamRefresh} />}
           {activeSection === "health" && isSuper && <PlatformHealth refreshKey={teamRefresh} />}
           {/* PLATFORM TEAM (super admin only) */}
-          {activeSection === "school-assist" && isSuper && <SchoolAssist schools={schools} loading={schoolsLoading} onAssist={setAssistSchool} />}
+          {activeSection === "school-assist" && !unread["school-assist"] && isSuper && <SchoolAssist schools={schools} loading={schoolsLoading} onAssist={setAssistSchool} />}
           {activeSection === "platform-team" && isSuper && <PlatformTeam refreshKey={teamRefresh} />}
 
           {/* PROFILE */}
@@ -2866,7 +2903,7 @@ export default function SuperAdminDashboard() {
           </DialogHeader>
           <div className="max-h-[60vh] overflow-y-auto">
             {usageDrilldownLoading && <LoadingRows rows={3} />}
-            {!usageDrilldownLoading && (
+            {!usageDrilldownLoading && usageDrilldownUsers && (
               <table className="w-full text-sm">
                 <thead>
                   <tr className="text-muted-foreground border-b border-border">
@@ -2894,7 +2931,10 @@ export default function SuperAdminDashboard() {
                 </tbody>
               </table>
             )}
-            {!usageDrilldownLoading && (usageDrilldownUsers ?? []).length === 0 && (
+            {!usageDrilldownLoading && usageDrilldown && !usageDrilldownUsers && (
+              <LoadFailed onRetry={() => void openUsageDrilldown(usageDrilldown.schoolId, usageDrilldown.schoolName)} />
+            )}
+            {!usageDrilldownLoading && usageDrilldownUsers?.length === 0 && (
               <p className="text-muted-foreground text-sm text-center py-6">{t("superAdmin.noUsageRecordedForThisSchool")}</p>
             )}
           </div>

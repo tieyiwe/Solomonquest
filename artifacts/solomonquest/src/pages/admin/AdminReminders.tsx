@@ -37,7 +37,7 @@ import {
 import { ArrowLeft, Bell, Loader2, Trash2, Search, Users } from "lucide-react";
 import { Link } from "wouter";
 import { toast } from "sonner";
-import { EmptyState } from "@/components/common/States";
+import { LoadFailed, EmptyState } from "@/components/common/States";
 import { isoToLocalInput } from "@/components/assignments/Schedule";
 import { t } from "@/i18n";
 import { formatDateTime } from "@/i18n/format";
@@ -86,6 +86,7 @@ async function getAuthHeaders() {
 export default function AdminReminders() {
   const [reminders, setReminders] = useState<Reminder[]>([]);
   const [loadingReminders, setLoadingReminders] = useState(true);
+  const [remindersFailed, setRemindersFailed] = useState(false);
 
   // Form state
   const [targetType, setTargetType] = useState<"all" | "specific">("all");
@@ -101,6 +102,7 @@ export default function AdminReminders() {
 
   const fetchReminders = async () => {
     setLoadingReminders(true);
+    setRemindersFailed(false);
     try {
       const headers = await getAuthHeaders();
       const res = await fetch("/api/reminders", { headers });
@@ -108,6 +110,7 @@ export default function AdminReminders() {
       const data = await res.json();
       setReminders(data);
     } catch (err: any) {
+      setRemindersFailed(true);
       toast.error(err.message || t("admin.reminders.loadFailed"));
     } finally {
       setLoadingReminders(false);
@@ -398,6 +401,8 @@ export default function AdminReminders() {
                   <Skeleton key={i} className="h-10 w-full" />
                 ))}
               </div>
+            ) : remindersFailed && reminders.length === 0 ? (
+              <LoadFailed onRetry={() => void fetchReminders()} className="m-4" />
             ) : reminders.length === 0 ? (
               <EmptyState
                 icon={Bell}

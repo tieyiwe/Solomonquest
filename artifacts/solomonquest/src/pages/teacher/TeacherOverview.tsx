@@ -530,6 +530,8 @@ export default function TeacherOverview() {
                           );
                         })}
                       </div>
+                    ) : failed ? (
+                      <p className="p-8 text-center text-sm text-muted-foreground">{t("common.loadFailed")}</p>
                     ) : (
                       <div className="p-8 text-center">
                         <CheckCircle2 className="h-8 w-8 mx-auto text-success mb-2" />

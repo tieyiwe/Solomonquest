@@ -1,3 +1,4 @@
+import { LoadFailed } from "@/components/common/States";
 import { useState, useEffect } from "react";
 import { SchoolTopBar } from "@/components/schools/SchoolTopBar";
 import { useAuth } from "@/contexts/AuthContext";
@@ -65,9 +66,12 @@ export default function StudentProfilePage() {
   const [courses, setCourses] = useState<Course[]>([]);
   const [applications, setApplications] = useState<Application[]>([]);
   const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     if (!user) return;
+    setFailed(false);
     Promise.all([
       apiFetch<Profile>(`/api/users/${user.id}`),
       // /courses/my = the courses this student is actually enrolled in
@@ -82,9 +86,10 @@ export default function StudentProfilePage() {
       setCourses(courseList ?? []);
       setApplications(apps ?? []);
     }).catch((e) => {
+      setFailed(true);
       toast.error(e.message ?? t("profile.student.loadFailed"));
     }).finally(() => setLoading(false));
-  }, [user]);
+  }, [user, attempt]);
 
   function copyUniqueId() {
     const uid = profile?.uniqueStudentId ?? "";
@@ -101,8 +106,15 @@ export default function StudentProfilePage() {
 
   if (!profile) {
     return (
-      <div className="min-h-screen flex items-center justify-center">
-        <p className="text-muted-foreground">{t("profile.student.notFound")}</p>
+      <div className="min-h-screen bg-background">
+        <SchoolTopBar title={t("nav.profile")} />
+        <main className="p-6">
+          {failed ? (
+            <LoadFailed onRetry={() => { setLoading(true); setAttempt((n) => n + 1); }} />
+          ) : (
+            <p className="py-16 text-center text-muted-foreground">{t("profile.student.notFound")}</p>
+          )}
+        </main>
       </div>
     );
   }

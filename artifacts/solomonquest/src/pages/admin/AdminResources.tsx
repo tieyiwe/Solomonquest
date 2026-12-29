@@ -1,3 +1,4 @@
+import { LoadFailed } from "@/components/common/States";
 import { useState, useEffect, useCallback } from "react";
 import { Link } from "wouter";
 import { AdminLayout } from "@/components/layout/AdminLayout";
@@ -261,6 +262,7 @@ export default function AdminResources() {
   const { user } = useAuth();
   const [resources, setResources] = useState<SchoolResource[]>([]);
   const [loading, setLoading] = useState(false);
+  const [failed, setFailed] = useState(false);
   const [search, setSearch] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("all");
   const [visibilityFilter, setVisibilityFilter] = useState<"all" | Visibility>("all");
@@ -277,6 +279,7 @@ export default function AdminResources() {
   const fetchResources = useCallback(async () => {
     if (!schoolId) return;
     setLoading(true);
+    setFailed(false);
     try {
       const token = await getToken();
       const res = await fetch(`/api/school-resources?school_id=${schoolId}`, {
@@ -286,6 +289,7 @@ export default function AdminResources() {
       const data = await res.json();
       setResources(Array.isArray(data) ? data : data.resources ?? []);
     } catch (err: any) {
+      setFailed(true);
       toast.error(err.message || t("admin.resources.loadFailed"));
     } finally {
       setLoading(false);
@@ -481,6 +485,8 @@ export default function AdminResources() {
             <Loader2 className="h-8 w-8 mx-auto mb-3 animate-spin opacity-40" />
             <p>{t("admin.resources.loading")}</p>
           </div>
+        ) : failed && resources.length === 0 ? (
+          <LoadFailed onRetry={() => void fetchResources()} />
         ) : filtered.length === 0 ? (
           <div className="text-center py-20 text-muted-foreground">
             <FolderOpen className="h-10 w-10 mx-auto mb-3 opacity-30" />

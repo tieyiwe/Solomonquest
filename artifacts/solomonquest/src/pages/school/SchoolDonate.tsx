@@ -54,6 +54,8 @@ export default function SchoolDonate() {
   const [busy, setBusy] = useState(false);
   const submission = useSubmissionId();
   const [error, setError] = useState<string | null>(null);
+  // Which box the message is about: it is marked, and the keyboard goes there.
+  const [wrong, setWrong] = useState<"amount" | "name" | "email" | null>(null);
   const [done, setDone] = useKeptState<(DonationStarted & { amountCents: number; currency: string }) | null>(keep + "done", null);
   const [paid, setPaid] = useState<null | "checking" | "received" | "processing">(checkout.result === "success" && checkout.session ? "checking" : null);
 
@@ -172,14 +174,21 @@ export default function SchoolDonate() {
   const cents = toCents(amount);
   const amountOk = cents != null && cents >= MIN_CENTS && cents <= MAX_CENTS;
   const chosen = method ?? offer.methods[0];
+  const marked = (box: typeof wrong) => ({ required: true, "aria-invalid": wrong === box, "aria-describedby": wrong === box ? "donate-error" : undefined });
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (busy) return;
     setError(null);
-    if (!amountOk) return setError(t("giving.errors.invalid_amount"));
-    if (!name.trim()) return setError(t("giving.errors.invalid_name"));
-    if (!EMAIL_RE.test(email.trim())) return setError(t("giving.errors.invalid_email"));
+    setWrong(null);
+    const fix = (box: "amount" | "name" | "email") => {
+      setError(t(`giving.errors.invalid_${box}`));
+      setWrong(box);
+      document.getElementById(`donate-${box}`)?.focus();
+    };
+    if (!amountOk) return fix("amount");
+    if (!name.trim()) return fix("name");
+    if (!EMAIL_RE.test(email.trim())) return fix("email");
     setBusy(true);
     const gift = { name: name.trim(), email: email.trim(), phone: phone.trim() || undefined, message: message.trim() || undefined, amountCents: cents, method: chosen, locale: getLocale() };
     try {
@@ -230,7 +239,7 @@ export default function SchoolDonate() {
                 )}
                 <div className="space-y-1.5">
                   <Label htmlFor="donate-amount">{t("giving.donate.otherAmount", { currency: offer.currency.toUpperCase() })}</Label>
-                  <Input id="donate-amount" inputMode="decimal" autoComplete="off" placeholder="50" value={amount} onChange={(e) => setAmount(e.target.value)} />
+                  <Input id="donate-amount" {...marked("amount")} inputMode="decimal" autoComplete="off" placeholder="50" value={amount} onChange={(e) => setAmount(e.target.value)} />
                 </div>
               </fieldset>
               {offer.methods.length > 1 && (
@@ -250,12 +259,12 @@ export default function SchoolDonate() {
                 </fieldset>
               )}
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <div className="space-y-1.5"><Label htmlFor="donate-name">{t("giving.donate.name")}</Label><Input id="donate-name" autoComplete="name" maxLength={100} value={name} onChange={(e) => setName(e.target.value)} /></div>
-                <div className="space-y-1.5"><Label htmlFor="donate-email">{t("giving.donate.email")}</Label><Input id="donate-email" type="email" inputMode="email" autoComplete="email" maxLength={254} value={email} onChange={(e) => setEmail(e.target.value)} /></div>
+                <div className="space-y-1.5"><Label htmlFor="donate-name">{t("giving.donate.name")}</Label><Input id="donate-name" {...marked("name")} autoComplete="name" maxLength={100} value={name} onChange={(e) => setName(e.target.value)} /></div>
+                <div className="space-y-1.5"><Label htmlFor="donate-email">{t("giving.donate.email")}</Label><Input id="donate-email" {...marked("email")} type="email" inputMode="email" autoComplete="email" maxLength={254} value={email} onChange={(e) => setEmail(e.target.value)} /></div>
               </div>
               <div className="space-y-1.5"><Label htmlFor="donate-phone">{t("giving.donate.phone")}</Label><PhoneInput id="donate-phone" value={phone} onChange={setPhone} /></div>
               <div className="space-y-1.5"><Label htmlFor="donate-message">{t("giving.donate.message")}</Label><Textarea id="donate-message" rows={3} maxLength={1000} value={message} onChange={(e) => setMessage(e.target.value)} /></div>
-              {error && <p className="text-sm text-destructive" role="alert" data-testid="donate-error">{error}</p>}
+              {error && <p id="donate-error" className="text-sm text-destructive" role="alert" data-testid="donate-error">{error}</p>}
               <Button type="submit" size="lg" className="w-full" disabled={busy}>
                 {busy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" /> : <HandHeart className="mr-2 h-4 w-4" aria-hidden="true" />}
                 {amountOk ? t("giving.donate.submitAmount", { amount: moneyText(cents!, offer.currency) }) : t("giving.donate.submit")}

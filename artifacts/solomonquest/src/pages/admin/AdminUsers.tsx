@@ -90,7 +90,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { toast } from "sonner";
 import { useQueryClient } from "@tanstack/react-query";
-import { EmptyState } from "@/components/common/States";
+import { LoadFailed, EmptyState } from "@/components/common/States";
 import { Rich } from "@/components/accounting/Rich";
 import { t } from "@/i18n";
 import { apiJson, ApiError } from "@/lib/apiClient";
@@ -698,7 +698,7 @@ function UserTable({
   search: string;
 }) {
   const queryClient = useQueryClient();
-  const { data: users, isLoading } = useListUsers(role ? { role } : undefined);
+  const { data: users, isLoading, isError, refetch } = useListUsers(role ? { role } : undefined);
   const updateUserRole = useUpdateUserRole();
   const [viewStudentId, setViewStudentId] = useState<string | null>(null);
   const [viewTeacherId, setViewTeacherId] = useState<string | null>(null);
@@ -750,6 +750,9 @@ function UserTable({
       </div>
     );
   }
+
+  // Not "No users here yet": the list couldn't be read.
+  if (isError && !users) return <LoadFailed onRetry={() => void refetch()} className="m-4" />;
 
   if (filtered.length === 0) {
     // The bulk dialog keeps its key here too, so its result stays on screen

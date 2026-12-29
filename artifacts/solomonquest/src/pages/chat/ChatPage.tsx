@@ -1,3 +1,4 @@
+import { LoadFailed } from "@/components/common/States";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearch } from "wouter";
 import { ArrowLeft, Hash, Languages, Lock, MessageSquare, Phone, Upload, Video } from "lucide-react";
@@ -88,9 +89,13 @@ export default function ChatPage() {
 
   const [channels, setChannels] = useState<Channel[]>([]);
   const [channelsLoading, setChannelsLoading] = useState(true);
+  const [channelsFailed, setChannelsFailed] = useState(false);
   const [activeChannel, setActiveChannel] = useState<Channel | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [messagesLoading, setMessagesLoading] = useState(false);
+  // A conversation that couldn't be read is not one where nobody has written.
+  const [messagesFailed, setMessagesFailed] = useState(false);
+  const [messagesAttempt, setMessagesAttempt] = useState(0);
   const [hasMore, setHasMore] = useState(false);
   const [unreadAnchorId, setUnreadAnchorId] = useState<string | null>(null);
   const [threadParentId, setThreadParentId] = useState<string | null>(null);
@@ -151,6 +156,7 @@ export default function ChatPage() {
       if (!res.ok) throw new Error(await errorMessage(res, t("chat.errors.loadChannels")));
       const data: Channel[] = ((await res.json()) as any[]).map(normalizeChannel);
       setChannels(data);
+      setChannelsFailed(false);
       // A link to one conversation (/chat?channel=<id>: "Message" on a
       // person, a chat notification) opens it, on phones too.
       const wanted = deepLinkRef.current;
@@ -171,6 +177,7 @@ export default function ChatPage() {
       }
       return data;
     } catch (err) {
+      setChannelsFailed(true);
       toast.error(err instanceof Error ? err.message : t("chat.errors.loadChannels"));
       return null;
     } finally {
@@ -365,6 +372,7 @@ export default function ChatPage() {
     if (!ch) return;
     let alive = true;
     setMessagesLoading(true);
+    setMessagesFailed(false);
     (async () => {
       try {
         const res = await apiFetch(`/api/chat/channels/${ch.id}/messages?limit=${PAGE_SIZE}`);
@@ -385,7 +393,9 @@ export default function ChatPage() {
           setUnreadAnchorId(first?.id ?? null);
         }
       } catch (err) {
-        if (alive) toast.error(err instanceof Error ? err.message : t("chat.errors.loadMessages"));
+        if (!alive) return;
+        setMessagesFailed(true);
+        toast.error(err instanceof Error ? err.message : t("chat.errors.loadMessages"));
       } finally {
         if (alive) setMessagesLoading(false);
       }
@@ -393,7 +403,7 @@ export default function ChatPage() {
     return () => {
       alive = false;
     };
-  }, [activeChannel?.id, cacheSenders, currentUserId]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [activeChannel?.id, cacheSenders, currentUserId, messagesAttempt]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const loadOlder = useCallback(async () => {
     const ch = activeChannelRef.current;
@@ -1019,6 +1029,7 @@ export default function ChatPage() {
               onCreated={handleChannelCreated}
               onOpenDm={openDmWith}
               loading={channelsLoading}
+              onRetry={channelsFailed ? () => { setChannelsLoading(true); void fetchChannels(); } : undefined}
             />
           </aside>
         )}
@@ -1122,7 +1133,7 @@ export default function ChatPage() {
                   otherUserLastReadAt={other?.lastReadAt ?? null}
                   isDirect={isDirect}
                   handlers={listHandlers}
-                  emptyState={emptyConversation}
+                  emptyState={messagesFailed ? <LoadFailed onRetry={() => setMessagesAttempt((n) => n + 1)} className="m-4" /> : emptyConversation}
                   label={t("chat.page.messagesIn", { name: `${isDirect ? "" : "#"}${activeChannel.name}` })}
                 />
 

@@ -1,3 +1,4 @@
+import { loadFailed } from "@/lib/okJson";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { getExpectedSchool } from "@/lib/activeSchool";
 import { useSearch } from "wouter";
@@ -19,7 +20,7 @@ import {
 import { toast } from "sonner";
 import { RoleLayout } from "@/components/layout/RoleLayout";
 import PageHeader from "@/components/layout/PageHeader";
-import { EmptyState, LoadingRows } from "@/components/common/States";
+import { LoadFailed, EmptyState, LoadingRows } from "@/components/common/States";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -570,17 +571,22 @@ export default function TeacherAttendance() {
   const lastLoaded = useRef("");
 
   // Courses this person can mark (and which meet today).
-  useEffect(() => {
+  const [coursesFailed, setCoursesFailed] = useState(false);
+  const loadCourses = useCallback(() => {
+    setCoursesFailed(false);
     authedApi<{ courses: TodayCourse[] }>("/attendance/today")
       .then((d) => {
         setCourses(d.courses);
         setCourseId((cur) => cur || d.courses.find((c) => c.meetsToday)?.id || d.courses[0]?.id || "");
       })
       .catch((e) => {
+        // "No courses to take attendance for" only when the server said so.
+        if (loadFailed(e)) return setCoursesFailed(true);
         setCourses([]);
         setLoadError((e as Error).message);
       });
   }, []);
+  useEffect(loadCourses, [loadCourses]);
 
   // Keep the URL in step so a refresh / shared link reopens the same roll.
   useEffect(() => {
@@ -894,7 +900,9 @@ export default function TeacherAttendance() {
       <div className="mx-auto max-w-5xl space-y-5">
         <PageHeader icon={CalendarCheck} title={t("attendance.page.title")} description={t("attendance.page.description")} className="mb-2" />
 
-        {courses && courses.length === 0 ? (
+        {coursesFailed && !courses ? (
+          <LoadFailed onRetry={loadCourses} />
+        ) : courses && courses.length === 0 ? (
           <EmptyState icon={CalendarCheck} title={t("attendance.page.noCourses")} description={loadError ?? t("attendance.page.noCoursesDesc")} />
         ) : (
           <>

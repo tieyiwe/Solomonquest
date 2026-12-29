@@ -189,7 +189,7 @@ export default function AdminActivity() {
             <p className="mt-1 text-xs text-muted-foreground">{t("admin.activity.onlineWindow", { count: data?.onlineWindowMinutes ?? 5 })}</p>
             {isLoading ? (
               <div className="mt-4 space-y-3">{Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} className="h-9 w-full" />)}</div>
-            ) : !online || online.people.length === 0 ? (
+            ) : !data ? null : !online || online.people.length === 0 ? (
               <p className="mt-5 rounded-xl bg-muted/50 px-3.5 py-3 text-sm text-muted-foreground">{t("admin.activity.nobodyOnline")}</p>
             ) : (
               <ul className="mt-4 max-h-[22rem] divide-y divide-border/70 overflow-y-auto pr-1">
@@ -319,7 +319,7 @@ export default function AdminActivity() {
               <div className="space-y-3 p-5">{Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-10 w-full" />)}</div>
             ) : !data || data.active.people.length === 0 ? (
               <p className="px-6 py-12 text-center text-sm text-muted-foreground">
-                {q || role !== "all" ? t("admin.activity.noMatch") : t("admin.activity.nobodyActive")}
+                {!data ? t("common.loadFailed") : q || role !== "all" ? t("admin.activity.noMatch") : t("admin.activity.nobodyActive")}
               </p>
             ) : (
               <>

@@ -1,3 +1,4 @@
+import { LoadFailed } from "@/components/common/States";
 import { downloadCsv } from "@/lib/csv";
 import { useState, useEffect } from "react";
 import { SidebarSchoolBrand } from "@/components/brand/SchoolLogo";
@@ -251,17 +252,23 @@ export default function AdminAnalytics() {
   const [analytics, setAnalytics] = useState<AdminAnalyticsData | null>(null);
   const [analyticsLoading, setAnalyticsLoading] = useState(true);
 
+  // "No course data" of figures that couldn't be read reads as a school with nothing in it.
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
+    setFailed(false);
+    setStatsLoading(true);
+    setAnalyticsLoading(true);
     apiFetch<DashboardStats>("/api/dashboard/admin/stats")
       .then(setStats)
-      .catch(() => toast.error(t("admin.analytics.statsFailed")))
+      .catch(() => { setFailed(true); toast.error(t("admin.analytics.statsFailed")); })
       .finally(() => setStatsLoading(false));
 
     apiFetch<AdminAnalyticsData>("/api/analytics/admin")
       .then(setAnalytics)
-      .catch(() => toast.error(t("admin.analytics.analyticsFailed")))
+      .catch(() => { setFailed(true); toast.error(t("admin.analytics.analyticsFailed")); })
       .finally(() => setAnalyticsLoading(false));
-  }, []);
+  }, [attempt]);
 
   const funnel = analytics?.application_funnel;
   const funnelTotal = funnel
@@ -321,6 +328,8 @@ export default function AdminAnalytics() {
             </div>
 
 
+            {failed && <LoadFailed onRetry={() => setAttempt((n) => n + 1)} />}
+
             {/* Stats Row */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
               <StatCard title={t("admin.analytics.totalStudents")} value={stats?.totalStudents} icon={GraduationCap} color="bg-success/10 text-success" loading={statsLoading} />
@@ -366,7 +375,7 @@ export default function AdminAnalytics() {
                       <FunnelBar label={t("admin.analytics.rejected")} value={funnel.rejected} total={funnelTotal} color="bg-destructive" />
                     </>
                   ) : (
-                    <p className="text-sm text-muted-foreground text-center py-4">{t("admin.analytics.noApplicationData")}</p>
+                    <p className="text-sm text-muted-foreground text-center py-4">{(failed && !analytics ? "—" : t("admin.analytics.noApplicationData"))}</p>
                   )}
                 </CardContent>
               </Card>
@@ -427,7 +436,7 @@ export default function AdminAnalytics() {
                       ) : (
                         <tr>
                           <td colSpan={3} className="px-4 py-10 text-center text-muted-foreground text-sm">
-                            {t("admin.analytics.noCourseData")}
+                            {(failed && !analytics ? "—" : t("admin.analytics.noCourseData"))}
                           </td>
                         </tr>
                       )}
@@ -474,7 +483,7 @@ export default function AdminAnalytics() {
                       </div>
                     </>
                   ) : (
-                    <p className="text-sm text-muted-foreground text-center py-4">{t("admin.analytics.noActivityData")}</p>
+                    <p className="text-sm text-muted-foreground text-center py-4">{(failed && !analytics ? "—" : t("admin.analytics.noActivityData"))}</p>
                   )}
                 </CardContent>
               </Card>
@@ -529,7 +538,7 @@ export default function AdminAnalytics() {
                         ) : (
                           <tr>
                             <td colSpan={3} className="px-4 py-10 text-center text-muted-foreground text-sm">
-                              {t("admin.analytics.noTeacherData")}
+                              {(failed && !analytics ? "—" : t("admin.analytics.noTeacherData"))}
                             </td>
                           </tr>
                         )}
@@ -587,13 +596,17 @@ function TeacherActivityRanking() {
   const [teachers, setTeachers] = useState<TeacherActivity[]>([]);
   const [loading, setLoading] = useState(true);
   const [sortKey, setSortKey] = useState<ActivitySortKey>("activityScore");
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
+    setFailed(false);
+    setLoading(true);
     apiFetch<{ teachers: TeacherActivity[] }>("/api/analytics/admin/teacher-activity")
       .then((d) => setTeachers(d.teachers ?? []))
-      .catch(() => toast.error(t("admin.analytics.teacherActivityFailed")))
+      .catch(() => { setFailed(true); toast.error(t("admin.analytics.teacherActivityFailed")); })
       .finally(() => setLoading(false));
-  }, []);
+  }, [attempt]);
 
   const sorted = [...teachers].sort((a, b) => b[sortKey] - a[sortKey]);
 
@@ -722,7 +735,7 @@ function TeacherActivityRanking() {
               ) : (
                 <tr>
                   <td colSpan={9} className="px-4 py-10 text-center text-muted-foreground text-sm">
-                    {t("admin.analytics.noTeacherActivity")}
+                    {failed ? <LoadFailed onRetry={() => setAttempt((n) => n + 1)} /> : t("admin.analytics.noTeacherActivity")}
                   </td>
                 </tr>
               )}
@@ -737,6 +750,7 @@ function TeacherActivityRanking() {
 function ActivityLog() {
   const [entries, setEntries] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -747,9 +761,9 @@ function ActivityLog() {
         fetch("/api/activity-log?limit=50", {
           headers: { Authorization: `Bearer ${session.access_token}` },
         })
-          .then((r) => r.json())
+          .then((r) => { if (!r.ok) throw new Error(); return r.json(); })
           .then((d) => { if (!cancelled) setEntries(d.entries ?? []); })
-          .catch(() => {})
+          .catch(() => { if (!cancelled) setFailed(true); })
           .finally(() => { if (!cancelled) setLoading(false); });
       })
     );
@@ -812,7 +826,7 @@ function ActivityLog() {
           </div>
         ) : entries.length === 0 ? (
           <div className="py-12 text-center text-muted-foreground text-sm">
-            {t("admin.analytics.noActivity")}
+            {t(failed ? "common.loadFailed" : "admin.analytics.noActivity")}
           </div>
         ) : (
           <div className="divide-y max-h-96 overflow-y-auto">

@@ -724,7 +724,7 @@ export default function AdminOverview() {
             {activity.isLoading && apps.isLoading ? (
               <div className="mt-4"><RowsSkeleton rows={4} /></div>
             ) : feed.length === 0 ? (
-              <p className="mt-4 text-sm text-muted-foreground">{t("admin.dash.activityEmpty")}</p>
+              <p className="mt-4 text-sm text-muted-foreground">{t((activity.isError && !activity.data) || (apps.isError && !apps.data) ? "common.loadFailed" : "admin.dash.activityEmpty")}</p>
             ) : (
               <ol className="mt-4 space-y-0">
                 {feed.map((f, i) => (
@@ -757,13 +757,13 @@ export default function AdminOverview() {
             title={t("admin.overview.recentStudents")}
             people={students.data}
             loading={students.isLoading}
-            empty={t("admin.overview.noStudents")}
+            empty={t(students.isError && !students.data ? "common.loadFailed" : "admin.overview.noStudents")}
           />
           <PeopleList
             title={t("admin.overview.recentTeachers")}
             people={teachers.data}
             loading={teachers.isLoading}
-            empty={t("admin.overview.noTeachers")}
+            empty={t(teachers.isError && !teachers.data ? "common.loadFailed" : "admin.overview.noTeachers")}
           />
           <section className="sq-card flex flex-col p-5 sm:p-6" aria-labelledby="transcripts-heading">
             <p className="sq-label flex items-center gap-2 text-muted-foreground">
