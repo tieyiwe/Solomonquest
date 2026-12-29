@@ -13,7 +13,7 @@ const MC = (ok) => ["Alpha", "Beta", "Gamma"].map((text, i) => ({ id: `opt${i}`,
 /** Quizzes added to the core world of tests/ui/run.mjs. */
 // ("essay" is the id of an assignment in that world, so no question is of type essay here.)
 export function quizSeed(S) {
-  const q = (id, quiz, type, question, extra, i) => ({ id, quiz_id: quiz, type, question_type: type, question, question_text: question, points: 1, order_index: i, sort_order: i, ...extra });
+  const q = (id, quiz, type, question, extra, i) => ({ id, quiz_id: quiz, type, question_type: type, question, question_text: question, points: 1, order_index: i, sort_order: i, created_at: "2026-01-01T00:00:00Z", ...extra });
   S.quizzes.push(
     { id: "uq", course_id: "cA", title: "QX_timed_quiz", is_published: true, time_limit_minutes: 10, release_scores_immediately: true },
     { id: "ub", course_id: "cA", title: "QX_bank_quiz", is_published: true, release_scores_immediately: true },
@@ -147,6 +147,34 @@ export async function quizJourneys(env) {
       const row = attempt("s1", "ub");
       expect(row.status === "submitted" && row.graded_answers.length === 3 && JSON.stringify(row.drawn_question_ids) === JSON.stringify(drawn), `handed in with its own questions: ${row.status} ${row.graded_answers.length}`);
     } catch (e) { await shot(page, "renewal"); throw e; } finally { await c.close(); }
+  });
+
+  await check("quiz: begun on a phone, carried on at a laptop: opening the phone again shows the laptop's newer answer, not the phone's old one on top of it", async () => {
+    sql(`delete from quiz_attempts where student_id = '${u("s2")}'`);
+    const a = await openQuiz("s2", "ub", { dev: "iPhone 13" });
+    try {
+      await begin(a.page);
+      await a.page.locator("textarea").first().fill("QX_from_the_phone");
+      await savedOnServer(a.page, "s2", "ub", "QX_from_the_phone", "the phone");
+      await a.page.waitForTimeout(700);
+      const id = attempt("s2", "ub").id;
+      const r = await ctx.call("PATCH", `/quizzes/ub/attempts/${id}/answers`, "s2", { answers: { ub1: "QX_better_from_the_laptop" } });
+      expect(r.status === 200, `the laptop's save: ${r.status}`);
+      await a.page.reload({ waitUntil: "load" });
+      await settle(a.page, 800);
+      await begin(a.page);
+      await a.page.waitForTimeout(2500);
+      const shown = await a.page.locator("textarea").first().inputValue(), kept = JSON.stringify(attempt("s2", "ub").answers);
+      expect(shown === "QX_better_from_the_laptop" && kept.includes("QX_better_from_the_laptop"), `the phone shows "${shown}" and the server now has ${kept}`);
+      // Answered with no connection: still put back on top.
+      await a.c.setOffline(true);
+      await a.page.locator("textarea").first().fill("QX_typed_offline");
+      await a.page.waitForTimeout(1500);
+      await a.c.setOffline(false);
+      await savedOnServer(a.page, "s2", "ub", "QX_typed_offline", "back online");
+    } finally {
+      await a.c.close();
+    }
   });
 
   await check("quiz: time runs out with no connection (phone): the page says so, keeps the answers, tries again calmly, and hands in by itself when the connection is back", async () => {
