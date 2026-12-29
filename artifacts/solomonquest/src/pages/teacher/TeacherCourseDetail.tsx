@@ -826,7 +826,7 @@ export default function TeacherCourseDetail() {
               </CardHeader>
               <CardContent className="space-y-4">
                 <div className="flex gap-2">
-                  <Button
+                  <Button aria-pressed={resourceType === "link"}
                     variant={resourceType === "link" ? "default" : "outline"}
                     size="sm"
                     onClick={() => setResourceType("link")}
@@ -834,7 +834,7 @@ export default function TeacherCourseDetail() {
                     <Link2 className="h-3.5 w-3.5 mr-1.5" />
                     {t("teacher.resources.link")}
                   </Button>
-                  <Button
+                  <Button aria-pressed={resourceType === "file"}
                     variant={resourceType === "file" ? "default" : "outline"}
                     size="sm"
                     onClick={() => setResourceType("file")}

@@ -20,7 +20,7 @@ export async function pressAll({ page, c, url, settle, max = 40, shell = new Set
     HTMLAnchorElement.prototype.click = function () { window.__did++; if (!this.download) a.call(this); };
   });
   const asked = [];
-  page.on("request", (r) => { const x = new URL(r.url()); if (/^\/(api|rest|storage)\//.test(x.pathname) && !/presence|heartbeat|activity\/|\/locate|typing|\/seen|realtime/.test(x.pathname)) asked.push(`${r.method()} ${x.pathname}`); });
+  page.on("request", (r) => { const x = new URL(r.url()); if (/^\/(api|rest|storage)\//.test(x.pathname) && !/presence|heartbeat|activity\/|\/locate|typing|\/seen|realtime|channels\/[^/]+\/read$/.test(x.pathname)) asked.push(`${r.method()} ${x.pathname}`); });
   page.on("dialog", (d) => d.dismiss().catch(() => {}));
   page.on("filechooser", () => {});
   const start = async () => { await page.goto(url, { waitUntil: "load" }); await settle(page, 700); };

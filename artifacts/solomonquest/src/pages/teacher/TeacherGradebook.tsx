@@ -864,7 +864,7 @@ export default function TeacherGradebook() {
             {/* Course cards */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
               {courses.map((course) => (
-                <button
+                <button aria-pressed={selectedCourseId === course.id}
                   key={course.id}
                   onClick={() =>
                     setSelectedCourseId(selectedCourseId === course.id ? null : course.id)

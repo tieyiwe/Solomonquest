@@ -321,7 +321,7 @@ export default function TeacherResources() {
                 </div>
 
                 <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,8rem),1fr))] gap-2">
-                  <Button
+                  <Button aria-pressed={addType === "link"}
                     variant={addType === "link" ? "default" : "outline"}
                     size="sm"
                     onClick={() => setAddType("link")}
@@ -330,7 +330,7 @@ export default function TeacherResources() {
                     <Link2 className="h-3.5 w-3.5 mr-1.5" />
                     {t("teacher.resources.link")}
                   </Button>
-                  <Button
+                  <Button aria-pressed={addType === "file"}
                     variant={addType === "file" ? "default" : "outline"}
                     size="sm"
                     onClick={() => setAddType("file")}

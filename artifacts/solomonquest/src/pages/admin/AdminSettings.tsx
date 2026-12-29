@@ -177,7 +177,7 @@ function PermissionsTab({ schoolId }: { schoolId: string | undefined }) {
 
       <div className="flex flex-wrap gap-1 border-b pb-0">
         {ROLES.map((role) => (
-          <button
+          <button aria-pressed={activeRole === role.key}
             key={role.key}
             onClick={() => setActiveRole(role.key)}
             className={`px-4 py-2.5 text-sm font-medium border-b-2 transition-colors -mb-px ${

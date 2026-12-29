@@ -414,7 +414,7 @@ export default function AdminResources() {
 
         {/* Category summary chips */}
         <div className="grid grid-cols-3 sm:grid-cols-7 gap-2">
-          <button
+          <button aria-pressed={categoryFilter === "all"}
             onClick={() => setCategoryFilter("all")}
             className={`p-3 rounded-xl border text-left transition-all ${
               categoryFilter === "all"
@@ -426,7 +426,7 @@ export default function AdminResources() {
             <p className="text-xs text-muted-foreground">{t("admin.resources.all")}</p>
           </button>
           {CATEGORIES.map((cat) => (
-            <button
+            <button aria-pressed={categoryFilter === cat}
               key={cat}
               onClick={() => setCategoryFilter(cat === categoryFilter ? "all" : cat)}
               className={`p-3 rounded-xl border text-left transition-all ${
@@ -530,7 +530,7 @@ export default function AdminResources() {
           <div className="space-y-4 mt-2">
             {/* Mode toggle */}
             <div className="flex rounded-lg border p-1 gap-1 bg-muted/50">
-              <button
+              <button aria-pressed={addMode === "link"}
                 onClick={() => setAddMode("link")}
                 className={`flex-1 flex items-center justify-center gap-2 py-1.5 rounded-md text-sm font-medium transition-colors ${
                   addMode === "link" ? "bg-card shadow-sm text-foreground" : "text-muted-foreground"
@@ -539,7 +539,7 @@ export default function AdminResources() {
                 <Link2 className="h-3.5 w-3.5" />
                 {t("admin.resources.linkUrl")}
               </button>
-              <button
+              <button aria-pressed={addMode === "file"}
                 onClick={() => setAddMode("file")}
                 className={`flex-1 flex items-center justify-center gap-2 py-1.5 rounded-md text-sm font-medium transition-colors ${
                   addMode === "file" ? "bg-card shadow-sm text-foreground" : "text-muted-foreground"

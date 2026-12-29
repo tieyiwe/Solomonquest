@@ -642,7 +642,7 @@ function AssignmentFormDialog({
             <Label>{t("assignment.form.type")}</Label>
             <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,8rem),1fr))] gap-2">
               {(["standard", "video"] as const).map((type) => (
-                <button
+                <button aria-pressed={form.assignment_type === type}
                   key={type}
                   type="button"
                   onClick={() => setForm((f) => ({ ...f, assignment_type: type }))}

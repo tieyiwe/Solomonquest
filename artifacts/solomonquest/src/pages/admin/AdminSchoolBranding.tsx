@@ -1318,7 +1318,7 @@ export default function AdminSchoolBranding() {
                   <h3 className="text-sm font-semibold text-foreground/80 mb-3">{t("admin.branding.borderRadius")}</h3>
                   <div className="flex gap-3">
                     {BORDER_RADIUS_OPTIONS.map((opt) => (
-                      <button
+                      <button aria-pressed={branding.border_radius === opt.value}
                         key={opt.value}
                         onClick={() => update("border_radius", opt.value)}
                         className={`flex-1 flex flex-col items-center gap-2 p-3 border-2 rounded-lg transition-all ${

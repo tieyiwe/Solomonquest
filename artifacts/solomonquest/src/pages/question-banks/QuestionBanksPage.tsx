@@ -479,7 +479,7 @@ function BankDetailPanel({
         <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label={t("questionBank.filterByTag")}>
           <span className="mr-1 text-xs text-muted-foreground">{t("questionBank.filter")}</span>
           {[ALL, ...allTags].map((tg) => (
-            <button
+            <button aria-pressed={tag === tg}
               key={tg}
               type="button"
               onClick={() => setTag(tg)}
@@ -589,7 +589,7 @@ export default function QuestionBanksPage() {
           ) : (
             <div className="space-y-1.5">
               {list.map((b) => (
-                <button
+                <button aria-pressed={selected === b.id}
                   key={b.id}
                   type="button"
                   onClick={() => setSelected(b.id)}
