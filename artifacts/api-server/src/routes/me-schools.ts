@@ -229,8 +229,9 @@ router.get("/me/schools/locate", requireAuth, async (req: AuthenticatedRequest, 
       res.status(404).json({ error: "Not found" });
       return;
     }
-    const rows = await myLiveMemberships(req.userId!);
-    const others = new Map(rows.filter((r) => r.s.id !== req.schoolId && r.s.is_active !== false).map((r) => [r.s.id, r]));
+    const [rows, closedOut] = await Promise.all([myLiveMemberships(req.userId!), schoolsSuspending(req.userId!)]);
+    // Not one that suspended them either: the switch would be refused.
+    const others = new Map(rows.filter((r) => r.s.id !== req.schoolId && r.s.is_active !== false && !closedOut.has(r.s.id)).map((r) => [r.s.id, r]));
     if (others.size === 0) {
       res.status(404).json({ error: "Not found" });
       return;
