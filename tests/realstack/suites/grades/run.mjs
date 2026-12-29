@@ -393,4 +393,22 @@ await check("certificate: not issued while a written answer waits for its mark: 
   expect(Number(certs()) === 100, `once everything is marked: ${certs()}`);
 });
 
+await check("certificate: the admin's approval list leaves out a student whose written answer waits for its mark", async () => {
+  sql(`insert into certificate_settings (school_id, enabled, configured_at, issue_mode, pass_percent) values ('${u("sA")}', true, now(), 'approval', 60);
+       insert into quizzes (id, course_id, title, is_published, release_scores_immediately) values ('${id(300)}', '${u("cA")}', 'Final', true, true);
+       insert into quiz_questions (id, quiz_id, question, question_text, type, question_type, points, correct_answer, order_index, created_at) values ('${id(301)}', '${id(300)}', 'True?', 'True?', 'true_false', 'true_false', 50, '"True"', 0, now() - interval '1 day'), ('${id(302)}', '${id(300)}', 'Why?', 'Why?', 'essay', 'essay', 50, null, 1, now() - interval '1 day')`);
+  const a = ok(await call("POST", `/quizzes/${id(300)}/attempts`, "s1"), "start", 201);
+  ok(await call("PUT", `/quizzes/${id(300)}/attempts/${a.id}`, "s1", { answers: { [id(301)]: "True", [id(302)]: "Because" } }), "hand in"); await settle(300);
+  work(1); handed(1, "s1", 100);
+  const listed = async () => {
+    ok(await call("PUT", "/certificates/settings", "adminA", { enabled: true, title: "Certificate", issueMode: "approval", passPercent: 60 }), "settings (empties the kept list)");
+    return ok(await call("GET", "/certificates/pending", "adminA"), "the approval list").pending.map((p) => `${p.studentId}:${p.finalPercent}`).join();
+  };
+  const before = await listed();
+  expect(before === "", `offered with the essay unread: ${before}`);
+  ok(await call("PATCH", `/quizzes/${id(300)}/attempts/${a.id}/grade`, "tA", { scores: { [id(302)]: 50 } }), "the essay marked"); await settle(400);
+  const after = await listed();
+  expect(after === `${u("s1")}:100`, `once everything is marked: ${after || "nobody"}`);
+});
+
 process.exit(ctx.finish() ? 1 : 0);
