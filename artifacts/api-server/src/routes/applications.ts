@@ -1952,6 +1952,9 @@ export async function finishAcceptedApplication(app: Record<string, unknown>, pa
  */
 const CUT_AFTER_MS = 10 * 60_000;
 const CUT_WITHIN_MS = 3 * 86_400_000;
+// Once per server: if the letter can't be noted, the family would be sent it
+// again every hour. (Cut off again, there is a new server, which tries again.)
+const cutTried = new Set<string>();
 export async function finishCutApprovals(): Promise<number> {
   const cut = must(await supabaseAdmin
     .from("student_applications")
@@ -1965,6 +1968,8 @@ export async function finishCutApprovals(): Promise<number> {
   let finished = 0;
   for (const app of cut as Record<string, unknown>[]) {
     const id = app.id as string;
+    if (cutTried.has(id)) continue;
+    cutTried.add(id);
     // Taken back by one server only; "reviewed" still says when it was cut off.
     const back = must(await supabaseAdmin
       .from("student_applications")

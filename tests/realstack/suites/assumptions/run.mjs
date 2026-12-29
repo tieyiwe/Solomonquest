@@ -324,5 +324,21 @@ await check("restart: an approval the server was stopped in the middle of is fin
   expect(!stuck.length, `role/courses/billed/booked/letter: ${stuck.join("; ")}`);
 });
 
+await check("restart: when the letter can't be noted, the family isn't sent it again every hour", async () => {
+  allow500();
+  const email = "noted@x.test";
+  const app = await guestApply(email, "Not", "Noted");
+  ok(await approve(app.id), "approve");
+  sql(`update student_applications set congrats_email_status = null where id = '${u(app.id)}'`);
+  const letters = () => emails.filter((m) => m.to === email && /admitted|congrat|welcome to/i.test(m.subject)).length;
+  const before = letters();
+  sql(`create function public.no_note() returns trigger language plpgsql as 'begin if new.congrats_email_status is not null then raise exception ''no''; end if; return new; end';
+    create trigger no_note before update on student_applications for each row execute function public.no_note()`);
+  for (let h = 0; h < 4; h++) await hourLater(app.id);
+  sql(`drop trigger no_note on student_applications; drop function public.no_note()`);
+  expect(letters() - before <= 1, `${letters() - before} more letters in four hours`);
+  expect(one(`select status from student_applications where id = '${u(app.id)}'`) === "approved", "no longer approved");
+});
+
 next.close();
 process.exit(ctx.finish() ? 1 : 0);

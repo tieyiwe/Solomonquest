@@ -1902,7 +1902,12 @@
   "New tables without the service's own access": null,
   "Tests that share a database": null,
   "A test that looks at the first of two steps": null,
-  "A refusal added for signed-in people only": null
+  "A refusal added for signed-in people only": null,
+  "The server stopped between two writes": null,
+  "An e-mail address taken for a person": null,
+  "An identifier somebody gave up that passes to somebody else": null,
+  "Accents stored in two ways": null,
+  "A test for a refusal on a path that doesn't exist": null
  },
  "runs": [
   {
