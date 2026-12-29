@@ -3,6 +3,8 @@ import { Link, useLocation, useParams } from "wouter";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
+import { LoadFailed } from "@/components/common/States";
+import { useKeptForm } from "@/lib/keptState";
 import { supabase } from "@/lib/supabase";
 import type { Session } from "@supabase/supabase-js";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
@@ -59,6 +61,8 @@ export default function AcceptInvitePage() {
   const [, setLocation] = useLocation();
   const [invite, setInvite] = useState<InviteDetails | null>(null);
   const [inviteError, setInviteError] = useState("");
+  const [unread, setUnread] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [success, setSuccess] = useState(false);
@@ -66,27 +70,33 @@ export default function AcceptInvitePage() {
 
   useEffect(() => {
     if (!token) return;
+    setLoading(true);
+    setUnread(false);
     fetch(`/api/invitations/accept/${token}`)
-      .then((r) => r.json())
-      .then((data) => {
+      .then(async (r) => {
+        // Not known isn't unusable: nobody needs a new invitation because the server was busy.
+        if (r.status >= 500 || r.status === 429) return setUnread(true);
+        const data = await r.json();
         if (data.code === "school_unavailable") setInviteError(t("auth.invite.schoolUnavailable"));
         else if (data.code === "program_closed") setInviteError(t("auth.invite.programClosed"));
         else if (data.error) setInviteError(data.error);
         else setInvite(data);
       })
-      .catch(() => setInviteError(t("auth.invite.loadFailed")))
+      .catch(() => setUnread(true))
       .finally(() => setLoading(false));
-  }, [token]);
+  }, [token, attempt]);
 
   const form = useForm<FormValues>({
     resolver: zodResolver(makeSchema()),
     defaultValues: { firstName: "", lastName: "", phone: "", password: "" },
   });
+  useKeptForm("invite:form", form);
 
   // Pre-fill the name an admin supplied in a bulk import (still editable).
   useEffect(() => {
     if (invite?.firstName || invite?.lastName) {
-      form.reset({ ...form.getValues(), firstName: invite.firstName ?? "", lastName: invite.lastName ?? "" });
+      const typed = form.getValues(); // already typed (the language was changed): kept
+      form.reset({ ...typed, firstName: typed.firstName || (invite.firstName ?? ""), lastName: typed.lastName || (invite.lastName ?? "") });
     }
   }, [invite]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -198,6 +208,15 @@ export default function AcceptInvitePage() {
         <div className="flex items-center justify-center py-16" role="status" aria-label={t("auth.invite.loading")}>
           <Loader2 className="h-7 w-7 animate-spin text-ink-soft" />
         </div>
+      </AuthShell>
+    );
+  }
+
+  if (unread) {
+    return (
+      <AuthShell aside={aside}>
+        <h1 className="sr-only">{t("auth.invite.loadFailed")}</h1>
+        <LoadFailed onRetry={() => setAttempt((n) => n + 1)} />
       </AuthShell>
     );
   }

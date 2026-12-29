@@ -1220,14 +1220,14 @@ export default function StudentQuizTake() {
               </Button>
             </div>
           </div>
+          {timeUp && (
+            <p className="mt-1.5 flex items-center gap-1.5 text-sm font-medium text-destructive" role="alert" data-testid="quiz-time-up">
+              <Clock className="h-4 w-4 shrink-0" aria-hidden="true" />
+              {t("student.quiz.timeUpSending")}
+            </p>
+          )}
           {/* Phones: save state + jump to any question */}
           <div className="sm:hidden">
-            {timeUp && (
-              <p className="mt-1.5 flex items-center gap-1.5 text-sm font-medium text-destructive" role="alert" data-testid="quiz-time-up">
-                <Clock className="h-4 w-4 shrink-0" aria-hidden="true" />
-                {t("student.quiz.timeUpSending")}
-              </p>
-            )}
             {(saveState === "error" || !online) && (
               <p className="mt-1.5 flex items-center gap-1.5 text-xs text-destructive" role="status">
                 {online ? <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" /> : <WifiOff className="h-3.5 w-3.5" aria-hidden="true" />}

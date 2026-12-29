@@ -16,6 +16,7 @@ import { t } from "@/i18n";
 import { RecordPaymentDialog } from "./RecordPaymentDialog";
 import { StudentLedgerSheet } from "./StudentLedgerSheet";
 import { BulkRemindDialog } from "./BulkRemindDialog";
+import { useLatest } from "@/lib/latest";
 
 export interface BalanceRow {
   studentId: string;
@@ -61,6 +62,7 @@ function relTime(iso: string | null): string {
 export function StudentBalancesTab({ onDataChanged, onOpenSettings }: { onDataChanged?: () => void; onOpenSettings?: () => void }) {
   const [data, setData] = useState<BalancesResponse | null>(null);
   const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
   const [q, setQ] = useState("");
   const [status, setStatus] = useState("all");
   const [programId, setProgramId] = useState("all");
@@ -95,21 +97,24 @@ export function StudentBalancesTab({ onDataChanged, onOpenSettings }: { onDataCh
     return p.toString();
   }, [q, status, programId, courseId, overdueOnly, minOwed, maxOwed, sort]);
 
-  // The list for these filters couldn't be read: never shown as "nobody", nor as the previous filters' rows.
-  const [failed, setFailed] = useState(false);
+  const latest = useLatest();
   const load = useCallback(async () => {
+    const stillWanted = latest();
     setLoading(true);
+    setFailed(false);
     try {
-      setFailed(false);
-      setData(await apiJson<BalancesResponse>(`/api/accounting/balances?${query}`));
+      const answer = await apiJson<BalancesResponse>(`/api/accounting/balances?${query}`);
+      if (stillWanted()) setData(answer);
     } catch (e: any) {
-      setFailed(true);
+      if (!stillWanted()) return;
+      // Not the rows of the filter before, under this one.
       setData(null);
+      setFailed(true);
       toast.error(e.message || t("accounting.balances.loadFailed"));
     } finally {
-      setLoading(false);
+      if (stillWanted()) setLoading(false);
     }
-  }, [query]);
+  }, [query, latest]);
 
   useEffect(() => {
     const timer = setTimeout(load, q || minOwed || maxOwed ? 250 : 0);
@@ -249,13 +254,13 @@ export function StudentBalancesTab({ onDataChanged, onOpenSettings }: { onDataCh
       )}
 
       <div className="flex flex-wrap items-center gap-2" data-testid="bulk-bar">
-        <Button size="sm" disabled={selectedOwing.length === 0} onClick={() => setRemind({ ids: selectedOwing, title: t("accounting.balances.remindSelectedTitle", { count: selectedOwing.length }) })}>
+        <Button size="sm" disabled={loading || selectedOwing.length === 0} onClick={() => setRemind({ ids: selectedOwing, title: t("accounting.balances.remindSelectedTitle", { count: selectedOwing.length }) })}>
           <Bell className="h-4 w-4 mr-1.5" />{t("accounting.balances.remindSelected", { count: selectedOwing.length })}
         </Button>
-        <Button size="sm" variant="outline" disabled={owingIds.length === 0} onClick={() => setRemind({ ids: owingIds, title: t("accounting.balances.remindAllOwing", { count: owingIds.length }) })}>
+        <Button size="sm" variant="outline" disabled={loading || owingIds.length === 0} onClick={() => setRemind({ ids: owingIds, title: t("accounting.balances.remindAllOwing", { count: owingIds.length }) })}>
           {t("accounting.balances.remindAllOwing", { count: owingIds.length })}
         </Button>
-        <Button size="sm" variant="outline" disabled={overdueIds.length === 0} onClick={() => setRemind({ ids: overdueIds, title: t("accounting.balances.remindAllOverdue", { count: overdueIds.length }) })}>
+        <Button size="sm" variant="outline" disabled={loading || overdueIds.length === 0} onClick={() => setRemind({ ids: overdueIds, title: t("accounting.balances.remindAllOverdue", { count: overdueIds.length }) })}>
           {t("accounting.balances.remindAllOverdue", { count: overdueIds.length })}
         </Button>
         <Button size="sm" variant="ghost" className="ml-auto" onClick={exportCsv}>

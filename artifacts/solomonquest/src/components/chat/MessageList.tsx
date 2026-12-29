@@ -251,7 +251,7 @@ export function MessageList({
           {loading && messages.length === 0 ? (
             <div className="flex-1 flex items-center justify-center py-16 text-muted-foreground" role="status">
               <Loader2 className="w-5 h-5 animate-spin motion-reduce:animate-none mr-2" aria-hidden="true" />
-              Loading messages…
+              {t("common.loading")}
             </div>
           ) : messages.length === 0 ? (
             emptyState

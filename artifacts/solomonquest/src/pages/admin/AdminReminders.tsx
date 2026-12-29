@@ -37,7 +37,7 @@ import {
 import { ArrowLeft, Bell, Loader2, Trash2, Search, Users } from "lucide-react";
 import { Link } from "wouter";
 import { toast } from "sonner";
-import { EmptyState, LoadFailed } from "@/components/common/States";
+import { LoadFailed, EmptyState } from "@/components/common/States";
 import { isoToLocalInput } from "@/components/assignments/Schedule";
 import { t } from "@/i18n";
 import { formatDateTime } from "@/i18n/format";
@@ -86,6 +86,7 @@ async function getAuthHeaders() {
 export default function AdminReminders() {
   const [reminders, setReminders] = useState<Reminder[]>([]);
   const [loadingReminders, setLoadingReminders] = useState(true);
+  const [remindersFailed, setRemindersFailed] = useState(false);
 
   // Form state
   const [targetType, setTargetType] = useState<"all" | "specific">("all");
@@ -99,18 +100,17 @@ export default function AdminReminders() {
   const [sendAt, setSendAt] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
-  const [listFailed, setListFailed] = useState(false);
   const fetchReminders = async () => {
     setLoadingReminders(true);
+    setRemindersFailed(false);
     try {
       const headers = await getAuthHeaders();
       const res = await fetch("/api/reminders", { headers });
       if (!res.ok) throw new Error(t("admin.reminders.loadFailed"));
       const data = await res.json();
       setReminders(data);
-      setListFailed(false);
     } catch (err: any) {
-      setListFailed(true);
+      setRemindersFailed(true);
       toast.error(err.message || t("admin.reminders.loadFailed"));
     } finally {
       setLoadingReminders(false);
@@ -136,6 +136,7 @@ export default function AdminReminders() {
 
   useEffect(() => {
     if (targetType === "specific" && teacherSearch.trim().length >= 1) {
+      let wanted = true; // an answer for words since changed is dropped
       const timeout = setTimeout(async () => {
         setLoadingTeachers(true);
         try {
@@ -148,14 +149,18 @@ export default function AdminReminders() {
             const name = `${u.firstName ?? ""} ${u.lastName ?? ""} ${u.email ?? ""}`.toLowerCase();
             return name.includes(q);
           });
-          setTeachers(filtered.slice(0, 10));
+          if (wanted) setTeachers(filtered.slice(0, 10));
         } catch {
-          setTeachers([]);
+          if (wanted) setTeachers([]);
         } finally {
-          setLoadingTeachers(false);
+          if (wanted) setLoadingTeachers(false);
         }
       }, 300);
-      return () => clearTimeout(timeout);
+      return () => {
+        wanted = false;
+        clearTimeout(timeout);
+        setLoadingTeachers(false);
+      };
     } else {
       setTeachers([]);
       return undefined;
@@ -396,8 +401,8 @@ export default function AdminReminders() {
                   <Skeleton key={i} className="h-10 w-full" />
                 ))}
               </div>
-            ) : listFailed ? (
-              <div className="p-4"><LoadFailed onRetry={() => void fetchReminders()} /></div>
+            ) : remindersFailed && reminders.length === 0 ? (
+              <LoadFailed onRetry={() => void fetchReminders()} className="m-4" />
             ) : reminders.length === 0 ? (
               <EmptyState
                 icon={Bell}

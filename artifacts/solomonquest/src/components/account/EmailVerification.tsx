@@ -20,17 +20,19 @@ export interface EmailVerificationStatus {
   required: boolean;
 }
 
-export function useEmailVerification(): { status: EmailVerificationStatus | null; reload: () => void; setVerified: () => void } {
+export function useEmailVerification(): { status: EmailVerificationStatus | null; failed: boolean; reload: () => void; setVerified: () => void } {
   const [status, setStatus] = useState<EmailVerificationStatus | null>(null);
+  const [failed, setFailed] = useState(false);
   const [tick, setTick] = useState(0);
   useEffect(() => {
     let cancelled = false;
+    setFailed(false);
     api<EmailVerificationStatus>("/me/email-verification")
       .then((s) => { if (!cancelled) setStatus(s); })
-      .catch(() => { if (!cancelled) setStatus(null); });
+      .catch(() => { if (!cancelled) { setStatus(null); setFailed(true); } });
     return () => { cancelled = true; };
   }, [tick]);
-  return { status, reload: () => setTick((n) => n + 1), setVerified: () => setStatus((s) => (s ? { ...s, verified: true, required: false } : s)) };
+  return { status, failed, reload: () => setTick((n) => n + 1), setVerified: () => setStatus((s) => (s ? { ...s, verified: true, required: false } : s)) };
 }
 
 export function codeErrorMessage(err: unknown): string {

@@ -500,6 +500,10 @@ export async function journeys(env) {
     await tap(again, "Try again");
     const boxes = page.locator("input[type=password]");
     await boxes.first().waitFor({ timeout: 15000 });
+    // A phone drops the tab while the person looks something up: the link was used, and the page still knows it.
+    await page.reload({ waitUntil: "load" });
+    await boxes.first().or(page.getByText(/link has expired/i)).first().waitFor({ timeout: 15000 });
+    expect((await boxes.count()) === 2, "reloading before the new password was saved says the link has expired");
     await boxes.nth(0).fill("Brand-new-Pass-2026!");
     await boxes.nth(1).fill("Brand-new-Pass-2026!");
     await tap(page.locator('button[type="submit"]').last(), "Save");
@@ -2093,7 +2097,7 @@ export async function journeys(env) {
     expect(cut === 0, `${cut} steps cut off`);
     // Nothing can be skipped, and each gap is named.
     const next = page.getByTestId("sponsor-continue");
-    const says = async (re, what) => { await tap(next, "Continue (sponsor step)"); const m = await page.getByTestId("sponsor-missing").innerText().catch(() => ""); expect(re.test(m), `${what}: says "${m}"`); };
+    const says = async (re, what) => { await tap(next, "Continue (sponsor step)"); const m = await page.getByTestId("sponsor-missing").innerText().catch(() => ""); expect(re.test(m), `${what}: says "${m}"`); const at = await page.evaluate(() => document.activeElement?.id); expect(at?.startsWith("sp-"), `${what}: the keyboard is not taken to the box (${at})`); };
     await says(/name/i, "no student");
     await page.locator("#sp-first").fill("Stella");
     await page.locator("#sp-last").fill("Star");

@@ -7,6 +7,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Search, GraduationCap, ArrowRight, Lock } from "lucide-react";
 import { Container, Eyebrow, schoolTileColors, PaperBackdrop, inlineLink } from "@/components/public/Primitives";
 import { authInput } from "@/components/public/AuthShell";
+import { LoadFailed } from "@/components/common/States";
 import { rich } from "@/components/public/RichText";
 import { START_SCHOOL_PATH } from "@/lib/joinSchool";
 import { t } from "@/i18n";
@@ -20,7 +21,7 @@ import { t } from "@/i18n";
 export default function OnboardingJoin() {
   const [, setLocation] = useLocation();
   const [query, setQuery] = useState("");
-  const { data: schools, isLoading } = useListSchools();
+  const { data: schools, isLoading, isError, refetch } = useListSchools();
 
   const filtered = (schools ?? []).filter(
     (s) => s.name?.toLowerCase().includes(query.toLowerCase()) || s.slug?.toLowerCase().includes(query.toLowerCase()),
@@ -68,6 +69,8 @@ export default function OnboardingJoin() {
                   <Skeleton key={i} className="h-[84px] w-full rounded-2xl" />
                 ))}
               </div>
+            ) : isError && !schools ? (
+              <LoadFailed onRetry={() => void refetch()} />
             ) : filtered.length === 0 ? (
               <div className="rounded-2xl border border-dashed border-hairline px-6 py-14 text-center">
                 <GraduationCap className="mx-auto h-7 w-7 text-gold-ink" aria-hidden="true" />

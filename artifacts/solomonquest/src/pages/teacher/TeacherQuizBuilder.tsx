@@ -1178,7 +1178,7 @@ function QuizDetail({ quiz, onPublished, onDeleted }: QuizDetailProps) {
 
       <div className="flex flex-wrap gap-1 bg-muted/50 p-1 rounded-lg w-fit max-w-full">
         {tabs.map(({ key, label, icon: Icon }) => (
-          <button
+          <button aria-pressed={activeTab === key}
             key={key}
             onClick={() => setActiveTab(key)}
             className={`flex items-center gap-1.5 px-4 py-1.5 rounded-md text-sm font-medium transition-all ${
@@ -1419,7 +1419,7 @@ export default function TeacherQuizBuilder() {
                 </div>
               ) : (
                 quizzes.map((quiz) => (
-                  <button
+                  <button aria-pressed={selectedQuiz?.id === quiz.id}
                     key={quiz.id}
                     onClick={() => {
                       setSelectedQuiz(quiz);

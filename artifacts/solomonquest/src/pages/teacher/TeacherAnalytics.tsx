@@ -206,13 +206,14 @@ export default function TeacherAnalytics() {
 
   const [analytics, setAnalytics] = useState<TeacherAnalyticsData | null>(null);
   const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
-
   useEffect(() => {
+    setFailed(false);
     setLoading(true);
     apiFetch<TeacherAnalyticsData>("/api/analytics/teacher")
       .then(setAnalytics)
-      .catch(() => toast.error(t("teacher.analytics.loadError")))
+      .catch(() => { setFailed(true); toast.error(t("teacher.analytics.loadError")); })
       .finally(() => setLoading(false));
   }, [attempt]);
 
@@ -318,7 +319,7 @@ export default function TeacherAnalytics() {
                 <Card className="shadow-sm">
                   <CardContent className="py-12 text-center">
                     <BookOpen className="h-10 w-10 text-muted-foreground/60 mx-auto mb-3" />
-                    <p className="text-sm text-muted-foreground">{t("teacher.analytics.noCourses")}</p>
+                    <p className="text-sm text-muted-foreground">{(failed ? "—" : t("teacher.analytics.noCourses"))}</p>
                   </CardContent>
                 </Card>
               )}
@@ -358,7 +359,7 @@ export default function TeacherAnalytics() {
                   ) : (
                     <div className="py-8 text-center">
                       <Star className="h-8 w-8 text-muted-foreground/60 mx-auto mb-2" />
-                      <p className="text-sm text-muted-foreground">{t("teacher.analytics.noGraded")}</p>
+                      <p className="text-sm text-muted-foreground">{(failed ? "—" : t("teacher.analytics.noGraded"))}</p>
                     </div>
                   )}
                 </CardContent>
@@ -404,7 +405,7 @@ export default function TeacherAnalytics() {
                   ) : (
                     <div className="py-12 text-center">
                       <ClipboardList className="h-8 w-8 text-muted-foreground/60 mx-auto mb-2" />
-                      <p className="text-sm text-muted-foreground">{t("teacher.analytics.noRecent")}</p>
+                      <p className="text-sm text-muted-foreground">{(failed ? "—" : t("teacher.analytics.noRecent"))}</p>
                     </div>
                   )}
                 </CardContent>

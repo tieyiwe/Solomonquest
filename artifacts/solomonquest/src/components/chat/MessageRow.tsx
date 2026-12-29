@@ -96,7 +96,7 @@ function EditedMarker({ messageId, own }: { messageId: string; own?: boolean }) 
           {t("chat.row.edited")}
         </button>
       </PopoverTrigger>
-      <PopoverContent align="start" className="w-72 max-h-72 overflow-y-auto">
+      <PopoverContent aria-label={t("chat.actions.editHistory")} align="start" className="w-72 max-h-72 overflow-y-auto">
         <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2">{t("chat.actions.editHistory")}</p>
         {open && <EditHistoryList messageId={messageId} />}
       </PopoverContent>

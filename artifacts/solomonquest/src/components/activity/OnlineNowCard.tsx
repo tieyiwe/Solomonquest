@@ -56,12 +56,12 @@ export function OnlineNowCard() {
           <span className="sq-numeral text-[2.75rem] text-foreground">{formatNumber(online?.total ?? 0)}</span>
         )}
         <h2 id="online-now-heading" className="text-[1rem] font-medium text-foreground">
-          {t("admin.activity.onlineNowTitle")}
+          {t("admin.activity.onlineNowTitle", { count: online?.total ?? 0 })}
         </h2>
       </div>
       {!isLoading && roles.length > 0 && (
         <p className="mt-1 text-sm text-muted-foreground">
-          {roles.map((r) => `${formatNumber(online!.byRole[r])} ${roleLabel(r).toLowerCase()}`).join(" · ")}
+          {roles.map((r) => `${formatNumber(online!.byRole[r])} ${(online!.byRole[r] === 1 ? personRole(r) : roleLabel(r)).toLowerCase()}`).join(" · ")}
         </p>
       )}
       <div className="mt-4 flex-1">

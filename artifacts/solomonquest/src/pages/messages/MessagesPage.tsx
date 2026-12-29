@@ -1,3 +1,5 @@
+import { useCameBack } from "@/lib/cameBack";
+import { useLatest } from "@/lib/latest";
 import { LoadFailed } from "@/components/common/States";
 import { useState, useEffect, useRef } from "react";
 import { useAuth } from "@/contexts/AuthContext";
@@ -181,6 +183,10 @@ export default function MessagesPage() {
   const [loadingMore, setLoadingMore] = useState(false);
   const folderNow = useRef<Folder>("inbox");
   folderNow.current = folder;
+  // What is on the page, and of which folder (a quiet read keeps its older pages).
+  const messagesNow = useRef<Message[]>([]);
+  messagesNow.current = messages;
+  const shownFolder = useRef<Folder | null>(null);
   const [selectedMessage, setSelectedMessage] = useState<Message | null>(null);
   const [panelState, setPanelState] = useState<PanelState>("empty");
   const [searchQuery, setSearchQuery] = useState("");
@@ -219,12 +225,13 @@ export default function MessagesPage() {
           filter: "to_user_id=eq." + userId,
         },
         (payload) => {
-          const newMsg = normalizeMessage(payload.new as Record<string, any>);
-          // The row has no name in it (it was listed under the sender's id), and
-          // may belong to another of the person's schools: the list knows both.
-          if (folder === "inbox") void fetchMessages(true);
-          const fromName = newMsg.from_name ?? t("chat.typing.someone");
-          toast.info(t("messages.newFrom", { name: fromName }));
+          // The row alone carries no names: the inbox is read again, quietly.
+          const id = (payload.new as { id?: string }).id;
+          void (async () => {
+            const rows = folder === "inbox" ? await fetchMessages(true) : null;
+            const fromName = rows?.find((m) => m.id === id)?.from_name || t("chat.typing.someone");
+            toast.info(t("messages.newFrom", { name: fromName }));
+          })();
         }
       )
       .subscribe();
@@ -233,26 +240,41 @@ export default function MessagesPage() {
     };
   }, [userId, folder]);
 
-  async function fetchMessages(quiet = false) {
+  useCameBack(() => { if (userId && folder !== "search") void fetchMessages(true); });
+
+  /** `quiet`: what is on the page stays there meanwhile, also when it can't be read. */
+  const latestFolder = useLatest();
+  async function fetchMessages(quiet = false): Promise<Message[] | null> {
+    // Inbox and Sent pressed quickly one after the other: only the last one's list is shown.
+    const stillWanted = latestFolder();
     // There is no /api/messages/search route (it was caught by
     // GET /messages/:id); the search folder is populated by searchMessages.
-    setFailed("");
+    if (!quiet) setFailed("");
     if (folder === "search") {
       setMessages([]);
+      shownFolder.current = null;
       setMore(false);
-      return;
+      setLoading(false);
+      return null;
     }
     if (!quiet) setLoading(true);
     try {
       const endpoint =
         folder === "inbox" ? "/api/messages/inbox" : "/api/messages/sent";
       const res = await apiFetch(endpoint);
+      if (!stillWanted()) return null;
       if (!res.ok) { if (!quiet) setFailed("folder"); }
       else {
         const data = await res.json();
         const rows: Message[] = (Array.isArray(data) ? data : data.messages ?? []).map(normalizeMessage);
-        setMessages(rows);
-        setMore(rows.length >= PAGE);
+        if (!stillWanted()) return null;
+        setFailed("");
+        // Read again quietly: the older pages that were opened stay under it.
+        const last = rows[rows.length - 1];
+        const older = quiet && shownFolder.current === folder && last && rows.length >= PAGE ? messagesNow.current.filter((m) => m.created_at < last.created_at && !rows.some((r) => r.id === m.id)) : [];
+        setMessages([...rows, ...older]);
+        shownFolder.current = folder;
+        if (!older.length) setMore(rows.length >= PAGE);
         // Build recent contacts
         const contacts: UserResult[] = [];
         const seen = new Set<string>();
@@ -275,12 +297,14 @@ export default function MessagesPage() {
           }
         }
         setRecentContacts(contacts.slice(0, 5));
+        return rows;
       }
     } catch {
-      if (!quiet) setFailed("folder");
+      if (stillWanted() && !quiet) setFailed("folder");
     } finally {
-      setLoading(false);
+      if (stillWanted()) setLoading(false);
     }
+    return null;
   }
 
   async function loadOlder() {
@@ -301,12 +325,14 @@ export default function MessagesPage() {
 
   async function searchMessages() {
     if (!searchQuery.trim()) return;
+    const stillWanted = latestFolder();
     setLoading(true);
     setFailed("");
     try {
       // No server-side search endpoint exists; search the caller's own
       // inbox + sent folders client-side.
       const [inbox, sent] = await Promise.all([wholeFolder("inbox"), wholeFolder("sent")]);
+      if (!stillWanted()) return;
       const rows = [...inbox, ...sent];
       const q = searchQuery.trim().toLowerCase();
       const seen = new Set<string>();
@@ -321,9 +347,9 @@ export default function MessagesPage() {
           .sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)))
       );
     } catch {
-      setFailed("search");
+      if (stillWanted()) setFailed("search");
     } finally {
-      setLoading(false);
+      if (stillWanted()) setLoading(false);
     }
   }
 
@@ -393,9 +419,11 @@ export default function MessagesPage() {
     }
   }
 
+  const latestSearch = useLatest();
   async function handleUserSearch(query: string) {
     setComposeTo(query);
     setComposeToUser(null);
+    const stillWanted = latestSearch();
     if (userSearchTimeout.current) clearTimeout(userSearchTimeout.current);
     if (!query.trim()) {
       setUserSearchResults([]);
@@ -409,6 +437,7 @@ export default function MessagesPage() {
         );
         if (res.ok) {
           const data = await res.json();
+          if (!stillWanted()) return; // the words changed, or somebody was chosen
           const list = Array.isArray(data) ? data : data.users ?? [];
           setUserSearchResults(list.map(normalizeUser));
           setShowUserDropdown(true);
@@ -420,6 +449,7 @@ export default function MessagesPage() {
   }
 
   function selectUser(u: UserResult) {
+    latestSearch();
     setComposeToUser(u);
     setComposeTo(u.name + " <" + u.internal_email + ">");
     setUserSearchResults([]);

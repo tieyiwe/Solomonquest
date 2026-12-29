@@ -139,14 +139,20 @@ export function dateOnly(date: string): Date {
  */
 export async function reportLiveSessionJoin(sessionId: string | null | undefined): Promise<void> {
   if (!sessionId) return;
-  try {
-    const { supabase } = await import("@/lib/supabase");
-    const { data } = await supabase.auth.getSession();
-    await fetch(`/api/video/sessions/${encodeURIComponent(sessionId)}/join`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: `Bearer ${data.session?.access_token ?? ""}` },
-    });
-  } catch {
-    /* attendance capture is best effort */
+  // A busy moment, or the phone already gone to the room, isn't an absence: asked again.
+  for (const wait of [0, 3000, 15000]) {
+    if (wait) await new Promise((done) => setTimeout(done, wait));
+    try {
+      const { supabase } = await import("@/lib/supabase");
+      const { data } = await supabase.auth.getSession();
+      const res = await fetch(`/api/video/sessions/${encodeURIComponent(sessionId)}/join`, {
+        method: "POST",
+        keepalive: true,
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${data.session?.access_token ?? ""}` },
+      });
+      if (res.status < 500 && res.status !== 429) return;
+    } catch {
+      /* no connection: asked again */
+    }
   }
 }

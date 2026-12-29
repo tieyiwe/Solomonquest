@@ -56,6 +56,10 @@
     "forbidden": "No tienes acceso a esto.",
     "sessionExpired": "Tu sesión terminó. Vuelve a iniciar sesión."
   },
+  "serverTrouble": {
+    "title": "SolomonQuest no responde en este momento",
+    "body": "Tu sesión sigue abierta. Espera un momento y vuelve a intentarlo."
+  },
   "offline": {
     "title": "No tienes conexión",
     "body": "Sigues con la sesión iniciada en este dispositivo, y lo que escribiste está guardado. Esta página se abrirá sola cuando vuelva la conexión."

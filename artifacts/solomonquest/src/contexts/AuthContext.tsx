@@ -28,6 +28,8 @@ interface AuthContextType {
    *  is (no signal): pages wait and say so; they never send the person to the
    *  sign-in page as if they had signed out. */
   waitingForNetwork: boolean;
+  /** The same wait, but the server did answer, with trouble of its own (busy, restarting): not "you're offline". */
+  serverTrouble: boolean;
   /** Set when the profile fetch failed because the user's school was
    *  suspended by a super admin (403 from requireAuth) — surfaced on the
    *  login page instead of a silent, unexplained redirect there. */
@@ -45,6 +47,7 @@ const AuthContext = createContext<AuthContextType>({
   isLoading: true,
   signOut: async () => {},
   waitingForNetwork: false,
+  serverTrouble: false,
   suspendedSchoolMessage: null,
   lock: null,
 });
@@ -492,8 +495,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const isLoading = isLoadingSession || (!!session && isLoadingProfile) || (schoolClosed && rescue !== "none");
   // The profile request never got an answer (a refused one has a status), or
   // the session's hour ran out and it couldn't be renewed yet.
-  const unanswered = !!profileError && typeof (profileError as { status?: unknown }).status !== "number";
-  const waitingForNetwork = !isLoading && !profile && ((!!session && unanswered) || (!session && sessionKeptForRetry()));
+  const profileStatus = (profileError as { status?: unknown } | null | undefined)?.status;
+  const unanswered = !!profileError && typeof profileStatus !== "number";
+  // "Try again in a moment" (503, 500, too many requests) says nothing about
+  // who this is: a server that restarts used to put everybody who opened a
+  // page in that minute on the sign-in page, asking for a password.
+  const serverTrouble = !!session && !profile && typeof profileStatus === "number" && (profileStatus >= 500 || profileStatus === 429 || profileStatus === 408);
+  const waitingForNetwork = !isLoading && !profile && ((!!session && (unanswered || serverTrouble)) || (!session && sessionKeptForRetry()));
 
   return (
     <AuthContext.Provider
@@ -503,6 +511,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         isLoading,
         signOut,
         waitingForNetwork,
+        serverTrouble,
         suspendedSchoolMessage,
         lock,
       }}

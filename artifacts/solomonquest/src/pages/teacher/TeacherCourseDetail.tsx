@@ -556,7 +556,7 @@ export default function TeacherCourseDetail() {
           <div className="flex items-center gap-6 mt-4">
             <div className="flex items-center gap-1.5 text-sm text-muted-foreground">
               <Users className="h-4 w-4" />
-              <span className="font-medium text-foreground">{students?.length || 0}</span> {t("course.detail.studentsWord", { count: students?.length || 0 })}
+              <span className="font-medium text-foreground">{students?.length ?? "—"}</span> {t("course.detail.studentsWord", { count: students?.length || 0 })}
             </div>
             <div className="flex items-center gap-1.5 text-sm text-muted-foreground">
               <FileText className="h-4 w-4" />
@@ -726,16 +726,16 @@ export default function TeacherCourseDetail() {
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               <Card className="text-center p-6">
-                <div className="text-3xl font-bold text-primary">{students?.length || 0}</div>
+                <div className="text-3xl font-bold text-primary">{students?.length ?? "—"}</div>
                 <div className="text-sm text-muted-foreground mt-1">{t("course.detail.enrolledStudents")}</div>
               </Card>
               <Card className="text-center p-6">
-                <div className="text-3xl font-bold text-primary">{assignments?.length || 0}</div>
+                <div className="text-3xl font-bold text-primary">{assignments?.length ?? "—"}</div>
                 <div className="text-sm text-muted-foreground mt-1">{t("course.detail.tabs.assignments")}</div>
               </Card>
               <Card className="text-center p-6">
                 <div className="text-3xl font-bold text-success">
-                  {attendance?.length || 0}
+                  {attendance?.length ?? "—"}
                 </div>
                 <div className="text-sm text-muted-foreground mt-1">{t("course.detail.attendanceRecords")}</div>
               </Card>
@@ -750,7 +750,7 @@ export default function TeacherCourseDetail() {
               <CardHeader>
                 <CardTitle>{t("course.detail.enrolledStudents")}</CardTitle>
                 <CardDescription>
-                  {t("course.detail.studentsEnrolledIn", { count: students?.length || 0 })}
+                  {students && t("course.detail.studentsEnrolledIn", { count: students.length })}
                 </CardDescription>
               </CardHeader>
               <CardContent>
@@ -830,7 +830,7 @@ export default function TeacherCourseDetail() {
               </CardHeader>
               <CardContent className="space-y-4">
                 <div className="flex gap-2">
-                  <Button
+                  <Button aria-pressed={resourceType === "link"}
                     variant={resourceType === "link" ? "default" : "outline"}
                     size="sm"
                     onClick={() => setResourceType("link")}
@@ -838,7 +838,7 @@ export default function TeacherCourseDetail() {
                     <Link2 className="h-3.5 w-3.5 mr-1.5" />
                     {t("teacher.resources.link")}
                   </Button>
-                  <Button
+                  <Button aria-pressed={resourceType === "file"}
                     variant={resourceType === "file" ? "default" : "outline"}
                     size="sm"
                     onClick={() => setResourceType("file")}

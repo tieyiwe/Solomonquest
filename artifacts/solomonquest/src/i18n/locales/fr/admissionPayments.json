@@ -4,6 +4,7 @@
   "total": "Total",
   "refundable": "Si l'école refuse la candidature, cette somme vous est entièrement rendue.",
   "cancelled": "Paiement annulé. Vous pouvez payer depuis cette page quand vous serez prêt.",
+  "stillConfirming": "Si vous venez de payer : votre paiement est encore en cours de confirmation et s'affichera ici. Ne payez pas une deuxième fois.",
   "paidToast": "Paiement reçu. Merci !",
   "payCard": "Payer {{amount}} par carte",
   "confirmedBySchool": "Dès l'arrivée de votre paiement, {{school}} le confirme et vous recevez un e-mail.",

@@ -1,4 +1,6 @@
 {
+  "tagging_one": "{{count}} personne mentionnée. Tapez @ pour en mentionner d'autres.",
+  "tagging_other": "{{count}} personnes mentionnées. Tapez @ pour en mentionner d'autres.",
   "title": "Forum de l'école",
   "subtitle": "Posez vos questions, partagez des nouvelles et discutez des sujets de cours.",
   "newTopic": "Nouveau sujet",

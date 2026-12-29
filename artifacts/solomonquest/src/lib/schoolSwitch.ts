@@ -36,7 +36,11 @@ function readLinked(): LinkedSchool[] {
 }
 
 function writeLinked(list: LinkedSchool[]): void {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
+  } catch {
+    /* storage full or unavailable: signing in still works, only not remembered */
+  }
 }
 
 export function getLinkedSchools(): LinkedSchool[] {

@@ -61,6 +61,14 @@ export function sponsorshipPayload(d: SponsorDraft, min: number) {
   };
 }
 
+/** The box a missing answer belongs to. */
+const boxOf = (missing: string, d: SponsorDraft) =>
+  missing === "studentName" ? (d.studentFirstName.trim() ? "sp-last" : "sp-first")
+  : missing === "studentEmail" || missing === "sameEmail" ? "sp-email"
+  : missing === "emailsDiffer" ? "sp-email2"
+  : missing === "relationship" ? (d.relationship === "other" ? "sp-relationship-other" : "sp-relationship")
+  : `sp-${missing}`;
+
 export function SponsorStep({
   schoolName,
   sponsorEmail,
@@ -112,8 +120,8 @@ export function SponsorStep({
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="sp-email2">{t("giving.sponsor.studentEmailAgain")} *</Label>
-              <Input id="sp-email2" type="email" inputMode="email" autoComplete="off" maxLength={254} aria-invalid={emailsDiffer} value={value.studentEmailAgain} onChange={(e) => set({ studentEmailAgain: e.target.value })} />
-              {emailsDiffer && <p className="text-xs text-destructive">{t("giving.sponsor.missing.emailsDiffer")}</p>}
+              <Input id="sp-email2" type="email" inputMode="email" autoComplete="off" maxLength={254} aria-invalid={emailsDiffer} aria-describedby={emailsDiffer ? "sp-email2-problem" : undefined} value={value.studentEmailAgain} onChange={(e) => set({ studentEmailAgain: e.target.value })} />
+              {emailsDiffer && <p id="sp-email2-problem" className="text-xs text-destructive">{t("giving.sponsor.missing.emailsDiffer")}</p>}
             </div>
           </div>
           <p className="text-xs text-muted-foreground">{t("giving.sponsor.surprise", { school: schoolName })}</p>
@@ -180,7 +188,9 @@ export function SponsorStep({
           data-testid="sponsor-continue"
           onClick={() => {
             setTried(true);
-            if (!missing) onContinue();
+            if (!missing) return onContinue();
+            // To the box the message is about, for the keyboard and a screen reader.
+            document.getElementById(boxOf(missing, value))?.focus();
           }}
         >
           {t("common.continue")}<ArrowRight className="ml-2 h-4 w-4" />

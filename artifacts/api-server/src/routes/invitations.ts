@@ -765,6 +765,19 @@ router.post(
       }
 
       if (invitation.status === "accepted") {
+        // Accepted by this very person, whose answer was lost on the way back:
+        // they are in, and pressing the button again says so. Anyone else, or
+        // someone who has left or moved on since, gets the refusal.
+        const mine = must(await supabaseAdmin.from("profiles").select("email, role, school_id").eq("id", userId!).maybeSingle());
+        if (
+          (mine?.email as string | null)?.toLowerCase().trim() === invitation.email.toLowerCase().trim() &&
+          mine?.school_id === invitation.school_id && mine?.role === invitation.role &&
+          (await getMembership(userId!, invitation.school_id))?.role === invitation.role &&
+          (await schoolOpen(invitation.school_id as string))
+        ) {
+          res.json({ success: true, role: invitation.role, schoolId: invitation.school_id });
+          return;
+        }
         res.status(410).json({ error: "Invitation has already been accepted" });
         return;
       }

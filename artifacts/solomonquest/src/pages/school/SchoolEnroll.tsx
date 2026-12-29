@@ -1,6 +1,7 @@
 import { PrerequisiteNote } from "@/components/public/PrerequisiteNote";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useKeptState, useOnChange } from "@/lib/keptState";
+import { useSteps } from "@/lib/steps";
 import { paymentCodeMessage } from "@/lib/paymentErrors";
 import { LoadFailed } from "@/components/common/States";
 import { loadFailed } from "@/lib/okJson";
@@ -70,6 +71,9 @@ export default function SchoolEnroll() {
   const [done, setDone] = useKeptState<EnrollResult | null>(keep + "done", null);
   const [error, setError] = useState<string | null>(null);
   useOnChange(() => setStep(isGuest ? "details" : "review"), [isGuest]);
+  // A guest's two steps (someone signed in has one).
+  const setStepNo = useCallback((n: number) => setStep(n > 0 ? "review" : "details"), [setStep]);
+  const { goTo, heading: stepHeading, leaving } = useSteps<HTMLDivElement>(isGuest && step === "review" ? 1 : 0, setStepNo, isGuest && step === "review" && !done);
 
   const { data: school, isLoading: isSchoolLoading, error: schoolError, refetch: refetchSchool } = useGetSchoolBySlug(slug, { query: { queryKey: getGetSchoolBySlugQueryKey(slug), enabled: !!slug } });
   const schoolErr = schoolError as { status?: number; data?: unknown } | null;
@@ -142,6 +146,7 @@ export default function SchoolEnroll() {
           ? await fetch("/api/guest-applications/fee-checkout", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token: r.statusToken }) }).then(async (x) => ({ ok: x.ok, body: (await x.json().catch(() => ({}))) as { url?: string; code?: string } }))
           : await api<{ url?: string }>(`/applications/${r.id}/fee-checkout`, { method: "POST" }).then((b) => ({ ok: true, body: b as { url?: string; code?: string } }));
         if (co.ok && co.body.url) {
+          leaving();
           window.location.href = co.body.url;
           return;
         }
@@ -160,7 +165,7 @@ export default function SchoolEnroll() {
       let r: EnrollResult;
       if (isGuest) {
         if (!guest.verification) {
-          setStep("details");
+          goTo(0);
           toast.error(t("schoolSite.guest.verifyFirst"));
           return;
         }
@@ -173,7 +178,7 @@ export default function SchoolEnroll() {
         if (!res.ok) {
           if (body.code === "email_not_verified") {
             setGuest((g) => ({ ...g, verification: null }));
-            setStep("details");
+            goTo(0);
             toast.error(t("schoolSite.guest.verifyAgain"));
             return;
           }
@@ -262,12 +267,12 @@ export default function SchoolEnroll() {
             schoolName={school.name}
             value={guest}
             onChange={setGuest}
-            onContinue={() => setStep("review")}
+            onContinue={() => goTo(1)}
             signInHref={signInHref}
             enrollCourseId={courseId}
           />
         ) : (
-          <div className="space-y-5" data-testid="enroll-review">
+          <div className="space-y-5 focus:outline-none" data-testid="enroll-review" ref={stepHeading} tabIndex={-1} role="group" aria-label={t("schoolSite.apply.steps.review")}>
             <Card>
               <CardHeader className="pb-2">
                 <CardTitle className="text-base flex items-center gap-2">
@@ -336,7 +341,7 @@ export default function SchoolEnroll() {
 
             <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-between">
               {isGuest ? (
-                <Button variant="outline" onClick={() => setStep("details")}>
+                <Button variant="outline" onClick={() => goTo(0)}>
                   <ArrowLeft className="mr-2 h-4 w-4" />
                   {t("common.back")}
                 </Button>

@@ -7,10 +7,12 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { StudentLayout } from "@/components/layout/StudentLayout";
 import PageHeader from "@/components/layout/PageHeader";
 import { supabase } from "@/lib/supabase";
+import { useAuth } from "@/contexts/AuthContext";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { LoadFailed } from "@/components/common/States";
 import { toast } from "sonner";
 import { CreditCard, Loader2, Wallet } from "lucide-react";
 import { t, hasKey, getLocale } from "@/i18n";
@@ -69,12 +71,13 @@ const MIN_FLEXIBLE_CENTS = 100;
  */
 export default function StudentTuition() {
   const search = useSearch();
+  const { user } = useAuth();
   const queryClient = useQueryClient();
   const [payingId, setPayingId] = useState<string | null>(null);
   // Flexible balances: the amount the student chose to pay now, per charge.
   const [flexAmount, setFlexAmount] = useState<Record<string, string>>({});
 
-  const { data: payments, isLoading, isError } = useQuery<TuitionPayment[]>({
+  const { data: payments, isLoading, isError, refetch: refetchPayments } = useQuery<TuitionPayment[]>({
     queryKey: ["tuition-payments-me"],
     // Always fresh: a payment recorded or a Zelle report confirmed by the
     // school must show up as soon as the student comes back to the page.
@@ -87,10 +90,12 @@ export default function StudentTuition() {
   });
 
   // Ledger-based balance (billed, paid, discounts, outstanding), payment
-  // history with receipts and the school's payment instructions. Optional:
-  // if it can't load, the page still shows the plans below.
-  const { data: statement } = useQuery<StatementPayload>({
+  // history with receipts and the school's payment instructions. If it can't
+  // load, the plans below are still shown, and nothing is said about what is
+  // owed or how to pay: only the ledger knows (Zelle, discounts, card payments on or off).
+  const { data: statement, isLoading: statementLoading, isError: statementFailed, refetch: refetchStatement } = useQuery<StatementPayload>({
     queryKey: ["tuition-statement-me"],
+    enabled: !!user?.schoolId, // an account without a school has none
     queryFn: async () => {
       const res = await fetch("/api/tuition/me/statement", { headers: await authHeaders() });
       // An error, not null: a refresh that fails keeps the balance and the pay buttons on screen.
@@ -102,14 +107,17 @@ export default function StudentTuition() {
   // Ledger allocation per installment: what's applied / left, partial, overdue.
   const remainingById = new Map((statement?.statement.items ?? []).map((i) => [i.id, i]));
   // Card payments only when the school has them (Stripe is optional).
-  const canPayOnline = statement?.onlinePayments === true;
+  const canPayOnline = statement ? statement.onlinePayments === true : null;
 
   useEffect(() => {
     const checkout = new URLSearchParams(search).get("checkout");
     if (checkout === "success") {
       toast.success(t("student.tuition.paymentReceived"));
-      queryClient.invalidateQueries({ queryKey: ["tuition-payments-me"] });
-      queryClient.invalidateQueries({ queryKey: ["tuition-statement-me"] });
+      // Stripe tells the server a moment later: read again, or the balance still asks for what was just paid.
+      for (const wait of [0, 4000, 12000]) setTimeout(() => {
+        queryClient.invalidateQueries({ queryKey: ["tuition-payments-me"] });
+        queryClient.invalidateQueries({ queryKey: ["tuition-statement-me"] });
+      }, wait);
     } else if (checkout === "cancelled") {
       toast.info(t("student.tuition.paymentCancelled"));
     }
@@ -135,34 +143,22 @@ export default function StudentTuition() {
   };
 
   const all = payments ?? [];
-  const totalOwed = all.reduce((s, p) => s + (p.amountCents ?? 0), 0);
-  const totalPaid = all.reduce(
-    (s, p) =>
-      s +
-      (p.installments.length
-        ? p.installments.filter((i) => i.status === "paid").reduce((t, i) => t + i.amountCents, 0)
-        : p.status === "paid" ? p.amountCents : 0),
-    0
-  );
-  const currency = all[0]?.currency ?? "usd";
 
   return (
     <StudentLayout>
       <div className="space-y-6 sq-wrap-buttons">
         <PageHeader title={t("student.tuition.title")} icon={Wallet} description={t("student.tuition.description")} />
 
-        {isLoading ? (
+        {isLoading || statementLoading ? (
           <div className="space-y-3">
             <Skeleton className="h-24 w-full" />
             <Skeleton className="h-48 w-full" />
           </div>
         ) : isError && !payments ? (
-          <Card>
-            <CardContent className="py-10 text-center text-muted-foreground">{t("student.tuition.loadError")}</CardContent>
-          </Card>
+          <LoadFailed onRetry={() => void refetchPayments()} />
         ) : all.length === 0 && statement?.sponsorships?.length && !statement.statement.items.length && !statement.entries.length ? (
           <SponsorshipNote sponsorships={statement.sponsorships} />
-        ) : all.length === 0 && !(statement && (statement.statement.items.length > 0 || statement.entries.length > 0)) ? (
+        ) : all.length === 0 && !(statement && (statement.statement.items.length > 0 || statement.entries.length > 0)) && !statementFailed ? (
           <Card>
             <CardContent className="py-12 text-center space-y-2">
               <Wallet className="h-8 w-8 mx-auto text-muted-foreground" aria-hidden="true" />
@@ -187,11 +183,7 @@ export default function StudentTuition() {
                 />
               </>
             ) : (
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-                <Card><CardContent className="pt-6"><p className="text-xs text-muted-foreground">{t("student.tuition.total")}</p><p className="text-2xl font-semibold">{money(totalOwed, currency)}</p></CardContent></Card>
-                <Card><CardContent className="pt-6"><p className="text-xs text-muted-foreground">{t("student.tuition.paid")}</p><p className="text-2xl font-semibold text-success">{money(totalPaid, currency)}</p></CardContent></Card>
-                <Card><CardContent className="pt-6"><p className="text-xs text-muted-foreground">{t("student.tuition.balance")}</p><p className="text-2xl font-semibold">{money(Math.max(totalOwed - totalPaid, 0), currency)}</p></CardContent></Card>
-              </div>
+              <LoadFailed onRetry={() => void refetchStatement()} />
             )}
 
             {all.map((p) => {
@@ -231,7 +223,7 @@ export default function StudentTuition() {
                     </div>
                     {fullyPaid ? (
                       <Badge className="bg-success/10 text-success self-start sm:self-auto">{t("student.tuition.paidInFull")}</Badge>
-                    ) : !canPayOnline ? (
+                    ) : canPayOnline === null ? null : !canPayOnline ? (
                       <Badge variant="outline" className="shrink-0 self-start sm:self-auto">{t("student.tuition.payDirectly")}</Badge>
                     ) : (
                       <Button onClick={() => payNext(p.id)} disabled={payingId !== null} className="gap-2 shrink-0 w-full sm:w-auto min-h-11 sm:min-h-9">
@@ -299,7 +291,8 @@ function FlexibleChargeCard({
   remainingCents: number;
   dueDate: string | null;
   overdue: boolean;
-  canPayOnline: boolean;
+  /** null: not known. */
+  canPayOnline: boolean | null;
   paying: boolean;
   busy: boolean;
   value: string | undefined;
@@ -331,7 +324,7 @@ function FlexibleChargeCard({
         </div>
         {remainingCents <= 0 ? (
           <Badge className="bg-success/10 text-success">{t("student.tuition.paidInFull")}</Badge>
-        ) : !canPayOnline ? (
+        ) : canPayOnline === null ? null : !canPayOnline ? (
           <Badge variant="outline">{t("student.tuition.payDirectly")}</Badge>
         ) : (
           <form

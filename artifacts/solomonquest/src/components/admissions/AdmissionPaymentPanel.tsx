@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { StillConfirming } from "@/components/payments/StillConfirming";
 import { dropReturnParam } from "@/lib/returnParam";
 import { useSearch } from "wouter";
 import { AlertTriangle, CheckCircle2, CreditCard, Landmark, Loader2, Wallet } from "lucide-react";
@@ -91,6 +92,7 @@ export function AdmissionPaymentPanel({ payment, applicationStatus, school, stud
   const [agreed, setAgreed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [checking, setChecking] = useState(false);
+  const [unconfirmed, setUnconfirmed] = useState(false);
   const handledReturn = useRef(false);
   const amount = formatMoneyCents(payment.amountCents, payment.currency);
 
@@ -118,7 +120,10 @@ export function AdmissionPaymentPanel({ payment, applicationStatus, school, stud
         dropReturnParam("paid");
         return;
       }
-      if (tries >= 5) return setChecking(false);
+      if (tries >= 5) {
+        setUnconfirmed(true);
+        return setChecking(false);
+      }
       setTimeout(() => void tick(), 2000);
     };
     void tick();
@@ -216,6 +221,7 @@ export function AdmissionPaymentPanel({ payment, applicationStatus, school, stud
 
         {!payment.needsTerms && (
           <div className="space-y-4" data-testid="admission-ways">
+            {unconfirmed && <StillConfirming />}
             {ways?.card && (
               <div className="space-y-1.5">
                 <Button className="w-full sm:w-auto" onClick={() => void run("checkout")} disabled={busy || checking} data-testid="admission-pay-card">

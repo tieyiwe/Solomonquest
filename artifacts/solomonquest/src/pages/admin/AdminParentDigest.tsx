@@ -277,7 +277,9 @@ export default function AdminParentDigest() {
         const p = await apiJson<Preview>("/api/parent-digest/preview", { method: "POST", json: { studentId, settings: settingsBody(form) } });
         if (seq === previewSeq.current) setPreview(p);
       } catch (e) {
-        if (seq === previewSeq.current) setPreviewError(e instanceof Error ? e.message : t("admin.digest.previewFailed"));
+        if (seq !== previewSeq.current) return;
+        setPreview(null); // it may be another child's
+        setPreviewError(e instanceof Error ? e.message : t("admin.digest.previewFailed"));
       } finally {
         if (seq === previewSeq.current) setPreviewLoading(false);
       }
@@ -605,9 +607,9 @@ export default function AdminParentDigest() {
                           {preview.parentOptedOut && <> <Badge variant="outline" className="ml-1">{t("admin.digest.turnedOff")}</Badge></>}
                         </p>
                       )}
-                      {previewError && <p className="text-sm text-destructive">{previewError}</p>}
+                      {previewError && <p className="text-sm text-destructive" role="alert">{previewError}</p>}
 
-                      <Tabs defaultValue="email">
+                      {!previewError && <Tabs defaultValue="email">
                         <TabsList>
                           <TabsTrigger value="email"><Mail className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />{t("admin.digest.email")}</TabsTrigger>
                           <TabsTrigger value="inapp"><Bell className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />{t("admin.digest.inApp")}</TabsTrigger>
@@ -648,7 +650,7 @@ export default function AdminParentDigest() {
                             <Skeleton className="h-28 w-full" />
                           )}
                         </TabsContent>
-                      </Tabs>
+                      </Tabs>}
                     </>
                   )}
                 </CardContent>

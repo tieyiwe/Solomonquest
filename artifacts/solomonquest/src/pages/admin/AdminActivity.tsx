@@ -184,12 +184,12 @@ export default function AdminActivity() {
             </p>
             <div className="mt-2.5 flex items-baseline gap-3">
               {isLoading ? <Skeleton className="h-10 w-12" /> : <span className="sq-numeral text-[2.75rem] text-foreground">{formatNumber(online?.total ?? 0)}</span>}
-              <h2 id="online-heading" className="text-[1rem] font-medium text-foreground">{t("admin.activity.onlineNowTitle")}</h2>
+              <h2 id="online-heading" className="text-[1rem] font-medium text-foreground">{t("admin.activity.onlineNowTitle", { count: online?.total ?? 0 })}</h2>
             </div>
             <p className="mt-1 text-xs text-muted-foreground">{t("admin.activity.onlineWindow", { count: data?.onlineWindowMinutes ?? 5 })}</p>
             {isLoading ? (
               <div className="mt-4 space-y-3">{Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} className="h-9 w-full" />)}</div>
-            ) : !online || online.people.length === 0 ? (
+            ) : !data ? null : !online || online.people.length === 0 ? (
               <p className="mt-5 rounded-xl bg-muted/50 px-3.5 py-3 text-sm text-muted-foreground">{t("admin.activity.nobodyOnline")}</p>
             ) : (
               <ul className="mt-4 max-h-[22rem] divide-y divide-border/70 overflow-y-auto pr-1">
@@ -319,7 +319,7 @@ export default function AdminActivity() {
               <div className="space-y-3 p-5">{Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-10 w-full" />)}</div>
             ) : !data || data.active.people.length === 0 ? (
               <p className="px-6 py-12 text-center text-sm text-muted-foreground">
-                {q || role !== "all" ? t("admin.activity.noMatch") : t("admin.activity.nobodyActive")}
+                {!data ? t("common.loadFailed") : q || role !== "all" ? t("admin.activity.noMatch") : t("admin.activity.nobodyActive")}
               </p>
             ) : (
               <>

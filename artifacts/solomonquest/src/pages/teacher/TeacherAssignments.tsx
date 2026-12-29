@@ -243,7 +243,7 @@ function SubmissionsPanel({
   dueDate?: string | null;
   onClose: () => void;
 }) {
-  const { data: submissions, isLoading, refetch } = useListSubmissions(assignmentId, {
+  const { data: submissions, isLoading, isError, refetch } = useListSubmissions(assignmentId, {
     query: { enabled: !!assignmentId },
   });
   const gradeSubmission = useGradeSubmission();
@@ -280,7 +280,7 @@ function SubmissionsPanel({
         <div>
           <CardTitle className="text-sm">{t("assignment.submissionsFor", { title: assignmentTitle })}</CardTitle>
           <CardDescription className="text-xs mt-0.5">
-            {t("assignment.submissionCount", { count: submissions?.length ?? 0 })}
+            {submissions && t("assignment.submissionCount", { count: submissions.length })}
           </CardDescription>
         </div>
         <Button variant="ghost" size="sm" onClick={onClose} aria-label={t("common.close")}>
@@ -649,7 +649,7 @@ function AssignmentFormDialog({
             <Label>{t("assignment.form.type")}</Label>
             <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,8rem),1fr))] gap-2">
               {(["standard", "video"] as const).map((type) => (
-                <button
+                <button aria-pressed={form.assignment_type === type}
                   key={type}
                   type="button"
                   onClick={() => setForm((f) => ({ ...f, assignment_type: type }))}
@@ -974,7 +974,7 @@ export function CourseAssignmentsPanel({
     }
   });
 
-  const { data: assignments, isLoading } = useListAssignments(courseId, {
+  const { data: assignments, isLoading, isError, refetch } = useListAssignments(courseId, {
     query: { enabled: !!courseId },
   });
 
@@ -988,7 +988,7 @@ export function CourseAssignmentsPanel({
         </div>
         <span className="font-semibold text-sm">{courseName}</span>
         <Badge variant="outline" className="ml-1 text-xs">
-          {assignments?.length ?? 0}
+          {assignments?.length ?? "—"}
         </Badge>
       </div>
 
@@ -999,6 +999,8 @@ export function CourseAssignmentsPanel({
               <Skeleton key={i} className="h-16 w-full rounded-lg" />
             ))}
           </div>
+        ) : isError && !assignments ? (
+          <LoadFailed onRetry={() => void refetch()} />
         ) : assignments && assignments.length > 0 ? (
           assignments.map((assignment) => (
             <Card
@@ -1066,7 +1068,7 @@ export function CourseAssignmentsPanel({
                         <Trash2 className="h-3.5 w-3.5" />
                       </Button>
                     )}
-                    <Button
+                    <Button aria-expanded={viewSubmissionsFor === assignment.id}
                       size="sm"
                       variant={viewSubmissionsFor === assignment.id ? "default" : "outline"}
                       onClick={() =>

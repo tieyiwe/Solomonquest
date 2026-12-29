@@ -85,8 +85,9 @@ export default function StudentProfilePage() {
       setProfile(prof);
       setCourses(courseList ?? []);
       setApplications(apps ?? []);
-    }).catch(() => {
+    }).catch((e) => {
       setFailed(true);
+      toast.error(e.message ?? t("common.loadFailed"));
     }).finally(() => setLoading(false));
   }, [user, attempt]);
 
@@ -105,8 +106,15 @@ export default function StudentProfilePage() {
 
   if (!profile) {
     return (
-      <div className="min-h-screen flex items-center justify-center">
-        {failed ? <LoadFailed onRetry={() => setAttempt((n) => n + 1)} /> : <p className="text-muted-foreground">{t("profile.student.notFound")}</p>}
+      <div className="min-h-screen bg-background">
+        <SchoolTopBar title={t("nav.profile")} />
+        <main className="p-6">
+          {failed ? (
+            <LoadFailed onRetry={() => { setLoading(true); setAttempt((n) => n + 1); }} />
+          ) : (
+            <p className="py-16 text-center text-muted-foreground">{t("profile.student.notFound")}</p>
+          )}
+        </main>
       </div>
     );
   }

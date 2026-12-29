@@ -1,4 +1,5 @@
 {
+  "editSubscriptionOf": "Edit subscription: {{name}}",
   "failedToLoadSchoolRequests": "Failed to load school requests",
   "requestRejected": "Request rejected.",
   "failedToLoadUsageData": "Failed to load usage data",
@@ -119,6 +120,13 @@
   "allSchools": "All Schools",
   "email": "Email",
   "codes": {
+    "school_deleted": "School deleted",
+    "school_restored": "School restored",
+    "user_suspended": "Person suspended",
+    "user_deleted": "Person deleted",
+    "settings_updated": "Settings changed",
+    "school_created": "School created",
+    "role_changed": "Role changed",
     "super_admin": "super_admin",
     "admin": "admin",
     "teacher": "teacher",

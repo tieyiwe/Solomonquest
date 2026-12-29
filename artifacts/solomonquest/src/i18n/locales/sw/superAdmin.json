@@ -1,4 +1,5 @@
 {
+  "editSubscriptionOf": "Hariri usajili: {{name}}",
   "failedToLoadSchoolRequests": "Imeshindwa kupakia maombi ya shule",
   "requestRejected": "Ombi limekataliwa.",
   "failedToLoadUsageData": "Imeshindwa kupakia data ya matumizi",
@@ -119,6 +120,13 @@
   "allSchools": "Shule zote",
   "email": "Barua pepe",
   "codes": {
+    "school_deleted": "Shule imefutwa",
+    "school_restored": "Shule imerejeshwa",
+    "user_suspended": "Mtu amesimamishwa",
+    "user_deleted": "Mtu amefutwa",
+    "settings_updated": "Mipangilio imebadilishwa",
+    "school_created": "Shule imeundwa",
+    "role_changed": "Jukumu limebadilishwa",
     "super_admin": "Msimamizi mkuu",
     "admin": "Msimamizi",
     "teacher": "Mwalimu",

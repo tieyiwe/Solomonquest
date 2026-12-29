@@ -453,10 +453,10 @@ function GradingPanel({
 // ── Gradebook Table ───────────────────────────────────────────────────────────
 
 function CourseGradebook({ courseId, courseTitle }: { courseId: string; courseTitle: string }) {
-  const { data: students, isLoading: isLoadingStudents } = useGetCourseStudents(courseId, {
+  const { data: students, isLoading: isLoadingStudents, isError: studentsFailed, refetch: refetchStudents } = useGetCourseStudents(courseId, {
     query: { enabled: !!courseId },
   });
-  const { data: assignments, isLoading: isLoadingAssignments } = useListAssignments(courseId, {
+  const { data: assignments, isLoading: isLoadingAssignments, isError: assignmentsFailed, refetch: refetchAssignments } = useListAssignments(courseId, {
     query: { enabled: !!courseId },
   });
 
@@ -544,6 +544,10 @@ function CourseGradebook({ courseId, courseTitle }: { courseId: string; courseTi
         <Skeleton className="h-48 w-full" />
       </div>
     );
+  }
+
+  if ((studentsFailed && !students) || (assignmentsFailed && !assignments)) {
+    return <LoadFailed onRetry={() => { void refetchStudents(); void refetchAssignments(); }} />;
   }
 
   const assignmentList = assignments || [];
@@ -791,7 +795,7 @@ function SubmissionFetcher({
   assignmentId: string;
   onData: (subs: any[]) => void;
 }) {
-  const { data } = useListSubmissions(assignmentId, {
+  const { data, isError, refetch } = useListSubmissions(assignmentId, {
     query: {
       enabled: !!assignmentId,
     },
@@ -809,7 +813,8 @@ function SubmissionFetcher({
     }
   }, [assignmentId, data, onData]);
 
-  return null;
+  // Its column would read as "nobody handed anything in".
+  return isError && !data ? <LoadFailed className="mb-3" onRetry={() => void refetch()} /> : null;
 }
 
 // ── Main Page ─────────────────────────────────────────────────────────────────
@@ -874,7 +879,7 @@ export default function TeacherGradebook() {
             {/* Course cards */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
               {courses.map((course) => (
-                <button
+                <button aria-pressed={selectedCourseId === course.id}
                   key={course.id}
                   onClick={() =>
                     setSelectedCourseId(selectedCourseId === course.id ? null : course.id)

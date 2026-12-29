@@ -424,6 +424,7 @@ export async function waitlistJourneys(env) {
       await form.locator("button[type=submit]").click();
       await page.getByTestId("waitlist-joined").waitFor({ timeout: 8000 });
       expect((await page.getByTestId("closed-meanwhile").count()) === 0, "still says it wasn't sent, next to the thank-you");
+      expect(await page.evaluate(() => window.dispatchEvent(new Event("beforeunload", { cancelable: true }))), "nothing is left to send, and the browser still asks before leaving");
     });
     expect(one("select string_agg(w.name || '|' || w.email || '|' || p.name, ',') from application_waitlist w join programs p on p.id = w.program_id") === "Clara Closed|clara@wait.test|QXW Nursing", "stored: " + one("select coalesce(string_agg(name || '|' || email, ','), '') from application_waitlist"));
   });

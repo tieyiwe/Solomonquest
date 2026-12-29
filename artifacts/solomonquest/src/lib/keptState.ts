@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type DependencyList, type Dispatch, type SetStateAction } from "react";
+import type { FieldValues, UseFormReturn } from "react-hook-form";
 
 /**
  * Changing the language remounts the whole app (I18nProvider), so a form kept
@@ -29,6 +30,22 @@ export function useKeptState<T>(key: string, initial: T | (() => T)): [T, Dispat
     if (!handingOver()) kept.delete(key);
   }, [key]);
   return [value, setValue];
+}
+
+/** The same for a react-hook-form form: what was typed is put back after a language change, and only then. */
+export function useKeptForm<T extends FieldValues>(key: string, form: UseFormReturn<T>, onRestored?: (values: T) => void): void {
+  useEffect(() => {
+    if (handingOver() && kept.has(key)) {
+      const values = kept.get(key) as T;
+      form.reset(values, { keepDefaultValues: true });
+      onRestored?.(values);
+    }
+    kept.delete(key);
+    return () => {
+      if (handingOver()) kept.set(key, form.getValues());
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
 }
 
 /** An effect for when something CHANGES: not run on the first render (which may be a hand-over). */

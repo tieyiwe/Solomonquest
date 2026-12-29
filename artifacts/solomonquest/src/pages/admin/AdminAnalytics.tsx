@@ -251,21 +251,22 @@ export default function AdminAnalytics() {
 
   const [analytics, setAnalytics] = useState<AdminAnalyticsData | null>(null);
   const [analyticsLoading, setAnalyticsLoading] = useState(true);
-  const [attempt, setAttempt] = useState(0);
-  // Figures that couldn't be read are not zeros, on screen or in the export.
-  const failed = (!statsLoading && !stats) || (!analyticsLoading && !analytics);
 
+  // Figures that couldn't be read are not zeros or "no data", on screen or in the export.
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
+    setFailed(false);
     setStatsLoading(true);
     setAnalyticsLoading(true);
     apiFetch<DashboardStats>("/api/dashboard/admin/stats")
       .then(setStats)
-      .catch(() => toast.error(t("admin.analytics.statsFailed")))
+      .catch(() => { setFailed(true); toast.error(t("admin.analytics.statsFailed")); })
       .finally(() => setStatsLoading(false));
 
     apiFetch<AdminAnalyticsData>("/api/analytics/admin")
       .then(setAnalytics)
-      .catch(() => toast.error(t("admin.analytics.analyticsFailed")))
+      .catch(() => { setFailed(true); toast.error(t("admin.analytics.analyticsFailed")); })
       .finally(() => setAnalyticsLoading(false));
   }, [attempt]);
 
@@ -374,7 +375,7 @@ export default function AdminAnalytics() {
                       <FunnelBar label={t("admin.analytics.rejected")} value={funnel.rejected} total={funnelTotal} color="bg-destructive" />
                     </>
                   ) : (
-                    <p className="text-sm text-muted-foreground text-center py-4">{t("admin.analytics.noApplicationData")}</p>
+                    <p className="text-sm text-muted-foreground text-center py-4">{(failed && !analytics ? "—" : t("admin.analytics.noApplicationData"))}</p>
                   )}
                 </CardContent>
               </Card>
@@ -435,7 +436,7 @@ export default function AdminAnalytics() {
                       ) : (
                         <tr>
                           <td colSpan={3} className="px-4 py-10 text-center text-muted-foreground text-sm">
-                            {t("admin.analytics.noCourseData")}
+                            {(failed && !analytics ? "—" : t("admin.analytics.noCourseData"))}
                           </td>
                         </tr>
                       )}
@@ -482,7 +483,7 @@ export default function AdminAnalytics() {
                       </div>
                     </>
                   ) : (
-                    <p className="text-sm text-muted-foreground text-center py-4">{t("admin.analytics.noActivityData")}</p>
+                    <p className="text-sm text-muted-foreground text-center py-4">{(failed && !analytics ? "—" : t("admin.analytics.noActivityData"))}</p>
                   )}
                 </CardContent>
               </Card>
@@ -537,7 +538,7 @@ export default function AdminAnalytics() {
                         ) : (
                           <tr>
                             <td colSpan={3} className="px-4 py-10 text-center text-muted-foreground text-sm">
-                              {t("admin.analytics.noTeacherData")}
+                              {(failed && !analytics ? "—" : t("admin.analytics.noTeacherData"))}
                             </td>
                           </tr>
                         )}

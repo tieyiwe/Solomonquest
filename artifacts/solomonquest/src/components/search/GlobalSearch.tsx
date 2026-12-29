@@ -10,6 +10,7 @@ import {
   LifeBuoy, BookOpenCheck, Clock, Zap, Sparkles,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { RememberOpener, useReturnFocus } from "@/hooks/use-return-focus";
 import { LoadFailed } from "@/components/common/States";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/lib/supabase";
@@ -143,6 +144,7 @@ const PALETTE_CLASS =
   "data-[state=open]:animate-in data-[state=open]:fade-in-0 md:data-[state=open]:zoom-in-95 motion-reduce:animate-none";
 
 export function GlobalSearch() {
+  const { opener, onCloseAutoFocus } = useReturnFocus();
   const { user } = useAuth();
   const role = user?.role;
   const [, navigate] = useLocation();
@@ -183,6 +185,7 @@ export function GlobalSearch() {
     if (!open) return;
     const trimmed = query.trim();
     if (debounceRef.current) clearTimeout(debounceRef.current);
+    const thisRequestId = ++requestIdRef.current;
     setFailed(false);
 
     if (trimmed.length < 2) {
@@ -192,7 +195,6 @@ export function GlobalSearch() {
     }
 
     setIsLoading(true);
-    const thisRequestId = ++requestIdRef.current;
     debounceRef.current = setTimeout(() => {
       runSearch(trimmed)
         .then((data) => {
@@ -307,7 +309,9 @@ export function GlobalSearch() {
             style={keyboardStyle ? { bottom: keyboardStyle.bottom } : undefined}
             aria-describedby={undefined}
             data-testid="search-palette"
+            onCloseAutoFocus={onCloseAutoFocus}
           >
+            <RememberOpener opener={opener} />
             <DialogPrimitive.Title className="sr-only">{t("search.open")}</DialogPrimitive.Title>
             <CommandPrimitive shouldFilter={false} loop className="flex min-h-0 flex-1 flex-col">
               <div className="flex items-center gap-2 border-b px-3 md:px-4" cmdk-input-wrapper="">
@@ -375,7 +379,7 @@ export function GlobalSearch() {
                 {trimmedQuery.length === 1 && !pageHits.length && !actionHits.length && (
                   <p className="py-6 text-center text-sm text-muted-foreground">{t("search.minChars")}</p>
                 )}
-                {failed && <LoadFailed onRetry={() => setAttempt((n) => n + 1)} className="m-2" />}
+                {failed && trimmedQuery.length > 1 && <LoadFailed className="mx-1 my-3" onRetry={() => setAttempt((n) => n + 1)} />}
                 {nothing && trimmedQuery.length > 1 && (
                   <div className="flex flex-col items-center gap-2 py-10 text-center text-sm text-muted-foreground">
                     <Sparkles className="h-5 w-5" aria-hidden="true" />

@@ -9,6 +9,7 @@ import { api, ApiError } from "@/lib/admissions";
 import { switchActiveSchool } from "@/lib/memberships";
 import { setPageMeta } from "@/lib/seo";
 import { PublicLayout } from "@/components/layout/PublicLayout";
+import { LoadFailed } from "@/components/common/States";
 import { Container, PaperBackdrop, PaperCard } from "@/components/public/Primitives";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -102,7 +103,12 @@ export default function AcceptTransfer() {
                   <Loader2 className="h-5 w-5 animate-spin text-ink-soft" aria-hidden="true" />
                 </div>
               ) : loadError || !data ? (
-                <p className="text-sm text-destructive" data-testid="accept-transfer-missing">{ownershipError(loadError)}</p>
+                <div className="space-y-4">
+                  <h1 className="font-serif text-[1.75rem] leading-tight text-ink">{t("ownership.accept.docTitle")}</h1>
+                  {loadError instanceof ApiError && loadError.status < 500 && loadError.status !== 429
+                    ? <p className="text-sm text-destructive" data-testid="accept-transfer-missing">{ownershipError(loadError)}</p>
+                    : <LoadFailed onRetry={() => void refetch()} />}
+                </div>
               ) : (
                 <div className="space-y-5">
                   <div className="flex items-start gap-3">

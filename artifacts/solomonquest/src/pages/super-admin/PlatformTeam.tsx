@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { EmptyState, LoadingRows } from "@/components/common/States";
+import { EmptyState, LoadFailed, LoadingRows } from "@/components/common/States";
 import { supabase } from "@/lib/supabase";
 import { t } from "@/i18n";
 import { formatDateTime } from "@/i18n/format";
@@ -148,11 +148,14 @@ export default function PlatformTeam({ refreshKey }: { refreshKey: number }) {
   const [editing, setEditing] = useState<{ sup: Supervisor; permissions: string[] } | null>(null);
   const [removing, setRemoving] = useState<Supervisor | null>(null);
 
+  const [failed, setFailed] = useState(false);
   const load = useCallback(async () => {
+    setFailed(false);
     setLoading(true);
     try {
       setData((await api("/api/super-admin/platform-team")) as TeamResponse);
     } catch (err) {
+      setFailed(true);
       toast.error(err instanceof Error ? err.message : t("superAdmin.team.failed"));
     } finally {
       setLoading(false);
@@ -249,6 +252,7 @@ export default function PlatformTeam({ refreshKey }: { refreshKey: number }) {
       <LinkNotice result={lastLink} onClose={() => setLastLink(null)} />
 
       {loading && !data && <LoadingRows />}
+      {!loading && failed && !data && <LoadFailed onRetry={() => void load()} />}
 
       {data && !data.setupRequired && data.supervisors.length === 0 && (
         <EmptyState icon={ShieldCheck} title={t("superAdmin.team.emptyTitle")} description={t("superAdmin.team.emptyBody")} />

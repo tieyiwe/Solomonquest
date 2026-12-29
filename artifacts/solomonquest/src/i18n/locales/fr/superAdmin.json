@@ -1,4 +1,5 @@
 {
+  "editSubscriptionOf": "Modifier l'abonnement : {{name}}",
   "failedToLoadSchoolRequests": "Impossible de charger les demandes d'école",
   "requestRejected": "Demande refusée.",
   "failedToLoadUsageData": "Impossible de charger les données d'utilisation",
@@ -119,6 +120,13 @@
   "allSchools": "Toutes les écoles",
   "email": "E-mail",
   "codes": {
+    "school_deleted": "École supprimée",
+    "school_restored": "École rétablie",
+    "user_suspended": "Personne suspendue",
+    "user_deleted": "Personne supprimée",
+    "settings_updated": "Paramètres modifiés",
+    "school_created": "École créée",
+    "role_changed": "Rôle modifié",
     "super_admin": "Super admin",
     "admin": "Admin",
     "teacher": "Enseignant",

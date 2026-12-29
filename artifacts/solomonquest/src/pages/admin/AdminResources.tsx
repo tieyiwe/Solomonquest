@@ -262,6 +262,7 @@ export default function AdminResources() {
   const { user } = useAuth();
   const [resources, setResources] = useState<SchoolResource[]>([]);
   const [loading, setLoading] = useState(false);
+  const [failed, setFailed] = useState(false);
   const [search, setSearch] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("all");
   const [visibilityFilter, setVisibilityFilter] = useState<"all" | Visibility>("all");
@@ -275,11 +276,10 @@ export default function AdminResources() {
   const setField = (key: keyof AddResourceForm, value: string) =>
     setForm((f) => ({ ...f, [key]: value }));
 
-  const [listFailed, setListFailed] = useState(false);
   const fetchResources = useCallback(async () => {
     if (!schoolId) return;
     setLoading(true);
-    setListFailed(false);
+    setFailed(false);
     try {
       const token = await getToken();
       const res = await fetch(`/api/school-resources?school_id=${schoolId}`, {
@@ -289,7 +289,7 @@ export default function AdminResources() {
       const data = await res.json();
       setResources(Array.isArray(data) ? data : data.resources ?? []);
     } catch (err: any) {
-      setListFailed(true);
+      setFailed(true);
       toast.error(err.message || t("admin.resources.loadFailed"));
     } finally {
       setLoading(false);
@@ -414,7 +414,7 @@ export default function AdminResources() {
 
         {/* Category summary chips */}
         <div className="grid grid-cols-3 sm:grid-cols-7 gap-2">
-          <button
+          <button aria-pressed={categoryFilter === "all"}
             onClick={() => setCategoryFilter("all")}
             className={`p-3 rounded-xl border text-left transition-all ${
               categoryFilter === "all"
@@ -426,7 +426,7 @@ export default function AdminResources() {
             <p className="text-xs text-muted-foreground">{t("admin.resources.all")}</p>
           </button>
           {CATEGORIES.map((cat) => (
-            <button
+            <button aria-pressed={categoryFilter === cat}
               key={cat}
               onClick={() => setCategoryFilter(cat === categoryFilter ? "all" : cat)}
               className={`p-3 rounded-xl border text-left transition-all ${
@@ -485,7 +485,7 @@ export default function AdminResources() {
             <Loader2 className="h-8 w-8 mx-auto mb-3 animate-spin opacity-40" />
             <p>{t("admin.resources.loading")}</p>
           </div>
-        ) : listFailed && resources.length === 0 ? (
+        ) : failed && resources.length === 0 ? (
           <LoadFailed onRetry={() => void fetchResources()} />
         ) : filtered.length === 0 ? (
           <div className="text-center py-20 text-muted-foreground">
@@ -530,7 +530,7 @@ export default function AdminResources() {
           <div className="space-y-4 mt-2">
             {/* Mode toggle */}
             <div className="flex rounded-lg border p-1 gap-1 bg-muted/50">
-              <button
+              <button aria-pressed={addMode === "link"}
                 onClick={() => setAddMode("link")}
                 className={`flex-1 flex items-center justify-center gap-2 py-1.5 rounded-md text-sm font-medium transition-colors ${
                   addMode === "link" ? "bg-card shadow-sm text-foreground" : "text-muted-foreground"
@@ -539,7 +539,7 @@ export default function AdminResources() {
                 <Link2 className="h-3.5 w-3.5" />
                 {t("admin.resources.linkUrl")}
               </button>
-              <button
+              <button aria-pressed={addMode === "file"}
                 onClick={() => setAddMode("file")}
                 className={`flex-1 flex items-center justify-center gap-2 py-1.5 rounded-md text-sm font-medium transition-colors ${
                   addMode === "file" ? "bg-card shadow-sm text-foreground" : "text-muted-foreground"

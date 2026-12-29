@@ -177,7 +177,7 @@ function PermissionsTab({ schoolId }: { schoolId: string | undefined }) {
 
       <div className="flex flex-wrap gap-1 border-b pb-0">
         {ROLES.map((role) => (
-          <button
+          <button aria-pressed={activeRole === role.key}
             key={role.key}
             onClick={() => setActiveRole(role.key)}
             className={`px-4 py-2.5 text-sm font-medium border-b-2 transition-colors -mb-px ${
@@ -666,6 +666,8 @@ function SchoolSettingsTab() {
   // Who gets a copy of each submission (api-server lib/submissionCopies.ts).
   const [copies, setCopies] = useState<{ teacher: boolean; admins: boolean; staffIds: string[] }>({ teacher: true, admins: true, staffIds: [] });
   const [staffMembers, setStaffMembers] = useState<Array<{ id: string; firstName?: string | null; lastName?: string | null; email?: string | null }>>([]);
+  const [staffFailed, setStaffFailed] = useState(false);
+  const [staffAttempt, setStaffAttempt] = useState(0);
   const [routingSaving, setRoutingSaving] = useState(false);
 
   // What the boxes were last filled with: the page has two cards, and saving
@@ -704,11 +706,12 @@ function SchoolSettingsTab() {
 
   useEffect(() => {
     if (!school?.id) return;
+    setStaffFailed(false);
     apiFetch(`/api/users?school_id=${school.id}&role=staff`)
-      .then((r) => r.json())
+      .then(okJson)
       .then((data) => setStaffMembers(Array.isArray(data) ? data : []))
-      .catch(() => {});
-  }, [school?.id]);
+      .catch(() => setStaffFailed(true));
+  }, [school?.id, staffAttempt]);
 
   const saveRouting = async () => {
     if (!school?.id) return;
@@ -900,7 +903,9 @@ function SchoolSettingsTab() {
           </div>
           <div className="space-y-2">
             <p className="text-sm font-medium">{t("admin.settings.copies.staff")}</p>
-            {staffMembers.length === 0 ? (
+            {staffFailed ? (
+              <LoadFailed onRetry={() => setStaffAttempt((n) => n + 1)} />
+            ) : staffMembers.length === 0 ? (
               <p className="text-sm text-muted-foreground">{t("admin.settings.noStaff")}</p>
             ) : (
               <ul className="space-y-1.5">
@@ -968,22 +973,21 @@ function RemindersTab({ schoolId }: { schoolId: string | undefined }) {
     class_date: "",
   });
 
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   // Load reminders
   useEffect(() => {
     if (!schoolId) return;
     setLoading(true);
-    apiFetch(`/api/reminders?school_id=${schoolId}`)
-      .then((r) => r.json())
-      .then((data) => {
-        if (Array.isArray(data)) setReminders(data);
-      })
-      .catch(() => {})
+    setFailed(false);
+    // "No reminders", or no teacher to choose, only when that is the answer.
+    Promise.all([
+      apiFetch(`/api/reminders?school_id=${schoolId}`).then(okJson).then((data) => setReminders(Array.isArray(data) ? data : [])),
+      apiFetch(`/api/users?school_id=${schoolId}&role=teacher`).then(okJson).then((data) => setTeachers(Array.isArray(data) ? data : [])),
+    ])
+      .catch(() => setFailed(true))
       .finally(() => setLoading(false));
-    apiFetch(`/api/users?school_id=${schoolId}&role=teacher`)
-      .then((r) => r.json())
-      .then((data) => setTeachers(Array.isArray(data) ? data : []))
-      .catch(() => {});
-  }, [schoolId]);
+  }, [schoolId, attempt]);
 
   const setF = (key: string, value: string) => setForm((f) => ({ ...f, [key]: value }));
   const teacherName = (m: { firstName?: string | null; lastName?: string | null; email?: string | null }) =>
@@ -1092,6 +1096,8 @@ function RemindersTab({ schoolId }: { schoolId: string | undefined }) {
               <Skeleton key={i} className="h-16 w-full rounded-lg" />
             ))}
           </div>
+        ) : failed ? (
+          <LoadFailed onRetry={() => setAttempt((n) => n + 1)} />
         ) : reminders.length === 0 ? (
           <div className="text-center py-10 text-muted-foreground text-sm border rounded-xl">
             {t("admin.settings.noReminders")}

@@ -335,6 +335,7 @@ function SettingsTab({ settings }: { settings: CertificateSettings }) {
                 type="button"
                 title={s.label}
                 aria-label={`${s.label} ${s.value}`}
+                aria-pressed={draft.accentColor.toLowerCase() === s.value.toLowerCase()}
                 onClick={() => set("accentColor", s.value)}
                 className={`h-9 w-9 rounded-full border-2 ${draft.accentColor.toLowerCase() === s.value.toLowerCase() ? "border-foreground" : "border-transparent"} ring-1 ring-border`}
                 style={{ background: s.value }}
@@ -763,7 +764,7 @@ export default function AdminCertificates() {
         <EmptyState icon={Award} title={t("admin.certificates.loadFailed")} description={(error as Error)?.message} />
       ) : (
         <div className="space-y-5">
-          {!settings.configured && <SetupPrompt onSetup={() => setTab("settings")} />}
+          {!settings.configured && <SetupPrompt onSetup={tab === "settings" ? undefined : () => setTab("settings")} />}
           {settings.configured && !settings.enabled && (
             <p className="rounded-lg border bg-muted/40 p-3 text-sm text-muted-foreground">
               {t("admin.certificates.turnedOff")}

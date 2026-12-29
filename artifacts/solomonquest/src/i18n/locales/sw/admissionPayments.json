@@ -4,6 +4,7 @@
   "total": "Jumla",
   "refundable": "Shule ikikataa ombi, utarudishiwa zote.",
   "cancelled": "Malipo yameghairiwa. Unaweza kulipa kwenye ukurasa huu ukiwa tayari.",
+  "stillConfirming": "Ikiwa umelipa sasa hivi: malipo yako bado yanathibitishwa na yataonekana hapa. Tafadhali usilipe tena.",
   "paidToast": "Malipo yamepokelewa. Asante!",
   "payCard": "Lipa {{amount}} kwa kadi",
   "confirmedBySchool": "Malipo yako yakifika, {{school}} itayathibitisha nawe utapokea barua pepe.",

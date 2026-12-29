@@ -21,6 +21,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { authedApi } from "@/lib/authedApi";
 import { downloadCsv } from "@/lib/csv";
 import { cn } from "@/lib/utils";
+import { useLatest } from "@/lib/latest";
 
 type RiskRule = "grade" | "attendance" | "absences" | "missing_late" | "inactive";
 
@@ -184,17 +185,20 @@ export default function AtRiskStudents() {
   const [ruleFilter, setRuleFilter] = useState<RiskRule | "">("");
   const [editOpen, setEditOpen] = useState(false);
 
+  const latest = useLatest();
   const load = useCallback(async () => {
+    const stillWanted = latest();
     setLoading(true);
     setError(null);
     try {
-      setData(await authedApi<AtRiskResponse>(`/at-risk${courseId ? `?courseId=${encodeURIComponent(courseId)}` : ""}`));
+      const answer = await authedApi<AtRiskResponse>(`/at-risk${courseId ? `?courseId=${encodeURIComponent(courseId)}` : ""}`);
+      if (stillWanted()) setData(answer);
     } catch (err: any) {
-      setError(err.message || t("reports.atRisk.loadFailed"));
+      if (stillWanted()) setError(err.message || t("reports.atRisk.loadFailed"));
     } finally {
-      setLoading(false);
+      if (stillWanted()) setLoading(false);
     }
-  }, [courseId]);
+  }, [courseId, latest]);
 
   useEffect(() => {
     load();
@@ -339,8 +343,8 @@ export default function AtRiskStudents() {
                         </Badge>
                       ))}
                     </div>
-                    <div className="flex items-center justify-between gap-4 md:justify-end">
-                      <dl className="grid grid-cols-3 gap-3 text-center text-xs">
+                    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 md:justify-end">
+                      <dl className="flex gap-3 text-center text-xs">
                         <div>
                           <dt className="text-muted-foreground">{t("reports.atRisk.grade")}</dt>
                           <dd className="font-semibold">{s.averageGrade != null ? `${s.averageGrade}%` : "—"}</dd>

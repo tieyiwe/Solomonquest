@@ -1,3 +1,4 @@
+import { useLatest } from "@/lib/latest";
 import { useState, useEffect, useCallback, useRef } from "react";
 import { OwnerOnlyNote, OwnerPowerGate, useOwnerPowers } from "@/components/ownerPowers/ownerPowers";
 import { shrinkLogo, EXT_FOR_IMAGE_TYPE } from "@/lib/imageShrink";
@@ -322,23 +323,27 @@ function SlugField({
   // The web address is the owner's to change (or an admin they allow).
   const locked = useOwnerPowers(schoolId).locked("web_address");
 
+  const latest = useLatest();
   const checkSlug = useCallback(
     async (slug: string) => {
+      const stillWanted = latest(); // "available" of an address since changed says nothing about this one
       if (!slug) { setStatus("idle"); return; }
       setStatus("checking");
       try {
         const res = await apiFetch(`/api/schools/slug-check?slug=${encodeURIComponent(slug)}&exclude=${schoolId}`);
         const data = await res.json();
-        setStatus(data.available ? "available" : "taken");
+        if (stillWanted()) setStatus(data.available ? "available" : "taken");
       } catch {
-        setStatus("idle");
+        if (stillWanted()) setStatus("idle");
       }
     },
-    [schoolId]
+    [schoolId, latest]
   );
 
   const handleChange = (v: string) => {
     onChange(v);
+    latest();
+    setStatus("idle");
     if (timerRef.current) clearTimeout(timerRef.current);
     timerRef.current = setTimeout(() => checkSlug(v), 600);
   };
@@ -347,7 +352,7 @@ function SlugField({
     <div>
       <Label htmlFor="adminschoolbranding-url-slug" className="text-sm font-medium text-foreground/80 mb-1 block">{t("admin.branding.urlSlug")}</Label>
       <div className="flex flex-wrap items-center gap-2">
-        <div className="text-sm text-muted-foreground whitespace-nowrap">solomonquest.app/schools/</div>
+        <div className="text-sm text-muted-foreground whitespace-nowrap">solomonquest.com/</div>
         <div className="relative min-w-[8rem] flex-1">
           <Input id="adminschoolbranding-url-slug"
             value={value}
@@ -1313,7 +1318,7 @@ export default function AdminSchoolBranding() {
                   <h3 className="text-sm font-semibold text-foreground/80 mb-3">{t("admin.branding.borderRadius")}</h3>
                   <div className="flex gap-3">
                     {BORDER_RADIUS_OPTIONS.map((opt) => (
-                      <button
+                      <button aria-pressed={branding.border_radius === opt.value}
                         key={opt.value}
                         onClick={() => update("border_radius", opt.value)}
                         className={`flex-1 flex flex-col items-center gap-2 p-3 border-2 rounded-lg transition-all ${
@@ -1594,7 +1599,7 @@ export default function AdminSchoolBranding() {
             <div className="w-3 h-3 rounded-full bg-green-400" />
           </div>
           <div className="min-w-0 flex-1 truncate bg-gray-100 rounded px-3 py-1 text-xs text-gray-500 font-mono ml-2">
-            solomonquest.app/schools/{branding.slug || t("admin.branding.yourSchoolSlug")}
+            solomonquest.com/{branding.slug || t("admin.branding.yourSchoolSlug")}
           </div>
         </div>
 
@@ -1654,12 +1659,12 @@ export default function AdminSchoolBranding() {
               />
             )}
             <div className="relative z-10 text-center px-4">
-              <h1
+              <div
                 className="text-lg font-bold mb-1 drop-shadow"
                 style={{ fontFamily: branding.heading_font, color: "white" }}
               >
                 {firstSlide?.title || t("admin.branding.defaultSlideTitle")}
-              </h1>
+              </div>
               <p className="text-xs mb-3 opacity-90">{firstSlide?.subtitle}</p>
               {firstSlide?.cta_text && (
                 <button

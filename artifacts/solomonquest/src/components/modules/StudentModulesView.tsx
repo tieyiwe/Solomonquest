@@ -1,5 +1,5 @@
 import { refreshAfterOwnWork } from "@/lib/gradesChanged";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "wouter";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -26,6 +26,7 @@ import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { EmptyState, LoadingRows } from "@/components/common/States";
 import { cn } from "@/lib/utils";
+import { useSteps } from "@/lib/steps";
 import { SafeMarkdown } from "./SafeMarkdown";
 import { LessonVideo, parseVideoUrl } from "./LessonVideo";
 import {
@@ -73,7 +74,15 @@ export function StudentModulesView({
   onOpenAssignment?: (assignmentId: string) => void;
 }) {
   const [lessonId, setLessonId] = useState<string | null>(null);
-  const { data, isLoading, error } = useQuery<ModulesResponse>({
+  // The phone's Back button goes from a lesson to the list of modules, not away from the course.
+  const lastLesson = useRef<string | null>(null);
+  const { goTo } = useSteps(lessonId ? 1 : 0, useCallback((n: number) => setLessonId(n === 0 ? null : lastLesson.current), []), false);
+  const openLesson = (id: string) => {
+    lastLesson.current = id;
+    setLessonId(id);
+    goTo(1);
+  };
+  const { data, isLoading, error, refetch } = useQuery<ModulesResponse>({
     queryKey: modulesKey(courseId),
     queryFn: () => modulesApi<ModulesResponse>(`/courses/${courseId}/modules`),
     enabled: !!courseId,
@@ -85,7 +94,7 @@ export function StudentModulesView({
   );
 
   if (isLoading) return <LoadingRows rows={4} />;
-  if (error) return <EmptyState compact icon={Layers} title={t("course.modules.loadError")} description={(error as Error).message} />;
+  if (error) return <EmptyState compact icon={Layers} title={t("course.modules.loadError")} description={(error as Error).message} action={<Button size="sm" variant="outline" onClick={() => void refetch()}>{t("common.retry")}</Button>} />;
   if (modules.length === 0) {
     return <EmptyState icon={Layers} title={t("course.modules.emptyTitle")} description={t("course.modules.emptyStudent")} />;
   }
@@ -96,8 +105,8 @@ export function StudentModulesView({
         courseId={courseId}
         lessonId={lessonId}
         flat={flat}
-        onNavigate={setLessonId}
-        onBack={() => setLessonId(null)}
+        onNavigate={openLesson}
+        onBack={() => goTo(0)}
         onOpenAssignment={onOpenAssignment}
       />
     );
@@ -111,7 +120,7 @@ export function StudentModulesView({
           key={m.id}
           module={m}
           index={idx}
-          onOpenLesson={setLessonId}
+          onOpenLesson={openLesson}
           onOpenAssignment={onOpenAssignment}
         />
       ))}

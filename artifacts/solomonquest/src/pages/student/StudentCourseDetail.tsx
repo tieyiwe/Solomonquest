@@ -108,7 +108,7 @@ interface VideoSession {
 function ResourcesTab({ courseId }: { courseId: string }) {
   const { session } = useAuth();
 
-  const { data: resources, isLoading } = useQuery<Resource[]>({
+  const { data: resources, isLoading, isError, refetch } = useQuery<Resource[]>({
     queryKey: ["course-resources", courseId],
     queryFn: async () => {
       const res = await fetch(`/api/courses/${courseId}/resources`, {
@@ -129,6 +129,8 @@ function ResourcesTab({ courseId }: { courseId: string }) {
       </div>
     );
   }
+
+  if (isError && !resources) return <LoadFailed onRetry={() => void refetch()} />;
 
   if (!resources || resources.length === 0) {
     return (
@@ -184,7 +186,7 @@ function ResourcesTab({ courseId }: { courseId: string }) {
 
 function ClassmatesTab({ courseId }: { courseId: string }) {
   const { user } = useAuth();
-  const { data: students, isLoading } = useGetCourseStudents(courseId, {
+  const { data: students, isLoading, isError, refetch } = useGetCourseStudents(courseId, {
     query: { enabled: !!courseId },
   });
 
@@ -197,6 +199,8 @@ function ClassmatesTab({ courseId }: { courseId: string }) {
       </div>
     );
   }
+
+  if (isError && !students) return <LoadFailed onRetry={() => void refetch()} />;
 
   const classmates = (students ?? []).filter((s) => s.id !== user?.id);
 
@@ -236,7 +240,7 @@ function AssignmentsTab({ courseId }: { courseId: string }) {
 function QuizzesTab({ courseId }: { courseId: string }) {
   const { session } = useAuth();
 
-  const { data: quizzes, isLoading } = useQuery<Quiz[]>({
+  const { data: quizzes, isLoading, isError, refetch } = useQuery<Quiz[]>({
     queryKey: ["course-quizzes", courseId],
     queryFn: async () => {
       const res = await fetch(`/api/quizzes?course_id=${courseId}`, {
@@ -257,6 +261,8 @@ function QuizzesTab({ courseId }: { courseId: string }) {
       </div>
     );
   }
+
+  if (isError && !quizzes) return <LoadFailed onRetry={() => void refetch()} />;
 
   if (!quizzes || quizzes.length === 0) {
     return (
@@ -325,7 +331,7 @@ function VideoTab({ courseId }: { courseId: string }) {
   const { session } = useAuth();
   const [joining, setJoining] = useState(false);
 
-  const { data: videoSession, isLoading, refetch } = useQuery<VideoSession | null>({
+  const { data: videoSession, isLoading, isError, refetch } = useQuery<VideoSession | null>({
     queryKey: ["course-video", courseId],
     queryFn: async () => {
       // GET /video/sessions?course_id= returns the active session or null;
@@ -353,6 +359,8 @@ function VideoTab({ courseId }: { courseId: string }) {
   if (isLoading) {
     return <Skeleton className="h-48 w-full rounded-xl" />;
   }
+
+  if (isError && videoSession === undefined) return <LoadFailed onRetry={() => void refetch()} />;
 
   if (!videoSession || !videoSession.is_active) {
     return (

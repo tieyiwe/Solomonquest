@@ -3,6 +3,7 @@ import { Link, useLocation, useSearch } from "wouter";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
+import { useKeptForm } from "@/lib/keptState";
 import { supabase } from "@/lib/supabase";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
@@ -83,6 +84,7 @@ export default function Login() {
     resolver: zodResolver(makeLoginSchema()),
     defaultValues: { email: presetEmail, password: "" },
   });
+  useKeptForm("login:form", form);
 
   const resetForm = useForm<ResetFormValues>({
     resolver: zodResolver(makeResetSchema()),

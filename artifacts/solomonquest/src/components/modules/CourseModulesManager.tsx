@@ -913,10 +913,10 @@ function AttachDialog({
         </DialogHeader>
         <div className="space-y-4">
           <div className="grid grid-cols-2 gap-2">
-            <Button variant={kind === "assignment" ? "default" : "outline"} size="sm" onClick={() => { setKind("assignment"); setTargetId(""); }}>
+            <Button aria-pressed={kind === "assignment"} variant={kind === "assignment" ? "default" : "outline"} size="sm" onClick={() => { setKind("assignment"); setTargetId(""); }}>
               <FileText className="mr-1.5 h-3.5 w-3.5" /> {t("course.modules.itemType.assignment")}
             </Button>
-            <Button variant={kind === "quiz" ? "default" : "outline"} size="sm" onClick={() => { setKind("quiz"); setTargetId(""); }}>
+            <Button aria-pressed={kind === "quiz"} variant={kind === "quiz" ? "default" : "outline"} size="sm" onClick={() => { setKind("quiz"); setTargetId(""); }}>
               <FileQuestion className="mr-1.5 h-3.5 w-3.5" /> {t("course.modules.itemType.quiz")}
             </Button>
           </div>

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { PhoneInput } from "@/components/forms/PhoneInput";
 import { CountrySelect } from "@/components/forms/CountrySelect";
 import { useForm } from "react-hook-form";
@@ -16,6 +16,9 @@ import { supabase } from "@/lib/supabase";
 import { Link, useLocation } from "wouter";
 import { useQueryClient } from "@tanstack/react-query";
 import { getGetMeQueryKey } from "@workspace/api-client-react";
+import { useSteps } from "@/lib/steps";
+import { useKeptForm, useKeptState } from "@/lib/keptState";
+import { LoadFailed } from "@/components/common/States";
 import { useAuth } from "@/contexts/AuthContext";
 import { platformRefusal, usePlatformStatus } from "@/lib/platformStatus";
 import { acceptInvite, PENDING_INVITE_KEY, PENDING_SCHOOL_KEY } from "@/lib/joinSchool";
@@ -110,11 +113,15 @@ export default function OnboardingSetup() {
   const [, setLocation] = useLocation();
   const queryClient = useQueryClient();
 
-  useEffect(() => {
+  // A read that failed is not "no request": the empty form would be filled in, and refused, a second time.
+  const [requestFailed, setRequestFailed] = useState(false);
+  const loadRequest = useCallback(() => {
+    setRequestFailed(false);
     apiFetch<SchoolRequest | null>("/api/school-requests/mine")
       .then(setExistingRequest)
-      .catch(() => setExistingRequest(null));
+      .catch(() => setRequestFailed(true));
   }, []);
+  useEffect(loadRequest, [loadRequest]);
 
   // An account made by the retired "Join a school" sign-up carries the school
   // it meant to join. Joining that way is gone (schools admit students by
@@ -173,6 +180,7 @@ export default function OnboardingSetup() {
 
   // The web address follows the school name until the person edits it.
   const slugTouched = useRef(false);
+  useKeptForm("setup:form", form, (v) => { slugTouched.current = v.requestedSlug !== slugify(v.suggestedSchoolName ?? ""); });
   const schoolName = form.watch("suggestedSchoolName");
   const slug = form.watch("requestedSlug");
   useEffect(() => {
@@ -184,19 +192,32 @@ export default function OnboardingSetup() {
     if (!slug) return setSlugState("idle");
     if (!SLUG_RE.test(slug)) return setSlugState("invalid");
     setSlugState("checking");
+    let wanted = true; // the answer for an address since changed says nothing about this one
     const timer = setTimeout(() => {
       apiFetch<{ available: boolean; reason?: string }>(`/api/schools/slug-check?slug=${encodeURIComponent(slug)}`)
-        .then((r) => setSlugState(r.available ? "available" : r.reason === "reserved" ? "reserved" : r.reason === "invalid" ? "invalid" : "taken"))
-        .catch(() => setSlugState("idle"));
+        .then((r) => wanted && setSlugState(r.available ? "available" : r.reason === "reserved" ? "reserved" : r.reason === "invalid" ? "invalid" : "taken"))
+        .catch(() => wanted && setSlugState("idle"));
     }, 350);
-    return () => clearTimeout(timer);
+    return () => {
+      wanted = false;
+      clearTimeout(timer);
+    };
   }, [slug]);
 
   // The request's email is confirmed with a 6-digit code sent to the
   // sign-in email (POST /school-requests/send-code), then sent with it.
-  const [codeStep, setCodeStep] = useState<{ values: RequestFormValues; email: string } | null>(null);
-  const [code, setCode] = useState("");
+  const [codeStep, setCodeStep] = useKeptState<{ values: RequestFormValues; email: string } | null>("setup:codeStep", null);
+  const [code, setCode] = useKeptState("setup:code", "");
   const [codeError, setCodeError] = useState("");
+  // The phone's Back button goes from the code to the form, not away from both.
+  const lastCodeStep = useRef(codeStep);
+  const setStepNo = useCallback((n: number) => setCodeStep(n === 0 ? null : lastCodeStep.current), [setCodeStep]);
+  const { goTo } = useSteps(codeStep ? 1 : 0, setStepNo, (!!codeStep || !!schoolName) && existingRequest?.status !== "pending");
+  const showCodeStep = (next: NonNullable<typeof codeStep>) => {
+    lastCodeStep.current = next;
+    setCodeStep(next);
+    goTo(1);
+  };
   const [resendWait, setResendWait] = useState(0);
   const [sendingCode, setSendingCode] = useState(false);
   // On a phone the form is long: bring the code step into view and focus the box.
@@ -235,14 +256,14 @@ export default function OnboardingSetup() {
         method: "POST",
         body: JSON.stringify({ suggestedSchoolName: values.suggestedSchoolName }),
       });
-      setCodeStep({ values, email: r.email });
+      showCodeStep({ values, email: r.email });
       setResendWait(r.resendAfterSeconds ?? 60);
       if (resend) toast.success(t("auth.setup.code.resent", { email: r.email }));
       return true;
     } catch (error: any) {
       if (error?.code === "code_cooldown" && typeof error?.data?.email === "string") {
         // A code went out less than a minute ago: type that one.
-        setCodeStep({ values, email: error.data.email });
+        showCodeStep({ values, email: error.data.email });
         setResendWait(Number(error.data.retryAfterSeconds ?? 60));
         if (resend) setCodeError(codeErrorText(error));
         return true;
@@ -290,7 +311,7 @@ export default function OnboardingSetup() {
         toast.success(t("auth.setup.submittedToast"));
       } else if (error?.field === "requestedSlug" || error?.field === "suggestedSchoolName") {
         // A detail to fix: back to the form (the code still works).
-        setCodeStep(null);
+        goTo(0);
         form.setError(error.field, { message: error.message });
         toast.error(error.message || t("auth.setup.submitFailed"));
       } else if (error?.code) {
@@ -301,6 +322,18 @@ export default function OnboardingSetup() {
     } finally {
       setSubmitting(false);
     }
+  }
+
+  if (requestFailed && existingRequest === undefined && !joiningPending) {
+    return (
+      <PublicLayout>
+        <PaperBackdrop>
+          <Container className="max-w-xl py-20 sm:py-28">
+            <LoadFailed onRetry={loadRequest} />
+          </Container>
+        </PaperBackdrop>
+      </PublicLayout>
+    );
   }
 
   if (existingRequest === undefined || joiningPending) {
@@ -522,7 +555,7 @@ export default function OnboardingSetup() {
                     >
                       {resendWait > 0 ? t("auth.setup.code.resendIn", { seconds: resendWait }) : t("auth.setup.code.resend")}
                     </button>
-                    <button type="button" className={inlineLink} onClick={() => { setCodeStep(null); setCodeError(""); }} data-testid="setup-code-back">
+                    <button type="button" className={inlineLink} onClick={() => { goTo(0); setCodeError(""); }} data-testid="setup-code-back">
                       {t("auth.setup.code.back")}
                     </button>
                   </div>

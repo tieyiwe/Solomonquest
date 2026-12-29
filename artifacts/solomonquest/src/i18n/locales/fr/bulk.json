@@ -47,6 +47,7 @@
     "platform_account": "Un compte de l'équipe de la plateforme ne peut pas être admis",
     "applicant_missing": "Le compte du candidat n'existe plus",
     "already_approved": "Déjà approuvée et inscrit",
+    "answer_lost": "La connexion a été perdue : nous ne savons pas si c'est fait. Vérifiez la liste avant de réessayer.",
     "not_attempted": "Non envoyé : la demande a été refusée. Réessayez.",
     "error": "Une erreur s'est produite",
     "owns_school": "Propriétaire d'une école. Transférez d'abord la propriété.",

@@ -84,11 +84,15 @@ export function RecordPaymentDialog({
     setOutsideStripe(false);
     setError(null);
     unsure.current = false;
+    // Never the balance and the charges of the student opened before, under this one's name.
+    let wanted = true;
+    setData(null);
     setLoading(true);
     apiJson<StatementPayload>(`/api/accounting/students/${studentId}/statement`)
-      .then(setData)
-      .catch((e) => setError(e.message))
-      .finally(() => setLoading(false));
+      .then((d) => { if (wanted) setData(d); })
+      .catch((e) => { if (wanted) setError(e.message); })
+      .finally(() => { if (wanted) setLoading(false); });
+    return () => { wanted = false; };
   }, [open, studentId, initialMode, initialPaymentId]);
 
   const st = data?.statement;
@@ -201,7 +205,7 @@ export function RecordPaymentDialog({
           <DialogDescription>{studentName ?? data?.student?.name ?? t("accounting.record.student")}</DialogDescription>
         </DialogHeader>
         {loading || !st ? (
-          error ? <p className="text-sm text-destructive">{error}</p> : <Skeleton className="h-48" />
+          error ? <p className="text-sm text-destructive" role="alert">{error}</p> : <Skeleton className="h-48" />
         ) : (
           <div className="space-y-4">
             <div className="grid grid-cols-2 gap-2 rounded-md border p-3 text-sm">

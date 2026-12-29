@@ -37,7 +37,7 @@ import {
 import { ArrowLeft, Bell, Loader2, Trash2, Search } from "lucide-react";
 import { Link } from "wouter";
 import { toast } from "sonner";
-import { EmptyState, LoadFailed } from "@/components/common/States";
+import { LoadFailed, EmptyState } from "@/components/common/States";
 import { isoToLocalInput } from "@/components/assignments/Schedule";
 import { t } from "@/i18n";
 import { formatDateTime } from "@/i18n/format";
@@ -81,6 +81,7 @@ async function getAuthHeaders() {
 export default function TeacherReminders() {
   const [reminders, setReminders] = useState<Reminder[]>([]);
   const [loadingReminders, setLoadingReminders] = useState(true);
+  const [remindersFailed, setRemindersFailed] = useState(false);
 
   // Form state
   const [courses, setCourses] = useState<CourseOption[]>([]);
@@ -94,18 +95,17 @@ export default function TeacherReminders() {
   const [sendAt, setSendAt] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
-  const [listFailed, setListFailed] = useState(false);
   const fetchReminders = async () => {
     setLoadingReminders(true);
+    setRemindersFailed(false);
     try {
       const headers = await getAuthHeaders();
       const res = await fetch("/api/reminders", { headers });
       if (!res.ok) throw new Error(t("teacher.reminders.loadError"));
       const data = await res.json();
       setReminders(data);
-      setListFailed(false);
     } catch (err: any) {
-      setListFailed(true);
+      setRemindersFailed(true);
       toast.error(err.message || t("teacher.reminders.loadError"));
     } finally {
       setLoadingReminders(false);
@@ -131,6 +131,7 @@ export default function TeacherReminders() {
 
   useEffect(() => {
     if (targetType === "specific" && selectedCourseId && studentSearch.trim().length >= 1) {
+      let wanted = true; // an answer for words since changed is dropped
       const timeout = setTimeout(async () => {
         setLoadingStudents(true);
         try {
@@ -143,14 +144,18 @@ export default function TeacherReminders() {
             const name = `${u.firstName ?? ""} ${u.lastName ?? ""} ${u.email ?? ""}`.toLowerCase();
             return name.includes(q);
           });
-          setStudents(filtered.slice(0, 10));
+          if (wanted) setStudents(filtered.slice(0, 10));
         } catch {
-          setStudents([]);
+          if (wanted) setStudents([]);
         } finally {
-          setLoadingStudents(false);
+          if (wanted) setLoadingStudents(false);
         }
       }, 300);
-      return () => clearTimeout(timeout);
+      return () => {
+        wanted = false;
+        clearTimeout(timeout);
+        setLoadingStudents(false);
+      };
     } else {
       setStudents([]);
     }
@@ -400,8 +405,8 @@ export default function TeacherReminders() {
                   <Skeleton key={i} className="h-10 w-full" />
                 ))}
               </div>
-            ) : listFailed ? (
-              <div className="p-4"><LoadFailed onRetry={() => void fetchReminders()} /></div>
+            ) : remindersFailed && reminders.length === 0 ? (
+              <LoadFailed onRetry={() => void fetchReminders()} className="m-4" />
             ) : reminders.length === 0 ? (
               <EmptyState
                 icon={Bell}

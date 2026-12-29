@@ -321,7 +321,7 @@ export default function TeacherResources() {
                 </div>
 
                 <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,8rem),1fr))] gap-2">
-                  <Button
+                  <Button aria-pressed={addType === "link"}
                     variant={addType === "link" ? "default" : "outline"}
                     size="sm"
                     onClick={() => setAddType("link")}
@@ -330,7 +330,7 @@ export default function TeacherResources() {
                     <Link2 className="h-3.5 w-3.5 mr-1.5" />
                     {t("teacher.resources.link")}
                   </Button>
-                  <Button
+                  <Button aria-pressed={addType === "file"}
                     variant={addType === "file" ? "default" : "outline"}
                     size="sm"
                     onClick={() => setAddType("file")}
@@ -414,7 +414,7 @@ export default function TeacherResources() {
                   <CardTitle className="text-sm">{t("teacher.resources.filterByCourse")}</CardTitle>
                 </CardHeader>
                 <CardContent className="p-0">
-                  <button
+                  <button aria-pressed={selectedCourseId === "all"}
                     onClick={() => setSelectedCourseId("all")}
                     className={cn(
                       "w-full text-left flex items-center gap-3 px-4 py-3 border-b hover:bg-muted/50 transition-colors",
@@ -430,7 +430,7 @@ export default function TeacherResources() {
                   {courses.map((course) => {
                     const count = resources.filter((r) => r.courseId === course.id).length;
                     return (
-                      <button
+                      <button aria-pressed={selectedCourseId === course.id}
                         key={course.id}
                         onClick={() => setSelectedCourseId(selectedCourseId === course.id ? "all" : course.id)}
                         className={cn(

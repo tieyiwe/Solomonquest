@@ -1,4 +1,6 @@
 {
+  "tagging_one": "Umemtaja mtu {{count}}. Andika @ ili kutaja wengine.",
+  "tagging_other": "Umewataja watu {{count}}. Andika @ ili kutaja wengine.",
   "title": "Jukwaa la shule",
   "subtitle": "Uliza maswali, shiriki taarifa na jadili mada za kozi.",
   "newTopic": "Mada mpya",

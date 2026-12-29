@@ -10,6 +10,7 @@ import { toast } from "sonner";
 import { CheckCircle2, Download, FileText, Inbox, Loader2, RotateCcw, XCircle } from "lucide-react";
 import { apiFetch, apiJson, money, toCents, todayLocal } from "@/components/accounting/shared";
 import { cn } from "@/lib/utils";
+import { useLatest } from "@/lib/latest";
 import { t } from "@/i18n";
 import { formatDateTime, formatRelative } from "@/i18n/format";
 import { LIMITS, plainAmount, type ZelleReport } from "./zelleApi";
@@ -45,14 +46,18 @@ export function ZelleQueue({ onChanged }: { onChanged?: () => void }) {
   const [rejecting, setRejecting] = useState<ZelleReport | null>(null);
   const [reopening, setReopening] = useState<ZelleReport | null>(null);
 
+  const latest = useLatest();
   const load = useCallback(async () => {
+    const stillWanted = latest();
     try {
-      setData(await apiJson<QueueResponse>(`/api/accounting/zelle/reports?status=${filter}`));
+      const answer = await apiJson<QueueResponse>(`/api/accounting/zelle/reports?status=${filter}`);
+      if (!stillWanted()) return;
+      setData(answer);
       setError(null);
     } catch (e: any) {
-      setError(e.message);
+      if (stillWanted()) setError(e.message);
     }
-  }, [filter]);
+  }, [filter, latest]);
   useEffect(() => {
     setData(null);
     load();

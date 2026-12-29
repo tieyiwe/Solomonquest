@@ -11,6 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Loader2, X, Search } from "lucide-react";
 import { toast } from "sonner";
+import { okJson } from "@/lib/okJson";
 import { notesAuthedFetch } from "./NotesContext";
 import { t } from "@/i18n";
 import { roleLabel } from "@/lib/roleHome";
@@ -43,6 +44,7 @@ export function ShareNoteDialog({
 }) {
   const [shares, setShares] = useState<ShareEntry[]>([]);
   const [loading, setLoading] = useState(true);
+  const [searchFailed, setSearchFailed] = useState(false);
   const [query, setQuery] = useState("");
   // "Not shared with anyone" is never said when the list couldn't be read.
   const [failed, setFailed] = useState(false);
@@ -66,15 +68,21 @@ export function ShareNoteDialog({
       setResults([]);
       return;
     }
+    let wanted = true; // an answer for words since changed is dropped
     const t = setTimeout(() => {
       setSearching(true);
+      setSearchFailed(false);
       notesAuthedFetch(`/api/users/search?query=${encodeURIComponent(query.trim())}`)
-        .then((r) => r.json())
-        .then((data) => setResults(Array.isArray(data) ? data : []))
-        .catch(() => setResults([]))
-        .finally(() => setSearching(false));
+        .then(okJson)
+        .then((data) => wanted && setResults(Array.isArray(data) ? data : []))
+        .catch(() => { if (wanted) { setResults([]); setSearchFailed(true); } })
+        .finally(() => wanted && setSearching(false));
     }, 300);
-    return () => clearTimeout(t);
+    return () => {
+      wanted = false;
+      clearTimeout(t);
+      setSearching(false);
+    };
   }, [query]);
 
   const alreadyShared = new Set(shares.map((s) => s.userId));
@@ -139,6 +147,7 @@ export function ShareNoteDialog({
             />
           </div>
           {searching && <p className="text-xs text-muted-foreground">{t("notes.searching")}</p>}
+          {searchFailed && !searching && query.trim() && <p role="alert" className="text-xs text-destructive">{t("common.loadFailed")}</p>}
           {results.length > 0 && (
             <div className="border rounded-md divide-y max-h-40 overflow-y-auto">
               {results

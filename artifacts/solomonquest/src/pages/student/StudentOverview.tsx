@@ -757,7 +757,7 @@ export default function StudentOverview() {
                   ) : (
                     <div className="p-8 text-center">
                       <Star className="h-8 w-8 text-muted-foreground/40 mx-auto mb-2" aria-hidden="true" />
-                      <p className="text-sm text-muted-foreground">{t("student.overview.noGrades")}</p>
+                      <p className="text-sm text-muted-foreground">{t(failed ? "common.loadFailed" : "student.overview.noGrades")}</p>
                     </div>
                   )}
                 </CardContent>

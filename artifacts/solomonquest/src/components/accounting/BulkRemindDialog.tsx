@@ -68,17 +68,18 @@ export function BulkRemindDialog({
 
   useEffect(() => {
     if (!open) return;
+    let wanted = true; // a slower answer for other students or another note is not this message
     const timer = setTimeout(() => {
       setLoading(true);
       apiJson<Preview>("/api/accounting/reminders/preview", {
         method: "POST",
         body: JSON.stringify({ studentIds, note, override }),
       })
-        .then((p) => { setPreview(p); setError(null); })
-        .catch((e) => setError(e.message))
-        .finally(() => setLoading(false));
+        .then((p) => { if (wanted) { setPreview(p); setError(null); } })
+        .catch((e) => { if (wanted) setError(e.message); })
+        .finally(() => { if (wanted) setLoading(false); });
     }, note ? 350 : 0);
-    return () => clearTimeout(timer);
+    return () => { wanted = false; clearTimeout(timer); };
   }, [open, studentIds, note, override]);
 
   const send = async () => {

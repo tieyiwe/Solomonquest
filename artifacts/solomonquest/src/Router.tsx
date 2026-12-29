@@ -2,9 +2,11 @@ import { reportLiveSessionJoin } from "@/lib/attendance";
 import { t } from "@/i18n";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
-import { Switch, Route, useParams, useLocation } from "wouter";
+import { Link, Switch, Route, useParams, useLocation } from "wouter";
 import { ProtectedRoute } from "@/components/layout/ProtectedRoute";
 import { FeatureGate } from "@/components/layout/FeatureOff";
+import { LoadFailed } from "@/components/common/States";
+import { Button } from "@/components/ui/button";
 const NotFound = lazy(() => import("@/pages/not-found"));
 
 const Home = lazy(() => import("@/pages/Home"));
@@ -103,29 +105,37 @@ function StudentVideoSession() {
   // made-up "solomonquest-course-<id>" room, so a student opening it sat in
   // an empty room while the class ran elsewhere.
   const [room, setRoom] = useState<string | null | undefined>(undefined);
+  // A read that failed is not "no class": the class may well be running.
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let cancelled = false;
+    setRoom(undefined);
+    setFailed(false);
     (async () => {
       try {
         const { data: { session } } = await supabase.auth.getSession();
         const res = await fetch(`/api/video/sessions?course_id=${encodeURIComponent(courseId ?? "")}`, {
           headers: session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : {},
         });
+        if (!res.ok && res.status !== 403 && res.status !== 404) throw new Error();
         const data = res.ok ? await res.json() : null;
         if (!cancelled) setRoom(data?.is_active && data?.room_name ? data.room_name : null);
         // Opening the class records attendance for an enrolled student.
         if (!cancelled && data?.is_active && data?.id) void reportLiveSessionJoin(data.id);
       } catch {
-        if (!cancelled) setRoom(null);
+        if (!cancelled) setFailed(true);
       }
     })();
     return () => { cancelled = true; };
-  }, [courseId]);
+  }, [courseId, attempt]);
 
   return (
-    <div className="min-h-screen flex flex-col items-center justify-center bg-background p-8">
+    <main className="min-h-screen flex flex-col items-center justify-center bg-background p-8">
       <h1 className="text-2xl font-bold mb-4">{t("course.detail.liveVideoClass")}</h1>
-      {room === undefined ? (
+      {failed ? (
+        <LoadFailed onRetry={() => setAttempt((n) => n + 1)} />
+      ) : room === undefined ? (
         <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" role="status" aria-label={t("common.loading")} />
       ) : room === null ? (
         <p className="text-muted-foreground text-center" data-testid="no-live-class">{t("student.course.noSessionHint")}</p>
@@ -139,7 +149,10 @@ function StudentVideoSession() {
           />
         </div>
       )}
-    </div>
+      <Button asChild variant="outline" className="mt-6">
+        <Link href={courseId ? `/dashboard/student/courses/${courseId}` : "/"}>{t("common.back")}</Link>
+      </Button>
+    </main>
   );
 }
 
