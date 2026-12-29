@@ -469,7 +469,7 @@ await check("staff invitation accepted: the inviter hears once (even accepted tw
   ok(await call("POST", "/invitations/accept/tok-student-1", "newS", {}), "student accepts");
   // The answer was lost and the button pressed again: they are in. For anyone else it is used.
   const again = await call("POST", "/invitations/accept/tok-student-1", "newS", {}), other = await call("POST", "/invitations/accept/tok-student-1", "newT", {});
-  expect(again.status === 200 && again.body?.role === "student" && other.status === 410, `accepted again by the same person: ${again.status} ${again.text ?? ""}; by someone else: ${other.status}`);
+  expect(again.status === 200 && JSON.parse(again.text).role === "student" && other.status === 410, `accepted again by the same person: ${again.status} ${again.text ?? ""}; by someone else: ${other.status}`);
   await until(() => rowsOfType("invitation_accepted").length, "inviter notice");
   await quiet();
   const n = rowsOfType("invitation_accepted");
