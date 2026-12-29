@@ -1706,7 +1706,7 @@ router.patch(
     // the deleted message (the column is there once chat-message-delete.sql is run).
     let write = supabaseAdmin
       .from("chat_messages")
-      .update({ content: trimmed, is_edited: true, edited_at: editedAt })
+      .update({ content: trimmed, is_edited: true, edited_at: editedAt, ...("lang" in message ? { lang: null } : {}) })
       .eq("id", messageId);
     if ("deleted_at" in message) write = write.is("deleted_at", null);
     const { data: written, error } = await write.select("id");

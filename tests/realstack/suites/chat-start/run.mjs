@@ -378,6 +378,9 @@ await check("files in a conversation are counted per person: 40 in 15 minutes, t
   expect(Number(one(`select count(*) from chat_messages where channel_id = '${u(r.id)}'`)) === 41, "stored: " + one(`select count(*) from chat_messages where channel_id = '${u(r.id)}'`));
 });
 
+// The app makes its client once and keeps the address: every stand-in listens on the same port.
+let modelPort = 0;
+
 await check("translation: everything sent to the model today counts for the school's daily limit, also a message edited and translated again, and more than a thousand short ones", async () => {
   const http = await import("node:http");
   let asked = 0;
@@ -389,8 +392,9 @@ await check("translation: everything sent to the model today counts for the scho
       res.writeHead(200, { "Content-Type": "application/json" });
       res.end(JSON.stringify({ id: "m", type: "message", role: "assistant", model: "x", content: [{ type: "text", text: JSON.stringify({ items: input.map((m) => ({ i: m.i, source_lang: "en", text: "PT " + m.text.slice(0, 20) })) }) }], stop_reason: "end_turn", usage: { input_tokens: 1, output_tokens: 1 } }));
     });
-  }).listen(0);
+  }).listen(modelPort);
   await new Promise((r) => stub.once("listening", r));
+  modelPort = stub.address().port;
   const keep = { k: process.env.ANTHROPIC_API_KEY, b: process.env.ANTHROPIC_BASE_URL };
   process.env.ANTHROPIC_API_KEY = "test"; process.env.ANTHROPIC_BASE_URL = `http://127.0.0.1:${stub.address().port}`;
   try {
@@ -430,7 +434,101 @@ await check("translation: everything sent to the model today counts for the scho
     const mb = ok(await call("POST", `/chat/channels/${rb.id}/messages`, "adminB", { content: text(30) }), "Beta message");
     const tb = ok(await call("POST", "/chat/translate", "sB1", { messageIds: [mb.id], target: "pt" }), "Beta translate");
     expect(Object.values(tb.results ?? {})[0]?.status === "translated", `Beta: ${JSON.stringify(tb).slice(0, 200)}`);
-  } finally { stub.close(); for (const [k, v] of [["ANTHROPIC_API_KEY", keep.k], ["ANTHROPIC_BASE_URL", keep.b]]) v === undefined ? delete process.env[k] : (process.env[k] = v); }
+  } finally { stub.closeAllConnections(); stub.close(); for (const [k, v] of [["ANTHROPIC_API_KEY", keep.k], ["ANTHROPIC_BASE_URL", keep.b]]) v === undefined ? delete process.env[k] : (process.env[k] = v); }
+});
+
+/** A stand-in for the translation model; `how(items)` says what it answers, every call's texts are kept in `sent`. */
+async function withModel(how, run) {
+  const http = await import("node:http");
+  const sent = [];
+  const stub = http.createServer((req, res) => {
+    let body = ""; req.on("data", (d) => (body += d)); req.on("end", async () => {
+      const text = JSON.parse(body).messages[0].content;
+      const input = JSON.parse(text.slice(text.indexOf("<messages>") + 10, text.lastIndexOf("</messages>")));
+      sent.push(input.map((m) => m.text));
+      const a = await how(input);
+      res.writeHead(200, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ id: "m", type: "message", role: "assistant", model: "x", content: a.items ? [{ type: "text", text: JSON.stringify({ items: a.items }) }] : [], stop_reason: a.stop ?? "end_turn", usage: { input_tokens: 1, output_tokens: 1 } }));
+    });
+  }).listen(modelPort);
+  await new Promise((r) => stub.once("listening", r));
+  modelPort = stub.address().port;
+  const keep = { k: process.env.ANTHROPIC_API_KEY, b: process.env.ANTHROPIC_BASE_URL };
+  process.env.ANTHROPIC_API_KEY = "test"; process.env.ANTHROPIC_BASE_URL = `http://127.0.0.1:${stub.address().port}`;
+  try { await run(sent); }
+  finally { stub.closeAllConnections(); stub.close(); for (const [k, v] of [["ANTHROPIC_API_KEY", keep.k], ["ANTHROPIC_BASE_URL", keep.b]]) v === undefined ? delete process.env[k] : (process.env[k] = v); }
+}
+const inPortuguese = (items, from = "en") => ({ items: items.map((m) => ({ i: m.i, source_lang: from, text: "PT " + m.text })) });
+const translationChars = () => Number(one(`select coalesce(sum(chars), 0) from chat_message_translations where school_id = '${u("sA")}'`));
+const charsSent = (sent) => sent.flat().reduce((n, t) => n + t.length, 0);
+const longText = (n, size = 4000) => `Lesson ${n} ` + "words and more words ".repeat(400).slice(0, size - 12).trimEnd().padEnd(size - 10, "x");
+/** `texts` written by s1 in the conversation, straight into the table; their ids. */
+const written = (channel, texts) => {
+  sql(texts.map((t) => `insert into chat_messages (channel_id, sender_id, content) values ('${u(channel)}', '${u("s1")}', '${t}');`).join("\n"));
+  return texts.map((t) => one(`select id from chat_messages where channel_id = '${u(channel)}' and content = '${t}' order by created_at desc limit 1`));
+};
+
+await check("translation: a screenful of long messages is translated and counted, not sent to the model again by every reader", async () => {
+  // The model's reply holds 16,000 tokens (about 48,000 characters): a longer one is cut off.
+  await withModel((items) => (items.reduce((n, m) => n + m.text.length, 0) > 48_000 ? { stop: "max_tokens" } : inPortuguese(items)), async (sent) => {
+    sql("delete from chat_message_translations");
+    const r = ok(await start("adminA", "s1"), "start");
+    const ids = written(r.id, Array.from({ length: 30 }, (_, i) => longText(100 + i)));
+    const ask = async (who = "adminA") => ok(await call("POST", "/chat/translate", who, { messageIds: ids, target: "pt" }), "translate");
+    const t = await ask();
+    const done = Object.values(t.results).filter((x) => x.status === "translated").length;
+    const first = charsSent(sent);
+    for (let i = 0; i < 3; i++) await ask();
+    expect(charsSent(sent) === first, `the same ${ids.length} messages were sent again: ${charsSent(sent)} characters in all, ${translationChars()} counted`);
+    expect(done === ids.length, `${done} of ${ids.length} translated`);
+    expect(translationChars() === first, `${first} characters were sent, ${translationChars()} are counted`);
+  });
+});
+
+await check("translation: a message the model refuses is counted too, tried once more on its own, then left for the day; its neighbours are translated", async () => {
+  await withModel((items) => (items.some((m) => /REFUSE/.test(m.text)) ? { stop: "refusal" } : inPortuguese(items)), async (sent) => {
+    sql("delete from chat_message_translations");
+    const r = ok(await start("adminA", "s1"), "start");
+    const ids = written(r.id, ["REFUSE this one please, dear model", "A neighbour that is perfectly fine", "Another neighbour, also fine"]);
+    const ask = async () => ok(await call("POST", "/chat/translate", "adminA", { messageIds: ids, target: "pt" }), "translate").results;
+    let last;
+    for (let i = 0; i < 6; i++) last = await ask();
+    const refused = sent.flat().filter((t) => /REFUSE/.test(t)).length;
+    expect(refused === 2, `the refused message went to the model ${refused} times`);
+    expect(translationChars() === charsSent(sent), `${charsSent(sent)} characters were sent, ${translationChars()} are counted`);
+    expect(last[ids[0]].status === "skipped" && last[ids[1]].status === "translated" && last[ids[2]].status === "translated", JSON.stringify(last));
+    // Another text is another message.
+    ok(await call("PATCH", `/chat/messages/${ids[0]}`, "s1", { content: "Something else that is fine" }), "edit");
+    expect((await ask())[ids[0]].status === "translated", "after an edit it is tried again");
+  });
+});
+
+await check("translation: requests sent at the same moment share the day's limit, they don't each get one", async () => {
+  await withModel(async (items) => { await new Promise((r) => setTimeout(r, 400)); return inPortuguese(items); }, async (sent) => {
+    sql("delete from chat_message_translations");
+    const r = ok(await start("adminA", "s1"), "start");
+    const ids = written(r.id, Array.from({ length: 120 }, (_, i) => longText(200 + i)));
+    const parts = Array.from({ length: 12 }, (_, i) => ids.slice(i * 10, i * 10 + 10));
+    const rs = await Promise.all(parts.map((p) => call("POST", "/chat/translate", "adminA", { messageIds: p, target: "pt" })));
+    expect(rs.every((x) => x.status === 200), rs.map((x) => x.status).join());
+    expect(charsSent(sent) <= 300_000, `${charsSent(sent)} characters went to the model on a day of 300,000`);
+    expect(charsSent(sent) >= 200_000, `only ${charsSent(sent)} characters were let through`);
+    expect(rs.some((x) => x.json.notice === "daily_limit"), "nobody was told about the limit");
+  });
+  sql("delete from chat_message_translations");
+});
+
+await check("translation: a message's own language is remembered, so its readers cost nothing; an edit forgets it", async () => {
+  await withModel((items) => inPortuguese(items, "sw"), async (sent) => {
+    const r = ok(await start("adminA", "s1"), "start");
+    const m = ok(await call("POST", `/chat/channels/${r.id}/messages`, "s1", { content: "Habari za asubuhi rafiki yangu mpendwa" }), "message");
+    const ask = async (target) => ok(await call("POST", "/chat/translate", "adminA", { messageIds: [m.id], target }), "translate").results[m.id].status;
+    expect((await ask("pt")) === "translated", "translated");
+    expect(one(`select lang from chat_messages where id = '${m.id}'`) === "sw", "the language it is written in was not kept");
+    expect((await ask("sw")) === "same" && sent.length === 1, `a Swahili reader of a Swahili message: ${sent.length} calls`);
+    ok(await call("PATCH", `/chat/messages/${m.id}`, "s1", { content: "Now it says something in English instead" }), "edit");
+    expect((await ask("sw")) !== "same" || sent.length === 2, "after an edit into another language it still counts as Swahili");
+  });
 });
 
 await check("a message deleted while its edit is on the way stays deleted: no text comes back into it, no old version is kept", async () => {
