@@ -3,6 +3,7 @@
     "hasPaymentInstructions": "own adminA",
     "rows[].balanceCents": "own adminA",
     "rows[].nextDueAmountCents": "own adminA",
+    "rows[].nextDueIn.usd.amountCents": "own adminA",
     "rows[].studentEmail": "own adminA",
     "rows[].studentId": "own adminA",
     "rows[].totalBilledCents": "own adminA",

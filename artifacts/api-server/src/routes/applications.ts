@@ -1638,6 +1638,13 @@ router.patch(
       }
     }
 
+    // Already at this step, with nothing new to say: a second press (or a
+    // second admin) that arrived just after the first isn't news.
+    if (status === existing.status && (rejectionReason === undefined || rejectionReason === existing.rejection_reason)) {
+      res.json(formatApplication(updated!));
+      return;
+    }
+
     // A guest applicant (no account yet): the status email goes to the
     // verified address, with their private status link. No in-app notice.
     if (!existing.applicant_id) {

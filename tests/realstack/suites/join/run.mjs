@@ -391,6 +391,10 @@ await check("Reject pressed twice, by two admins at once, or Under review twice:
     expect(rs.every((r) => r.status === 200 && r.json.status === status), rs.map(show).join(" | "));
     await settle();
     expect(mailsTo("twice@x.test") - before === 1, `${status}: guest e-mails ${mailsTo("twice@x.test") - before}`);
+    // The second press that arrives once the first has been answered.
+    ok(await call("PATCH", `/applications/${a.id}/status`, "adminA2", { status, rejectionReason: "No places left" }), "pressed again");
+    await settle();
+    expect(mailsTo("twice@x.test") - before === 1, `${status}, pressed again after: guest e-mails ${mailsTo("twice@x.test") - before}`);
   }
   const mine = ok(await call("POST", "/applications", "loner", { schoolId: "sA", programId: "prog1", formResponses: [{ fieldId: "fPrev", value: "Harbor High" }] }), "signed-in", 201);
   await settle();
