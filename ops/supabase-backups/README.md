@@ -129,6 +129,10 @@ database on every push, and compares every permission with the original.
 Also know that a restore **brings back what was deleted after that backup**
 was taken (accounts, students' work, schools), and loses the log that said so.
 If someone asked for their data to be deleted since then, delete it again.
+The same goes for what happened after it: payments recorded since are missing
+from the books (Stripe still lists the card payments, the bank the others:
+record them again), and people told since then (the waiting list, reminders)
+are told a second time.
 The 30 daily backups themselves still hold deleted data until they rotate out
 (30 days). Uploaded files are not in the backup: after a restore, the files
 table lists files the new project does not have.
