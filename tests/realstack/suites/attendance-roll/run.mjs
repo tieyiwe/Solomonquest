@@ -111,4 +111,15 @@ await check("a call students start in the course chat on a day without class is 
   expect((await join("s1"))?.recorded === true, `on a class day: ${marks()}`);
 });
 
+await check("an arrival is written on the day it is where the course meets, not on the server's day", async () => {
+  // Whatever the hour of this run, one of these two is on another day than UTC.
+  const tz = new Date().getUTCHours() >= 11 ? "Pacific/Kiritimati" : "Pacific/Pago_Pago";
+  const day = (zone) => new Intl.DateTimeFormat("en-CA", { timeZone: zone, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+  expect(day(tz) !== day("UTC"), "the test's own time zone is on the server's day");
+  sql(`delete from attendance; delete from attendance_sessions; update courses set meeting_days = '{0,1,2,3,4,5,6}', is_live = true, class_date = null, meeting_timezone = '${tz}' where id = '${u("cA")}'`);
+  ok(await call("POST", "/attendance/checkin", "s1", { course_id: u("cA") }), "check-in");
+  const got = one(`select string_agg(session_date::text, ',') from attendance a where student_id = '${u("s1")}'`);
+  expect(got === day(tz), `recorded on ${got}; there it is ${day(tz)}`);
+});
+
 process.exit(ctx.finish() ? 1 : 0);

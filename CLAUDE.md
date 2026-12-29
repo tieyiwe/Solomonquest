@@ -39,7 +39,7 @@ SolomonQuest is a multi-school LMS: pnpm monorepo, `artifacts/api-server` (Expre
 
 - `npx tsc -b lib/api-client-react lib/api-zod`, then `node scripts/typecheck-baseline.mjs` (no new errors vs. the baseline: api-server 11, solomonquest 25; lower it when a count drops).
 - `pnpm run build`, then `node scripts/web-dist-check.mjs`.
-- `node scripts/i18n-check.mjs` in both artifacts, `scripts/help-i18n-check.mjs`, `scripts/video-url-check.mjs`, `scripts/covers-check.mjs`, `scripts/phone-columns-check.mjs` and `scripts/phone-password-check.mjs` (solomonquest), `scripts/error-texts-check.mjs` (a new message people are shown needs its line in `src/i18n/errors/{pt,fr,es,sw}.json`), `scripts/sop-check.mjs` and `scripts/app-url-check.mjs` (api-server).
+- `node scripts/i18n-check.mjs` in both artifacts, `scripts/help-i18n-check.mjs`, `scripts/video-url-check.mjs`, `scripts/covers-check.mjs`, `scripts/phone-columns-check.mjs`, `scripts/phone-password-check.mjs` and `scripts/saved-answer-check.mjs` (solomonquest; the last: a refused save must not look saved), `scripts/error-texts-check.mjs` (a new message people are shown needs its line in `src/i18n/errors/{pt,fr,es,sw}.json`), `scripts/sop-check.mjs` and `scripts/app-url-check.mjs` (api-server).
 - `node scripts/spanish-register-check.mjs`: Spanish says "tú" in the app, help, SOPs and everyday e-mails, "usted" for payments, accounting and pages and letters about admission or money, never both in one text.
 - `node scripts/verify-coverage-check.mjs`, `node scripts/sweep-map.mjs --check`, `node artifacts/api-server/scripts/tenant-check.mjs`, `node artifacts/api-server/scripts/unused-routes-check.mjs`.
 - `pnpm test:security` (real Postgres + PostgREST; see `tests/README.md`).

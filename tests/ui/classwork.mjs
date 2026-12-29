@@ -174,4 +174,38 @@ export async function classworkJourneys(env) {
     await c.close();
     expect(done === "1", "the button is refused: the lesson can't be completed any more");
   });
+
+  await check("classwork: changing an extension's reason keeps its date and the waived late penalty; \"stop sharing\" a note that was refused leaves the person on the list and says so", async () => {
+    const issues = [];
+    sql(`insert into assignment_extensions (assignment_id, student_id, extended_due_at, waive_penalty, reason) values ('${u("essay")}', '${u("s1")}', '2099-03-04T10:30:00Z', true, 'QX ill')
+         on conflict (assignment_id, student_id) do update set extended_due_at = excluded.extended_due_at, waive_penalty = true, reason = excluded.reason`);
+    const ext = () => one(`select extended_due_at at time zone 'UTC' || '/' || waive_penalty || '/' || reason from assignment_extensions where assignment_id = '${u("essay")}' and student_id = '${u("s1")}'`);
+    const before = ext();
+    const t = await open("tA");
+    await t.page.goto(BASE + `/dashboard/teacher/assignments?assignment=${u("essay")}`, { waitUntil: "load" });
+    const panel = t.page.getByTestId("extensions-panel");
+    await panel.getByRole("button", { name: "Edit" }).first().click();
+    await panel.getByLabel(/reason/i).fill("QX still ill");
+    await panel.getByRole("button", { name: /save|give|grant/i }).last().click();
+    await settle(t.page, 1200);
+    if (ext() !== before.replace("QX ill", "QX still ill")) issues.push(`the extension was ${before} and is now ${ext()}`);
+    await t.c.close();
+
+    const note = one(`insert into notes (school_id, owner_id, title, content, is_sticky) values ('${u("sA")}', '${u("tA")}', 'QX shared note', 'x', false) returning id`).split(/\s/)[0];
+    sql(`insert into note_shares (note_id, user_id, permission) values ('${note}', '${u("adminA")}', 'view')`);
+    const n = await open("tA");
+    await n.page.route((x) => /\/api\/notes\/[^/]+\/share\/[^/]+$/.test(x.pathname), (r) => (r.request().method() === "DELETE" ? r.fulfill({ status: 500, contentType: "application/json", body: '{"error":"QX500"}' }) : r.fallback()));
+    await n.page.goto(BASE + "/dashboard/teacher/gradebook", { waitUntil: "load" });
+    await n.page.locator('[data-testid^="notes-button-"]:visible').first().click();
+    await n.page.getByTitle("Share", { exact: true }).first().click();
+    const dialog = n.page.getByRole("dialog").last();
+    const stop = dialog.getByRole("button", { name: /stop sharing|unshare|remove/i });
+    await stop.first().click();
+    await settle(n.page, 1200);
+    if ((await stop.count()) !== 1) issues.push("sharing goes on, but the person is gone from the list");
+    if (!(await n.page.locator("[data-sonner-toast]").count())) issues.push("nothing says the sharing didn't stop");
+    n.c.__problems.length = 0;
+    await n.c.close();
+    expect(issues.length === 0, issues.join("\n     "));
+  });
 }
