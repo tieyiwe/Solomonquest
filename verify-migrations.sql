@@ -974,5 +974,10 @@ select * from (values
     and not exists (select 1 from pg_proc p where p.pronamespace = 'public'::regnamespace and not has_function_privilege('service_role', p.oid, 'execute'))
     and not exists (select 1 from pg_class c where c.relnamespace = 'public'::regnamespace and c.relkind = 'S'
                      and (has_sequence_privilege('anon', c.oid, 'usage') or has_sequence_privilege('authenticated', c.oid, 'usage'))))
+  , ('payment-qr-door.sql: only the owner, or an admin they allow, replaces the Zelle QR code in storage; a tester''s view deletes no file',
+    exists (select 1 from pg_proc where oid = to_regprocedure('public.sq_storage_change_allowed(text, boolean)') and prosecdef and prosrc like '%payouts%' and prosrc like '%by_super_admin%')
+    and coalesce(not has_function_privilege('anon', to_regprocedure('public.sq_storage_change_allowed(text, boolean)'), 'execute'), false)
+    and coalesce(has_function_privilege('authenticated', to_regprocedure('public.sq_storage_change_allowed(text, boolean)'), 'execute'), false)
+    and (select count(*) = 3 from pg_policies where schemaname = 'storage' and tablename = 'objects' and permissive = 'RESTRICTIVE' and policyname like 'sq\_storage\_change\_allowed\_%'))
 ) as checks(migration, ok)
 order by ok asc, migration;

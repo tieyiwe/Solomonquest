@@ -257,7 +257,11 @@ router.get("/transcript/:student_id", requireAuth, async (req: AuthenticatedRequ
     // (lib/deletedPrograms.ts), so they can't be in its overall grade and GPA
     // either: those were worked out with courses the page didn't show.
     const hidden = (await hiddenIndex()).courseIds;
-    const transcripts = (transcriptRows ?? []).filter((t: any) => inScope(t.courses?.school_id ?? t.school_id) && !hidden.has(t.course_id));
+    // A teacher reads their own courses here, as on the progress report and the
+    // attendance page: not the student's marks with every other teacher.
+    const asTeacher = userId !== student_id && userRole === "teacher";
+    const theirs = (teacherId: unknown) => !asTeacher || teacherId === userId;
+    const transcripts = (transcriptRows ?? []).filter((t: any) => inScope(t.courses?.school_id ?? t.school_id) && theirs(t.courses?.teacher_id) && !hidden.has(t.course_id));
 
     // transcripts.submission_id has no foreign key (it is only UNIQUE), so
     // PostgREST cannot embed submissions from it: the embed made this whole
@@ -345,7 +349,7 @@ router.get("/transcript/:student_id", requireAuth, async (req: AuthenticatedRequ
         for (const p of tp ?? []) teacherMap.set(p.id, [p.first_name, p.last_name].filter(Boolean).join(" ") || "Teacher");
       }
       for (const c of extraCourses ?? []) {
-        if (!inScope(c.school_id)) continue;
+        if (!inScope(c.school_id) || !theirs(c.teacher_id)) continue;
         courseMap[c.id as string] = {
           id: c.id,
           title: c.title ?? "Unknown Course",
@@ -380,7 +384,7 @@ router.get("/transcript/:student_id", requireAuth, async (req: AuthenticatedRequ
 
     // Courses that were permanently deleted (e.g. their program was purged
     // from Deleted programs): the grade kept at that moment, read-only.
-    const archived = await loadArchivedCourseGrades(student_id as string, {
+    const archived = asTeacher ? [] : await loadArchivedCourseGrades(student_id as string, {
       schoolId: scopeSchoolId,
       excludeCourseIds: Object.keys(courseMap),
     });
@@ -407,7 +411,7 @@ router.get("/transcript/:student_id", requireAuth, async (req: AuthenticatedRequ
     }
     // Grades from before the school used SolomonQuest (prior-grades.sql):
     // listed first, oldest term first, and counted by the same rules.
-    const prior = (await loadPriorGrades(student_id as string, { schoolId: scopeSchoolId })).map(priorTranscriptEntry);
+    const prior = (asTeacher ? [] : await loadPriorGrades(student_id as string, { schoolId: scopeSchoolId })).map(priorTranscriptEntry);
     const all: any[] = [...prior, ...listed];
     const { overallPercent, gpa, creditsEarned } = summarizeTranscript(all);
 

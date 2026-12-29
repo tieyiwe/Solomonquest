@@ -453,6 +453,38 @@ await check("supervisors: each permission alone opens exactly its own console ro
   }
 });
 
+await check("supervisors: opening a school shows its people only with 'users', its log only with 'audit log', and never where its money goes", async () => {
+  sql(`update schools set payment_instructions = 'PAYHERE-1', stripe_connect_account_id = 'acct_HERE1', custom_domain_token = 'TOKEN-HERE1' where id = '${u("sA")}'`);
+  sql(`insert into platform_audit_log (action, target_type, target_id, target_name, performed_by) values ('LOGGED-HERE1', 'school', '${u("sA")}', 'Alpha', '${u("adminA")}')`);
+  const seen = async (who) => {
+    const r = await call("GET", "/super-admin/schools/sA", who);
+    expect(r.status === 200 && r.json.school.enabled_features !== undefined && r.json.school.name, `${who}: ${show(r)}`);
+    return [r.json.users.length > 0, /LOGGED-HERE1/.test(r.text), /PAYHERE-1|acct_HERE1|TOKEN-HERE1/.test(r.text)].map(Number).join("");
+  };
+  const grant = async (perms) => ok(await call("PATCH", "/super-admin/platform-team/sup/permissions", "super", { permissions: perms }), `grant ${perms}`);
+  const got = { "a super admin": await seen("super") };
+  for (const perms of [["schools.toggle_active"], ["schools.view", "users.view"], ["schools.view", "audit_log.view"]]) { await grant(perms); got[perms.join("+")] = await seen("sup"); }
+  const want = { "a super admin": "111", "schools.toggle_active": "000", "schools.view+users.view": "100", "schools.view+audit_log.view": "010" };
+  expect(JSON.stringify(got) === JSON.stringify(want), `people / log / money: ${JSON.stringify(got)}`);
+});
+
+await check("console: a school's subscription takes a real amount, plan and date (refused in plain words), and a school that isn't there is not found", async () => {
+  const p = "/super-admin/schools/sA/subscription", bad = [];
+  const now = () => sql(`select plan, subscription_status, billing_amount_cents, trial_ends_at from schools where id = '${u("sA")}'`).trim();
+  const before = now();
+  for (const body of [{ billing_amount_cents: null }, { billing_amount_cents: -500 }, { billing_amount_cents: 1.5 }, { plan: "gold" }, { subscription_status: "x" }, { trial_ends_at: "soon" }, {}]) {
+    const r = await call("PATCH", p, "super", body);
+    if (r.status !== 400 || now() !== before) bad.push(`${JSON.stringify(body)}: ${r.status} ${r.text.slice(0, 120)}`);
+  }
+  for (const [path, body] of [["subscription", { plan: "pro" }], ["features", { enabled_features: { chat: true } }]]) {
+    const r = await call("PATCH", `/super-admin/schools/${NOBODY}/${path}`, "super", body);
+    if (r.status !== 404 || r.json?.error !== "School not found") bad.push(`${path} of no school: ${r.status} ${r.text.slice(0, 120)}`);
+  }
+  ok(await call("PATCH", p, "super", { plan: "pro", subscription_status: "trialing", billing_amount_cents: 4900, trial_ends_at: "2027-02-01" }), "the console's own form");
+  expect(now().startsWith("pro|trialing|4900|2027-02-01"), now());
+  expect(!bad.length, bad.join("\n   "));
+});
+
 // ── platform feature flags (super admin console → a school's features) ─────
 
 await check("platform feature flags: chat off closes message translation too; the AI assistant off closes its action route too", async () => {

@@ -486,6 +486,17 @@ await check("on the record: every allow and withdrawal is in the audit log and t
   await new Promise((r) => setTimeout(r, 300));
   const pay = notes("payout_details_changed");
   expect(pay.length === 2 && pay.every((n) => n.to === u("adminA")) && /cat@pay\.example/.test(pay[0].body) && /instructions/i.test(pay[1].body), `payout notices: ${JSON.stringify(pay)}`);
+  // The QR code says where to pay too: changed alone, the owner hears of it (the note, or saving the same again, is silent).
+  const scan = zelleBody("cat@pay.example");
+  sql(`update school_payment_methods set zelle_qr_url = 'https://files.example/old.png' where school_id = '${u("sA")}'`);
+  ok(await call("PUT", "/accounting/zelle/settings", "adminA3", { ...scan, qrUrl: null }), "holder takes the QR code off");
+  await new Promise((r) => setTimeout(r, 300));
+  ok(await call("PUT", "/accounting/zelle/settings", "adminA3", { ...scan, instructions: "Send it to my cousin" }), "holder changes the note");
+  await new Promise((r) => setTimeout(r, 300));
+  ok(await call("PUT", "/accounting/zelle/settings", "adminA3", { ...scan, instructions: "Send it to my cousin" }), "the same again");
+  await new Promise((r) => setTimeout(r, 300));
+  const shown = notes("payout_details_changed").slice(2);
+  expect(shown.length === 1 && shown.every((n) => n.to === u("adminA") && /QR code/.test(n.body)), `notices of the QR code: ${JSON.stringify(shown)}`);
   // A deletion request by an allowed admin (Gamma).
   ok(await grant("ownC", "sC", "adC2", "deletion"), "allow deletion");
   const del = await call("POST", "/schools/sC/request-deletion", "adC2", { reason: "closing" });

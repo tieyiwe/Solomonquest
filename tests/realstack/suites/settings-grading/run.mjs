@@ -287,6 +287,20 @@ await check("transcript: a teacher whose only tie to a student is a course the s
   expect(r.status === 403, `a dropped student's transcript: ${r.status} ${r.text.slice(0, 120)}`);
 });
 
+await check("transcript: a teacher reads their own courses there, not the student's marks with another teacher, nor grades from before", async () => {
+  // s1 takes Biology with tA; one more course, with an admin as its teacher, and a grade from an earlier school.
+  const [c, asg, sub] = [1, 2, 3].map(() => crypto.randomUUID());
+  sql(`insert into courses (id, school_id, title, teacher_id, is_published) values ('${c}', '${u("sA")}', 'OTHERTEACHER course', '${u("adminA")}', true);
+    insert into course_enrollments (course_id, student_id, status) values ('${c}', '${u("s1")}', 'active');
+    insert into assignments (id, course_id, title, points_possible) values ('${asg}', '${c}', 'OTHERTEACHER work', 100);
+    insert into submissions (id, assignment_id, student_id, status, grade, submitted_at, graded_at) values ('${sub}', '${asg}', '${u("s1")}', 'graded', 41, now(), now());
+    insert into transcripts (student_id, course_id, assignment_id, submission_id, school_id, grade, graded_at) values ('${u("s1")}', '${c}', '${asg}', '${sub}', '${u("sA")}', 41, now()) on conflict (submission_id) do nothing;`);
+  const ask = async (who) => { const r = await call("GET", `/transcript/${u("s1")}`, who); expect(r.status === 200, `${who}: ${r.status}`); return /OTHERTEACHER/.test(r.text); };
+  const got = { admin: await ask("adminA"), student: await ask("s1"), teacher: await ask("tA") };
+  expect(got.admin && got.student, `the course isn't on the transcript at all: ${JSON.stringify(got)}`);
+  expect(!got.teacher, "the teacher reads another teacher's marks for the student");
+});
+
 // ── AI assistant (a local stand-in for the model API captures what is sent) ──
 
 const modelCalls = [];

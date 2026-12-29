@@ -21,6 +21,8 @@ const REFUSED: RegExp[] = [
   /^\/(bulk\/)?invitations(\/|$)/,
   /^\/bulk-import(\/|$)/,
   /^\/permissions$/,
+  // The set-up link of an admitted student: whoever has it is signed in as them.
+  /^\/applications\/[^/]+\/account-link$/,
   // Deleting that isn't a DELETE.
   /\/(delete|delete-permanently|request-deletion)$/,
   // Money outside the money pages (areaOf): what applying costs, and the owner's powers.

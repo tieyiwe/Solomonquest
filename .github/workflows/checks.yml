@@ -90,7 +90,7 @@ jobs:
           - name: people
             suites: help settings-grading member-ids role-permissions chat-start privilege role-sweep owner-powers lifecycle ownership-transfer gates safety acting acting-diff agreed-rules platform
           - name: isolation
-            suites: isolation isolation-db
+            suites: isolation isolation-db isolation-shapes
           - name: isolation-writes
             suites: isolation-writes
           - name: fuzz

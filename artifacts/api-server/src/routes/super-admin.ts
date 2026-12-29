@@ -22,7 +22,7 @@ import { invalidateCachedProfile, invalidateCachedProfilesForSchool } from "../l
 import { invalidateFeatureCache } from "../lib/featureFlags";
 import { isMissingRelation } from "../lib/tuitionLedger";
 import { estimateCostCents, roundCosts } from "../lib/usageTracking";
-import { requirePlatformPermission, requireSuperAdmin, invalidateSupervisorPermissions } from "../lib/platformPermissions";
+import { platformPermissionsFor, requirePlatformPermission, requireSuperAdmin, invalidateSupervisorPermissions } from "../lib/platformPermissions";
 import { memberNumbersIn } from "../lib/memberNumbers";
 import { DOMAIN_CHANGED, SCHOOL_DELETED } from "../lib/schoolDoors";
 
@@ -128,12 +128,12 @@ router.get(
           .limit(10),
       ]);
 
-      // Active schools: schools that have at least 1 student profile
+      // Active schools: schools with at least 1 student, by membership (a
+      // student working in another of their schools right now is one too).
       const { data: activeSchoolRows } = await supabaseAdmin
-        .from("profiles")
+        .from("school_memberships")
         .select("school_id")
-        .eq("role", "student")
-        .not("school_id", "is", null);
+        .eq("role", "student");
 
       // Only schools that still exist (not archived) count as active.
       const { data: liveSchoolRows } = await supabaseAdmin.from("schools").select("id").is("deleted_at", null);
@@ -189,6 +189,12 @@ router.get(
   }
 );
 
+/** A school's row for a platform supervisor: not where its money goes, nor the code that proves its domain is its own. */
+function withoutPrivateColumns(school: Record<string, unknown>): Record<string, unknown> {
+  const { payment_instructions: _p, stripe_connect_account_id: _s, custom_domain_token: _t, assignment_routing: _r, ...rest } = school;
+  return rest;
+}
+
 // ─── Schools List ─────────────────────────────────────────────────────────────
 router.get(
   "/super-admin/schools",
@@ -233,15 +239,19 @@ router.get(
         new Set((schools ?? []).map((s) => s.owner_id).filter((id): id is string => !!id))
       );
 
-      const [ownersRes, roleRowsRes, courseRowsRes] = await Promise.all([
+      // People by membership: counted by where they are working right now, a
+      // school whose teachers and students were busy in another of theirs read
+      // as empty, and offered the quick delete that is then refused. A read
+      // that fails is an error, never "nobody".
+      const [ownersRes, roleRows, courseRowsRes] = await Promise.all([
         ownerIds.length
           ? supabaseAdmin.from("profiles").select("*").in("id", ownerIds)
           : Promise.resolve({ data: [] as Record<string, unknown>[] }),
         schoolIds.length
-          ? supabaseAdmin.from("profiles").select("school_id, role").in("school_id", schoolIds)
-          : Promise.resolve({ data: [] as { school_id: string; role: string }[] }),
+          ? supabaseAdmin.from("school_memberships").select("school_id, role").in("school_id", schoolIds).then((x) => must(x) as { school_id: string; role: string }[] | null)
+          : Promise.resolve([] as { school_id: string; role: string }[]),
         schoolIds.length
-          ? supabaseAdmin.from("courses").select("school_id").in("school_id", schoolIds)
+          ? supabaseAdmin.from("courses").select("school_id").in("school_id", schoolIds).then((x) => ({ data: must(x) }))
           : Promise.resolve({ data: [] as { school_id: string }[] }),
       ]);
 
@@ -250,7 +260,7 @@ router.get(
       );
 
       const roleCountsBySchool = new Map<string, Record<string, number>>();
-      for (const row of (roleRowsRes.data as { school_id: string; role: string }[] | null) ?? []) {
+      for (const row of roleRows ?? []) {
         if (!row.school_id) continue;
         const counts = roleCountsBySchool.get(row.school_id) ?? {};
         counts[row.role] = (counts[row.role] ?? 0) + 1;
@@ -399,6 +409,11 @@ router.get(
   async (req: AuthenticatedRequest, res: Response): Promise<void> => {
     try {
       const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
+      // Every supervisor may open this one ("schools.view" comes with the
+      // default permission). Who is in the school and what was done in it are
+      // permissions of their own: everyone's name, pupils included, and the
+      // audit log were handed out with it.
+      const may = new Set(await platformPermissionsFor(req.userId, req.userRole));
 
       const [schoolRes, usersRes, coursesRes, recentActivityRes] = await Promise.all([
         supabaseAdmin.from("schools").select("*").eq("id", id).single(),
@@ -430,8 +445,8 @@ router.get(
       }
       const numbers = await memberNumbersIn(id, ids);
       res.json({
-        school: schoolRes.data,
-        users: members.map((m) => ({
+        school: req.userRole === "super_admin" ? schoolRes.data : withoutPrivateColumns(schoolRes.data as Record<string, unknown>),
+        users: !may.has("users.view") ? [] : members.map((m) => ({
           id: m.user_id,
           first_name: names.get(m.user_id)?.first_name ?? null,
           last_name: names.get(m.user_id)?.last_name ?? null,
@@ -440,7 +455,7 @@ router.get(
           joined_at: m.created_at,
         })),
         courses: coursesRes.data ?? [],
-        recent_activity: recentActivityRes.data ?? [],
+        recent_activity: may.has("audit_log.view") ? recentActivityRes.data ?? [] : [],
       });
     } catch (err) {
       console.error("School detail error:", err);
@@ -598,15 +613,26 @@ router.patch(
       if (billing_amount_cents !== undefined) updates.billing_amount_cents = billing_amount_cents;
       if (trial_ends_at !== undefined) updates.trial_ends_at = trial_ends_at;
 
-      const { data: school, error } = await supabaseAdmin
-        .from("schools")
-        .update(updates)
-        .eq("id", id)
-        .select("id, name")
-        .single();
+      // An emptied amount arrives as null (NaN), and a minus one was stored
+      // and taken off the platform's monthly total; the database's own words
+      // used to be the answer to the rest, as "404".
+      if (updates.billing_amount_cents !== undefined && !(Number.isInteger(billing_amount_cents) && billing_amount_cents! >= 0 && billing_amount_cents! <= 100_000_000)) {
+        res.status(400).json({ error: "The amount must be a number, 0 or more." });
+        return;
+      }
+      if (
+        (plan !== undefined && !["free", "basic", "pro", "enterprise"].includes(plan)) ||
+        (subscription_status !== undefined && !["trialing", "active", "past_due", "canceled"].includes(subscription_status)) ||
+        (trial_ends_at != null && (typeof trial_ends_at !== "string" || Number.isNaN(Date.parse(trial_ends_at)))) ||
+        !Object.keys(updates).length
+      ) {
+        res.status(400).json({ error: "Check the plan, the status and the trial date." });
+        return;
+      }
 
-      if (error || !school) {
-        res.status(404).json({ error: error?.message ?? "School not found" });
+      const school = must(await supabaseAdmin.from("schools").update(updates).eq("id", id).select("id, name").maybeSingle());
+      if (!school) {
+        res.status(404).json({ error: "School not found" });
         return;
       }
 
@@ -649,6 +675,10 @@ router.patch(
       const known = Object.fromEntries(Object.entries(enabled_features).filter(([k, v]) => SCHOOL_FEATURE_KEYS.includes(k) && typeof v === "boolean"));
 
       const current = must(await supabaseAdmin.from("schools").select("enabled_features, name").eq("id", id).maybeSingle());
+      if (!current) {
+        res.status(404).json({ error: "School not found" });
+        return;
+      }
       const merged = { ...((current?.enabled_features as Record<string, boolean>) ?? {}), ...known };
 
       const { error } = await supabaseAdmin.from("schools").update({ enabled_features: merged }).eq("id", id);
