@@ -1,4 +1,6 @@
 {
+  "tagging_one": "Tagging {{count}} person. Type @ to tag more.",
+  "tagging_other": "Tagging {{count}} people. Type @ to tag more.",
   "title": "School Forum",
   "subtitle": "Ask questions, share updates, and discuss course topics.",
   "newTopic": "New Topic",

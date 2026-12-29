@@ -1,4 +1,5 @@
 {
+  "replyingTo": "Kujibu: {{subject}}",
   "newFrom": "Ujumbe mpya kutoka {{name}}",
   "selectRecipient": "Tafadhali chagua mpokeaji.",
   "subjectRequired": "Kichwa cha ujumbe kinahitajika.",

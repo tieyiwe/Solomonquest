@@ -1,4 +1,5 @@
 {
+  "editSubscriptionOf": "Editar a assinatura: {{name}}",
   "failedToLoadSchoolRequests": "Não foi possível carregar as solicitações de escola",
   "requestRejected": "Solicitação recusada.",
   "failedToLoadUsageData": "Não foi possível carregar os dados de uso",
@@ -119,6 +120,13 @@
   "allSchools": "Todas as escolas",
   "email": "E-mail",
   "codes": {
+    "school_deleted": "Escola excluída",
+    "school_restored": "Escola restaurada",
+    "user_suspended": "Pessoa suspensa",
+    "user_deleted": "Pessoa excluída",
+    "settings_updated": "Configurações alteradas",
+    "school_created": "Escola criada",
+    "role_changed": "Função alterada",
     "super_admin": "Superadministrador",
     "admin": "Administrador",
     "teacher": "Professor",

@@ -1110,10 +1110,10 @@ export default function MessagesPage() {
                 }}
               >
                 <p style={{ fontWeight: 600, color: "hsl(var(--foreground) / 0.85)", marginBottom: 2 }}>
-                  Replying to: {replyContext.subject}
+                  {t("messages.replyingTo", { subject: replyContext.subject })}
                 </p>
                 <p>
-                  From:{" "}
+                  {t("messages.from")}{" "}
                   {replyContext.from_name ?? replyContext.from_user_id}
                 </p>
               </div>

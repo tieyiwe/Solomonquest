@@ -2342,13 +2342,13 @@ export default function SuperAdminDashboard() {
                   className="bg-card border border-input text-foreground rounded-md px-3 py-2 text-sm"
                 >
                   <option value="all">{t("superAdmin.allActions")}</option>
-                  <option value="school_deleted">school_deleted</option>
-                  <option value="school_restored">school_restored</option>
-                  <option value="user_suspended">user_suspended</option>
-                  <option value="user_deleted">user_deleted</option>
-                  <option value="settings_updated">settings_updated</option>
-                  <option value="school_created">school_created</option>
-                  <option value="role_changed">role_changed</option>
+                  <option value="school_deleted">{codeLabel("school_deleted")}</option>
+                  <option value="school_restored">{codeLabel("school_restored")}</option>
+                  <option value="user_suspended">{codeLabel("user_suspended")}</option>
+                  <option value="user_deleted">{codeLabel("user_deleted")}</option>
+                  <option value="settings_updated">{codeLabel("settings_updated")}</option>
+                  <option value="school_created">{codeLabel("school_created")}</option>
+                  <option value="role_changed">{codeLabel("role_changed")}</option>
                 </select>
                 <Button onClick={fetchAuditLogs} className="bg-muted hover:bg-muted-foreground/30 text-foreground">
                   {t("superAdmin.applyFilters")}
@@ -2484,7 +2484,7 @@ export default function SuperAdminDashboard() {
       <Dialog open={!!editSubscription} onOpenChange={() => setEditSubscription(null)}>
         <DialogContent className="bg-card border-border text-foreground">
           <DialogHeader>
-            <DialogTitle>Edit Subscription — {editSubscription?.name}</DialogTitle>
+            <DialogTitle>{t("superAdmin.editSubscriptionOf", { name: editSubscription?.name ?? "" })}</DialogTitle>
           </DialogHeader>
           <div className="space-y-3">
             <div>

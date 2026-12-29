@@ -13,6 +13,7 @@
 //  - a namespace file isn't valid JSON or isn't an object
 import fs from "node:fs";
 import path from "node:path";
+import { createRequire } from "node:module";
 
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..");
 const LOC = path.join(root, "src/i18n/locales");
@@ -81,6 +82,26 @@ for (const file of walk(SRC)) {
   }
 }
 
+// 1b. English typed straight into a page is English for everyone, and no key check sees it.
+const require = createRequire(import.meta.url);
+const ts = require("typescript");
+const NAMES = /^(SolomonQuest|HSMM|Zelle|Sol|CSV|URL|Enter|Ctrl|Shift\+Enter|solomonquest\.com\S*|https?:\S*|&\w+;[\s\S]*)$/; // names, keys on the keyboard, file kinds
+let typed = 0;
+for (const file of walk(SRC).filter((f) => f.endsWith(".tsx"))) {
+  const src = ts.createSourceFile(file, fs.readFileSync(file, "utf8"), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  const see = (n) => {
+    const words = ts.isJsxText(n) ? n.text
+      : ts.isJsxAttribute(n) && /^(aria-label|title|alt)$/.test(n.name.getText(src)) && n.initializer && ts.isStringLiteral(n.initializer) ? n.initializer.text : null;
+    if (words) {
+      const w = words.replace(/\s+/g, " ").trim();
+      if (/[A-Za-z]{3,}/.test(w) && !NAMES.test(w)) fail(`English typed into ${path.relative(root, file)}:${src.getLineAndCharacterOfPosition(n.getStart(src)).line + 1}: "${w.slice(0, 60)}" (use t())`);
+      typed++;
+    }
+    ts.forEachChild(n, see);
+  };
+  see(src);
+}
+
 // 2. every checked language matches English
 const ph = (s) => [...String(s).matchAll(/\{\{\s*(\w+)\s*\}\}/g)].map((m) => m[1]).sort().join(",");
 for (const lang of langs) {
@@ -109,5 +130,5 @@ for (const lang of langs) {
   console.log(`${lang}: ${Object.keys(tr).length} strings checked against ${Object.keys(en).length} English`);
 }
 
-console.log(`${used} t() calls checked; ${failures ? failures + " problem(s)" : "all good"}`);
+console.log(`${used} t() calls and ${typed} words on pages checked; ${failures ? failures + " problem(s)" : "all good"}`);
 process.exit(failures ? 1 : 0);

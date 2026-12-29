@@ -144,7 +144,7 @@ export function MentionTextarea({
       )}
       {mentionedUserIds.length > 0 && (
         <p className="text-xs text-muted-foreground mt-1">
-          Tagging {mentionedUserIds.length} {mentionedUserIds.length === 1 ? "person" : "people"} — type @ to tag more.
+          {t("forum.tagging", { count: mentionedUserIds.length })}
         </p>
       )}
     </div>
