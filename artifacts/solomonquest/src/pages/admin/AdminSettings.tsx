@@ -666,6 +666,8 @@ function SchoolSettingsTab() {
   // Who gets a copy of each submission (api-server lib/submissionCopies.ts).
   const [copies, setCopies] = useState<{ teacher: boolean; admins: boolean; staffIds: string[] }>({ teacher: true, admins: true, staffIds: [] });
   const [staffMembers, setStaffMembers] = useState<Array<{ id: string; firstName?: string | null; lastName?: string | null; email?: string | null }>>([]);
+  const [staffFailed, setStaffFailed] = useState(false);
+  const [staffAttempt, setStaffAttempt] = useState(0);
   const [routingSaving, setRoutingSaving] = useState(false);
 
   // What the boxes were last filled with: the page has two cards, and saving
@@ -704,11 +706,12 @@ function SchoolSettingsTab() {
 
   useEffect(() => {
     if (!school?.id) return;
+    setStaffFailed(false);
     apiFetch(`/api/users?school_id=${school.id}&role=staff`)
-      .then((r) => r.json())
+      .then(okJson)
       .then((data) => setStaffMembers(Array.isArray(data) ? data : []))
-      .catch(() => {});
-  }, [school?.id]);
+      .catch(() => setStaffFailed(true));
+  }, [school?.id, staffAttempt]);
 
   const saveRouting = async () => {
     if (!school?.id) return;
@@ -900,7 +903,9 @@ function SchoolSettingsTab() {
           </div>
           <div className="space-y-2">
             <p className="text-sm font-medium">{t("admin.settings.copies.staff")}</p>
-            {staffMembers.length === 0 ? (
+            {staffFailed ? (
+              <LoadFailed onRetry={() => setStaffAttempt((n) => n + 1)} />
+            ) : staffMembers.length === 0 ? (
               <p className="text-sm text-muted-foreground">{t("admin.settings.noStaff")}</p>
             ) : (
               <ul className="space-y-1.5">

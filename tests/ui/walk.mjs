@@ -234,7 +234,7 @@ export async function walkJourneys(env) {
   // Standing explanations that say "no" or "nothing" whatever the reads answered.
   const STANDING = ["nothing else is needed", "No payment processor is connected yet", "They belong to no school", "Nothing was changed"];
   const KNOWN = /^\/api\/(notes|notifications\/unread-count|permissions\/my|me\/email-verification|auth\/me|me\/(memberships|active-school|schools)|schools\/[^/]+|platform\/status|features?|presence)/;
-  for (const [who, dev, lang] of [["owner", "iPhone 13", "en"], ["teacher", "iPhone SE", "en"], ["student", "iPhone 13", "en"], ["parent", "iPhone SE", "en"], ["super admin", "Desktop", "en"]]) {
+  for (const [who, dev, lang] of [["owner", "iPhone 13", "en"], ["teacher", "iPhone SE", "en"], ["student", "iPhone 13", "en"], ["parent", "iPhone SE", "en"], ["super admin", "Desktop", "en"], ["visitor", "iPhone 13", "en"], ["no school", "iPhone SE", "en"], ["a super admin assisting a school", "iPhone 13", "en"]]) {
     setWorld("multi");
     await check(`down: every page as ${who} (${dev}) when nothing can be read says so, and never that there is nothing`, async () => {
       const me = PEOPLE()[who], issues = [], queue = [...me.pages].filter((p) => !/^\/(help|onboarding|verify-email)/.test(p));

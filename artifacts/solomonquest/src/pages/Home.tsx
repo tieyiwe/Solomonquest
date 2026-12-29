@@ -88,7 +88,7 @@ function useWide() {
 
 export default function Home() {
   const wide = useWide();
-  const { data: schools, isLoading } = useListSchools();
+  const { data: schools, isLoading, isError, refetch } = useListSchools();
 
   useEffect(() => {
     setPageMeta({
@@ -179,7 +179,7 @@ export default function Home() {
       </section>
 
       {/* ── Schools: right under the hero (owner's rule: never far down the page) ── */}
-      <SchoolsShowcase schools={showcase} hsmmId={hsmm ? String(hsmm.id) : null} isLoading={isLoading} />
+      <SchoolsShowcase schools={showcase} hsmmId={hsmm ? String(hsmm.id) : null} isLoading={isLoading} onRetry={isError && !schools ? () => void refetch() : undefined} />
 
       {/* One column (phones, tablets): the slideshow comes after the schools, so they stay near the top. */}
       {!wide && (

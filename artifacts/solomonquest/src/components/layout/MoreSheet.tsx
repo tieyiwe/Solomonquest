@@ -4,6 +4,7 @@ import { Check, ChevronRight, Search, X, type LucideIcon } from "lucide-react";
 import { searchNav, type NavEntry } from "@/lib/navIndex";
 import * as SheetPrimitive from "@radix-ui/react-dialog";
 import { cn } from "@/lib/utils";
+import { RememberOpener, useReturnFocus } from "@/hooks/use-return-focus";
 import { t } from "@/i18n";
 
 /** Shared by both kinds of row: `leading` replaces the icon tile (a school's mark), `current` marks the one you're in. */
@@ -46,6 +47,7 @@ export function MoreSheet({
   onSearchEverything?: (query: string) => void;
 }) {
   const [location] = useLocation();
+  const { opener, onCloseAutoFocus } = useReturnFocus();
   const [drag, setDrag] = useState(0);
   const [query, setQuery] = useState("");
   useEffect(() => {
@@ -78,10 +80,12 @@ export function MoreSheet({
         <SheetPrimitive.Overlay className="fixed inset-0 z-50 bg-black/45 md:hidden data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0" />
         <SheetPrimitive.Content
           data-testid="more-sheet"
+          onCloseAutoFocus={onCloseAutoFocus}
           aria-describedby={undefined}
           style={drag ? { transform: `translateY(${drag}px)`, transition: "none" } : undefined}
           className="sq-sheet fixed inset-x-0 bottom-0 z-50 md:hidden flex max-h-[88dvh] flex-col rounded-t-[1.35rem] border-t border-border bg-background shadow-[0_-12px_40px_-12px_rgba(0,0,0,0.35)] outline-none transition-transform duration-200 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:slide-out-to-bottom data-[state=open]:slide-in-from-bottom data-[state=open]:duration-300 data-[state=closed]:duration-200"
         >
+          <RememberOpener opener={opener} />
           <div
             className="shrink-0 touch-none cursor-grab pt-2.5 pb-1"
             onPointerDown={onDown}

@@ -35,6 +35,7 @@ import { ChatAvatar } from "./ChatAvatar";
 import { apiFetch, errorMessage, normalizeChannel } from "./chatApi";
 import { isOnline, listTime, roleLabel } from "./format";
 import type { Channel, PersonResult } from "./types";
+import { okJson } from "@/lib/okJson";
 import { t } from "@/i18n";
 import { useAuth } from "@/contexts/AuthContext";
 
@@ -48,6 +49,7 @@ function fullName(p: PersonResult) {
 function usePeopleSearch(query: string, enabled: boolean) {
   const [results, setResults] = useState<PersonResult[]>([]);
   const [loading, setLoading] = useState(false);
+  const [failed, setFailed] = useState(false);
   useEffect(() => {
     if (!enabled) return;
     let alive = true;
@@ -56,9 +58,11 @@ function usePeopleSearch(query: string, enabled: boolean) {
       setLoading(true);
       try {
         const res = await apiFetch(`/api/users/search?query=${encodeURIComponent(q)}`);
-        if (res.ok && alive) setResults(await res.json());
+        const found = await okJson<PersonResult[]>(res);
+        if (alive) { setResults(found); setFailed(false); }
       } catch {
-        /* ignore */
+        // Not the people of the words before, and not "nobody".
+        if (alive) { setResults([]); setFailed(true); }
       } finally {
         if (alive) setLoading(false);
       }
@@ -68,7 +72,7 @@ function usePeopleSearch(query: string, enabled: boolean) {
       clearTimeout(t);
     };
   }, [query, enabled]);
-  return { results, loading };
+  return { results, loading, failed };
 }
 
 // ---------------------------------------------------------------------------
@@ -93,7 +97,7 @@ export function NewConversationDialog({
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState<{ id: string; name: string }[]>([]);
   const [busy, setBusy] = useState(false);
-  const { results, loading } = usePeopleSearch(query, open);
+  const { results, loading, failed } = usePeopleSearch(query, open);
   const role = useAuth().user?.role;
   const groupMax = role === "student" || role === "parent" ? LEARNER_GROUP_MAX : null;
 
@@ -215,7 +219,7 @@ export function NewConversationDialog({
         </div>
         <div className="mt-3 border-t max-h-[min(320px,40dvh)] overflow-y-auto" role="listbox" aria-multiselectable={mode === "private"} aria-label={t("chat.list.people")}>
           {loading && results.length === 0 && <p className="px-5 py-3 text-sm text-muted-foreground">{t("chat.list.searching")}</p>}
-          {!loading && results.length === 0 && <p className="px-5 py-3 text-sm text-muted-foreground">{t("chat.newConv.noPeople")}</p>}
+          {!loading && results.length === 0 && <p role={failed ? "alert" : undefined} className="px-5 py-3 text-sm text-muted-foreground">{failed ? t("common.loadFailed") : t("chat.newConv.noPeople")}</p>}
           {results.map((p) => {
             const name = fullName(p);
             const sel = selected.some((x) => x.id === p.id);

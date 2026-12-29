@@ -7,6 +7,7 @@ import { Carousel, type CarouselSlide } from "@/components/public/Carousel";
 import { HSMM_NAME } from "@/components/public/HeroSlideshow";
 import { Container, Eyebrow, goldCta, nightCta, schoolTileColors } from "@/components/public/Primitives";
 import { Skeleton } from "@/components/ui/skeleton";
+import { LoadFailed } from "@/components/common/States";
 import { START_SCHOOL_PATH } from "@/lib/joinSchool";
 import { coverColor, UNBRANDED_COVER } from "@/lib/schoolCover";
 import { t } from "@/i18n";
@@ -29,7 +30,8 @@ const ENOUGH_SCHOOLS = 3;
  * where each school has its own slide. The list comes from the API, so a new
  * school joins the rotation by itself. "Show all" opens them as a list.
  */
-export function SchoolsShowcase({ schools, hsmmId, isLoading }: { schools: ShowcaseSchool[]; hsmmId?: string | null; isLoading: boolean }) {
+/** `onRetry`: the schools could not be read, which is not the same as none being there. */
+export function SchoolsShowcase({ schools, hsmmId, isLoading, onRetry }: { schools: ShowcaseSchool[]; hsmmId?: string | null; isLoading: boolean; onRetry?: () => void }) {
   const [all, setAll] = useState(false);
   const hsmm = schools.find((x) => x.id === hsmmId);
   const slides: CarouselSlide[] = schools.map((school) => ({
@@ -85,6 +87,8 @@ export function SchoolsShowcase({ schools, hsmmId, isLoading }: { schools: Showc
               </ul>
             )}
           </>
+        ) : onRetry ? (
+          <div className="mx-auto mt-10 max-w-xl rounded-2xl bg-paper text-ink"><LoadFailed onRetry={onRetry} /></div>
         ) : (
           <div className="mt-10 rounded-2xl border border-dashed border-white/25 p-10 text-center">
             <GraduationCap className="mx-auto h-8 w-8 text-[#d6b673]" aria-hidden="true" />

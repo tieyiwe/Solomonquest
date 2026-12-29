@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Loader2, X, Search } from "lucide-react";
 import { toast } from "sonner";
+import { okJson } from "@/lib/okJson";
 import { notesAuthedFetch } from "./NotesContext";
 import { t } from "@/i18n";
 import { roleLabel } from "@/lib/roleHome";
@@ -42,6 +43,8 @@ export function ShareNoteDialog({
 }) {
   const [shares, setShares] = useState<ShareEntry[]>([]);
   const [loading, setLoading] = useState(true);
+  const [sharesFailed, setSharesFailed] = useState(false);
+  const [searchFailed, setSearchFailed] = useState(false);
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<SearchUser[]>([]);
   const [searching, setSearching] = useState(false);
@@ -49,10 +52,11 @@ export function ShareNoteDialog({
   useEffect(() => {
     if (!open) return;
     setLoading(true);
+    setSharesFailed(false);
     notesAuthedFetch(`/api/notes/${noteId}/shares`)
-      .then((r) => r.json())
+      .then(okJson)
       .then((data) => setShares(data.shares ?? []))
-      .catch(() => {})
+      .catch(() => setSharesFailed(true))
       .finally(() => setLoading(false));
   }, [open, noteId]);
 
@@ -64,10 +68,11 @@ export function ShareNoteDialog({
     let wanted = true; // an answer for words since changed is dropped
     const t = setTimeout(() => {
       setSearching(true);
+      setSearchFailed(false);
       notesAuthedFetch(`/api/users/search?query=${encodeURIComponent(query.trim())}`)
-        .then((r) => r.json())
+        .then(okJson)
         .then((data) => wanted && setResults(Array.isArray(data) ? data : []))
-        .catch(() => wanted && setResults([]))
+        .catch(() => { if (wanted) { setResults([]); setSearchFailed(true); } })
         .finally(() => wanted && setSearching(false));
     }, 300);
     return () => {
@@ -139,6 +144,7 @@ export function ShareNoteDialog({
             />
           </div>
           {searching && <p className="text-xs text-muted-foreground">{t("notes.searching")}</p>}
+          {searchFailed && !searching && query.trim() && <p role="alert" className="text-xs text-destructive">{t("common.loadFailed")}</p>}
           {results.length > 0 && (
             <div className="border rounded-md divide-y max-h-40 overflow-y-auto">
               {results
@@ -164,7 +170,9 @@ export function ShareNoteDialog({
           <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
             {t("notes.sharedWith")}
           </p>
-          {loading ? (
+          {sharesFailed ? (
+            <p role="alert" className="text-xs text-destructive">{t("common.loadFailed")}</p>
+          ) : loading ? (
             <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
           ) : shares.length === 0 ? (
             <p className="text-sm text-muted-foreground">{t("notes.notShared")}</p>
