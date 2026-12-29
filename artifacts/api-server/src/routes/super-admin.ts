@@ -128,12 +128,12 @@ router.get(
           .limit(10),
       ]);
 
-      // Active schools: schools that have at least 1 student profile
+      // Active schools: schools with at least 1 student, by membership (a
+      // student working in another of their schools right now is one too).
       const { data: activeSchoolRows } = await supabaseAdmin
-        .from("profiles")
+        .from("school_memberships")
         .select("school_id")
-        .eq("role", "student")
-        .not("school_id", "is", null);
+        .eq("role", "student");
 
       // Only schools that still exist (not archived) count as active.
       const { data: liveSchoolRows } = await supabaseAdmin.from("schools").select("id").is("deleted_at", null);
@@ -233,15 +233,19 @@ router.get(
         new Set((schools ?? []).map((s) => s.owner_id).filter((id): id is string => !!id))
       );
 
-      const [ownersRes, roleRowsRes, courseRowsRes] = await Promise.all([
+      // People by membership: counted by where they are working right now, a
+      // school whose teachers and students were busy in another of theirs read
+      // as empty, and offered the quick delete that is then refused. A read
+      // that fails is an error, never "nobody".
+      const [ownersRes, roleRows, courseRowsRes] = await Promise.all([
         ownerIds.length
           ? supabaseAdmin.from("profiles").select("*").in("id", ownerIds)
           : Promise.resolve({ data: [] as Record<string, unknown>[] }),
         schoolIds.length
-          ? supabaseAdmin.from("profiles").select("school_id, role").in("school_id", schoolIds)
-          : Promise.resolve({ data: [] as { school_id: string; role: string }[] }),
+          ? supabaseAdmin.from("school_memberships").select("school_id, role").in("school_id", schoolIds).then((x) => must(x) as { school_id: string; role: string }[] | null)
+          : Promise.resolve([] as { school_id: string; role: string }[]),
         schoolIds.length
-          ? supabaseAdmin.from("courses").select("school_id").in("school_id", schoolIds)
+          ? supabaseAdmin.from("courses").select("school_id").in("school_id", schoolIds).then((x) => ({ data: must(x) }))
           : Promise.resolve({ data: [] as { school_id: string }[] }),
       ]);
 
@@ -250,7 +254,7 @@ router.get(
       );
 
       const roleCountsBySchool = new Map<string, Record<string, number>>();
-      for (const row of (roleRowsRes.data as { school_id: string; role: string }[] | null) ?? []) {
+      for (const row of roleRows ?? []) {
         if (!row.school_id) continue;
         const counts = roleCountsBySchool.get(row.school_id) ?? {};
         counts[row.role] = (counts[row.role] ?? 0) + 1;

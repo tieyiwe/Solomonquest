@@ -175,6 +175,24 @@ await check("overview: only the schools they administer, each school's figures i
   expect(r2.schools.find((x) => x.schoolId === "sB").students === HEADCOUNT.sB.students + 1 && r2.schools.find((x) => x.schoolId === "sA").students === HEADCOUNT.sA.students, "per-school counts after a change");
 });
 
+await check("platform console: a school's people are counted by membership, wherever they are working right now", async () => {
+  sql(`delete from school_memberships where user_id = '${u("adminA")}'; update profiles set role = 'super_admin', school_id = null where id = '${u("adminA")}'`);
+  mod.invalidateCachedProfile(u("adminA"));
+  const seen = async () => {
+    const list = ok(await call("GET", "/super-admin/schools", "adminA"), "schools");
+    const b = (Array.isArray(list) ? list : list.schools).find((s) => s.name === SCHOOL_NAMES.sB);
+    return JSON.stringify([b.students, b.teachers, b.totalUsers, ok(await call("GET", "/super-admin/dashboard", "adminA"), "dashboard").activeSchools]);
+  };
+  const was = await seen();
+  // Everyone of Beta who has another school goes to work there.
+  sql(`update profiles p set school_id = m.school_id, role = m.role from school_memberships m where m.user_id = p.id and p.school_id = '${u("sB")}' and m.school_id <> '${u("sB")}'`);
+  sql(`insert into school_memberships (user_id, school_id, role) select p.id, '${u("sC")}', 'student' from profiles p where p.school_id = '${u("sB")}' and p.role = 'student' on conflict do nothing;
+       update profiles set school_id = '${u("sC")}' where school_id = '${u("sB")}' and role = 'student'`);
+  for (const p of PEOPLE) mod.invalidateCachedProfile(u(p));
+  mod.invalidateSchoolCaches();
+  expect((await seen()) === was, `students, teachers, people, active schools were ${was}, now ${await seen()}`);
+});
+
 // ── 4. Two tabs ──────────────────────────────────────────────────────────────
 // Tab 1 still shows Alpha; tab 2 (or the phone) switched the account to Beta.
 // The server's active school is Beta, so anything tab 1 sends would act in
