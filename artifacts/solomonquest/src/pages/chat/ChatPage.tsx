@@ -150,6 +150,7 @@ export default function ChatPage() {
   }, []);
 
   const fetchChannels = useCallback(async () => {
+    setChannelsFailed(false);
     try {
       // ?archived=true returns archived and active channels; they're split
       // client-side so the Archived section needs no second round trip.
@@ -1179,7 +1180,7 @@ export default function ChatPage() {
                   otherUserLastReadAt={other?.lastReadAt ?? null}
                   isDirect={isDirect}
                   handlers={listHandlers}
-                  emptyState={messagesFailed ? <LoadFailed onRetry={() => setMessagesAttempt((n) => n + 1)} className="m-4" /> : emptyConversation}
+                  emptyState={messagesFailed ? <LoadFailed className="mx-4" onRetry={() => setMessagesAttempt((n) => n + 1)} /> : emptyConversation}
                   label={t("chat.page.messagesIn", { name: `${isDirect ? "" : "#"}${activeChannel.name}` })}
                 />
 

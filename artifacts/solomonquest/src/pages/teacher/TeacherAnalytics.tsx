@@ -206,7 +206,6 @@ export default function TeacherAnalytics() {
 
   const [analytics, setAnalytics] = useState<TeacherAnalyticsData | null>(null);
   const [loading, setLoading] = useState(true);
-
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
@@ -258,8 +257,7 @@ export default function TeacherAnalytics() {
               <p className="text-muted-foreground mt-0.5">{t("teacher.analytics.subtitle")}</p>
             </div>
 
-            {failed && <LoadFailed onRetry={() => setAttempt((n) => n + 1)} />}
-
+            {!loading && !analytics ? <LoadFailed onRetry={() => setAttempt((n) => n + 1)} /> : (<>
             {/* Course Performance Cards */}
             <section>
               <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider mb-3">
@@ -414,6 +412,7 @@ export default function TeacherAnalytics() {
               </Card>
 
             </div>
+            </>)}
           </div>
         </main>
       </div>

@@ -151,6 +151,18 @@ await check("two servers, many openings at once: 60 people, 60 e-mails", async (
   expect(waiting() === 0, "waiting " + waiting());
 });
 
+await check("before opening, the school is told how many people will be mailed: not those waiting for a program that stays closed or is deleted, nor those given up on", async () => {
+  const add = (email, program = null, attempts = 0) => sql(`insert into application_waitlist (school_id, program_id, name, email, attempts) values ('${u("sA")}', ${program ? `'${u(program)}'` : "null"}, 'P', '${email}', ${attempts})`);
+  sql(`update programs set deleted_at = now() where id = '${u("pOld")}'; update programs set is_active = true where id = '${u("pOld")}'`);
+  add("bible@wait.test", "pShut"); add("old@wait.test", "pOld"); add("lost@wait.test", null, 12);
+  const list = async () => ok(await call("GET", "/admissions/waitlist", "adminA"), "list");
+  let l = await list(); expect(l.waiting === 4 - 1 && l.toTell === 0, `nobody: ${l.waiting} ${l.toTell}`);
+  add("a@wait.test"); add("a@wait.test", "pOpen"); add("b@wait.test", "pOpen"); add("bible@wait.test", "pOpen");
+  l = await list(); expect(l.toTell === 3, "said " + l.toTell);
+  ok(await openSchool(true), "open"); await quiet();
+  expect(mails().length === l.toTell, `${mails().length} e-mails, ${l.toTell} announced`);
+});
+
 await check("the mail server is away: nothing is lost or counted, and it goes out later; an address that is refused is tried again, then shown", async () => {
   await join(); globalThis.__mailDown = true;
   try { ok(await openSchool(true), "open"); await quiet(); } finally { globalThis.__mailDown = false; }
@@ -392,6 +404,43 @@ await check("before application-waitlist.sql has run: opening, closing, programs
     const { readFileSync } = await import("node:fs");
     sql(readFileSync(new URL("../../../../application-waitlist.sql", import.meta.url), "utf8")); await sleep(900);
   }
+});
+
+await check("1,150 people waiting, and the server that starts stops halfway: nobody is missed, nobody is written to twice", async () => {
+  sql(`insert into application_waitlist (school_id, name, email) select '${u("sA")}', 'P' || g, 'many' || g || '@wait.test' from generate_series(1, 1150) g`);
+  // Another server took the first people and stopped before writing to them.
+  const taken = n(`select count(*) from (select (claim_application_waitlist(25)).email) x`);
+  expect(taken === 0, "nobody is claimed while it is closed");
+  sql(`update schools set applications_open = true where id = '${u("sA")}'`);
+  expect(n(`select count(distinct email) from (select (claim_application_waitlist(25)).email) x`) === 25, "the first 25");
+  for (let i = 0; i < 40 && waiting() > 25; i++) { await run(); await quiet(); }
+  expect(waiting() === 25 && mails().length === 1125, `${waiting()} waiting, ${mails().length} e-mails`);
+  // Ten minutes later their turn comes again.
+  sql(`update application_waitlist set next_try_at = now() - interval '1 second' where notified_at is null`);
+  await run(); await quiet(); await run(); await quiet();
+  const to = mails().map((m) => m.to);
+  expect(to.length === 1150 && new Set(to).size === 1150 && waiting() === 0, `${to.length} e-mails to ${new Set(to).size} people, ${waiting()} waiting`);
+});
+
+await check("two hundred planned openings that can't be saved don't keep the others shut", async () => {
+  sql(`insert into programs (school_id, name, is_active, opens_at) select '${u("sA")}', 'Stuck ' || g, false, now() - interval '1 hour' from generate_series(1, 210) g;
+    update programs set opens_at = now() - interval '1 minute' where id = '${u("pB")}'`);
+  const stuck = new Set(sql(`select id from programs where name like 'Stuck %'`).trim().split("\n"));
+  gw.failRest = (m, p) => (m === "PATCH" && p.includes("/programs") && [...stuck].some((id) => p.includes(id)) ? { status: 503, body: { message: "down" } } : null);
+  try { await run(); } finally { gw.failRest = null; }
+  expect(one(`select is_active from programs where id = '${u("pB")}'`) === "t", "Beta's program stayed shut");
+});
+
+await check("a deleted school's application questions are gone with it; a program's name is stored without the spaces around it", async () => {
+  sql(`insert into application_form_fields (school_id, label, field_type, sort_order) values ('${u("sA")}', 'Why us?', 'text', 1)`);
+  expect(ok(await call("GET", "/schools/sA/application-form", null), "form").length === 1, "the form");
+  sql(`update schools set deleted_at = now() where id = '${u("sA")}'`);
+  const gone = await call("GET", "/schools/sA/application-form", null);
+  expect(gone.status === 404, `deleted: ${show(gone)}`);
+  sql(`update schools set deleted_at = null where id = '${u("sA")}'`);
+  const p = ok(await call("POST", "/programs", "adminA", { name: "  Theology  ", startDate: "2027-01-10", endDate: "2027-06-10" }), "create", 201);
+  expect(p.name === "Theology", JSON.stringify(p.name));
+  expect(ok(await call("PATCH", `/programs/${p.id}`, "adminA", { name: " Theology II " }), "rename").name === "Theology II", "renamed");
 });
 
 process.exit(ctx.finish() ? 1 : 0);

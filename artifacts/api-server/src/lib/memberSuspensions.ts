@@ -7,11 +7,29 @@ import { supabaseAdmin } from "./supabase";
  */
 const missing = (e: { code?: string } | null | undefined): boolean => !!e && (e.code === "42P01" || e.code === "PGRST205");
 
+/** What someone the school has suspended is told when they try to come in. */
+export const MEMBER_SUSPENDED = { error: "Your access to this school has been suspended. Contact the school.", code: "member_suspended" } as const;
+
 /** Has this school suspended them? Throws when it can't be told. */
 export async function isSuspendedIn(userId: string, schoolId: string): Promise<boolean> {
   const { data, error } = await supabaseAdmin.from("school_member_suspensions").select("user_id").eq("user_id", userId).eq("school_id", schoolId).maybeSingle();
   if (error && !missing(error)) throw new Error(error.message);
   return !error && !!data;
+}
+
+/** What someone the platform has suspended is told, whichever way they come. */
+export const ACCOUNT_SUSPENDED = { error: "This account has been suspended. Contact the platform administrator.", code: "account_suspended" } as const;
+
+/**
+ * For someone who isn't signed in but proved the address of an account: the
+ * refusal signing in would have given them (suspended by the platform, or by
+ * this school), or null. Throws when it can't be told.
+ */
+export async function suspensionRefusal(userId: string, schoolId: string): Promise<typeof ACCOUNT_SUSPENDED | typeof MEMBER_SUSPENDED | null> {
+  const { data, error } = await supabaseAdmin.from("profiles").select("is_suspended").eq("id", userId).maybeSingle();
+  if (error) throw new Error(error.message);
+  if (data?.is_suspended === true) return ACCOUNT_SUSPENDED;
+  return (await isSuspendedIn(userId, schoolId)) ? MEMBER_SUSPENDED : null;
 }
 
 /** The schools that have suspended this person. */

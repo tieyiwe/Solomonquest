@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Bell, CalendarClock, History, Loader2, Mail, MailCheck, RefreshCw, Send, Users } from "lucide-react";
 import { AdminLayout } from "@/components/layout/AdminLayout";
+import { LoadFailed } from "@/components/common/States";
 import PageHeader from "@/components/layout/PageHeader";
 import { HelpLink } from "@/help/components/HelpLink";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -194,6 +195,8 @@ export default function AdminParentDigest() {
   const [form, setForm] = useState<Form | null>(null);
   const [options, setOptions] = useState<Options | null>(null);
   const [runs, setRuns] = useState<Run[] | null>(null);
+  // "Nothing sent yet" is only said when the history was read: it asks for a second send.
+  const [runsFailed, setRunsFailed] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
@@ -211,8 +214,9 @@ export default function AdminParentDigest() {
   const loadRuns = useCallback(async () => {
     try {
       setRuns(await apiJson<Run[]>("/api/parent-digest/runs"));
+      setRunsFailed(false);
     } catch {
-      setRuns([]);
+      setRunsFailed(true);
     }
   }, []);
 
@@ -686,7 +690,9 @@ export default function AdminParentDigest() {
               </Button>
             </CardHeader>
             <CardContent>
-              {!runs ? (
+              {runsFailed ? (
+                <LoadFailed onRetry={() => void loadRuns()} />
+              ) : !runs ? (
                 <Skeleton className="h-24 w-full" />
               ) : runs.length === 0 ? (
                 <p className="py-6 text-center text-sm text-muted-foreground">{t("admin.digest.noneSent")}</p>

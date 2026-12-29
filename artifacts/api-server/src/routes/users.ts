@@ -1,5 +1,5 @@
 import { appUrl } from "../lib/appUrl";
-import { accountInSchools, purgeAccount } from "../lib/deleteAccount";
+import { accountInSchools, forgetAddress, purgeAccount } from "../lib/deleteAccount";
 import { callerMayUse, featureOffBody } from "../lib/roleFeatures";
 import { filesOfPerson, removePersonFiles } from "../lib/personFiles";
 import { suspendedInSchool } from "../lib/memberSuspensions";
@@ -19,8 +19,8 @@ import { notifyUsers } from "../lib/notifications";
 import { logger } from "../lib/logger";
 import { has, msg, recipientLocale, t, type Locale } from "../i18n";
 import { logPlatformAction } from "../lib/auditLog";
-import { becameOwner, OWNS_SCHOOL, refuseOwnerDemotion } from "../lib/ownerRole";
-import { closeOpenInvitations, isMembershipRole, removeMembership, setMemberRole, unassignFromSchoolCourses, upsertMembership } from "../lib/memberships";
+import { becameOwner, OWNS_SCHOOL, refuseOwnerDemotion, refuseParentRole } from "../lib/ownerRole";
+import { clearTestMode, closeOpenInvitations, isMembershipRole, removeMembership, setMemberRole, unassignFromSchoolCourses, upsertMembership } from "../lib/memberships";
 import { studentLimit } from "../lib/platformLimits";
 import { otherSchoolsOf, refuseIfOwnerAccount, schoolRoleOf, schoolRolesOf, tenantLookupFailed, type SchoolRole } from "../lib/tenant";
 import { invalidateCachedProfile } from "../lib/profileCache";
@@ -134,7 +134,7 @@ router.get("/users", requireAuth, async (req: AuthenticatedRequest, res): Promis
     const { data: more } = await supabaseAdmin.from("profiles").select("*").in("id", ids.slice(i, i + 200));
     for (const p of more ?? []) {
       if (p.role === "super_admin" || p.role === "platform_supervisor") continue;
-      profiles.push({ ...mapProfile(p, p.email as string | null), isSuspended: p.is_suspended === true, schoolId: req.schoolId, role: roleOf.get(p.id as string) ?? null, activeElsewhere: true } as (typeof profiles)[number]);
+      profiles.push({ ...mapProfile(p, p.email as string | null), isSuspended: p.is_suspended === true, schoolId: req.schoolId, role: roleOf.get(p.id as string) ?? null } as (typeof profiles)[number]);
     }
   }
 
@@ -436,6 +436,7 @@ router.delete("/users/:id", requireAuth, async (req: AuthenticatedRequest, res):
   await removePersonFiles(uploads, id);
   // An older invitation still in their mail would let them sign up and in again.
   await closeOpenInvitations(target.email as string | null, role === "super_admin" ? null : req.schoolId ?? null);
+  await forgetAddress(target.email as string | null);
   // The SQL removed the auth row; this only cleans up if it didn't.
   await Promise.resolve()
     .then(() => supabaseAdmin.auth.admin.deleteUser(id))
@@ -642,7 +643,7 @@ router.get("/users/:id", requireAuth, async (req: AuthenticatedRequest, res): Pr
     }
   }
   const mapped = mapProfile(data, data.email as string | null);
-  if (roleHere && mapped.schoolId !== req.schoolId) Object.assign(mapped, { schoolId: req.schoolId, role: roleHere, activeElsewhere: true });
+  if (roleHere && mapped.schoolId !== req.schoolId) Object.assign(mapped, { schoolId: req.schoolId, role: roleHere });
   // Their number in the school asking (a super admin: the person's active school).
   mapped.uniqueStudentId = await memberNumberOf(id, req.userRole === "super_admin" ? (data.school_id as string | null) : req.schoolId);
 
@@ -1082,10 +1083,7 @@ router.patch("/users/:id/role", requireAuth, async (req: AuthenticatedRequest, r
     // (this was only refused for a parent active in another school, so a
     // parent working here could be made a teacher and keep their child links).
     const roleBefore: string = membershipHere?.role ?? String(targetProfile.role ?? "");
-    if ((membershipHere?.role ?? (activeHere ? targetProfile.role : null)) === "parent") {
-      res.status(400).json({ error: "A parent account can't be given a staff or student role" });
-      return;
-    }
+    if (refuseParentRole(res, membershipHere?.role ?? (activeHere ? targetProfile.role : null), role)) return;
 
     // Their role in THIS school, in one step in the database
     // (sq_set_member_role): the membership, and the active role only while
@@ -1142,6 +1140,7 @@ router.patch("/users/:id/role", requireAuth, async (req: AuthenticatedRequest, r
   // for that school, so a switch at the same moment can't move it elsewhere.
   const before = must(await supabaseAdmin.from("profiles").select("role, school_id").eq("id", id).maybeSingle());
   if (await refuseOwnerDemotion(res, id, role, (before?.school_id as string | null) ?? null)) return;
+  if (refuseParentRole(res, before?.role as string | null | undefined, role)) return;
   if (before?.school_id && isMembershipRole(role) && isMembershipRole(before.role)) {
     try {
       const was = await setMemberRole(id, before.school_id as string, role);
@@ -1195,6 +1194,7 @@ router.patch("/users/:id/role", requireAuth, async (req: AuthenticatedRequest, r
   // either (the same as for a member working elsewhere, above). They stayed
   // the teacher of record: named on the course, sent its teacher notices.
   if (data.school_id && (role === "student" || role === "staff")) await unassignFromSchoolCourses(id, data.school_id as string);
+  if (before?.role !== role) await clearTestMode(id);
   invalidateCachedProfile(id);
 
   logPlatformAction({
@@ -1206,7 +1206,8 @@ router.patch("/users/:id/role", requireAuth, async (req: AuthenticatedRequest, r
     metadata: { newRole: role },
   });
 
-  res.json({ ...mapProfile(data, data.email as string | null), uniqueStudentId: await memberNumberOf(id, data.school_id as string | null) });
+  const changed = before?.role === role ? data : { ...data, test_mode_enabled: false, test_mode_admin_access: false };
+  res.json({ ...mapProfile(changed, data.email as string | null), uniqueStudentId: await memberNumberOf(id, data.school_id as string | null) });
 });
 
 function mapProfile(p: Record<string, unknown>, email?: string | null) {

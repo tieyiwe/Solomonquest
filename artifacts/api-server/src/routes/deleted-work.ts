@@ -87,7 +87,7 @@ async function open(id: string, schoolId: string): Promise<{ work: Obj; question
         ? list(d.attempts).map((a) => {
             const saved = (a.answers ?? {}) as Obj;
             // Not handed in yet: what they had answered so far.
-            const marks = list(a.graded_answers).length ? list(a.graded_answers) : Object.keys(saved).map((k): Obj => ({ question_id: k, submitted_answer: saved[k], score: null }));
+            const marks = a.status !== "in_progress" && list(a.graded_answers).length ? list(a.graded_answers) : Object.keys(saved).map((k): Obj => ({ question_id: k, submitted_answer: saved[k], score: null }));
             return {
               submittedAt: a.submitted_at ?? null, grade: a.score ?? null, outOf: a.score === null || a.score === undefined ? null : 100, feedback: null, content: null, filePath: null, fileName: null,
               answers: marks.map((g) => {

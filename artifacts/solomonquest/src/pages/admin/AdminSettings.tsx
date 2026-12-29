@@ -999,7 +999,7 @@ function RemindersTab({ schoolId }: { schoolId: string | undefined }) {
     if (!form.class_date) { toast.error(t("admin.settings.classDateRequired")); return; }
 
     const classDate = new Date(form.class_date);
-    const sendAt = new Date(classDate.getTime() - Number(form.send_before_hours) * 60 * 60 * 1000);
+    const sendAt = new Date(classDate.getTime() - Number(form.send_before_hours || 24) * 60 * 60 * 1000);
     if (sendAt <= new Date()) { toast.error(t("admin.reminders.futureRequired")); return; }
 
     setSending(true);

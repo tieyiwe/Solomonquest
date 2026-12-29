@@ -183,6 +183,98 @@ await check("extension: when the mark can't follow it, that is said, and doing i
   expect(Number(now().split("/")[0]) === 100 && Number(now().split("/")[1]) === 100, now());
 });
 
+await check("extension: more time for the whole class is more time for the one with an extension too, everywhere", async () => {
+  // Sam was given two more days; then the teacher moves the whole class's deadline a week later.
+  const start = Date.now(), at = (d) => new Date(Math.floor((start + d * 86400000) / 60000) * 60000).toISOString(), same = (a, b) => Date.parse(a) === Date.parse(b);
+  work(1, { due: "now() + interval '1 day'", extra: ", 10, 50" });
+  ok(await call("PUT", `/assignments/${id(1)}/extensions/${u("s1")}`, "tA", { extendedDueAt: at(2) }), "extension");
+  ok(await call("PATCH", `/assignments/${id(1)}`, "tA", { due_date: at(7) }), "the class's new deadline");
+  const mine = async () => ok(await call("GET", "/courses/cA/assignments", "s1"), "list").find((a) => a.id === id(1));
+  expect(same((await mine()).dueDate, at(7)), `Sam's page says due ${(await mine()).dueDate}, the class has until ${at(7)}`);
+  const cal = ok(await call("GET", `/calendar?start=${at(0)}&end=${at(30)}`, "s1"), "calendar");
+  const days = (cal.events ?? cal).filter((e) => e.id === id(1) && e.type === "assignment_due").map((e) => e.date);
+  expect(days.length === 1 && same(days[0], at(7)), `Sam's calendar: ${days}`);
+  // His own two days are over, the class's week isn't: he is neither refused, late nor marked down.
+  sql(`update assignment_extensions set extended_due_at = now() - interval '1 day'; update assignments set allow_late_submissions = false where id = '${id(1)}'`);
+  const sent = await call("POST", `/assignments/${id(1)}/submissions`, "s1", { content: "my work" });
+  expect(sent.status < 300, `Sam is refused while the class may still hand in: ${show(sent)}`);
+  const row = one(`select id || '|' || submitted_late from submissions where assignment_id = '${id(1)}'`).split("|");
+  expect(row[1] === "false", "his work is marked late");
+  ok(await call("PATCH", `/submissions/${row[0]}/grade`, "tA", { grade: 100 }), "mark");
+  expect(Number(one(`select grade from submissions where id = '${row[0]}'`)) === 100, `marked down to ${one(`select grade from submissions where id = '${row[0]}'`)}`);
+  // An extension later than the class's deadline still counts.
+  ok(await call("PUT", `/assignments/${id(1)}/extensions/${u("s1")}`, "tA", { extendedDueAt: at(9) }), "a longer one");
+  expect(same((await mine()).dueDate, at(9)), "the longer extension is lost");
+});
+
+await check("extension: no deadline for the class is no deadline to have missed for the one who was given more time", async () => {
+  // Sam got two more days; then the teacher took the deadline off for everybody (or there never was one).
+  work(1, { due: "null", extra: ", 10, 50" });
+  sql(`update assignments set allow_late_submissions = false where id = '${id(1)}';
+       insert into assignment_extensions (assignment_id, student_id, extended_due_at) values ('${id(1)}', '${u("s1")}', now() + interval '1 day')`);
+  const mine = async () => ok(await call("GET", "/courses/cA/assignments", "s1"), "list").find((a) => a.id === id(1));
+  expect((await mine()).dueDate, "the date he was given is not shown while it is ahead");
+  sql(`update assignment_extensions set extended_due_at = now() - interval '3 days' where assignment_id = '${id(1)}'`);
+  const got = [];
+  if ((await mine()).dueDate) got.push(`his page says it was due ${(await mine()).dueDate}`);
+  await digestOn();
+  const d = await digest();
+  if (!/\b0 missing/.test(d.bell)) got.push(`his parent is told: ${d.bell}`);
+  const sent = await call("POST", `/assignments/${id(1)}/submissions`, "s1", { content: "my work" });
+  if (sent.status >= 300) got.push(`refused: ${show(sent)}`);
+  sql(`update assignments set allow_late_submissions = true where id = '${id(1)}'`);
+  if (sent.status >= 300) ok(await call("POST", `/assignments/${id(1)}/submissions`, "s1", { content: "my work" }), "hand in");
+  const sub = one(`select id from submissions where assignment_id = '${id(1)}'`);
+  ok(await call("PATCH", `/submissions/${sub}/grade`, "tA", { grade: 100 }), "mark");
+  const row = one(`select grade || '|' || submitted_late from submissions where id = '${sub}'`).split("|");
+  if (Number(row[0]) !== 100 || row[1] !== "false") got.push(`marked down to ${row[0]}, late: ${row[1]}`);
+  expect(!got.length, got.join(" | "));
+});
+
+await check("digest: what is coming up says each child's own deadline, extensions included", async () => {
+  await digestOn();
+  work(1, { due: "now() + interval '2 days'" }); work(2, { due: "now() - interval '1 day'" }); work(3, { due: "now() + interval '3 days'" });
+  // Work 1 is due next month for Sam, Work 2 (over for the class) in four days.
+  sql(`insert into assignment_extensions (assignment_id, student_id, extended_due_at) values ('${id(1)}', '${u("s1")}', now() + interval '30 days'), ('${id(2)}', '${u("s1")}', now() + interval '4 days')`);
+  const d = await digest();
+  const part = d.mail[0].slice(d.mail[0].lastIndexOf("Coming up") >= 0 ? d.mail[0].lastIndexOf("Coming up") : 0);
+  expect(/\b2 due/.test(d.bell) && /\b0 missing/.test(d.bell), `the bell: ${d.bell}`);
+  expect(!d.mail[0].includes("Work 1") && d.mail[0].includes("Work 2") && d.mail[0].includes("Work 3"), `the e-mail lists: ${part.match(/Work \d/g)}`);
+});
+
+await check("points: an assignment can't become worth less than a mark already given on it; one with a rubric stays worth its rubric", async () => {
+  work(1); handed(1);
+  ok(await call("PATCH", `/submissions/${id(101)}/grade`, "tA", { grade: 90 }), "mark");
+  const change = (b, n = 1) => call("PATCH", `/assignments/${id(n)}`, "tA", b);
+  const average = async () => ok(await call("GET", "/gradebook?course_id=cA", "tA"), "gradebook").students.find((x) => x.student_id === "s1").course_average;
+  const low = await change({ points: 50 });
+  expect(low.status === 409 && low.json.code === "points_below_grades" && low.json.error.includes("90"), `90 marked, now out of 50: ${show(low)}; the average is ${await average()}`);
+  const rub = await change({ rubric: [{ id: "a", name: "Ideas", maxPoints: 40 }] });
+  expect(rub.status === 409, `a smaller rubric: ${show(rub)}`);
+  expect((await average()) === 90, `average ${await average()}`);
+  ok(await change({ points: 90 }), "exactly the mark"); ok(await change({ points: 200 }), "more"); ok(await change({ points: 0 }), "not counted any more"); ok(await change({ points: 100, title: "Work one" }), "back");
+  // A rubric: 5 + 5. A page that sends points alone doesn't change what it is worth.
+  work(2); ok(await change({ rubric: [{ id: "a", name: "Ideas", maxPoints: 5 }, { id: "b", name: "Style", maxPoints: 5 }] }, 2), "rubric");
+  ok(await change({ points: 100 }, 2), "points alone");
+  expect(one(`select points_possible from assignments where id = '${id(2)}'`) === "10", `worth ${one(`select points_possible from assignments where id = '${id(2)}'`)}, its rubric 10`);
+  ok(await change({ rubric: [{ id: "a", name: "Ideas", maxPoints: 2.5 }, { id: "b", name: "Style", maxPoints: 2.5 }] }, 2), "halves that make a whole");
+  for (const maxPoints of [2.25, 20000]) { const r = await change({ rubric: [{ id: "a", name: "Ideas", maxPoints }] }, 2); expect(r.status === 400 && /^Points must be a whole number/.test(r.json.error), `a rubric of ${maxPoints}: ${show(r)}`); }
+});
+
+await check("video: a hundred reports in a row are not a video watched; real minutes are", async () => {
+  sql(`insert into assignments (id, course_id, title, is_published, points_possible, assignment_type, video_url, require_full_watch, video_duration_seconds) values ('${id(1)}', '${u("cA")}', 'Film', true, 100, 'video', 'https://youtu.be/x', true, 300)`);
+  const report = (s) => call("POST", `/assignments/${id(1)}/watch-progress`, "s1", { watchedSeconds: s, durationSeconds: 300 });
+  const t0 = Date.now(); let last;
+  for (let i = 0; i < 80; i++) { last = await report(300); if (last.status !== 200) break; }
+  const real = (Date.now() - t0) / 1000, seen = Number(one(`select max_watched_seconds from video_watch_progress`));
+  expect(seen <= 15 + real * 1.7 + 1, `${Math.round(seen)} s of video "watched" in ${Math.round(real)} s: ${show(last)}`);
+  expect(one(`select count(*) from submissions`) === "0", "and it was handed in and marked by itself");
+  // The honest player: a report every 12 seconds, a little ahead of the clock.
+  sql(`update video_watch_progress set max_watched_seconds = 100, updated_at = now() - interval '12 seconds'`);
+  ok(await report(118), "an honest report");
+  expect(Number(one(`select max_watched_seconds from video_watch_progress`)) === 118, "an honest report was cut");
+});
+
 // ── written answers ─────────────────────────────────────────────────────────
 await check("quiz with written answers: parents aren't told a score before the teacher has marked them; an empty box isn't a mark of 0", async () => {
   sql(`insert into quizzes (id, course_id, title, is_published, release_scores_immediately) values ('${id(300)}', '${u("cA")}', 'Essays', true, true);
@@ -309,6 +401,38 @@ await check("certificate: none is issued by itself while the course's lessons, a
   }
   sql(`insert into quiz_attempts (quiz_id, student_id, status, score, earned_points, total_points, submitted_at) values ('${id(502)}', '${u("s1")}', 'graded', 100, 10, 10, now())`);
   await grade(); expect(certs() === "1", "none once everything is done");
+});
+
+await check("certificate: not issued while a written answer waits for its mark: it would keep a percent that isn't the student's", async () => {
+  sql(`insert into certificate_settings (school_id, enabled, configured_at, issue_mode, pass_percent) values ('${u("sA")}', true, now(), 'auto', 60);
+       insert into quizzes (id, course_id, title, is_published, release_scores_immediately) values ('${id(300)}', '${u("cA")}', 'Final', true, true);
+       insert into quiz_questions (id, quiz_id, question, question_text, type, question_type, points, correct_answer, order_index, created_at) values ('${id(301)}', '${id(300)}', 'True?', 'True?', 'true_false', 'true_false', 50, '"True"', 0, now() - interval '1 day'), ('${id(302)}', '${id(300)}', 'Why?', 'Why?', 'essay', 'essay', 50, null, 1, now() - interval '1 day')`);
+  const certs = () => one(`select coalesce(string_agg(final_percent::text, ','), 'none') from certificates where student_id = '${u("s1")}'`);
+  const a = ok(await call("POST", `/quizzes/${id(300)}/attempts`, "s1"), "start", 201);
+  ok(await call("PUT", `/quizzes/${id(300)}/attempts/${a.id}`, "s1", { answers: { [id(301)]: "True", [id(302)]: "Because" } }), "hand in"); await settle(300);
+  work(1); handed(1);
+  ok(await call("PATCH", `/submissions/${id(101)}/grade`, "tA", { grade: 100 }), "the last assignment marked"); await settle(400);
+  expect(certs() === "none", `issued at ${certs()} % with the essay unread`);
+  ok(await call("PATCH", `/quizzes/${id(300)}/attempts/${a.id}/grade`, "tA", { scores: { [id(302)]: 50 } }), "the essay marked"); await settle(400);
+  expect(Number(certs()) === 100, `once everything is marked: ${certs()}`);
+});
+
+await check("certificate: the admin's approval list leaves out a student whose written answer waits for its mark", async () => {
+  sql(`insert into certificate_settings (school_id, enabled, configured_at, issue_mode, pass_percent) values ('${u("sA")}', true, now(), 'approval', 60);
+       insert into quizzes (id, course_id, title, is_published, release_scores_immediately) values ('${id(300)}', '${u("cA")}', 'Final', true, true);
+       insert into quiz_questions (id, quiz_id, question, question_text, type, question_type, points, correct_answer, order_index, created_at) values ('${id(301)}', '${id(300)}', 'True?', 'True?', 'true_false', 'true_false', 50, '"True"', 0, now() - interval '1 day'), ('${id(302)}', '${id(300)}', 'Why?', 'Why?', 'essay', 'essay', 50, null, 1, now() - interval '1 day')`);
+  const a = ok(await call("POST", `/quizzes/${id(300)}/attempts`, "s1"), "start", 201);
+  ok(await call("PUT", `/quizzes/${id(300)}/attempts/${a.id}`, "s1", { answers: { [id(301)]: "True", [id(302)]: "Because" } }), "hand in"); await settle(300);
+  work(1); handed(1, "s1", 100);
+  const listed = async () => {
+    ok(await call("PUT", "/certificates/settings", "adminA", { enabled: true, title: "Certificate", bodyTemplate: "For {{studentName}}", issueMode: "approval", passPercent: 60 }), "settings (empties the kept list)");
+    return ok(await call("GET", "/certificates/pending", "adminA"), "the approval list").pending.map((p) => `${p.studentId}:${p.finalPercent}`).join();
+  };
+  const before = await listed();
+  expect(before === "", `offered with the essay unread: ${before}`);
+  ok(await call("PATCH", `/quizzes/${id(300)}/attempts/${a.id}/grade`, "tA", { scores: { [id(302)]: 50 } }), "the essay marked"); await settle(400);
+  const after = await listed();
+  expect(after === "s1:100", `once everything is marked: ${after || "nobody"}`);
 });
 
 process.exit(ctx.finish() ? 1 : 0);

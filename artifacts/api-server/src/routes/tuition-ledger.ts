@@ -722,7 +722,7 @@ router.get("/accounting/export/balances", requireAuth, async (req: Authenticated
       for (const t of [{ currency: r.currency, billedCents: r.totalBilledCents, paidCents: r.totalPaidCents, discountCents: r.totalDiscountCents, outstandingCents: r.balanceCents, creditCents: r.creditCents, overdueCents: r.overdueCents }, ...r.otherCurrencies]) {
         out.push([
           r.studentName, r.studentEmail ?? "", label[r.status] ?? r.status, t.currency.toUpperCase(), m(t.billedCents), m(t.paidCents), m(t.discountCents),
-          m(t.outstandingCents), m(t.creditCents), m(t.overdueCents), r.nextDueDate ?? "", m(r.nextDueAmountCents), r.lastPaymentAt ?? "", r.lastRemindedAt ?? "",
+          m(t.outstandingCents), m(t.creditCents), m(t.overdueCents), r.nextDueIn[t.currency]?.dueDate ?? "", m(r.nextDueIn[t.currency]?.amountCents ?? null), r.lastPaymentAt ?? "", r.lastRemindedAt ?? "",
           r.plans.map((p) => p.label).join("; "),
         ]);
       }

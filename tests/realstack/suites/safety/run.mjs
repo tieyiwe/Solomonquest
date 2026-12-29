@@ -260,6 +260,19 @@ await check("books: a payment that arrives after archiving keeps the school past
   expect((await call("POST", `/super-admin/archive/${again}/restore`, "super", {})).status === 400, "restored past the deadline");
 });
 
+await check("a school deleted for good while the platform has more than 1,000 unused files: its chat attachments go all the same, all of them, nobody else's", async () => {
+  sql(`update schools set logo_url = 'https://x.supabase.co/storage/v1/object/public/school-assets/school-logos/' || id || '/logo.png' where id = '${u("sA")}';
+       insert into chat_channels (id, school_id, name, type) values ('00000000-0000-4000-8000-00000000cc01', '${u("sC")}', 'Gamma', 'private');
+       insert into storage.objects (bucket_id, name, created_at, updated_at) select 'chat-attachments', '00000000-0000-4000-8000-00000000aa01/' || lpad(g::text, 5, '0') || '.pdf', now() - interval '9 days', now() - interval '9 days' from generate_series(1, 1100) g;
+       insert into storage.objects (bucket_id, name, created_at, updated_at) select 'chat-attachments', '00000000-0000-4000-8000-00000000cc01/' || lpad(g::text, 5, '0') || '.jpg', now() - interval '9 days', now() - interval '9 days' from generate_series(1, 1050) g`);
+  const files = (folder) => n(`select count(*) from storage.objects where bucket_id = 'chat-attachments' and name like '%${folder}/%'`);
+  const seen = ok(await call("POST", "/super-admin/storage/orphans", "super", { dryRun: true, graceDays: 7 }), "preview");
+  const id = await archived();
+  ok(await call("POST", `/super-admin/archive/${id}/delete-permanently`, "super", { confirmName: "gamma" }), "for good");
+  expect(files("cc01") === 0 && files("aa01") === 1100, `left: ${files("cc01")} of the school's, ${files("aa01")} others`);
+  expect(seen.count === 2150, "the preview counts " + JSON.stringify(seen).slice(0, 200));
+});
+
 await check("books: the former owner keeps the books, also without a school: right figures, names as they stood, no private details; nobody else sees them", async () => {
   settledBooks();
   const live = ok(await call("GET", "/schools/sC/deletion-check", "ownC"), "before");
@@ -388,6 +401,14 @@ await check("work: one with students' work needs the password; without it, with 
     expect([403, 404].includes(r.status) && r.json?.students === undefined, `${who}: ${show(r)}`);
   }
   expect(n(`select count(*) from quizzes`) === 1, "someone else deleted it");
+});
+
+await check("work: a quiz deleted while someone is taking it: the copy shows what they had answered so far, not the note of what they were asked", async () => {
+  quiz();
+  sql("update quiz_attempts set status = 'in_progress', submitted_at = null, score = null, graded_answers = (select jsonb_agg(jsonb_build_object('question_id', g ->> 'question_id')) from jsonb_array_elements(graded_answers) g)");
+  expect((await call("DELETE", `/quizzes/${Q}`, "tA", pw("tA"))).status === 204, "deleted");
+  const q = ok(await call("GET", `/deleted-work/${ok(await call("GET", "/deleted-work", "adminA"), "list")[0].id}`, "adminA"), "copy");
+  expect(q.work.find((w) => w.studentName === "Sue Two").tries[0].answers[0]?.answer === "A stone", show({ json: q.work }));
 });
 
 await check("work: the copy has the questions, every student's answers, grade and feedback and the file; only that school's admins see it; it goes after a year with the files", async () => {

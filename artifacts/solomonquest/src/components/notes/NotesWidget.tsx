@@ -1,3 +1,4 @@
+import { LoadFailed } from "@/components/common/States";
 import { useCallback, useState } from "react";
 import { createPortal } from "react-dom";
 import { announceDockPanel, DOCK_PANEL_CLASS, useDockPanelSync, useDockPanelKeyboard } from "@/components/layout/dockEvents";
@@ -104,7 +105,7 @@ function NoteCard({ note }: { note: Note }) {
  */
 export function NotesWidget({ variant = "header" }: { variant?: "header" | "dock" } = {}) {
   const [open, setOpen] = useState(false);
-  const { notes, loading, createNote } = useNotes();
+  const { notes, loading, failed, refresh, createNote } = useNotes();
   const close = useCallback(() => setOpen(false), []);
   const panelId = `notes-${variant}`;
   useDockPanelSync(panelId, close);
@@ -170,6 +171,8 @@ export function NotesWidget({ variant = "header" }: { variant?: "header" | "dock
           <div className="flex-1 overflow-y-auto p-3 space-y-3">
             {loading ? (
               <p className="text-sm text-muted-foreground text-center py-8">{t("notes.loading")}</p>
+            ) : failed && notes.length === 0 ? (
+              <LoadFailed onRetry={() => void refresh()} />
             ) : notes.length === 0 ? (
               <div className="text-center text-sm text-muted-foreground py-12 px-4">
                 <StickyNoteIcon className="h-8 w-8 mx-auto mb-2 opacity-30" />

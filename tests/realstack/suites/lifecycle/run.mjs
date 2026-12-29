@@ -571,7 +571,12 @@ await check("invitations accepted by every kind of person: the invited school's 
     if (want === 200) {
       expect(mRole(who, school) === role && profile(who).school === school && profile(who).role === role, `${who} should now be a ${role} of ${school}: ${mRole(who, school)} ${JSON.stringify(profile(who))}`);
       const again = await call("POST", `/invitations/accept/${token}`, who);
-      expect(again.status === 410, `${who} used the invitation twice: ${show(again)}`);
+      // Pressed again (the first answer was lost on the way): they are told they are in, and nothing changes.
+      const now = JSON.stringify(profile(who));
+      expect(again.status === 200 && again.json.role === role, `${who} pressed Accept again: ${show(again)}`);
+      expect(mRole(who, school) === role && others(who, school) === beforeOthers && JSON.stringify(profile(who)) === now, `${who}: pressing Accept again changed something`);
+      const other = await call("POST", `/invitations/accept/${token}`, who === "s2" ? "s1" : "s2");
+      expect(other.status === 410 || other.status === 403, `someone else used ${who}'s invitation: ${show(other)}`);
     } else {
       expect(mRole(who, school) === beforeHere && JSON.stringify(profile(who)) === JSON.stringify(beforeProfile), `${who} was refused but something changed: ${mRole(who, school)} ${JSON.stringify(profile(who))}`);
     }
@@ -771,7 +776,7 @@ await check("the database functions behind memberships are closed to the browser
   // sq_chat_not_cleared: read by the chat_messages policy; it only answers about the caller.
   const allowed = ["can_view_chat_message", "sq_chat_not_cleared", "can_view_forum_topic", "chat_typing_channel_id", "current_user_role", "current_user_school_id", "is_channel_member",
     // Yes/no about the caller themselves: the role switches (role-permission-rls.sql) and what they may upload (storage-buckets.sql).
-    "role_feature_on", "sq_storage_can_manage_course", "sq_storage_can_manage_school",
+    "role_feature_on", "sq_storage_can_manage_course", "sq_storage_can_manage_school", "sq_storage_change_allowed",
     // Yes/no about the caller's own sign-in: is it a view that ended (view-as-standing.sql).
     "sq_sign_in_open"];
   const extra = open.filter((f) => !allowed.includes(f));

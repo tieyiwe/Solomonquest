@@ -64,7 +64,7 @@ import { cn } from "@/lib/utils";
 import { EmptyState, LoadFailed } from "@/components/common/States";
 import { HelpLink } from "@/help/components/HelpLink";
 import { isScheduled, formatScheduleDate } from "@/components/assignments/Schedule";
-import { refreshGraded } from "@/lib/gradesChanged";
+import { markedMeanwhile, refreshGraded } from "@/lib/gradesChanged";
 import { t } from "@/i18n";
 import { MessagePersonButton } from "@/components/chat/MessagePerson";
 
@@ -85,6 +85,7 @@ interface CellSelection {
   submissionId: string | null;
   currentGrade: number | null;
   currentFeedback: string | null;
+  gradedAt: string | null;
   content: string | null;
   fileUrl: string | null;
   rubric: RubricCriterion[] | null;
@@ -153,6 +154,8 @@ function GradingPanel({
   const [rubricInputs, setRubricInputs] = useState<Record<string, string>>({});
   const [converting, setConverting] = useState(false);
   const gradeSubmission = useGradeSubmission();
+  // When the mark this panel shows was given: someone else's newer one isn't replaced unseen.
+  const seenGradedAt = useRef<string | null>(null);
   const hasRubric = !!selection?.rubric && selection.rubric.length > 0;
 
   const convertPdfToDocx = async () => {
@@ -200,6 +203,7 @@ function GradingPanel({
   useEffect(() => {
     setGrade(selection?.currentGrade != null ? String(selection.currentGrade) : "");
     setFeedback(selection?.currentFeedback || "");
+    seenGradedAt.current = selection?.gradedAt ?? null;
     const scores = selection?.currentRubricScores;
     setRubricInputs(
       scores
@@ -207,6 +211,20 @@ function GradingPanel({
         : {}
     );
   }, [selection?.submissionId]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const onError = (err: unknown) => {
+    const theirs = markedMeanwhile(err);
+    if (!theirs) return void toast.error(t("teacher.gradebook.gradeSaveError"));
+    // Said once, with the other mark; what was typed stays, and saving again replaces it.
+    seenGradedAt.current = theirs.gradedAt;
+    toast.error(t("teacher.gradebook.markedMeanwhile", { grade: theirs.grade ?? "—" }));
+    onSaved();
+  };
+  const onSuccess = (saved: unknown) => {
+    seenGradedAt.current = (saved as { gradedAt?: string | null } | undefined)?.gradedAt ?? null;
+    toast.success(t("teacher.gradebook.gradeSaved"));
+    onSaved();
+  };
 
   const rubricTotal = hasRubric
     ? selection!.rubric!.reduce((sum, c) => sum + (Number(rubricInputs[c.id]) || 0), 0)
@@ -222,7 +240,9 @@ function GradingPanel({
     if (hasRubric) {
       const rubricScores: Record<string, number> = {};
       for (const c of selection!.rubric!) {
-        const score = Number(rubricInputs[c.id]);
+        // An empty box isn't a 0.
+        const typed = (rubricInputs[c.id] ?? "").trim();
+        const score = typed === "" ? NaN : Number(typed);
         if (!Number.isFinite(score) || score < 0 || score > c.maxPoints) {
           toast.error(t("teacher.gradebook.scoreRange", { name: c.name, max: c.maxPoints }));
           return;
@@ -230,14 +250,8 @@ function GradingPanel({
         rubricScores[c.id] = score;
       }
       gradeSubmission.mutate(
-        { id: selection.submissionId, data: { rubricScores, feedback } as any },
-        {
-          onSuccess: () => {
-            toast.success(t("teacher.gradebook.gradeSaved"));
-            onSaved();
-          },
-          onError: () => toast.error(t("teacher.gradebook.gradeSaveError")),
-        }
+        { id: selection.submissionId, data: { rubricScores, feedback, seenGradedAt: seenGradedAt.current } as any },
+        { onSuccess, onError }
       );
       return;
     }
@@ -252,14 +266,8 @@ function GradingPanel({
       return;
     }
     gradeSubmission.mutate(
-      { id: selection.submissionId, data: { grade: numGrade, feedback } },
-      {
-        onSuccess: () => {
-          toast.success(t("teacher.gradebook.gradeSaved"));
-          onSaved();
-        },
-        onError: () => toast.error(t("teacher.gradebook.gradeSaveError")),
-      }
+      { id: selection.submissionId, data: { grade: numGrade, feedback, seenGradedAt: seenGradedAt.current } as any },
+      { onSuccess, onError }
     );
   };
 
@@ -459,7 +467,7 @@ function CourseGradebook({ courseId, courseTitle }: { courseId: string; courseTi
   // by fetching the first assignment and iterating. The existing API only exposes per-assignment.
   // We'll accumulate submission data keyed by [studentId][assignmentId].
   const [submissionCache, setSubmissionCache] = useState<
-    Record<string, Record<string, { id: string; grade: number | null; rawGrade: number | null; submittedLate: boolean; daysLate: number; latePenaltyPercent: number; feedback: string | null; content: string | null; fileUrl: string | null; status: string; rubricScores: Record<string, { score: number }> | null }>>
+    Record<string, Record<string, { id: string; grade: number | null; rawGrade: number | null; submittedLate: boolean; daysLate: number; latePenaltyPercent: number; feedback: string | null; gradedAt: string | null; content: string | null; fileUrl: string | null; status: string; rubricScores: Record<string, { score: number }> | null }>>
   >({});
 
   const [selectedCell, setSelectedCell] = useState<CellSelection | null>(null);
@@ -508,6 +516,7 @@ function CourseGradebook({ courseId, courseTitle }: { courseId: string; courseTi
         daysLate: sub?.daysLate ?? 0,
         latePenaltyPercent: sub?.latePenaltyPercent ?? 0,
         currentFeedback: sub?.feedback ?? null,
+        gradedAt: sub?.gradedAt ?? null,
         content: sub?.content ?? null,
         fileUrl: sub?.fileUrl ?? null,
         rubric: assignment.rubric ?? null,
@@ -583,6 +592,7 @@ function CourseGradebook({ courseId, courseTitle }: { courseId: string; courseTi
                   daysLate: (sub as any).daysLate ?? 0,
                   latePenaltyPercent: (sub as any).latePenaltyPercent ?? 0,
                   feedback: (sub as any).feedback ?? null,
+                  gradedAt: (sub as any).gradedAt ?? null,
                   content: (sub as any).content ?? null,
                   fileUrl: (sub as any).fileUrl ?? (sub as any).file_url ?? null,
                   status: sub.status,

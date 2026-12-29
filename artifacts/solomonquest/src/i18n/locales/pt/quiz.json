@@ -130,6 +130,7 @@
     "points": "Pontos",
     "saveMarks": "Salvar correção",
     "marksSaved": "Correção salva",
-    "marksError": "Não foi possível salvar a correção. Tente novamente."
+    "marksError": "Não foi possível salvar a correção. Tente novamente.",
+    "markedMeanwhile": "Outra pessoa acabou de dar uma nota a uma destas respostas. Salve de novo para substituir a nota dela."
   }
 }

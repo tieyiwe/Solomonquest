@@ -252,7 +252,7 @@ export default function AdminAnalytics() {
   const [analytics, setAnalytics] = useState<AdminAnalyticsData | null>(null);
   const [analyticsLoading, setAnalyticsLoading] = useState(true);
 
-  // "No course data" of figures that couldn't be read reads as a school with nothing in it.
+  // Figures that couldn't be read are not zeros or "no data", on screen or in the export.
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
@@ -287,7 +287,7 @@ export default function AdminAnalytics() {
               <div className="shrink-0">
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button variant="outline" size="sm" className="gap-2">
+            <Button variant="outline" size="sm" className="gap-2" disabled={!stats || !analytics}>
               <Download className="h-4 w-4" />
               {t("admin.analytics.export")}
             </Button>
@@ -600,8 +600,8 @@ function TeacherActivityRanking() {
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
-    setFailed(false);
     setLoading(true);
+    setFailed(false);
     apiFetch<{ teachers: TeacherActivity[] }>("/api/analytics/admin/teacher-activity")
       .then((d) => setTeachers(d.teachers ?? []))
       .catch(() => { setFailed(true); toast.error(t("admin.analytics.teacherActivityFailed")); })
@@ -652,7 +652,8 @@ function TeacherActivityRanking() {
         </div>
       </CardHeader>
       <CardContent className="p-0">
-        <div className="overflow-x-auto">
+        {failed && <LoadFailed className="m-4" onRetry={() => setAttempt((n) => n + 1)} />}
+        <div className={failed ? "hidden" : "overflow-x-auto"}>
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b bg-muted/40">
@@ -735,7 +736,7 @@ function TeacherActivityRanking() {
               ) : (
                 <tr>
                   <td colSpan={9} className="px-4 py-10 text-center text-muted-foreground text-sm">
-                    {failed ? <LoadFailed onRetry={() => setAttempt((n) => n + 1)} /> : t("admin.analytics.noTeacherActivity")}
+                    {t("admin.analytics.noTeacherActivity")}
                   </td>
                 </tr>
               )}
@@ -751,9 +752,12 @@ function ActivityLog() {
   const [entries, setEntries] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
+    setLoading(true);
+    setFailed(false);
     import("@/lib/supabase").then(({ supabase }) =>
       supabase.auth.getSession().then(({ data: { session } }) => {
         if (cancelled) return;
@@ -761,14 +765,14 @@ function ActivityLog() {
         fetch("/api/activity-log?limit=50", {
           headers: { Authorization: `Bearer ${session.access_token}` },
         })
-          .then((r) => { if (!r.ok) throw new Error(); return r.json(); })
+          .then((r) => { if (!r.ok) throw new Error(String(r.status)); return r.json(); })
           .then((d) => { if (!cancelled) setEntries(d.entries ?? []); })
           .catch(() => { if (!cancelled) setFailed(true); })
           .finally(() => { if (!cancelled) setLoading(false); });
       })
     );
     return () => { cancelled = true; };
-  }, []);
+  }, [attempt]);
 
   const KNOWN_ACTIONS = ["login", "logout", "assignment_submitted", "assignment_graded", "course_enrolled", "topic_created", "comment_posted", "deletion_requested", "branding_updated"];
   const ACTION_LABELS: Record<string, string> = Object.fromEntries(KNOWN_ACTIONS.map((a) => [a, t(`admin.analytics.actions.${a}`)]));
@@ -824,9 +828,11 @@ function ActivityLog() {
               </div>
             ))}
           </div>
+        ) : failed ? (
+          <LoadFailed className="m-4" onRetry={() => setAttempt((n) => n + 1)} />
         ) : entries.length === 0 ? (
           <div className="py-12 text-center text-muted-foreground text-sm">
-            {t(failed ? "common.loadFailed" : "admin.analytics.noActivity")}
+            {t("admin.analytics.noActivity")}
           </div>
         ) : (
           <div className="divide-y max-h-96 overflow-y-auto">

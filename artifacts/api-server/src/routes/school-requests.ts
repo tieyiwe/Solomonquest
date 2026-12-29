@@ -3,6 +3,7 @@ import { controls, newSchoolFeatures } from "../lib/platformControls";
 import { schoolLimit } from "../lib/platformLimits";
 import { must } from "../lib/must";
 import { namedUuid } from "../lib/namedUuid";
+import { likeExact } from "../lib/like";
 import { supabaseAdmin } from "../lib/supabase";
 import { isReservedSlug } from "../lib/reservedSlugs";
 import { logger } from "../lib/logger";
@@ -79,7 +80,7 @@ async function slugProblem(slug: string): Promise<"invalid" | "reserved" | "take
 }
 
 async function nameTaken(name: string): Promise<boolean> {
-  const { data } = await supabaseAdmin.from("schools").select("id").ilike("name", name.replace(/[%_\\]/g, (c) => `\\${c}`)).limit(1);
+  const { data } = await supabaseAdmin.from("schools").select("id").ilike("name", likeExact(name)).limit(1);
   return (data ?? []).length > 0;
 }
 

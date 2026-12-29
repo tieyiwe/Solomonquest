@@ -26,7 +26,9 @@ import {
   resetOpenNoticeIfNeeded,
   announceIfOpen,
   lockAssignmentView,
+  lockedAssignmentView,
 } from "../lib/availability";
+import { lockedItemError, lockedItems } from "../lib/courseProgress";
 
 const router: IRouter = Router();
 
@@ -43,6 +45,9 @@ export interface RubricCriterion {
   name: string;
   maxPoints: number;
 }
+
+/** What a rubric is worth (0.1 + 0.2 + 0.7 is 1). */
+const rubricTotal = (rubric: RubricCriterion[]): number => Math.round(rubric.reduce((sum, c) => sum + c.maxPoints, 0) * 1e6) / 1e6;
 
 /** Validates a rubric shape from request input; returns null (valid, possibly empty) or an error string. */
 function validateRubric(input: unknown): { rubric: RubricCriterion[] | null; error: string | null } {
@@ -253,7 +258,9 @@ function parseAssignmentInput(
   // A rubric-graded assignment is worth exactly its rubric total, so the
   // gradebook never shows e.g. "10 / 100" for a perfect rubric score.
   if (Array.isArray(row.rubric) && row.rubric.length > 0) {
-    row.points_possible = (row.rubric as RubricCriterion[]).reduce((sum, c) => sum + c.maxPoints, 0);
+    const total = rubricTotal(row.rubric as RubricCriterion[]);
+    if (!Number.isInteger(total) || total > MAX_ASSIGNMENT_POINTS) return fail(`Points must be a whole number between 0 and ${MAX_ASSIGNMENT_POINTS}`);
+    row.points_possible = total;
   }
 
   const { updates: latePolicy, error: lateError } = parseLatePolicyInput(body);
@@ -277,26 +284,33 @@ async function withStudentView<T extends { id: unknown; dueDate: unknown }>(
 ): Promise<(T & Record<string, unknown>)[]> {
   const ids = items.map((a) => a.id as string);
   if (ids.length === 0) return items as (T & Record<string, unknown>)[];
-  const [extensions, subsRes] = await Promise.all([
+  const [extensions, locks, subsRes] = await Promise.all([
     getStudentExtensions(studentId, ids),
+    lockedItems(studentId, "assignment", ids),
     supabaseAdmin.from("submissions").select("*").eq("student_id", studentId).in("assignment_id", ids),
   ]);
   const subByAssignment = new Map((subsRes.data ?? []).map((s) => [s.assignment_id as string, s as Record<string, unknown>]));
   return items.map((a) => {
     const ext = extensions.get(a.id as string) ?? null;
+    const due = effectiveDueDate(a.dueDate as string | null, ext);
     const sub = subByAssignment.get(a.id as string);
     const handedIn = !!sub && (sub.status === "submitted" || sub.status === "graded");
-    // Before its start date a student sees the title and dates only.
+    const lock = locks.get(a.id as string);
+    // Before its start date, or while something else in the course comes
+    // first, a student sees the title and dates only.
     const shown = isNotOpenYet({ available_from: (a as Record<string, unknown>).availableFrom })
       ? lockAssignmentView(a as Record<string, unknown>)
-      : { ...a, notOpenYet: false, opensAt: null };
+      : lock && !handedIn
+        ? lockedAssignmentView(a as Record<string, unknown>, lock)
+        : { ...a, notOpenYet: false, opensAt: null, locked: false };
     // Role Permissions: "Grades" off for this role hides the mark, feedback and penalty.
     const graded = hideGrades ? undefined : sub;
     return {
       ...(shown as T),
-      dueDate: effectiveDueDate(a.dueDate as string | null, ext),
+      dueDate: due,
       originalDueDate: a.dueDate ?? null,
-      extendedDueDate: ext?.extendedDueAt ?? null,
+      // Null once the class's own date is later: it isn't what gives them the time.
+      extendedDueDate: ext && due === ext.extendedDueAt ? due : null,
       penaltyWaived: ext?.waivePenalty ?? false,
       hasSubmitted: handedIn,
       // "graded" says a mark exists: hidden with it, as on the dashboard.
@@ -449,6 +463,17 @@ async function createAssignmentRow(
 // PUT /assignments/:id: removed (the web app updates with PATCH /assignments/:id).
 
 /** Shared by PUT and PATCH /assignments/:id. */
+async function pointsBelowMarks(id: string, points: unknown, before: unknown): Promise<{ status: number; error: string; code?: string } | null> {
+  // 0 or none: it doesn't count towards the grade, whatever the marks.
+  if (typeof points !== "number" || points <= 0 || points === before) return null;
+  // "raw_grade": before a late penalty (the column may not be there yet).
+  const { data, error } = await supabaseAdmin.from("submissions").select("*").eq("assignment_id", id).not("grade", "is", null);
+  if (error) return { status: 500, error: "Service temporarily unavailable. Please try again." };
+  const highest = (data ?? []).reduce((max, s) => Math.max(max, Number(s.raw_grade ?? s.grade)), 0);
+  if (highest <= points) return null;
+  return { status: 409, code: "points_below_grades", error: `A student already has ${highest} points on this assignment. Change that grade first, or make it worth at least ${highest} points.` };
+}
+
 async function updateAssignmentRow(
   id: string,
   existing: Record<string, unknown>,
@@ -465,7 +490,12 @@ async function updateAssignmentRow(
   const duration = parseVideoDurationInput(body);
   if (duration.error) return { status: 400, error: duration.error };
   applyVideoDuration(updates, existing, updates.video_url, duration.value);
+  // Points sent alone don't change what a rubric is worth.
+  const rubricNow = existing.rubric as RubricCriterion[] | null;
+  if (updates.points_possible !== undefined && updates.rubric === undefined && Array.isArray(rubricNow) && rubricNow.length > 0) updates.points_possible = rubricTotal(rubricNow);
   if (Object.keys(updates).length === 0) return { assignment: await enrichAssignment(existing) };
+  const tooLow = await pointsBelowMarks(id, updates.points_possible, existing.points_possible);
+  if (tooLow) return tooLow;
 
   const wasPublished = existing.is_published === true;
   resetOpenNoticeIfNeeded(updates, existing);
@@ -643,6 +673,7 @@ router.get("/assignments/:id", requireAuth, async (req: AuthenticatedRequest, re
 interface WatchAssignmentRow {
   id: string;
   course_id: string;
+  is_published?: boolean | null;
   assignment_type: string | null;
   require_full_watch: boolean | null;
   points_possible: number | null;
@@ -657,6 +688,18 @@ async function loadWatchAssignment(id: string): Promise<WatchAssignmentRow | nul
   // along once their migrations are applied and are simply absent before.
   const { data } = await supabaseAdmin.from("assignments").select("*").eq("id", id).maybeSingle();
   return (data as WatchAssignmentRow | null) ?? null;
+}
+
+/** Is this student in the course now? */
+async function takesCourse(courseId: string, studentId: string): Promise<boolean> {
+  const { data } = await supabaseAdmin
+    .from("course_enrollments")
+    .select("course_id")
+    .eq("course_id", courseId)
+    .eq("student_id", studentId)
+    .eq("status", "active")
+    .maybeSingle();
+  return !!data;
 }
 
 /** The teacher-saved video length, or null when none is stored. */
@@ -691,9 +734,13 @@ router.get("/assignments/:id/watch-progress", requireAuth, async (req: Authentic
       .maybeSingle(),
     loadWatchAssignment(assignmentId),
   ]);
-  // In the school the student is working in (someone who studies in two schools).
-  if (!assignment || !(await courseHere(assignment.course_id as string, req))) {
+  // In the school the student is working in (someone who studies in two schools), and never a draft.
+  if (!assignment || assignment.is_published !== true || !(await courseHere(assignment.course_id as string, req))) {
     res.status(404).json({ error: "Assignment not found" });
+    return;
+  }
+  if (!(await takesCourse(assignment.course_id, req.userId))) {
+    res.status(403).json({ error: "You are not enrolled in this course" });
     return;
   }
   const trueDuration = assignment ? assignmentVideoDuration(assignment) : null;
@@ -732,8 +779,8 @@ router.post("/assignments/:id/watch-progress", requireAuth, async (req: Authenti
   }
 
   const assignment = await loadWatchAssignment(assignmentId);
-  // Watched from inside the assignment's school, like handing it in.
-  if (!assignment || !(await courseHere(assignment.course_id as string, req))) {
+  // Watched from inside the assignment's school and once published, like handing it in.
+  if (!assignment || assignment.is_published !== true || !(await courseHere(assignment.course_id as string, req))) {
     res.status(404).json({ error: "Assignment not found" });
     return;
   }
@@ -762,16 +809,15 @@ router.post("/assignments/:id/watch-progress", requireAuth, async (req: Authenti
   // Same enrollment check submissions.ts uses for POST /submissions — only
   // an actively enrolled student may record progress against this
   // assignment's course.
-  const { data: enrollment } = await supabaseAdmin
-    .from("course_enrollments")
-    .select("course_id")
-    .eq("course_id", assignment.course_id as string)
-    .eq("student_id", studentId)
-    .eq("status", "active")
-    .maybeSingle();
-
-  if (!enrollment) {
+  if (!(await takesCourse(assignment.course_id, studentId))) {
     res.status(403).json({ error: "You are not enrolled in this course" });
+    return;
+  }
+
+  // Waits for something else in the course: not handed out yet either.
+  const lockError = await lockedItemError(assignment.course_id, studentId, { type: "assignment", id: assignmentId });
+  if (lockError) {
+    res.status(403).json({ error: lockError, code: "locked" });
     return;
   }
 
@@ -794,7 +840,9 @@ router.post("/assignments/:id/watch-progress", requireAuth, async (req: Authenti
   //     passes between reports (the player reports every ~12s while
   //     playing). Each report may add at most the wall-clock time since the
   //     previous one x 1.25, plus a few seconds of slack, capped at 60s of
-  //     elapsed time so a long pause can't be cashed in as one big jump.
+  //     elapsed time so a long pause can't be cashed in as one big jump. The
+  //     slack grows with the time passed too: given whole to every report, a
+  //     hundred reports in a second were ten minutes of video.
   // Values beyond the limit are clamped, not rejected: the player re-sends
   // its true position on the next report and catches up legitimately.
   const prevMax = Number(existingProgress?.max_watched_seconds ?? 0) || 0;
@@ -805,7 +853,7 @@ router.post("/assignments/:id/watch-progress", requireAuth, async (req: Authenti
     ? Math.min(Math.max(0, (Date.now() - lastReportAt) / 1000), 60)
     : 0;
   const maxAllowed = existingProgress
-    ? prevMax + elapsedSinceLast * 1.25 + 5
+    ? prevMax + elapsedSinceLast * 1.25 + 5 * Math.min(1, elapsedSinceLast / 12)
     : 15; // first report: playback has only just started
   const acceptedWatchedSeconds = Math.min(watchedSeconds, maxAllowed, effectiveDuration);
 

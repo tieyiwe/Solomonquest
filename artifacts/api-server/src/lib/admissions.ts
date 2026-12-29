@@ -25,6 +25,9 @@ export function isSupportedCurrency(c: unknown): c is SupportedCurrency {
 export const MIN_APPLICATION_FEE_CENTS = 50;
 export const MAX_APPLICATION_FEE_CENTS = 100_000_00;
 
+/** An application still waiting for the school's decision, whichever step it is at. */
+export const PENDING_APPLICATION_STATUSES = ["submitted", "received", "under_review", "finalizing"];
+
 export type FeeStatus = "not_required" | "awaiting_payment" | "paid" | "waived";
 
 // ─── Fee resolution ──────────────────────────────────────────────────────────
@@ -460,13 +463,13 @@ export interface PlaceholderValues {
   startDate: string;
 }
 
-/** Replaces {studentName} etc. in plain text. Escaping happens afterwards, in the renderer. */
+/** Replaces {studentName} etc. in plain text ("$&" in a name is just text). Escaping happens afterwards, in the renderer. */
 export function fillPlaceholders(text: string, v: PlaceholderValues): string {
   return text
-    .replace(/\{studentName\}/g, v.studentName)
-    .replace(/\{programName\}/g, v.programName)
-    .replace(/\{schoolName\}/g, v.schoolName)
-    .replace(/\{startDate\}/g, v.startDate);
+    .replace(/\{studentName\}/g, () => v.studentName)
+    .replace(/\{programName\}/g, () => v.programName)
+    .replace(/\{schoolName\}/g, () => v.schoolName)
+    .replace(/\{startDate\}/g, () => v.startDate);
 }
 
 export function formatMoney(cents: number, currency: string): string {

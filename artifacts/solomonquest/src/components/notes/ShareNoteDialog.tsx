@@ -1,3 +1,4 @@
+import { LoadFailed } from "@/components/common/States";
 import { useEffect, useState } from "react";
 import {
   Dialog,
@@ -43,22 +44,24 @@ export function ShareNoteDialog({
 }) {
   const [shares, setShares] = useState<ShareEntry[]>([]);
   const [loading, setLoading] = useState(true);
-  const [sharesFailed, setSharesFailed] = useState(false);
   const [searchFailed, setSearchFailed] = useState(false);
   const [query, setQuery] = useState("");
+  // "Not shared with anyone" is never said when the list couldn't be read.
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const [results, setResults] = useState<SearchUser[]>([]);
   const [searching, setSearching] = useState(false);
 
   useEffect(() => {
     if (!open) return;
     setLoading(true);
-    setSharesFailed(false);
+    setFailed(false);
     notesAuthedFetch(`/api/notes/${noteId}/shares`)
-      .then(okJson)
+      .then((r) => { if (!r.ok) throw new Error(String(r.status)); return r.json(); })
       .then((data) => setShares(data.shares ?? []))
-      .catch(() => setSharesFailed(true))
+      .catch(() => setFailed(true))
       .finally(() => setLoading(false));
-  }, [open, noteId]);
+  }, [open, noteId, attempt]);
 
   useEffect(() => {
     if (!query.trim()) {
@@ -170,10 +173,10 @@ export function ShareNoteDialog({
           <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
             {t("notes.sharedWith")}
           </p>
-          {sharesFailed ? (
-            <p role="alert" className="text-xs text-destructive">{t("common.loadFailed")}</p>
-          ) : loading ? (
+          {loading ? (
             <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
+          ) : failed ? (
+            <LoadFailed onRetry={() => setAttempt((n) => n + 1)} />
           ) : shares.length === 0 ? (
             <p className="text-sm text-muted-foreground">{t("notes.notShared")}</p>
           ) : (

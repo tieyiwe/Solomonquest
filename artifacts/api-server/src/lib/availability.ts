@@ -244,16 +244,33 @@ export async function dispatchDueOpenings(): Promise<number> {
  */
 export function lockAssignmentView<T extends Record<string, unknown>>(view: T): T {
   return {
-    ...view,
-    description: null,
-    instructions: null,
-    fileUrl: null,
-    videoUrl: null,
-    videoDurationSeconds: null,
-    rubric: null,
+    ...withoutContent(view),
     notOpenYet: true,
     opensAt: view.availableFrom ?? null,
   };
+}
+
+const withoutContent = <T extends Record<string, unknown>>(view: T): T => ({
+  ...view,
+  description: null,
+  instructions: null,
+  fileUrl: null,
+  videoUrl: null,
+  videoDurationSeconds: null,
+  rubric: null,
+});
+
+/** What locks an item for a student (ItemState in lib/courseProgress.ts). */
+interface Lock { lockReason: string | null; lockTitle: string | null }
+
+/** Student view of an assignment that waits for something else in the course: as above, with what comes first. */
+export function lockedAssignmentView<T extends Record<string, unknown>>(view: T, lock: Lock): T {
+  return { ...withoutContent(view), notOpenYet: false, opensAt: null, locked: true, lockTitle: lock.lockTitle, lockReason: lock.lockReason };
+}
+
+/** The same for a quiz row (snake_case). */
+export function lockedQuizRow<T extends Record<string, unknown>>(row: T, lock: Lock): T {
+  return { ...row, description: null, locked: true, lock_title: lock.lockTitle, lock_reason: lock.lockReason };
 }
 
 /** Student view of a not-yet-open quiz row (snake_case): no description. */

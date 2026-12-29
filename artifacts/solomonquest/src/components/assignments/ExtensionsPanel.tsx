@@ -1,3 +1,4 @@
+import { LoadFailed } from "@/components/common/States";
 import { useEffect, useState, useCallback } from "react";
 import { format } from "date-fns";
 import { CalendarClock, Loader2, Trash2, Plus } from "lucide-react";
@@ -182,7 +183,9 @@ export function ExtensionsPanel({
         <p className="text-xs text-muted-foreground flex items-center gap-1">
           <Loader2 className="h-3 w-3 animate-spin" /> {t("common.loading")}
         </p>
-      ) : data && !data.available ? (
+      ) : !data ? (
+        <LoadFailed onRetry={() => void load()} />
+      ) : !data.available ? (
         <p className="text-xs text-muted-foreground">
           {t("assignment.extensions.unavailable")}
         </p>

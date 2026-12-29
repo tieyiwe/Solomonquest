@@ -7,7 +7,8 @@ import { suspendedInSchool } from "./memberSuspensions";
 import { schoolRoleOf, schoolRolesOf } from "./tenant";
 import { logger } from "./logger";
 import { isSmtpConfigured, sendRenderedEmail } from "./email";
-import { computeStudentMetrics, getRiskThresholds, riskFlags } from "./studentProgress";
+import { computeStudentMetrics, fetchAllIn, getRiskThresholds, riskFlags } from "./studentProgress";
+import { effectiveDueDate, mapExtension } from "./lateWork";
 import {
   DEFAULT_TOGGLES,
   buildChildSection,
@@ -419,6 +420,12 @@ export async function buildDigests(opts: {
   if (settings.include.upcoming && childIds.length) {
     const courseIdsOfKids = Array.from(new Set(Array.from(metrics.values()).flatMap((m) => m.courses.map((c: { courseId: string }) => c.courseId))));
     const until = new Date(now.getTime() + 7 * 86_400_000).toISOString();
+    // Each child's own deadline: extensions count, as on their page and in "missing" above.
+    const extensions = new Map(
+      (await fetchAllIn<Row>(childIds, (part, from, to) =>
+        supabaseAdmin.from("assignment_extensions").select("*").in("student_id", part).gte("extended_due_at", now.toISOString()).order("id").range(from, to)
+      )).map((r) => [`${r.assignment_id}:${r.student_id}`, mapExtension(r)])
+    );
     const assignments = await inChunks<Row>(courseIdsOfKids, (part) =>
       supabaseAdmin
         .from("assignments")
@@ -428,6 +435,14 @@ export async function buildDigests(opts: {
         .gte("due_date", now.toISOString())
         .lte("due_date", until)
     );
+    // Over (or undated) for the class, still open for a child with an extension.
+    const known = new Set(assignments.map((a) => a.id as string));
+    const kidCourses = new Set(courseIdsOfKids);
+    const extended = Array.from(extensions.values()).filter((e) => Date.parse(e.extendedDueAt) <= Date.parse(until)).map((e) => e.assignmentId).filter((id) => !known.has(id));
+    const more = await inChunks<Row>(extended, (part) =>
+      supabaseAdmin.from("assignments").select("id, title, course_id, due_date").in("id", part).eq("is_published", true)
+    );
+    assignments.push(...more.filter((a) => kidCourses.has(a.course_id)));
     const subs = assignments.length
       ? await inChunks<Row>(assignments.map((a) => a.id as string), (part) =>
           supabaseAdmin.from("submissions").select("assignment_id, student_id, status").in("assignment_id", part)
@@ -436,14 +451,15 @@ export async function buildDigests(opts: {
     const handedIn = new Set(
       subs.filter((s) => s.status === "submitted" || s.status === "graded").map((s) => `${s.assignment_id}:${s.student_id}`)
     );
-    assignments.sort((a, b) => String(a.due_date).localeCompare(String(b.due_date)));
     for (const [studentId, m] of metrics) {
       const mine = new Set(m.courses.map((c: { courseId: string }) => c.courseId));
       upcomingByStudent.set(
         studentId,
         assignments
           .filter((a) => mine.has(a.course_id) && !handedIn.has(`${a.id}:${studentId}`))
-          .map((a) => ({ title: a.title as string, courseTitle: courseTitle.get(a.course_id) ?? null, dueDate: a.due_date as string }))
+          .map((a) => ({ title: a.title as string, courseTitle: courseTitle.get(a.course_id) ?? null, dueDate: effectiveDueDate(a.due_date as string | null, extensions.get(`${a.id}:${studentId}`)) }))
+          .filter((w) => !!w.dueDate && Date.parse(w.dueDate) >= now.getTime() && Date.parse(w.dueDate) <= Date.parse(until))
+          .sort((a, b) => Date.parse(a.dueDate!) - Date.parse(b.dueDate!))
       );
     }
   }
@@ -457,8 +473,8 @@ export async function buildDigests(opts: {
       .select("title, course_id, created_at")
       .eq("school_id", opts.schoolId)
       .gte("created_at", since)
-      .order("created_at", { ascending: false })
-      .limit(100));
+      // All of them: the newest 100 of the whole school left out a child's own course in a busy month.
+      .order("created_at", { ascending: false }));
     announcements = data ?? [];
   }
 

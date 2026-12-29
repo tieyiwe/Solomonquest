@@ -86,6 +86,39 @@ await check("the forum list asks about each course once, not once per topic", as
   }
 });
 
+await check("the forum and the chat list count comments and members without reading each one", async () => {
+  moreStudents(1500);
+  const S = (i) => `('5ca1e000-0000-4000-a000-' || lpad(to_hex(${i}), 12, '0'))::uuid`;
+  sql(`insert into forum_topics (id, school_id, title, content, posted_by) select ('f0000000-0000-4000-a000-' || lpad(to_hex(g), 12, '0'))::uuid, '${u("sA")}', 'Topic ' || g, 'x', '${u("tA")}' from generate_series(1, 100) g;
+       insert into forum_comments (topic_id, content, posted_by) select ('f0000000-0000-4000-a000-' || lpad(to_hex(1 + g % 100), 12, '0'))::uuid, 'c', '${u("s1")}' from generate_series(1, 12000) g;
+       insert into chat_channels (id, school_id, name, type, created_by) select ('c0000000-0000-4000-a000-' || lpad(to_hex(g), 12, '0'))::uuid, '${u("sA")}', 'Class ' || g, 'private', '${u("tA")}' from generate_series(1, 8) g;
+       insert into chat_channel_members (channel_id, user_id) select ('c0000000-0000-4000-a000-' || lpad(to_hex(g), 12, '0'))::uuid, ${S("i")} from generate_series(1, 8) g, generate_series(1, 1499) i;
+       insert into chat_channel_members (channel_id, user_id) select ('c0000000-0000-4000-a000-' || lpad(to_hex(g), 12, '0'))::uuid, '${u("s1")}' from generate_series(1, 8) g;`);
+  const f = await counted(() => call("GET", "/forum/topics", "s1"));
+  expect(f.r.json.length === 100 && f.r.json.every((t) => t.commentCount === 120), `comments: ${JSON.stringify(f.r.json.map((t) => t.commentCount)).slice(0, 80)}`);
+  expect(f.queries <= 25, `the forum list made ${f.queries} database requests`);
+  const c = await counted(() => call("GET", "/chat/channels", "s1"));
+  expect(c.r.json.filter((x) => /^Class/.test(x.name)).every((x) => x.memberCount === 1500), `members: ${JSON.stringify(c.r.json.map((x) => x.memberCount))}`);
+  expect(c.queries <= 45, `the chat list made ${c.queries} database requests`);
+});
+
+await check("messages of years ago can still be opened: the inbox and Sent go on past 200, none twice, none missing", async () => {
+  // A broadcast: hundreds in Sent with the very same time.
+  sql(`insert into internal_messages (school_id, from_user_id, to_user_id, subject, body, created_at)
+         select '${u("sA")}', '${u("tA")}', '${u("s1")}', 'Old ' || g, 'x', date_trunc('day', now()) - (g / 150) * interval '1 day' from generate_series(1, 450) g;`);
+  for (const [who, box] of [["s1", "inbox"], ["tA", "sent"]]) {
+    const seen = [];
+    for (let offset = 0; offset < 1000; offset += 200) {
+      const page = ok(await call("GET", `/messages/${box}?offset=${offset}`, who), box);
+      seen.push(...page.map((m) => m.subject));
+      if (page.length < 200) break;
+    }
+    expect(seen.length === 450 && new Set(seen).size === 450, `${box}: ${seen.length} listed, ${new Set(seen).size} different, of 450`);
+    const bad = await call("GET", `/messages/${box}?offset=-5&offset=x`, who);
+    expect(bad.status === 200 && bad.json.length === 200, `a page that is no number: ${bad.status}`);
+  }
+});
+
 await check("deleting a course with a long chat doesn't read every school's chat once per message: every foreign key column has an index", async () => {
   const missing = one(`select coalesce(string_agg(c.conrelid::regclass || '.' || a.attname, ', ' order by 1), '')
     from pg_constraint c join pg_class cl on cl.oid = c.conrelid and cl.relkind = 'r'
@@ -187,6 +220,17 @@ await check("a roll of 200 with part of the class list unread is not half saved"
   expect(saved() === 200, `${saved()} saved the second time (200)`);
 });
 
+await check("a course of 1,600: each student's own grade is on their page, the transcript and in the gradebook, whoever's work comes first", async () => {
+  moreStudents(1600);
+  const work = "5ca1e000-0000-4000-b000-0000000000aa";
+  sql(`insert into assignments (id, course_id, title, is_published, points_possible) values ('${work}', '${u("cA")}', 'Big exam', true, 100);
+       insert into submissions (assignment_id, student_id, status, grade, submitted_at, graded_at) select '${work}', ('5ca1e000-0000-4000-a000-' || lpad(to_hex(i), 12, '0'))::uuid, 'graded', 50, now(), now() from generate_series(1, 1600) i;
+       insert into submissions (assignment_id, student_id, status, grade, submitted_at, graded_at) values ('${work}', '${u("s1")}', 'graded', 80, now(), now())`);
+  const t = ok(await call("GET", "/transcript/s1", "s1"), "transcript").courses.find((c) => c.id === "cA");
+  const d = ok(await call("GET", "/dashboard/student/stats", "s1"), "dashboard");
+  expect(t?.courseAverage === 80 && d.averageGrade === 80, `Sam has 80: the transcript says ${t?.courseAverage}, the dashboard ${d.averageGrade}`);
+});
+
 await check("one student's progress reads that student's work, not the whole class's", async () => {
   moreStudents(400);
   sql(`insert into assignments (id, course_id, title, is_published, due_date) select ('5ca1ea00-0000-4000-a000-' || lpad(a::text, 12, '0'))::uuid, '${u("cA")}', 'Work ' || a, true, now() - interval '3 days' from generate_series(1, 5) a;
@@ -201,6 +245,29 @@ await check("one student's progress reads that student's work, not the whole cla
   expect(!wide.length, `read for everybody: ${wide.join(" | ")}`);
   const { attendancePercent, missingCount, lateCount } = r.summary;
   expect(attendancePercent === 75 && missingCount === 2 && lateCount === 3, `3 of 4 days, 2 missing, 3 handed in late: ${JSON.stringify(r.summary)}`);
+});
+
+await check("a busy school's digest still names the news of the child's own course", async () => {
+  sql(`insert into announcements (school_id, course_id, title, content, posted_by, created_at) values ('${u("sA")}', '${u("cA")}', 'Biology excursion', 'x', '${u("tA")}', now() - interval '20 hours');
+       insert into announcements (school_id, course_id, title, content, posted_by, created_at) select '${u("sA")}', '${u("cA2")}', 'History ' || i, 'x', '${u("tA2")}', now() - i * interval '1 minute' from generate_series(1, 150) i;
+       delete from course_enrollments where course_id = '${u("cA2")}' and student_id = '${u("s1")}';
+       insert into school_digest_settings (school_id, enabled, frequency) values ('${u("sA")}', true, 'manual');`);
+  const sent = await call("POST", "/parent-digest/send-now", "adminA", {});
+  expect(sent.status === 202, `send now: ${sent.status} ${sent.text.slice(0, 160)}`);
+  for (let i = 0; i < 50 && one(`select status from digest_runs where id = '${sent.json.runId}'`) === "running"; i++) await quiet(200);
+  const mail = ctx.emails.find((e) => e.to === "p1@x.test");
+  expect(mail && /Biology excursion/.test(mail.html), "the excursion isn't in Pat's digest");
+});
+
+await check("programs that ended long ago don't crowd out the reminder about one closed last week", async () => {
+  sql(`insert into programs (school_id, name, is_active, start_date, end_date, closed_at) select '${u("sB")}', 'Old ' || i, false, current_date - 400, current_date - 100, now() - interval '99 days' from generate_series(1, 1050) i;
+       insert into programs (school_id, name, is_active, start_date, end_date, closed_at) values ('${u("sA")}', 'Nursing', false, current_date - 700, current_date - 300, now() - interval '8 days'), ('${u("sA")}', 'Carpentry', true, current_date - 300, current_date - 2, null);`);
+  await fetch(`${ctx.base}/internal/run-scheduled`, { method: "POST", headers: { "x-cron-secret": process.env.CRON_SECRET } });
+  await quiet(300);
+  const told = (kind) => one(`select count(*) from notifications where user_id = '${u("adminA")}' and type = 'program_${kind}'`);
+  expect(told("next_dates") === "1", "nobody was asked for Nursing's next dates");
+  expect(told("finished") === "1", "nobody was told that Carpentry is over");
+  expect(one(`select count(*) from notifications where user_id = '${u("adminB")}' and type like 'program_%'`) === "0", "asked about programs closed long ago");
 });
 
 process.exit(ctx.finish() ? 1 : 0);

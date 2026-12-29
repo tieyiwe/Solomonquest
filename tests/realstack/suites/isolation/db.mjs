@@ -85,7 +85,7 @@ await check("PostgREST writes: no table takes an insert, update or delete from a
 await check("functions: only the RLS helpers can be called, they answer no for another school's ids, and every SECURITY DEFINER function is pinned to public, pg_temp", async () => {
   const unpinned = one(`select coalesce(string_agg(p.oid::regprocedure::text, ', '), '') from pg_proc p where p.pronamespace = 'public'::regnamespace and p.prosecdef and not coalesce(p.proconfig::text, '') like '%search_path=public, pg_temp%'`);
   expect(!unpinned, "SECURITY DEFINER without a pinned search_path: " + unpinned);
-  const ALLOWED = ["can_view_chat_message", "can_view_forum_topic", "chat_typing_channel_id", "current_user_role", "current_user_school_id", "is_channel_member", "role_feature_on", "sq_storage_can_manage_school", "sq_storage_can_manage_course", "sq_chat_not_cleared", "sq_sign_in_open"];
+  const ALLOWED = ["can_view_chat_message", "can_view_forum_topic", "chat_typing_channel_id", "current_user_role", "current_user_school_id", "is_channel_member", "role_feature_on", "sq_storage_can_manage_school", "sq_storage_can_manage_course", "sq_chat_not_cleared", "sq_sign_in_open", "sq_storage_change_allowed"];
   const open = one(`select coalesce(string_agg(distinct p.proname, ','), '') from pg_proc p where p.pronamespace = 'public'::regnamespace and p.prorettype <> 'trigger'::regtype
                     and (has_function_privilege('authenticated', p.oid, 'execute') or has_function_privilege('anon', p.oid, 'execute'))`).split(",").filter(Boolean);
   const extra = open.filter((f) => !ALLOWED.includes(f));
@@ -118,6 +118,47 @@ await check("functions: only the RLS helpers can be called, they answer no for a
     if (want === "refused") { expect(got?.code === "42501" || got?.code === "PGRST202" || got?.message, `${fn} for a signed-out visitor: ${JSON.stringify(got)}`); continue; }
     expect(got === want, `${who} ${fn}(${JSON.stringify(args)}) = ${JSON.stringify(got)}, expected ${JSON.stringify(want)}`);
   }
+});
+
+await check("storage: the Zelle QR code families scan to pay is the owner's, or an admin's they allow; a tester's view replaces and deletes no file", async () => {
+  const qr = `school-logos/${u("sB")}/zelle-qr-1.png`, logo = `school-logos/${u("sB")}/logo.png`, mine = `avatars/${u("adminB")}/avatar.png`;
+  sql(`insert into storage.buckets (id, name, public) values ('school-assets', 'school-assets', true) on conflict do nothing; delete from storage.objects;
+       insert into storage.objects (bucket_id, name) values ('school-assets', '${qr}'), ('school-assets', '${logo}'), ('school-assets', '${mine}'), ('school-assets', 'school-logos/${u("sB")}/own.png')`);
+  placeIn("own", "sB", "admin"); placeIn("adminB", "sB", "admin");
+  const as = (who, statement, session) => {
+    const claims = JSON.stringify({ sub: u(who), role: "authenticated", ...(session ? { session_id: session } : {}) });
+    try { return Number(sql(`begin; set local role authenticated; select set_config('request.jwt.claims', '${claims}', true); with x as (${statement} returning 1) select 'n=' || count(*) from x; rollback;`).match(/n=(\d+)/)?.[1] ?? 0); }
+    catch { try { sql("rollback"); } catch {} return 0; }
+  };
+  const add = (name) => `insert into storage.objects (bucket_id, name) values ('school-assets', '${name}')`;
+  const replace = (name) => `update storage.objects set metadata = '{"replaced":true}' where name = '${name}'`;
+  const del = (name) => `delete from storage.objects where name = '${name}'`;
+  const move = (from, to) => `update storage.objects set name = '${to}' where name = '${from}'`;
+  const fresh = `school-logos/${u("sB")}/zelle-qr-2.png`;
+  const all = [add(fresh), replace(qr), del(qr), move(`school-logos/${u("sB")}/own.png`, fresh), move(qr, `school-logos/${u("sB")}/old.png`)];
+  const got = (who, session) => all.map((q) => as(who, q, session)).join("");
+  const seen = {};
+  seen.owner = got("own");
+  seen.admin = got("adminB");
+  seen.adminLogo = [replace(logo), del(logo), add(`school-logos/${u("sB")}/new.png`)].map((q) => as("adminB", q)).join("");
+  sql(`insert into school_owner_power_grants (school_id, user_id, power) values ('${u("sB")}', '${u("adminB")}', 'web_address')`);
+  seen.otherPower = got("adminB");
+  sql(`insert into school_owner_power_grants (school_id, user_id, power) values ('${u("sB")}', '${u("adminB")}', 'payouts')`);
+  seen.allowed = got("adminB");
+  sql(`delete from school_owner_power_grants`);
+  sql(`update schools set owner_id = null where id = '${u("sB")}'`);
+  seen.noOwner = got("adminB");
+  sql(`update schools set owner_id = '${u("own")}' where id = '${u("sB")}'`);
+  // Viewed by a tester, and by a platform admin.
+  const T = "0b7f3a52-0000-4000-8000-000000000001", P = "0b7f3a52-0000-4000-8000-000000000002";
+  sql(`insert into view_as_sessions (session_id, viewed_by, by_super_admin, user_id) values ('${T}', '${u("sB1")}', false, '${u("adminB")}'), ('${P}', '${u("sB1")}', true, '${u("adminB")}')`);
+  const files = [replace(logo), del(logo), add(`school-logos/${u("sB")}/new.png`), replace(mine)];
+  seen.tester = files.map((q) => as("adminB", q, T)).join("");
+  seen.platform = files.map((q) => as("adminB", q, P)).join("");
+  sql("delete from view_as_sessions");
+  const want = { owner: "11111", admin: "00000", adminLogo: "111", otherPower: "00000", allowed: "11111", noOwner: "00000", tester: "0011", platform: "1111" };
+  const bad = Object.keys(want).filter((k) => seen[k] !== want[k]);
+  expect(!bad.length, "storage: " + bad.map((k) => `${k} ${seen[k]}, expected ${want[k]}`).join("; "));
 });
 
 await check("storage: a school's logo and Zelle QR code, and a course's files, can't be written by a suspended account, a closed school's admin, another school's people or another course's teacher", async () => {

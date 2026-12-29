@@ -8,6 +8,18 @@ import { logger } from "../lib/logger";
 
 const router: IRouter = Router();
 
+const MAX_TITLE_CHARS = 255;
+const MAX_CONTENT_CHARS = 10_000;
+
+/** Why this can't be an announcement, or null. Its text is copied into every member's notice: 2 MB for each person of the school went through. */
+export function announcementProblem(title: unknown, content: unknown): { error: string; code: string } | null {
+  if (typeof title !== "string" || !title.trim()) return { error: "title is required", code: "title_required" };
+  if ((content !== undefined && content !== null && typeof content !== "string") || title.length > MAX_TITLE_CHARS || (content ?? "").length > MAX_CONTENT_CHARS) {
+    return { error: `The title can have at most ${MAX_TITLE_CHARS} characters and the text ${MAX_CONTENT_CHARS}.`, code: "announcement_too_long" };
+  }
+  return null;
+}
+
 /** Course ids whose announcements a non-staff caller may read: the
  *  courses they're actively enrolled in (students/staff) or, for a parent,
  *  their linked children's courses. */
@@ -79,8 +91,13 @@ router.post("/announcements", requireAuth, async (req: AuthenticatedRequest, res
 
   const { title, content, courseId, isPinned } = req.body;
 
-  if (!title) {
-    res.status(400).json({ error: "title is required" });
+  const problem = announcementProblem(title, content);
+  if (problem) {
+    res.status(400).json(problem);
+    return;
+  }
+  if (isPinned !== undefined && isPinned !== null && typeof isPinned !== "boolean") {
+    res.status(400).json({ error: "isPinned must be true or false", code: "bad_input" });
     return;
   }
 
@@ -155,7 +172,7 @@ const ROLE_HOME: Record<string, string> = {
  * panel) plus parents linked to the school's students. The author is never
  * notified; per-user preferences ("announcements") are applied downstream.
  */
-async function notifyAnnouncementAudience(a: {
+export async function notifyAnnouncementAudience(a: {
   announcementId: string;
   schoolId: string | null;
   courseId: string | null;

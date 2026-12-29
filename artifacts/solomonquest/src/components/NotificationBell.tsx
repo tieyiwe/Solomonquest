@@ -252,7 +252,6 @@ export function NotificationBell() {
     };
   }, [open]);
 
-  // A list that couldn't be read is not "no notifications".
   const [notifsFailed, setNotifsFailed] = useState(false);
   const [msgsFailed, setMsgsFailed] = useState(false);
   const fetchNotifications = useCallback(async () => {
@@ -455,7 +454,7 @@ export function NotificationBell() {
                     {t("common.loading")}
                   </div>
                 ) : notifsFailed && notifications.length === 0 ? (
-                  <div className="p-4"><LoadFailed onRetry={() => void fetchNotifications()} /></div>
+                  <LoadFailed className="m-3" onRetry={() => void fetchNotifications()} />
                 ) : notifications.length === 0 ? (
                   <div className="py-8 text-center text-muted-foreground text-sm">
                     {t("layout.bell.noNotifications")}
@@ -522,7 +521,7 @@ export function NotificationBell() {
                     {t("common.loading")}
                   </div>
                 ) : msgsFailed && messages.length === 0 ? (
-                  <div className="p-4"><LoadFailed onRetry={() => void fetchMessages()} /></div>
+                  <LoadFailed className="m-3" onRetry={() => void fetchMessages()} />
                 ) : messages.length === 0 ? (
                   <div className="py-8 text-center text-muted-foreground text-sm">
                     {t("layout.bell.noUnreadMessages")}

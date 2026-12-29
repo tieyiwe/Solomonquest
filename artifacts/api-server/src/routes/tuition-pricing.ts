@@ -133,7 +133,8 @@ router.get("/tuition/pricing", requireAuth, async (req: AuthenticatedRequest, re
         studentsBilled: billed.get(p.id as string)?.size ?? 0,
       })),
       courses: courses
-        .filter((c) => !c.program_id || !programIds.has(c.program_id as string))
+        // Not those of a program in Deleted programs: they went with it, and don't stand alone.
+        .filter((c) => !c.program_id)
         .map((c) => ({
           id: c.id,
           title: c.title,

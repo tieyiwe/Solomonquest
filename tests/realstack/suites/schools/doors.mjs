@@ -159,6 +159,47 @@ await check("a parent named in the students import is invited once, and an exist
     expect(n(`select count(*) from invitations where role = 'parent' and email = 'tb@x.test'`) === 0, `${what}: a member of the school was invited as a parent`);
   }
 });
+await check("a parent whose invitation ran out is invited again; one that is still open isn't", async () => {
+  invite(1, { role: "student", parents: ["mum@home.test", "dad@home.test"] });
+  for (const [i, who, until] of [[5, "mum", "- interval '1 day'"], [6, "dad", "+ interval '3 days'"]])
+    sql(`insert into invitations (token, email, role, school_id, invited_by, status, expires_at, student_id) values ('${TOK(i)}', '${who}@home.test', 'parent', '${u("sB")}', '${u("adminB")}', 'pending', now() ${until}, '${u("newbie")}')`);
+  ok(await call("POST", `/invitations/accept/${TOK(1)}`, "newbie", {}), "accept");
+  await quiet();
+  const open = (who) => n(`select count(*) from invitations where role = 'parent' and email = '${who}@home.test' and status = 'pending' and expires_at > now()`);
+  expect(open("mum") === 1, `the mother has ${open("mum")} invitations that still work`);
+  expect(open("dad") === 1, `the father has ${open("dad")} invitations that still work`);
+});
+await check("an invitation accepted twice at once: each parent is invited once", async () => {
+  invite(1, { role: "student", parents: ["mum@home.test"] });
+  // Both are as far as marking it accepted before either is.
+  let go; const both = new Promise((r) => { go = r; }); let at = 0;
+  gw.holdRest = { match: /\/profiles\?.*select=email%2Crole%2Cschool_id/, caught: () => { if (++at === 2) go(); }, until: Promise.race([both, new Promise((r) => setTimeout(r, 3000))]) };
+  const two = await Promise.all([1, 2].map(() => call("POST", `/invitations/accept/${TOK(1)}`, "newbie", {})));
+  gw.holdRest = null; await quiet(400);
+  expect(at === 2 && two.every((r) => r.status === 200 || r.status === 410), `${at} held; ${two.map(show).join(" ")}`);
+  const got = n("select count(*) from invitations where role = 'parent' and email = 'mum@home.test'");
+  expect(got === 1 && emails.filter((m) => m.to === "mum@home.test").length === 1, `${got} invitations, ${emails.filter((m) => m.to === "mum@home.test").length} e-mails`);
+});
+await check("an invitation the admin deletes while it is being accepted lets nobody in", async () => {
+  const cancelDuring = async (who) => {
+    let done = false;
+    gw.failRest = (m, p) => { if (!done && m === "PATCH" && /\/invitations\?.*status=neq\.accepted/.test(p)) { done = true; sql("delete from invitations"); } return null; };
+    const r = await call("POST", `/invitations/accept/${TOK(1)}`, who, {});
+    gw.failRest = null; await quiet();
+    expect(done, "nothing was deleted: " + show(r));
+    return r;
+  };
+  invite(1);
+  const r = await cancelDuring("newbie");
+  expect(r.status === 410 && n(`select count(*) from school_memberships where user_id = '${u("newbie")}'`) === 0 && one(`select coalesce(school_id::text, 'none') from profiles where id = '${u("newbie")}'`) === "none", `someone new: ${show(r)}`);
+  // Working in another school: back there. Already in this one: the role they had.
+  ctx.seed(); invite(1, { email: "tA@x.test".toLowerCase(), role: "teacher" });
+  const r2 = await cancelDuring("tA");
+  expect(r2.status === 410 && one(`select school_id || role from profiles where id = '${u("tA")}'`) === `${u("sA")}teacher` && n(`select count(*) from school_memberships where user_id = '${u("tA")}' and school_id = '${u("sB")}'`) === 0, `someone from another school: ${show(r2)}`);
+  ctx.seed(); invite(1, { email: "sb1@x.test", role: "teacher" });
+  const r3 = await cancelDuring("sB1");
+  expect(r3.status === 410 && one(`select role from profiles where id = '${u("sB1")}'`) === "student" && one(`select role from school_memberships where user_id = '${u("sB1")}' and school_id = '${u("sB")}'`) === "student", `a student offered a teacher's place: ${show(r3)}`);
+});
 
 // ─── The web address ────────────────────────────────────────────────────────
 await check("own domain: another address put in while the first one's record is looked up is not 'verified'; a write that failed isn't either", async () => {
@@ -325,6 +366,8 @@ await check("Test Mode: a tester viewing as an admin looks and tries things, but
     ["PATCH", `/users/${u("s3")}/role`, { role: "teacher" }], ["PATCH", `/Users/${u("s3")}/Role/`, { role: "teacher" }], ["PATCH", `/users/${u("s3")}/test-mode`, { enabled: true }],
     ["POST", "/bulk/users/role", { ids: [u("s3")], role: "teacher" }], ["POST", "/invitations", { email: "x@x.test", role: "admin" }], ["POST", "/invitations/bulk", { emails: ["y@x.test"], role: "admin" }],
     ["POST", "/bulk/invitations/send", { ids: [x] }], ["POST", "/bulk-import/students/commit", { rows: [] }], ["PUT", "/permissions", {}],
+    // A link that signs in as an admitted student (it makes the account's first password).
+    ["POST", `/applications/${x}/account-link`, {}],
     ["DELETE", `/users/${u("s3")}`], ["DELETE", `/courses/${course}`], ["DELETE", `/programs/${u("pOpen")}`], ["POST", "/bulk/users/delete", { ids: [u("s3")], confirmCount: 1 }], ["POST", "/bulk/invitations/delete", { ids: [x] }],
     ["DELETE", `/announcements/${x}`], ["POST", `/schools/${u("sA")}/request-deletion`, {}],
     ["POST", "/tuition-plans", { programId: u("pOpen"), amountCents: 100 }], ["PUT", "/tuition/registration-fee", {}], ["PUT", "/admissions/settings/fee", {}], ["PUT", `/admissions/programs/${u("pOpen")}`, {}], ["PUT", "/admissions/payment-settings", {}],

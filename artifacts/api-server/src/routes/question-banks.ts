@@ -144,7 +144,8 @@ function questionFields(body: Record<string, unknown>, partial: boolean): { ok: 
   const ca = body.correctAnswer !== undefined ? body.correctAnswer : body.correct_answer;
   if (!partial || ca !== undefined) fields.correct_answer = ca === undefined || ca === "" ? null : ca;
   if (!partial || body.points !== undefined) {
-    const pts = Number(body.points ?? 1);
+    // An emptied box ("") is not 0 points.
+    const pts = body.points === "" ? NaN : Number(body.points ?? 1);
     if (!Number.isFinite(pts) || pts < 0 || pts > 1000) return { ok: false, error: "Points must be between 0 and 1000" };
     fields.points = Math.round(pts);
   }

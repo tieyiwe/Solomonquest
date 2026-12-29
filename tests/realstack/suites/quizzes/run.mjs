@@ -33,7 +33,7 @@ function seedObject() {
     { id: "qdraft", course_id: "cA", title: "QZ draft", is_published: false },
     { id: "qBeta", course_id: "cB", title: "QZ beta", is_published: true, release_scores_immediately: true },
   );
-  const q = (id, quiz, type, question, extra, i) => ({ id, quiz_id: quiz, type, question_type: type, question, question_text: question, points: 1, order_index: i, sort_order: i, ...extra });
+  const q = (id, quiz, type, question, extra, i) => ({ id, quiz_id: quiz, type, question_type: type, question, question_text: question, points: 1, order_index: i, sort_order: i, created_at: "2026-01-01T00:00:00Z", ...extra });
   S.quiz_questions.push(
     q("q1", "qz", "multiple_choice", "QX pick beta", { options: MC("optB"), correct_answer: "optB", points: 2 }, 0),
     q("q2", "qz", "true_false", "QX true?", { correct_answer: "True" }, 1),
@@ -262,6 +262,55 @@ await check("marking: choices, true/false and fill-in are marked at once (case a
   const w = ok(await call("PUT", `/quizzes/qz/attempts/${b.id}`, "s2", { answers: { q1: "optA", q2: "", q3: "London", q4: "   " } }), "hand in");
   expect(Number(w.earned_points) === 0 && w.status === "graded", `all wrong or blank needs no teacher: ${w.earned_points} ${w.status}`);
   expect(w.passed !== true, "a 0 was marked as passed");
+});
+
+await check("a live quiz the teacher works on: a half-written question is neither asked nor marked, one added after a student started doesn't count against them", async () => {
+  // The builder saves a blank question first and fills it in while the teacher types.
+  const add = async (body, quiz = "qh") => { const r = await call("POST", `/quizzes/${quiz}/questions`, "tA", body); expect(r.status === 200 || r.status === 201, `add: ${r.status} ${r.text.slice(0, 200)}`); return r.json.id; };
+  const sam = await start("s1", "qh");
+  const n = await add({ type: "multiple_choice", question: "" });
+  const all = { h1: "optA", h2: "False" };
+  const sue = await start("s2", "qh");
+  expect(sue.questions.length === 2, `Sue is asked ${sue.questions.length} questions, one of them blank`);
+  ok(await call("PUT", `/quizzes/qh/attempts/${sue.id}`, "s2", { answers: all }), "Sue hands in");
+  expect(Number(attemptRow(sue.id).score) === 100, `Sue answered everything right and has ${attemptRow(sue.id).score}`);
+  // Now it is finished. Sam started before it was there: his page never showed it.
+  sql(`update quiz_attempts set started_at = now() - interval '1 second' where id = '${u(sam.id)}'; update quiz_questions set created_at = now() where id = '${u(n)}'`);
+  ok(await call("PUT", `/quizzes/qh/questions/${n}`, "tA", { question: "New one?", options: MC("optB"), correct_answer: "optB" }), "the teacher finishes it");
+  ok(await call("PUT", `/quizzes/qh/attempts/${sam.id}`, "s1", { answers: all }), "Sam hands in");
+  expect(Number(attemptRow(sam.id).score) === 100, `Sam answered everything he was asked and has ${attemptRow(sam.id).score}`);
+  // Whoever starts from now on gets it.
+  await new Promise((r) => setTimeout(r, 1100));
+  const s2 = await start("s2s", "qh");
+  expect(s2.questions.length === 3, `who starts later is asked ${s2.questions.length} of 3`);
+});
+
+await check("a question saved blank before a student started and finished while they are at it isn't counted against them; one being reworded as they hand in still counts; the start page counts what is asked", async () => {
+  const n = ok(await call("POST", "/quizzes/qh/questions", "tA", { type: "multiple_choice", question: "" }), "blank", 201).id;
+  expect(ok(await call("GET", "/quizzes/qh", "s1"), "start page").question_count === 2, "the start page counts the unwritten question");
+  const sam = await start("s1", "qh");
+  expect(sam.questions.length === 2, `asked ${sam.questions.length}`);
+  ok(await call("PUT", `/quizzes/qh/questions/${n}`, "tA", { question: "New one?", options: MC("optB"), correct_answer: "optB" }), "finished meanwhile");
+  const again = await start("s1", "qh");
+  expect(again.resumed && again.questions.length === 2, `after a reload: ${again.questions.length} questions`);
+  // The teacher has emptied a question's text to write it anew when Sam hands in.
+  ok(await call("PUT", "/quizzes/qh/questions/h1", "tA", { question: "" }), "reworded");
+  const list = ok(await call("GET", "/quizzes/qh/attempts", "tA"), "teacher's list").find((x) => x.id === sam.id);
+  expect(list.answers_detail.length === 0 && !list.graded_answers, "an open attempt shows marks");
+  const r = ok(await call("PUT", `/quizzes/qh/attempts/${sam.id}`, "s1", { answers: { h1: "optA", h2: "False" } }), "hand in");
+  const row = attemptRow(sam.id);
+  expect(Number(row.score) === 100 && row.graded_answers.length === 2, `everything he was asked is right: ${row.score}, ${row.graded_answers.length} marked, ${r.status}`);
+});
+
+await check("a bank with unfinished questions: they are never drawn; a quiz with nothing finished in it can't be started", async () => {
+  sql(`update question_bank_questions set correct_answer = null, options = null where id in ('${u("bq1")}', '${u("bq2")}'); update question_bank_questions set question = ' ' where id = '${u("bq3")}'`);
+  for (const who of ["s1", "s2", "s2s"]) {
+    const a = await start(who, "qb"), drawn = a.questions.filter((q) => /^bq/.test(q.id)).map((q) => q.id).sort();
+    expect(drawn.join() === "bq4,bq5", `${who} drew ${drawn}`);
+  }
+  sql(`update quiz_questions set question = '', question_text = '' where quiz_id = '${u("qh")}'`);
+  const r = await call("POST", "/quizzes/qh/attempts", "s1");
+  expect(r.status === 409 && r.json.code === "no_questions" && count(`select count(*) from quiz_attempts where quiz_id = '${u("qh")}'`) === 0, `a quiz of blank questions: ${r.status}`);
 });
 
 await check("marking by hand: only the course's teacher or the school's admin, within the question's points, never an auto-marked question, and the total follows", async () => {

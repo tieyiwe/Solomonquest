@@ -1,3 +1,4 @@
+import { LoadFailed } from "@/components/common/States";
 import { SponsorshipNote } from "@/components/giving/SponsorshipNote";
 import { useCallback, useEffect, useState } from "react";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
@@ -24,7 +25,6 @@ import {
 import { RecordPaymentDialog, type EntryMode } from "./RecordPaymentDialog";
 import { t } from "@/i18n";
 import { formatDate } from "@/i18n/format";
-import { LoadFailed } from "@/components/common/States";
 import { useLatest } from "@/lib/latest";
 
 function itemStatus(status: string): string {

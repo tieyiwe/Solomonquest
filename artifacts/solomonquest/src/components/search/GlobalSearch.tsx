@@ -52,7 +52,7 @@ async function runSearch(q: string): Promise<SearchResponse> {
   const res = await fetch(`/api/search?q=${encodeURIComponent(q)}`, {
     headers: { Authorization: `Bearer ${session?.access_token ?? ""}` },
   });
-  if (!res.ok) throw new Error(`search ${res.status}`);
+  if (!res.ok) throw new Error(String(res.status));
   return res.json();
 }
 
@@ -152,7 +152,7 @@ export function GlobalSearch() {
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<SearchResponse>(EMPTY_RESULTS);
   const [isLoading, setIsLoading] = useState(false);
-  // The records couldn't be searched: never "No results", as if the student or the course weren't there.
+  // "No results" is only said when the search answered.
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);

@@ -54,7 +54,6 @@
   },
   "student": {
     "requestFailed": "Ombi limeshindwa: {{status}}",
-    "loadFailed": "Imeshindwa kupakia wasifu",
     "idCopied": "Namba ya kipekee imenakiliwa!",
     "notFound": "Wasifu haukupatikana.",
     "uniqueId": "Namba ya kipekee ya mwanafunzi",

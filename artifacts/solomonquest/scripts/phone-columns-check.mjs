@@ -13,16 +13,12 @@ const KNOWN = {
   "components/accounting/BulkRemindDialog.tsx": 1,
   "components/bulk/BulkRunDialog.tsx": 1,
   "components/chat/EmojiPicker.tsx": 1,
-  "pages/admin/AdminActivity.tsx": 1,
   "pages/admin/AdminAdmissions.tsx": 1,
   "pages/admin/AdminBulkImport.tsx": 1,
   "pages/admin/AdminResources.tsx": 1,
-  "pages/reports/AtRiskStudents.tsx": 1,
-  "pages/student/StudentAssignments.tsx": 1,
-  "pages/student/StudentCourseDetail.tsx": 1,
   "pages/student/StudentQuizTake.tsx": 2,
   "pages/teacher/TeacherAnalytics.tsx": 1,
-  "pages/teacher/TeacherAttendance.tsx": 3,
+  "pages/teacher/TeacherAttendance.tsx": 1,
 };
 const FIXED = /(?:^|[\s"'`])grid-cols-(?:[3-9]|1\d)(?![\w-])/g;
 const found = {};

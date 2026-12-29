@@ -78,7 +78,9 @@ router.put("/at-risk/settings", requireAuth, async (req: AuthenticatedRequest, r
   const row: Record<string, unknown> = { school_id: schoolId, updated_by: req.userId ?? null, updated_at: new Date().toISOString() };
   for (const [key, column, min, max, integer] of fields) {
     const raw = body[key];
-    const n = raw === undefined ? current[key] : Number(raw);
+    const n = raw === undefined ? current[key]
+      // An emptied box is not 0 ("nobody is at risk").
+      : raw === null || String(raw).trim() === "" ? NaN : Number(raw);
     if (!Number.isFinite(n) || n < min || n > max || (integer && !Number.isInteger(n))) {
       res.status(400).json({ error: `${key} must be ${integer ? "a whole number " : ""}between ${min} and ${max}` });
       return;

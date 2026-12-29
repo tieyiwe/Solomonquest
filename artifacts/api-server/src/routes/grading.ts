@@ -7,7 +7,7 @@ import { gradeSubmission, computeCourseGrade, computeCourseGrades, resultsNotCou
 import { loadArchivedCourseGrades } from "../lib/archivedGrades";
 import { hiddenIndex } from "../lib/deletedPrograms";
 import { loadPriorGrades, priorTranscriptEntry, summarizeTranscript } from "../lib/priorGrades";
-import { LEAVER_GRADES_DAYS, leaversOf, studentsNow } from "../lib/courseLeavers";
+import { LEAVER_GRADES_DAYS, firstKept, leaversOf, studentsNow } from "../lib/courseLeavers";
 import { schoolRoleOf, type SchoolRole } from "../lib/tenant";
 
 // A school id no school has: "no school" matches nothing (an empty string is not a uuid and errors).
@@ -72,54 +72,63 @@ router.get("/submissions", requireAuth, async (req: AuthenticatedRequest, res) =
       return;
     }
 
-    let query = supabaseAdmin
-      .from("submissions")
-      .select(`
-        id,
-        submitted_at,
-        grade,
-        feedback,
-        graded_at,
-        graded_by,
-        student_id,
-        assignment_id,
-        profiles:student_id (
+    const list = () => {
+      let query = supabaseAdmin
+        .from("submissions")
+        .select(`
           id,
-          first_name,
-          last_name
-        ),
-        assignments:assignment_id!inner (
-          id,
-          title,
-          course_id
-        )
-      `);
+          submitted_at,
+          grade,
+          feedback,
+          graded_at,
+          graded_by,
+          student_id,
+          assignment_id,
+          profiles:student_id (
+            id,
+            first_name,
+            last_name
+          ),
+          assignments:assignment_id!inner (
+            id,
+            title,
+            course_id
+          )
+        `);
 
-    // `!inner` is load-bearing: filtering on an embedded resource without
-    // it doesn't drop non-matching parent rows in PostgREST — it just nulls
-    // the embed. So this returned EVERY submission on the platform (with
-    // student names and emails) to any teacher/admin, for any course_id.
-    query = courseIds.length === 1
-      ? query.eq("assignments.course_id", courseIds[0])
-      : query.in("assignments.course_id", courseIds);
-    if (assignment_id) {
-      query = query.eq("assignment_id", assignment_id as string);
-    }
-    if (req.query.ungraded === "1" || req.query.ungraded === "true") {
-      query = query.is("grade", null);
-    }
-    const parsedLimit = parseInt(String(req.query.limit ?? ""), 10);
-    if (Number.isFinite(parsedLimit)) {
-      query = query.order("submitted_at", { ascending: false }).limit(Math.min(Math.max(parsedLimit, 1), 1000));
-    }
-
-    const { data, error } = await query;
-
-    if (error) throw error;
+      // `!inner` is load-bearing: filtering on an embedded resource without
+      // it doesn't drop non-matching parent rows in PostgREST — it just nulls
+      // the embed. So this returned EVERY submission on the platform (with
+      // student names and emails) to any teacher/admin, for any course_id.
+      query = courseIds.length === 1
+        ? query.eq("assignments.course_id", courseIds[0])
+        : query.in("assignments.course_id", courseIds);
+      if (assignment_id) {
+        query = query.eq("assignment_id", assignment_id as string);
+      }
+      if (req.query.ungraded === "1" || req.query.ungraded === "true") {
+        query = query.is("grade", null);
+      }
+      return query;
+    };
 
     // A teacher's list is about the students who take the course now.
     const now = await studentsNow(req.userRole, courseIds);
-    const submissions = (data || []).filter((s: any) => now(s.assignments?.course_id, s.student_id)).map((s: any) => ({
+    const shown = (s: any) => now(s.assignments?.course_id, s.student_id);
+    const parsedLimit = parseInt(String(req.query.limit ?? ""), 10);
+    let rows: any[];
+    if (Number.isFinite(parsedLimit)) {
+      rows = await firstKept(
+        Math.min(Math.max(parsedLimit, 1), 1000),
+        (from, to) => list().order("submitted_at", { ascending: false, nullsFirst: false }).order("id").range(from, to),
+        shown
+      );
+    } else {
+      const { data, error } = await list();
+      if (error) throw error;
+      rows = (data ?? []).filter(shown);
+    }
+    const submissions = rows.map((s: any) => ({
       id: s.id,
       submitted_at: s.submitted_at,
       grade: s.grade,
@@ -257,7 +266,11 @@ router.get("/transcript/:student_id", requireAuth, async (req: AuthenticatedRequ
     // (lib/deletedPrograms.ts), so they can't be in its overall grade and GPA
     // either: those were worked out with courses the page didn't show.
     const hidden = (await hiddenIndex()).courseIds;
-    const transcripts = (transcriptRows ?? []).filter((t: any) => inScope(t.courses?.school_id ?? t.school_id) && !hidden.has(t.course_id));
+    // A teacher reads their own courses here, as on the progress report and the
+    // attendance page: not the student's marks with every other teacher.
+    const asTeacher = userId !== student_id && userRole === "teacher";
+    const theirs = (teacherId: unknown) => !asTeacher || teacherId === userId;
+    const transcripts = (transcriptRows ?? []).filter((t: any) => inScope(t.courses?.school_id ?? t.school_id) && theirs(t.courses?.teacher_id) && !hidden.has(t.course_id));
 
     // transcripts.submission_id has no foreign key (it is only UNIQUE), so
     // PostgREST cannot embed submissions from it: the embed made this whole
@@ -345,7 +358,7 @@ router.get("/transcript/:student_id", requireAuth, async (req: AuthenticatedRequ
         for (const p of tp ?? []) teacherMap.set(p.id, [p.first_name, p.last_name].filter(Boolean).join(" ") || "Teacher");
       }
       for (const c of extraCourses ?? []) {
-        if (!inScope(c.school_id)) continue;
+        if (!inScope(c.school_id) || !theirs(c.teacher_id)) continue;
         courseMap[c.id as string] = {
           id: c.id,
           title: c.title ?? "Unknown Course",
@@ -380,7 +393,7 @@ router.get("/transcript/:student_id", requireAuth, async (req: AuthenticatedRequ
 
     // Courses that were permanently deleted (e.g. their program was purged
     // from Deleted programs): the grade kept at that moment, read-only.
-    const archived = await loadArchivedCourseGrades(student_id as string, {
+    const archived = asTeacher ? [] : await loadArchivedCourseGrades(student_id as string, {
       schoolId: scopeSchoolId,
       excludeCourseIds: Object.keys(courseMap),
     });
@@ -407,7 +420,7 @@ router.get("/transcript/:student_id", requireAuth, async (req: AuthenticatedRequ
     }
     // Grades from before the school used SolomonQuest (prior-grades.sql):
     // listed first, oldest term first, and counted by the same rules.
-    const prior = (await loadPriorGrades(student_id as string, { schoolId: scopeSchoolId })).map(priorTranscriptEntry);
+    const prior = (asTeacher ? [] : await loadPriorGrades(student_id as string, { schoolId: scopeSchoolId })).map(priorTranscriptEntry);
     const all: any[] = [...prior, ...listed];
     const { overallPercent, gpa, creditsEarned } = summarizeTranscript(all);
 
@@ -625,7 +638,8 @@ router.get("/grades/recent", requireAuth, async (req: AuthenticatedRequest, res)
       assignmentTitle: s.assignments?.title ?? "Assignment",
       courseTitle: s.assignments?.courses?.title ?? null,
       score: s.grade != null ? Number(s.grade) : null,
-      maxScore: s.assignments?.points_possible ?? 100,
+      // No maximum: no percentage (18 was shown as 18/100). It doesn't count towards averages either (lib/gradingEngine).
+      maxScore: s.assignments?.points_possible ?? null,
       gradedAt: s.graded_at,
     }))
   );

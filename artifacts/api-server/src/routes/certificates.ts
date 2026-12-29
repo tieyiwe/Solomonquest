@@ -4,6 +4,7 @@ import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { schoolRolesOf } from "../lib/tenant";
 import { computeCourseGrade, computeCourseGrades } from "../lib/gradingEngine";
 import {
+  awaitingQuizMarks,
   canIssue,
   getCertificateSettings,
   issueCertificate,
@@ -82,7 +83,8 @@ router.put("/certificates/settings", requireAuth, async (req: AuthenticatedReque
   const title = String(b.title ?? "").trim();
   const bodyTemplate = String(b.bodyTemplate ?? "").trim();
   const accentColor = String(b.accentColor ?? DEFAULT_ACCENT).trim();
-  const passPercent = Number(b.passPercent);
+  // An emptied box is not 0 ("everybody passes"): Number("") and Number(null) are.
+  const passPercent = String(b.passPercent ?? "").trim() === "" ? NaN : Number(b.passPercent);
   const issueMode = b.issueMode === "auto" ? "auto" : b.issueMode === "approval" ? "approval" : null;
 
   if (!title || title.length > 120) { res.status(400).json({ error: "Title is required (max 120 characters)" }); return; }
@@ -222,6 +224,9 @@ async function computePendingCertificates(schoolId: string) {
     const batch = await computeCourseGrades(courseId, candidates);
     const grades = candidates.map((sid) => [sid, batch.get(sid)?.overallPercent ?? null] as const);
     let passing = grades.filter(([, pct]) => pct !== null && pct >= settings.passPercent);
+    if (passing.length === 0) continue;
+    const waiting = await awaitingQuizMarks(courseId, passing.map(([sid]) => sid));
+    passing = passing.filter(([sid]) => !waiting.has(sid));
     if (passing.length === 0) continue;
     // Everything in the course's modules done too, as for automatic issuing
     // (lib/certificates.ts checkCourseEligibility).

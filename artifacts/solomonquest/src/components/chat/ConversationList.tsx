@@ -49,7 +49,9 @@ function fullName(p: PersonResult) {
 function usePeopleSearch(query: string, enabled: boolean) {
   const [results, setResults] = useState<PersonResult[]>([]);
   const [loading, setLoading] = useState(false);
+  // "Nobody by that name" is only said when the search answered.
   const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     if (!enabled) return;
     let alive = true;
@@ -58,10 +60,10 @@ function usePeopleSearch(query: string, enabled: boolean) {
       setLoading(true);
       try {
         const res = await apiFetch(`/api/users/search?query=${encodeURIComponent(q)}`);
-        const found = await okJson<PersonResult[]>(res);
+        if (!res.ok) throw new Error(String(res.status));
+        const found = await res.json();
         if (alive) { setResults(found); setFailed(false); }
       } catch {
-        // Not the people of the words before, and not "nobody".
         if (alive) { setResults([]); setFailed(true); }
       } finally {
         if (alive) setLoading(false);
@@ -71,8 +73,8 @@ function usePeopleSearch(query: string, enabled: boolean) {
       alive = false;
       clearTimeout(t);
     };
-  }, [query, enabled]);
-  return { results, loading, failed };
+  }, [query, enabled, attempt]);
+  return { results, loading, failed, retry: () => setAttempt((n) => n + 1) };
 }
 
 // ---------------------------------------------------------------------------
@@ -97,7 +99,7 @@ export function NewConversationDialog({
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState<{ id: string; name: string }[]>([]);
   const [busy, setBusy] = useState(false);
-  const { results, loading, failed } = usePeopleSearch(query, open);
+  const { results, loading, failed, retry } = usePeopleSearch(query, open);
   const role = useAuth().user?.role;
   const groupMax = role === "student" || role === "parent" ? LEARNER_GROUP_MAX : null;
 
@@ -219,7 +221,8 @@ export function NewConversationDialog({
         </div>
         <div className="mt-3 border-t max-h-[min(320px,40dvh)] overflow-y-auto" role="listbox" aria-multiselectable={mode === "private"} aria-label={t("chat.list.people")}>
           {loading && results.length === 0 && <p className="px-5 py-3 text-sm text-muted-foreground">{t("chat.list.searching")}</p>}
-          {!loading && results.length === 0 && <p role={failed ? "alert" : undefined} className="px-5 py-3 text-sm text-muted-foreground">{failed ? t("common.loadFailed") : t("chat.newConv.noPeople")}</p>}
+          {!loading && failed && <LoadFailed onRetry={retry} className="mx-5 my-3" />}
+          {!loading && !failed && results.length === 0 && <p className="px-5 py-3 text-sm text-muted-foreground">{t("chat.newConv.noPeople")}</p>}
           {results.map((p) => {
             const name = fullName(p);
             const sel = selected.some((x) => x.id === p.id);
@@ -679,7 +682,8 @@ export function ConversationList({
                     );
                   })}
                 </ul>
-                {!people.loading && peopleMatches.length === 0 && (
+                {!people.loading && people.failed && <LoadFailed onRetry={people.retry} className="m-2" />}
+                {!people.loading && !people.failed && peopleMatches.length === 0 && (
                   <p className="px-3 py-2 text-sm text-sidebar-foreground/55">{t("chat.list.noPeopleMatch", { query: query.trim() })}</p>
                 )}
               </Section>

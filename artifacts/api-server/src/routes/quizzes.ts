@@ -6,7 +6,8 @@ import { resultsNotCounted } from "../lib/gradingEngine";
 import { STUDENT_LEFT, studentsNow, teacherOfFormerStudent } from "../lib/courseLeavers";
 import { courseHere } from "../lib/courseAccess";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
-import { lockedItemError } from "../lib/courseProgress";
+import { lockedItemError, lockedItems } from "../lib/courseProgress";
+import { MARKED_MEANWHILE } from "../lib/gradingEngine";
 import { invalidatePendingCertificates, maybeIssueCertificate } from "../lib/certificates";
 import { dispatchNotifications, studentAndParentRecipients, parentsOfStudents, parentLinkForChild } from "../lib/notifyAudience";
 import { formatNumberL, formatPercentL, msg, t } from "../i18n";
@@ -47,7 +48,7 @@ async function quizCourseId(quizId: string): Promise<string | null> {
   const { data } = await supabaseAdmin.from("quizzes").select("course_id").eq("id", quizId).maybeSingle();
   return (data?.course_id as string | null | undefined) ?? null;
 }
-import { drawQuestionsForQuiz, drawnIdsOf, loadBankQuestionsAsQuizRows } from "../lib/questionBanks";
+import { AUTO_GRADE_TYPES, drawQuestionsForQuiz, drawnIdsOf, loadBankQuestionsAsQuizRows, questionProblem } from "../lib/questionBanks";
 import {
   isNotOpenYet,
   notOpenRefusal,
@@ -57,6 +58,7 @@ import {
   resetOpenNoticeIfNeeded,
   announceIfOpen,
   lockQuizRow,
+  lockedQuizRow,
 } from "../lib/availability";
 
 /** Columns added by assignment-start-dates.sql (quizzes had no due date). */
@@ -213,7 +215,6 @@ export function sanitizeQuestionsForStudent(questions: Record<string, unknown>[]
 }
 
 const QUIZ_QUESTION_TYPES = new Set(["multiple_choice", "true_false", "short_answer", "essay", "fill_blank"]);
-const AUTO_GRADE_TYPES = new Set(["multiple_choice", "true_false", "fill_blank"]);
 /** Answers submitted this long after the time limit still count (network lag, a slow last save). */
 const TIME_LIMIT_GRACE_MS = 2 * 60 * 1000;
 
@@ -271,18 +272,10 @@ async function publishProblem(quizId: string): Promise<{ code: string; error: st
   if ((questions ?? []).length === 0 && !hasDraws) return { code: "no_questions", error: "Add at least one question before publishing" };
   for (const q of questions ?? []) {
     const text = String(q.question ?? q.question_text ?? "").trim();
-    if (!text) return { code: "blank_question", error: "Every question needs text before publishing" };
-    const type = String(q.type ?? q.question_type ?? "");
-    const answer = q.correct_answer;
-    if (AUTO_GRADE_TYPES.has(type) && (answer === null || answer === undefined || String(answer).trim() === "")) {
-      return { code: "missing_answer", error: `Mark the correct answer for "${text.slice(0, 60)}" before publishing` };
-    }
-    if (type === "multiple_choice") {
-      const opts = Array.isArray(q.options) ? (q.options as Record<string, unknown>[]) : [];
-      if (opts.filter((o) => String(o?.text ?? "").trim()).length < 2) {
-        return { code: "missing_options", error: `"${text.slice(0, 60)}" needs at least two answer choices` };
-      }
-    }
+    const code = questionProblem(q);
+    if (code === "blank_question") return { code, error: "Every question needs text before publishing" };
+    if (code === "missing_answer") return { code, error: `Mark the correct answer for "${text.slice(0, 60)}" before publishing` };
+    if (code === "missing_options") return { code, error: `"${text.slice(0, 60)}" needs at least two answer choices` };
   }
   return null;
 }
@@ -302,7 +295,7 @@ function studentAttemptView(attempt: Record<string, unknown>, released: boolean)
   const { graded_answers, score, earned_points, total_points, passed, drawn_question_ids, ...rest } = attempt;
   void drawn_question_ids;
   return released
-    ? { ...rest, graded_answers, score, earned_points, total_points, passed, scores_released: true }
+    ? { ...rest, graded_answers: attempt.status === "in_progress" ? null : graded_answers, score, earned_points, total_points, passed, scores_released: true }
     : { ...rest, score: null, earned_points: null, total_points: null, passed: null, scores_released: false };
 }
 
@@ -319,7 +312,43 @@ async function attemptQuestions(quizId: string, attempt: Record<string, unknown>
     .order("order_index", { ascending: true })
     .order("created_at", { ascending: true })
     .order("id", { ascending: true }));
-  return [...(fixed ?? []), ...(await loadBankQuestionsAsQuizRows(drawnIdsOf(attempt), quizId))];
+  // Not a question still being written, nor one added after the student
+  // started: their page never showed it, and it was marked as left blank.
+  const started = Date.parse(String(attempt.started_at ?? ""));
+  const shown = askedIds(attempt);
+  const asked = (fixed ?? []).filter((q) => {
+    const problem = questionProblem(q);
+    // Being rewritten at this moment: it was asked, and its answer counts.
+    if (shown) return shown.has(q.id as string) && (!problem || problem === "blank_question");
+    return !problem && !(Date.parse(String(q.created_at ?? "")) > started);
+  });
+  return [...asked, ...(await loadBankQuestionsAsQuizRows(drawnIdsOf(attempt), quizId))];
+}
+
+/**
+ * The quiz's own questions an open attempt was started with, or null when that
+ * wasn't noted (rememberAsked). When they were made doesn't say it: one saved
+ * blank before a student started and finished after wasn't on their page, and
+ * was marked as left blank.
+ */
+function askedIds(attempt: Record<string, unknown>): Set<string> | null {
+  if (attempt.status !== "in_progress" || !Array.isArray(attempt.graded_answers)) return null;
+  return new Set((attempt.graded_answers as Record<string, unknown>[]).map((g) => String(g?.question_id)));
+}
+
+/** Notes, on an attempt just started, which questions it was given. Kept where their marks will be once it is handed in. */
+async function rememberAsked(attemptId: string, questions: Record<string, unknown>[]): Promise<void> {
+  const { error } = await supabaseAdmin
+    .from("quiz_attempts")
+    .update({ graded_answers: questions.filter((q) => q.from_bank !== true).map((q) => ({ question_id: q.id })) })
+    .eq("id", attemptId)
+    .eq("status", "in_progress")
+    .is("graded_answers", null);
+  if (error) {
+    // Not started without it: pressing Start again goes on with this attempt and notes them.
+    logger.warn({ err: error.message, attemptId }, "[quizzes] the questions of an attempt were not noted");
+    throw new Error("Service temporarily unavailable. Please try again.");
+  }
 }
 
 /** Deadline of a timed attempt (ms), or null when the quiz has no time limit. */
@@ -480,8 +509,12 @@ router.get("/quizzes", requireAuth, async (req: AuthenticatedRequest, res): Prom
       return;
     }
 
-    // Students see a quiz that hasn't opened yet by title and dates only.
-    res.json(access.isManager ? data ?? [] : (data ?? []).map((q) => (isNotOpenYet(q) ? lockQuizRow(q) : q)));
+    // Students see a quiz that hasn't opened yet, or that waits for an earlier item, by title and dates only.
+    const locks = access.isManager ? new Map() : await lockedItems(req.userId ?? "", "quiz", (data ?? []).map((q) => q.id as string));
+    res.json(access.isManager ? data ?? [] : (data ?? []).map((q) => {
+      const lock = locks.get(q.id as string);
+      return isNotOpenYet(q) ? lockQuizRow(q) : lock ? lockedQuizRow(q, lock) : q;
+    }));
   } catch (err: any) {
     res.status(500).json({ error: err.message });
   }
@@ -641,8 +674,10 @@ router.get("/quizzes/:id", requireAuth, async (req: AuthenticatedRequest, res): 
       }
     }
     const safeQuestions = access.isManager ? questions ?? [] : [];
-    const questionCount = (questions ?? []).length;
-    const hasEssay = (questions ?? []).some((q) => String(q.type ?? q.question_type ?? "") === "essay");
+    // A student is told of the questions they will be asked, not of one still being written.
+    const counted = access.isManager ? questions ?? [] : (questions ?? []).filter((q) => !questionProblem(q));
+    const questionCount = counted.length;
+    const hasEssay = counted.some((q) => String(q.type ?? q.question_type ?? "") === "essay");
 
     // Random-draw rules (question banks): students get their drawn questions
     // when they start an attempt; here they only learn how many to expect.
@@ -1155,7 +1190,7 @@ router.post(
       // Module prerequisites / sequential items (course-modules.sql).
       const lockError = await lockedItemError(quiz.course_id as string, userId, { type: "quiz", id });
       if (lockError) {
-        res.status(403).json({ error: lockError });
+        res.status(403).json({ error: lockError, code: "locked" });
         return;
       }
 
@@ -1174,7 +1209,11 @@ router.post(
       if (open) {
         const deadline = attemptDeadline(quiz, open);
         if (deadline === null || Date.now() <= deadline + TIME_LIMIT_GRACE_MS) {
-          const questions = sanitizeQuestionsForStudent(await attemptQuestions(id, open));
+          const shown = await attemptQuestions(id, open);
+          // The note of what was asked didn't arrive at the start (or its answer
+          // was lost), and nothing is answered yet: these are what is asked.
+          if (!open.graded_answers && Object.keys((open.answers as Record<string, unknown> | null) ?? {}).length === 0) await rememberAsked(open.id as string, shown);
+          const questions = sanitizeQuestionsForStudent(shown);
           res.status(200).json({
             ...studentAttemptView(open, false),
             answers: (open.answers as Record<string, unknown> | null) ?? {},
@@ -1205,12 +1244,7 @@ router.post(
       // questions all came from a bank that was deleted afterwards had none
       // left, and students started (and used up attempts on) an empty quiz.
       if (drawnIds.length === 0) {
-        const { count: fixedCount, error: countError } = await supabaseAdmin
-          .from("quiz_questions")
-          .select("id", { count: "exact", head: true })
-          .eq("quiz_id", id);
-        if (countError) throw new Error(countError.message);
-        if (!fixedCount) {
+        if ((await attemptQuestions(id, {})).length === 0) {
           res.status(409).json({ code: "no_questions", error: "This quiz has no questions yet" });
           return;
         }
@@ -1266,7 +1300,9 @@ router.post(
       }
 
       // The attempt's full question set (fixed + drawn), answer keys stripped.
-      const attemptQs = sanitizeQuestionsForStudent(await attemptQuestions(id, data));
+      const given = await attemptQuestions(id, data);
+      if (created || !data.graded_answers) await rememberAsked(data.id as string, given);
+      const attemptQs = sanitizeQuestionsForStudent(given);
       const deadline = attemptDeadline(quiz, data);
 
       res.status(created ? 201 : 200).json({
@@ -1561,7 +1597,9 @@ router.get(
         res.json(
           (data ?? []).map((a) => ({
             ...a,
-            answers_detail: ((a.graded_answers as Record<string, unknown>[] | null) ?? []).map((g) => {
+            // Until it is handed in there are no marks, only the note of what was asked.
+            ...(a.status === "in_progress" ? { graded_answers: null } : {}),
+            answers_detail: (a.status === "in_progress" ? [] : (a.graded_answers as Record<string, unknown>[] | null) ?? []).map((g) => {
               const q = qById.get(g.question_id as string);
               // A multiple-choice answer is stored as the option id; show its text.
               const opt = Array.isArray(q?.options)
@@ -1604,6 +1642,21 @@ router.get(
           .select("*")
           .eq("id", id)
           .maybeSingle();
+
+        // Nothing of their own here: only for someone in the course, and of a
+        // published quiz (like GET /quizzes/:id). Everyone else in the school
+        // was told its attempt limit. Who left keeps the attempts they made.
+        if ((data ?? []).length === 0) {
+          const access = await assertCourseAccess(own.course_id as string, userId, req.userRole, req.schoolId);
+          if (!access.ok) {
+            res.status(access.status).json({ error: access.error });
+            return;
+          }
+          if (quiz?.is_published !== true) {
+            res.status(404).json({ error: "Quiz not found" });
+            return;
+          }
+        }
 
         // Their own attempt whose time ran out while they were away.
         if (quiz && (await finalizeExpiredAttempts(quiz, data ?? [])).size > 0) ({ data, error } = await readOwn());
@@ -1650,93 +1703,118 @@ router.patch(
       res.status(access.status).json({ error: access.error });
       return;
     }
-    const { data: attempt } = await supabaseAdmin
-      .from("quiz_attempts")
-      .select("*")
-      .eq("id", aid)
-      .eq("quiz_id", id)
-      .maybeSingle();
-    if (!attempt) {
-      res.status(404).json({ error: "Attempt not found" });
-      return;
-    }
-    if (await teacherOfFormerStudent(req.userRole, await quizCourseId(id), attempt.student_id)) {
-      res.status(409).json(STUDENT_LEFT);
-      return;
-    }
-    if (attempt.status === "in_progress") {
-      res.status(409).json({ error: "The student has not submitted this attempt yet" });
-      return;
-    }
     const scores = (req.body ?? {}).scores;
-    if (!scores || typeof scores !== "object" || Array.isArray(scores)) {
-      res.status(400).json({ error: "scores must be an object of question id to points" });
-      return;
-    }
+    // The marks the page showed when they were typed over: { [questionId]: points or null }.
+    const seenRaw = (req.body ?? {}).seen;
+    const seen = seenRaw && typeof seenRaw === "object" && !Array.isArray(seenRaw) ? (seenRaw as Record<string, unknown>) : {};
 
-    // Marked out of what was handed in. The quiz as it is today can have other
-    // questions: one added since counted as left blank, and one taken out took
-    // its points with it, for whoever's essay was marked after that.
-    const handedIn = new Map(((attempt.graded_answers as Record<string, unknown>[] | null) ?? []).map((g) => [g.question_id as string, g]));
-    const today = await attemptQuestions(id, attempt);
-    const still = new Set(today.map((q) => q.id as string));
-    const gone = [...handedIn.values()].filter((g) => !still.has(g.question_id as string));
-    // A written answer whose question was taken out is still marked by hand:
-    // the page lists it, and refusing it refused every other mark with it.
-    const questions = [
-      ...(handedIn.size ? today.filter((q) => handedIn.has(q.id as string)) : today),
-      ...gone.filter((g) => g.manual === true).map((g): Record<string, unknown> => ({ id: g.question_id, type: "essay", points: g.max_score })),
-    ];
-    const takenOut = gone.filter((g) => g.manual !== true && typeof g.score === "number");
-    const qById = new Map(questions.map((q) => [q.id as string, q]));
-    const manual = new Map<string, number>();
-    for (const g of (attempt.graded_answers as Record<string, unknown>[] | null) ?? []) {
-      if (g.manual === true && typeof g.score === "number") manual.set(g.question_id as string, g.score);
-    }
-    for (const [qid, raw] of Object.entries(scores as Record<string, unknown>)) {
-      const q = qById.get(qid);
-      if (!q) {
-        res.status(400).json({ error: "That question is not part of this attempt" });
+    let attempt: Record<string, unknown> | null = null;
+    let updated: Record<string, unknown> | null = null;
+    let pendingManual = 0;
+    // Written only over the marks that were read; otherwise read again and
+    // added to those. Two people sharing the marking of one attempt each wrote
+    // the whole list back, and the last one took the other's marks out of it.
+    for (let round = 0; round < 6 && !updated; round++) {
+      ({ data: attempt } = await supabaseAdmin
+        .from("quiz_attempts")
+        .select("*")
+        .eq("id", aid)
+        .eq("quiz_id", id)
+        .maybeSingle());
+      if (!attempt) {
+        res.status(404).json({ error: "Attempt not found" });
         return;
       }
-      if (AUTO_GRADE_TYPES.has(String(q.type ?? q.question_type ?? ""))) {
-        res.status(400).json({ error: "Only essay and short-answer questions are marked by hand" });
+      if (await teacherOfFormerStudent(req.userRole, await quizCourseId(id), attempt.student_id)) {
+        res.status(409).json(STUDENT_LEFT);
         return;
       }
-      const max = Number(q.points ?? 1) || 0;
-      // An empty box is no mark: Number("") and Number(null) are 0.
-      const n = typeof raw === "number" ? raw : typeof raw === "string" && raw.trim() ? Number(raw) : NaN;
-      if (!Number.isFinite(n) || n < 0 || n > max) {
-        res.status(400).json({ error: `Points must be between 0 and ${max}` });
+      if (attempt.status === "in_progress") {
+        res.status(409).json({ error: "The student has not submitted this attempt yet" });
         return;
       }
-      manual.set(qid, n);
-    }
+      if (!scores || typeof scores !== "object" || Array.isArray(scores)) {
+        res.status(400).json({ error: "scores must be an object of question id to points" });
+        return;
+      }
+      // Marked out of what was handed in. The quiz as it is today can have other
+      // questions: one added since counted as left blank, and one taken out took
+      // its points with it, for whoever's essay was marked after that.
+      const handedIn = new Map(((attempt.graded_answers as Record<string, unknown>[] | null) ?? []).map((g) => [g.question_id as string, g]));
+      const today = await attemptQuestions(id, attempt);
+      const still = new Set(today.map((q) => q.id as string));
+      const gone = [...handedIn.values()].filter((g) => !still.has(g.question_id as string));
+      // A written answer whose question was taken out is still marked by hand:
+      // the page lists it, and refusing it refused every other mark with it.
+      const questions = [
+        ...(handedIn.size ? today.filter((q) => handedIn.has(q.id as string)) : today),
+        ...gone.filter((g) => g.manual === true).map((g): Record<string, unknown> => ({ id: g.question_id, type: "essay", points: g.max_score })),
+      ];
+      const takenOut = gone.filter((g) => g.manual !== true && typeof g.score === "number");
+      const qById = new Map(questions.map((q) => [q.id as string, q]));
+      const manual = new Map<string, number>();
+      for (const g of (attempt.graded_answers as Record<string, unknown>[] | null) ?? []) {
+        if (g.manual === true && typeof g.score === "number") manual.set(g.question_id as string, g.score);
+      }
+      for (const [qid, raw] of Object.entries(scores as Record<string, unknown>)) {
+        const q = qById.get(qid);
+        if (!q) {
+          res.status(400).json({ error: "That question is not part of this attempt" });
+          return;
+        }
+        if (AUTO_GRADE_TYPES.has(String(q.type ?? q.question_type ?? ""))) {
+          res.status(400).json({ error: "Only essay and short-answer questions are marked by hand" });
+          return;
+        }
+        const max = Number(q.points ?? 1) || 0;
+        // An empty box is no mark: Number("") and Number(null) are 0.
+        const n = typeof raw === "number" ? raw : typeof raw === "string" && raw.trim() ? Number(raw) : NaN;
+        if (!Number.isFinite(n) || n < 0 || n > max) {
+          res.status(400).json({ error: `Points must be between 0 and ${max}` });
+          return;
+        }
+        if (Object.prototype.hasOwnProperty.call(seen, qid) && (manual.get(qid) ?? null) !== (seen[qid] ?? null) && manual.get(qid) !== n) {
+          res.status(409).json(MARKED_MEANWHILE);
+          return;
+        }
+        manual.set(qid, n);
+      }
 
-    const marked = gradeAnswers(
-      questions,
-      (attempt.answers as Record<string, unknown> | null) ?? {},
-      manual
-    );
-    const { pendingManual } = marked;
-    const gradedAnswers = [...marked.gradedAnswers, ...takenOut];
-    const earned = takenOut.reduce((sum, g) => sum + Number(g.score), marked.earned);
-    const total = takenOut.reduce((sum, g) => sum + (Number(g.max_score) || 0), marked.total);
-    const percent = total > 0 ? (earned / total) * 100 : 0;
-    const { data: updated, error } = await supabaseAdmin
-      .from("quiz_attempts")
-      .update({
-        graded_answers: gradedAnswers,
-        earned_points: earned,
-        total_points: total,
-        score: Math.round(percent * 100) / 100,
-        status: pendingManual > 0 ? "submitted" : "graded",
-      })
-      .eq("id", aid)
-      .select()
-      .single();
-    if (error || !updated) {
-      res.status(500).json({ error: error?.message ?? "Failed to save marks" });
+      const marked = gradeAnswers(
+        questions,
+        (attempt.answers as Record<string, unknown> | null) ?? {},
+        manual
+      );
+      pendingManual = marked.pendingManual;
+      const gradedAnswers = [...marked.gradedAnswers, ...takenOut];
+      const earned = takenOut.reduce((sum, g) => sum + Number(g.score), marked.earned);
+      const total = takenOut.reduce((sum, g) => sum + (Number(g.max_score) || 0), marked.total);
+      const percent = total > 0 ? (earned / total) * 100 : 0;
+      let write = supabaseAdmin
+        .from("quiz_attempts")
+        .update({
+          graded_answers: gradedAnswers,
+          earned_points: earned,
+          total_points: total,
+          score: Math.round(percent * 100) / 100,
+          status: pendingManual > 0 ? "submitted" : "graded",
+        })
+        .eq("id", aid);
+      ((attempt.graded_answers as Record<string, unknown>[] | null) ?? []).forEach((g, i) => {
+        if (g.manual !== true) return;
+        const at = `graded_answers->${i}->>score`;
+        write = typeof g.score === "number" ? write.eq(at, String(g.score)) : write.is(at, null);
+      });
+      if (!attempt.graded_answers) write = write.is("graded_answers", null);
+      const { data, error } = await write.select().maybeSingle();
+      if (error) {
+        res.status(500).json({ error: error.message });
+        return;
+      }
+      updated = data;
+    }
+    if (!attempt || !updated) {
+      res.status(503).json({ error: "Service temporarily unavailable. Please try again." });
       return;
     }
 

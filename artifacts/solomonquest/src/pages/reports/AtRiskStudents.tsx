@@ -1,3 +1,4 @@
+import { boxNumber } from "@/lib/numberBox";
 import { useEffect, useState, useCallback } from "react";
 import { Link } from "wouter";
 import { t } from "@/i18n";
@@ -113,12 +114,12 @@ function ThresholdsDialog({
       await authedApi("/at-risk/settings", {
         method: "PUT",
         body: JSON.stringify({
-          minGradePercent: Number(form.minGradePercent),
-          minAttendancePercent: Number(form.minAttendancePercent),
-          maxMissingOrLate: Number(form.maxMissingOrLate),
-          inactiveDays: Number(form.inactiveDays),
-          maxConsecutiveAbsences: Number(form.maxConsecutiveAbsences),
-          lateGraceMinutes: Number(form.lateGraceMinutes),
+          minGradePercent: boxNumber(form.minGradePercent),
+          minAttendancePercent: boxNumber(form.minAttendancePercent),
+          maxMissingOrLate: boxNumber(form.maxMissingOrLate),
+          inactiveDays: boxNumber(form.inactiveDays),
+          maxConsecutiveAbsences: boxNumber(form.maxConsecutiveAbsences),
+          lateGraceMinutes: boxNumber(form.lateGraceMinutes),
         }),
       });
       toast.success(t("reports.atRisk.thresholdsSaved"));

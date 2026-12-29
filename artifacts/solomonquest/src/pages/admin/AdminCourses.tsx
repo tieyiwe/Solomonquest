@@ -1194,7 +1194,9 @@ function InviteTeacherDialog() {
         const err = await res.json().catch(() => ({}));
         throw new Error(err.error || err.message || t("admin.courses.inviteFailed"));
       }
-      toast.success(t("admin.courses.invitationSent", { email: email.trim() }));
+      // Saved, but its e-mail didn't leave: it waits in the list as "not sent".
+      if ((await res.json().catch(() => null))?.emailed === false) toast.warning(t("admin.users.invitationNotSent"));
+      else toast.success(t("admin.courses.invitationSent", { email: email.trim() }));
       setEmail("");
       setOpen(false);
     } catch (err: any) {

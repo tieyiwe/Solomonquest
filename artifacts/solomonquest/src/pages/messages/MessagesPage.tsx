@@ -145,6 +145,27 @@ function AvatarCircle({ name, size = 36 }: { name: string; size?: number }) {
   );
 }
 
+const PAGE = 200;
+const SEARCH_PAGES = 25;
+
+/** One page of a folder. */
+async function folderPage(folder: "inbox" | "sent", offset: number): Promise<Message[]> {
+  const res = await apiFetch(`/api/messages/${folder}${offset ? `?offset=${offset}` : ""}`);
+  if (!res.ok) throw new Error(String(res.status));
+  const data = await res.json();
+  return (Array.isArray(data) ? data : data.messages ?? []).map(normalizeMessage);
+}
+/** A folder to its end: a search of the newest 200 said "nothing" about an older message. */
+async function wholeFolder(folder: "inbox" | "sent"): Promise<Message[]> {
+  const rows: Message[] = [];
+  for (let page = 0; page < SEARCH_PAGES; page++) {
+    const got = await folderPage(folder, page * PAGE);
+    rows.push(...got);
+    if (got.length < PAGE) break;
+  }
+  return rows;
+}
+
 export default function MessagesPage() {
   const { user } = useAuth();
   const userId = user?.id ?? "";
@@ -157,6 +178,15 @@ export default function MessagesPage() {
   const [failed, setFailed] = useState<"" | "folder" | "search">("");
   const [messages, setMessages] = useState<Message[]>([]);
   const [loading, setLoading] = useState(false);
+  // The server gives PAGE at a time; a full page means there may be older ones.
+  const [more, setMore] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const folderNow = useRef<Folder>("inbox");
+  folderNow.current = folder;
+  // What is on the page, and of which folder (a quiet read keeps its older pages).
+  const messagesNow = useRef<Message[]>([]);
+  messagesNow.current = messages;
+  const shownFolder = useRef<Folder | null>(null);
   const [selectedMessage, setSelectedMessage] = useState<Message | null>(null);
   const [panelState, setPanelState] = useState<PanelState>("empty");
   const [searchQuery, setSearchQuery] = useState("");
@@ -222,6 +252,8 @@ export default function MessagesPage() {
     if (!quiet) setFailed("");
     if (folder === "search") {
       setMessages([]);
+      shownFolder.current = null;
+      setMore(false);
       setLoading(false);
       return null;
     }
@@ -237,7 +269,12 @@ export default function MessagesPage() {
         const rows: Message[] = (Array.isArray(data) ? data : data.messages ?? []).map(normalizeMessage);
         if (!stillWanted()) return null;
         setFailed("");
-        setMessages(rows);
+        // Read again quietly: the older pages that were opened stay under it.
+        const last = rows[rows.length - 1];
+        const older = quiet && shownFolder.current === folder && last && rows.length >= PAGE ? messagesNow.current.filter((m) => m.created_at < last.created_at && !rows.some((r) => r.id === m.id)) : [];
+        setMessages([...rows, ...older]);
+        shownFolder.current = folder;
+        if (!older.length) setMore(rows.length >= PAGE);
         // Build recent contacts
         const contacts: UserResult[] = [];
         const seen = new Set<string>();
@@ -270,6 +307,22 @@ export default function MessagesPage() {
     return null;
   }
 
+  async function loadOlder() {
+    if (folder === "search") return;
+    setLoadingMore(true);
+    try {
+      const older = await folderPage(folder, messages.length);
+      if (folderNow.current !== folder) return;
+      // One that arrived meanwhile moved the pages on by one: listed once.
+      setMessages((prev) => [...prev, ...older.filter((m) => !prev.some((p) => p.id === m.id))]);
+      setMore(older.length >= PAGE);
+    } catch {
+      toast.error(t("chat.errors.loadOlder"));
+    } finally {
+      setLoadingMore(false);
+    }
+  }
+
   async function searchMessages() {
     if (!searchQuery.trim()) return;
     const stillWanted = latestFolder();
@@ -278,17 +331,9 @@ export default function MessagesPage() {
     try {
       // No server-side search endpoint exists; search the caller's own
       // inbox + sent folders client-side.
-      const [inboxRes, sentRes] = await Promise.all([
-        apiFetch("/api/messages/inbox"),
-        apiFetch("/api/messages/sent"),
-      ]);
-      const rows: Message[] = [];
-      for (const res of [inboxRes, sentRes]) {
-        if (!res.ok) throw new Error(String(res.status));
-        const data = await res.json();
-        rows.push(...(Array.isArray(data) ? data : data.messages ?? []).map(normalizeMessage));
-      }
+      const [inbox, sent] = await Promise.all([wholeFolder("inbox"), wholeFolder("sent")]);
       if (!stillWanted()) return;
+      const rows = [...inbox, ...sent];
       const q = searchQuery.trim().toLowerCase();
       const seen = new Set<string>();
       setMessages(
@@ -308,15 +353,19 @@ export default function MessagesPage() {
     }
   }
 
-  function openCompose(reply?: Message) {
+  function openCompose(reply?: Message, to?: UserResult) {
     setReplyContext(reply ?? null);
     if (reply) {
-      setComposeToUser({
-        id: reply.from_user_id,
-        name: reply.from_name ?? reply.from_user_id,
-        internal_email: reply.from_email ?? "",
-      });
-      setComposeTo(reply.from_name ?? reply.from_email ?? "");
+      // Answering a message I sent writes to its reader again: it was
+      // addressed to its sender, me.
+      const mine = reply.from_user_id === userId;
+      const other = {
+        id: mine ? reply.to_user_id : reply.from_user_id,
+        name: (mine ? reply.to_name : reply.from_name) ?? "",
+        internal_email: (mine ? reply.to_email : reply.from_email) ?? "",
+      };
+      setComposeToUser(other);
+      setComposeTo(other.name || other.internal_email);
       setComposeSubject(
         reply.subject.startsWith("Re:") ? reply.subject : "Re: " + reply.subject
       );
@@ -324,6 +373,7 @@ export default function MessagesPage() {
       setComposeToUser(null);
       setComposeTo("");
       setComposeSubject("");
+      if (to) selectUser(to);
     }
     setComposeBody("");
     setPanelState("compose");
@@ -668,10 +718,7 @@ export default function MessagesPage() {
             {recentContacts.map((c) => (
               <button
                 key={c.id}
-                onClick={() => {
-                  selectUser(c);
-                  openCompose();
-                }}
+                onClick={() => openCompose(undefined, c)}
                 style={{
                   display: "flex",
                   alignItems: "center",
@@ -899,6 +946,13 @@ export default function MessagesPage() {
                 </button>
               );
             })
+          )}
+          {more && !loading && !failed && folder !== "search" && (
+            <div style={{ padding: 12, textAlign: "center" }}>
+              <Button variant="outline" size="sm" disabled={loadingMore} onClick={() => void loadOlder()}>
+                {loadingMore ? t("common.loading") : t("chat.list.loadOlder")}
+              </Button>
+            </div>
           )}
         </div>
       </div>

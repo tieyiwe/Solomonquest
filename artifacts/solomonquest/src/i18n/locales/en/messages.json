@@ -20,6 +20,7 @@
   "orCompose": "Or {{link}}",
   "composeNew": "compose a new message",
   "selectToRead": "Select a message to read",
+  "replyingTo": "Replying to: {{subject}}",
   "reply": "Reply",
   "from": "From:",
   "to": "To:",

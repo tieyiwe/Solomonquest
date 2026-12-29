@@ -91,7 +91,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { toast } from "sonner";
 import { useQueryClient } from "@tanstack/react-query";
-import { LoadFailed, EmptyState } from "@/components/common/States";
+import { EmptyState, LoadFailed } from "@/components/common/States";
 import { Rich } from "@/components/accounting/Rich";
 import { t } from "@/i18n";
 import { apiJson, ApiError } from "@/lib/apiClient";
@@ -699,7 +699,7 @@ function UserTable({
   search: string;
 }) {
   const queryClient = useQueryClient();
-  const { data: users, isLoading, isError, refetch } = useListUsers(role ? { role } : undefined);
+  const { data: users, isLoading, refetch } = useListUsers(role ? { role } : undefined);
   const updateUserRole = useUpdateUserRole();
   const [viewStudentId, setViewStudentId] = useState<string | null>(null);
   const [viewTeacherId, setViewTeacherId] = useState<string | null>(null);
@@ -752,8 +752,7 @@ function UserTable({
     );
   }
 
-  // Not "No users here yet": the list couldn't be read.
-  if (isError && !users) return <LoadFailed onRetry={() => void refetch()} className="m-4" />;
+  if (!users) return <div className="p-4"><LoadFailed onRetry={() => void refetch()} /></div>;
 
   if (filtered.length === 0) {
     // The bulk dialog keeps its key here too, so its result stays on screen
@@ -1034,7 +1033,9 @@ function InviteButton({
         throw new Error(programRefusal(err.code) ?? (err.error || err.message || t("admin.users.inviteFailed")));
       }
       onSent();
-      toast.success(t("admin.users.invitationSent", { email: email.trim() }));
+      // Saved, but its e-mail didn't leave: it waits in the list as "not sent".
+      if ((await res.json().catch(() => null))?.emailed === false) toast.warning(t("admin.users.invitationNotSent"));
+      else toast.success(t("admin.users.invitationSent", { email: email.trim() }));
       setEmail("");
       setProgramId("");
       setStudentId("");

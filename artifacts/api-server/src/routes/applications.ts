@@ -79,6 +79,7 @@ import { sendSponsorStatus, sendSponsorThankYou } from "../lib/givingEmails";
 import { deliver } from "../lib/notifications";
 import { studentLimit } from "../lib/platformLimits";
 import { schoolRoleOf, tenantLookupFailed } from "../lib/tenant";
+import { isSuspendedIn, MEMBER_SUSPENDED, suspensionRefusal } from "../lib/memberSuspensions";
 import { approveWaitingEnrollment, completeEnrollment, declineEnrollment, describeEnrollment, hasStandaloneEnrollment, loadEnrollableCourse } from "../lib/standaloneEnrollment";
 
 const router: IRouter = Router();
@@ -344,8 +345,30 @@ async function storedBefore(id: string): Promise<Stored | null> {
 }
 
 /** The id of the application one filled-in form makes: this person's, for these choices only. */
-function applicationIdFor(who: string, p: PreparedSubmission, requestId: unknown): string {
+function applicationIdFor(who: string, p: Pick<PreparedSubmission, "schoolId" | "chosenProgramId" | "courseIds">, requestId: unknown): string {
   return rowIdFor(`application:${who}:${p.schoolId}:${p.chosenProgramId ?? ""}:${[...p.courseIds].sort().join()}`, requestId);
+}
+
+/** What a signed-in person's form was answered when it went in before, or null when it didn't. */
+async function sentByThisForm(userId: string, body: SubmissionBody): Promise<Record<string, unknown> | null> {
+  const { schoolId, courseIds: raw, programId, requestId } = body;
+  if (!isRequestId(requestId) || typeof schoolId !== "string") return null;
+  const courseIds = Array.isArray(raw) ? [...new Set(raw)].filter((c): c is string => typeof c === "string").slice(0, MAX_COURSE_SELECTIONS) : [];
+  // The program as prepareSubmission reads it: the one named, or the only one of the courses.
+  let chosenProgramId = typeof programId === "string" && programId ? programId : null;
+  if (!chosenProgramId && courseIds.length) {
+    const of = new Set((must(await supabaseAdmin.from("courses").select("program_id").eq("school_id", schoolId).in("id", courseIds)) ?? []).map((c) => (c.program_id as string | null) ?? null));
+    if (of.size === 1) chosenProgramId = [...of][0];
+  }
+  const sponsored = body.sponsorship !== undefined;
+  const id = applicationIdFor(sponsored ? `sponsor:${userId}` : userId, { schoolId, chosenProgramId, courseIds }, requestId);
+  const app = must(await supabaseAdmin.from("student_applications").select("*").eq("id", id).maybeSingle());
+  if (!app) return null;
+  return {
+    ...formatApplication(app),
+    ...submittedPayment(await loadAdmissionPayment(id), app.fee_status === "awaiting_payment"),
+    ...(sponsored ? { statusToken: statusTokenFor(id), reference: applicationReference(id) } : {}),
+  };
 }
 
 async function storeApplicationNow(
@@ -557,14 +580,14 @@ router.post(
   async (req: AuthenticatedRequest, res): Promise<void> => {
     const userId = req.userId!;
     const checked = await prepareSubmission((req.body ?? {}) as SubmissionBody);
-    if (!checked.ok) {
-      res.status(checked.status).json(checked.body);
-      return;
-    }
     // The apply page refuses a school that takes no applications; so does the
     // API now (it used to store the application and alert every admin).
-    if (!checked.prepared.applicationsOpen) {
-      res.status(409).json(APPLICATIONS_CLOSED);
+    const refusal: Refusal | null = !checked.ok ? checked : checked.prepared.applicationsOpen ? null : { status: 409, body: APPLICATIONS_CLOSED };
+    if (!checked.ok || refusal) {
+      // Closed since this very form went in and its answer got lost: it is in.
+      const sent = await sentByThisForm(userId, (req.body ?? {}) as SubmissionBody);
+      if (sent) res.status(201).json(sent);
+      else res.status(refusal!.status).json(refusal!.body);
       return;
     }
     // Sponsoring someone: the application is the student's, and the signed-in
@@ -586,6 +609,16 @@ router.post(
         locale: await recipientLocale(userId),
         applicationId: applicationIdFor(`sponsor:${userId}`, checked.prepared, (req.body as SubmissionBody).requestId),
       });
+      return;
+    }
+    // Suspended by this very school: the school lifts that first (they would pay the fee for a place they can't use).
+    try {
+      if (await isSuspendedIn(userId, checked.prepared.schoolId)) {
+        res.status(403).json(MEMBER_SUSPENDED);
+        return;
+      }
+    } catch {
+      tenantLookupFailed(res);
       return;
     }
     const needed = await prerequisiteFor(checked.prepared, userId);
@@ -962,6 +995,17 @@ router.post("/guest-applications", async (req, res): Promise<void> => {
 
   if (body.sponsorship === undefined) {
     const account = await findAccountByEmail(ticket.email as string).then((a) => ({ id: a?.id ?? null }), () => null);
+    // Their account is suspended: the same answer as signed in (POST /applications).
+    try {
+      const closed = account?.id ? await suspensionRefusal(account.id, checked.prepared.schoolId) : null;
+      if (closed) {
+        res.status(403).json(closed);
+        return;
+      }
+    } catch {
+      tenantLookupFailed(res);
+      return;
+    }
     const needed = account ? await prerequisiteFor(checked.prepared, account.id) : { status: 503, body: PREREQUISITE_LOOKUP_FAILED };
     if (needed) {
       res.status(needed.status).json(needed.body);
@@ -1500,6 +1544,11 @@ router.patch(
     // decision made on a page opened earlier never undoes an approval.
     if (!alreadyApproved) updateQuery = updateQuery.neq("status", "approved");
     if (approving && !alreadyApproved) updateQuery = updateQuery.neq("status", "rejected");
+    // Any other decision too: pressed twice (or by two admins) it is made, and e-mailed, once.
+    if (!approving) {
+      updateQuery = updateQuery.eq("status", existing.status as string);
+      updateQuery = existing.reviewed_at ? updateQuery.eq("reviewed_at", existing.reviewed_at as string) : updateQuery.is("reviewed_at", null);
+    }
     if (waivedPayment && !(await waivePayment(waivedPayment, req.userId ?? null, waiverReason?.trim().slice(0, 500) || null))) {
       res.status(409).json({ error: "The payment changed while you were working on it. Refresh and try again." });
       return;
@@ -1519,6 +1568,12 @@ router.patch(
       if (approving && current?.status === "approved") {
         // A double click / second admin: nothing runs twice; describe what the first did.
         res.json({ ...formatApplication(current), congratsEmail: null, alreadyApproved: true, admission: await describeAdmission(current) });
+        return;
+      }
+      // The same decision, in the same words. Another reason or note was not saved: they are told.
+      const sameWords = (notes === undefined || (notes ?? "") === (current?.notes ?? "")) && (rejectionReason === undefined || (rejectionReason ?? "") === (current?.rejection_reason ?? ""));
+      if (!approving && current?.status === status && sameWords) {
+        res.json(formatApplication(current));
         return;
       }
       res.status(409).json({ error: "This application changed while you were working on it. Refresh and try again." });
@@ -1605,6 +1660,13 @@ router.patch(
         res.status(500).json({ error: "Something went wrong. Try again in a moment." });
         return;
       }
+    }
+
+    // Already at this step, with nothing new to say: a second press (or a
+    // second admin) that arrived just after the first isn't news.
+    if (status === existing.status && (rejectionReason === undefined || rejectionReason === existing.rejection_reason)) {
+      res.json(formatApplication(updated!));
+      return;
     }
 
     // A guest applicant (no account yet): the status email goes to the

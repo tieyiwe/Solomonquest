@@ -202,6 +202,24 @@ export function questionToApiPayload(q: Question) {
 
 // ---- QuestionCard ----
 
+/** The points box. Emptied while a new number is typed, nothing is saved (every key is, and "" counted as 0 points). */
+function PointsInput({ id, points, onPoints }: { id: string; points: number; onPoints: (n: number) => void }) {
+  const [text, setText] = useState(String(points));
+  return (
+    <Input id={id}
+      type="number"
+      min={0}
+      value={text}
+      onChange={(e) => {
+        setText(e.target.value);
+        if (e.target.value.trim() !== "") onPoints(Number(e.target.value));
+      }}
+      onBlur={() => setText(String(points))}
+      className="text-center"
+    />
+  );
+}
+
 export function QuestionCard({
   question,
   index,
@@ -302,13 +320,7 @@ export function QuestionCard({
             </div>
             <div className="w-24 space-y-1.5 shrink-0">
               <Label htmlFor={`question-points-${question.id}`} className="text-xs">{t("assignment.form.points")}</Label>
-              <Input id={`question-points-${question.id}`}
-                type="number"
-                min={0}
-                value={question.points}
-                onChange={(e) => onUpdate({ ...question, points: Number(e.target.value) })}
-                className="text-center"
-              />
+              <PointsInput id={`question-points-${question.id}`} points={question.points} onPoints={(points) => onUpdate({ ...question, points })} />
             </div>
           </div>
 
@@ -728,22 +740,33 @@ function AttemptsPanel({ quiz, onReleased }: { quiz: Quiz; onReleased: () => voi
   const saveMarks = async () => {
     if (!open) return;
     const scores: Record<string, number> = {};
+    // Only what was changed here, with the mark it replaces: a colleague may be marking the same answers.
+    const seen: Record<string, number | null> = {};
     for (const d of open.answers_detail.filter((x) => x.manual)) {
       const raw = marks[d.question_id];
-      if (raw === undefined || raw === "") continue;
-      const n = Number(raw);
+      const was = d.score ?? null;
+      if ((raw ?? "") === "" && was === null) continue;
+      // Emptying a box that had a mark: not a 0, and not "saved" either.
+      const n = (raw ?? "") === "" ? NaN : Number(raw);
       if (!Number.isFinite(n) || n < 0 || (d.max_score != null && n > d.max_score)) {
         toast.error(t("teacher.gradebook.gradeRange", { max: d.max_score ?? "∞" }));
         return;
       }
+      if (n === was) continue;
       scores[d.question_id] = n;
+      seen[d.question_id] = was;
     }
     setSaving(true);
     try {
       const res = await apiFetch(`/api/quizzes/${quiz.id}/attempts/${open.id}/grade`, {
         method: "PATCH",
-        body: JSON.stringify({ scores }),
+        body: JSON.stringify({ scores, seen }),
       });
+      if (res.status === 409 && (await res.clone().json().catch(() => null))?.code === "marked_meanwhile") {
+        toast.error(t("quiz.attempts.markedMeanwhile"));
+        await load();
+        return;
+      }
       if (!res.ok) throw new Error();
       toast.success(t("quiz.attempts.marksSaved"));
       refreshGraded(queryClient);

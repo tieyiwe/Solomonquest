@@ -453,6 +453,48 @@ await check("supervisors: each permission alone opens exactly its own console ro
   }
 });
 
+await check("supervisors: opening a school shows its people only with 'users', its log only with 'audit log', and never where its money goes", async () => {
+  sql(`update schools set payment_instructions = 'PAYHERE-1', stripe_connect_account_id = 'acct_HERE1', custom_domain_token = 'TOKEN-HERE1' where id = '${u("sA")}'`);
+  sql(`insert into platform_audit_log (action, target_type, target_id, target_name, performed_by) values ('LOGGED-HERE1', 'school', '${u("sA")}', 'Alpha', '${u("adminA")}')`);
+  const seen = async (who) => {
+    const r = await call("GET", "/super-admin/schools/sA", who);
+    expect(r.status === 200 && r.json.school.enabled_features !== undefined && r.json.school.name, `${who}: ${show(r)}`);
+    return [r.json.users.length > 0, /LOGGED-HERE1/.test(r.text), /PAYHERE-1|acct_HERE1|TOKEN-HERE1/.test(r.text)].map(Number).join("");
+  };
+  const grant = async (perms) => ok(await call("PATCH", "/super-admin/platform-team/sup/permissions", "super", { permissions: perms }), `grant ${perms}`);
+  const got = { "a super admin": await seen("super") };
+  for (const perms of [["schools.toggle_active"], ["schools.view", "users.view"], ["schools.view", "audit_log.view"]]) { await grant(perms); got[perms.join("+")] = await seen("sup"); }
+  const want = { "a super admin": "111", "schools.toggle_active": "000", "schools.view+users.view": "100", "schools.view+audit_log.view": "010" };
+  expect(JSON.stringify(got) === JSON.stringify(want), `people / log / money: ${JSON.stringify(got)}`);
+  // What a school pays the platform is 'subscriptions', in the list and on the school's page too.
+  sql(`update schools set billing_amount_cents = 98765 where id = '${u("sA")}'`);
+  const pays = async (who) => { const l = await call("GET", "/super-admin/schools", who), d = await call("GET", "/super-admin/schools/sA", who); expect(l.status === 200 && d.status === 200, `${who}: ${show(l)} ${show(d)}`); return [/987\.65/.test(l.text), /98765/.test(d.text)].map(Number).join(""); };
+  const amounts = { super: await pays("super") };
+  for (const perms of [["schools.view"], ["schools.view", "subscriptions.view"]]) { await grant(perms); amounts[perms.join("+")] = await pays("sup"); }
+  expect(JSON.stringify(amounts) === JSON.stringify({ super: "11", "schools.view": "00", "schools.view+subscriptions.view": "11" }), `the amount in the list / on the page: ${JSON.stringify(amounts)}`);
+  // The newest sign-ups on the console's first page are people too.
+  const signups = {};
+  for (const perms of [["dashboard.view"], ["dashboard.view", "users.view"]]) { await grant(perms); signups[perms.join("+")] = ok(await call("GET", "/super-admin/dashboard", "sup"), "dashboard").recentSignups.length > 0; }
+  expect(!signups["dashboard.view"] && signups["dashboard.view+users.view"], `names of the newest accounts: ${JSON.stringify(signups)}`);
+});
+
+await check("console: a school's subscription takes a real amount, plan and date (refused in plain words), and a school that isn't there is not found", async () => {
+  const p = "/super-admin/schools/sA/subscription", bad = [];
+  const now = () => sql(`select plan, subscription_status, billing_amount_cents, trial_ends_at from schools where id = '${u("sA")}'`).trim();
+  const before = now();
+  for (const body of [{ billing_amount_cents: null }, { billing_amount_cents: -500 }, { billing_amount_cents: 1.5 }, { plan: "gold" }, { subscription_status: "x" }, { trial_ends_at: "soon" }, {}]) {
+    const r = await call("PATCH", p, "super", body);
+    if (r.status !== 400 || now() !== before) bad.push(`${JSON.stringify(body)}: ${r.status} ${r.text.slice(0, 120)}`);
+  }
+  for (const [path, body] of [["subscription", { plan: "pro" }], ["features", { enabled_features: { chat: true } }]]) {
+    const r = await call("PATCH", `/super-admin/schools/${NOBODY}/${path}`, "super", body);
+    if (r.status !== 404 || r.json?.error !== "School not found") bad.push(`${path} of no school: ${r.status} ${r.text.slice(0, 120)}`);
+  }
+  ok(await call("PATCH", p, "super", { plan: "pro", subscription_status: "trialing", billing_amount_cents: 4900, trial_ends_at: "2027-02-01" }), "the console's own form");
+  expect(now().startsWith("pro|trialing|4900|2027-02-01"), now());
+  expect(!bad.length, bad.join("\n   "));
+});
+
 // ── platform feature flags (super admin console → a school's features) ─────
 
 await check("platform feature flags: chat off closes message translation too; the AI assistant off closes its action route too", async () => {
@@ -510,6 +552,100 @@ await check("payout details: the owner is told (in the app and by e-mail, whatev
   expect(notices().length === 1, `a notice for an unchanged recipient: ${notices().length}`);
   // Other schools' owners and this school's other people hear nothing.
   expect(one(`select count(*) from notifications where type = 'payout_details_changed' and user_id <> '${u("adminA")}'`) === "0", "someone else was told");
+});
+
+await check("a parent account is never given a school role from the platform's side either (both routes, super admin and supervisor)", async () => {
+  for (const [who, p] of [["super", "/users/p1/role"], ["super", "/super-admin/users/p1/role"], ["sup", "/super-admin/users/p1/role"]]) for (const role of ["staff", "teacher", "student", "admin"]) {
+    const r = await call("PATCH", p, who, { role });
+    expect(r.status === 400, `${who} ${p} ${role}: ${show(r)}`);
+  }
+  expect(profile("p1").startsWith("parent|") && one(`select role from school_memberships where user_id = '${u("p1")}' and school_id = '${u("sA")}'`) === "parent", profile("p1"));
+});
+
+await check("where else someone works: not told by their profile or the school's list; a school that suspended them isn't offered to switch to", async () => {
+  // tA2 of Alpha also teaches at Gamma, and works there now.
+  sql(`insert into school_memberships (user_id, school_id, role) values ('${u("tA2")}', '${u("sC")}', 'teacher') on conflict (user_id, school_id) do nothing; update profiles set school_id = '${u("sC")}', role = 'teacher' where id = '${u("tA2")}'`);
+  for (const who of ["s1", "p1", "tA", "adminA2"]) {
+    const r = ok(await call("GET", "/users/tA2", who), who);
+    expect(!("activeElsewhere" in r) && r.schoolId === "sA" && r.role === "teacher", `${who}: ${JSON.stringify(r)}`);
+  }
+  expect(!(await call("GET", "/users", "adminA")).text.includes("activeElsewhere"), "the list");
+  const where = await call("GET", `/me/schools/locate?id=${u("cA2")}`, "tA2");
+  expect(where.status === 200 && where.json.schoolId === "sA", show(where));
+  sql(`insert into school_member_suspensions (school_id, user_id) values ('${u("sA")}', '${u("tA2")}')`);
+  const shut = await call("GET", `/me/schools/locate?id=${u("cA2")}`, "tA2");
+  expect(shut.status === 404, `offered a school that suspended them: ${show(shut)}`);
+});
+
+await check("a quiz's attempt limit is for the people of its course; who left keeps the attempts they made", async () => {
+  const quiz = ok(await call("POST", "/quizzes", "tA", { course_id: u("cA"), courseId: u("cA"), title: "Limits", attempt_limit: 3, is_published: true }), "quiz").id;
+  sql(`update quizzes set attempt_limit = 3, is_published = true where id = '${quiz}'`);
+  const ask = (who) => call("GET", `/quizzes/${quiz}/attempts`, who);
+  expect(ok(await ask("s1"), "in the course").attempt_limit === 3, "in the course");
+  for (const who of ["s3", "sDrop", "stA", "p1"]) { const r = await ask(who); expect(r.status === 403, `${who}: ${show(r)}`); }
+  sql(`insert into quiz_attempts (quiz_id, student_id, status, submitted_at) values ('${quiz}', '${u("sDrop")}', 'submitted', now())`);
+  expect(ok(await ask("sDrop"), "left, with an attempt").attempts_used === 1, "their own attempt");
+  sql(`update quizzes set is_published = false where id = '${quiz}'`);
+  const hidden = await ask("s1"); expect(hidden.status === 404, `unpublished: ${show(hidden)}`);
+});
+
+await check("suspended by one of their schools: they can't come in there again by enrolling, applying or an older invitation, and keep working in the other", async () => {
+  // s2 studies in Alpha and in Gamma, works in Gamma; Alpha has suspended them.
+  sql(`insert into school_memberships (user_id, school_id, role) values ('${u("s2")}', '${u("sC")}', 'student') on conflict (user_id, school_id) do nothing;
+       update profiles set school_id = '${u("sC")}' where id = '${u("s2")}'; update schools set applications_open = true where id = '${u("sA")}';
+       insert into courses (id, school_id, teacher_id, title, is_published) values ('0c0c0c0c-0000-4000-8000-000000000001', '${u("sA")}', '${u("tA")}', 'Open course', true) on conflict do nothing;
+       insert into school_member_suspensions (school_id, user_id) values ('${u("sA")}', '${u("s2")}')`);
+  const token = "tok-" + Date.now();
+  sql(`insert into invitations (school_id, email, role, token, status, expires_at) values ('${u("sA")}', 's2@x.test', 'student', '${token}', 'pending', now() + interval '1 day')`);
+  const tries = {
+    enrol: () => call("POST", "/standalone-enrollments", "s2", { courseId: "0c0c0c0c-0000-4000-8000-000000000001" }),
+    apply: () => call("POST", "/applications", "s2", { schoolId: u("sA"), programId: u("progA"), message: "again" }),
+    "apply without signing in": async () => {
+      const ip = { "X-Forwarded-For": "10.88.1.1" };
+      ok(await call("POST", "/guest-applications/send-code", null, { email: "s2@x.test", schoolId: "sA" }, ip), "send code");
+      const code = emails.filter((m) => [m.to].flat().includes("s2@x.test")).map((m) => /\b(\d{6})\b/.exec(m.subject)?.[1]).filter(Boolean).at(-1);
+      const { verificationToken } = ok(await call("POST", "/guest-applications/verify-code", null, { email: "s2@x.test", code }, ip), "verify");
+      const before = one("select count(*) from student_applications");
+      const r = await call("POST", "/guest-applications", null, { verificationToken, firstName: "Sam", lastName: "Two", schoolId: "sA", programId: "progA", locale: "en" }, ip);
+      if (r.status >= 400) expect(one("select count(*) from student_applications") === before, "refused, and stored");
+      return r;
+    },
+    accept: () => call("POST", `/invitations/accept/${token}`, "s2", {}),
+    "switch": () => call("POST", "/me/active-school", "s2", { schoolId: u("sA") }),
+  };
+  const got = [];
+  for (const [k, f] of Object.entries(tries)) { const r = await f(); if (r.status !== 403 || r.json?.code !== "member_suspended") got.push(`${k}: ${show(r)}`); }
+  expect(!got.length, got.join(" | "));
+  expect(one(`select school_id from profiles where id = '${u("s2")}'`) === u("sC") && one(`select status from invitations where token = '${token}'`) === "pending", "moved, or the invitation is used up");
+  // Lifted, each works again.
+  sql(`delete from school_member_suspensions where user_id = '${u("s2")}'`);
+  for (const k of ["enrol", "apply", "accept"]) { const r = await tries[k](); expect(r.status < 300, `${k} once it is lifted: ${show(r)}`); }
+});
+
+await check("an account the platform has suspended: nor by confirming its address by a code, to apply or to enrol", async () => {
+  // Signed in it is refused everywhere; the fee, or the course, would be paid for an account that stays closed.
+  const course = "0c0c0c0c-0000-4000-8000-000000000001";
+  sql(`update schools set applications_open = true where id = '${u("sA")}'; update profiles set is_suspended = true where id = '${u("s3")}';
+       insert into courses (id, school_id, teacher_id, title, is_published) values ('${course}', '${u("sA")}', '${u("tA")}', 'Open course', true) on conflict do nothing`);
+  const mail = one(`select email from profiles where id = '${u("s3")}'`);
+  const come = async (path, codeFor, body) => {
+    sql("delete from application_email_codes");
+    const ip = { "X-Forwarded-For": "10.88.1.2" };
+    ok(await call("POST", "/guest-applications/send-code", null, { email: mail, ...codeFor }, ip), "send code");
+    const code = emails.filter((m) => [m.to].flat().includes(mail)).map((m) => /\b(\d{6})\b/.exec(m.subject)?.[1]).filter(Boolean).at(-1);
+    const { verificationToken } = ok(await call("POST", "/guest-applications/verify-code", null, { email: mail, code }, ip), "verify");
+    return call("POST", path, null, { verificationToken, firstName: "Sol", lastName: "Three", locale: "en", ...body }, ip);
+  };
+  const ways = {
+    apply: () => come("/guest-applications", { schoolId: "sA" }, { schoolId: "sA", programId: "progA" }),
+    enrol: () => come("/guest-enrollments", { purpose: "enroll", courseId: course }, { courseId: course }),
+  };
+  const got = [];
+  for (const [k, f] of Object.entries(ways)) { const r = await f(); if (r.status !== 403 || r.json?.code !== "account_suspended") got.push(`${k}: ${show(r).slice(0, 200)}`); }
+  expect(!got.length, got.join(" | "));
+  expect(one("select count(*) from student_applications") === "0", "refused, and stored");
+  sql(`update profiles set is_suspended = false where id = '${u("s3")}'`);
+  for (const [k, f] of Object.entries(ways)) { const r = await f(); expect(r.status < 300, `${k} once it is lifted: ${show(r)}`); }
 });
 
 process.exit(ctx.finish() ? 1 : 0);

@@ -309,19 +309,34 @@ ALTER TABLE public.schools ADD COLUMN IF NOT EXISTS branding jsonb DEFAULT '{}':
 -- ─── Invitations status column ─────────────────────────────────────────────────
 -- supabase-schema.sql's invitations table was created without a `status` column,
 -- but the API reads/writes it on every request, so invites failed silently.
-ALTER TABLE public.invitations ADD COLUMN IF NOT EXISTS status text NOT NULL DEFAULT 'pending';
+-- Those that had run out are marked only when the column is added: the app keeps
+-- them "pending" (an admin can send one again). Run again, this closed them for
+-- good, and "Send" answered that they had been accepted.
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'invitations' AND column_name = 'status') THEN
+    ALTER TABLE public.invitations ADD COLUMN status text NOT NULL DEFAULT 'pending';
+    UPDATE public.invitations SET status = 'expired' WHERE accepted_at IS NULL AND expires_at < now();
+  END IF;
+END $$;
 ALTER TABLE public.invitations DROP CONSTRAINT IF EXISTS invitations_status_check;
 ALTER TABLE public.invitations ADD CONSTRAINT invitations_status_check
   CHECK (status IN ('pending','accepted','expired'));
 UPDATE public.invitations SET status = 'accepted' WHERE accepted_at IS NOT NULL AND status = 'pending';
-UPDATE public.invitations SET status = 'expired' WHERE accepted_at IS NULL AND expires_at < now() AND status = 'pending';
 
 -- ─── Course resources publish workflow ─────────────────────────────────────────
 -- Resources previously showed to students the instant a teacher added them.
 -- Add a draft/publish gate matching assignments and quizzes.
-ALTER TABLE public.course_resources ADD COLUMN IF NOT EXISTS is_published boolean NOT NULL DEFAULT false;
--- Existing resources were already visible to students; keep that behavior on upgrade.
-UPDATE public.course_resources SET is_published = true WHERE is_published IS NOT true;
+-- Existing resources were already visible to students; keep that behavior on
+-- upgrade. Only when the column is added: run again (every file is, after a
+-- backup is restored), it showed students everything their teachers had hidden.
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'course_resources' AND column_name = 'is_published') THEN
+    ALTER TABLE public.course_resources ADD COLUMN is_published boolean NOT NULL DEFAULT false;
+    UPDATE public.course_resources SET is_published = true;
+  END IF;
+END $$;
 
 -- ─── Structured course semester/term dates ─────────────────────────────────────
 -- courses.term stays a free-text label (e.g. "Spring 2026" or a custom name),

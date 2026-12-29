@@ -857,7 +857,8 @@ export default function SuperAdminDashboard() {
         body: JSON.stringify({
           plan: subscriptionForm.plan,
           subscription_status: subscriptionForm.subscription_status,
-          billing_amount_cents: Math.round(parseFloat(subscriptionForm.amount || "0") * 100),
+          // Empty is refused by the server (null), not saved as a price of 0.
+          billing_amount_cents: Math.round(parseFloat(subscriptionForm.amount) * 100),
           trial_ends_at: subscriptionForm.trialEndsAt || null,
         }),
       });
@@ -1400,8 +1401,8 @@ export default function SuperAdminDashboard() {
                     ))}
                   </div>
 
-                  {/* Recent signups */}
-                  <div className="bg-card rounded-lg border border-border mb-6">
+                  {/* Recent signups: people's names, so only with "users.view" (the API sends none without it) */}
+                  {can("users.view") && <div className="bg-card rounded-lg border border-border mb-6">
                     <div className="px-4 py-3 border-b border-border">
                       <h2 className="font-semibold text-foreground">{t("superAdmin.recentSignUps")}</h2>
                     </div>
@@ -1429,7 +1430,7 @@ export default function SuperAdminDashboard() {
                         </tbody>
                       </table>
                     </div>
-                  </div>
+                  </div>}
 
                   {/* Quick actions */}
                   <div className="sq-wrap-buttons flex flex-wrap gap-3">

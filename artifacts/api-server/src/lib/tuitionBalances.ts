@@ -31,6 +31,10 @@ export interface BalanceRow {
   otherCurrencies: CurrencyTotals[];
   nextDueDate: string | null;
   nextDueAmountCents: number | null;
+  /** The next payment may be in another currency than the row's. */
+  nextDueCurrency: string | null;
+  /** The next payment in each currency the student owes in (the CSV has a line for each). */
+  nextDueIn: Record<string, { dueDate: string | null; amountCents: number }>;
   lastPaymentAt: string | null;
   lastRemindedAt: string | null;
   plans: { paymentId: string; label: string; currency: string }[];
@@ -47,6 +51,9 @@ function toRow(l: StudentLedger, profile: Record<string, unknown> | undefined, l
   const p = st.primary;
   const plans = new Map<string, { paymentId: string; label: string; currency: string }>();
   for (const i of l.items) if (!plans.has(i.paymentId)) plans.set(i.paymentId, { paymentId: i.paymentId, label: i.planLabel, currency: i.currency });
+  // Items are in due order: the first open one per currency.
+  const nextDueIn: BalanceRow["nextDueIn"] = {};
+  for (const a of st.items) if (a.remainingCents > 0) nextDueIn[a.item.currency] ??= { dueDate: a.item.dueDate, amountCents: a.remainingCents };
   return {
     studentId: l.studentId,
     studentName: profile ? `${profile.first_name ?? ""} ${profile.last_name ?? ""}`.trim() || "Unknown" : "Unknown",
@@ -64,6 +71,8 @@ function toRow(l: StudentLedger, profile: Record<string, unknown> | undefined, l
     otherCurrencies: st.totals.slice(1),
     nextDueDate: st.nextDue?.dueDate ?? null,
     nextDueAmountCents: st.nextDue?.amountCents ?? null,
+    nextDueCurrency: st.nextDue?.currency ?? null,
+    nextDueIn,
     lastPaymentAt: st.lastPaymentOn,
     lastRemindedAt: lastReminded,
     plans: Array.from(plans.values()),

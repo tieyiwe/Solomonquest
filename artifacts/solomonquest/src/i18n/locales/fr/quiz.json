@@ -130,6 +130,7 @@
     "points": "Points",
     "saveMarks": "Enregistrer les notes",
     "marksSaved": "Notes enregistrées",
-    "marksError": "Impossible d'enregistrer les notes. Réessayez."
+    "marksError": "Impossible d'enregistrer les notes. Réessayez.",
+    "markedMeanwhile": "Quelqu'un d'autre vient de noter une de ces réponses. Enregistrez à nouveau pour remplacer sa note."
   }
 }

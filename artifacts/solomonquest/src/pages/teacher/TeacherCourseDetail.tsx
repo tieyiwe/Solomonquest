@@ -82,7 +82,7 @@ import { supabase } from "@/lib/supabase";
 import { EmptyState, LoadFailed } from "@/components/common/States";
 import { CourseModulesManager } from "@/components/modules/CourseModulesManager";
 import { CourseProgressTable } from "@/components/modules/CourseProgressTable";
-import { refreshGraded } from "@/lib/gradesChanged";
+import { markedMeanwhile, refreshGraded } from "@/lib/gradesChanged";
 import { t } from "@/i18n";
 import { formatDate } from "@/i18n/format";
 import {
@@ -150,15 +150,15 @@ export default function TeacherCourseDetail() {
     query: { enabled: !!courseId, queryKey: getGetCourseQueryKey(courseId) },
   });
 
-  const { data: students, isLoading: isStudentsLoading, isError: studentsFailed, refetch: refetchStudents } = useGetCourseStudents(courseId, {
+  const { data: students, isLoading: isStudentsLoading, refetch: refetchStudents } = useGetCourseStudents(courseId, {
     query: { enabled: !!courseId },
   });
 
-  const { data: assignments, isLoading: isAssignmentsLoading, isError: assignmentsFailed, refetch: refetchAssignments } = useListAssignments(courseId, {
+  const { data: assignments, isLoading: isAssignmentsLoading, refetch: refetchAssignments } = useListAssignments(courseId, {
     query: { enabled: !!courseId && features.assignments },
   });
 
-  const { data: submissions, isLoading: isSubmissionsLoading, isError: submissionsFailed, refetch: refetchSubmissions } = useListSubmissions(
+  const { data: submissions, isLoading: isSubmissionsLoading, refetch: refetchSubmissions } = useListSubmissions(
     selectedAssignmentId || "",
     { query: { enabled: !!selectedAssignmentId } }
   );
@@ -172,7 +172,7 @@ export default function TeacherCourseDetail() {
   const updateAssignment = useUpdateAssignment();
   const gradeSubmission = useGradeSubmission();
 
-  const { data: resources, isLoading: isResourcesLoading, isError: resourcesFailed, refetch: refetchResources } = useQuery<any[]>({
+  const { data: resources, isLoading: isResourcesLoading, refetch: refetchResources } = useQuery<any[]>({
     queryKey: ["teacher-course-resources", courseId],
     queryFn: async () => {
       const res = await fetch(`/api/courses/${courseId}/resources`, {
@@ -184,7 +184,7 @@ export default function TeacherCourseDetail() {
     enabled: !!courseId && !!session && features.resources,
   });
 
-  const { data: quizzes, isLoading: isQuizzesLoading, isError: quizzesFailed, refetch: refetchQuizzes } = useQuery<any[]>({
+  const { data: quizzes, isLoading: isQuizzesLoading, refetch: refetchQuizzes } = useQuery<any[]>({
     queryKey: ["teacher-course-quizzes", courseId],
     queryFn: async () => {
       const res = await fetch(`/api/quizzes?course_id=${courseId}`, {
@@ -348,17 +348,19 @@ export default function TeacherCourseDetail() {
     }
   };
 
-  const handleGradeSubmission = (submissionId: string, grade: number, feedback?: string, onRefused?: () => void) => {
+  const handleGradeSubmission = (submissionId: string, grade: number, seenGradedAt: string | null, onRefused?: () => void) => {
     gradeSubmission.mutate(
-      { id: submissionId, data: { grade, feedback } },
+      { id: submissionId, data: { grade, seenGradedAt } as any },
       {
         onSuccess: () => {
           toast.success(t("teacher.gradebook.gradeSaved"));
           refreshGraded(queryClient);
         },
-        onError: () => {
+        onError: (err) => {
           onRefused?.();
-          toast.error(t("teacher.gradebook.gradeSaveError"));
+          const theirs = markedMeanwhile(err);
+          toast.error(theirs ? t("teacher.gradebook.markedMeanwhile", { grade: theirs.grade ?? "—" }) : t("teacher.gradebook.gradeSaveError"));
+          if (theirs) refetchSubmissions();
         },
       }
     );
@@ -758,9 +760,9 @@ export default function TeacherCourseDetail() {
                       <Skeleton key={i} className="h-16 w-full rounded-lg" />
                     ))}
                   </div>
-                ) : studentsFailed && !students ? (
-              <LoadFailed onRetry={() => void refetchStudents()} />
-            ) : students && students.length > 0 ? (
+                ) : !students ? (
+                  <LoadFailed onRetry={() => void refetchStudents()} />
+                ) : students.length > 0 ? (
                   <div className="divide-y">
                     {students.map((student) => {
                       const att = getAttendanceSummary(student.id);
@@ -937,9 +939,9 @@ export default function TeacherCourseDetail() {
                       <Skeleton key={i} className="h-16 w-full rounded-lg" />
                     ))}
                   </div>
-                ) : resourcesFailed && !resources ? (
-              <LoadFailed onRetry={() => void refetchResources()} />
-            ) : resources && resources.length > 0 ? (
+                ) : !resources ? (
+                  <LoadFailed onRetry={() => void refetchResources()} />
+                ) : resources.length > 0 ? (
                   <div className="space-y-3">
                     {resources.map((resource) => (
                       <Card key={resource.id} className="hover:border-primary/40 transition-colors">
@@ -1116,9 +1118,9 @@ export default function TeacherCourseDetail() {
                   <Skeleton key={i} className="h-20 w-full rounded-lg" />
                 ))}
               </div>
-            ) : assignmentsFailed && !assignments ? (
+            ) : !assignments ? (
               <LoadFailed onRetry={() => void refetchAssignments()} />
-            ) : assignments && assignments.length > 0 ? (
+            ) : assignments.length > 0 ? (
               <div className="space-y-3">
                 {assignments.map((assignment) => (
                   <Card key={assignment.id} className="hover:border-primary/40 transition-colors">
@@ -1223,9 +1225,9 @@ export default function TeacherCourseDetail() {
                         <Skeleton key={i} className="h-12 w-full" />
                       ))}
                     </div>
-                  ) : submissionsFailed && !submissions ? (
-              <LoadFailed onRetry={() => void refetchSubmissions()} />
-            ) : submissions && submissions.length > 0 ? (
+                  ) : !submissions ? (
+                    <LoadFailed onRetry={() => void refetchSubmissions()} />
+                  ) : submissions.length > 0 ? (
                     <Table>
                       <TableHeader>
                         <TableRow>
@@ -1286,7 +1288,7 @@ export default function TeacherCourseDetail() {
                                     const back = () => { box.value = was == null ? "" : String(was); };
                                     // An emptied box isn't a grade: the one that counts is shown again.
                                     if (box.value === "") back();
-                                    else if (Number(box.value) !== was) handleGradeSubmission(sub.id, Number(box.value), undefined, back);
+                                    else if (Number(box.value) !== was) handleGradeSubmission(sub.id, Number(box.value), (sub as any).gradedAt ?? null, back);
                                   }}
                                 />
                                 <span className="text-xs text-muted-foreground">
@@ -1327,9 +1329,9 @@ export default function TeacherCourseDetail() {
                   <Skeleton key={i} className="h-20 w-full rounded-lg" />
                 ))}
               </div>
-            ) : quizzesFailed && !quizzes ? (
+            ) : !quizzes ? (
               <LoadFailed onRetry={() => void refetchQuizzes()} />
-            ) : quizzes && quizzes.length > 0 ? (
+            ) : quizzes.length > 0 ? (
               <div className="space-y-3">
                 {quizzes.map((quiz) => (
                   <Card key={quiz.id} className="hover:border-primary/40 transition-colors">

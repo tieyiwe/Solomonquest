@@ -4,11 +4,14 @@ import { logger } from "./logger";
 import { claimRecurringEvent, deliver, releaseEvents } from "./notifications";
 import { formatDateTimeUtcL, t, type Locale } from "../i18n";
 import { mentionsHidden } from "./deletedPrograms";
+import { isNotOpenYet } from "./availability";
+import { notThere } from "./must";
 
 /**
  * "Due soon": a day before a published assignment is due, every student
- * actively enrolled in its course who hasn't handed it in (and has no
- * extension past it) gets one notification, listing everything of theirs
+ * actively enrolled in its course who hasn't handed it in gets one
+ * notification (a student with an extension: a day before THEIR date, which
+ * used to pass without a word), listing everything of theirs
  * that falls due in the next 24 hours, per school. Through the shared
  * delivery: the "assignments" preference, language, the school's name and
  * e-mail, students still in the school only.
@@ -18,10 +21,50 @@ import { mentionsHidden } from "./deletedPrograms";
  * cron, on any number of instances. Moving the due date gives a new notice.
  */
 const WINDOW_MS = 24 * 60 * 60 * 1000;
-const MAX_ASSIGNMENTS = 500;
 
 type Row = Record<string, unknown>;
 const dueKey = (a: Row) => `due_soon:${a.id as string}:${a.due_date as string}`;
+
+/** A student's own later date falling in the window. */
+interface Personal { assignment: Row; studentId: string; key: string }
+
+/** Extensions that end in the window, for published work the student can still hand in and isn't told of yet. */
+async function personalDue(now: Date, until: Date): Promise<Personal[]> {
+  const { data: rows, error } = await supabaseAdmin
+    .from("assignment_extensions")
+    .select("assignment_id, student_id, extended_due_at")
+    .gt("extended_due_at", now.toISOString())
+    .lte("extended_due_at", until.toISOString());
+  if (error) {
+    if (!notThere(error.code)) logger.warn({ err: error.message }, "[due-soon] extension lookup failed");
+    return [];
+  }
+  if (!rows?.length) return [];
+  const ids = [...new Set(rows.map((e) => e.assignment_id as string))];
+  const [assignments, submissions] = await Promise.all([
+    inChunks<Row>(ids, (p) => supabaseAdmin.from("assignments").select("*").in("id", p).eq("is_published", true)),
+    inChunks<Row>(ids, (p) => supabaseAdmin.from("submissions").select("assignment_id, student_id, status").in("assignment_id", p).in("status", ["submitted", "graded"])),
+  ]);
+  const byId = new Map(assignments.map((a) => [a.id as string, a]));
+  const courseIds = [...new Set(assignments.map((a) => a.course_id as string).filter(Boolean))];
+  const enrolled = new Set(
+    (await inChunks<Row>(courseIds, (p) => supabaseAdmin.from("course_enrollments").select("course_id, student_id").in("course_id", p).eq("status", "active"))).map((e) => `${e.course_id}:${e.student_id}`)
+  );
+  const handedIn = new Set(submissions.map((s) => `${s.assignment_id}:${s.student_id}`));
+  const out: Personal[] = [];
+  for (const e of rows) {
+    const a = byId.get(e.assignment_id as string);
+    if (!a || !laterThanClass(e, a) || isNotOpenYet(a, now.getTime())) continue;
+    if (!enrolled.has(`${a.course_id}:${e.student_id}`) || handedIn.has(`${a.id}:${e.student_id}`)) continue;
+    if (await mentionsHidden([a.course_id, a.id])) continue;
+    const key = `due_soon:${a.id as string}:${e.student_id as string}:${e.extended_due_at as string}`;
+    if (await claimRecurringEvent(key)) out.push({ assignment: { ...a, due_date: e.extended_due_at }, studentId: e.student_id as string, key });
+  }
+  return out;
+}
+
+/** The extension is what gives the student their time (not once the class's own date is later, or there is none). */
+const laterThanClass = (e: Row, a: Row): boolean => !!a.due_date && Date.parse(e.extended_due_at as string) > Date.parse(a.due_date as string);
 
 async function inChunks<T>(ids: string[], fn: (part: string[]) => PromiseLike<{ data: T[] | null; error: unknown }>): Promise<T[]> {
   const out: T[] = [];
@@ -41,17 +84,19 @@ export async function dispatchDueSoon(now = new Date()): Promise<number> {
     .eq("is_published", true)
     .gt("due_date", now.toISOString())
     .lte("due_date", until.toISOString())
-    .order("due_date", { ascending: true })
-    .limit(MAX_ASSIGNMENTS);
+    // Every one of them, paged: at most 500, those told already included, kept
+    // the rest of a busy evening from ever being announced.
+    .order("due_date", { ascending: true });
   if (error) {
     logger.warn({ err: error.message }, "[due-soon] assignment lookup failed");
     return 0;
   }
-  if (!due?.length) return 0;
 
   // Not open yet (assignment-start-dates.sql): it isn't announced, so it isn't reminded either.
   const ids = due.map((a) => a.id as string);
-  const { data: starts, error: startErr } = await supabaseAdmin.from("assignments").select("id, available_from").in("id", ids);
+  const { data: starts, error: startErr } = ids.length
+    ? await supabaseAdmin.from("assignments").select("id, available_from").in("id", ids)
+    : { data: [] as { id: string; available_from: string | null }[], error: null };
   const notOpen = new Set(
     startErr ? [] : (starts ?? []).filter((s) => s.available_from && Date.parse(s.available_from as string) > now.getTime()).map((s) => s.id as string)
   );
@@ -64,11 +109,15 @@ export async function dispatchDueSoon(now = new Date()): Promise<number> {
     if (await mentionsHidden([a.course_id, a.id])) continue;
     if (await claimRecurringEvent(dueKey(a))) claimed.push(a);
   }
-  if (claimed.length === 0) return 0;
+  const personal = await personalDue(now, until).catch((err) => {
+    logger.warn({ err: (err as Error).message }, "[due-soon] own dates could not be read");
+    return [] as Personal[];
+  });
+  if (claimed.length === 0 && personal.length === 0) return 0;
 
   let notified = 0;
   try {
-    const courseIds = [...new Set(claimed.map((a) => a.course_id as string).filter(Boolean))];
+    const courseIds = [...new Set([...claimed, ...personal.map((p) => p.assignment)].map((a) => a.course_id as string).filter(Boolean))];
     const assignmentIds = claimed.map((a) => a.id as string);
     const [courses, enrollments, submissions, extensions] = await Promise.all([
       inChunks<Row>(courseIds, (p) => supabaseAdmin.from("courses").select("id, title, school_id").in("id", p)),
@@ -78,20 +127,24 @@ export async function dispatchDueSoon(now = new Date()): Promise<number> {
     ]);
     const courseById = new Map(courses.map((c) => [c.id as string, c]));
     const handedIn = new Set(submissions.filter((s) => s.status === "submitted" || s.status === "graded").map((s) => `${s.assignment_id}:${s.student_id}`));
-    const extendedPast = new Set(
-      extensions.filter((e) => e.extended_due_at && Date.parse(e.extended_due_at as string) > until.getTime()).map((e) => `${e.assignment_id}:${e.student_id}`)
+    // Theirs is another date: personalDue() tells them when that one comes.
+    const claimedById = new Map(claimed.map((a) => [a.id as string, a]));
+    const ownDate = new Set(
+      extensions.filter((e) => e.extended_due_at && laterThanClass(e, claimedById.get(e.assignment_id as string) ?? {})).map((e) => `${e.assignment_id}:${e.student_id}`)
     );
     const studentsOf = new Map<string, string[]>();
     for (const e of enrollments) studentsOf.set(e.course_id as string, [...(studentsOf.get(e.course_id as string) ?? []), e.student_id as string]);
 
     // student -> school -> their assignments due soon
     const perStudent = new Map<string, Map<string, Row[]>>();
-    for (const a of claimed) {
+    const toTell = [
+      ...claimed.map((a) => ({ a, students: (studentsOf.get(a.course_id as string) ?? []).filter((sid) => !handedIn.has(`${a.id}:${sid}`) && !ownDate.has(`${a.id}:${sid}`)) })),
+      ...personal.map((p) => ({ a: p.assignment, students: [p.studentId] })),
+    ];
+    for (const { a, students } of toTell) {
       const course = courseById.get(a.course_id as string);
       if (!course?.school_id) continue;
-      for (const sid of studentsOf.get(a.course_id as string) ?? []) {
-        const key = `${a.id}:${sid}`;
-        if (handedIn.has(key) || extendedPast.has(key)) continue;
+      for (const sid of students) {
         const bySchool = perStudent.get(sid) ?? new Map<string, Row[]>();
         const list = bySchool.get(course.school_id as string) ?? [];
         list.push({ ...a, courseTitle: course.title ?? "" });
@@ -104,7 +157,7 @@ export async function dispatchDueSoon(now = new Date()): Promise<number> {
     const groups = new Map<string, { schoolId: string; items: Row[]; students: string[] }>();
     for (const [sid, bySchool] of perStudent) {
       for (const [schoolId, items] of bySchool) {
-        const key = `${schoolId}|${items.map((i) => i.id).sort().join(",")}`;
+        const key = `${schoolId}|${items.map((i) => `${i.id}@${i.due_date}`).sort().join(",")}`;
         const g = groups.get(key) ?? { schoolId, items, students: [] };
         g.students.push(sid);
         groups.set(key, g);
@@ -137,7 +190,7 @@ export async function dispatchDueSoon(now = new Date()): Promise<number> {
   } catch (err) {
     logger.error({ err: (err as Error).message }, "[due-soon] dispatch failed");
     // Nobody heard yet: the next run tells them. Once somebody has, not again.
-    if (notified === 0) await releaseEvents(claimed.map((a) => dueKey(a)));
+    if (notified === 0) await releaseEvents([...claimed.map((a) => dueKey(a)), ...personal.map((p) => p.key)]);
     return notified;
   }
 }

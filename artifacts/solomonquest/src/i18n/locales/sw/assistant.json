@@ -11,6 +11,8 @@
   "action": {
     "recipients": "wapokeaji",
     "reminder": "Panga kikumbusho kwa {{target}}: \"{{message}}\"",
+    "course": "Kozi: {{course}}",
+    "when": "Itatumwa: {{when}}",
     "announcement": "Chapisha tangazo: \"{{title}}\"",
     "viaEmail": "barua pepe",
     "viaChat": "gumzo la programu",

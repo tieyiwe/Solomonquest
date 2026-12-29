@@ -26,7 +26,6 @@ import {
   Star,
   CheckCircle2,
   ArrowRight,
-  Lock,
 } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
@@ -44,7 +43,7 @@ import { t, hasKey } from "@/i18n";
 import { formatDateTime, formatDayShort, formatClock, formatTime, formatDate as fmtDate } from "@/i18n/format";
 import AttendanceCheckin from "@/components/AttendanceCheckin";
 import { reportLiveSessionJoin } from "@/lib/attendance";
-import { formatScheduleDate } from "@/components/assignments/Schedule";
+import { LockedLabel } from "@/components/assignments/Schedule";
 import { MyCourseProgressBar } from "@/components/modules/MyCourseProgress";
 import { useListPendingAssignments } from "@workspace/api-client-react";
 import type { Assignment } from "@workspace/api-client-react";
@@ -99,8 +98,9 @@ interface Grade {
   assignment_title?: string;
   assignmentTitle?: string;
   score?: number;
-  max_score?: number;
-  maxScore?: number;
+  max_score?: number | null;
+  /** null: the work has no maximum. */
+  maxScore?: number | null;
   graded_at?: string;
   gradedAt?: string;
   course_title?: string;
@@ -211,7 +211,8 @@ function UpNext() {
   // Work that can be handed in now comes first; anything whose start date is
   // still ahead is listed after it as "Opens …" and can't be opened.
   const all = pending ?? [];
-  const isLocked = (a: Assignment) => (a as { notOpenYet?: boolean }).notOpenYet === true;
+  const lockOf = (a: Assignment) => a as { notOpenYet?: boolean; opensAt?: string | null; locked?: boolean; lockTitle?: string | null };
+  const isLocked = (a: Assignment) => lockOf(a).notOpenYet === true || lockOf(a).locked === true;
   const items = [...all.filter((a) => !isLocked(a)), ...all.filter(isLocked)].slice(0, 3);
   const more = Math.max(0, all.length - items.length);
 
@@ -265,10 +266,7 @@ function UpNext() {
                     <span className="min-w-0 flex-1">
                       {a.courseTitle && <span className="block text-xs font-medium text-muted-foreground break-words">{a.courseTitle}</span>}
                       <span className="block font-semibold text-foreground/80 leading-snug break-words">{a.title}</span>
-                      <span className="mt-0.5 flex items-center gap-1 text-xs font-medium text-muted-foreground" data-testid="opens-label">
-                        <Lock className="h-3 w-3 shrink-0" aria-hidden="true" />
-                        {t("assignment.schedule.opens", { date: formatScheduleDate((a as { opensAt?: string | null }).opensAt ?? null) })}
-                      </span>
+                      <span className="mt-0.5 block"><LockedLabel opensAt={lockOf(a).opensAt} lockTitle={lockOf(a).lockTitle} /></span>
                     </span>
                   </li>
                 );
@@ -728,8 +726,8 @@ export default function StudentOverview() {
                       {grades.map((g) => {
                         const title = g.assignmentTitle || g.assignment_title || t("student.overview.assignment");
                         const score = g.score ?? 0;
-                        const max = g.maxScore || g.max_score || 100;
-                        const pct = max > 0 ? Math.round((score / max) * 100) : 0;
+                        const max = g.maxScore ?? g.max_score ?? null;
+                        const pct = max ? Math.round((score / max) * 100) : null;
                         const gradedAt = g.gradedAt || g.graded_at;
                         return (
                           <div key={g.id} className="p-3 sm:px-4 flex items-center gap-3">
@@ -747,10 +745,10 @@ export default function StudentOverview() {
                               )}
                             </div>
                             <div className="text-right shrink-0">
-                              <p className={`text-sm font-bold tabular-nums ${gradeColor(pct)}`}>
-                                {score}/{max}
+                              <p className={`text-sm font-bold tabular-nums ${pct === null ? "text-foreground" : gradeColor(pct)}`}>
+                                {score}/{max ?? "?"}
                               </p>
-                              <p className={`text-xs tabular-nums ${gradeColor(pct)}`}>{pct}%</p>
+                              {pct !== null && <p className={`text-xs tabular-nums ${gradeColor(pct)}`}>{pct}%</p>}
                             </div>
                           </div>
                         );

@@ -64,7 +64,7 @@ Every check runs as each of these people, against real data in two schools (A an
 | Students | student in one standalone course; student in one program course; student dropped from a course; student whose program was deleted |
 | Parents | parent of a child in their own school; parent of a child in another school |
 | Multi-school | someone with different roles in school A and school B |
-| Unusual account states | account with a role but no school; suspended account; account in a suspended school; account in an archived school |
+| Unusual account states | account with a role but no school (try it as an **admin** too, and against every rule written for a super admin); suspended account; account in a suspended school; account in an archived school |
 | Elevated sessions | account inside View-as or Test Mode; platform staff inside "View school (read only)" (X-View-Session) |
 
 ## 2. Attack every surface
@@ -104,7 +104,7 @@ Areas to cover:
   - direct database access (PostgREST) with each person's login;
   - database row rules (RLS) on every table;
   - privileged database functions: they must be pinned to the `public, pg_temp` search path and closed to signed-in users and visitors;
-  - storage bucket rules.
+  - storage bucket rules: every rule the routes keep about a file or picture (who may replace or delete it) must also hold for a direct upload, move or delete with each person's own login.
 - **Injection and input:**
   - database filter injection;
   - spreadsheet formulas in CSV exports;
@@ -263,6 +263,9 @@ For every role, on desktop (1280px) and phone (390px), in English and at least o
 
 - **Split the work.** Give independent areas to parallel helpers, each in its own worktree with its own database and ports. Merge their work, then rerun everything on the merged code myself.
 - **Don't damage the environment.** Never change shared databases. Stop the servers you start, and avoid broad `pkill` commands.
+- **Look in on the helpers.** A helper waiting at a permission prompt is silent, and only the owner can answer it: twice that cost hours. If a helper hasn't saved anything for an hour, read its last step; tell the owner, or stop that step and let it go on another way. Brief helpers to edit with the edit tool and to write to new folders instead of deleting.
+- **One run, one database.** Before starting a suite, check that nothing else still uses its database, a run cut off earlier included.
+- **Attack the fixes.** Quick fixes by several people make new holes: one round always goes over the sweep's own changes, as every person in section 1.
 - **Distrust what comes back.** Re-check surprising results, and every helper's claims, before reporting them.
 - **Push only when everything passes.** That means all checks, all suites and CI.
 
@@ -677,3 +680,49 @@ Each entry is a kind of bug that was missed before. Check every one on every swe
 - **A deploy that fetches what nobody tested:** the slim deployment pinned four packages and let npm take the newest version of everything they bring, plus a second Express. What runs live has the versions the tests ran with, indirect ones too (`scripts/runtime-deps.mjs`; the last step of the build job on GitHub runs the real deployment step).
 - **An empty number box saved as 0 on one of two forms for the same thing:** the course page made an assignment out of 0 points where the Assignments page says "no maximum", and lists showed "0 points" for it. For each thing made in two places, leave every box empty in both and compare the rows; `?? 0` in a label turns "not set" into a claim.
 - **An address checked on one of its forms only:** resources refused a link that isn't a web address, the assignment's attachment took anything ("docs.google.com/…", "javascript:…") and the student's page then showed nothing. For each field that holds an address, save one without https:// and one with another scheme, and open it as the person it is for.
+- **A rule kept by the route and forgotten at another door to the same thing:** the payment QR could only be changed by the owner in Settings, but its picture file could be replaced in storage by any admin or tester; courses of a suspended school were closed by the API and open to a direct database read. For every new rule list all doors: route, bulk route, AI assistant, storage bucket, direct table read, scheduled job, SQL re-run.
+- **A permission whose name promises less than its answer holds:** the supervisor's default "schools" permission also returned members, audit entries, payment details, prices and the newest accounts' names. Compare each permission's words with every field, list, dashboard tile and "recent" box it opens.
+- **Sibling pages with different answers:** a teacher saw a student's marks from other teachers on one page and not on the other. For the same person and subject, every page follows the narrowest rule.
+- **Side effects for the one who lost the race:** an invitation deleted while it was accepted, a rejection mailed twice, a reminder sent by two servers. After a conditional write, check that a row came back, and send mail or notices only then.
+- **A set-up or sign-in link handed to a restricted session:** a tester (Test Mode, View-as) received an admitted student's set-up link. What a restricted session may not do includes receiving anything that signs in as somebody else.
+- **"Safe to run twice" tested only on an empty database:** re-running an older SQL file with real, later data double-counted payments, republished hidden resources, switched features back on and limited quiz tries. The restore drill runs every file again over rows where empty, "off" and "removed" are choices; an old column is taken over only in the statement that adds the new one.
+- **The 1,000-row limit outside plain lists:** embedded lists, database functions and storage listings are cut without a word (files of a purged school stayed). Page through them, and test with 1,001.
+- **A typed address or name used as a search pattern:** `_` and `%` in `.ilike()` match others, so approving one e-mail address matched another's. Escape them, or compare lower-cased for equality.
+- **`$` in the replacement of `String.replace`:** a name or price with `$&` rewrote a letter. Pass a function as the replacement when the text comes from people.
+- **What is hidden still counts:** quizzes and courses of a deleted program vanished from the lists and stayed in averages, attendance and "My schools". For everything hidden, check each figure computed from it.
+- **Personal data kept under the e-mail address:** deleting an account by id left its invitation, codes and the parents' addresses. A deletion follows the address as well as the id.
+- **A count taken from a list that is cut:** the Zelle badge stopped at 200. Counts are asked for as counts.
+- **A tolerance per report that adds up:** the must-watch video allowed a few seconds extra on each report, so many small reports skipped the video. Limit the total against the clock, not each step.
+- **A student's own action taken as proof of the class:** a call started by students in the course chat recorded attendance. Presence needs something only the teacher or the timetable can make.
+- **A personal exception that is worse than the rule for all:** an extension earlier than the class's later due date made one student late. The better of the two applies, everywhere it is read.
+- **A maximum changed after marks were given:** points lowered below marks already given, or below the rubric's total. When a limit changes, check the values already stored against it.
+- **What someone was shown is worked out later from dates:** a quiz changed while it was taken was marked against today's questions. Record what was shown at the moment it is shown.
+- **Something permanent made before everything is in:** a certificate was issued while an essay still waited for its mark. Permanent things wait for whatever is still open.
+- **The device's copy put on top of the server's:** answers from a laptop were replaced by the phone's older ones. The device wins only for what the server never received.
+- **A cap on a recurring job that counts what is already done:** after 200 or 500 finished rows the job never reached the next. Leave out handled rows before the limit, and test with more than one batch.
+- **Refused and unfinished calls that cost money or places:** translations and assistant questions past the daily limit were still sent to the provider, several at once passed it, and a reader thread that failed to start kept its place. Take the place first and atomically, count the call before it is made, and give it back in the same `try`.
+- **"Sent" before it was sent:** an import and a letter reported e-mails as sent while the mail server was down. Say sent only after the provider took it; otherwise "waiting", with a way to send again.
+- **Heavy parsing on the server's only thread:** one PDF froze every school for its duration. Files are parsed in a worker with limits on time, memory and how many at once.
+- **A stand-in that hides the risky part:** the test replaced the PDF library, so its freeze never showed. Test the real library at least once with a hostile file.
+- **A test run that ran nothing and passed:** 0 of 0 was green. Zero checks is a failure.
+- **A list that is cut must offer the rest:** messages stopped at 200 with no "older" button. For each limit find the way to the next page; the filter comes before the limit.
+- **An emptied number box is not 0:** `Number("")` is 0, so clearing a box saved 0 points, a pass mark of 0 or a price of 0. Empty means "none" (null) or is refused; test clearing every number box and saving.
+- **"Couldn't be read" shown as "there is nothing":** some thirty lists said "no students yet" when the server had failed. A failed read says so, with Try again (`LoadFailed`), and keeps what was on screen. The `down:` browser journeys fail every read on every page.
+- **A confirmation that leaves out what it does:** the assistant asked "Create announcement?" without the course, the time or the text. A question before an action shows everything that will be sent, and to whom.
+- **A figure called people that counts something else:** "active students" counted submissions and included those who had left. A figure about people counts distinct people who are here now.
+- **An older answer that arrives last:** quick changes of filter, tab or person let the first, slower answer replace the last one: another student's balance, the wrong delete preview. Every read that follows a choice is dropped when the choice has changed (`useLatest`); the `late:` journeys delay the first answer.
+- **Interrupted steps:** Back, a reload, a change of language, a phone that slept or a lost last request in the middle of applying, enrolling, watching or chatting. Whatever was typed or reached is still there, and a lost answer to something that did succeed isn't shown as a refusal (`steps:` journeys).
+- **Signed out because the server was busy:** one 500 or 503 while reading the profile sent signed-in people to the sign-in page. Only a real "not signed in" ends a session on screen.
+- **A privilege that outlives the role it was given for:** Test Mode with admin access survived a demotion. Every flag belongs to a role in a school and ends with it; test each flag after a role change, a removal and a suspension.
+- **A suspension that only closes the front door:** a suspended person could still enrol, apply or accept an older invitation. Suspension of a person, a school and a membership is checked at every way in.
+- **A power widened for the platform team that also fits a person without a school:** "a super admin may do this without a school" was written as "no school given", which an admin without a school also satisfies. Branches ask for the role by name; a missing school is a refusal.
+- **Validation answered before access:** a former teacher learned what a request should look like instead of being refused. Who may act comes first, then whether the request is well formed.
+- **"Already done" when it wasn't what was sent:** a second admin's rejection reason was dropped and answered "saved". Say "already" only if what was sent is what is stored.
+- **A day taken from the server's clock:** arrivals and due days are days where the school or course is. Test with a time zone that is already on another date.
+- **An edit form that forgets one of the stored values:** opening something for editing must load every field it saves, or saving resets it (the waived late penalty of an extension). For each edit form: change one field, save, and compare the others.
+- **A write whose answer nobody reads:** `fetch` doesn't throw on 4xx or 5xx, so "stop sharing" looked done when it was refused.
+- **A translation that says something else:** a sentence can exist in all languages, pass every check and tell teachers the opposite. Have changed sentences read against the English for meaning, above all about marks, money and deletion.
+- **New tables without the service's own access:** the database host stopped granting new tables automatically, so a freshly built project answered "permission denied" on 85 tables. Build a project from nothing the way the host does it today (`new-project-check.sh`).
+- **Tests that share a database:** a suite cut off by a time limit went on in the background and made the next one fail (or pass) for no reason. Before a run, check that nothing else uses its database; a result from two runs at once is void.
+- **A test that looks at the first of two steps:** the money was marked as moved and written to the account a moment later. Tests wait for the last effect, not the first.
+- **A refusal added for signed-in people only:** a suspended person could no longer apply while signed in, but still could as a guest with the same e-mail address confirmed by a code. For each refusal, find the guest route that reaches the same account by its address.

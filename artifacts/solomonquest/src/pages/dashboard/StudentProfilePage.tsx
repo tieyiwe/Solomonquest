@@ -1,4 +1,3 @@
-import { LoadFailed } from "@/components/common/States";
 import { useState, useEffect } from "react";
 import { SchoolTopBar } from "@/components/schools/SchoolTopBar";
 import { useAuth } from "@/contexts/AuthContext";
@@ -8,6 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { toast } from "sonner";
+import { LoadFailed } from "@/components/common/States";
 import { Copy, BookOpen, ClipboardList } from "lucide-react";
 import { Link } from "wouter";
 import { t, hasKey } from "@/i18n";
@@ -87,7 +87,7 @@ export default function StudentProfilePage() {
       setApplications(apps ?? []);
     }).catch((e) => {
       setFailed(true);
-      toast.error(e.message ?? t("profile.student.loadFailed"));
+      toast.error(e.message ?? t("common.loadFailed"));
     }).finally(() => setLoading(false));
   }, [user, attempt]);
 

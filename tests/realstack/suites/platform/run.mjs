@@ -260,10 +260,12 @@ await check("max upload size: a homework file above it is refused with its size,
   expect((await call("POST", `/chat/channels/${dm.id}/attachments`, "s1", file(1.2))).status === 201, "1.2 MB once the limit is 10 again");
 });
 
+/** The app keeps the first address it was given for the model: every check here answers on the same one. */
+let aiPort = 0;
 await check("AI messages per 10 minutes: counted for the person over every server, the next one is refused", async () => {
   let asked = 0;
-  const stub = http.createServer((req, res) => { asked++; req.resume(); res.writeHead(200, { "Content-Type": "application/json" }); res.end(JSON.stringify({ id: "m", type: "message", role: "assistant", model: "x", content: [{ type: "text", text: "Hi" }], stop_reason: "end_turn", usage: { input_tokens: 1, output_tokens: 1 } })); }).listen(0);
-  await new Promise((r) => stub.once("listening", r));
+  const stub = http.createServer((req, res) => { asked++; req.resume(); res.writeHead(200, { "Content-Type": "application/json" }); res.end(JSON.stringify({ id: "m", type: "message", role: "assistant", model: "x", content: [{ type: "text", text: "Hi" }], stop_reason: "end_turn", usage: { input_tokens: 1, output_tokens: 1 } })); }).listen(aiPort);
+  await new Promise((r) => stub.once("listening", r)); aiPort = stub.address().port;
   const keep = { k: process.env.ANTHROPIC_API_KEY, b: process.env.ANTHROPIC_BASE_URL };
   process.env.ANTHROPIC_API_KEY = "test"; process.env.ANTHROPIC_BASE_URL = `http://127.0.0.1:${stub.address().port}`;
   try {
@@ -525,6 +527,74 @@ await check("health while the database is down, and before SQL files are run: th
   clock += 21_000; Date.now = () => realNow() + clock;
   try { await Promise.all(Array.from({ length: 10 }, () => call("GET", "/super-admin/health", "super"))); } finally { Date.now = realNow; gw.failRest = null; }
   expect(asked === 1, `the log was read ${asked} times`);
+});
+
+await check("converting a PDF: read on its own thread, so a hostile file of a few kilobytes doesn't stop the server for every school", async () => {
+  const zlib = await import("node:zlib");
+  // `pages` pages that all show the same packed text.
+  const pdf = (pages, words) => {
+    const z = zlib.deflateSync(Buffer.from("BT /F1 12 Tf 20 100 Td " + "(readable words) Tj 0 1 Td ".repeat(words) + "ET"), { level: 9 });
+    const o = ["1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n", `2 0 obj<</Type/Pages/Kids[${Array.from({ length: pages }, (_, i) => `${10 + i} 0 R`).join(" ")}]/Count ${pages}>>endobj\n`];
+    for (let i = 0; i < pages; i++) o.push(`${10 + i} 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 200]/Contents 4 0 R/Resources<</Font<</F1 5 0 R>>>>>>endobj\n`);
+    o.push("5 0 obj<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>endobj\n");
+    return Buffer.concat([Buffer.from("%PDF-1.4\n" + o.join("") + `4 0 obj<</Filter/FlateDecode/Length ${z.length}>>stream\n`), z, Buffer.from("\nendstream endobj\ntrailer<</Root 1 0 R>>\n%%EOF")]);
+  };
+  const form = (buf) => { const f = new FormData(); f.append("file", new Blob([buf], { type: "application/pdf" }), "a.pdf"); return f; };
+  const good = await call("POST", "/convert/pdf-to-docx", "tA", form(pdf(2, 5)));
+  expect(good.status === 200 && good.text.startsWith("PK"), `an ordinary PDF: ${good.status} ${good.text.slice(0, 100)}`);
+  expect((await call("POST", "/convert/pdf-to-docx", "s1", form(pdf(1, 1)))).status === 403, "a student converted one");
+  const bad = pdf(400, 20_000);
+  expect(bad.length < 100_000, `${bad.length} bytes`);
+  process.env.PDF_CONVERT_MAX_MS = "3000";
+  try {
+    let longest = 0, last = Date.now();
+    const tick = setInterval(() => { longest = Math.max(longest, Date.now() - last); last = Date.now(); }, 20);
+    const all = await Promise.all(Array.from({ length: 4 }, () => call("POST", "/convert/pdf-to-docx", "tA", form(bad))));
+    longest = Math.max(longest, Date.now() - last);
+    clearInterval(tick);
+    expect(longest < 1500, `the server answered nobody for ${longest} ms`);
+    expect(all.every((r) => (r.status === 400 && r.json?.code === "pdf_too_big") || (r.status === 503 && r.json?.code === "pdf_busy")), all.map((r) => `${r.status} ${r.json?.code}`).join());
+  } finally { delete process.env.PDF_CONVERT_MAX_MS; }
+  await new Promise((r) => setTimeout(r, 300));
+  expect((await call("POST", "/convert/pdf-to-docx", "tA", form(pdf(1, 5)))).status === 200, "the next one is converted");
+  // A thread that can't be started (no memory left) gives its place back.
+  ctx.allow500();
+  const { createRequire, syncBuiltinESMExports } = await import("node:module");
+  const threads = createRequire(import.meta.url)("node:worker_threads"), real = threads.Worker;
+  threads.Worker = class { constructor() { throw new Error("no thread"); } }; syncBuiltinESMExports();
+  try { for (let i = 0; i < 3; i++) await call("POST", "/convert/pdf-to-docx", "tA", form(pdf(1, 5))); } finally { threads.Worker = real; syncBuiltinESMExports(); }
+  await new Promise((r) => setTimeout(r, 50));
+  const after = await call("POST", "/convert/pdf-to-docx", "tA", form(pdf(1, 5)));
+  expect(after.status === 200, `after threads that didn't start: ${after.status} ${after.text.slice(0, 120)}`);
+  const broken = await call("POST", "/convert/pdf-to-docx", "tA", form(Buffer.from("%PDF-1.4 nothing here")));
+  expect(broken.status === 400 && broken.json?.code === "pdf_unreadable", `a broken one: ${broken.status} ${broken.text.slice(0, 150)}`);
+});
+
+await check("one address sending without end is stopped before its bodies are read", async () => {
+  const send = () => fetch(`${base}/bulk-import/prior-grades`, { method: "POST", headers: { "Content-Type": "application/json", "X-Forwarded-For": "10.77.1.1" }, body: "{not json" }).then(async (r) => { await r.arrayBuffer(); return r.status; });
+  const seen = {};
+  for (let i = 0; i < 3200; i += 100) for (const st of await Promise.all(Array.from({ length: 100 }, send))) seen[st] = (seen[st] ?? 0) + 1;
+  expect(seen[429] >= 150, `3,200 requests of one minute: ${JSON.stringify(seen)}`);
+});
+
+await check("the school's daily limit on AI questions holds for questions sent together", async () => {
+  let asked = 0;
+  const stub = http.createServer((req, res) => { asked++; req.resume(); setTimeout(() => { res.writeHead(200, { "Content-Type": "application/json" }); res.end(JSON.stringify({ id: "m", type: "message", role: "assistant", model: "x", content: [{ type: "text", text: "Hi" }], stop_reason: "end_turn", usage: { input_tokens: 1, output_tokens: 1 } })); }, 500); }).listen(aiPort);
+  await new Promise((r) => stub.once("listening", r)); aiPort = stub.address().port;
+  const keep = { k: process.env.ANTHROPIC_API_KEY, b: process.env.ANTHROPIC_BASE_URL };
+  process.env.ANTHROPIC_API_KEY = "test"; process.env.ANTHROPIC_BASE_URL = `http://127.0.0.1:${stub.address().port}`;
+  const all = (who) => Promise.all(who.map((w) => call("POST", "/agent/chat", w, { message: "a" })));
+  try {
+    sql(`delete from usage_events; insert into usage_events (school_id, event_type) select '${u("sA")}', 'ai_chat' from generate_series(1, 398)`); // the limit is 400
+    const rs = await all(["adminA", "adminA2", "tA", "tA2", "mAdm", "mTeach"]);
+    expect(rs.every((r) => r.status === 200), rs.map((r) => r.status).join());
+    expect(asked === 2 && rs.filter((r) => r.json.limited).length === 4, `${asked} questions went to the model, 2 were left`);
+    await sleep(200);
+    // A place is given back once the question is counted, and one the model failed on is free again.
+    sql(`delete from usage_events where id in (select id from usage_events limit 1)`);
+    asked = 0; await all(["adminA", "adminA2"]);
+    expect(asked === 1, `${asked} went through, 1 was left`);
+  } finally { stub.close(); for (const [k, v] of [["ANTHROPIC_API_KEY", keep.k], ["ANTHROPIC_BASE_URL", keep.b]]) v === undefined ? delete process.env[k] : (process.env[k] = v); }
 });
 
 const failed = ctx.finish();

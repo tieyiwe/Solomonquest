@@ -48,15 +48,22 @@ alter table public.schools add column if not exists assignment_routing jsonb;
 -- Result: the permissions API 500'd and no per-school feature flag could be
 -- read or written.
 alter table public.role_permissions add column if not exists feature text;
-alter table public.role_permissions add column if not exists is_enabled boolean not null default true;
+-- The old "granted" is taken over only when the new column is added: the app
+-- never writes "granted" (it stays true), so run again (every file is, after a
+-- backup is restored), this switched every feature a school had turned off for
+-- a role back on, in every school.
 do $$
+declare
+  v_first boolean := not exists (select 1 from information_schema.columns
+                                  where table_schema='public' and table_name='role_permissions' and column_name='is_enabled');
 begin
+  alter table public.role_permissions add column if not exists is_enabled boolean not null default true;
   if exists (select 1 from information_schema.columns
              where table_schema='public' and table_name='role_permissions' and column_name='permission') then
     execute 'alter table public.role_permissions alter column permission drop not null';
     execute 'update public.role_permissions set feature = permission where feature is null';
   end if;
-  if exists (select 1 from information_schema.columns
+  if v_first and exists (select 1 from information_schema.columns
              where table_schema='public' and table_name='role_permissions' and column_name='granted') then
     execute 'update public.role_permissions set is_enabled = coalesce(granted, true)';
   end if;
@@ -89,13 +96,19 @@ alter table public.student_applications add column if not exists updated_at time
 -- rather than in quiz_question_options, and records per-attempt answers and
 -- point totals. None of those columns existed, so creating a quiz, adding a
 -- question, and submitting an attempt all failed.
-alter table public.quizzes add column if not exists attempt_limit int;
 alter table public.quizzes add column if not exists release_scores_immediately boolean not null default true;
+-- Only when the column is added: "no limit" is stored as nothing, and
+-- "max_attempts" beside it says 1 on every quiz made since. Run again, this
+-- left students one try at each quiz without a limit.
 do $$
 begin
-  if exists (select 1 from information_schema.columns
-             where table_schema='public' and table_name='quizzes' and column_name='max_attempts') then
-    execute 'update public.quizzes set attempt_limit = max_attempts where attempt_limit is null';
+  if not exists (select 1 from information_schema.columns
+                 where table_schema='public' and table_name='quizzes' and column_name='attempt_limit') then
+    alter table public.quizzes add column attempt_limit int;
+    if exists (select 1 from information_schema.columns
+               where table_schema='public' and table_name='quizzes' and column_name='max_attempts') then
+      execute 'update public.quizzes set attempt_limit = max_attempts';
+    end if;
   end if;
 end $$;
 

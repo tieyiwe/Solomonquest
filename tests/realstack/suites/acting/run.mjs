@@ -307,4 +307,33 @@ await check("someone who signed up with another person's address doesn't get the
   expect((await auth("POST", "/token?grant_type=password", null, { email: "s2@x.test", password: "pw-s2@x.test" })).status === 200, "a confirmed account lost its password");
 });
 
+await check("Test Mode ends with the role it was given for: someone demoted or given another role opens no new view, whoever changed it", async () => {
+  const flags = (a) => one(`select test_mode_enabled::text || '|' || test_mode_admin_access::text from profiles where id = '${u(a)}'`);
+  for (const [who, how, act] of [
+    ["adminA2", "an admin (who had given it to herself) demoted by the owner", () => call("PATCH", "/users/adminA2/role", "adminA", { role: "staff" })],
+    ["tA", "a teacher made a student in bulk", () => call("POST", "/bulk/users/role", "adminA", { ids: [u("tA")], role: "student" })],
+    ["adminA2", "demoted by a super admin", () => call("PATCH", "/users/adminA2/role", "super", { role: "teacher" })],
+    ["adminA2", "demoted in the platform console", () => call("PATCH", "/super-admin/users/adminA2/role", "super", { role: "student" })],
+    ["tA2", "a teacher who took up an invitation as staff", () => { sql(`insert into invitations (school_id, email, role, token, status, expires_at) values ('${u("sA")}', 'tA2@x.test', 'staff', 'tok-role', 'pending', now() + interval '1 day')`); return call("POST", "/invitations/accept/tok-role", "tA2", {}); }],
+    ["super2", "a super admin made a teacher", () => call("PATCH", "/super-admin/users/super2/role", "super", { role: "teacher" })],
+  ]) {
+    ctx.seed();
+    // Somebody to view as: an admin who isn't the owner.
+    ok(await call("PATCH", "/users/stA/role", "adminA", { role: "admin" }), "another admin");
+    if (who === "super2") sql(`update profiles set test_mode_enabled = true, test_mode_admin_access = true where id = '${u(who)}'`);
+    else ok(await call("PATCH", `/users/${who}/test-mode`, who.startsWith("tA") ? "adminA" : who, { enabled: true, adminAccess: true }), "Test Mode");
+    ok(await act(), how);
+    expect(flags(who) === "false|false", `${how}: Test Mode stayed on (${flags(who)})`);
+    if (who === "super2") continue;
+    if (who.startsWith("tA")) expect(one(`select count(*) from courses where teacher_id = '${u(who)}'`) === "0", `${how}: still the teacher of a course`);
+    const r = await call("POST", "/admin/impersonate/stA", who, {});
+    expect(r.status === 403, `${how}: opened an admin's sign-in: ${r.status}`);
+  }
+  // The same role again changes nothing.
+  ctx.seed();
+  ok(await call("PATCH", "/users/tA/test-mode", "adminA", { enabled: true, adminAccess: true }), "Test Mode");
+  ok(await call("PATCH", "/users/tA/role", "adminA", { role: "teacher" }), "same role");
+  expect(flags("tA") === "true|true", "the same role took Test Mode away");
+});
+
 process.exit(ctx.finish() ? 1 : 0);

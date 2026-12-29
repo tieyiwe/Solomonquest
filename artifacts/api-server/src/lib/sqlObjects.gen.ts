@@ -15,7 +15,7 @@ export const SQL_OBJECTS: Record<string, string> = {
   "school-creation-requests.sql": "t:school_creation_requests",
   "profile-suspension.sql": "c:profiles.is_suspended",
   "schools-deleted-at.sql": "c:schools.deleted_at",
-  "schema-drift-fixes.sql": "c:assignments.assignment_type c:assignments.instructions c:assignments.file_url c:assignments.video_url c:assignments.require_full_watch c:attendance.checked_in_at c:attendance.checkin_method c:courses.is_live c:courses.class_date c:courses.class_end_time c:schools.applications_open c:schools.assignment_routing c:role_permissions.feature c:role_permissions.is_enabled c:video_sessions.is_active c:student_applications.updated_at c:quizzes.attempt_limit c:quizzes.release_scores_immediately c:quiz_questions.type c:quiz_questions.question c:quiz_questions.options c:quiz_questions.correct_answer c:quiz_questions.order_index c:quiz_attempts.status c:quiz_attempts.earned_points c:quiz_attempts.total_points c:quiz_attempts.answers c:quiz_attempts.graded_answers",
+  "schema-drift-fixes.sql": "c:assignments.assignment_type c:assignments.instructions c:assignments.file_url c:assignments.video_url c:assignments.require_full_watch c:attendance.checked_in_at c:attendance.checkin_method c:courses.is_live c:courses.class_date c:courses.class_end_time c:schools.applications_open c:schools.assignment_routing c:role_permissions.feature c:role_permissions.is_enabled c:video_sessions.is_active c:student_applications.updated_at c:quizzes.release_scores_immediately c:quizzes.attempt_limit c:quiz_questions.type c:quiz_questions.question c:quiz_questions.options c:quiz_questions.correct_answer c:quiz_questions.order_index c:quiz_attempts.status c:quiz_attempts.earned_points c:quiz_attempts.total_points c:quiz_attempts.answers c:quiz_attempts.graded_answers",
   "usage-tracking.sql": "t:usage_events",
   "stripe-connect.sql": "c:schools.stripe_connect_account_id c:schools.stripe_connect_status c:schools.stripe_connect_details_submitted c:schools.stripe_connect_charges_enabled",
   "accounting-suite.sql": "t:expenses",
@@ -95,4 +95,5 @@ export const SQL_OBJECTS: Record<string, string> = {
   "prerequisites.sql": "c:programs.prerequisite_program_id c:programs.prerequisite_approval c:courses.prerequisite_course_id c:courses.prerequisite_approval c:student_applications.prerequisite_state c:student_applications.prerequisite_approved_by c:student_applications.prerequisite_approved_at",
   "view-as-standing.sql": "f:sq_end_views f:sq_sign_in_open f:sq_view_before f:sq_view_after c:school_change_log.view_as",
   "application-waitlist.sql": "t:application_waitlist f:claim_application_waitlist c:schools.applications_open_at c:programs.opens_at c:school_admission_settings.waitlist_title c:school_admission_settings.waitlist_message c:school_admission_settings.waitlist_email_subject c:school_admission_settings.waitlist_email_message",
+  "payment-qr-door.sql": "f:sq_storage_change_allowed",
 };

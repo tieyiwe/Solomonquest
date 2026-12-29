@@ -25,6 +25,11 @@ export const CHAT_TRANSLATE_MODEL = process.env.CHAT_TRANSLATE_MODEL ?? "claude-
 const DAILY_CHAR_LIMIT = Number(process.env.CHAT_TRANSLATE_DAILY_CHARS ?? 300_000);
 const MAX_BATCH = 40;
 const MAX_MESSAGE_CHARS = 4_000;
+// ...and at most this much text in one request, so the answer fits in the
+// model's reply: a screenful of long messages was sent whole, its answer was
+// cut off and thrown away, and the next reader paid for all of it again.
+const MAX_BATCH_CHARS = 12_000;
+const BATCHES_AT_ONCE = 4;
 
 const LANG_NAMES: Record<ChatLang, string> = {
   en: "English",
@@ -170,6 +175,38 @@ async function charsUsedToday(schoolId: string | null): Promise<number> {
   return sum;
 }
 
+/** Characters on their way to the model now, per school: not in the table yet, so requests sent together don't all pass the limit. */
+const onTheWay = new Map<string, number>();
+
+const sentChars = (m: MessageRow): number => Math.min(m.content.length, MAX_MESSAGE_CHARS);
+
+// A message the model gave nothing back for was still paid for. It is noted
+// with its characters, tried once more on its own, and then left for the day.
+const failedOnce = (m: MessageRow) => `retry:${hashContent(m.content)}`;
+const failedTwice = (m: MessageRow) => `failed:${hashContent(m.content)}`;
+
+/** The messages in groups the model can answer in one reply; those that failed before go alone. */
+function inBatches(todo: MessageRow[], alone: Set<string>): MessageRow[][] {
+  const out: MessageRow[][] = [];
+  let group: MessageRow[] = [];
+  let chars = 0;
+  for (const m of todo) {
+    if (alone.has(m.id)) {
+      out.push([m]);
+      continue;
+    }
+    if (group.length && (group.length >= MAX_BATCH || chars + sentChars(m) > MAX_BATCH_CHARS)) {
+      out.push(group);
+      group = [];
+      chars = 0;
+    }
+    group.push(m);
+    chars += sentChars(m);
+  }
+  if (group.length) out.push(group);
+  return out;
+}
+
 export type TranslateOutcome = {
   results: Record<string, TranslationResult>;
   /** Why some messages weren't translated, if any: shown as a quiet note in the UI. */
@@ -207,13 +244,17 @@ export async function translateMessages(
     hit && typeof hit.created_at === "string" && Date.parse(hit.created_at) >= today && typeof hit.chars === "number" ? hit.chars : 0;
 
   const todo: MessageRow[] = [];
+  const alone = new Set<string>();
   for (const m of candidates) {
     const hit = byId.get(m.id);
     if (hit && hit.content_hash === hashContent(m.content)) {
       results[m.id] = hit.text == null
         ? { status: "same" }
         : { status: "translated", text: hit.text as string, sourceLang: (hit.source_lang as string) ?? "" };
+    } else if (hit && usedToday(hit) > 0 && hit.content_hash === failedTwice(m)) {
+      results[m.id] = { status: "skipped" };
     } else {
+      if (hit && hit.content_hash === failedOnce(m)) alone.add(m.id);
       todo.push(m);
     }
   }
@@ -225,15 +266,21 @@ export async function translateMessages(
     return { results, notice: "not_configured" };
   }
 
-  const needed = todo.reduce((s, m) => s + Math.min(m.content.length, MAX_MESSAGE_CHARS), 0);
-  if (schoolId && (await charsUsedToday(schoolId)) + needed > DAILY_CHAR_LIMIT) {
-    for (const m of todo) results[m.id] = { status: "skipped" };
-    return { results, notice: "daily_limit" };
+  const needed = todo.reduce((s, m) => s + sentChars(m), 0);
+  if (schoolId) {
+    // What was on its way before the read and is no longer after it may be missing from the read.
+    const before = onTheWay.get(schoolId) ?? 0;
+    const used = await charsUsedToday(schoolId);
+    const now = onTheWay.get(schoolId) ?? 0;
+    if (used + Math.max(before, now) + needed > DAILY_CHAR_LIMIT) {
+      for (const m of todo) results[m.id] = { status: "skipped" };
+      return { results, notice: "daily_limit" };
+    }
+    onTheWay.set(schoolId, now + needed);
   }
 
   let notice: TranslateOutcome["notice"];
-  for (let start = 0; start < todo.length; start += MAX_BATCH) {
-    const batch = todo.slice(start, start + MAX_BATCH);
+  const translateBatch = async (batch: MessageRow[]): Promise<void> => {
     let translated: Map<number, { sourceLang: string; text: string }>;
     try {
       translated = await callModel(client, target, batch);
@@ -241,34 +288,30 @@ export async function translateMessages(
       logger.warn({ err: err instanceof Error ? err.message : err }, "chat translation failed");
       for (const m of batch) results[m.id] = { status: "skipped" };
       notice = "unavailable";
-      continue;
+      return;
     }
 
     const rows: Record<string, unknown>[] = [];
     const langUpdates: { id: string; lang: string }[] = [];
     batch.forEach((m, i) => {
       const t = translated.get(i);
-      if (!t) {
-        results[m.id] = { status: "skipped" };
-        return;
-      }
-      const same = t.sourceLang === target || t.text.trim() === m.content.trim();
-      results[m.id] = same ? { status: "same" } : { status: "translated", text: t.text, sourceLang: t.sourceLang };
+      const same = !!t && (t.sourceLang === target || t.text.trim() === m.content.trim());
+      results[m.id] = !t ? { status: "skipped" } : same ? { status: "same" } : { status: "translated", text: t.text, sourceLang: t.sourceLang };
       rows.push({
         message_id: m.id,
         lang: target,
-        text: same ? null : t.text,
-        source_lang: t.sourceLang || null,
-        content_hash: hashContent(m.content),
+        text: !t || same ? null : t.text,
+        source_lang: t?.sourceLang || null,
+        content_hash: t ? hashContent(m.content) : alone.has(m.id) ? failedTwice(m) : failedOnce(m),
         school_id: schoolId,
         // What this message has cost today, not only its last text: translated
         // again after an edit, the row was replaced and kept its first date,
         // so editing and translating one message over and over was never
         // counted and went to the model without end.
-        chars: Math.min(m.content.length, MAX_MESSAGE_CHARS) + usedToday(byId.get(m.id)),
+        chars: sentChars(m) + usedToday(byId.get(m.id)),
         created_at: new Date().toISOString(),
       });
-      if (!m.lang && /^[a-z]{2}$/.test(t.sourceLang)) langUpdates.push({ id: m.id, lang: t.sourceLang });
+      if (t && !m.lang && /^[a-z]{2}$/.test(t.sourceLang)) langUpdates.push({ id: m.id, lang: t.sourceLang });
     });
 
     if (rows.length) {
@@ -278,9 +321,29 @@ export async function translateMessages(
         .upsert(rows, { onConflict: "message_id,lang" });
       if (error) logger.warn({ err: error.message }, "could not store chat translations");
     }
-    // Remember each message's language so readers of that language skip it next time.
-    for (const u of langUpdates) {
-      void supabaseAdmin.from("chat_messages").update({ lang: u.lang }).eq("id", u.id).is("lang", null);
+    // Remember each message's language so readers of that language skip it next
+    // time (a query that nothing waits for is never sent). Not one that has
+    // been edited: what was translated may no longer be what it says.
+    for (const lang of new Set(langUpdates.map((u) => u.lang))) {
+      const { error } = await supabaseAdmin
+        .from("chat_messages")
+        .update({ lang })
+        .in("id", langUpdates.filter((u) => u.lang === lang).map((u) => u.id))
+        .is("lang", null)
+        .is("edited_at", null);
+      if (error) logger.warn({ err: error.message }, "could not store the language of chat messages");
+    }
+  };
+  try {
+    const batches = inBatches(todo, alone);
+    for (let i = 0; i < batches.length; i += BATCHES_AT_ONCE) {
+      await Promise.all(batches.slice(i, i + BATCHES_AT_ONCE).map(translateBatch));
+    }
+  } finally {
+    if (schoolId) {
+      const left = (onTheWay.get(schoolId) ?? 0) - needed;
+      if (left > 0) onTheWay.set(schoolId, left);
+      else onTheWay.delete(schoolId);
     }
   }
   return { results, notice };

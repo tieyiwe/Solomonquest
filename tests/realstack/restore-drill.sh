@@ -41,6 +41,24 @@ insert into auth.users (id, email) values ('00000000-0000-4000-8000-0000000000e1
 update public.profiles set role = 'student', school_id = '00000000-0000-4000-8000-0000000000a1', first_name = 'Kept', last_name = 'Child' where id = '00000000-0000-4000-8000-0000000000e1';
 update public.profiles set role = 'student', school_id = '00000000-0000-4000-8000-0000000000a1', first_name = 'Deleted', last_name = 'Child' where id = '00000000-0000-4000-8000-0000000000e2';
 insert into public.school_memberships (user_id, school_id, role) values ('00000000-0000-4000-8000-0000000000e1', '00000000-0000-4000-8000-0000000000a1', 'student'), ('00000000-0000-4000-8000-0000000000e2', '00000000-0000-4000-8000-0000000000a1', 'student') on conflict do nothing;
+-- What a real school has and an old file's "what existed before" step must leave
+-- alone when every file runs again: tuition the school recorded itself (on the
+-- charge, and on no charge in particular), a teacher's hidden material, a
+-- website the school took down.
+insert into public.courses (id, school_id, title) values ('00000000-0000-4000-8000-0000000000c1', '00000000-0000-4000-8000-0000000000a1', 'Drill course');
+insert into public.course_resources (course_id, title, resource_type, is_published) values ('00000000-0000-4000-8000-0000000000c1', 'Answer key', 'link', false);
+insert into public.tuition_payments (id, school_id, student_id, amount_cents, payment_method, status) select ('00000000-0000-4000-8000-0000000000d' || g)::uuid, '00000000-0000-4000-8000-0000000000a1', '00000000-0000-4000-8000-0000000000e1', 10000, 'full', 'paid' from generate_series(1, 3) g;
+insert into public.tuition_installments (payment_id, installment_number, amount_cents, status, paid_at, due_date) select ('00000000-0000-4000-8000-0000000000d' || g)::uuid, 1, 10000, 'paid', now(), current_date from generate_series(1, 2) g;
+insert into public.tuition_ledger_entries (school_id, student_id, payment_id, installment_id, amount_cents, kind, method, source, paid_on, receipt_number)
+  select '00000000-0000-4000-8000-0000000000a1', '00000000-0000-4000-8000-0000000000e1', case when p.id::text like '%d1' then p.id end, case when p.id::text like '%d1' then i.id end, 10000, 'payment', 'cash', 'manual', current_date, 'R-' || right(p.id::text, 2)
+    from public.tuition_payments p left join public.tuition_installments i on i.payment_id = p.id;
+insert into public.school_creation_requests (requester_id, requester_name, requester_email, suggested_school_name, status, school_id, reason, website) values ('00000000-0000-4000-8000-0000000000e1', 'Kept Child', 'kept@drill.test', 'Drill School', 'approved', '00000000-0000-4000-8000-0000000000a1', 'Words for the platform only', 'https://old.drill.test');
+-- The same, round 2: a feature the school switched off for a role, a quiz with
+-- no limit on tries (the old column beside it says 1), an invitation that ran
+-- out and can be sent again.
+insert into public.role_permissions (school_id, role, feature, is_enabled) values ('00000000-0000-4000-8000-0000000000a1', 'student', 'chat', false);
+insert into public.quizzes (course_id, title, attempt_limit) values ('00000000-0000-4000-8000-0000000000c1', 'As often as you like', null);
+insert into public.invitations (email, role, school_id, expires_at, status) values ('late@drill.test', 'teacher', '00000000-0000-4000-8000-0000000000a1', now() - interval '10 days', 'pending');
 select public.purge_user('00000000-0000-4000-8000-0000000000e2');
 select public.purge_school('00000000-0000-4000-8000-0000000000a2');
 SQL

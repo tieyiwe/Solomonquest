@@ -6,7 +6,7 @@ import { useState } from "react";
 import { AnnouncementsPanel } from "@/components/AnnouncementsPanel";
 import { useParams, Link } from "wouter";
 import { CourseAssignmentsList } from "@/pages/student/StudentAssignments";
-import { formatScheduleDate } from "@/components/assignments/Schedule";
+import { LockedLabel } from "@/components/assignments/Schedule";
 import { StudentLayout } from "@/components/layout/StudentLayout";
 import { useAuth } from "@/contexts/AuthContext";
 import {
@@ -49,7 +49,6 @@ import {
   FileQuestion,
   AlertCircle,
   CheckCircle2,
-  Lock,
 } from "lucide-react";
 import { isValid } from "date-fns";
 import { t } from "@/i18n";
@@ -93,6 +92,9 @@ interface Quiz {
   /** Set by the API before the quiz's start date (title and dates only). */
   not_open_yet?: boolean;
   opens_at?: string | null;
+  /** ... or while something earlier in the course has to be done first. */
+  locked?: boolean;
+  lock_title?: string | null;
 }
 
 interface VideoSession {
@@ -307,11 +309,8 @@ function QuizzesTab({ courseId }: { courseId: string }) {
                 )}
               </div>
             </div>
-            {quiz.not_open_yet ? (
-              <span className="shrink-0 text-xs font-medium text-muted-foreground inline-flex items-center gap-1" data-testid="opens-label">
-                <Lock className="h-3 w-3 shrink-0" />
-                {t("assignment.schedule.opens", { date: formatScheduleDate(quiz.opens_at) })}
-              </span>
+            {quiz.not_open_yet || quiz.locked ? (
+              <LockedLabel opensAt={quiz.opens_at} lockTitle={quiz.lock_title} />
             ) : (
               <Button size="sm" asChild className="ml-auto">
                 <Link href={`/dashboard/student/quiz/${quiz.id}`}>

@@ -4,6 +4,7 @@ import { supabaseAdmin } from "./supabase";
 import { isSmtpConfigured, sendGenericNotificationEmail } from "./email";
 import { logger } from "./logger";
 import { must } from "./must";
+import { inTurn } from "./checkoutGuard";
 import { localize, recipientLocales, type Locale, type Localized } from "../i18n";
 import { mentionsHidden } from "./deletedPrograms";
 import { schoolRolesOf, type SchoolRole } from "./tenant";
@@ -93,6 +94,11 @@ export interface DeliveryOptions {
   dedupeWindowSeconds?: number;
   /** One unread row per person for this key (chat channel, message thread, forum topic). */
   collapseKey?: string;
+  /**
+   * At most this many of its e-mails an hour to one person (the in-app
+   * notices still come). A collapseKey has its own: COLLAPSED_EMAILS_AN_HOUR.
+   */
+  emailCap?: { key: string; anHour: number };
   /** Security / account notices: sent whatever the person's notification choices. */
   transactional?: boolean;
   /** Set false for in-app only, or (inApp false) for e-mail only. */
@@ -135,7 +141,19 @@ const APP_URL = appUrl();
 const ID_CHUNK = 200;
 const INSERT_CHUNK = 500;
 const EMAIL_CONCURRENCY = 5;
-const COLLAPSED_EMAIL_WINDOW_SECONDS = 3600;
+const EMAIL_CAP_WINDOW_SECONDS = 3600;
+// Reading a conversation reads its notice, so the next message made a new one,
+// with an e-mail: two people chatting with the page open got an e-mail for
+// every single message.
+const COLLAPSED_EMAILS_AN_HOUR = 3;
+
+/** Whether this person may get one more e-mail for this key in the hour. */
+async function emailAllowed(key: string, userId: string, anHour: number): Promise<boolean> {
+  for (let i = 0; i < anHour; i++) {
+    if (await claimNotificationEvent(`${key}:email:${userId}${i ? `:${i + 1}` : ""}`, EMAIL_CAP_WINDOW_SECONDS)) return true;
+  }
+  return false;
+}
 
 function chunk<T>(items: T[], size: number): T[][] {
   const out: T[][] = [];
@@ -435,59 +453,65 @@ async function deliverOnce(n: DeliveryOptions, progress: { claimed: boolean }): 
   const allows = (p: Profile, channel: "in_app" | "email") => n.transactional === true || prefAllows(p.notification_prefs, channel, category);
   const inAppTargets = n.inApp === false ? [] : profiles.filter((p) => allows(p, "in_app"));
   // A busy conversation: people who still have an unread one get it updated.
+  // One delivery at a time per conversation: ten messages sent at once each
+  // found no unread notice and made one, with its e-mail.
   const collapsed = new Set<string>();
-  if (n.collapseKey && inAppTargets.length) {
-    for (const part of chunk(inAppTargets.map((p) => p.id), ID_CHUNK)) {
-      const { data } = await supabaseAdmin
-        .from("notifications")
-        .select("id, user_id")
-        .in("user_id", part)
-        .eq("is_read", false)
-        .eq("metadata->>collapseKey", n.collapseKey);
-      const byLocale = new Map<Locale, string[]>();
-      for (const row of (data ?? []) as { id: string; user_id: string }[]) {
-        collapsed.add(row.user_id);
-        const locale = locales.get(row.user_id) ?? "en";
-        byLocale.set(locale, [...(byLocale.get(locale) ?? []), row.id]);
-      }
-      for (const [locale, rowIds] of byLocale) {
-        const text = textIn(locale);
-        await supabaseAdmin
+  const writeRows = async (): Promise<number> => {
+    if (n.collapseKey && inAppTargets.length) {
+      for (const part of chunk(inAppTargets.map((p) => p.id), ID_CHUNK)) {
+        const { data } = await supabaseAdmin
           .from("notifications")
-          .update({ title: text.title, body: text.body, created_at: new Date().toISOString() })
-          .in("id", rowIds);
+          .select("id, user_id")
+          .in("user_id", part)
+          .eq("is_read", false)
+          .eq("metadata->>collapseKey", n.collapseKey);
+        const sameText = new Map<string, { locale: Locale; link: string | null; rowIds: string[] }>();
+        for (const row of (data ?? []) as { id: string; user_id: string }[]) {
+          collapsed.add(row.user_id);
+          const locale = locales.get(row.user_id) ?? "en";
+          const link = linkFor(row.user_id);
+          const key = `${locale} ${link ?? ""}`;
+          const group = sameText.get(key) ?? { locale, link, rowIds: [] };
+          group.rowIds.push(row.id);
+          sameText.set(key, group);
+        }
+        for (const { locale, link, rowIds } of sameText.values()) {
+          const text = textIn(locale);
+          // The link too: it named the newest message and opened the first.
+          await supabaseAdmin
+            .from("notifications")
+            .update({ title: text.title, body: text.body, link, metadata, created_at: new Date().toISOString() })
+            .in("id", rowIds);
+        }
       }
     }
-  }
-  const rows = inAppTargets
-    .filter((p) => !collapsed.has(p.id))
-    .map((p) => ({
-      id: randomUUID(),
-      user_id: p.id,
-      type: n.type,
-      title: textFor(p.id).title,
-      body: textFor(p.id).body,
-      link: linkFor(p.id),
-      metadata,
-      is_read: false,
-      school_id: schoolId,
-    }));
-  const inApp = await insertRows(rows);
+    return insertRows(inAppTargets
+      .filter((p) => !collapsed.has(p.id))
+      .map((p) => ({
+        id: randomUUID(),
+        user_id: p.id,
+        type: n.type,
+        title: textFor(p.id).title,
+        body: textFor(p.id).body,
+        link: linkFor(p.id),
+        metadata,
+        is_read: false,
+        school_id: schoolId,
+      })));
+  };
+  const inApp = n.collapseKey ? await inTurn(`notice:${n.collapseKey}`, writeRows) : await writeRows();
 
   // ── e-mail ──────────────────────────────────────────────────────────────
   let emailed = 0;
   if (n.email !== false && isSmtpConfigured()) {
     const inAppIds = new Set(inAppTargets.map((p) => p.id));
-    const targets: Profile[] = [];
-    for (const p of profiles) {
-      if (!p.email || collapsed.has(p.id) || !allows(p, "email")) continue;
-      // Someone with in-app off still gets at most one e-mail an hour per conversation.
-      if (n.collapseKey && !inAppIds.has(p.id) && !(await claimNotificationEvent(`${n.collapseKey}:email:${p.id}`, COLLAPSED_EMAIL_WINDOW_SECONDS))) continue;
-      targets.push(p);
-    }
+    const targets = profiles.filter((p) => p.email && !collapsed.has(p.id) && allows(p, "email"));
     for (const part of chunk(targets, EMAIL_CONCURRENCY)) {
       await Promise.all(
         part.map(async (p) => {
+          // Someone with in-app off gets at most one e-mail an hour per conversation.
+          if (n.collapseKey && !(await emailAllowed(n.collapseKey, p.id, inAppIds.has(p.id) ? COLLAPSED_EMAILS_AN_HOUR : 1))) return;
+          if (n.emailCap && !(await emailAllowed(n.emailCap.key, p.id, n.emailCap.anHour))) return;
           const text = textFor(p.id);
           try {
             // Every interpolated value is escaped by the template.

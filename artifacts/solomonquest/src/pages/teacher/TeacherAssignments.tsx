@@ -74,7 +74,7 @@ import { ExtensionsPanel } from "@/components/assignments/ExtensionsPanel";
 import { GradeBulkActions } from "@/components/bulk/GradeBulkActions";
 import { useBulkSelection } from "@/components/bulk/useBulkSelection";
 import { BulkHeaderCheckbox, BulkRowCheckbox } from "@/components/bulk/BulkActionBar";
-import { refreshGraded } from "@/lib/gradesChanged";
+import { markedMeanwhile, refreshGraded } from "@/lib/gradesChanged";
 import { t } from "@/i18n";
 import { formatDate } from "@/i18n/format";
 import {
@@ -250,21 +250,26 @@ function SubmissionsPanel({
   const queryClient = useQueryClient();
   const selection = useBulkSelection((submissions ?? []).map((sub) => sub.id));
 
-  const handleGrade = (submissionId: string, grade: number, onRefused: () => void) => {
+  const handleGrade = (submissionId: string, grade: number, seenGradedAt: string | null, onRefused: () => void) => {
     if (!Number.isFinite(grade) || grade < 0 || (pointsPossible != null && grade > pointsPossible)) {
       toast.error(t("teacher.gradebook.gradeRange", { max: pointsPossible ?? "∞" }));
       onRefused();
       return;
     }
     gradeSubmission.mutate(
-      { id: submissionId, data: { grade } },
+      { id: submissionId, data: { grade, seenGradedAt } as any },
       {
         onSuccess: () => {
           toast.success(t("teacher.gradebook.gradeSaved"));
           refetch();
           refreshGraded(queryClient);
         },
-        onError: () => { onRefused(); toast.error(t("teacher.gradebook.gradeSaveError")); },
+        onError: (err) => {
+          onRefused();
+          const theirs = markedMeanwhile(err);
+          toast.error(theirs ? t("teacher.gradebook.markedMeanwhile", { grade: theirs.grade ?? "—" }) : t("teacher.gradebook.gradeSaveError"));
+          if (theirs) refetch();
+        },
       }
     );
   };
@@ -289,9 +294,9 @@ function SubmissionsPanel({
               <Skeleton key={i} className="h-10 w-full" />
             ))}
           </div>
-        ) : isError && !submissions ? (
+        ) : !submissions ? (
           <LoadFailed onRetry={() => void refetch()} />
-        ) : submissions && submissions.length > 0 ? (
+        ) : submissions.length > 0 ? (
           <div className="overflow-x-auto">
           <Table>
             <TableHeader>
@@ -391,7 +396,7 @@ function SubmissionsPanel({
                           // Emptied or refused: the score that counts is shown again.
                           const back = () => { box.value = current == null ? "" : String(current); };
                           if (box.value === "") back();
-                          else if (Number(box.value) !== (current == null ? null : Number(current))) handleGrade(sub.id, Number(box.value), back);
+                          else if (Number(box.value) !== (current == null ? null : Number(current))) handleGrade(sub.id, Number(box.value), (sub as any).gradedAt ?? null, back);
                         }}
                         disabled={gradeSubmission.isPending}
                       />
@@ -578,7 +583,7 @@ function AssignmentFormDialog({
             onOpenChange(false);
             onSuccess();
           },
-          onError: (err: any) => toast.error(err?.data?.code === "unsupported_video_link" ? t("video.link.unsupported") : scheduleApiError(err?.data) ?? t("assignment.form.updateError")),
+          onError: (err: any) => toast.error(err?.data?.code === "unsupported_video_link" ? t("video.link.unsupported") : scheduleApiError(err?.data) ?? (err?.data?.code === "points_below_grades" ? String(err.data.error) : t("assignment.form.updateError"))),
         }
       );
     } else {

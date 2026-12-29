@@ -821,6 +821,7 @@ export default function AdminAdmissions() {
   // Who is waiting to be told (one e-mail each, the moment applications open).
   const { data: waitlist, refetch: refetchWaitlist } = useQuery<WaitlistResponse>({ queryKey: WAITLIST_KEY, queryFn: () => api<WaitlistResponse>("/admissions/waitlist") });
   const waiting = waitlist?.waiting ?? 0;
+  const toTell = waitlist?.toTell ?? waiting;
   const [askOpen, setAskOpen] = useState(false);
   // Counted again now: somebody may have joined since this page was opened, and the e-mails can't be taken back.
   const wantOpen = async () => {
@@ -832,7 +833,7 @@ export default function AdminAdmissions() {
       toast.error(t("admin.admissions.toggleFailed"));
       return;
     }
-    const now = read.data?.waiting ?? 0;
+    const now = read.data?.toTell ?? read.data?.waiting ?? 0;
     if (now > 0) setAskOpen(true);
     else void togglePublish();
   };
@@ -1101,7 +1102,7 @@ export default function AdminAdmissions() {
           <AlertDialogContent>
             <AlertDialogHeader>
               <AlertDialogTitle>{t("waitlist.admin.openTitle")}</AlertDialogTitle>
-              <AlertDialogDescription>{t("waitlist.admin.openBody", { count: waiting })}</AlertDialogDescription>
+              <AlertDialogDescription>{t("waitlist.admin.openBody", { count: toTell })}</AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>
               <AlertDialogCancel>{t("common.cancel")}</AlertDialogCancel>

@@ -1,5 +1,6 @@
 import { supabaseAdmin } from "./supabase";
 import { must } from "./must";
+import { logger } from "./logger";
 import { owedByPerson, type Owed } from "./moneyOwed";
 
 /** A super admin's delete takes an account out of every school: which ones, and what stands in the way. */
@@ -41,4 +42,20 @@ export async function purgeAccount(userId: string): Promise<{ message?: string; 
     return (await supabaseAdmin.rpc("purge_user", { p_user: userId })).error;
   }
   return error;
+}
+
+/**
+ * What an account that is gone leaves under its address, not its id: the
+ * invitation it once accepted (name, address, the parents' addresses; only
+ * never-accepted ones expire) and the codes mailed to it. Open invitations
+ * are closed (closeOpenInvitations) and go with the retention job.
+ */
+export async function forgetAddress(email: string | null | undefined): Promise<void> {
+  const to = (email ?? "").trim().toLowerCase();
+  if (!to) return;
+  const results = await Promise.all([
+    supabaseAdmin.from("invitations").delete().eq("email", to).eq("status", "accepted"),
+    supabaseAdmin.from("application_email_codes").delete().eq("email", to),
+  ]);
+  for (const { error } of results) if (error) logger.warn({ err: error.message }, "[delete] what was kept under the address could not all be removed");
 }

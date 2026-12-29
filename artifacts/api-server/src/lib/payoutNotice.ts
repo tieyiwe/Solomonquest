@@ -17,7 +17,7 @@ import { msg } from "../i18n";
 export function tellOwnerPayoutChanged(opts: {
   schoolId: string;
   actorId: string | null | undefined;
-  kind: "zelle" | "stripe" | "instructions" | "donations";
+  kind: "zelle" | "zelle_details" | "stripe" | "instructions" | "donations";
   /** Zelle: the new recipient ("Name, handle"), or null when Zelle was switched off. */
   recipient?: string | null;
 }): void {
@@ -39,6 +39,8 @@ export function tellOwnerPayoutChanged(opts: {
       body:
         opts.kind === "stripe"
           ? msg("notifications.payout_changed.body_stripe", { name, school: schoolName })
+          : opts.kind === "zelle_details"
+            ? msg("notifications.payout_changed.body_zelle_details", { name, school: schoolName })
           : opts.kind === "instructions"
             ? msg("notifications.payout_changed.body_instructions", { name, school: schoolName })
             : opts.kind === "donations"

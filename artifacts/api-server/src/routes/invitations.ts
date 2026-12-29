@@ -11,9 +11,10 @@ import { PROGRAM_CLOSED, anyClosed } from "../lib/closedPrograms";
 import { notifyUsers } from "../lib/notifications";
 import { has, localeForEmail, msg, recipientLocale, t } from "../i18n";
 import { logPlatformAction } from "../lib/auditLog";
-import { ensureMembership, getMembership, isMembershipRole, unassignFromSchoolCourses, upsertMembership } from "../lib/memberships";
+import { clearTestMode, ensureMembership, getMembership, isMembershipRole, removeMembership, setActiveSchool, setMemberRole, unassignFromSchoolCourses, upsertMembership, type MembershipRole } from "../lib/memberships";
 import { studentLimit } from "../lib/platformLimits";
 import { schoolRoleOf } from "../lib/tenant";
+import { isSuspendedIn, MEMBER_SUSPENDED } from "../lib/memberSuspensions";
 import { must } from "../lib/must";
 import { invalidateCachedProfile } from "../lib/profileCache";
 import { isHiddenProgram, PROGRAM_DELETED, withoutHiddenCourses } from "../lib/deletedPrograms";
@@ -65,7 +66,7 @@ async function schoolOpen(schoolId: string): Promise<boolean> {
 const HELD_DAYS = 365;
 
 export type CreateInviteResult =
-  | { ok: true; invitation: Record<string, unknown> }
+  | { ok: true; invitation: Record<string, unknown>; emailed: boolean | null }
   | { ok: false; email: string; error: string; code?: string };
 
 /**
@@ -180,7 +181,13 @@ export async function createInvitation(params: CreateInviteParams): Promise<Crea
     return { ok: false, email, error: "Failed to create invitation" };
   }
 
-  if (sendEmail) await sendInvitationEmail(invitation, invitedBy);
+  // One whose e-mail didn't leave waits like the held ones ("Not sent yet",
+  // with its Send button). It was listed as sent, and the person never heard.
+  const emailed = sendEmail ? await sendInvitationEmail(invitation, invitedBy) : null;
+  if (emailed === false) {
+    const { error } = await supabaseAdmin.from("invitations").update({ email_status: "held", expires_at: new Date(Date.now() + HELD_DAYS * 86_400_000).toISOString() }).eq("id", invitation.id as string);
+    if (error) console.error("[invitations] could not mark as not sent:", error.message);
+  }
 
   logPlatformAction({
     action: sendEmail ? "invitation.sent" : "invitation.created_held",
@@ -188,10 +195,10 @@ export async function createInvitation(params: CreateInviteParams): Promise<Crea
     targetType: "invitation",
     targetId: invitation.id as string,
     targetName: email,
-    metadata: { role, ...(sendEmail ? {} : { held: true }) },
+    metadata: { role, ...(sendEmail ? { emailed } : { held: true }) },
   });
 
-  return { ok: true, invitation };
+  return { ok: true, invitation, emailed };
 }
 
 /** A student invitation that would enrol them in a closed program. */
@@ -299,6 +306,8 @@ export async function linkOrInviteParents(opts: {
         .eq("role", "parent")
         .eq("student_id", opts.studentId)
         .eq("status", "pending")
+        // One that ran out opens nothing: they are invited again.
+        .gt("expires_at", new Date().toISOString())
         .limit(1));
       if ((pending ?? []).length > 0) { out.push({ email, outcome: "already" }); continue; }
       const r = await createInvitation({
@@ -367,7 +376,7 @@ router.post(
         return;
       }
 
-      res.status(201).json({ invitation: result.invitation });
+      res.status(201).json({ invitation: result.invitation, emailed: result.emailed });
     } catch (err: any) {
       console.error("[invitations] Unhandled error in POST /invitations:", err);
       res.status(500).json({ error: err?.message ?? "Internal server error" });
@@ -428,7 +437,9 @@ router.post(
           invitedBy: userId ?? "",
         });
         results.push(
-          result.ok ? { email, success: true } : { email, success: false, error: result.error, ...(result.code ? { code: result.code } : {}) }
+          result.ok && result.emailed === false
+            ? { email, success: false, error: "The invitation is saved, but its email could not be sent. Send it again from the list of invitations." }
+            : result.ok ? { email, success: true } : { email, success: false, error: result.error, ...(result.code ? { code: result.code } : {}) }
         );
       }
 
@@ -524,7 +535,8 @@ router.post(
         res.status(404).json({ error: "Invitation not found" });
         return;
       }
-      if (invitation.status !== "pending") {
+      // "expired": one that had run out when an SQL file closed those. It can be sent again too.
+      if (invitation.status === "accepted") {
         res.status(409).json({ error: "This invitation has already been accepted", code: "already_accepted" });
         return;
       }
@@ -536,14 +548,16 @@ router.post(
       const wasHeld = (invitation as Record<string, unknown>).email_status === "held";
       const { error: upError } = await supabaseAdmin
         .from("invitations")
-        .update({ expires_at: expiresAt, ...(wasHeld ? { email_status: "sent" } : {}) })
+        .update({ status: "pending", expires_at: expiresAt, ...(wasHeld ? { email_status: "sent" } : {}) })
         .eq("id", invitation.id)
-        .eq("school_id", schoolId);
+        .eq("school_id", schoolId)
+        .neq("status", "accepted");
       if (upError) {
         res.status(500).json({ error: "Failed to update the invitation" });
         return;
       }
       const sent = await sendInvitationEmail(invitation, userId ?? "");
+      if (!sent && wasHeld) await supabaseAdmin.from("invitations").update({ email_status: "held" }).eq("id", invitation.id).eq("school_id", schoolId);
       logPlatformAction({
         action: wasHeld ? "invitation.sent" : "invitation.resent",
         performedBy: userId,
@@ -552,6 +566,10 @@ router.post(
         targetName: invitation.email as string,
         metadata: { role: invitation.role, held: wasHeld, emailed: sent },
       });
+      if (!sent) {
+        res.status(502).json({ error: "The email could not be sent. Try again later.", code: "email_failed" });
+        return;
+      }
       res.json({ success: true, emailed: sent, expiresAt });
     } catch (err: any) {
       console.error("[invitations] Unhandled error in POST /invitations/:id/send:", err);
@@ -808,6 +826,13 @@ router.post(
         return;
       }
 
+      // Suspended by this school: it stays closed to them, and accepting would
+      // make it the school they work in. Good again once the school lifts it.
+      if (await isSuspendedIn(userId!, invitation.school_id as string)) {
+        res.status(403).json(MEMBER_SUSPENDED);
+        return;
+      }
+
       // Its program closed since it was sent: refused before anything changes,
       // rather than let in without the program it was for.
       if (await invitedIntoClosed(invitation)) {
@@ -862,14 +887,16 @@ router.post(
 
       invalidateCachedProfile(userId!);
 
-      // A teacher (or staff member) of this school who accepts a student or
+      // A teacher of this school who accepts a student, staff or
       // parent invitation to it is no longer the teacher of its courses:
       // course access trusts the course's teacher, whatever their role, so
       // they kept rosters and grading as a "student". The same rule as a
       // role change or a removal (lib/memberships.ts).
-      if (current && current.role !== invitation.role && (invitation.role === "student" || invitation.role === "parent")) {
+      if (current && current.role !== invitation.role && ["student", "parent", "staff"].includes(invitation.role as string)) {
         await unassignFromSchoolCourses(userId!, invitation.school_id);
       }
+      // Nor does a Test Mode given for the old role go on.
+      if (current && current.role !== invitation.role) await clearTestMode(userId!);
 
       // Auto-enroll user in school's public chat channels (non-blocking)
       enrollUserInSchoolChannels(userId!, invitation.school_id, invitation.invited_by).catch((e) =>
@@ -927,22 +954,11 @@ router.post(
       }
 
       // Past grades imported for this email while the invitation was
-      // pending (prior-grades.sql) now belong to the account, and the parent
-      // emails from the import are linked or invited.
+      // pending (prior-grades.sql) now belong to the account.
       if (invitation.role === "student") {
         claimPendingPriorGrades(userId!, invitation.email, [invitation.school_id]).catch((e) =>
           console.warn("[invitations] prior grades claim error:", e)
         );
-        const parentEmails = (invitation as Record<string, unknown>).parent_emails;
-        if (Array.isArray(parentEmails) && parentEmails.length > 0) {
-          linkOrInviteParents({
-            studentId: userId!,
-            schoolId: invitation.school_id,
-            emails: (parentEmails as unknown[]).map(String),
-            invitedBy: invitation.invited_by ?? "",
-            sendEmail: true,
-          }).catch((e) => console.warn("[invitations] parent invite error:", e));
-        }
       }
 
       // A parent invitation links the new account to the student it was
@@ -980,6 +996,25 @@ router.post(
         return;
       }
       const firstAccept = (claimed ?? []).length > 0;
+      // Not there to mark: an admin deleted it while it was being accepted, and
+      // was told so. What was done above is taken back (they stayed in).
+      if (!firstAccept && !must(await supabaseAdmin.from("invitations").select("id").eq("id", invitation.id).maybeSingle())) {
+        await takeBackAccept(userId!, invitation.school_id as string, current?.role ?? null, (callerProfile?.school_id as string | null) ?? null);
+        res.status(410).json({ code: "invitation_cancelled", error: "This invitation has been cancelled. Contact the school." });
+        return;
+      }
+      // The parent emails from the import, linked or invited by one request only
+      // (the same link accepted twice at once invited each parent twice).
+      const parentEmails = (invitation as Record<string, unknown>).parent_emails;
+      if (firstAccept && invitation.role === "student" && Array.isArray(parentEmails) && parentEmails.length > 0) {
+        linkOrInviteParents({
+          studentId: userId!,
+          schoolId: invitation.school_id,
+          emails: (parentEmails as unknown[]).map(String),
+          invitedBy: invitation.invited_by ?? "",
+          sendEmail: true,
+        }).catch((e) => console.warn("[invitations] parent invite error:", e));
+      }
       if (firstAccept) notifyInviterOfAcceptance(invitation as Record<string, unknown>, userId!);
 
       // Send welcome email (non-blocking)
@@ -1008,6 +1043,15 @@ router.post(
     }
   }
 );
+
+/** Puts someone back as they were before an invitation that was deleted meanwhile: out of the school, or in the role they had there. */
+async function takeBackAccept(userId: string, schoolId: string, roleBefore: MembershipRole | null, schoolBefore: string | null): Promise<void> {
+  if (roleBefore) await setMemberRole(userId, schoolId, roleBefore);
+  else await removeMembership(userId, schoolId);
+  // Back to the school they were working in.
+  const was = schoolBefore && schoolBefore !== schoolId ? await getMembership(userId, schoolBefore) : null;
+  if (was) await setActiveSchool(userId, was.schoolId, was.role);
+}
 
 /**
  * A staff invitation was accepted: the person who sent it hears that the

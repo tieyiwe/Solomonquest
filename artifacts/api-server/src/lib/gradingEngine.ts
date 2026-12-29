@@ -33,11 +33,23 @@ export interface GradeSubmissionParams {
   gradedBy: string | undefined;
   /** Default true: notify the student + linked parents. */
   notify?: boolean;
+  /** When the mark the marker's page showed was given (null: none). Left out: not checked. */
+  seenGradedAt?: string | null;
 }
 
 export type GradeSubmissionResult =
   | { ok: true; submission: Record<string, unknown> }
-  | { ok: false; status: number; error: string };
+  | { ok: false; status: number; error: string; code?: string; grade?: number | null; gradedAt?: string | null };
+
+/** The refusal when someone else marked it since the page that is saving was loaded. */
+export const MARKED_MEANWHILE = { code: "marked_meanwhile", error: "Someone else marked this while you had it open. Reload to see their mark, then change it if you need to." } as const;
+
+const meanwhile = (s: Record<string, unknown>): GradeSubmissionResult => ({
+  ok: false, status: 409, ...MARKED_MEANWHILE,
+  // The score as given, before any late penalty: what the marker's box shows.
+  grade: ((s.raw_grade ?? s.grade) as number | null | undefined) ?? null,
+  gradedAt: (s.graded_at as string | null) ?? null,
+});
 
 export async function gradeSubmission(params: GradeSubmissionParams): Promise<GradeSubmissionResult> {
   const { submissionId, grade, rubricScores, feedback, gradedBy } = params;
@@ -66,6 +78,10 @@ export async function gradeSubmission(params: GradeSubmissionParams): Promise<Gr
     rubric: { id: string; name: string; maxPoints: number }[] | null;
     courses: { id: string; school_id: string | null } | null;
   } | null;
+
+  const gradedAt = (existing.graded_at as string | null) ?? null;
+  const instant = (v: string | null) => (v ? Date.parse(v) : null);
+  if (params.seenGradedAt !== undefined && instant(params.seenGradedAt) !== instant(gradedAt)) return meanwhile(existing);
 
   const updates: Record<string, unknown> = {
     status: "graded",
@@ -143,6 +159,8 @@ export async function gradeSubmission(params: GradeSubmissionParams): Promise<Gr
   // and grades what is there now).
   let write = supabaseAdmin.from("submissions").update(updates).eq("id", submissionId);
   write = existing.submitted_at ? write.eq("submitted_at", existing.submitted_at as string) : write.is("submitted_at", null);
+  // Nor over a mark given in that moment, when the page says what it showed.
+  if (params.seenGradedAt !== undefined) write = gradedAt ? write.eq("graded_at", gradedAt) : write.is("graded_at", null);
   const { data: updated, error: updateError } = await write.select().maybeSingle();
 
   if (updateError) {
@@ -150,6 +168,10 @@ export async function gradeSubmission(params: GradeSubmissionParams): Promise<Gr
     return { ok: false, status: 500, error: "The grade could not be saved. Please try again." };
   }
   if (!updated) {
+    if (params.seenGradedAt !== undefined) {
+      const { data: now } = await supabaseAdmin.from("submissions").select("*").eq("id", submissionId).maybeSingle();
+      if (now && instant((now.graded_at as string | null) ?? null) !== instant(gradedAt)) return meanwhile(now);
+    }
     return { ok: false, status: 409, error: "The student handed in this work again just now. Reload to see it, then grade it." };
   }
 
@@ -163,7 +185,8 @@ export async function gradeSubmission(params: GradeSubmissionParams): Promise<Gr
     assignment_id: existing.assignment_id,
     submission_id: existing.id,
     grade: String(finalGrade),
-    feedback: feedback ?? null,
+    // As the submission keeps it: a new score alone took it off the transcript.
+    feedback: (feedback !== undefined ? feedback : (existing.feedback as string | null)) ?? null,
     graded_at: updates.graded_at,
   };
   const recordTranscript = async () => (await supabaseAdmin.from("transcripts").upsert(transcript, { onConflict: "submission_id" })).error;
@@ -281,7 +304,10 @@ export async function computeCourseGrade(courseId: string, studentId: string, op
       .from("assignments")
       .select("id, points_possible, submissions:submissions(grade, student_id)")
       .eq("course_id", courseId)
-      .eq("is_published", true),
+      .eq("is_published", true)
+      // This student's only: the database hands over at most 1,000 rows of an
+      // embedded list, and in a bigger course theirs could be left out.
+      .eq("submissions.student_id", studentId),
     // "*": tolerates a database without release_scores_immediately.
     supabaseAdmin.from("quizzes").select("*").eq("course_id", courseId),
     supabaseAdmin.from("attendance").select("status").eq("course_id", courseId).eq("student_id", studentId),
