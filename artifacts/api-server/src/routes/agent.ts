@@ -5,6 +5,7 @@ import { getAnthropicClient, AGENT_MODEL, AGENT_MODEL_FAST } from "../lib/anthro
 import { sendBroadcastEmail } from "../lib/email";
 import { recipientLocales } from "../i18n";
 import { schoolMemberIds } from "../lib/notifications";
+import { announcementProblem } from "./announcements";
 import { isFeatureEnabled } from "../lib/featureFlags";
 import { isHiddenCourse } from "../lib/deletedPrograms";
 import { suspendedInSchool } from "../lib/memberSuspensions";
@@ -632,6 +633,11 @@ router.post(
           res.status(400).json({ error: "message, target_role, and send_at are required" });
           return;
         }
+        // The same as POST /reminders: it is e-mailed to every one of them.
+        if (typeof message !== "string" || message.length > 2000) {
+          res.status(400).json({ error: "A reminder can be at most 2,000 characters" });
+          return;
+        }
 
         const sendAtDate = new Date(send_at);
         if (isNaN(sendAtDate.getTime()) || sendAtDate <= new Date()) {
@@ -711,8 +717,9 @@ router.post(
           is_pinned?: boolean;
         };
 
-        if (!title) {
-          res.status(400).json({ error: "title is required" });
+        const problem = announcementProblem(title, content);
+        if (problem) {
+          res.status(400).json(problem);
           return;
         }
         if (userRole !== "admin" && userRole !== "super_admin" && userRole !== "teacher") {
@@ -755,7 +762,7 @@ router.post(
           .from("announcements")
           .insert({
             school_id: schoolId,
-            title,
+            title: title as string,
             content: content ?? null,
             course_id: course_id ?? null,
             is_pinned: is_pinned ?? false,
@@ -878,6 +885,10 @@ router.post(
               )
             );
             sent += results.filter((r) => r.status === "fulfilled").length;
+          }
+          if (sent === 0 && withEmail.length > 0) {
+            res.status(502).json({ error: "The email could not be sent. Try again later.", code: "email_failed" });
+            return;
           }
           result = { recipientCount: recipients.length, sent };
           summary = `Email "${subject}" sent to ${sent} of ${everyone} ${target_role}${everyone === 1 ? "" : "s"}.`;

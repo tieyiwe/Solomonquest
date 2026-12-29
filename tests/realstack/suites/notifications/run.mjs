@@ -357,6 +357,55 @@ await check("chat: one unread notification and one e-mail per channel until it i
   schoolNamedEverywhere();
 });
 
+await check("chat: a conversation both are reading doesn't send an e-mail for every message; ten sent at once make one", async () => {
+  sql(`insert into chat_channels (id, school_id, name, type, created_by) values ('${u("chB")}', '${u("sA")}', 'Burst', 'public', '${u("tA")}'), ('${u("chL")}', '${u("sA")}', 'Live', 'public', '${u("tA")}');
+       insert into chat_channel_members (channel_id, user_id) values ('${u("chB")}', '${u("tA")}'), ('${u("chB")}', '${u("s1")}'), ('${u("chL")}', '${u("tA")}'), ('${u("chL")}', '${u("s1")}')`);
+  await Promise.all(Array.from({ length: 10 }, (_, i) => call("POST", "/chat/channels/chB/messages", "tA", { content: `at once ${i}` })));
+  await quiet();
+  expect(rowsOfType("chat_message").filter((r) => r.user === "s1").length === 1, `ten at once made ${rowsOfType("chat_message").filter((r) => r.user === "s1").length} notices`);
+  expect(mailsTo("s1@x.test").length === 1, `ten at once made ${mailsTo("s1@x.test").length} e-mails`);
+  // s1 has the conversation open: the page marks it read after every message.
+  for (let i = 0; i < 12; i++) {
+    ok(await call("POST", "/chat/channels/chL/messages", "tA", { content: `live ${i}` }), "send");
+    await until(() => Number(one(`select count(*) from notifications where user_id = '${u("s1")}' and body = 'live ${i}'`)) === 1, `notice ${i}`);
+    ok(await call("POST", "/chat/channels/chL/read", "s1"), "read");
+  }
+  await quiet();
+  const live = mailsTo("s1@x.test").length - 1;
+  expect(live >= 1 && live <= 3, `12 messages read as they came made ${live} e-mails`);
+});
+
+await check("a notice that takes the newest message also opens it", async () => {
+  ok(await call("POST", "/messages", "tA", { to_user_id: u("s1"), subject: "First", body: "one" }), "send");
+  await until(() => rowsOfType("new_message").length === 1, "first notice");
+  await quiet();
+  const second = ok(await call("POST", "/messages", "tA", { to_user_id: u("s1"), subject: "Second", body: "two" }), "send");
+  await quiet();
+  const [body, link] = one(`select body || '|' || link from notifications where user_id = '${u("s1")}' and type = 'new_message'`).split("|");
+  expect(body === "Second" && link.includes(second.id), `the notice says "${body}" and opens ${link}, not ${second.id}`);
+});
+
+await check("forum: one member mentioning the same people over and over can't fill their mailboxes; the notices are still there", async () => {
+  sql(`insert into forum_topics (id, school_id, title, content, posted_by) values ('${u("ftM")}', '${u("sA")}', 'Mentions', 'x', '${u("s2")}')`);
+  for (let i = 0; i < 15; i++) ok(await call("POST", "/forum/topics/ftM/comments", "s2", { content: `look ${i}`, mentionedUserIds: [u("s1"), u("tA")] }), "comment");
+  for (let i = 0; i < 8; i++) ok(await call("POST", "/forum/topics", "tA", { title: `T${i}`, content: "x", mentionedUserIds: [u("s1")] }), "topic");
+  await quiet();
+  const n = mailsTo("s1@x.test").length;
+  expect(n >= 1 && n <= 6, `15 mentions by one member and 8 by another made ${n} e-mails to the same person`);
+  expect(one(`select count(distinct link) from notifications where user_id = '${u("s1")}' and type = 'forum_mention'`) === "9", "a topic they were named in has no notice");
+});
+
+await check("announcement: size and types are checked before it is stored and copied to everybody", async () => {
+  const before = one("select count(*) from announcements");
+  for (const [what, b] of [["a 500,000 character text", { title: "Hi", content: "x".repeat(500_000) }], ["a 5,000 character title", { title: "x".repeat(5000) }], ["an object as text", { title: "Hi", content: { a: 1 } }], ["a list as title", { title: ["a"] }], ["a word as pinned", { title: "Hi", isPinned: "yes please" }]]) {
+    const r = await call("POST", "/announcements", "adminA", b);
+    expect(r.status === 400 && r.json?.code, `${what}: ${r.status} ${r.text.slice(0, 120)}`);
+  }
+  expect(one("select count(*) from announcements") === before, "something was stored");
+  ok(await call("POST", "/announcements", "adminA", { title: "Fine", content: "x".repeat(9000), isPinned: true }), "a long one that fits");
+  await quiet();
+});
+
 await check("internal message: counted once in the bell, read with the message, one e-mail per sender until read", async () => {
   const m = ok(await call("POST", "/messages", "tA", { to_user_id: u("s1"), subject: "Homework", body: "Please see me" }), "send");
   await until(() => rowsOfType("new_message").length, "message notice");
@@ -658,6 +707,17 @@ await check("assignments due soon: one batched notice per student, never twice, 
   noCrossSchoolRows();
   linksAreRealPages();
   schoolNamedEverywhere();
+});
+
+await check("assignments due soon: a busy evening elsewhere on the platform doesn't keep a student from being told", async () => {
+  // Hundreds due today at other courses, all told already or with nobody in them; then one of Alpha's.
+  sql(`insert into courses (id, school_id, title) select gen_random_uuid(), '${u("sB")}', 'QX busy';
+       insert into assignments (course_id, title, points_possible, is_published, due_date)
+         select (select id from courses where title = 'QX busy'), 'Busy ' || g, 10, true, now() + interval '5 hours' from generate_series(1, 505) g;
+       insert into assignments (id, course_id, title, points_possible, is_published, due_date) values ('${u("dLate")}', '${u("cA")}', 'Night essay', 10, true, now() + interval '6 hours')`);
+  for (let i = 0; i < 3; i++) { ok(await cron(), "run"); await quiet(); }
+  const told = rowsOfType("assignment_due_soon").filter((r) => /Night essay/.test(r.title + r.body));
+  sameSet(told.map((r) => r.user), ["s1", "s2", "sMul"], "told about the essay");
 });
 
 await check("a teacher of record who is one of the school's admins gets links an admin can open (submission copy, attendance alert, course handed over), also while working in another school", async () => {

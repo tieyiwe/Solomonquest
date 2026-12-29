@@ -527,5 +527,44 @@ await check("health while the database is down, and before SQL files are run: th
   expect(asked === 1, `the log was read ${asked} times`);
 });
 
+await check("converting a PDF: read on its own thread, so a hostile file of a few kilobytes doesn't stop the server for every school", async () => {
+  const zlib = await import("node:zlib");
+  // `pages` pages that all show the same packed text.
+  const pdf = (pages, words) => {
+    const z = zlib.deflateSync(Buffer.from("BT /F1 12 Tf 20 100 Td " + "(readable words) Tj 0 1 Td ".repeat(words) + "ET"), { level: 9 });
+    const o = ["1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n", `2 0 obj<</Type/Pages/Kids[${Array.from({ length: pages }, (_, i) => `${10 + i} 0 R`).join(" ")}]/Count ${pages}>>endobj\n`];
+    for (let i = 0; i < pages; i++) o.push(`${10 + i} 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 200]/Contents 4 0 R/Resources<</Font<</F1 5 0 R>>>>>>endobj\n`);
+    o.push("5 0 obj<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>endobj\n");
+    return Buffer.concat([Buffer.from("%PDF-1.4\n" + o.join("") + `4 0 obj<</Filter/FlateDecode/Length ${z.length}>>stream\n`), z, Buffer.from("\nendstream endobj\ntrailer<</Root 1 0 R>>\n%%EOF")]);
+  };
+  const form = (buf) => { const f = new FormData(); f.append("file", new Blob([buf], { type: "application/pdf" }), "a.pdf"); return f; };
+  const good = await call("POST", "/convert/pdf-to-docx", "tA", form(pdf(2, 5)));
+  expect(good.status === 200 && good.text.startsWith("PK"), `an ordinary PDF: ${good.status} ${good.text.slice(0, 100)}`);
+  expect((await call("POST", "/convert/pdf-to-docx", "s1", form(pdf(1, 1)))).status === 403, "a student converted one");
+  const bad = pdf(400, 20_000);
+  expect(bad.length < 100_000, `${bad.length} bytes`);
+  process.env.PDF_CONVERT_MAX_MS = "3000";
+  try {
+    let longest = 0, last = Date.now();
+    const tick = setInterval(() => { longest = Math.max(longest, Date.now() - last); last = Date.now(); }, 20);
+    const all = await Promise.all(Array.from({ length: 4 }, () => call("POST", "/convert/pdf-to-docx", "tA", form(bad))));
+    longest = Math.max(longest, Date.now() - last);
+    clearInterval(tick);
+    expect(longest < 1500, `the server answered nobody for ${longest} ms`);
+    expect(all.every((r) => (r.status === 400 && r.json?.code === "pdf_too_big") || (r.status === 503 && r.json?.code === "pdf_busy")), all.map((r) => `${r.status} ${r.json?.code}`).join());
+  } finally { delete process.env.PDF_CONVERT_MAX_MS; }
+  await new Promise((r) => setTimeout(r, 300));
+  expect((await call("POST", "/convert/pdf-to-docx", "tA", form(pdf(1, 5)))).status === 200, "the next one is converted");
+  const broken = await call("POST", "/convert/pdf-to-docx", "tA", form(Buffer.from("%PDF-1.4 nothing here")));
+  expect(broken.status === 400 && broken.json?.code === "pdf_unreadable", `a broken one: ${broken.status} ${broken.text.slice(0, 150)}`);
+});
+
+await check("one address sending without end is stopped before its bodies are read", async () => {
+  const send = () => fetch(`${base}/bulk-import/prior-grades`, { method: "POST", headers: { "Content-Type": "application/json", "X-Forwarded-For": "10.77.1.1" }, body: "{not json" }).then(async (r) => { await r.arrayBuffer(); return r.status; });
+  const seen = {};
+  for (let i = 0; i < 3200; i += 100) for (const st of await Promise.all(Array.from({ length: 100 }, send))) seen[st] = (seen[st] ?? 0) + 1;
+  expect(seen[429] >= 150, `3,200 requests of one minute: ${JSON.stringify(seen)}`);
+});
+
 const failed = ctx.finish();
 process.exit(failed ? 1 : 0);

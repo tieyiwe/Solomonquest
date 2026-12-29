@@ -1865,6 +1865,7 @@
     "importPeople": "Importar pessoas",
     "invalidEmail": "Informe um endereço de e-mail válido",
     "invitationDeleted": "Convite excluído",
+    "invitationNotSent": "O convite foi salvo, mas o e-mail não pôde ser enviado. Envie-o novamente na lista de convites.",
     "invitationSent": "Convite enviado para {{email}}",
     "inviteFailed": "Não foi possível enviar o convite",
     "inviteParent": "Convidar responsável",

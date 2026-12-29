@@ -1865,6 +1865,7 @@
     "importPeople": "Importar personas",
     "invalidEmail": "Ingresa un correo electrónico válido",
     "invitationDeleted": "Invitación eliminada",
+    "invitationNotSent": "La invitación se guardó, pero no se pudo enviar su correo. Envíala de nuevo desde la lista de invitaciones.",
     "invitationSent": "Invitación enviada a {{email}}",
     "inviteFailed": "No se pudo enviar la invitación",
     "inviteParent": "Invitar a padre/tutor",

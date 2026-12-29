@@ -86,6 +86,39 @@ await check("the forum list asks about each course once, not once per topic", as
   }
 });
 
+await check("the forum and the chat list count comments and members without reading each one", async () => {
+  moreStudents(1500);
+  const S = (i) => `('5ca1e000-0000-4000-a000-' || lpad(to_hex(${i}), 12, '0'))::uuid`;
+  sql(`insert into forum_topics (id, school_id, title, content, posted_by) select ('f0000000-0000-4000-a000-' || lpad(to_hex(g), 12, '0'))::uuid, '${u("sA")}', 'Topic ' || g, 'x', '${u("tA")}' from generate_series(1, 100) g;
+       insert into forum_comments (topic_id, content, posted_by) select ('f0000000-0000-4000-a000-' || lpad(to_hex(1 + g % 100), 12, '0'))::uuid, 'c', '${u("s1")}' from generate_series(1, 12000) g;
+       insert into chat_channels (id, school_id, name, type, created_by) select ('c0000000-0000-4000-a000-' || lpad(to_hex(g), 12, '0'))::uuid, '${u("sA")}', 'Class ' || g, 'private', '${u("tA")}' from generate_series(1, 8) g;
+       insert into chat_channel_members (channel_id, user_id) select ('c0000000-0000-4000-a000-' || lpad(to_hex(g), 12, '0'))::uuid, ${S("i")} from generate_series(1, 8) g, generate_series(1, 1499) i;
+       insert into chat_channel_members (channel_id, user_id) select ('c0000000-0000-4000-a000-' || lpad(to_hex(g), 12, '0'))::uuid, '${u("s1")}' from generate_series(1, 8) g;`);
+  const f = await counted(() => call("GET", "/forum/topics", "s1"));
+  expect(f.r.json.length === 100 && f.r.json.every((t) => t.commentCount === 120), `comments: ${JSON.stringify(f.r.json.map((t) => t.commentCount)).slice(0, 80)}`);
+  expect(f.queries <= 25, `the forum list made ${f.queries} database requests`);
+  const c = await counted(() => call("GET", "/chat/channels", "s1"));
+  expect(c.r.json.filter((x) => /^Class/.test(x.name)).every((x) => x.memberCount === 1500), `members: ${JSON.stringify(c.r.json.map((x) => x.memberCount))}`);
+  expect(c.queries <= 45, `the chat list made ${c.queries} database requests`);
+});
+
+await check("messages of years ago can still be opened: the inbox and Sent go on past 200, none twice, none missing", async () => {
+  // A broadcast: hundreds in Sent with the very same time.
+  sql(`insert into internal_messages (school_id, from_user_id, to_user_id, subject, body, created_at)
+         select '${u("sA")}', '${u("tA")}', '${u("s1")}', 'Old ' || g, 'x', date_trunc('day', now()) - (g / 150) * interval '1 day' from generate_series(1, 450) g;`);
+  for (const [who, box] of [["s1", "inbox"], ["tA", "sent"]]) {
+    const seen = [];
+    for (let offset = 0; offset < 1000; offset += 200) {
+      const page = ok(await call("GET", `/messages/${box}?offset=${offset}`, who), box);
+      seen.push(...page.map((m) => m.subject));
+      if (page.length < 200) break;
+    }
+    expect(seen.length === 450 && new Set(seen).size === 450, `${box}: ${seen.length} listed, ${new Set(seen).size} different, of 450`);
+    const bad = await call("GET", `/messages/${box}?offset=-5&offset=x`, who);
+    expect(bad.status === 200 && bad.json.length === 200, `a page that is no number: ${bad.status}`);
+  }
+});
+
 await check("deleting a course with a long chat doesn't read every school's chat once per message: every foreign key column has an index", async () => {
   const missing = one(`select coalesce(string_agg(c.conrelid::regclass || '.' || a.attname, ', ' order by 1), '')
     from pg_constraint c join pg_class cl on cl.oid = c.conrelid and cl.relkind = 'r'

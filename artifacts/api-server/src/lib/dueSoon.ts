@@ -18,7 +18,6 @@ import { mentionsHidden } from "./deletedPrograms";
  * cron, on any number of instances. Moving the due date gives a new notice.
  */
 const WINDOW_MS = 24 * 60 * 60 * 1000;
-const MAX_ASSIGNMENTS = 500;
 
 type Row = Record<string, unknown>;
 const dueKey = (a: Row) => `due_soon:${a.id as string}:${a.due_date as string}`;
@@ -41,8 +40,9 @@ export async function dispatchDueSoon(now = new Date()): Promise<number> {
     .eq("is_published", true)
     .gt("due_date", now.toISOString())
     .lte("due_date", until.toISOString())
-    .order("due_date", { ascending: true })
-    .limit(MAX_ASSIGNMENTS);
+    // Every one of them, paged: at most 500, those told already included, kept
+    // the rest of a busy evening from ever being announced.
+    .order("due_date", { ascending: true });
   if (error) {
     logger.warn({ err: error.message }, "[due-soon] assignment lookup failed");
     return 0;

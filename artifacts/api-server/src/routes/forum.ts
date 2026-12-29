@@ -90,7 +90,7 @@ async function getProfile(userId: string) {
  * Through the shared delivery: the "forum" preference, the school's name,
  * and new comments on one topic collapse into one unread notification.
  */
-type ForumNotice = { collapse?: "comments" | "reactions"; email?: boolean };
+type ForumNotice = { collapse?: "comments" | "reactions" | "mentions"; email?: boolean; emailCap?: { key: string; anHour: number } };
 
 async function whoCanSeeTopic(topicId: string, userIds: string[]): Promise<{ ids: string[]; schoolId: string | null }> {
   const { data: topic } = await supabaseAdmin
@@ -150,6 +150,7 @@ function notifyForum(userIds: string[], topicId: string, title: Localized, link:
       metadata: { topicId },
       collapseKey: opts.collapse ? `forum_${opts.collapse}:${topicId}` : undefined,
       email: opts.email,
+      emailCap: opts.emailCap,
     });
   })().catch((err) => logger.error({ err }, "[forum] notification failed"));
 }
@@ -196,7 +197,12 @@ async function recordMentions(
     }))
   );
 
-  notifyForum(unique, target.topicIdForNotice, notifTitle, notifLink, "forum_mention");
+  // Twenty people a comment, and every one was a new notice and e-mail: one
+  // member could fill mailboxes in the school's name.
+  notifyForum(unique, target.topicIdForNotice, notifTitle, notifLink, "forum_mention", {
+    collapse: "mentions",
+    emailCap: { key: `forum_mentions_by:${authorId ?? ""}`, anHour: 5 },
+  });
 }
 
 /**
@@ -355,7 +361,8 @@ async function enrichTopics(topics: Record<string, unknown>[], viewerId?: string
     posterIds.length
       ? supabaseAdmin.from("profiles").select("id, first_name, last_name, avatar_url").in("id", posterIds)
       : Promise.resolve({ data: [] as Record<string, unknown>[] }),
-    supabaseAdmin.from("forum_comments").select("topic_id").in("topic_id", topicIds),
+    // Counted by the database: every comment of the school was read to count them.
+    supabaseAdmin.from("forum_topics").select("id, forum_comments(count)").in("id", topicIds),
     supabaseAdmin.from("forum_reactions").select("topic_id, reaction, user_id").in("topic_id", topicIds),
     supabaseAdmin.from("forum_mentions").select("topic_id, mentioned_user_id").in("topic_id", topicIds),
   ]);
@@ -363,9 +370,8 @@ async function enrichTopics(topics: Record<string, unknown>[], viewerId?: string
   const profileById = new Map((profilesRes.data ?? []).map((p) => [p.id as string, p]));
 
   const commentCountByTopic = new Map<string, number>();
-  for (const c of commentsRes.data ?? []) {
-    const tid = c.topic_id as string;
-    commentCountByTopic.set(tid, (commentCountByTopic.get(tid) ?? 0) + 1);
+  for (const t of (commentsRes.data ?? []) as { id: string; forum_comments: { count: number }[] }[]) {
+    commentCountByTopic.set(t.id, t.forum_comments?.[0]?.count ?? 0);
   }
 
   const reactionRowsByTopic = new Map<string, { reaction: string; user_id: string }[]>();
