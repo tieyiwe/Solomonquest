@@ -736,6 +736,8 @@
  "School assist needs school-assist.sql to be run in the Supabase SQL editor.": "Msaada kwa shule unahitaji school-assist.sql iendeshwe kwenye kihariri cha SQL cha Supabase.",
  "School is not empty ({{1}} students, {{2}} teachers, {{3}} courses). Use the standard deletion workflow.": "Shule si tupu (wanafunzi: {{1}}, walimu: {{2}}, kozi: {{3}}). Tumia utaratibu wa kawaida wa kufuta.",
  "School name must be 1–120 characters": "Jina la shule lazima liwe na herufi 1 hadi 120",
+ "Check the plan, the status and the trial date.": "Angalia mpango, hali na tarehe ya majaribio.",
+ "The amount must be a number, 0 or more.": "Kiasi lazima kiwe nambari, 0 au zaidi.",
  "School not found": "Shule haijapatikana",
  "School not found.": "Shule haijapatikana.",
  "School transfers are switched off on this platform for now. Ask the platform team.": "Uhamisho wa shule umezimwa kwenye jukwaa hili kwa sasa. Wasiliana na timu ya jukwaa.",

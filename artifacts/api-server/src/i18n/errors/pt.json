@@ -736,6 +736,8 @@
  "School assist needs school-assist.sql to be run in the Supabase SQL editor.": "A ajuda à escola precisa que school-assist.sql seja executado no editor SQL do Supabase.",
  "School is not empty ({{1}} students, {{2}} teachers, {{3}} courses). Use the standard deletion workflow.": "A escola não está vazia (alunos: {{1}}, professores: {{2}}, cursos: {{3}}). Use o processo normal de exclusão.",
  "School name must be 1–120 characters": "O nome da escola precisa ter de 1 a 120 caracteres",
+ "Check the plan, the status and the trial date.": "Verifique o plano, o estado e a data do período de teste.",
+ "The amount must be a number, 0 or more.": "O valor deve ser um número, 0 ou mais.",
  "School not found": "Escola não encontrada",
  "School not found.": "Escola não encontrada.",
  "School transfers are switched off on this platform for now. Ask the platform team.": "As transferências de escola estão desativadas nesta plataforma por enquanto. Fale com a equipe da plataforma.",

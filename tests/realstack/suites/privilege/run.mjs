@@ -468,6 +468,23 @@ await check("supervisors: opening a school shows its people only with 'users', i
   expect(JSON.stringify(got) === JSON.stringify(want), `people / log / money: ${JSON.stringify(got)}`);
 });
 
+await check("console: a school's subscription takes a real amount, plan and date (refused in plain words), and a school that isn't there is not found", async () => {
+  const p = "/super-admin/schools/sA/subscription", bad = [];
+  const now = () => sql(`select plan, subscription_status, billing_amount_cents, trial_ends_at from schools where id = '${u("sA")}'`).trim();
+  const before = now();
+  for (const body of [{ billing_amount_cents: null }, { billing_amount_cents: -500 }, { billing_amount_cents: 1.5 }, { plan: "gold" }, { subscription_status: "x" }, { trial_ends_at: "soon" }, {}]) {
+    const r = await call("PATCH", p, "super", body);
+    if (r.status !== 400 || now() !== before) bad.push(`${JSON.stringify(body)}: ${r.status} ${r.text.slice(0, 120)}`);
+  }
+  for (const [path, body] of [["subscription", { plan: "pro" }], ["features", { enabled_features: { chat: true } }]]) {
+    const r = await call("PATCH", `/super-admin/schools/${NOBODY}/${path}`, "super", body);
+    if (r.status !== 404 || r.json?.error !== "School not found") bad.push(`${path} of no school: ${r.status} ${r.text.slice(0, 120)}`);
+  }
+  ok(await call("PATCH", p, "super", { plan: "pro", subscription_status: "trialing", billing_amount_cents: 4900, trial_ends_at: "2027-02-01" }), "the console's own form");
+  expect(now().startsWith("pro|trialing|4900|2027-02-01"), now());
+  expect(!bad.length, bad.join("\n   "));
+});
+
 // ── platform feature flags (super admin console → a school's features) ─────
 
 await check("platform feature flags: chat off closes message translation too; the AI assistant off closes its action route too", async () => {

@@ -613,15 +613,26 @@ router.patch(
       if (billing_amount_cents !== undefined) updates.billing_amount_cents = billing_amount_cents;
       if (trial_ends_at !== undefined) updates.trial_ends_at = trial_ends_at;
 
-      const { data: school, error } = await supabaseAdmin
-        .from("schools")
-        .update(updates)
-        .eq("id", id)
-        .select("id, name")
-        .single();
+      // An emptied amount arrives as null (NaN), and a minus one was stored
+      // and taken off the platform's monthly total; the database's own words
+      // used to be the answer to the rest, as "404".
+      if (updates.billing_amount_cents !== undefined && !(Number.isInteger(billing_amount_cents) && billing_amount_cents! >= 0 && billing_amount_cents! <= 100_000_000)) {
+        res.status(400).json({ error: "The amount must be a number, 0 or more." });
+        return;
+      }
+      if (
+        (plan !== undefined && !["free", "basic", "pro", "enterprise"].includes(plan)) ||
+        (subscription_status !== undefined && !["trialing", "active", "past_due", "canceled"].includes(subscription_status)) ||
+        (trial_ends_at != null && (typeof trial_ends_at !== "string" || Number.isNaN(Date.parse(trial_ends_at)))) ||
+        !Object.keys(updates).length
+      ) {
+        res.status(400).json({ error: "Check the plan, the status and the trial date." });
+        return;
+      }
 
-      if (error || !school) {
-        res.status(404).json({ error: error?.message ?? "School not found" });
+      const school = must(await supabaseAdmin.from("schools").update(updates).eq("id", id).select("id, name").maybeSingle());
+      if (!school) {
+        res.status(404).json({ error: "School not found" });
         return;
       }
 
@@ -664,6 +675,10 @@ router.patch(
       const known = Object.fromEntries(Object.entries(enabled_features).filter(([k, v]) => SCHOOL_FEATURE_KEYS.includes(k) && typeof v === "boolean"));
 
       const current = must(await supabaseAdmin.from("schools").select("enabled_features, name").eq("id", id).maybeSingle());
+      if (!current) {
+        res.status(404).json({ error: "School not found" });
+        return;
+      }
       const merged = { ...((current?.enabled_features as Record<string, boolean>) ?? {}), ...known };
 
       const { error } = await supabaseAdmin.from("schools").update({ enabled_features: merged }).eq("id", id);
