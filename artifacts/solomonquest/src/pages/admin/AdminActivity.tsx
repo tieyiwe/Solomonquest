@@ -184,7 +184,7 @@ export default function AdminActivity() {
             </p>
             <div className="mt-2.5 flex items-baseline gap-3">
               {isLoading ? <Skeleton className="h-10 w-12" /> : <span className="sq-numeral text-[2.75rem] text-foreground">{formatNumber(online?.total ?? 0)}</span>}
-              <h2 id="online-heading" className="text-[1rem] font-medium text-foreground">{t("admin.activity.onlineNowTitle")}</h2>
+              <h2 id="online-heading" className="text-[1rem] font-medium text-foreground">{t("admin.activity.onlineNowTitle", { count: online?.total ?? 0 })}</h2>
             </div>
             <p className="mt-1 text-xs text-muted-foreground">{t("admin.activity.onlineWindow", { count: data?.onlineWindowMinutes ?? 5 })}</p>
             {isLoading ? (

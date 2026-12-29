@@ -4,7 +4,7 @@
 import crypto from "node:crypto";
 
 /** Form controls the accessibility tree has no name for (what a screen reader would call "edit text, blank"). */
-async function unnamedControls(page, c) {
+export async function unnamedControls(page, c) {
   const cdp = await c.newCDPSession(page);
   await cdp.send("Accessibility.enable");
   const { nodes } = await cdp.send("Accessibility.getFullAXTree");

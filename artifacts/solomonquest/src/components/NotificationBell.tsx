@@ -1,3 +1,4 @@
+import { LoadFailed } from "@/components/common/States";
 import { ASSIST_NOTICE_KEY } from "@/components/admin/AssistDoneNotice";
 import { useState, useEffect, useRef, useCallback, useId } from "react";
 import { NotificationDetail } from "@/components/NotificationDetail";
@@ -237,19 +238,33 @@ export function NotificationBell() {
         setOpen(false);
       }
     }
+    // Escape closes it too, and the keyboard is back on the bell.
+    function handleKey(e: KeyboardEvent) {
+      if (e.key !== "Escape") return;
+      setOpen(false);
+      bellRef.current?.focus();
+    }
     document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
+    document.addEventListener("keydown", handleKey);
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+      document.removeEventListener("keydown", handleKey);
+    };
   }, [open]);
 
+  // A list that couldn't be read is not "no notifications".
+  const [notifsFailed, setNotifsFailed] = useState(false);
+  const [msgsFailed, setMsgsFailed] = useState(false);
   const fetchNotifications = useCallback(async () => {
     setLoadingNotifs(true);
+    setNotifsFailed(false);
     try {
       const res = await apiFetch("/api/notifications?limit=20&messages=0");
       if (!res.ok) throw new Error("Failed");
       const data = await res.json();
       setNotifications(data.notifications ?? data ?? []);
     } catch {
-      toast.error(t("layout.bell.loadNotificationsFailed"));
+      setNotifsFailed(true);
     } finally {
       setLoadingNotifs(false);
     }
@@ -257,6 +272,7 @@ export function NotificationBell() {
 
   const fetchMessages = useCallback(async () => {
     setLoadingMsgs(true);
+    setMsgsFailed(false);
     try {
       const res = await apiFetch("/api/messages/inbox?folder=unread");
       if (!res.ok) throw new Error("Failed");
@@ -273,7 +289,7 @@ export function NotificationBell() {
         }))
       );
     } catch {
-      toast.error(t("layout.bell.loadMessagesFailed"));
+      setMsgsFailed(true);
     } finally {
       setLoadingMsgs(false);
     }
@@ -335,6 +351,7 @@ export function NotificationBell() {
         ref={bellRef}
         data-testid="bell-button"
         onClick={handleBellClick}
+        aria-expanded={open}
         className={[
           "relative p-2 rounded-full transition-colors",
           "hover:bg-muted focus:outline-none focus:ring-2 focus:ring-warning/30",
@@ -395,6 +412,7 @@ export function NotificationBell() {
           <div className="flex border-b border-border">
             <button
               onClick={() => setActiveTab("notifications")}
+              aria-pressed={activeTab === "notifications"}
               className={[
                 "flex-1 py-2 text-sm font-medium transition-colors",
                 activeTab === "notifications"
@@ -411,6 +429,7 @@ export function NotificationBell() {
             </button>
             {messagesOn && <button
               onClick={() => setActiveTab("messages")}
+              aria-pressed={activeTab === "messages"}
               className={[
                 "flex-1 py-2 text-sm font-medium transition-colors",
                 activeTab === "messages"
@@ -435,6 +454,8 @@ export function NotificationBell() {
                   <div className="py-8 text-center text-muted-foreground text-sm">
                     {t("common.loading")}
                   </div>
+                ) : notifsFailed && notifications.length === 0 ? (
+                  <div className="p-4"><LoadFailed onRetry={() => void fetchNotifications()} /></div>
                 ) : notifications.length === 0 ? (
                   <div className="py-8 text-center text-muted-foreground text-sm">
                     {t("layout.bell.noNotifications")}
@@ -461,6 +482,7 @@ export function NotificationBell() {
                           />
                           <div className="flex-1 min-w-0">
                             <p className="text-sm text-foreground leading-snug break-words line-clamp-3">
+                              {!notif.read && <span className="sr-only">{t("layout.bell.unread")} </span>}
                               {notif.message}
                             </p>
                             <p className="text-xs text-muted-foreground mt-0.5 flex flex-wrap items-center gap-x-2">
@@ -499,6 +521,8 @@ export function NotificationBell() {
                   <div className="py-8 text-center text-muted-foreground text-sm">
                     {t("common.loading")}
                   </div>
+                ) : msgsFailed && messages.length === 0 ? (
+                  <div className="p-4"><LoadFailed onRetry={() => void fetchMessages()} /></div>
                 ) : messages.length === 0 ? (
                   <div className="py-8 text-center text-muted-foreground text-sm">
                     {t("layout.bell.noUnreadMessages")}

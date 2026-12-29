@@ -105,7 +105,7 @@ export default function CertificatePage() {
           </div>
         ) : (
           <>
-            <CertificateView data={certificateToData(cert)} />
+            <CertificateView data={certificateToData(cert)} titleAs="h1" />
             <div className="mt-4 flex flex-col gap-1 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
               <span className="flex items-center gap-1.5">
                 {cert.status === "valid" ? (

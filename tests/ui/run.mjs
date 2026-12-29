@@ -27,6 +27,9 @@ import { controlsJourneys } from "./platform-controls.mjs";
 import { wordsJourneys } from "./words.mjs";
 import { reachJourneys } from "./reach.mjs";
 import { formsJourneys } from "./forms.mjs";
+import { lateJourneys } from "./late.mjs";
+import { stepJourneys } from "./steps.mjs";
+import { walkJourneys } from "./walk.mjs";
 import { quizJourneys, attendanceJourneys, viewAsJourneys, quizSeed } from "./nothing-lost.mjs";
 
 const HERE = path.dirname(new URL(import.meta.url).pathname);
@@ -1034,6 +1037,9 @@ await controlsJourneys(env);
 await wordsJourneys(env);
 await reachJourneys(env);
 await formsJourneys(env);
+await lateJourneys(env);
+await stepJourneys(env);
+await walkJourneys(env);
 
 await browser.close();
 preview.kill();

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { SafeImage } from "@/components/common/SafeImage";
 import { cn } from "@/lib/utils";
 import { t } from "@/i18n";
@@ -82,6 +82,7 @@ function Corner({ color, className }: { color: string; className: string }) {
 }
 
 function Seal({ color, label }: { color: string; label: string }) {
+  const id = useId(); // several certificates can be on one page
   const points = Array.from({ length: 48 }, (_, i) => {
     const r = i % 2 === 0 ? 62 : 55;
     const a = (Math.PI * 2 * i) / 48;
@@ -90,23 +91,23 @@ function Seal({ color, label }: { color: string; label: string }) {
   return (
     <svg viewBox="0 0 140 140" width="132" height="132" aria-hidden="true">
       <defs>
-        <radialGradient id="cert-seal-sheen" cx="35%" cy="30%" r="80%">
+        <radialGradient id={`${id}sheen`} cx="35%" cy="30%" r="80%">
           <stop offset="0%" stopColor="#ffffff" stopOpacity="0.55" />
           <stop offset="60%" stopColor="#ffffff" stopOpacity="0" />
         </radialGradient>
-        <path id="cert-seal-arc" d="M 70 70 m -38 0 a 38 38 0 1 1 76 0 a 38 38 0 1 1 -76 0" />
+        <path id={`${id}arc`} d="M 70 70 m -38 0 a 38 38 0 1 1 76 0 a 38 38 0 1 1 -76 0" />
       </defs>
       <polygon points={points} fill={color} />
       <circle cx="70" cy="70" r="50" fill={NAVY} />
       <circle cx="70" cy="70" r="46" fill="none" stroke={color} strokeWidth="1.5" />
       <circle cx="70" cy="70" r="30" fill="none" stroke={color} strokeWidth="1" strokeDasharray="2 3" />
       <text fill={color} fontSize="8" letterSpacing="1.2" fontFamily="Inter, sans-serif" fontWeight="600">
-        <textPath href="#cert-seal-arc" startOffset="0">{t("course.certificate.seal")}</textPath>
+        <textPath href={`#${id}arc`} startOffset="0">{t("course.certificate.seal")}</textPath>
       </text>
       <text x="70" y="78" textAnchor="middle" fill={color} fontSize="24" fontFamily="'Cormorant Garamond', Georgia, serif" fontWeight="700">
         {label || "★"}
       </text>
-      <polygon points={points} fill="url(#cert-seal-sheen)" />
+      <polygon points={points} fill={`url(#${id}sheen)`} />
     </svg>
   );
 }
@@ -129,8 +130,8 @@ function SignatoryBlock({ s, color }: { s: CertificateSignatory; color: string }
   );
 }
 
-/** The certificate at its native 1123 x 794 size. */
-export function CertificateCanvas({ data }: { data: CertificateData }) {
+/** The certificate at its native 1123 x 794 size. Its title heads the page only where the certificate is the page. */
+export function CertificateCanvas({ data, titleAs: Title = "div" }: { data: CertificateData; titleAs?: "h1" | "div" }) {
   const accent = /^#[0-9a-fA-F]{6}$/.test(data.accentColor) ? data.accentColor : "#c9a054";
   const serif = "'Cormorant Garamond', Georgia, 'Times New Roman', serif";
   const sigs = data.signatories.slice(0, 2);
@@ -185,9 +186,9 @@ export function CertificateCanvas({ data }: { data: CertificateData }) {
           {data.schoolName}
         </div>
 
-        <h1 className="mt-4 text-[54px] font-semibold leading-none tracking-[0.02em]" style={{ fontFamily: serif, color: NAVY }}>
+        <Title className="mt-4 text-[54px] font-semibold leading-none tracking-[0.02em]" style={{ fontFamily: serif, color: NAVY }}>
           {data.title}
-        </h1>
+        </Title>
 
         <div className="mt-4 flex items-center gap-3" aria-hidden="true">
           <span className="h-px w-[120px]" style={{ background: `linear-gradient(90deg, transparent, ${accent})` }} />
@@ -261,7 +262,7 @@ export function CertificateCanvas({ data }: { data: CertificateData }) {
 }
 
 /** Responsive wrapper: scales the canvas to the container's width. */
-export function CertificateView({ data, className }: { data: CertificateData; className?: string }) {
+export function CertificateView({ data, className, titleAs }: { data: CertificateData; className?: string; titleAs?: "h1" | "div" }) {
   const ref = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState(0.5);
 
@@ -282,7 +283,7 @@ export function CertificateView({ data, className }: { data: CertificateData; cl
       style={{ height: CERT_H * scale }}
     >
       <div style={{ transform: `scale(${scale})`, transformOrigin: "top left", width: CERT_W, height: CERT_H }}>
-        <CertificateCanvas data={data} />
+        <CertificateCanvas data={data} titleAs={titleAs} />
       </div>
     </div>
   );

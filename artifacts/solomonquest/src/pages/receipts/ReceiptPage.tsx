@@ -5,7 +5,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "sonner";
 import { ArrowLeft, Loader2, Mail, Printer } from "lucide-react";
-import { apiJson } from "@/components/accounting/shared";
+import { apiJson, methodLabel } from "@/components/accounting/shared";
 import { t } from "@/i18n";
 import { formatMoneyCents, formatPattern } from "@/i18n/format";
 
@@ -31,6 +31,7 @@ interface Receipt {
   kind: string;
   amountCents: number;
   currency: string;
+  method?: string | null;
   methodLabel: string | null;
   reference: string | null;
   paidOn: string;
@@ -105,7 +106,7 @@ export default function ReceiptPage() {
         </div>
 
         {error ? (
-          <div className="rounded-lg border bg-background p-10 text-center text-muted-foreground">{error}</div>
+          <div className="rounded-lg border bg-background p-10 text-center text-muted-foreground" role="alert">{error}</div>
         ) : !r ? (
           <Skeleton className="h-[520px] w-full" />
         ) : (
@@ -119,7 +120,7 @@ export default function ReceiptPage() {
               {r.schoolLogoUrl && <img src={r.schoolLogoUrl} alt="" className="h-10 max-w-[120px] object-contain" />}
               <div className="min-w-0">
                 <p className="text-lg font-bold truncate">{r.schoolName}</p>
-                <p className="text-xs opacity-80">{r.kind === "refund" ? t("receipts.refundReceipt") : t("receipts.paymentReceipt")}</p>
+                <h1 className="font-sans text-xs font-normal opacity-80">{r.kind === "refund" ? t("receipts.refundReceipt") : t("receipts.paymentReceipt")}</h1>
               </div>
               <div className="ml-auto text-right">
                 <p className="text-xs opacity-80">{t("receipts.receiptNo")}</p>
@@ -145,7 +146,7 @@ export default function ReceiptPage() {
               </div>
               <dl className="grid grid-cols-1 gap-x-6 gap-y-3 text-sm sm:grid-cols-2">
                 <Field label={t("receipts.dateReceived")} value={day(r.paidOn)} />
-                <Field label={t("receipts.method")} value={r.methodLabel ?? "—"} />
+                <Field label={t("receipts.method")} value={(r.method ? methodLabel(r.method) : r.methodLabel) || "—"} />
                 <Field label={t("receipts.reference")} value={r.reference ?? "—"} />
                 <Field label={t("receipts.for")} value={r.planLabel ?? t("receipts.tuition")} />
               </dl>
