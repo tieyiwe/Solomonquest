@@ -267,7 +267,7 @@ await check("free, guest: code -> enrolled at once in that ONE course; account m
 await check("free, someone who already has an account: enrolled into it (sign-in email, no set-up link); a student of another school keeps their active school and gets a student membership here", async () => {
   await price("cFree", { mode: "free" });
   gw.generatedLinks.length = 0;
-  const r = await guestEnroll("s3@x.test", "cFree");
+  const r = await guestEnroll("s3@x.test", "cFree", { firstName: "Sid", lastName: "NotEnrolled" });
   expect(r.status === 201 && r.json.status === "enrolled" && r.json.accountCreated === false && r.json.accountExisted === true, "s3 " + show(r));
   expect(enrolments(u("s3")) === "Free Course:active", "s3 enrolled " + enrolments(u("s3")));
   expect(n(`select count(*) from auth.users where lower(email)='s3@x.test'`) === 1, "no second account");
@@ -275,7 +275,7 @@ await check("free, someone who already has an account: enrolled into it (sign-in
   const mail = emails.find((m) => m.to === "s3@x.test" && /enrolled/i.test(m.subject));
   expect(mail && /Go to my course/.test(mail.html) && !gw.generatedLinks.some((l) => l.email === "s3@x.test"), "sign-in email, no recovery link: " + JSON.stringify(gw.generatedLinks));
   // sB1 studies at Beta: Alpha becomes another school of theirs, Beta stays active.
-  const b = await guestEnroll("sb1@x.test", "cFree");
+  const b = await guestEnroll("sb1@x.test", "cFree", { firstName: "Bo", lastName: "Beta" });
   expect(b.status === 201 && b.json.status === "enrolled", "sB1 " + show(b));
   expect(one(`select school_id || '|' || role from profiles where id='${u("sB1")}'`) === `${u("sB")}|student`, "sB1 still active in Beta as a student");
   expect(n(`select count(*) from school_memberships where user_id='${u("sB1")}' and school_id='${u("sA")}' and role='student'`) === 1, "student membership in Alpha");
@@ -1204,7 +1204,7 @@ await check("decision: staff, teachers and parents of another school (and a role
   const before = { tB: roles("tB"), pX: roles("pX"), adminB: roles("adminB") };
   // A guest application with a Beta admin's email: attached to that account, admitted as a student here.
   const g = await guestApplication("adminb@x.test");
-  ok(await call("PATCH", `/applications/${g.json.id}/status`, "adminA", { status: "approved" }), "guest with a Beta admin's email");
+  ok(await call("PATCH", `/applications/${g.json.id}/status`, "adminA", { status: "approved", existingAccountConfirmed: true }), "guest with a Beta admin's email");
   expect(one(`select role from school_memberships where user_id='${u("adminB")}' and school_id='${u("sA")}'`) === "student", "guest adminB a student of Alpha");
   expect(n(`select count(*) from auth.users where lower(email)='adminb@x.test'`) === 1, "a second account");
   for (const who of ["tB", "pX", "adminB", "orph"]) {

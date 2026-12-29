@@ -642,7 +642,7 @@ export default function SuperAdminDashboard() {
   const [quickDeleteDialog, setQuickDeleteDialog] = useState<{ id: string; name: string } | null>(null);
   // Typed school name for delete confirmations (reset whenever a dialog opens).
   const [schoolConfirmText, setSchoolConfirmText] = useState("");
-  const nameMatches = (typed: string, name: string | undefined) => !!name && typed.trim().toLowerCase() === name.trim().toLowerCase();
+  const nameMatches = (typed: string, name: string | undefined) => !!name && typed.normalize("NFC").trim().toLowerCase() === name.normalize("NFC").trim().toLowerCase();
   const [quickDeleting, setQuickDeleting] = useState(false);
   // The school in the open dialog still owes or holds money: it can't be deleted.
   const [schoolOwes, setSchoolOwes] = useState(false);

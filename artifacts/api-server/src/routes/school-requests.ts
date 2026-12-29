@@ -5,7 +5,7 @@ import { must } from "../lib/must";
 import { namedUuid } from "../lib/namedUuid";
 import { likeExact } from "../lib/like";
 import { supabaseAdmin } from "../lib/supabase";
-import { isReservedSlug } from "../lib/reservedSlugs";
+import { isReservedSlug, slugOfAnother } from "../lib/reservedSlugs";
 import { logger } from "../lib/logger";
 import { invalidateCachedProfile } from "../lib/profileCache";
 import { setActiveSchool, upsertMembership } from "../lib/memberships";
@@ -76,7 +76,7 @@ async function slugProblem(slug: string): Promise<"invalid" | "reserved" | "take
   if (!SLUG_RE.test(slug)) return "invalid";
   if (isReservedSlug(slug)) return "reserved";
   const { data } = await supabaseAdmin.from("schools").select("id").eq("slug", slug).maybeSingle();
-  return data ? "taken" : null;
+  return data || (await slugOfAnother(slug)) ? "taken" : null;
 }
 
 async function nameTaken(name: string): Promise<boolean> {

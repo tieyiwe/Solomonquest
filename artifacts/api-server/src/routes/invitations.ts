@@ -65,6 +65,8 @@ async function schoolOpen(schoolId: string): Promise<boolean> {
 // is sent. Until then it must not expire (or be pruned by retention).
 const HELD_DAYS = 365;
 
+const OWN_PARENT = { code: "own_parent", error: "This is the student's own email address. A parent needs an email address of their own." };
+
 export type CreateInviteResult =
   | { ok: true; invitation: Record<string, unknown>; emailed: boolean | null }
   | { ok: false; email: string; error: string; code?: string };
@@ -144,6 +146,9 @@ export async function createInvitation(params: CreateInviteParams): Promise<Crea
     if (roleHere !== "student") {
       return { ok: false, email, error: "Student not found" };
     }
+    // The child signs in with this very address: accepting made the child its
+    // own parent, and the student account was gone.
+    if ((await findAccountByEmail(email).catch(() => null))?.id === studentId) return { ok: false, email, ...OWN_PARENT };
   }
 
   if (role === "student") {
@@ -823,6 +828,11 @@ router.post(
         res.status(409).json({
           error: "A platform admin account can't join a school. Sign up with a different email address.",
         });
+        return;
+      }
+
+      if (invitation.role === "parent" && invitation.student_id === userId) {
+        res.status(409).json(OWN_PARENT);
         return;
       }
 

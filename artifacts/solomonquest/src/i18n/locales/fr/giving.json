@@ -154,6 +154,11 @@
       "body": "{{sponsor}} s'est engagé à payer une part des frais de scolarité de {{student}}. Confirmez avant d'accepter : {{phone}}, {{email}}. L'acceptation envoie les lettres aux deux.",
       "confirm": "Oui, accepter"
     },
+    "account_other_name": {
+      "title": "Est-ce la même personne ?",
+      "body": "{{studentEmail}} a déjà un compte au nom de {{account}}. Si vous approuvez, les cours, les notes et les factures de {{student}} iront dans le compte de {{account}}. Si {{student}} est un frère ou une sœur, demandez à la famille de candidater avec une autre adresse e-mail.",
+      "confirm": "Même personne, approuver"
+    },
     "sponsored_account_exists": {
       "title": "Cet étudiant a déjà un compte",
       "body": "{{studentEmail}} appartient déjà à quelqu'un sur SolomonQuest. Vérifiez avec cette personne que {{sponsor}} la parraine vraiment. {{sponsor}} ne verra ni ses notes ni ses frais tant que vous ne donnez pas l'accès dans Soutien.",

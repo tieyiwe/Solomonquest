@@ -2,6 +2,12 @@ import type { Response } from "express";
 import type { AuthenticatedRequest } from "../middlewares/auth";
 import { reauthRetryAfterSeconds, verifyCurrentPassword } from "./reauth";
 
+/** Whether the title typed to confirm is that title. An accent can be stored as one character or two (NFC): both look, and are typed, the same. */
+export function typedTitle(typed: unknown, title: unknown): boolean {
+  const plain = (v: unknown) => (typeof v === "string" ? v.normalize("NFC").trim().toLowerCase() : "");
+  return plain(typed) !== "" && plain(typed) === plain(title);
+}
+
 /**
  * The person's password before something is deleted (lib/reauth.ts), answering
  * the request itself when it isn't right. An account without a password (it
@@ -15,8 +21,7 @@ export async function confirmedWithPassword(req: AuthenticatedRequest, res: Resp
   const check = await verifyCurrentPassword(me, body.password);
   if (check === "ok") return true;
   if (check === "no_password") {
-    const typed = typeof body.confirmName === "string" ? body.confirmName.trim().toLowerCase() : "";
-    if (typed && typed === title.trim().toLowerCase()) return true;
+    if (typedTitle(body.confirmName, title)) return true;
     res.status(403).json({ code: "confirm_name_mismatch", error: "Type the title exactly to confirm." });
   } else if (check === "rate_limited") {
     res.setHeader("Retry-After", String(reauthRetryAfterSeconds(me)));

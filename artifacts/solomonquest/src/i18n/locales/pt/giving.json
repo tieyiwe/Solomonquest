@@ -154,6 +154,11 @@
       "body": "{{sponsor}} prometeu pagar uma parte das mensalidades de {{student}}. Confirme antes de aprovar: {{phone}}, {{email}}. Ao aprovar, as cartas são enviadas aos dois.",
       "confirm": "Sim, aprovar"
     },
+    "account_other_name": {
+      "title": "É a mesma pessoa?",
+      "body": "{{studentEmail}} já tem uma conta em nome de {{account}}. Se aprovar, os cursos, as notas e as cobranças de {{student}} vão para a conta de {{account}}. Se {{student}} for irmão ou irmã, peça à família que se inscreva com outro e-mail.",
+      "confirm": "Mesma pessoa, aprovar"
+    },
     "sponsored_account_exists": {
       "title": "Este estudante já tem uma conta",
       "body": "{{studentEmail}} já pertence a alguém no SolomonQuest. Confirme com essa pessoa que {{sponsor}} está mesmo patrocinando. {{sponsor}} não verá as notas nem as mensalidades até você dar acesso em Apoio.",

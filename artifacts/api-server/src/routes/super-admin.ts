@@ -1,4 +1,5 @@
 import { paymentRecordsOf } from "../lib/paymentRecords";
+import { typedTitle } from "../lib/confirmPassword";
 import { describePurgeError } from "../lib/purgeErrors";
 import { owedBySchool, refuseSchoolOwesMoney } from "../lib/moneyOwed";
 import { accountInSchools, forgetAddress, purgeAccount } from "../lib/deleteAccount";
@@ -2080,7 +2081,7 @@ router.post(
         res.status(400).json({ error: "Only archived schools can be deleted permanently" });
         return;
       }
-      if (!confirmName || confirmName.toLowerCase() !== name.trim().toLowerCase()) {
+      if (!typedTitle(confirmName, name)) {
         res.status(400).json({ error: "Type the school's name exactly to confirm" });
         return;
       }

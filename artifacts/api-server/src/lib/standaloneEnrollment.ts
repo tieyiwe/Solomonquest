@@ -14,7 +14,7 @@ import { ensureRegistrationCharge, loadRegistrationFees, resolveRegistrationFee 
 import { accountLinkFor, APP_URL, closeApplicationCheckout, loadCoursePlan, markApplicationFeePaid, supabaseTuitionRepo } from "./admissionApproval";
 import { isMissingRelation, LedgerUnavailableError, recordLedgerEntry, syncStudentStatuses, type LedgerRow } from "./tuitionLedger";
 import { sendPaymentConfirmation } from "./paymentConfirmation";
-import { accountForProvedEmail, ensureApplicantAccount, sha256Hex, statusTokenFor, statusUrlFor } from "./guestApplications";
+import { ACCOUNT_OTHER_NAME, accountForProvedEmail, ensureApplicantAccount, fullName, namesDiffer, sha256Hex, statusTokenFor, statusUrlFor } from "./guestApplications";
 import { sendCourseEnrolledEmail, sendEnrollmentDeclinedEmail, sendEnrollmentPendingEmail } from "./email";
 import { moneyFor } from "./zellePayments";
 import { alertAdmissions } from "./admissionsAlerts";
@@ -550,7 +550,7 @@ export type CompletionResult =
   | { outcome: "awaiting_payment" }
   | { outcome: "awaiting_approval" }
   | { outcome: "declined" }
-  | { outcome: "blocked"; status: number; code: string; error: string }
+  | { outcome: "blocked"; status: number; code: string; error: string; accountName?: string }
   | { outcome: "error"; status: number; code: string; error: string };
 
 /**
@@ -561,7 +561,7 @@ export type CompletionResult =
  * course, records the payment in the ledger and emails them. Runs once per
  * request (compare-and-set on the status); a second call says "already".
  */
-export function completeEnrollment(applicationId: string, opts: { payment?: EnrollmentPayment | null; actorId?: string | null }): Promise<CompletionResult> {
+export function completeEnrollment(applicationId: string, opts: { payment?: EnrollmentPayment | null; actorId?: string | null; samePerson?: boolean }): Promise<CompletionResult> {
   // One at a time per request on this instance: a caller arriving while
   // another is enrolling waits, then finds it done (and records its money).
   return inTurn(`enroll:${applicationId}`, () => completeEnrollmentNow(applicationId, opts));
@@ -569,7 +569,7 @@ export function completeEnrollment(applicationId: string, opts: { payment?: Enro
 
 const LOOKUP_FAILED: CompletionResult = { outcome: "error", status: 503, code: "lookup_failed", error: "Couldn't look up this enrollment right now. Try again in a moment." };
 
-async function completeEnrollmentNow(applicationId: string, opts: { payment?: EnrollmentPayment | null; actorId?: string | null }): Promise<CompletionResult> {
+async function completeEnrollmentNow(applicationId: string, opts: { payment?: EnrollmentPayment | null; actorId?: string | null; samePerson?: boolean }): Promise<CompletionResult> {
   const { data: app, error: appError } = await supabaseAdmin.from("student_applications").select("*").eq("id", applicationId).maybeSingle();
   if (appError) return LOOKUP_FAILED;
   if (!app || app.kind !== "enrollment") return { outcome: "error", status: 404, code: "not_found", error: "Enrollment not found" };
@@ -589,7 +589,12 @@ async function completeEnrollmentNow(applicationId: string, opts: { payment?: En
   let accountId = (app.applicant_id as string | null) ?? null;
   if (!accountId && app.applicant_email) {
     try {
-      accountId = (await accountForProvedEmail(app.applicant_email as string))?.id ?? null;
+      const account = await accountForProvedEmail(app.applicant_email as string);
+      accountId = account?.id ?? null;
+      // Two children asked for with one address before either had an account.
+      if (account?.school_id && !opts.samePerson && namesDiffer(fullName({ first_name: app.applicant_first_name, last_name: app.applicant_last_name }), fullName(account))) {
+        return { outcome: "blocked", status: 409, code: "account_other_name", error: ACCOUNT_OTHER_NAME, accountName: fullName(account) };
+      }
     } catch {
       return { outcome: "error", status: 503, code: "lookup_failed", error: "Couldn't check the student's account right now. Try again in a moment." };
     }
@@ -719,7 +724,9 @@ async function completeEnrollmentNow(applicationId: string, opts: { payment?: En
     // be recorded nowhere, and the student was billed as if nothing was paid.
     const pay = opts.payment ?? heldPayment(app as Record<string, unknown>);
     if (pay && pay.amountCents > 0) {
-      ledgerEntryId = await recordEnrollmentPayment(course.schoolId, studentId, pay, feePaymentId ?? tuitionPaymentId, "Enrollment payment");
+      const target = feePaymentId ?? tuitionPaymentId;
+      ledgerEntryId = (opts.payment ? null : await heldAlreadyBooked(app as Record<string, unknown>, studentId, pay, target)) ??
+        (await recordEnrollmentPayment(course.schoolId, studentId, pay, target, "Enrollment payment"));
       // Part of it given back in Stripe, or taken back by the bank, while it
       // waited: recorded as refunds of this payment. A failure stops here (the
       // enrolment can be tried again): only logged, the books kept the money.
@@ -853,6 +860,24 @@ function heldPayment(app: Record<string, unknown>): EnrollmentPayment | null {
     reference: byCard ? (app.fee_stripe_payment_intent_id as string) : ((app.fee_payment_reference as string | null) ?? null),
     paidOn: typeof app.fee_paid_at === "string" ? app.fee_paid_at.slice(0, 10) : null,
   };
+}
+
+/** Money in hand that an enrolment cut off half-way had put in the ledger already (a card payment is recognised by its reference). */
+async function heldAlreadyBooked(app: Record<string, unknown>, studentId: string, pay: EnrollmentPayment, paymentId: string | null): Promise<string | null> {
+  if (pay.method === "stripe" || !app.created_at || !paymentId) return null;
+  const rows = must(await supabaseAdmin
+    .from("tuition_ledger_entries")
+    .select("id")
+    .eq("school_id", app.school_id as string)
+    .eq("student_id", studentId)
+    .eq("payment_id", paymentId)
+    .eq("kind", "payment")
+    .eq("method", "zelle")
+    .eq("amount_cents", pay.amountCents)
+    .gte("recorded_at", app.created_at as string)
+    .is("voided_at", null)
+    .limit(1));
+  return (rows?.[0]?.id as string | undefined) ?? null;
 }
 
 async function recordEnrollmentPayment(schoolId: string, studentId: string, pay: EnrollmentPayment, paymentId: string | null, note: string): Promise<string | null> {

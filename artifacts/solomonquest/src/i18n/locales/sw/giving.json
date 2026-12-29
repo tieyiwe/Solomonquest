@@ -154,6 +154,11 @@
       "body": "{{sponsor}} aliahidi kulipa sehemu ya ada ya {{student}}. Thibitisha naye kabla ya kukubali: {{phone}}, {{email}}. Ukikubali, barua zitatumwa kwa wote wawili.",
       "confirm": "Ndiyo, kubali"
     },
+    "account_other_name": {
+      "title": "Je, ni mtu yule yule?",
+      "body": "{{studentEmail}} tayari ina akaunti kwa jina la {{account}}. Ukiidhinisha, kozi, alama na bili za {{student}} zitaingia kwenye akaunti ya {{account}}. Kama {{student}} ni ndugu, iombe familia itume maombi kwa barua pepe nyingine.",
+      "confirm": "Ni mtu yule yule, idhinisha"
+    },
     "sponsored_account_exists": {
       "title": "Mwanafunzi huyu tayari ana akaunti",
       "body": "{{studentEmail}} tayari ni ya mtu kwenye SolomonQuest. Thibitisha na mtu huyo kuwa {{sponsor}} anamfadhili kweli. {{sponsor}} hataona alama wala ada zake hadi umpe ruhusa kwenye Ufadhili.",

@@ -935,6 +935,7 @@
       "due_soon": "\"Due soon\" notices",
       "program_reminders": "Program reminders",
       "zelle_repair": "Zelle payments check",
+      "approvals_repair": "Approvals check",
       "deleted_programs": "Deleted programs",
       "retention": "Clean-up of old records",
       "help_sweep": "Help sessions",

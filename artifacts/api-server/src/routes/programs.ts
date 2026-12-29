@@ -1,4 +1,5 @@
 import { Router, type IRouter } from "express";
+import { typedTitle } from "../lib/confirmPassword";
 import { must, mustIfThere } from "../lib/must";
 import { supabaseAdmin } from "../lib/supabase";
 import { memberIdsWithRole } from "../lib/memberships";
@@ -587,8 +588,7 @@ router.delete("/programs/:id", requireAuth, async (req: AuthenticatedRequest, re
     // 2026-12-23): one stray click on Delete and Confirm must not be enough.
     const check = await verifyCurrentPassword(req.userId ?? "", body.password);
     if (check === "no_password") {
-      const typed = typeof body.confirmName === "string" ? body.confirmName.trim().toLowerCase() : "";
-      if (!typed || typed !== String(program.name).trim().toLowerCase()) {
+      if (!typedTitle(body.confirmName, program.name)) {
         res.status(403).json({ code: "confirm_name_mismatch", error: "Type the program's name exactly to confirm." });
         return;
       }

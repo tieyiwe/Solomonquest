@@ -891,7 +891,7 @@ export default function AdminAdmissions() {
   };
   const [viewStudentId, setViewStudentId] = useState<string | null>(null);
   // A student of another school: confirm moving them before approving.
-  const [sponsorAsk, setSponsorAsk] = useState<null | { code: "sponsor_unconfirmed" | "sponsored_account_exists"; id: string; notes?: string; opts?: StatusChangeOptions; app?: Application }>(null);
+  const [sponsorAsk, setSponsorAsk] = useState<null | { code: "sponsor_unconfirmed" | "sponsored_account_exists" | "account_other_name"; accountName?: string; id: string; notes?: string; opts?: StatusChangeOptions; app?: Application }>(null);
   const [paymentAsk, setPaymentAsk] = useState<null | { code: "payment_unpaid" | "payment_returned"; id: string; notes?: string; opts?: StatusChangeOptions }>(null);
   const [transferAsk, setTransferAsk] = useState<null | { id: string; notes?: string; opts?: StatusChangeOptions; name: string }>(null);
 
@@ -1003,8 +1003,8 @@ export default function AdminAdmissions() {
       } else if (err instanceof ApiError && err.code === "applicant_in_other_school") {
         const app = (applications as Application[] | undefined)?.find((a) => a.id === id);
         setTransferAsk({ id, notes, opts, name: app?.applicantName || t("admin.admissions.confirm.theStudent") });
-      } else if (err instanceof ApiError && (err.code === "sponsor_unconfirmed" || err.code === "sponsored_account_exists")) {
-        setSponsorAsk({ code: err.code, id, notes, opts, app: (applications as Application[] | undefined)?.find((a) => a.id === id) });
+      } else if (err instanceof ApiError && (err.code === "sponsor_unconfirmed" || err.code === "sponsored_account_exists" || err.code === "account_other_name")) {
+        setSponsorAsk({ code: err.code, accountName: (err.body as { accountName?: string } | null)?.accountName, id, notes, opts, app: (applications as Application[] | undefined)?.find((a) => a.id === id) });
       } else if (err instanceof ApiError && (err.code === "applicant_is_staff_elsewhere" || err.code === "application_rejected" || err.code === "platform_account" || err.code === "applicant_missing" || err.code === "already_approved" || err.code === "program_deleted" || err.code === "program_gone" || err.code === "account_create_failed")) {
         toast.error(t(`admin.admissions.blocked.${err.code}`));
       } else {
@@ -1402,6 +1402,7 @@ export default function AdminAdmissions() {
                 phone: sponsorAsk.app?.sponsor?.phone ?? "",
                 email: sponsorAsk.app?.sponsor?.email ?? "",
                 student: sponsorAsk.app?.applicantName ?? "",
+                account: sponsorAsk.accountName ?? "",
                 studentEmail: sponsorAsk.app?.applicantEmail ?? "",
               })}
             </AlertDialogDescription>

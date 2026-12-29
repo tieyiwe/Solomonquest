@@ -608,8 +608,14 @@ export async function creditAdmissionPayment(app: Record<string, unknown>): Prom
     const amount = byCard ? totalOf(p) : totalOf(p) - p.refunded_cents;
     if (p.applied_at) {
       // Marked as moved: by card, is it really there? (The database stopped
-      // answering between the mark and the entry, and the undo failed too.)
-      if (!byCard || must(await supabaseAdmin.from("tuition_ledger_entries").select("id").eq("source", "stripe").eq("reference", p.stripe_payment_intent_id as string).limit(1))?.length) return true;
+      // answering between the mark and the entry, and the undo failed too, or
+      // the server was stopped there.) Money in hand has no reference of its
+      // own: any payment noted for them since counts, and so does a voided one.
+      if (!byCard) {
+        if (Date.now() - Date.parse(p.applied_at) < 2 * 60_000) return true;
+        const since = must(await supabaseAdmin.from("tuition_ledger_entries").select("id").eq("school_id", p.school_id).eq("student_id", studentId).eq("kind", "payment").gte("recorded_at", p.applied_at).limit(1));
+        if (since?.length) return true;
+      } else if (must(await supabaseAdmin.from("tuition_ledger_entries").select("id").eq("source", "stripe").eq("reference", p.stripe_payment_intent_id as string).limit(1))?.length) return true;
       claimed = p;
     } else {
       claimed = await move(p.id, ["paid", "kept"], { applied_at: stamp(), status: "paid" }, { unapplied: true });

@@ -438,7 +438,8 @@ await check("paid, but enrolment is blocked: the school is told, the money is sa
   sql(`update student_applications set applicant_email=(select email from profiles where id='${u("sB1")}') where id='${a.id}'`); emails.length = 0;
   await event("checkout.session.completed", s); await settle(300);
   expect(appStatus(a.id) === "under_review" && row(a.id).status === "paid" && emails.some((m) => /not enrolled yet/.test(m.subject)), emails.map((m) => m.subject).join());
-  ok(await status(a.id, "approved", { transferStudent: true }), "again"); expect(enrolled(a.id) === 1 && ledger(a.id).length === 1, "done");
+  const asked = await status(a.id, "approved", { transferStudent: true }); expect(asked.status === 409 && asked.json.code === "account_other_name", "somebody else's name: asked first " + show(asked));
+  ok(await status(a.id, "approved", { transferStudent: true, existingAccountConfirmed: true }), "again"); expect(enrolled(a.id) === 1 && ledger(a.id).length === 1, "done");
 }));
 
 await check("paid on a page opened before the school was suspended or archived: the money is recorded, nobody is enrolled there or congratulated, the school is told why in its language, and it is finished once it is open again", () => withStripe(async () => {

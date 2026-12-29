@@ -293,6 +293,7 @@
     "errors": {
       "staff_here": "Este correo es de una cuenta de personal o de familia en esta escuela, así que no puede matricularse como estudiante. Use otro correo o hable con la escuela.",
       "platform_account": "Las cuentas de la plataforma no pueden matricularse en cursos de escuelas. Use otro correo.",
+      "account_other_name": "Este correo ya lo usa otro estudiante, con otro nombre. Cada estudiante necesita su propio correo. Si la cuenta es suya, escriba el nombre que figura en ella.",
       "previously_enrolled": "Ya estuvo matriculado en este curso. Pida a la escuela que lo vuelva a matricular.",
       "not_open": "Este curso no está abierto a matrícula ahora.",
       "unavailable": "La matrícula desde la página de la escuela aún no está disponible. Pida a la escuela que lo matricule.",

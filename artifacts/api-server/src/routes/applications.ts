@@ -25,6 +25,9 @@ import {
   deleteNewAccount,
   ensureApplicantAccount,
   findAccountByEmail,
+  ACCOUNT_OTHER_NAME,
+  fullName,
+  namesDiffer,
   lockUnprovenAccount,
   guestSetupMissing,
   hashCode,
@@ -1248,7 +1251,7 @@ router.patch(
     // A stand-alone course enrollment has no review: Approve enrols (paid,
     // free, or with the fee waived here), Decline closes it.
     if (existing.kind === "enrollment") {
-      await changeEnrollmentStatus(req, res, existing as Record<string, unknown>, { status, rejectionReason, waiveFee, waiverReason, prerequisiteOverride });
+      await changeEnrollmentStatus(req, res, existing as Record<string, unknown>, { status, rejectionReason, waiveFee, waiverReason, prerequisiteOverride, existingAccountConfirmed });
       return;
     }
 
@@ -1308,6 +1311,7 @@ router.patch(
     // (then it's planned like any applicant's), or creates one below.
     const guest = !existing.applicant_id;
     let guestAccountId: string | null = null;
+    let guestAccountName = "";
     let profilePlan: AdmissionProfilePlan | null = null;
     if (approving && !alreadyApproved) {
       let applicant: { role?: string | null; school_id?: string | null } | null = null;
@@ -1330,6 +1334,8 @@ router.patch(
               return;
             }
             guestAccountId = match.id;
+            // An account in no school holds nobody's work (and may be a stranger's sign-up with this address).
+            guestAccountName = match.school_id ? fullName(match) : "";
           }
           applicant = match ?? { role: null, school_id: null };
         }
@@ -1411,6 +1417,18 @@ router.patch(
         });
         return;
       }
+    }
+
+    // The address already has an account in somebody else's name: most often a
+    // brother or sister, applied for with the same parent's address. One
+    // account is one student, so the school says whether it is one person.
+    if (approving && !alreadyApproved && guestAccountId && existing.sponsored !== true && existingAccountConfirmed !== true && namesDiffer(guestName(existing), guestAccountName)) {
+      res.status(409).json({
+        code: "account_other_name",
+        accountName: guestAccountName,
+        error: ACCOUNT_OTHER_NAME,
+      });
+      return;
     }
 
     // An unpaid application fee blocks approval unless the admin waives it
@@ -1768,7 +1786,7 @@ async function changeEnrollmentStatus(
   req: AuthenticatedRequest,
   res: Response,
   existing: Record<string, unknown>,
-  body: { status: string; rejectionReason?: string; waiveFee?: boolean; waiverReason?: string; prerequisiteOverride?: boolean },
+  body: { status: string; rejectionReason?: string; waiveFee?: boolean; waiverReason?: string; prerequisiteOverride?: boolean; existingAccountConfirmed?: boolean },
 ): Promise<void> {
   const id = existing.id as string;
   if (existing.status === "approved") {
@@ -1835,9 +1853,9 @@ async function changeEnrollmentStatus(
       await closeApplicationCheckout(waived);
     }
   }
-  const done = await completeEnrollment(id, { actorId: req.userId ?? null });
+  const done = await completeEnrollment(id, { actorId: req.userId ?? null, samePerson: body.existingAccountConfirmed === true });
   if (done.outcome === "blocked" || done.outcome === "error") {
-    res.status(done.status).json({ code: done.code, error: done.error });
+    res.status(done.status).json({ code: done.code, error: done.error, ...("accountName" in done ? { accountName: done.accountName } : {}) });
     return;
   }
   const { data: fresh } = await supabaseAdmin.from("student_applications").select("*").eq("id", id).single();
@@ -1911,6 +1929,59 @@ export async function finishAcceptedApplication(app: Record<string, unknown>, pa
   });
   // `again`: something failed that may work in a moment, not a rule an admin has to decide on.
   return status < 400 ? { ok: true } : { ok: false, code: (body?.code as string | undefined) ?? null, error: String(body?.error ?? "Unknown error"), again: status >= 500 };
+}
+
+/**
+ * Approvals the server was stopped in the middle of (a new version, a machine
+ * that went to sleep). The application said "approved" from the first step on
+ * and can't be approved again, so the student stayed without an account, a
+ * course or a bill, and a course already paid for was in no book. The letter
+ * is the last step and is always noted, sent or not: without it the approval
+ * is taken back and done again. Every step that was done is found done.
+ */
+const CUT_AFTER_MS = 10 * 60_000;
+const CUT_WITHIN_MS = 3 * 86_400_000;
+export async function finishCutApprovals(): Promise<number> {
+  const cut = must(await supabaseAdmin
+    .from("student_applications")
+    .select("*")
+    .eq("status", "approved")
+    .is("congrats_email_status", null)
+    .lt("reviewed_at", new Date(Date.now() - CUT_AFTER_MS).toISOString())
+    .gt("reviewed_at", new Date(Date.now() - CUT_WITHIN_MS).toISOString())
+    .order("reviewed_at")
+    .limit(20)) ?? [];
+  let finished = 0;
+  for (const app of cut as Record<string, unknown>[]) {
+    const id = app.id as string;
+    // Taken back by one server only; "reviewed" still says when it was cut off.
+    const back = must(await supabaseAdmin
+      .from("student_applications")
+      .update({ status: app.kind === "enrollment" ? "submitted" : "under_review" })
+      .eq("id", id)
+      .eq("status", "approved")
+      .is("congrats_email_status", null)
+      .eq("reviewed_at", app.reviewed_at as string)
+      .select("id")
+      .maybeSingle());
+    if (!back) continue;
+    let ok: boolean;
+    if (app.kind === "enrollment") {
+      const done = await completeEnrollment(id, { actorId: (app.reviewed_by as string | null) ?? null, samePerson: true });
+      ok = done.outcome === "enrolled" || done.outcome === "already_enrolled";
+    } else {
+      // What the admin confirmed the first time stands.
+      const actor = { userId: (app.reviewed_by as string | null) ?? undefined, userRole: "admin", schoolId: app.school_id as string } as unknown as AuthenticatedRequest;
+      const { status } = await invokeRoute(routeHandlers(router, "patch", "/applications/:id/status"), actor, {
+        params: { id },
+        body: { status: "approved", sponsorConfirmed: true, transferStudent: true, existingAccountConfirmed: true },
+      });
+      ok = status < 400;
+    }
+    console.warn(`[applications] an approval cut off half-way was ${ok ? "finished" : "taken back: it waits for an admin"} (${id})`);
+    if (ok) finished++;
+  }
+  return finished;
 }
 
 /**

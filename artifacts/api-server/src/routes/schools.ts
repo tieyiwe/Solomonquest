@@ -9,7 +9,7 @@ import { likeExact } from "../lib/like";
 import { supabaseAdmin } from "../lib/supabase";
 import { insertAuditRow } from "../lib/auditLog";
 import { platformStaffWith } from "../lib/platformPermissions";
-import { isReservedSlug } from "../lib/reservedSlugs";
+import { isReservedSlug, slugOfAnother } from "../lib/reservedSlugs";
 import { logger } from "../lib/logger";
 import { logPlatformAction } from "../lib/auditLog";
 import { newSchoolFeatures } from "../lib/platformControls";
@@ -171,7 +171,7 @@ router.get("/schools/slug-check", requireAuth, async (req: AuthenticatedRequest,
     return;
   }
 
-  res.json({ available: !data });
+  res.json({ available: !data && !(await slugOfAnother(slug, exclude || null)) });
 });
 
 // Get school by slug (public)
@@ -242,7 +242,7 @@ router.post("/schools/create", requireAuth, async (req: AuthenticatedRequest, re
     .eq("slug", slug)
     .maybeSingle());
 
-  if (slugConflict) {
+  if (slugConflict || (await slugOfAnother(slug))) {
     res.status(409).json({ error: "This URL slug is already taken. Please choose a different one." });
     return;
   }
@@ -371,7 +371,7 @@ router.put("/schools/:id/branding", requireAuth, async (req: AuthenticatedReques
       .eq("slug", slug)
       .neq("id", id)
       .maybeSingle());
-    if (slugConflict) {
+    if (slugConflict || (await slugOfAnother(slug, id))) {
       res.status(409).json({ error: "Slug is already taken" });
       return;
     }
