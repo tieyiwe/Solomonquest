@@ -1,6 +1,6 @@
 import { supabaseAdmin } from "./supabase";
 import { logger } from "./logger";
-import { must } from "./must";
+import { again, must } from "./must";
 import { msg } from "../i18n";
 import { deliver } from "./notifications";
 
@@ -119,11 +119,11 @@ export function resetOpenNoticeIfNeeded(
 /** Notifies a course's active students that an assignment or quiz is now open. */
 async function notifyStudentsOpen(kind: ScheduledKind, row: Record<string, unknown>): Promise<void> {
   const courseId = row.course_id as string;
-  const enrollments = must(await supabaseAdmin
+  const enrollments = await again(async () => must(await supabaseAdmin
     .from("course_enrollments")
     .select("student_id")
     .eq("course_id", courseId)
-    .eq("status", "active"));
+    .eq("status", "active")));
   if (!enrollments || enrollments.length === 0) return;
   const title = String(row.title ?? "");
   // Through the shared fan-out so the student's notification preferences

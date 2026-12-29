@@ -1,6 +1,7 @@
 import { supabaseAdmin } from "./supabase";
 import { teacherOfRecordLink } from "./staffLinks";
 import { logger } from "./logger";
+import { again, must, mustIfThere } from "./must";
 import { msg, type Locale } from "../i18n";
 import { schoolRolesOf } from "./tenant";
 import { deliver, schoolMemberIds } from "./notifications";
@@ -85,20 +86,21 @@ const excerpt = (text: unknown, n = 600) => {
 /** Tells the people the school chose that this submission came in. Never throws. */
 export async function sendSubmissionCopies(submission: Record<string, unknown>): Promise<void> {
   try {
-    const { data: assignment } = await supabaseAdmin
+    const assignment = await again(async () => must(await supabaseAdmin
       .from("assignments")
       .select("id, title, course_id, courses(id, title, school_id, teacher_id)")
       .eq("id", submission.assignment_id as string)
-      .maybeSingle();
+      .maybeSingle()));
     const course = (assignment as { courses?: { id: string; title: string | null; school_id: string | null; teacher_id: string | null } | null } | null)?.courses;
     if (!assignment || !course?.school_id) return;
     const schoolId = course.school_id;
 
-    const { data: school } = await supabaseAdmin.from("schools").select("assignment_routing").eq("id", schoolId).maybeSingle();
+    // Not known isn't "the usual": a copy would go to people the school switched off, and not to those it chose.
+    const school = await again(async () => mustIfThere(await supabaseAdmin.from("schools").select("assignment_routing").eq("id", schoolId).maybeSingle()));
     const copies = readCopies(school?.assignment_routing);
 
     const teacherIds = copies.teacher && course.teacher_id ? [course.teacher_id] : [];
-    const adminIds = copies.admins ? await schoolMemberIds(schoolId, ["admin"]) : [];
+    const adminIds = copies.admins ? await again(() => schoolMemberIds(schoolId, ["admin"])) : [];
     const staffIds = copies.staffIds;
     if (!teacherIds.length && !adminIds.length && !staffIds.length) return;
 

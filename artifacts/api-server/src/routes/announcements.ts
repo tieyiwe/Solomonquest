@@ -2,7 +2,8 @@ import { Router, type IRouter } from "express";
 import { supabaseAdmin } from "../lib/supabase";
 import { schoolMemberRoles } from "../lib/memberships";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
-import { dispatchNotifications, parentsOfStudents, type AudienceRecipient } from "../lib/notifyAudience";
+import { dispatchNotifications, parentsToTell, type AudienceRecipient } from "../lib/notifyAudience";
+import { again, must } from "../lib/must";
 import { msg } from "../i18n";
 import { logger } from "../lib/logger";
 
@@ -189,9 +190,10 @@ export async function notifyAnnouncementAudience(a: {
   let courseTitle: string | null = null;
 
   if (a.courseId) {
-    const [{ data: enrollments }, { data: course }] = await Promise.all([
-      supabaseAdmin.from("course_enrollments").select("student_id").eq("course_id", a.courseId).eq("status", "active"),
-      supabaseAdmin.from("courses").select("title").eq("id", a.courseId).maybeSingle(),
+    const courseId = a.courseId;
+    const [enrollments, { data: course }] = await Promise.all([
+      again(async () => must(await supabaseAdmin.from("course_enrollments").select("student_id").eq("course_id", courseId).eq("status", "active"))),
+      supabaseAdmin.from("courses").select("title").eq("id", courseId).maybeSingle(),
     ]);
     studentIds = (enrollments ?? []).map((e) => e.student_id as string);
     for (const id of studentIds) recipients.push({ userId: id, link: `/dashboard/student/courses/${a.courseId}` });
@@ -200,12 +202,8 @@ export async function notifyAnnouncementAudience(a: {
     // Everyone who belongs to the school, with their role HERE (someone in
     // several schools may be working in another one right now: they still
     // hear their school's news, named and linked to it).
-    let people: Map<string, string>;
-    try {
-      people = await schoolMemberRoles(a.schoolId);
-    } catch {
-      return;
-    }
+    const schoolId = a.schoolId;
+    const people = await again(() => schoolMemberRoles(schoolId));
     for (const [userId, role] of people) {
       recipients.push({ userId, link: ROLE_HOME[role] ?? "/notifications" });
       if (role === "student") studentIds.push(userId);
@@ -214,7 +212,7 @@ export async function notifyAnnouncementAudience(a: {
     return;
   }
 
-  for (const l of await parentsOfStudents(studentIds)) {
+  for (const l of await parentsToTell(studentIds)) {
     recipients.push({ userId: l.parentId, link: "/dashboard/parent", forStudentId: l.studentId });
   }
 

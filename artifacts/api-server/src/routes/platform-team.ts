@@ -2,6 +2,7 @@ import { appUrl } from "../lib/appUrl";
 import { lockUnprovenAccount } from "../lib/guestApplications";
 import { Router, type IRouter, type Response } from "express";
 import { likeExact } from "../lib/like";
+import { must } from "../lib/must";
 import { supabaseAdmin } from "../lib/supabase";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { logger } from "../lib/logger";
@@ -186,11 +187,11 @@ router.post("/super-admin/platform-team/invite", requireAuth, requireSuperAdmin,
 
     // Case-insensitive lookup ("_" in an address is a LIKE wildcard, so the
     // candidates are compared exactly afterwards).
-    const { data: matches } = await supabaseAdmin
+    const matches = must(await supabaseAdmin
       .from("profiles")
       .select("id, role, school_id, first_name, last_name, email")
       .ilike("email", likeExact(email))
-      .limit(20);
+      .limit(20));
     const existing = (matches ?? []).find((m) => String(m.email ?? "").toLowerCase() === email) as
       | { id: string; role: string | null; school_id: string | null; first_name: string | null; last_name: string | null; email: string | null }
       | undefined;
@@ -208,15 +209,10 @@ router.post("/super-admin/platform-team/invite", requireAuth, requireSuperAdmin,
         res.status(409).json({ error: "This person is already a platform supervisor.", code: "already_supervisor" });
         return;
       }
-      const { count: memberships } = await supabaseAdmin
-        .from("school_memberships")
-        .select("user_id", { count: "exact", head: true })
-        .eq("user_id", existing.id);
-      const { count: owned } = await supabaseAdmin
-        .from("schools")
-        .select("id", { count: "exact", head: true })
-        .eq("owner_id", existing.id);
-      if (existing.role || existing.school_id || (memberships ?? 0) > 0 || (owned ?? 0) > 0) {
+      // Unread isn't "in no school": thrown, and nobody is let in.
+      const memberships = must(await supabaseAdmin.from("school_memberships").select("school_id").eq("user_id", existing.id).limit(1));
+      const owned = must(await supabaseAdmin.from("schools").select("id").eq("owner_id", existing.id).limit(1));
+      if (existing.role || existing.school_id || memberships?.length || owned?.length) {
         res.status(409).json({
           error: "This email belongs to a school account. Invite a separate email address for platform work.",
           code: "school_account",
@@ -327,7 +323,7 @@ router.patch("/super-admin/platform-team/:id/permissions", requireAuth, requireS
     const sup = await loadSupervisor(req, res);
     if (!sup) return;
     const permissions = normalizePermissions(raw.permissions);
-    const { data: before } = await supabaseAdmin.from("platform_supervisor_permissions").select("permissions").eq("user_id", sup.id).maybeSingle();
+    const before = must(await supabaseAdmin.from("platform_supervisor_permissions").select("permissions").eq("user_id", sup.id).maybeSingle());
     const { error } = await supabaseAdmin
       .from("platform_supervisor_permissions")
       .upsert({ user_id: sup.id, permissions, granted_by: req.userId ?? null, updated_at: new Date().toISOString() });

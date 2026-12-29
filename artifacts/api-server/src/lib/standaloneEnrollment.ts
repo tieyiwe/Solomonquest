@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import type Stripe from "stripe";
 import { supabaseAdmin } from "./supabase";
 import { logger } from "./logger";
-import { must, mustIfThere } from "./must";
+import { again, must, mustIfThere } from "./must";
 import { isFeatureEnabled } from "./featureFlags";
 import { schoolRoleOf, otherSchoolsOf } from "./tenant";
 import { ensureMembership, upsertMembership } from "./memberships";
@@ -832,13 +832,13 @@ async function paidForEnrolled(applicationId: string, payment: EnrollmentPayment
   let ledgerEntryId: string | null = null;
   if (app && studentId && payment && payment.amountCents > 0) {
     // (Without charge_kind there is no registration charge to find.)
-    const { data: reg } = await supabaseAdmin
+    const reg = await again(async () => mustIfThere(await supabaseAdmin
       .from("tuition_payments")
       .select("id")
       .eq("school_id", app.school_id as string)
       .eq("student_id", studentId)
       .eq("charge_kind", "registration")
-      .limit(1);
+      .limit(1)));
     const pricing = await standalonePricing(app.school_id as string, app.enroll_course_id as string).catch(() => null);
     const target = pricing && pricing.feeCents > 0 && reg?.[0] ? (reg[0].id as string) : ((app.tuition_payment_id as string | null) ?? null);
     ledgerEntryId = await recordEnrollmentPayment(app.school_id as string, studentId, payment, target, "Enrollment payment");

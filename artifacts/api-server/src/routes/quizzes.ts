@@ -1,7 +1,7 @@
 import { deleteWork } from "../lib/deletedWork";
 import { Router, type IRouter } from "express";
 import { supabaseAdmin } from "../lib/supabase";
-import { must } from "../lib/must";
+import { again, must } from "../lib/must";
 import { resultsNotCounted } from "../lib/gradingEngine";
 import { STUDENT_LEFT, studentsNow, teacherOfFormerStudent } from "../lib/courseLeavers";
 import { courseHere } from "../lib/courseAccess";
@@ -9,7 +9,7 @@ import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { lockedItemError, lockedItems } from "../lib/courseProgress";
 import { MARKED_MEANWHILE } from "../lib/gradingEngine";
 import { invalidatePendingCertificates, maybeIssueCertificate } from "../lib/certificates";
-import { dispatchNotifications, studentAndParentRecipients, parentsOfStudents, parentLinkForChild } from "../lib/notifyAudience";
+import { dispatchNotifications, studentAndParentRecipients, parentsToTell, parentLinkForChild } from "../lib/notifyAudience";
 import { formatNumberL, formatPercentL, msg, t } from "../i18n";
 import { logger } from "../lib/logger";
 import { logPlatformAction } from "../lib/auditLog";
@@ -20,11 +20,8 @@ import { logPlatformAction } from "../lib/auditLog";
  * their linked parents. Runs in the background.
  */
 async function notifyQuizScoresReleased(quizId: string, quizTitle: string, actorId: string | undefined): Promise<void> {
-  const { data: attempts } = await supabaseAdmin
-    .from("quiz_attempts")
-    .select("student_id")
-    .eq("quiz_id", quizId)
-    .in("status", ["submitted", "graded"]);
+  const attempts = await again(async () =>
+    must(await supabaseAdmin.from("quiz_attempts").select("student_id").eq("quiz_id", quizId).in("status", ["submitted", "graded"])));
   const studentIds = Array.from(new Set((attempts ?? []).map((a) => a.student_id as string).filter(Boolean)));
   if (studentIds.length === 0) return;
   const recipients = await studentAndParentRecipients(studentIds, () => "/dashboard/student/quizzes");
@@ -45,7 +42,7 @@ async function notifyQuizScoresReleased(quizId: string, quizTitle: string, actor
 }
 
 async function quizCourseId(quizId: string): Promise<string | null> {
-  const { data } = await supabaseAdmin.from("quizzes").select("course_id").eq("id", quizId).maybeSingle();
+  const data = await again(async () => must(await supabaseAdmin.from("quizzes").select("course_id").eq("id", quizId).maybeSingle()));
   return (data?.course_id as string | null | undefined) ?? null;
 }
 import { AUTO_GRADE_TYPES, drawQuestionsForQuiz, drawnIdsOf, loadBankQuestionsAsQuizRows, questionProblem } from "../lib/questionBanks";
@@ -1487,7 +1484,7 @@ router.put(
       if (releaseNow && attempt.student_id) {
         const studentId = attempt.student_id as string;
         (async () => {
-          const links = await parentsOfStudents([studentId]);
+          const links = await parentsToTell([studentId]);
           if (links.length === 0) return;
           dispatchNotifications({
             recipients: links.map((l) => ({ userId: l.parentId, link: parentLinkForChild(studentId) })),

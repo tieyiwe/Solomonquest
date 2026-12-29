@@ -1,6 +1,7 @@
 import type { Response } from "express";
 import { supabaseAdmin } from "./supabase";
 import { logger } from "./logger";
+import { again, must } from "./must";
 import { notifyUsers } from "./notifications";
 import { msg } from "../i18n";
 import { callerHasSchoolRole } from "./tenant";
@@ -106,7 +107,7 @@ export async function requireOwnerPower(req: AuthenticatedRequest, res: Response
  */
 export function tellOwnerPowerUsed(opts: { schoolId: string; actorId: string | null | undefined; kind: "web_address" | "custom_domain" | "custom_domain_removed" | "deletion" | "admission_payments"; detail?: string | null }): void {
   void (async () => {
-    const { data: school } = await supabaseAdmin.from("schools").select("name, owner_id").eq("id", opts.schoolId).maybeSingle();
+    const school = await again(async () => must(await supabaseAdmin.from("schools").select("name, owner_id").eq("id", opts.schoolId).maybeSingle()));
     const ownerId = (school?.owner_id as string | null | undefined) ?? null;
     if (!ownerId || ownerId === opts.actorId) return;
     const { data: actor } = opts.actorId

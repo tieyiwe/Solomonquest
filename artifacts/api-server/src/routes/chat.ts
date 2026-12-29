@@ -2,7 +2,7 @@ import { Router, type IRouter } from "express";
 import { ATTACHMENT_MAX_BYTES, singleAttachment } from "../lib/uploadLimits";
 import { randomUUID } from "node:crypto";
 import { supabaseAdmin } from "../lib/supabase";
-import { must } from "../lib/must";
+import { must, mustIfThere } from "../lib/must";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { isViewOnly } from "../lib/viewSession";
 import { isFeatureEnabled, requireSchoolFeature } from "../lib/featureFlags";
@@ -132,10 +132,9 @@ const channelCreator = (channel: Record<string, unknown>): string | null => (isS
 
 // ─── Direct messages: one conversation per pair of people per school ───────
 
-/** A super admin "Suspend user" (profile-suspension.sql). False when the column isn't there yet. */
+/** A super admin "Suspend user" (profile-suspension.sql). False when the column isn't there yet; throws when it can't be told. */
 async function isSuspendedAccount(userId: string): Promise<boolean> {
-  const { data, error } = await supabaseAdmin.from("profiles").select("is_suspended").eq("id", userId).maybeSingle();
-  if (error) return false;
+  const data = mustIfThere(await supabaseAdmin.from("profiles").select("is_suspended").eq("id", userId).maybeSingle());
   return (data as { is_suspended?: boolean | null } | null)?.is_suspended === true;
 }
 

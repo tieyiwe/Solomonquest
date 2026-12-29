@@ -2,6 +2,7 @@ import { type Response, type NextFunction } from "express";
 import { supabaseAdmin } from "./supabase";
 import { TtlCache } from "./ttlCache";
 import { logger } from "./logger";
+import { again, must } from "./must";
 import type { AuthenticatedRequest } from "../middlewares/auth";
 
 /**
@@ -197,9 +198,9 @@ export function requirePlatformPermission(permission: string) {
   };
 }
 
-/** Super admins plus supervisors holding `permission` (for notifications). */
+/** Super admins plus supervisors holding `permission` (for notifications: a suspended account gets none, deliver() sees to it). */
 export async function platformStaffWith(permission: string): Promise<string[]> {
-  const { data: supers } = await supabaseAdmin.from("profiles").select("id").eq("role", "super_admin");
+  const supers = await again(async () => must(await supabaseAdmin.from("profiles").select("id").eq("role", "super_admin")));
   const ids = new Set((supers ?? []).map((p) => p.id as string));
   const { data: sups } = await supabaseAdmin
     .from("profiles")
