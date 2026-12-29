@@ -1,5 +1,5 @@
 import type { QueryClient } from "@tanstack/react-query";
-import { getGetTeacherStatsQueryKey, getListPendingAssignmentsQueryKey } from "@workspace/api-client-react";
+import { getGetTeacherStatsQueryKey, getListPendingAssignmentsQueryKey, getListSubmissionsQueryKey } from "@workspace/api-client-react";
 
 /**
  * After a teacher saves marks, on any page: the figures worked out from them
@@ -11,6 +11,18 @@ export function refreshGraded(queryClient: QueryClient): void {
   void queryClient.invalidateQueries({ queryKey: ["teacher-ungraded"] });
   void queryClient.invalidateQueries({ queryKey: getGetTeacherStatsQueryKey() });
   void queryClient.invalidateQueries({ queryKey: ["gradebook-averages"] });
+}
+
+/**
+ * The mark just saved is on the list at once, with when it was given, and the
+ * list is read again. The course page kept the row from before the save: the
+ * same teacher's next correction was refused as somebody else's mark.
+ */
+export function refreshSubmissions(queryClient: QueryClient, assignmentId: string, saved?: unknown): void {
+  const queryKey = getListSubmissionsQueryKey(assignmentId);
+  const row = saved as { id?: string } | null | undefined;
+  if (row?.id) queryClient.setQueryData(queryKey, (rows: unknown) => (Array.isArray(rows) ? rows.map((r) => (r.id === row.id ? { ...r, ...row } : r)) : rows));
+  void queryClient.invalidateQueries({ queryKey });
 }
 
 /**

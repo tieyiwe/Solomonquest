@@ -89,7 +89,13 @@ export function ThreadPanel({
     let alive = true;
     apiFetch(`/api/chat/channels/${channelId}/messages/${parent.id}/thread`)
       .then((r) => okJson<any[]>(r))
-      .then((data) => alive && setReplies((prev) => [...data.map(normalizeMessage), ...prev.filter((m) => m._optimistic)]))
+      .then((data) => {
+        if (!alive) return;
+        const page = data.map(normalizeMessage);
+        // One that was sent or arrived while this was being read is newer than the answer: it stays.
+        const last = page[page.length - 1]?.created_at ?? "";
+        setReplies((prev) => [...page, ...prev.filter((m) => m._optimistic || (m.created_at > last && !page.some((p) => p.id === m.id)))]);
+      })
       .catch(() => {});
     return () => {
       alive = false;

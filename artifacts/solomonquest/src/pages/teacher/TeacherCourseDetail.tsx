@@ -19,7 +19,6 @@ import {
   useCreateAssignment,
   useUpdateAssignment,
   useListSubmissions,
-  useGradeSubmission,
   useGetCourseAttendance,
   getGetCourseQueryKey,
   getListAssignmentsQueryKey,
@@ -82,7 +81,8 @@ import { supabase } from "@/lib/supabase";
 import { EmptyState, LoadFailed } from "@/components/common/States";
 import { CourseModulesManager } from "@/components/modules/CourseModulesManager";
 import { CourseProgressTable } from "@/components/modules/CourseProgressTable";
-import { markedMeanwhile, refreshGraded } from "@/lib/gradesChanged";
+import { refreshGraded } from "@/lib/gradesChanged";
+import { useSaveMark } from "@/lib/saveMark";
 import { t } from "@/i18n";
 import { formatDate } from "@/i18n/format";
 import {
@@ -170,7 +170,7 @@ export default function TeacherCourseDetail() {
   const updateCourse = useUpdateCourse();
   const createAssignment = useCreateAssignment();
   const updateAssignment = useUpdateAssignment();
-  const gradeSubmission = useGradeSubmission();
+  const { saveMark, saving } = useSaveMark();
 
   const { data: resources, isLoading: isResourcesLoading, refetch: refetchResources } = useQuery<any[]>({
     queryKey: ["teacher-course-resources", courseId],
@@ -346,24 +346,6 @@ export default function TeacherCourseDetail() {
     } catch {
       toast.error(t("course.detail.quizUpdateError"));
     }
-  };
-
-  const handleGradeSubmission = (submissionId: string, grade: number, seenGradedAt: string | null, onRefused?: () => void) => {
-    gradeSubmission.mutate(
-      { id: submissionId, data: { grade, seenGradedAt } as any },
-      {
-        onSuccess: () => {
-          toast.success(t("teacher.gradebook.gradeSaved"));
-          refreshGraded(queryClient);
-        },
-        onError: (err) => {
-          onRefused?.();
-          const theirs = markedMeanwhile(err);
-          toast.error(theirs ? t("teacher.gradebook.markedMeanwhile", { grade: theirs.grade ?? "—" }) : t("teacher.gradebook.gradeSaveError"));
-          if (theirs) refetchSubmissions();
-        },
-      }
-    );
   };
 
   const handleStartVideoClass = async () => {
@@ -1288,8 +1270,9 @@ export default function TeacherCourseDetail() {
                                     const back = () => { box.value = was == null ? "" : String(was); };
                                     // An emptied box isn't a grade: the one that counts is shown again.
                                     if (box.value === "") back();
-                                    else if (Number(box.value) !== was) handleGradeSubmission(sub.id, Number(box.value), (sub as any).gradedAt ?? null, back);
+                                    else if (Number(box.value) !== was) void saveMark(selectedAssignmentId!, sub.id, Number(box.value), (sub as any).gradedAt ?? null, back);
                                   }}
+                                  disabled={saving.includes(sub.id)}
                                 />
                                 <span className="text-xs text-muted-foreground">
                                   /{selectedAssignment?.pointsPossible ?? "?"}

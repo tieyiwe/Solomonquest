@@ -258,12 +258,15 @@ export default function MessagesPage() {
       return null;
     }
     if (!quiet) setLoading(true);
+    // A quiet read can overtake the first one: with nothing on the page yet, its failure
+    // is the only one there is, and the empty list would say "no messages".
+    const failedNow = () => { if (!quiet || shownFolder.current !== folder) setFailed("folder"); };
     try {
       const endpoint =
         folder === "inbox" ? "/api/messages/inbox" : "/api/messages/sent";
       const res = await apiFetch(endpoint);
       if (!stillWanted()) return null;
-      if (!res.ok) { if (!quiet) setFailed("folder"); }
+      if (!res.ok) failedNow();
       else {
         const data = await res.json();
         const rows: Message[] = (Array.isArray(data) ? data : data.messages ?? []).map(normalizeMessage);
@@ -300,7 +303,7 @@ export default function MessagesPage() {
         return rows;
       }
     } catch {
-      if (stillWanted() && !quiet) setFailed("folder");
+      if (stillWanted()) failedNow();
     } finally {
       if (stillWanted()) setLoading(false);
     }

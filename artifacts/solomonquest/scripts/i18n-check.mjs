@@ -10,7 +10,7 @@
 //  - {{placeholders}} differ between English and a translation
 //  - a translation is identical to English for a long-ish sentence (likely untranslated),
 //    unless the key is listed in locales/<lang>/_same.json (e.g. brand names)
-//  - a namespace file isn't valid JSON or isn't an object
+//  - a namespace file isn't valid JSON or isn't an object, or has a key twice
 import fs from "node:fs";
 import path from "node:path";
 import { createRequire } from "node:module";
@@ -40,6 +40,22 @@ function flatten(obj, prefix = "", out = {}) {
   return out;
 }
 
+/** Keys written twice in one object (two people's changes merged): JSON.parse drops the first without a word. */
+function twice(text) {
+  const out = [];
+  const open = [];
+  for (const [token, , colon] of text.matchAll(/("(?:[^"\\]|\\.)*")(\s*:)?|[{}[\]]/g)) {
+    if (token === "{" || token === "[") open.push(new Set());
+    else if (token === "}" || token === "]") open.pop();
+    else if (colon) {
+      const key = JSON.parse(token.slice(0, token.lastIndexOf('"') + 1));
+      if (open.at(-1).has(key)) out.push(key);
+      open.at(-1).add(key);
+    }
+  }
+  return out;
+}
+
 function loadLang(lang) {
   const dir = path.join(LOC, lang);
   const out = {};
@@ -48,8 +64,10 @@ function loadLang(lang) {
     const ns = f.replace(/\.json$/, "");
     if (onlyNs && !onlyNs.has(ns)) continue;
     let json;
-    try { json = JSON.parse(fs.readFileSync(path.join(dir, f), "utf8")); }
+    const text = fs.readFileSync(path.join(dir, f), "utf8");
+    try { json = JSON.parse(text); }
     catch (e) { fail(`${lang}/${f}: invalid JSON (${e.message})`); continue; }
+    for (const k of twice(text)) fail(`${lang}/${f}: "${k}" is there twice, only the last one is shown`);
     if (!json || typeof json !== "object" || Array.isArray(json)) { fail(`${lang}/${f}: must be an object`); continue; }
     Object.assign(out, flatten(json, ns));
   }

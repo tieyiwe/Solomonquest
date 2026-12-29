@@ -703,6 +703,10 @@ interface TeacherAttempt {
   answers_detail: AttemptAnswer[];
 }
 
+/** What the boxes of an attempt say: the marks given by hand so far. */
+const marksOf = (a: TeacherAttempt): Record<string, string> =>
+  Object.fromEntries(a.answers_detail.filter((d) => d.manual).map((d) => [d.question_id, d.score != null ? String(d.score) : ""]));
+
 /** Lists students' attempts, lets the teacher mark essay / short answers,
  *  and releases held-back scores. None of this had a screen before: essay
  *  answers could never be marked and held scores could never be released. */
@@ -715,10 +719,23 @@ function AttemptsPanel({ quiz, onReleased }: { quiz: Quiz; onReleased: () => voi
   const [saving, setSaving] = useState(false);
   const [releasing, setReleasing] = useState(false);
 
+  const shown = useRef<TeacherAttempt | null>(null);
   const load = () =>
     apiFetch(`/api/quizzes/${quiz.id}/attempts`)
       .then(okJson)
-      .then((data) => { setFailed(false); setAttempts(Array.isArray(data) ? data : []); })
+      .then((data) => {
+        const rows: TeacherAttempt[] = Array.isArray(data) ? data : [];
+        setFailed(false);
+        setAttempts(rows);
+        // A box nobody typed in shows the mark as it is now: a colleague's newer
+        // one was put back to the old one with the next save, or blocked it.
+        const was = shown.current;
+        const now = rows.find((a) => a.id === was?.id);
+        if (was && now) setMarks((m) => {
+          const before = marksOf(was);
+          return Object.fromEntries(Object.entries(marksOf(now)).map(([q, mark]) => [q, (m[q] ?? "") === (before[q] ?? "") ? mark : m[q]!]));
+        });
+      })
       .catch(() => setFailed(true));
 
   useEffect(() => {
@@ -727,14 +744,11 @@ function AttemptsPanel({ quiz, onReleased }: { quiz: Quiz; onReleased: () => voi
   }, [quiz.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const open = attempts?.find((a) => a.id === openId) ?? null;
+  shown.current = open;
 
   const openAttempt = (a: TeacherAttempt) => {
     setOpenId(a.id === openId ? null : a.id);
-    setMarks(
-      Object.fromEntries(
-        a.answers_detail.filter((d) => d.manual).map((d) => [d.question_id, d.score != null ? String(d.score) : ""])
-      )
-    );
+    setMarks(marksOf(a));
   };
 
   const saveMarks = async () => {

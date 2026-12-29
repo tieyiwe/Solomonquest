@@ -11,7 +11,6 @@ import {
   useGetCourseStudents,
   useListSubmissions,
   useGradeSubmission,
-  getListSubmissionsQueryKey,
 } from "@workspace/api-client-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { authedApi } from "@/lib/authedApi";
@@ -64,7 +63,7 @@ import { cn } from "@/lib/utils";
 import { EmptyState, LoadFailed } from "@/components/common/States";
 import { HelpLink } from "@/help/components/HelpLink";
 import { isScheduled, formatScheduleDate } from "@/components/assignments/Schedule";
-import { markedMeanwhile, refreshGraded } from "@/lib/gradesChanged";
+import { markedMeanwhile, refreshGraded, refreshSubmissions } from "@/lib/gradesChanged";
 import { t } from "@/i18n";
 import { MessagePersonButton } from "@/components/chat/MessagePerson";
 
@@ -147,7 +146,7 @@ function GradingPanel({
 }: {
   selection: CellSelection | null;
   onClose: () => void;
-  onSaved: () => void;
+  onSaved: (saved?: unknown) => void;
 }) {
   const [grade, setGrade] = useState<string>("");
   const [feedback, setFeedback] = useState<string>("");
@@ -156,6 +155,10 @@ function GradingPanel({
   const gradeSubmission = useGradeSubmission();
   // When the mark this panel shows was given: someone else's newer one isn't replaced unseen.
   const seenGradedAt = useRef<string | null>(null);
+  // Another cell may be open by the time an answer comes: it is about the one that was sent.
+  const sent = selection?.submissionId;
+  const openNow = useRef(sent);
+  openNow.current = sent;
   const hasRubric = !!selection?.rubric && selection.rubric.length > 0;
 
   const convertPdfToDocx = async () => {
@@ -216,14 +219,14 @@ function GradingPanel({
     const theirs = markedMeanwhile(err);
     if (!theirs) return void toast.error(t("teacher.gradebook.gradeSaveError"));
     // Said once, with the other mark; what was typed stays, and saving again replaces it.
-    seenGradedAt.current = theirs.gradedAt;
+    if (openNow.current === sent) seenGradedAt.current = theirs.gradedAt;
     toast.error(t("teacher.gradebook.markedMeanwhile", { grade: theirs.grade ?? "—" }));
     onSaved();
   };
   const onSuccess = (saved: unknown) => {
-    seenGradedAt.current = (saved as { gradedAt?: string | null } | undefined)?.gradedAt ?? null;
+    if (openNow.current === sent) seenGradedAt.current = (saved as { gradedAt?: string | null } | undefined)?.gradedAt ?? null;
     toast.success(t("teacher.gradebook.gradeSaved"));
-    onSaved();
+    onSaved(saved);
   };
 
   const rubricTotal = hasRubric
@@ -527,12 +530,12 @@ function CourseGradebook({ courseId, courseTitle }: { courseId: string; courseTi
   );
 
   const queryClient = useQueryClient();
-  const handleGradeSaved = useCallback(() => {
+  const handleGradeSaved = useCallback((saved?: unknown) => {
     // Refetch the graded assignment's submissions so the cell (and any other
     // page showing them) picks up the new grade — queries are cached for a
     // minute now, so nothing else would refresh them.
     if (selectedCell?.assignmentId) {
-      queryClient.invalidateQueries({ queryKey: getListSubmissionsQueryKey(selectedCell.assignmentId) });
+      refreshSubmissions(queryClient, selectedCell.assignmentId, saved);
     }
     refreshGraded(queryClient);
   }, [queryClient, selectedCell?.assignmentId]);
