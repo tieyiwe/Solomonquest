@@ -1907,7 +1907,13 @@
   "An e-mail address taken for a person": null,
   "An identifier somebody gave up that passes to somebody else": null,
   "Accents stored in two ways": null,
-  "A test for a refusal on a path that doesn't exist": null
+  "A test for a refusal on a path that doesn't exist": null,
+  "An address the caller sends decides where an e-mailed key leads": null,
+  "\"Couldn't be read\" taken for \"open\" or \"missing\" on the server": null,
+  "A page that sends \"what I saw\" and keeps the old one after its own save": null,
+  "Several saves at once from one list": null,
+  "A sticky or fixed bar placed by a guessed height": null,
+  "A layout test that never had the content it measures": null
  },
  "runs": [
   {
