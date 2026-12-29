@@ -260,10 +260,12 @@ await check("max upload size: a homework file above it is refused with its size,
   expect((await call("POST", `/chat/channels/${dm.id}/attachments`, "s1", file(1.2))).status === 201, "1.2 MB once the limit is 10 again");
 });
 
+/** The app keeps the first address it was given for the model: every check here answers on the same one. */
+let aiPort = 0;
 await check("AI messages per 10 minutes: counted for the person over every server, the next one is refused", async () => {
   let asked = 0;
-  const stub = http.createServer((req, res) => { asked++; req.resume(); res.writeHead(200, { "Content-Type": "application/json" }); res.end(JSON.stringify({ id: "m", type: "message", role: "assistant", model: "x", content: [{ type: "text", text: "Hi" }], stop_reason: "end_turn", usage: { input_tokens: 1, output_tokens: 1 } })); }).listen(0);
-  await new Promise((r) => stub.once("listening", r));
+  const stub = http.createServer((req, res) => { asked++; req.resume(); res.writeHead(200, { "Content-Type": "application/json" }); res.end(JSON.stringify({ id: "m", type: "message", role: "assistant", model: "x", content: [{ type: "text", text: "Hi" }], stop_reason: "end_turn", usage: { input_tokens: 1, output_tokens: 1 } })); }).listen(aiPort);
+  await new Promise((r) => stub.once("listening", r)); aiPort = stub.address().port;
   const keep = { k: process.env.ANTHROPIC_API_KEY, b: process.env.ANTHROPIC_BASE_URL };
   process.env.ANTHROPIC_API_KEY = "test"; process.env.ANTHROPIC_BASE_URL = `http://127.0.0.1:${stub.address().port}`;
   try {
@@ -568,8 +570,8 @@ await check("one address sending without end is stopped before its bodies are re
 
 await check("the school's daily limit on AI questions holds for questions sent together", async () => {
   let asked = 0;
-  const stub = http.createServer((req, res) => { asked++; req.resume(); setTimeout(() => { res.writeHead(200, { "Content-Type": "application/json" }); res.end(JSON.stringify({ id: "m", type: "message", role: "assistant", model: "x", content: [{ type: "text", text: "Hi" }], stop_reason: "end_turn", usage: { input_tokens: 1, output_tokens: 1 } })); }, 500); }).listen(0);
-  await new Promise((r) => stub.once("listening", r));
+  const stub = http.createServer((req, res) => { asked++; req.resume(); setTimeout(() => { res.writeHead(200, { "Content-Type": "application/json" }); res.end(JSON.stringify({ id: "m", type: "message", role: "assistant", model: "x", content: [{ type: "text", text: "Hi" }], stop_reason: "end_turn", usage: { input_tokens: 1, output_tokens: 1 } })); }, 500); }).listen(aiPort);
+  await new Promise((r) => stub.once("listening", r)); aiPort = stub.address().port;
   const keep = { k: process.env.ANTHROPIC_API_KEY, b: process.env.ANTHROPIC_BASE_URL };
   process.env.ANTHROPIC_API_KEY = "test"; process.env.ANTHROPIC_BASE_URL = `http://127.0.0.1:${stub.address().port}`;
   const all = (who) => Promise.all(who.map((w) => call("POST", "/agent/chat", w, { message: "a" })));
