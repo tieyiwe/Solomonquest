@@ -559,5 +559,12 @@ await check("converting a PDF: read on its own thread, so a hostile file of a fe
   expect(broken.status === 400 && broken.json?.code === "pdf_unreadable", `a broken one: ${broken.status} ${broken.text.slice(0, 150)}`);
 });
 
+await check("one address sending without end is stopped before its bodies are read", async () => {
+  const send = () => fetch(`${base}/bulk-import/prior-grades`, { method: "POST", headers: { "Content-Type": "application/json", "X-Forwarded-For": "10.77.1.1" }, body: "{not json" }).then(async (r) => { await r.arrayBuffer(); return r.status; });
+  const seen = {};
+  for (let i = 0; i < 3200; i += 100) for (const st of await Promise.all(Array.from({ length: 100 }, send))) seen[st] = (seen[st] ?? 0) + 1;
+  expect(seen[429] >= 150, `3,200 requests of one minute: ${JSON.stringify(seen)}`);
+});
+
 const failed = ctx.finish();
 process.exit(failed ? 1 : 0);

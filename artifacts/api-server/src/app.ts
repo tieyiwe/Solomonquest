@@ -312,6 +312,10 @@ app.use("/api", assistGuard);
 // other route gets below.
 app.use("/api", stripeWebhookRouter);
 
+// Before the bodies are read: reading them (up to 8 MB) is the work a flood
+// makes, and one refused for its body was never counted.
+app.use("/api", apiIpCeiling);
+
 // NUL can't be stored in a Postgres text/jsonb value (22P05 "unsupported
 // Unicode escape sequence" -> 500), so it is dropped from every string.
 // The past-grades CSV import sends up to 10,000 rows in one request (checked
@@ -366,7 +370,6 @@ app.use("/api", (_req, res, next) => {
 app.use("/api/transcripts/verify", transcriptVerifyLimiter);
 app.use("/api/certificates/verify", certificateVerifyLimiter);
 app.use("/api/chat/translate", chatTranslateLimiter);
-app.use("/api", apiIpCeiling);
 app.use("/api", apiLimiter);
 app.use("/api", limitWrites(emailSendingLimiter, EMAIL_SENDING_PATHS));
 app.use("/api", limitWrites(publicSubmissionLimiter, PUBLIC_SUBMISSION_PATHS));
