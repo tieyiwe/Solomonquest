@@ -268,3 +268,7 @@ export async function everyCut({ setup = async () => null, act, again = act, ign
 
 /** A server that is never stopped. */
 export const lab = () => handle(next);
+
+/** One more server, with nothing of the others' memory. */
+export const another = async () => handle(await start());
+export { still };

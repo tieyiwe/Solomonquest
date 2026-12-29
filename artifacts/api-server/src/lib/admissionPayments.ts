@@ -867,14 +867,32 @@ export async function finishCutRefunds(now = Date.now()): Promise<number> {
   const ago = (ms: number) => new Date(now - ms).toISOString();
   const [kept, sending] = await Promise.all([
     supabaseAdmin.from("admission_payments").select("*, student_applications!inner(status, updated_at)").is("applied_at", null).eq("status", "paid")
+      // One that came in just now is still being dealt with (Stripe's own message).
+      .lte("updated_at", ago(10 * 60_000))
       .eq("student_applications.status", "rejected").gte("student_applications.updated_at", ago(3 * 86_400_000)).lte("student_applications.updated_at", ago(10 * 60_000)).limit(50),
     supabaseAdmin.from("admission_payments").select("*").is("applied_at", null).eq("status", "refunding").gte("updated_at", ago(3 * 86_400_000)).lte("updated_at", ago(10 * 60_000)).limit(50),
   ]);
   if (paymentsTableMissing(kept.error ?? sending.error)) return 0;
   let finished = 0;
-  for (const p of must(kept) ?? []) if (await onApplicationDeclined(p.application_id as string)) finished++;
-  for (const p of (must(sending) ?? []) as AdmissionPaymentRow[]) {
+  for (const p of (must(kept) ?? []) as AdmissionPaymentRow[]) {
     try {
+      // Asked again: an admin may have re-opened it while the ones before were sent.
+      const app = must(await supabaseAdmin.from("student_applications").select("status, updated_at").eq("id", p.application_id as string).maybeSingle());
+      if (app?.status !== "rejected") continue;
+      // Paid after the decision: all of it goes back, whatever the terms, as when it isn't cut off.
+      if (Date.parse(p.paid_at ?? "") > Date.parse(app.updated_at as string) ? (await afterPaymentReceived(p.id)) === "declined" : await onApplicationDeclined(p.application_id as string)) finished++;
+    } catch (err) {
+      logger.warn({ err: String((err as Error)?.message ?? err), paymentId: p.id }, "[admission-payments] a refund after a decline could not be finished");
+    }
+  }
+  for (const cut of (must(sending) ?? []) as AdmissionPaymentRow[]) {
+    let p = cut;
+    try {
+      // One server only, and never beside an admin who tries again: a second
+      // refund of part of a payment is one Stripe would send too.
+      const mine = must(await supabaseAdmin.from("admission_payments").update({ updated_at: stamp() }).eq("id", cut.id).eq("status", "refunding").eq("updated_at", cut.updated_at).select().maybeSingle());
+      if (!mine) continue;
+      p = mine as AdmissionPaymentRow;
       const account = await schoolAccount(p.school_id);
       // One the bank is still working on is in Stripe already: only looked up.
       const asked = account ? ((await getStripe().refunds.list({ payment_intent: p.stripe_payment_intent_id as string, limit: 100 }, { stripeAccount: account })).data ?? []).length > 0 : false;

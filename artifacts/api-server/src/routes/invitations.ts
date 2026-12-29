@@ -8,7 +8,7 @@ import { sendEnhancedInvite, sendWelcomeEmail } from "../lib/email";
 import { enrollUserInSchoolChannels } from "./chat";
 import { enrollStudentInCourse } from "../lib/enrollment";
 import { PROGRAM_CLOSED, anyClosed } from "../lib/closedPrograms";
-import { notifyUsers } from "../lib/notifications";
+import { claimNotificationEvent, notifyUsers } from "../lib/notifications";
 import { has, localeForEmail, msg, recipientLocale, t } from "../i18n";
 import { logPlatformAction } from "../lib/auditLog";
 import { endOldRole, ensureMembership, getMembership, isMembershipRole, removeMembership, setActiveSchool, setMemberRole, upsertMembership, type MembershipRole } from "../lib/memberships";
@@ -349,7 +349,10 @@ async function inviteImportedParents(invitation: Record<string, unknown>, studen
  * The hourly job: a student who is in, whose parents were never seen to (the
  * server stopped between the two). The used invitation can't be opened again,
  * so nobody would have: neither the school nor the parent is told anything.
- * Someone already written to for this child isn't written to again.
+ * Someone already written to for this child isn't written to again. Only what
+ * the acceptance itself marked as still to do: an invitation used before that
+ * keeps its list for good, and a parent the school had removed since, or whose
+ * invitation it had cancelled, would have been invited again.
  */
 export async function finishImportedParents(now = Date.now()): Promise<number> {
   const ago = (ms: number) => new Date(now - ms).toISOString();
@@ -358,7 +361,7 @@ export async function finishImportedParents(now = Date.now()): Promise<number> {
     .select("*")
     .eq("role", "student")
     .eq("status", "accepted")
-    .not("parent_emails", "is", null)
+    .not("parent_emails->todo", "is", null)
     .gte("accepted_at", ago(3 * 86_400_000))
     .lte("accepted_at", ago(10 * 60_000))
     .limit(200);
@@ -367,8 +370,10 @@ export async function finishImportedParents(now = Date.now()): Promise<number> {
   let finished = 0;
   for (const invitation of must({ data, error }) ?? []) {
     try {
-      const emails = Array.isArray(invitation.parent_emails) ? (invitation.parent_emails as unknown[]).map((e) => String(e).trim().toLowerCase()) : [];
+      const todo = (invitation.parent_emails as { todo?: unknown } | null)?.todo;
+      const emails = Array.isArray(todo) ? todo.map((e) => String(e).trim().toLowerCase()) : [];
       if (!emails.length || !(await schoolOpen(invitation.school_id as string))) continue;
+      if (!(await claimNotificationEvent(`import_parents:${invitation.id as string}`, 1800))) continue; // another server is on it
       const student = must(await supabaseAdmin.from("profiles").select("id").eq("email", String(invitation.email).trim().toLowerCase()).maybeSingle());
       if (!student || (await schoolRoleOf(student.id as string, invitation.school_id as string)) !== "student") continue;
       // Whatever became of an earlier one (it ran out, was used): that parent was written to.
@@ -1040,7 +1045,8 @@ router.post(
       // accepted twice at once (double tap, retry) used to send both twice.
       const { data: claimed, error: inviteUpdateError } = await supabaseAdmin
         .from("invitations")
-        .update({ status: "accepted", accepted_at: new Date().toISOString() })
+        // The import's parents are marked as still to do in the same write (finishImportedParents).
+        .update({ status: "accepted", accepted_at: new Date().toISOString(), ...(invitation.role === "student" && Array.isArray(invitation.parent_emails) && invitation.parent_emails.length ? { parent_emails: { todo: invitation.parent_emails } } : {}) })
         .eq("id", invitation.id)
         .neq("status", "accepted")
         .select("id");
