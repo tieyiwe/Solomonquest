@@ -171,7 +171,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        ui-part: ["1/5", "2/5", "3/5", "4/5", "5/5"]
+        ui-part: ["1/7", "2/7", "3/7", "4/7", "5/7", "6/7", "7/7"]
     services:
       postgres:
         image: postgres:16

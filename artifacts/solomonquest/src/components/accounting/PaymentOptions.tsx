@@ -8,6 +8,7 @@ import { ArrowRight, CreditCard, ExternalLink, Landmark, Loader2, Smartphone } f
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { LoadFailed } from "@/components/common/States";
 import { apiFetch, apiJson } from "./shared";
 import { t } from "@/i18n";
 
@@ -160,7 +161,8 @@ export function CardPaymentsCard({ schoolId }: { schoolId: string }) {
         <div className="flex-1 min-w-[200px]">
           <div className="flex flex-wrap items-center gap-2">
             <p className="text-sm font-semibold">{t("accounting.payOptions.cardTitle")}</p>
-            <Badge variant="secondary" className={CARD_STYLE[state]} data-testid="card-status">{cardLabel(state)}</Badge>
+            {/* Not answered (yet, or at all) is not "not connected". */}
+            {stripe.data && <Badge variant="secondary" className={CARD_STYLE[state]} data-testid="card-status">{cardLabel(state)}</Badge>}
           </div>
           <p className="text-xs text-muted-foreground mt-0.5">
             {state === "coming_soon" ? t("accounting.payOptions.cardComingSoon") : t("accounting.payOptions.cardExplain")}
@@ -177,6 +179,7 @@ export function CardPaymentsCard({ schoolId }: { schoolId: string }) {
             {state === "pending" ? t("accounting.payOptions.finishConnecting") : t("accounting.payOptions.connectStripe")}
           </Button>
         ) : null}
+        {!stripe.data && !stripe.isFetching && <LoadFailed onRetry={() => void stripe.refetch()} className="basis-full py-4" />}
         {locked && state !== "coming_soon" && <OwnerOnlyNote className="basis-full" />}
         {needsEmail && <ConfirmEmailNotice className="basis-full" />}
       </CardContent>

@@ -628,13 +628,14 @@ await check("an account the platform has suspended: nor by confirming its addres
   sql(`update schools set applications_open = true where id = '${u("sA")}'; update profiles set is_suspended = true where id = '${u("s3")}';
        insert into courses (id, school_id, teacher_id, title, is_published) values ('${course}', '${u("sA")}', '${u("tA")}', 'Open course', true) on conflict do nothing`);
   const mail = one(`select email from profiles where id = '${u("s3")}'`);
+  const [firstName, lastName] = one(`select first_name || '|' || last_name from profiles where id = '${u("s3")}'`).split("|");
   const come = async (path, codeFor, body) => {
     sql("delete from application_email_codes");
     const ip = { "X-Forwarded-For": "10.88.1.2" };
     ok(await call("POST", "/guest-applications/send-code", null, { email: mail, ...codeFor }, ip), "send code");
     const code = emails.filter((m) => [m.to].flat().includes(mail)).map((m) => /\b(\d{6})\b/.exec(m.subject)?.[1]).filter(Boolean).at(-1);
     const { verificationToken } = ok(await call("POST", "/guest-applications/verify-code", null, { email: mail, code }, ip), "verify");
-    return call("POST", path, null, { verificationToken, firstName: "Sol", lastName: "Three", locale: "en", ...body }, ip);
+    return call("POST", path, null, { verificationToken, firstName, lastName, locale: "en", ...body }, ip);
   };
   const ways = {
     apply: () => come("/guest-applications", { schoolId: "sA" }, { schoolId: "sA", programId: "progA" }),

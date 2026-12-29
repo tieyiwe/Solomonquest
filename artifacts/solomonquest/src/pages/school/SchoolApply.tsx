@@ -156,18 +156,22 @@ function TuitionSummary({ courseIds, accessToken, onLeave }: { courseIds: string
   const [methodByPlan, setMethodByPlan] = useState<Record<string, "full" | "installments" | "flexible">>({});
   const [paymentByPlan, setPaymentByPlan] = useState<Record<string, { id: string; result: TuitionPaymentResult }>>({});
   const [payingPlanId, setPayingPlanId] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [again, setAgain] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
     Promise.all(
       courseIds.map((courseId) =>
         fetch(`/api/tuition-plans?courseId=${courseId}`, { headers: { Authorization: `Bearer ${accessToken}` } })
-          .then((r) => (r.ok ? r.json() : []))
-          .catch(() => []),
+          // 403: prices that aren't for this person's eyes. Anything else is "couldn't be read", never "free".
+          .then((r) => (r.ok ? r.json() : r.status === 403 ? [] : null))
+          .catch(() => null),
       ),
     ).then((results) => {
       if (cancelled) return;
-      const found = results.flat().filter((p: TuitionPlanInfo) => p.amountCents > 0);
+      setFailed(results.some((x) => x === null));
+      const found = results.flatMap((x) => x ?? []).filter((p: TuitionPlanInfo) => p.amountCents > 0);
       setPlans(found);
       setMethodByPlan(
         Object.fromEntries(found.map((p: TuitionPlanInfo) => [p.id, isFlexible(p) ? "flexible" : p.allowFullPayment ? "full" : "installments"])),
@@ -177,7 +181,7 @@ function TuitionSummary({ courseIds, accessToken, onLeave }: { courseIds: string
     return () => {
       cancelled = true;
     };
-  }, [courseIds.join(","), accessToken]);
+  }, [courseIds.join(","), accessToken, again]);
 
   const handlePay = async (plan: TuitionPlanInfo) => {
     setPayingPlanId(plan.id);
@@ -251,7 +255,9 @@ function TuitionSummary({ courseIds, accessToken, onLeave }: { courseIds: string
     }
   };
 
-  if (loading || plans.length === 0) return null;
+  if (loading) return null;
+  if (failed) return <LoadFailed onRetry={() => setAgain((n) => n + 1)} />;
+  if (plans.length === 0) return null;
 
   // One total per currency: a school's prices aren't always in dollars, and two currencies are never added up.
   const totals = new Map<string, number>();

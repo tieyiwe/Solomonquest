@@ -132,6 +132,24 @@ export async function stepJourneys(env) {
     expect(issues.length === 0, issues.join("\n     "));
   });
 
+  await scheck("card payments: when Stripe's state can't be read the page says so, not that Stripe isn't connected", async () => {
+    await ctx.call("POST", "/me/active-school", "own", { schoolId: u("sA") });
+    const { c, page } = await open("own", "/dashboard/admin", { dev: "iPhone 13" });
+    let down = true;
+    await page.route((x) => /\/stripe\/status$/.test(x.pathname), (r) => (down ? r.fulfill({ status: 503, contentType: "application/json", body: "{}" }) : r.fallback()));
+    await page.goto(BASE + "/dashboard/admin/accounting?tab=settings", { waitUntil: "load" });
+    const card = page.getByTestId("card-payments");
+    await card.waitFor();
+    await settle(page, 1200);
+    const said = (await card.innerText()).replace(/\s+/g, " "), status = await card.getByTestId("card-status").count(), failed = await card.getByTestId("load-failed").count();
+    down = false;
+    if (failed) await card.getByRole("button", { name: /try again/i }).click();
+    if (failed) await card.getByTestId("card-status").waitFor();
+    c.__problems.length = 0;
+    await c.close();
+    expect(!status && failed === 1, `it says: "${said}"`);
+  });
+
   await scheck("a read that fails inside a box: search never says a person isn't there, the ownership box doesn't wait forever, and a payment is never recorded on another student's balance", async () => {
     const issues = [];
     const fail = (page, rx, s = { down: true }) => { page.route((x) => rx.test(x.pathname), (r) => (s.down ? r.fulfill({ status: 500, contentType: "application/json", body: '{"error":"x"}' }) : r.fallback())); return s; };
