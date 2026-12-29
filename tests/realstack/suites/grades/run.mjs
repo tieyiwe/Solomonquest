@@ -401,14 +401,14 @@ await check("certificate: the admin's approval list leaves out a student whose w
   ok(await call("PUT", `/quizzes/${id(300)}/attempts/${a.id}`, "s1", { answers: { [id(301)]: "True", [id(302)]: "Because" } }), "hand in"); await settle(300);
   work(1); handed(1, "s1", 100);
   const listed = async () => {
-    ok(await call("PUT", "/certificates/settings", "adminA", { enabled: true, title: "Certificate", issueMode: "approval", passPercent: 60 }), "settings (empties the kept list)");
+    ok(await call("PUT", "/certificates/settings", "adminA", { enabled: true, title: "Certificate", bodyTemplate: "For {{studentName}}", issueMode: "approval", passPercent: 60 }), "settings (empties the kept list)");
     return ok(await call("GET", "/certificates/pending", "adminA"), "the approval list").pending.map((p) => `${p.studentId}:${p.finalPercent}`).join();
   };
   const before = await listed();
   expect(before === "", `offered with the essay unread: ${before}`);
   ok(await call("PATCH", `/quizzes/${id(300)}/attempts/${a.id}/grade`, "tA", { scores: { [id(302)]: 50 } }), "the essay marked"); await settle(400);
   const after = await listed();
-  expect(after === `${u("s1")}:100`, `once everything is marked: ${after || "nobody"}`);
+  expect(after === "s1:100", `once everything is marked: ${after || "nobody"}`);
 });
 
 process.exit(ctx.finish() ? 1 : 0);
