@@ -87,8 +87,8 @@ export default function StudentQuizzes() {
               <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide">{course.title}</h2>
               {quizzes.map((quiz) => (
                 <Card key={quiz.id} className="hover:border-primary/40 transition-colors">
-                  <CardContent className="flex items-center gap-4 p-4">
-                    <div className="flex-1 min-w-0">
+                  <CardContent className="flex flex-wrap items-center gap-x-4 gap-y-2 p-4">
+                    <div className="flex-1 min-w-40">
                       <p className="font-medium text-foreground truncate">{quiz.title}</p>
                       <div className="flex items-center gap-3 mt-1 flex-wrap text-xs text-muted-foreground">
                         {quiz.time_limit_minutes ? (

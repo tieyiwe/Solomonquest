@@ -1372,7 +1372,7 @@ export default function SuperAdminDashboard() {
           <MaintenanceNotice onOpen={canSee("platform-settings") && activeSection !== "platform-settings" ? () => setActiveSection("platform-settings") : null} />
 
           {/* DASHBOARD */}
-          {unread[activeSection] && <LoadFailed onRetry={() => setReread((n) => n + 1)} />}
+          {unread[activeSection] && <LoadFailed onRetry={() => { setUnread((u) => ({ ...u, [activeSection]: false })); setReread((n) => n + 1); }} />}
           {activeSection === "dashboard" && !unread["dashboard"] && (
             <div>
               {dashboardLoading && <LoadingStats className="mb-6" />}

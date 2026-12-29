@@ -1,5 +1,4 @@
 {
-  "replyingTo": "En respuesta a: {{subject}}",
   "newFrom": "Nuevo mensaje de {{name}}",
   "selectRecipient": "Selecciona un destinatario.",
   "subjectRequired": "El asunto es obligatorio.",

@@ -149,8 +149,9 @@ export default function ChatPage() {
     setChannels((prev) => prev.map((c) => (c.id === id ? { ...c, ...(typeof patch === "function" ? patch(c) : patch) } : c)));
   }, []);
 
-  const fetchChannels = useCallback(async () => {
-    setChannelsFailed(false);
+  /** `quiet`: nobody asked for it, so when there is no signal the page just stays as it is. */
+  const fetchChannels = useCallback(async (quiet = false) => {
+    if (!quiet) setChannelsFailed(false);
     try {
       // ?archived=true returns archived and active channels; they're split
       // client-side so the Archived section needs no second round trip.
@@ -179,11 +180,13 @@ export default function ChatPage() {
       }
       return data;
     } catch (err) {
+      if (quiet) return null;
       setChannelsFailed(true);
       toast.error(err instanceof Error ? err.message : t("chat.errors.loadChannels"));
       return null;
     } finally {
-      setChannelsLoading(false);
+      // The first read says itself that it failed, or shows the list.
+      if (!quiet) setChannelsLoading(false);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -411,7 +414,7 @@ export default function ChatPage() {
   // sent then never arrive, and the conversation went on as if nothing was missing.
   const [caughtUp, setCaughtUp] = useState(0);
   const catchUp = useCallback(async () => {
-    void fetchChannels();
+    void fetchChannels(true);
     const ch = activeChannelRef.current;
     if (!ch) return;
     setCaughtUp((n) => n + 1);

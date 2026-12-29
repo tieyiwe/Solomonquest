@@ -11,7 +11,6 @@ import {
   useCreateAssignment,
   useUpdateAssignment,
   useListSubmissions,
-  useGradeSubmission,
   getListAssignmentsQueryKey,
   getListAssignmentsQueryOptions,
 } from "@workspace/api-client-react";
@@ -74,7 +73,8 @@ import { ExtensionsPanel } from "@/components/assignments/ExtensionsPanel";
 import { GradeBulkActions } from "@/components/bulk/GradeBulkActions";
 import { useBulkSelection } from "@/components/bulk/useBulkSelection";
 import { BulkHeaderCheckbox, BulkRowCheckbox } from "@/components/bulk/BulkActionBar";
-import { markedMeanwhile, refreshGraded } from "@/lib/gradesChanged";
+import { refreshGraded } from "@/lib/gradesChanged";
+import { useSaveMark } from "@/lib/saveMark";
 import { t } from "@/i18n";
 import { formatDate } from "@/i18n/format";
 import {
@@ -246,7 +246,7 @@ function SubmissionsPanel({
   const { data: submissions, isLoading, isError, refetch } = useListSubmissions(assignmentId, {
     query: { enabled: !!assignmentId },
   });
-  const gradeSubmission = useGradeSubmission();
+  const { saveMark, saving } = useSaveMark();
   const queryClient = useQueryClient();
   const selection = useBulkSelection((submissions ?? []).map((sub) => sub.id));
 
@@ -256,22 +256,7 @@ function SubmissionsPanel({
       onRefused();
       return;
     }
-    gradeSubmission.mutate(
-      { id: submissionId, data: { grade, seenGradedAt } as any },
-      {
-        onSuccess: () => {
-          toast.success(t("teacher.gradebook.gradeSaved"));
-          refetch();
-          refreshGraded(queryClient);
-        },
-        onError: (err) => {
-          onRefused();
-          const theirs = markedMeanwhile(err);
-          toast.error(theirs ? t("teacher.gradebook.markedMeanwhile", { grade: theirs.grade ?? "—" }) : t("teacher.gradebook.gradeSaveError"));
-          if (theirs) refetch();
-        },
-      }
-    );
+    void saveMark(assignmentId, submissionId, grade, seenGradedAt, onRefused);
   };
 
   return (
@@ -398,7 +383,7 @@ function SubmissionsPanel({
                           if (box.value === "") back();
                           else if (Number(box.value) !== (current == null ? null : Number(current))) handleGrade(sub.id, Number(box.value), (sub as any).gradedAt ?? null, back);
                         }}
-                        disabled={gradeSubmission.isPending}
+                        disabled={saving.includes(sub.id)}
                       />
                       <span className="text-xs text-muted-foreground">
                         /{pointsPossible ?? "?"}
