@@ -11,7 +11,7 @@ import { PROGRAM_CLOSED, anyClosed } from "../lib/closedPrograms";
 import { notifyUsers } from "../lib/notifications";
 import { has, localeForEmail, msg, recipientLocale, t } from "../i18n";
 import { logPlatformAction } from "../lib/auditLog";
-import { ensureMembership, getMembership, isMembershipRole, unassignFromSchoolCourses, upsertMembership } from "../lib/memberships";
+import { ensureMembership, getMembership, isMembershipRole, removeMembership, setActiveSchool, setMemberRole, unassignFromSchoolCourses, upsertMembership, type MembershipRole } from "../lib/memberships";
 import { studentLimit } from "../lib/platformLimits";
 import { schoolRoleOf } from "../lib/tenant";
 import { must } from "../lib/must";
@@ -299,6 +299,8 @@ export async function linkOrInviteParents(opts: {
         .eq("role", "parent")
         .eq("student_id", opts.studentId)
         .eq("status", "pending")
+        // One that ran out opens nothing: they are invited again.
+        .gt("expires_at", new Date().toISOString())
         .limit(1));
       if ((pending ?? []).length > 0) { out.push({ email, outcome: "already" }); continue; }
       const r = await createInvitation({
@@ -914,22 +916,11 @@ router.post(
       }
 
       // Past grades imported for this email while the invitation was
-      // pending (prior-grades.sql) now belong to the account, and the parent
-      // emails from the import are linked or invited.
+      // pending (prior-grades.sql) now belong to the account.
       if (invitation.role === "student") {
         claimPendingPriorGrades(userId!, invitation.email, [invitation.school_id]).catch((e) =>
           console.warn("[invitations] prior grades claim error:", e)
         );
-        const parentEmails = (invitation as Record<string, unknown>).parent_emails;
-        if (Array.isArray(parentEmails) && parentEmails.length > 0) {
-          linkOrInviteParents({
-            studentId: userId!,
-            schoolId: invitation.school_id,
-            emails: (parentEmails as unknown[]).map(String),
-            invitedBy: invitation.invited_by ?? "",
-            sendEmail: true,
-          }).catch((e) => console.warn("[invitations] parent invite error:", e));
-        }
       }
 
       // A parent invitation links the new account to the student it was
@@ -967,6 +958,25 @@ router.post(
         return;
       }
       const firstAccept = (claimed ?? []).length > 0;
+      // Not there to mark: an admin deleted it while it was being accepted, and
+      // was told so. What was done above is taken back (they stayed in).
+      if (!firstAccept && !must(await supabaseAdmin.from("invitations").select("id").eq("id", invitation.id).maybeSingle())) {
+        await takeBackAccept(userId!, invitation.school_id as string, current?.role ?? null, (callerProfile?.school_id as string | null) ?? null);
+        res.status(410).json({ code: "invitation_cancelled", error: "This invitation has been cancelled. Contact the school." });
+        return;
+      }
+      // The parent emails from the import, linked or invited by one request only
+      // (the same link accepted twice at once invited each parent twice).
+      const parentEmails = (invitation as Record<string, unknown>).parent_emails;
+      if (firstAccept && invitation.role === "student" && Array.isArray(parentEmails) && parentEmails.length > 0) {
+        linkOrInviteParents({
+          studentId: userId!,
+          schoolId: invitation.school_id,
+          emails: (parentEmails as unknown[]).map(String),
+          invitedBy: invitation.invited_by ?? "",
+          sendEmail: true,
+        }).catch((e) => console.warn("[invitations] parent invite error:", e));
+      }
       if (firstAccept) notifyInviterOfAcceptance(invitation as Record<string, unknown>, userId!);
 
       // Send welcome email (non-blocking)
@@ -995,6 +1005,15 @@ router.post(
     }
   }
 );
+
+/** Puts someone back as they were before an invitation that was deleted meanwhile: out of the school, or in the role they had there. */
+async function takeBackAccept(userId: string, schoolId: string, roleBefore: MembershipRole | null, schoolBefore: string | null): Promise<void> {
+  if (roleBefore) await setMemberRole(userId, schoolId, roleBefore);
+  else await removeMembership(userId, schoolId);
+  // Back to the school they were working in.
+  const was = schoolBefore && schoolBefore !== schoolId ? await getMembership(userId, schoolBefore) : null;
+  if (was) await setActiveSchool(userId, was.schoolId, was.role);
+}
 
 /**
  * A staff invitation was accepted: the person who sent it hears that the
