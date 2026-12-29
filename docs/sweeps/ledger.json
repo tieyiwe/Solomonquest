@@ -1901,7 +1901,8 @@
   "A translation that says something else": null,
   "New tables without the service's own access": null,
   "Tests that share a database": null,
-  "A test that looks at the first of two steps": null
+  "A test that looks at the first of two steps": null,
+  "A refusal added for signed-in people only": null
  },
  "runs": [
   {
