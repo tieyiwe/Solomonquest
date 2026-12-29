@@ -76,10 +76,15 @@ export async function dispatchDueDigests(now = new Date()): Promise<number> {
       }
       continue;
     }
-    const { data: claimed, error: takeError } = await take();
-    // No answer: the slot may have moved on all the same, and without its run
-    // nobody got anything this week. The run stays, and is finished later.
-    if (takeError) continue;
+    let { data: claimed, error: takeError } = await take();
+    if (takeError) {
+      // No answer: the slot may have moved on all the same, so it is looked up.
+      // Not known either: the run stays, and is finished later (resumeCutDigests).
+      const now = await supabaseAdmin.from("school_digest_settings").select("school_id, next_run_at").eq("school_id", settings.schoolId).maybeSingle();
+      if (now.error) continue;
+      const at = (now.data?.next_run_at as string | null | undefined) ?? null;
+      claimed = now.data && (at ? Date.parse(at) : null) === (next ? Date.parse(String(next)) : null) ? { school_id: settings.schoolId } : null;
+    }
     if (!claimed) {
       // Changed or switched off just now: the next tick decides.
       await supabaseAdmin.from("digest_runs").delete().eq("id", run.id as string);

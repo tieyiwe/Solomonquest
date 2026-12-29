@@ -78,10 +78,10 @@ export function useIsSchoolOwner(): boolean {
 export const personName = (c: { firstName?: string | null; lastName?: string | null; email?: string | null }) =>
   [c.firstName, c.lastName].filter(Boolean).join(" ") || c.email || "";
 
-/** A refusal from the ownership routes, in the reader's language. */
 /** No answer, or a server error: it may have been done all the same. Ask before saying that nothing was changed. */
 export const answerLost = (err: unknown): boolean => !(err instanceof ApiError) || err.status >= 500;
 
+/** A refusal from the ownership routes, in the reader's language. */
 export function ownershipError(err: unknown): string {
   const e = err instanceof ApiError ? err : null;
   switch (e?.code) {
