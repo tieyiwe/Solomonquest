@@ -459,6 +459,28 @@ await check("balances list, CSV exports and the P&L count flexible charges and p
   expect(ch.paymentMethod === "flexible" && ch.remainingCents === 90000 && ch.status === "partial", "charge row " + JSON.stringify(ch));
 });
 
+await check("a student billed in two currencies: the next payment is shown in its own currency, on screen and in the CSV", async () => {
+  await flexBilled("s1");
+  const id = crypto.randomUUID();
+  sql(`insert into tuition_payments (id, school_id, student_id, course_id, amount_cents, currency, payment_method, installment_count, status, provider) values ('${id}', '${u("sA")}', '${u("s1")}', '${u("cS")}', 7000, 'eur', 'full', 1, 'pending', 'manual');
+       insert into tuition_installments (payment_id, installment_number, status, amount_cents, due_date) values ('${id}', 1, 'pending', 7000, '2026-01-15')`);
+  const row = ok(await call("GET", "/accounting/balances?fresh=1", "adminA"), "balances").rows.find((r) => r.studentId === "s1");
+  expect(row.currency === "usd" && row.balanceCents === 120000 && row.nextDueAmountCents === 7000 && row.nextDueCurrency === "eur", JSON.stringify(row));
+  const csv = (await ctx.callText("GET", "/accounting/export/balances", "adminA")).text.split("\n").filter((l) => l.startsWith("Sam One")).map((l) => l.split(",").slice(3, 12).join());
+  expect(csv.length === 2 && /^USD,1200\.00,.*,1200\.00$/.test(csv.find((l) => l.startsWith("USD"))) && /^EUR,70\.00,.*,2026-01-15,70\.00$/.test(csv.find((l) => l.startsWith("EUR"))), JSON.stringify(csv));
+});
+
+await check("the courses of a program in Deleted programs are not priced as if they stood alone; a closed program keeps its place", async () => {
+  const ids = async () => { const p = ok(await call("GET", "/tuition/pricing", "adminA"), "pricing"); return [p.programs.map((x) => x.id), p.courses.map((x) => x.id)].map((l) => l.sort().join()).join("|"); };
+  const before = await ids();
+  expect(/\bpA\b/.test(before) && !/cP1/.test(before) && /cS/.test(before), before);
+  sql(`update programs set is_active = false where id = '${u("pA")}'`);
+  expect((await ids()) === before, "closed: " + (await ids()));
+  sql(`update programs set deleted_at = now() where id = '${u("pA")}'`);
+  const now = await ids();
+  expect(!/\bpA\b|cP1|cP2/.test(now) && /cS/.test(now), "deleted: " + now);
+});
+
 // ── 7. Who may touch it ──────────────────────────────────────────────────────
 await check("another school's admin can't see, price, pay or confirm anything on Alpha's flexible charge", async () => {
   const c = await flexBilled("s1");
