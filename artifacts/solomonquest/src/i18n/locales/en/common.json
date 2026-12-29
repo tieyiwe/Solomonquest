@@ -56,6 +56,10 @@
     "forbidden": "You don't have access to this.",
     "sessionExpired": "Your session has ended. Please sign in again."
   },
+  "serverTrouble": {
+    "title": "SolomonQuest isn't answering right now",
+    "body": "You're still signed in. Wait a moment, then try again."
+  },
   "offline": {
     "title": "You're offline",
     "body": "You're still signed in on this device, and what you typed is kept. This page opens again by itself when the connection is back."

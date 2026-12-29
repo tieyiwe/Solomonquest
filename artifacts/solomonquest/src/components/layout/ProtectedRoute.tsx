@@ -1,7 +1,7 @@
 import { useAuth } from "@/contexts/AuthContext";
 import { useLocation, useSearch } from "wouter";
 import { useEffect, useState } from "react";
-import { Loader2, WifiOff } from "lucide-react";
+import { CloudOff, Loader2, WifiOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { t } from "@/i18n";
 import { safeRedirectPath } from "@/lib/roleHome";
@@ -16,7 +16,7 @@ export function ProtectedRoute({
   children: React.ReactNode;
   allowedRoles?: string[];
 }) {
-  const { user, isLoading, waitingForNetwork } = useAuth();
+  const { user, isLoading, waitingForNetwork, serverTrouble } = useAuth();
   const [_, setLocation] = useLocation();
 
   const [location] = useLocation();
@@ -88,9 +88,9 @@ export function ProtectedRoute({
     return (
       <div className="min-h-screen flex items-center justify-center bg-background p-6" data-testid="waiting-for-network">
         <div className="max-w-sm text-center space-y-3" role="status">
-          <WifiOff className="mx-auto h-10 w-10 text-muted-foreground" aria-hidden="true" />
-          <h1 className="text-xl font-semibold">{t("common.offline.title")}</h1>
-          <p className="text-sm text-muted-foreground">{t("common.offline.body")}</p>
+          {serverTrouble ? <CloudOff className="mx-auto h-10 w-10 text-muted-foreground" aria-hidden="true" /> : <WifiOff className="mx-auto h-10 w-10 text-muted-foreground" aria-hidden="true" />}
+          <h1 className="text-xl font-semibold">{t(serverTrouble ? "common.serverTrouble.title" : "common.offline.title")}</h1>
+          <p className="text-sm text-muted-foreground">{t(serverTrouble ? "common.serverTrouble.body" : "common.offline.body")}</p>
           <Button className="min-h-11" onClick={() => window.location.reload()}>{t("common.retry")}</Button>
         </div>
       </div>
