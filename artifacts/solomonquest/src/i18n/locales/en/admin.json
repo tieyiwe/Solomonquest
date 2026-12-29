@@ -1865,6 +1865,7 @@
     "importPeople": "Import People",
     "invalidEmail": "Please enter a valid email address",
     "invitationDeleted": "Invitation deleted",
+    "invitationNotSent": "The invitation is saved, but its email could not be sent. Send it again from the list of invitations.",
     "invitationSent": "Invitation sent to {{email}}",
     "inviteFailed": "Failed to send invitation",
     "inviteParent": "Invite Parent/Guardian",

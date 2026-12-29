@@ -917,6 +917,7 @@
  "Other files are being converted right now. Please try again in a minute.": "Faili nyingine zinabadilishwa sasa hivi. Tafadhali jaribu tena baada ya dakika moja.",
  "This PDF could not be read. It may be damaged or protected by a password.": "PDF hii haikuweza kusomwa. Huenda imeharibika au imelindwa kwa nenosiri.",
  "The PDF could not be converted. Please try again.": "PDF haikuweza kubadilishwa. Tafadhali jaribu tena.",
+ "The invitation is saved, but its email could not be sent. Send it again from the list of invitations.": "Mwaliko umehifadhiwa, lakini barua pepe yake haikuweza kutumwa. Utume tena kutoka kwenye orodha ya mialiko.",
  "The title can have at most {{1}} characters and the text {{2}}.": "Kichwa kinaweza kuwa na herufi zisizozidi {{1}} na maandishi {{2}}.",
  "The subject can have at most {{1}} characters and the message {{2}}.": "Mada inaweza kuwa na herufi zisizozidi {{1}} na ujumbe {{2}}.",
  "The supervisor was added but their permissions could not be saved. Edit them from Platform team.": "Msimamizi ameongezwa lakini ruhusa zake hazikuweza kuhifadhiwa. Zihariri kwenye Timu ya jukwaa.",

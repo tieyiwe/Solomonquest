@@ -807,7 +807,8 @@ export async function sendEnhancedInvite({
     ${paragraph(`<span style="color:#999999;font-size:13px;">${t(l, 'email.invite.ignore')}</span>`)}
   `;
 
-  await send(to, subject, baseLayout(subject, body, { confetti: true, headerTitle: schoolName, headerLogoUrl: schoolLogoUrl, locale: l }));
+  // Says so when it can't be sent: the caller tells the person who sent it.
+  await sendEmailOrThrow(to, subject, baseLayout(subject, body, { confetti: true, headerTitle: schoolName, headerLogoUrl: schoolLogoUrl, locale: l }));
 }
 
 // ─── 9. Broadcast Message ─────────────────────────────────────────────────────
@@ -843,7 +844,8 @@ export async function sendBroadcastEmail({
     </div>
   `;
 
-  await send(to, subject, baseLayout(subject, body, { locale: l }));
+  // Says so when it can't be sent: the caller tells the person who sent it.
+  await sendEmailOrThrow(to, subject, baseLayout(subject, body, { locale: l }));
 }
 
 // ─── 10. Generic Notification (fallback for any notifications row) ───────────

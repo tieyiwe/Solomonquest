@@ -917,6 +917,7 @@
  "Other files are being converted right now. Please try again in a minute.": "D'autres fichiers sont en cours de conversion. Veuillez réessayer dans une minute.",
  "This PDF could not be read. It may be damaged or protected by a password.": "Ce PDF n'a pas pu être lu. Il est peut-être endommagé ou protégé par un mot de passe.",
  "The PDF could not be converted. Please try again.": "Le PDF n'a pas pu être converti. Veuillez réessayer.",
+ "The invitation is saved, but its email could not be sent. Send it again from the list of invitations.": "L'invitation est enregistrée, mais son e-mail n'a pas pu être envoyé. Renvoyez-la depuis la liste des invitations.",
  "The title can have at most {{1}} characters and the text {{2}}.": "Le titre peut compter {{1}} caractères au maximum et le texte {{2}}.",
  "The subject can have at most {{1}} characters and the message {{2}}.": "L'objet peut compter {{1}} caractères au maximum et le message {{2}}.",
  "The supervisor was added but their permissions could not be saved. Edit them from Platform team.": "Le superviseur a été ajouté mais ses autorisations n'ont pas pu être enregistrées. Modifiez-les dans Équipe de la plateforme.",

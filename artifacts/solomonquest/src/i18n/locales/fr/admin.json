@@ -1865,6 +1865,7 @@
     "importPeople": "Importer des personnes",
     "invalidEmail": "Veuillez saisir une adresse e-mail valide",
     "invitationDeleted": "Invitation supprimée",
+    "invitationNotSent": "L'invitation est enregistrée, mais son e-mail n'a pas pu être envoyé. Renvoyez-la depuis la liste des invitations.",
     "invitationSent": "Invitation envoyée à {{email}}",
     "inviteFailed": "Impossible d'envoyer l'invitation",
     "inviteParent": "Inviter un parent/tuteur",

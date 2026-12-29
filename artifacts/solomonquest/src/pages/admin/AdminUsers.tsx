@@ -1030,7 +1030,9 @@ function InviteButton({
         throw new Error(programRefusal(err.code) ?? (err.error || err.message || t("admin.users.inviteFailed")));
       }
       onSent();
-      toast.success(t("admin.users.invitationSent", { email: email.trim() }));
+      // Saved, but its e-mail didn't leave: it waits in the list as "not sent".
+      if ((await res.json().catch(() => null))?.emailed === false) toast.warning(t("admin.users.invitationNotSent"));
+      else toast.success(t("admin.users.invitationSent", { email: email.trim() }));
       setEmail("");
       setProgramId("");
       setStudentId("");

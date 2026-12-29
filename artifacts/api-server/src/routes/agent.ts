@@ -886,6 +886,10 @@ router.post(
             );
             sent += results.filter((r) => r.status === "fulfilled").length;
           }
+          if (sent === 0 && withEmail.length > 0) {
+            res.status(502).json({ error: "The email could not be sent. Try again later.", code: "email_failed" });
+            return;
+          }
           result = { recipientCount: recipients.length, sent };
           summary = `Email "${subject}" sent to ${sent} of ${everyone} ${target_role}${everyone === 1 ? "" : "s"}.`;
         } else {

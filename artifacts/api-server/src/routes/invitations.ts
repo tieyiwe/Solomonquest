@@ -65,7 +65,7 @@ async function schoolOpen(schoolId: string): Promise<boolean> {
 const HELD_DAYS = 365;
 
 export type CreateInviteResult =
-  | { ok: true; invitation: Record<string, unknown> }
+  | { ok: true; invitation: Record<string, unknown>; emailed: boolean | null }
   | { ok: false; email: string; error: string; code?: string };
 
 /**
@@ -180,7 +180,13 @@ export async function createInvitation(params: CreateInviteParams): Promise<Crea
     return { ok: false, email, error: "Failed to create invitation" };
   }
 
-  if (sendEmail) await sendInvitationEmail(invitation, invitedBy);
+  // One whose e-mail didn't leave waits like the held ones ("Not sent yet",
+  // with its Send button). It was listed as sent, and the person never heard.
+  const emailed = sendEmail ? await sendInvitationEmail(invitation, invitedBy) : null;
+  if (emailed === false) {
+    const { error } = await supabaseAdmin.from("invitations").update({ email_status: "held" }).eq("id", invitation.id as string);
+    if (error) console.error("[invitations] could not mark as not sent:", error.message);
+  }
 
   logPlatformAction({
     action: sendEmail ? "invitation.sent" : "invitation.created_held",
@@ -191,7 +197,7 @@ export async function createInvitation(params: CreateInviteParams): Promise<Crea
     metadata: { role, ...(sendEmail ? {} : { held: true }) },
   });
 
-  return { ok: true, invitation };
+  return { ok: true, invitation, emailed };
 }
 
 /** A student invitation that would enrol them in a closed program. */
@@ -367,7 +373,7 @@ router.post(
         return;
       }
 
-      res.status(201).json({ invitation: result.invitation });
+      res.status(201).json({ invitation: result.invitation, emailed: result.emailed });
     } catch (err: any) {
       console.error("[invitations] Unhandled error in POST /invitations:", err);
       res.status(500).json({ error: err?.message ?? "Internal server error" });
@@ -428,7 +434,9 @@ router.post(
           invitedBy: userId ?? "",
         });
         results.push(
-          result.ok ? { email, success: true } : { email, success: false, error: result.error, ...(result.code ? { code: result.code } : {}) }
+          result.ok && result.emailed === false
+            ? { email, success: false, error: "The invitation is saved, but its email could not be sent. Send it again from the list of invitations." }
+            : result.ok ? { email, success: true } : { email, success: false, error: result.error, ...(result.code ? { code: result.code } : {}) }
         );
       }
 
@@ -544,6 +552,7 @@ router.post(
         return;
       }
       const sent = await sendInvitationEmail(invitation, userId ?? "");
+      if (!sent && wasHeld) await supabaseAdmin.from("invitations").update({ email_status: "held" }).eq("id", invitation.id).eq("school_id", schoolId);
       logPlatformAction({
         action: wasHeld ? "invitation.sent" : "invitation.resent",
         performedBy: userId,
@@ -552,6 +561,10 @@ router.post(
         targetName: invitation.email as string,
         metadata: { role: invitation.role, held: wasHeld, emailed: sent },
       });
+      if (!sent) {
+        res.status(502).json({ error: "The email could not be sent. Try again later.", code: "email_failed" });
+        return;
+      }
       res.json({ success: true, emailed: sent, expiresAt });
     } catch (err: any) {
       console.error("[invitations] Unhandled error in POST /invitations/:id/send:", err);
