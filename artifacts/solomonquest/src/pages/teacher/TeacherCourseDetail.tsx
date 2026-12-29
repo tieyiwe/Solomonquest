@@ -74,7 +74,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { toast } from "sonner";
-import { useForm } from "react-hook-form";
+import { useForm, type Resolver } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -99,7 +99,9 @@ const makeAssignmentSchema = () => z.object({
   description: z.string().optional(),
   dueDate: z.string().optional(),
   availableFrom: z.string().optional(),
-  pointsPossible: z.coerce.number().int(t("assignment.form.errPoints")).min(0, t("assignment.form.errPoints")).max(10000, t("assignment.form.errPoints")).optional(),
+  // An empty box means "no maximum", as on the Assignments page, not zero (Number("") is 0).
+  pointsPossible: z.union([z.string(), z.number()]).transform((v) => (String(v).trim() === "" ? undefined : Number(v)))
+    .pipe(z.number({ error: t("assignment.form.errPoints") }).int(t("assignment.form.errPoints")).min(0, t("assignment.form.errPoints")).max(10000, t("assignment.form.errPoints")).optional()),
 });
 
 type AssignmentFormValues = z.infer<ReturnType<typeof makeAssignmentSchema>>;
@@ -197,7 +199,7 @@ export default function TeacherCourseDetail() {
   const [publishOnCreate, setPublishOnCreate] = useState(false);
 
   const assignmentForm = useForm<AssignmentFormValues>({
-    resolver: zodResolver(makeAssignmentSchema()),
+    resolver: zodResolver(makeAssignmentSchema()) as Resolver<AssignmentFormValues>,
     defaultValues: { title: "", description: "", dueDate: "", availableFrom: "", pointsPossible: 100 },
   });
 
@@ -1128,7 +1130,7 @@ export default function TeacherCourseDetail() {
                           </div>
                           <div className="flex flex-wrap gap-x-4 gap-y-1 mt-1 text-sm text-muted-foreground">
                             <ScheduleLine availableFrom={(assignment as any).availableFrom} dueDate={assignment.dueDate} />
-                            <span>{t("quiz.pts", { count: assignment.pointsPossible ?? 0 })}</span>
+                            {assignment.pointsPossible != null && <span>{t("quiz.pts", { count: assignment.pointsPossible })}</span>}
                           </div>
                           {assignment.description && (
                             <p className="text-sm text-muted-foreground mt-1 line-clamp-2">
@@ -1280,7 +1282,7 @@ export default function TeacherCourseDetail() {
                                   }}
                                 />
                                 <span className="text-xs text-muted-foreground">
-                                  /{selectedAssignment?.pointsPossible || "?"}
+                                  /{selectedAssignment?.pointsPossible ?? "?"}
                                 </span>
                               </div>
                             </TableCell>

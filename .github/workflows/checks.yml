@@ -59,6 +59,16 @@ jobs:
         run: node artifacts/api-server/scripts/tenant-check.mjs
       - name: No unused API routes
         run: node artifacts/api-server/scripts/unused-routes-check.mjs
+      # Last: it deletes the sources, as the real deployment does.
+      - name: The deployment step slims the app to what was tested, and it still loads
+        run: |
+          bash scripts/slim-deploy.sh | tee slim.log
+          grep -q "runtime check passed" slim.log && grep -q "deployment size" slim.log
+          for p in @napi-rs/canvas pdfjs-dist pdf-parse nodemailer helmet express-rate-limit; do
+            v=$(node -p "require('./node_modules/$p/package.json').version")
+            grep -q "\"$p\":\"$v\"" slim.log || { echo "$p $v isn't the version it was tested with"; exit 1; }
+          done
+          test ! -e node_modules/express
 
   security-suites:
     runs-on: ubuntu-latest
@@ -135,6 +145,9 @@ jobs:
       - name: Re-running an older SQL file undoes nothing
         if: matrix.part.name == 'core'
         run: bash tests/realstack/rerun-check.sh
+      - name: The SQL files give the same access on a new Supabase project
+        if: matrix.part.name == 'core'
+        run: bash tests/realstack/new-project-check.sh
       - name: A backup restores whole, and closed
         if: matrix.part.name == 'core'
         run: bash tests/realstack/restore-drill.sh

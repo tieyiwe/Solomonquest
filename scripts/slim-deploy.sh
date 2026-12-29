@@ -41,22 +41,17 @@ if [ ! -f "$API_DIST" ] || [ ! -f "$WEB_DIST" ]; then
   exit 0
 fi
 
-# Pin the exact versions the build was tested with.
-DEPS_JSON=$(cd artifacts/api-server && node -e '
-  const fs = require("fs");
-  const out = {};
-  for (const p of process.argv.slice(1)) {
-    out[p] = JSON.parse(fs.readFileSync("node_modules/" + p + "/package.json", "utf8")).version;
-  }
-  console.log(JSON.stringify(out));
-' "${RUNTIME_PKGS[@]}") || { log "could not read versions; skipping"; exit 0; }
-
+# The exact versions the build was tested with, of these packages and of
+# everything they bring (scripts/runtime-deps.mjs).
 TMP=$(mktemp -d)
-cat > "$TMP/package.json" <<EOF
-{ "name": "solomonquest-api-runtime", "private": true, "dependencies": $DEPS_JSON }
-EOF
-log "installing runtime deps: $DEPS_JSON"
-if ! (cd "$TMP" && npm install --omit=dev --no-audit --no-fund --no-package-lock --loglevel=error >/dev/null); then
+if ! node scripts/runtime-deps.mjs "${RUNTIME_PKGS[@]}" > "$TMP/package.json"; then
+  log "could not read versions; keeping full node_modules"; rm -rf "$TMP"; exit 0
+fi
+log "installing runtime deps: $(cat "$TMP/package.json")"
+# --legacy-peer-deps: express-rate-limit's "peer" Express is already inside the
+# bundle; npm would otherwise install the newest one, 60 packages nobody uses.
+# --ignore-scripts: no package here needs to run anything to be installed.
+if ! (cd "$TMP" && npm install --omit=dev --legacy-peer-deps --ignore-scripts --no-audit --no-fund --no-package-lock --loglevel=error >/dev/null); then
   log "runtime install failed; keeping full node_modules"
   rm -rf "$TMP"; pnpm store prune >/dev/null 2>&1 || true; exit 0
 fi

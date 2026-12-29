@@ -967,5 +967,12 @@ select * from (values
     and exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'schools' and column_name = 'applications_open_at')
     and exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'programs' and column_name = 'opens_at')
     and (select count(*) = 4 from information_schema.columns where table_schema = 'public' and table_name = 'school_admission_settings' and column_name in ('waitlist_title', 'waitlist_message', 'waitlist_email_subject', 'waitlist_email_message')))
+  , ('server-table-access.sql: the API itself may use every table and function (Supabase no longer opens new ones by itself)',
+    not exists (select 1 from pg_class c where c.relnamespace = 'public'::regnamespace and c.relkind in ('r', 'p', 'v')
+                 and not (has_table_privilege('service_role', c.oid, 'select') and has_table_privilege('service_role', c.oid, 'insert')
+                      and has_table_privilege('service_role', c.oid, 'update') and has_table_privilege('service_role', c.oid, 'delete')))
+    and not exists (select 1 from pg_proc p where p.pronamespace = 'public'::regnamespace and not has_function_privilege('service_role', p.oid, 'execute'))
+    and not exists (select 1 from pg_class c where c.relnamespace = 'public'::regnamespace and c.relkind = 'S'
+                     and (has_sequence_privilege('anon', c.oid, 'usage') or has_sequence_privilege('authenticated', c.oid, 'usage'))))
 ) as checks(migration, ok)
 order by ok asc, migration;

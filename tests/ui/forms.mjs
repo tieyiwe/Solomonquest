@@ -69,6 +69,35 @@ export async function formsJourneys(env) {
     }
   });
 
+  await fcheck("a new assignment on the course page: an empty points box means no maximum, not zero; a wrong number is refused", async () => {
+    const got = (title) => one(`select coalesce(points_possible::text, 'none') from assignments where title = '${title}'`);
+    try {
+      const { c, page } = await open("tA", `/dashboard/teacher/courses/${u("cA2")}?tab=assignments`);
+      const make = async (title, points) => {
+        await page.getByRole("button", { name: /(create|new|add) assignment/i }).first().click();
+        const box = page.getByRole("dialog");
+        await box.locator('input[name="title"]').fill(title);
+        await box.locator('input[name="pointsPossible"]').fill(points);
+        await box.locator('button[type="submit"]').click();
+        return box;
+      };
+      const wrong = await make("QX_points_wrong", "10001");
+      await wrong.getByText("Points must be a whole number from 0 to 10,000.").waitFor({ timeout: 5000 });
+      expect(got("QX_points_wrong") === "", "10,001 points were saved");
+      await page.keyboard.press("Escape");
+      await wrong.waitFor({ state: "detached" });
+      await make("QX_points_empty", "");
+      for (let i = 0; i < 40 && got("QX_points_empty") === ""; i++) await page.waitForTimeout(150);
+      expect(got("QX_points_empty") === "none", `with the box empty the assignment is out of "${got("QX_points_empty")}"`);
+      const card = page.locator("div").filter({ has: page.getByRole("heading", { name: "QX_points_empty" }) }).last();
+      await card.waitFor();
+      expect(!/\b0 (pts|points)/i.test(await card.locator("xpath=..").innerText()), "the list says it is worth 0 points");
+      await c.close();
+    } finally {
+      sql("delete from assignments where title like 'QX_points_%'");
+    }
+  });
+
   await fcheck("a teacher's bio on the course page is saved (it said \"Bio updated\" and kept nothing), and is there after a reload", async () => {
     const before = one(`select coalesce(bio, '') from profiles where id = '${u("tA")}'`);
     try {

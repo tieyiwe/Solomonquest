@@ -109,3 +109,4 @@ view-as-standing.sql
 foreign-key-indexes-2.sql
 live-door-switches.sql
 application-waitlist.sql
+server-table-access.sql

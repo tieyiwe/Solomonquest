@@ -2,6 +2,7 @@ import { deleteWork } from "../lib/deletedWork";
 import { Router, type IRouter } from "express";
 import { supabaseAdmin } from "../lib/supabase";
 import { checkNewVideoLink } from "../lib/videoLinks";
+import { optionalLink } from "../lib/safeUrl";
 import { logPlatformAction } from "../lib/auditLog";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { activeCourseIdsOf, courseHere } from "../lib/courseAccess";
@@ -192,6 +193,13 @@ function parseAssignmentInput(
     const v = pick(...keys);
     if (v === undefined) { if (mode === "create") row[col] = null; continue; }
     if (v !== null && typeof v !== "string") return fail(`${keys[0]} must be text`);
+    // The student's page only opens web addresses: anything else would be saved and never shown.
+    if (col === "file_url") {
+      const link = optionalLink(typeof v === "string" ? v.trim() : v);
+      if (!link.ok) return fail("Links must be web addresses starting with https://");
+      row[col] = link.value;
+      continue;
+    }
     row[col] = typeof v === "string" && v.trim() ? v : null;
   }
 

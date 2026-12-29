@@ -130,6 +130,10 @@ Logs: `tests/realstack/logs/<suite>.out` (and `<suite>.app.log` for the API's ow
 
 ### Running an older SQL file again
 
+`tests/realstack/new-project-check.sh` builds the database as an older Supabase
+project and as a new one (new tables closed until a GRANT says otherwise) and
+fails when any API role's permission differs between the two.
+
 `tests/realstack/rerun-check.sh` builds a database from every file in order,
 then runs each file again on its own and compares the whole schema (function
 bodies, triggers, policies, constraints, every GRANT). A file that changes

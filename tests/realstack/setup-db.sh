@@ -18,6 +18,13 @@ MIGLOG="$HERE/logs/migrations.log"
 $PSQL -d postgres -c "drop database if exists $DB with (force)" -c "create database $DB template template0 encoding 'UTF8' locale 'C.UTF-8' locale_provider icu icu_locale 'en-US'"
 $PSQL -d postgres -c "alter database $DB set search_path to \"\$user\", public, extensions"
 $PSQL -d "$DB" -f "$HERE/bootstrap.sql" >> "$MIGLOG" 2>&1
+# RS_NEW_PROJECT=1: a Supabase project made after the change of 2026: new tables
+# and functions are open to no API role until a GRANT says so (new-project-check.sh).
+if [ -n "${RS_NEW_PROJECT:-}" ]; then
+  $PSQL -d "$DB" -c "alter default privileges in schema public revoke all on tables from anon, authenticated, service_role" \
+    -c "alter default privileges in schema public revoke all on functions from anon, authenticated, service_role" \
+    -c "alter default privileges in schema public revoke all on sequences from anon, authenticated, service_role"
+fi
 
 # Every root migration must be listed (a new one that isn't would go untested).
 missing=$(cd "$REPO" && for f in *.sql; do [ "$f" = verify-migrations.sql ] && continue; grep -qx "$f" "$HERE/order.txt" || echo "$f"; done)

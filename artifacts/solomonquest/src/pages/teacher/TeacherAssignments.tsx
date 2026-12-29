@@ -505,6 +505,10 @@ function AssignmentFormDialog({
       toast.error(t("assignment.form.errPenalty"));
       return;
     }
+    if (form.file_url.trim() && !/^https?:\/\/[^\s/]+/i.test(form.file_url.trim())) {
+      toast.error(t("assignment.form.errLink"));
+      return;
+    }
     if (form.late_cutoff_at && isNaN(Date.parse(form.late_cutoff_at))) {
       toast.error(t("assignment.form.errCutoff"));
       return;
@@ -536,7 +540,7 @@ function AssignmentFormDialog({
       // request, so the old text, or the old attachment, stayed).
       description: form.description || (isEditing ? null : undefined),
       instructions: form.instructions || (isEditing ? null : undefined),
-      file_url: form.file_url || (isEditing ? null : undefined),
+      file_url: form.file_url.trim() || (isEditing ? null : undefined),
       // datetime-local is the teacher's local time; send an absolute time
       // (the server used to read it as UTC, moving deadlines by hours).
       due_date: form.due_date ? new Date(form.due_date).toISOString() : isEditing ? null : undefined,
@@ -1018,7 +1022,7 @@ export function CourseAssignmentsPanel({
                     </div>
                     <div className="flex gap-3 mt-1 text-xs text-muted-foreground flex-wrap">
                       <ScheduleLine availableFrom={(assignment as any).availableFrom} dueDate={assignment.dueDate} />
-                      <span>{t("quiz.pts", { count: assignment.pointsPossible ?? 0 })}</span>
+                      {assignment.pointsPossible != null && <span>{t("quiz.pts", { count: assignment.pointsPossible })}</span>}
                       {(assignment as any).allowLateSubmissions === false ? (
                         <span>{t("assignment.list.noLateWork")}</span>
                       ) : (assignment as any).latePenaltyPerDay > 0 ? (

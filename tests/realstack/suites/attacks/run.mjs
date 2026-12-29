@@ -277,9 +277,11 @@ await check("URL inputs: video links only YouTube/Drive, no internal hosts fetch
   for (const [p, body] of [
     ["/courses/cA/resources", { title: "J", resourceType: "link", externalUrl: "javascript:alert(1)", isPublished: true }],
     ["/courses/cA/resources", { title: "D", resourceType: "link", externalUrl: "data:text/html,<script>alert(1)</script>", isPublished: true }],
+    ["/courses/cA/assignments", { title: "F", points: 5, file_url: "javascript:alert(1)" }],
+    ["/courses/cA/assignments", { title: "F", points: 5, file_url: "docs.google.com/document/d/x" }],
   ]) {
     const r = await call("POST", p, "tA", body);
-    expect(r.status === 400, `${p} ${body.externalUrl}: ${show(r)}`);
+    expect(r.status === 400, `${p} ${body.externalUrl ?? body.file_url}: ${show(r)}`);
   }
   const br = await call("PUT", "/schools/sA/branding", "adminA", { logo_url: "javascript:alert(1)", banner_url: "http://169.254.169.254/x", custom_css: "body{background:url(javascript:alert(1))}" });
   const s = db.schools.find((x) => x.id === "sA");

@@ -1852,7 +1852,11 @@
   "A filter whose choice disappears": null,
   "A choice made before the list it needs has arrived": null,
   "A warning based on a count read when the page was opened": null,
-  "The keyboard's place when the pressed button goes away": null
+  "The keyboard's place when the pressed button goes away": null,
+  "Access that rests on the platform's habits": null,
+  "A deploy that fetches what nobody tested": null,
+  "An empty number box saved as 0 on one of two forms for the same thing": null,
+  "An address checked on one of its forms only": null
  },
  "runs": [
   {

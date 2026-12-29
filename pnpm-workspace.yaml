@@ -63,7 +63,7 @@ catalog:
   # Replit's package firewall refuses to download it.
   vite: ^7.3.8
   wouter: ^3.3.5
-  zod: ^3.25.76
+  zod: ^4.6.6
 
 autoInstallPeers: false
 
@@ -74,6 +74,9 @@ onlyBuiltDependencies:
   - unrs-resolver
 
 overrides:
+  # Advisories fixed upstream, not yet in the packages that ask for them.
+  "@tailwindcss/typography>postcss-selector-parser": ^6.1.6
+  "typedoc>minimatch": ^11.0.8
   # replit uses linux-x64 only, we can exclude all other platforms
   "esbuild>@esbuild/darwin-arm64": "-"
   "esbuild>@esbuild/darwin-x64": "-"
@@ -156,7 +159,7 @@ overrides:
   "@expo/ngrok-bin>@expo/ngrok-bin-win32-x64": "-"
   # drizzle-kit uses esbuild internally on an older version that's vulnerable, this overrides it
   "@esbuild-kit/esm-loader": "npm:tsx@^4.21.0"
-  esbuild: "0.27.3"
+  esbuild: "0.28.1"
   # Patched versions of build-time dependencies with known advisories. Replit's
   # package firewall refuses vulnerable versions, which breaks `pnpm install`.
   # Same major version as before, so nothing that uses them changes.
