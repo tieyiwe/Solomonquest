@@ -344,7 +344,11 @@ async function rememberAsked(attemptId: string, questions: Record<string, unknow
     .eq("id", attemptId)
     .eq("status", "in_progress")
     .is("graded_answers", null);
-  if (error) logger.warn({ err: error.message, attemptId }, "[quizzes] the questions of an attempt were not noted");
+  if (error) {
+    // Not started without it: pressing Start again goes on with this attempt and notes them.
+    logger.warn({ err: error.message, attemptId }, "[quizzes] the questions of an attempt were not noted");
+    throw new Error("Service temporarily unavailable. Please try again.");
+  }
 }
 
 /** Deadline of a timed attempt (ms), or null when the quiz has no time limit. */
@@ -1205,7 +1209,11 @@ router.post(
       if (open) {
         const deadline = attemptDeadline(quiz, open);
         if (deadline === null || Date.now() <= deadline + TIME_LIMIT_GRACE_MS) {
-          const questions = sanitizeQuestionsForStudent(await attemptQuestions(id, open));
+          const shown = await attemptQuestions(id, open);
+          // The note of what was asked didn't arrive at the start (or its answer
+          // was lost), and nothing is answered yet: these are what is asked.
+          if (!open.graded_answers && Object.keys((open.answers as Record<string, unknown> | null) ?? {}).length === 0) await rememberAsked(open.id as string, shown);
+          const questions = sanitizeQuestionsForStudent(shown);
           res.status(200).json({
             ...studentAttemptView(open, false),
             answers: (open.answers as Record<string, unknown> | null) ?? {},
@@ -1293,7 +1301,7 @@ router.post(
 
       // The attempt's full question set (fixed + drawn), answer keys stripped.
       const given = await attemptQuestions(id, data);
-      if (created) await rememberAsked(data.id as string, given);
+      if (created || !data.graded_answers) await rememberAsked(data.id as string, given);
       const attemptQs = sanitizeQuestionsForStudent(given);
       const deadline = attemptDeadline(quiz, data);
 
