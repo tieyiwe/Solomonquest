@@ -24,6 +24,7 @@ import {
 import { RecordPaymentDialog, type EntryMode } from "./RecordPaymentDialog";
 import { t } from "@/i18n";
 import { formatDate } from "@/i18n/format";
+import { useLatest } from "@/lib/latest";
 
 function itemStatus(status: string): string {
   if (status === "paid") return t("accounting.ledger.itemPaid");
@@ -58,17 +59,20 @@ export function StudentLedgerSheet({
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
 
+  const latest = useLatest();
   const load = useCallback(async () => {
+    const stillWanted = latest();
     if (!studentId) return;
     setLoading(true);
     try {
-      setData(await apiJson<StatementPayload>(`/api/accounting/students/${studentId}/statement`));
+      const answer = await apiJson<StatementPayload>(`/api/accounting/students/${studentId}/statement`);
+      if (stillWanted()) setData(answer);
     } catch (e: any) {
-      toast.error(e.message || t("accounting.ledger.loadFailed"));
+      if (stillWanted()) toast.error(e.message || t("accounting.ledger.loadFailed"));
     } finally {
-      setLoading(false);
+      if (stillWanted()) setLoading(false);
     }
-  }, [studentId]);
+  }, [studentId, latest]);
 
   useEffect(() => {
     setData(null);

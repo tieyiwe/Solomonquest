@@ -133,6 +133,7 @@ export default function AdminReminders() {
 
   useEffect(() => {
     if (targetType === "specific" && teacherSearch.trim().length >= 1) {
+      let wanted = true; // an answer for words since changed is dropped
       const timeout = setTimeout(async () => {
         setLoadingTeachers(true);
         try {
@@ -145,14 +146,18 @@ export default function AdminReminders() {
             const name = `${u.firstName ?? ""} ${u.lastName ?? ""} ${u.email ?? ""}`.toLowerCase();
             return name.includes(q);
           });
-          setTeachers(filtered.slice(0, 10));
+          if (wanted) setTeachers(filtered.slice(0, 10));
         } catch {
-          setTeachers([]);
+          if (wanted) setTeachers([]);
         } finally {
-          setLoadingTeachers(false);
+          if (wanted) setLoadingTeachers(false);
         }
       }, 300);
-      return () => clearTimeout(timeout);
+      return () => {
+        wanted = false;
+        clearTimeout(timeout);
+        setLoadingTeachers(false);
+      };
     } else {
       setTeachers([]);
       return undefined;

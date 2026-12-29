@@ -61,15 +61,20 @@ export function ShareNoteDialog({
       setResults([]);
       return;
     }
+    let wanted = true; // an answer for words since changed is dropped
     const t = setTimeout(() => {
       setSearching(true);
       notesAuthedFetch(`/api/users/search?query=${encodeURIComponent(query.trim())}`)
         .then((r) => r.json())
-        .then((data) => setResults(Array.isArray(data) ? data : []))
-        .catch(() => setResults([]))
-        .finally(() => setSearching(false));
+        .then((data) => wanted && setResults(Array.isArray(data) ? data : []))
+        .catch(() => wanted && setResults([]))
+        .finally(() => wanted && setSearching(false));
     }, 300);
-    return () => clearTimeout(t);
+    return () => {
+      wanted = false;
+      clearTimeout(t);
+      setSearching(false);
+    };
   }, [query]);
 
   const alreadyShared = new Set(shares.map((s) => s.userId));

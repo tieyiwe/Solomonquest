@@ -30,6 +30,7 @@ import { t } from "@/i18n";
 import { formatDateTime } from "@/i18n/format";
 import { auditActionLabel, isEnglish, roleText } from "./i18nHelpers";
 import { BackLink } from "@/components/layout/BackLink";
+import { useLatest } from "@/lib/latest";
 
 interface AuditEntry {
   id: string;
@@ -100,7 +101,9 @@ export default function AdminAuditLog() {
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
 
+  const latest = useLatest();
   useEffect(() => {
+    const stillWanted = latest();
     setIsLoading(true);
     setFailed(false);
     const params = new URLSearchParams({
@@ -114,12 +117,13 @@ export default function AdminAuditLog() {
     apiFetch(`/api/activity-log?${params.toString()}`)
       .then(okJson)
       .then((data) => {
+        if (!stillWanted()) return;
         setEntries(data.entries ?? []);
         setTotal(data.total ?? 0);
       })
-      .catch(() => setFailed(true))
-      .finally(() => setIsLoading(false));
-  }, [page, actionFilter, fromDate, toDate, attempt]);
+      .catch(() => { if (stillWanted()) setFailed(true); })
+      .finally(() => { if (stillWanted()) setIsLoading(false); });
+  }, [page, actionFilter, fromDate, toDate, attempt, latest]);
 
   // Actor name search is applied client-side against the current page —
   // the backend doesn't index performer names, only ids.

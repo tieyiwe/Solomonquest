@@ -7,6 +7,7 @@ import { formatDateTime } from "@/i18n/format";
 import { api } from "@/lib/admissions";
 import { roleText } from "@/pages/admin/i18nHelpers";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { LoadFailed } from "@/components/common/States";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -24,7 +25,7 @@ import { PasswordDialog, ownershipError, ownershipKey, personName, useOwnership 
  */
 export function SupportOwnershipDialog({ school, onClose }: { school: { id: string; name: string } | null; onClose: () => void }) {
   const open = !!school;
-  const { data: status, isLoading } = useOwnership(school?.id);
+  const { data: status, isLoading, refetch } = useOwnership(school?.id);
   const queryClient = useQueryClient();
   const [target, setTarget] = useState("");
   const [reason, setReason] = useState("");
@@ -64,8 +65,10 @@ export function SupportOwnershipDialog({ school, onClose }: { school: { id: stri
           <DialogTitle>{t("ownership.support.title", { school: school?.name ?? "" })}</DialogTitle>
           <DialogDescription>{t("ownership.support.help")}</DialogDescription>
         </DialogHeader>
-        {isLoading || !status ? (
-          <div className="flex justify-center py-6"><Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" /></div>
+        {isLoading ? (
+          <div className="flex justify-center py-6" role="status" aria-label={t("common.loading")}><Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" /></div>
+        ) : !status ? (
+          <LoadFailed onRetry={() => void refetch()} />
         ) : (
           <div className="space-y-5">
             <p className="text-sm text-foreground" data-testid="support-owner">

@@ -1,3 +1,4 @@
+import { useLatest } from "@/lib/latest";
 import { LoadFailed } from "@/components/common/States";
 import { useState, useEffect, useRef } from "react";
 import { useAuth } from "@/contexts/AuthContext";
@@ -352,9 +353,11 @@ export default function MessagesPage() {
     }
   }
 
+  const latestSearch = useLatest();
   async function handleUserSearch(query: string) {
     setComposeTo(query);
     setComposeToUser(null);
+    const stillWanted = latestSearch();
     if (userSearchTimeout.current) clearTimeout(userSearchTimeout.current);
     if (!query.trim()) {
       setUserSearchResults([]);
@@ -368,6 +371,7 @@ export default function MessagesPage() {
         );
         if (res.ok) {
           const data = await res.json();
+          if (!stillWanted()) return; // the words changed, or somebody was chosen
           const list = Array.isArray(data) ? data : data.users ?? [];
           setUserSearchResults(list.map(normalizeUser));
           setShowUserDropdown(true);
@@ -379,6 +383,7 @@ export default function MessagesPage() {
   }
 
   function selectUser(u: UserResult) {
+    latestSearch();
     setComposeToUser(u);
     setComposeTo(u.name + " <" + u.internal_email + ">");
     setUserSearchResults([]);

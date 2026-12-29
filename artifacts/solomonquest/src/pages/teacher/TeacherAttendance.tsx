@@ -49,6 +49,7 @@ import {
   type RollStudent,
   type TodayCourse,
 } from "@/lib/attendance";
+import { useLatest } from "@/lib/latest";
 
 /**
  * Roll call for one course and day (teachers of the course, school admins).
@@ -717,12 +718,16 @@ export default function TeacherAttendance() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [applyServer, sendWaiting]);
 
+  const latest = useLatest();
   const load = useCallback(
     async (cId: string, d: string) => {
+      // The roll of the class chosen before must not open under the name of this one.
+      const stillWanted = latest();
       setLoading(true);
       setLoadError(null);
       try {
         const r = await authedApi<RollResponse>(`/courses/${cId}/attendance/roll${d ? `?date=${d}` : ""}`);
+        if (!stillWanted()) return;
         ctx.current = { courseId: cId, date: r.date };
         lastLoaded.current = `${cId}:${r.date}`;
         if (!d) setDate(r.date);
@@ -741,13 +746,14 @@ export default function TeacherAttendance() {
         // And anything still waiting from another class or day.
         void sendWaiting();
       } catch (e) {
+        if (!stillWanted()) return;
         setRoll(null);
         setLoadError((e as Error).message);
       } finally {
-        setLoading(false);
+        if (stillWanted()) setLoading(false);
       }
     },
-    [flush, sendWaiting]
+    [flush, sendWaiting, latest]
   );
 
   useEffect(() => {

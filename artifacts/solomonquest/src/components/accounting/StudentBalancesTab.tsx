@@ -15,6 +15,7 @@ import { t } from "@/i18n";
 import { RecordPaymentDialog } from "./RecordPaymentDialog";
 import { StudentLedgerSheet } from "./StudentLedgerSheet";
 import { BulkRemindDialog } from "./BulkRemindDialog";
+import { useLatest } from "@/lib/latest";
 
 export interface BalanceRow {
   studentId: string;
@@ -93,16 +94,19 @@ export function StudentBalancesTab({ onDataChanged, onOpenSettings }: { onDataCh
     return p.toString();
   }, [q, status, programId, courseId, overdueOnly, minOwed, maxOwed, sort]);
 
+  const latest = useLatest();
   const load = useCallback(async () => {
+    const stillWanted = latest();
     setLoading(true);
     try {
-      setData(await apiJson<BalancesResponse>(`/api/accounting/balances?${query}`));
+      const answer = await apiJson<BalancesResponse>(`/api/accounting/balances?${query}`);
+      if (stillWanted()) setData(answer);
     } catch (e: any) {
-      toast.error(e.message || t("accounting.balances.loadFailed"));
+      if (stillWanted()) toast.error(e.message || t("accounting.balances.loadFailed"));
     } finally {
-      setLoading(false);
+      if (stillWanted()) setLoading(false);
     }
-  }, [query]);
+  }, [query, latest]);
 
   useEffect(() => {
     const timer = setTimeout(load, q || minOwed || maxOwed ? 250 : 0);

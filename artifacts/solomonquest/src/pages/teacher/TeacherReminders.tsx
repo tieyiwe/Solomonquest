@@ -128,6 +128,7 @@ export default function TeacherReminders() {
 
   useEffect(() => {
     if (targetType === "specific" && selectedCourseId && studentSearch.trim().length >= 1) {
+      let wanted = true; // an answer for words since changed is dropped
       const timeout = setTimeout(async () => {
         setLoadingStudents(true);
         try {
@@ -140,14 +141,18 @@ export default function TeacherReminders() {
             const name = `${u.firstName ?? ""} ${u.lastName ?? ""} ${u.email ?? ""}`.toLowerCase();
             return name.includes(q);
           });
-          setStudents(filtered.slice(0, 10));
+          if (wanted) setStudents(filtered.slice(0, 10));
         } catch {
-          setStudents([]);
+          if (wanted) setStudents([]);
         } finally {
-          setLoadingStudents(false);
+          if (wanted) setLoadingStudents(false);
         }
       }, 300);
-      return () => clearTimeout(timeout);
+      return () => {
+        wanted = false;
+        clearTimeout(timeout);
+        setLoadingStudents(false);
+      };
     } else {
       setStudents([]);
     }

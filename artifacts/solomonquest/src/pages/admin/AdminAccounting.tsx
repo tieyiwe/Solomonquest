@@ -56,6 +56,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { getLocale, t } from "@/i18n";
 import { formatMoneyCents } from "@/i18n/format";
 import { CURRENCIES } from "@/lib/admissions";
+import { useLatest } from "@/lib/latest";
 
 async function apiFetch(path: string, options: RequestInit = {}) {
   const {
@@ -195,34 +196,41 @@ export default function AdminAccounting() {
   const [summaryFailed, setSummaryFailed] = useState(false);
   const [expensesFailed, setExpensesFailed] = useState(false);
 
+  const latestSummary = useLatest(), latestExpenses = useLatest();
   const fetchSummary = useCallback(async () => {
+    const stillWanted = latestSummary();
     setSummaryLoading(true);
     setSummaryFailed(false);
     try {
       const res = await apiFetch(`/api/accounting/summary?from=${range.from}&to=${range.to}`);
-      if (res.ok) setSummary(await res.json());
+      const answer = res.ok ? await res.json() : null;
+      if (!stillWanted()) return;
+      if (answer) setSummary(answer);
       else setSummaryFailed(true);
     } catch {
-      setSummaryFailed(true);
+      if (stillWanted()) setSummaryFailed(true);
     } finally {
-      setSummaryLoading(false);
+      if (stillWanted()) setSummaryLoading(false);
     }
-  }, [range.from, range.to]);
+  }, [range.from, range.to, latestSummary]);
 
   const fetchExpenses = useCallback(async () => {
+    const stillWanted = latestExpenses();
     setExpensesLoading(true);
     setExpensesFailed(false);
     try {
       const cat = categoryFilter !== "all" ? `&category=${encodeURIComponent(categoryFilter)}` : "";
       const res = await apiFetch(`/api/accounting/expenses?from=${range.from}&to=${range.to}${cat}`);
-      if (res.ok) setExpenses(await res.json());
+      const answer = res.ok ? await res.json() : null;
+      if (!stillWanted()) return;
+      if (answer) setExpenses(answer);
       else setExpensesFailed(true);
     } catch {
-      setExpensesFailed(true);
+      if (stillWanted()) setExpensesFailed(true);
     } finally {
-      setExpensesLoading(false);
+      if (stillWanted()) setExpensesLoading(false);
     }
-  }, [range.from, range.to, categoryFilter]);
+  }, [range.from, range.to, categoryFilter, latestExpenses]);
 
   useEffect(() => {
     fetchSummary();

@@ -90,6 +90,7 @@ import PlatformAnnouncements from "./PlatformAnnouncements";
 import PlatformHealth from "./PlatformHealth";
 import { startViewOnly, takeViewFlash } from "@/lib/viewOnly";
 import { AssistDialog, SchoolAssist, type AssistTarget } from "./SchoolAssist";
+import { useLatest } from "@/lib/latest";
 
 async function apiFetch(url: string, options: RequestInit = {}) {
   const { data } = await supabase.auth.getSession();
@@ -526,17 +527,20 @@ export default function SuperAdminDashboard() {
   // Every school the delete would take them out of, and what stands in the way.
   const [deletePreview, setDeletePreview] = useState<{ schools: { id: string; name: string; roles: string[]; owner: boolean; archived: boolean }[]; owed: Owed[] } | null>(null);
   const [previewFailed, setPreviewFailed] = useState(false);
+  const latestPreview = useLatest();
   const loadDeletePreview = useCallback(async (id: string) => {
+    const stillWanted = latestPreview(); // never one person's schools and debts under another's name
     setDeletePreview(null);
     setPreviewFailed(false);
     try {
       const res = await apiFetch(`/api/super-admin/users/${id}/delete-preview`);
       if (!res.ok) throw new Error();
-      setDeletePreview(await res.json());
+      const answer = await res.json();
+      if (stillWanted()) setDeletePreview(answer);
     } catch {
-      setPreviewFailed(true);
+      if (stillWanted()) setPreviewFailed(true);
     }
-  }, []);
+  }, [latestPreview]);
   useEffect(() => {
     if (deleteUserDialog) void loadDeletePreview(deleteUserDialog.id);
   }, [deleteUserDialog, loadDeletePreview]);
@@ -580,33 +584,38 @@ export default function SuperAdminDashboard() {
   const [usageDrilldownUsers, setUsageDrilldownUsers] = useState<UserUsage[] | null>(null);
   const [usageDrilldownLoading, setUsageDrilldownLoading] = useState(false);
 
+  const latestUsage = useLatest(), latestDrilldown = useLatest();
   const fetchUsage = useCallback(async (days: string) => {
+    const stillWanted = latestUsage();
     setUsageLoading(true);
     try {
       const res = await apiFetch(`/api/super-admin/usage?days=${days}`);
       if (!res.ok) throw new Error();
       const data = await res.json();
-      setUsageSchools(data.schools ?? []);
+      if (stillWanted()) setUsageSchools(data.schools ?? []);
     } catch {
-      toast.error(t("superAdmin.failedToLoadUsageData"));
+      if (stillWanted()) toast.error(t("superAdmin.failedToLoadUsageData"));
     } finally {
-      setUsageLoading(false);
+      if (stillWanted()) setUsageLoading(false);
     }
-  }, []);
+  }, [latestUsage]);
 
   const openUsageDrilldown = async (schoolId: string, schoolName: string) => {
+    const stillWanted = latestDrilldown();
     setUsageDrilldown({ schoolId, schoolName });
+    setUsageDrilldownUsers(null);
     setUsageDrilldownLoading(true);
     try {
       const res = await apiFetch(`/api/super-admin/usage/schools/${schoolId}/users?days=${usageDays}`);
       if (!res.ok) throw new Error();
       const data = await res.json();
-      setUsageDrilldownUsers(data.users ?? []);
+      if (stillWanted()) setUsageDrilldownUsers(data.users ?? []);
     } catch {
+      if (!stillWanted()) return;
       toast.error(t("superAdmin.failedToLoadPerUserUsage"));
       setUsageDrilldownUsers([]);
     } finally {
-      setUsageDrilldownLoading(false);
+      if (stillWanted()) setUsageDrilldownLoading(false);
     }
   };
 
@@ -900,7 +909,9 @@ export default function SuperAdminDashboard() {
     }
   }, []);
 
+  const latestAudit = useLatest();
   const fetchAuditLogs = useCallback(async () => {
+    const stillWanted = latestAudit();
     setAuditLoading(true);
     try {
       const params = new URLSearchParams();
@@ -909,13 +920,14 @@ export default function SuperAdminDashboard() {
       if (auditActionFilter !== "all") params.set("action", auditActionFilter);
       const res = await apiFetch(`/api/super-admin/audit-log?${params}`);
       if (!res.ok) throw new Error();
-      setAuditLogs(await res.json());
+      const answer = await res.json();
+      if (stillWanted()) setAuditLogs(answer);
     } catch {
-      toast.error(t("superAdmin.failedToLoadAuditLog"));
+      if (stillWanted()) toast.error(t("superAdmin.failedToLoadAuditLog"));
     } finally {
-      setAuditLoading(false);
+      if (stillWanted()) setAuditLoading(false);
     }
-  }, [auditDateFrom, auditDateTo, auditActionFilter]);
+  }, [auditDateFrom, auditDateTo, auditActionFilter, latestAudit]);
 
   useEffect(() => {
     if (!canSee(activeSection)) return;
@@ -2535,7 +2547,8 @@ export default function SuperAdminDashboard() {
 
       {/* Feature Flags */}
       <AssistDialog school={assistSchool} onClose={() => setAssistSchool(null)} />
-      <SupportOwnershipDialog school={ownershipDialog} onClose={() => setOwnershipDialog(null)} />
+      {/* A key per school: the person and the reason chosen for one are never sent for another. */}
+      <SupportOwnershipDialog key={ownershipDialog?.id ?? "none"} school={ownershipDialog} onClose={() => setOwnershipDialog(null)} />
 
       <Dialog open={!!featureFlagsDialog} onOpenChange={() => setFeatureFlagsDialog(null)}>
         <DialogContent className="bg-card border-border text-foreground">
