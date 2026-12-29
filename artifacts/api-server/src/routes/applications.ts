@@ -79,7 +79,7 @@ import { sendSponsorStatus, sendSponsorThankYou } from "../lib/givingEmails";
 import { deliver } from "../lib/notifications";
 import { studentLimit } from "../lib/platformLimits";
 import { schoolRoleOf, tenantLookupFailed } from "../lib/tenant";
-import { isSuspendedIn, MEMBER_SUSPENDED } from "../lib/memberSuspensions";
+import { isSuspendedIn, MEMBER_SUSPENDED, suspensionRefusal } from "../lib/memberSuspensions";
 import { approveWaitingEnrollment, completeEnrollment, declineEnrollment, describeEnrollment, hasStandaloneEnrollment, loadEnrollableCourse } from "../lib/standaloneEnrollment";
 
 const router: IRouter = Router();
@@ -995,10 +995,11 @@ router.post("/guest-applications", async (req, res): Promise<void> => {
 
   if (body.sponsorship === undefined) {
     const account = await findAccountByEmail(ticket.email as string).then((a) => ({ id: a?.id ?? null }), () => null);
-    // Suspended by this very school: the same answer as signed in (POST /applications).
+    // Their account is suspended: the same answer as signed in (POST /applications).
     try {
-      if (account?.id && (await isSuspendedIn(account.id, checked.prepared.schoolId))) {
-        res.status(403).json(MEMBER_SUSPENDED);
+      const closed = account?.id ? await suspensionRefusal(account.id, checked.prepared.schoolId) : null;
+      if (closed) {
+        res.status(403).json(closed);
         return;
       }
     } catch {

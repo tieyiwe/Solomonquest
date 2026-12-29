@@ -1,4 +1,4 @@
-import { isSuspendedIn, MEMBER_SUSPENDED } from "../lib/memberSuspensions";
+import { isSuspendedIn, MEMBER_SUSPENDED, suspensionRefusal } from "../lib/memberSuspensions";
 import { prerequisitesOf, publicPrerequisite } from "../lib/prerequisites";
 import { Router, type IRouter, type Response } from "express";
 import { supabaseAdmin } from "../lib/supabase";
@@ -244,8 +244,9 @@ router.post("/guest-enrollments", async (req, res): Promise<void> => {
   try {
     accountId = (await accountForProvedEmail(email))?.id ?? null;
     if (accountId) {
-      if (await isSuspendedIn(accountId, course.schoolId)) {
-        res.status(403).json(MEMBER_SUSPENDED);
+      const closed = await suspensionRefusal(accountId, course.schoolId);
+      if (closed) {
+        res.status(403).json(closed);
         return;
       }
       const check = await checkEnrollingAccount(accountId, course.schoolId, course.id);

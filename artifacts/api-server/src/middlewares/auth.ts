@@ -9,7 +9,7 @@ import { ASSIST_REFUSED, assistOnOwnAccount, recordAssistChange, resolveViewSess
 import { RECORDED_ROLES, watchSchoolChange } from "../lib/schoolChangeLog";
 import { runInAssist, runInHelp, runInViewAs } from "../lib/assistContext";
 import { effectivePermissions, getGrantedPermissions, isMissingSupervisorTable, normalizePermissions } from "../lib/platformPermissions";
-import { isSuspendedIn } from "../lib/memberSuspensions";
+import { ACCOUNT_SUSPENDED, isSuspendedIn } from "../lib/memberSuspensions";
 import { onAnswered } from "../lib/onAnswered";
 import { staleSchoolRefusal } from "../lib/activeSchoolGuard";
 import { TESTER_LIMIT, testerMayNot } from "../lib/testerLimits";
@@ -301,7 +301,7 @@ async function authenticate(
     // A suspended account (super admin "Suspend user") is locked out of
     // every API route. This flag used to be written but never checked.
     if (cached?.suspended) {
-      res.status(403).json({ error: "This account has been suspended. Contact the platform administrator.", code: "account_suspended" });
+      res.status(403).json(ACCOUNT_SUSPENDED);
       return;
     }
 
