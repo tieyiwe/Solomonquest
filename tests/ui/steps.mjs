@@ -4,7 +4,7 @@
 // Nothing that was typed is lost, nothing is done twice, and the place on the
 // page is never lost.
 export async function stepJourneys(env) {
-  const { ctx, check, expect, u, sql, BASE, newContext, newPage, signInScript, settle, setWorld } = env;
+  const { ctx, check, expect, u, sql, BASE, API, newContext, newPage, signInScript, settle, setWorld } = env;
   const scheck = async (name, fn) => {
     setWorld("multi");
     await check(`steps: ${name}`, fn);
@@ -298,7 +298,7 @@ export async function stepJourneys(env) {
     sql(`insert into course_modules (id, course_id, title, is_published) values ('${mod}', '${u("cA2")}', 'QX_A_unit', true);
          insert into course_lessons (id, course_id, module_id, title, is_published) values ('${les}', '${u("cA2")}', '${mod}', 'QX_A_lesson', true);
          insert into course_module_items (course_id, module_id, item_type, lesson_id) values ('${u("cA2")}', '${mod}', 'lesson', '${les}');
-         insert into assignments (id, course_id, title, assignment_type, video_url, require_full_watch, is_published) values ('${filmId}', '${u("cA2")}', 'QX_A_film', 'video', '/qx-film.mp4', true, true)`);
+         insert into assignments (id, course_id, title, assignment_type, video_url, require_full_watch, is_published) values ('${filmId}', '${u("cA2")}', 'QX_A_film', 'video', '${BASE}/qx-film.mp4', true, true)`);
     const course = `/dashboard/student/courses/${u("cA2")}`;
     {
       const { c, page } = await open("sA1", "/dashboard/student");
@@ -321,9 +321,9 @@ export async function stepJourneys(env) {
     }
     {
       const { c, page } = await open("sA1", "/dashboard/student/assignments");
-      let reports = 0;
-      await page.route((x) => x.pathname.endsWith("/watch-progress"), (r) => (r.request().method() === "POST" && ++reports === 1 ? r.abort() : r.fallback()));
-      await page.getByText("QX_A_film").first().click();
+      let reports = 0, line = false;
+      await page.route((x) => x.pathname.endsWith("/watch-progress"), (r) => (r.request().method() === "POST" && ++reports && !line ? r.abort() : r.fallback()));
+      await page.locator("main button").filter({ hasText: /submit/i }).first().click();
       const film = page.locator("video");
       await film.waitFor({ state: "attached" });
       // The film itself can't be played here: its element says it has been played to the end.
@@ -336,6 +336,8 @@ export async function stepJourneys(env) {
         at = 10;
         v.dispatchEvent(new Event("ended"));
       });
+      await page.waitForTimeout(1500);
+      line = true;
       const done = () => sql(`select count(*) from video_watch_progress where assignment_id = '${filmId}' and completed`).trim() === "1";
       for (let i = 0; i < 40 && !done(); i++) await page.waitForTimeout(500);
       say(done(), `the film: watched to the end, and the server never heard it (${reports} reports)`);
@@ -461,6 +463,38 @@ export async function stepJourneys(env) {
       c.__problems.length = 0;
       await c.close();
     }
+    expect(issues.length === 0, issues.join("\n     "));
+  });
+
+  await scheck("importing a file: what is imported is what is on the screen, also with a second file chosen meanwhile; an answer lost on the way back is checked again, not imported twice", async () => {
+    const issues = [], say = (ok, what) => { if (!ok) issues.push(what); };
+    const { c, page } = await open("own", "/dashboard/admin/bulk-import", { dev: "Desktop" });
+    await page.getByRole("tab").nth(1).click();
+    const csv = (name) => ({ name: `${name}.csv`, mimeType: "text/csv", buffer: Buffer.from(`title,code\n${name},\n`) });
+    let n = 0, sent = null, lose = false;
+    await page.route((x) => x.pathname.startsWith("/api/bulk-import/courses/"), async (r) => {
+      if (r.request().url().endsWith("/validate")) { if (++n === 1) await new Promise((ok) => setTimeout(ok, 1500)); return r.fallback(); }
+      sent = r.request().postDataJSON().rows.map((x) => x.title).join();
+      if (!lose) return r.fallback();
+      lose = false;
+      const x = new URL(r.request().url()), headers = { ...r.request().headers() };
+      delete headers.host;
+      await r.fetch({ url: API + x.pathname, headers });
+      return r.abort();
+    });
+    const input = page.getByTestId("csv-input");
+    await input.setInputFiles(csv("QX_A_first"));
+    await input.setInputFiles(csv("QX_A_second"));
+    await page.getByTestId("import-preview").waitFor();
+    await page.waitForTimeout(1800);
+    const shown = (await page.getByTestId("import-preview").innerText()).match(/QX_A_\w+/)?.[0];
+    lose = true;
+    await page.getByTestId("import-commit").click();
+    await page.waitForTimeout(1500);
+    say(sent === shown, `${shown} is on the screen and ${sent} was imported`);
+    say(/already exists/i.test(await page.getByTestId("import-preview").innerText()), "the answer was lost: nothing says that the course is there already, and one more press makes it twice");
+    c.__problems.length = 0;
+    await c.close();
     expect(issues.length === 0, issues.join("\n     "));
   });
 }

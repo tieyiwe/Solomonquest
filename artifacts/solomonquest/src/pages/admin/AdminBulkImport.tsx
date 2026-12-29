@@ -1,4 +1,6 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useLatest } from "@/lib/latest";
+import { loadFailed } from "@/lib/okJson";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Link } from "wouter";
@@ -192,12 +194,37 @@ export default function AdminBulkImport() {
   const [sendNow, setSendNow] = useState(true);
   const [sentCount, setSentCount] = useState<number | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  // Half an import: the browser asks before leaving.
+  useEffect(() => {
+    if (busy !== "commit") return;
+    const warn = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = ""; };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [busy]);
 
   const reset = () => {
     setFileName(""); setRaw(null); setPreview(null); setNotes([]); setResult(null); setShowOnly("all"); setSentCount(null);
   };
 
+  /** The server's check of these rows, shown under "Check before importing". */
+  const latest = useLatest();
+  const check = async (rows: Record<string, string>[]) => {
+    const stillWanted = latest();
+    setBusy("validate");
+    try {
+      const r = await apiJson<{ rows: PreviewRow[] }>(`/api/bulk-import/${kind}/validate`, { method: "POST", json: { rows } });
+      if (stillWanted()) setPreview(r.rows);
+    } catch (e) {
+      if (stillWanted()) toast.error((e as Error).message);
+    } finally {
+      if (stillWanted()) setBusy(null);
+    }
+  };
+
   const onFile = async (file: File) => {
+    // One file at a time: the rows that are imported are the ones on the screen.
+    if (busy) return;
+    const stillWanted = latest();
     reset();
     setFileName(file.name);
     if (file.size > MAX_BYTES[kind]) { toast.error(t("onboard.import.tooLarge", { mb: MAX_BYTES[kind] / 1024 / 1024 })); return; }
@@ -213,17 +240,10 @@ export default function AdminBulkImport() {
       toast.error(t("admin.bulk.tooManyRows", { rows: rows.length, max: MAX_ROWS[kind] }));
       return;
     }
+    if (!stillWanted()) return;
     setNotes(unknown.length ? [t("admin.bulk.ignoredColumns", { count: unknown.length, columns: unknown.join(", ") })] : []);
     setRaw(rows);
-    setBusy("validate");
-    try {
-      const r = await apiJson<{ rows: PreviewRow[] }>(`/api/bulk-import/${kind}/validate`, { method: "POST", json: { rows } });
-      setPreview(r.rows);
-    } catch (e) {
-      toast.error((e as Error).message);
-    } finally {
-      setBusy(null);
-    }
+    await check(rows);
   };
 
   const valid = (preview ?? []).filter((r) => r.errors.length === 0);
@@ -246,10 +266,13 @@ export default function AdminBulkImport() {
         toast.success(sendNow ? t("admin.bulk.invitationsSent", { count: invited }) : t("onboard.import.invitationsHeld", { count: invited }));
       } else if (kind === "courses") toast.success(t("admin.bulk.coursesCreated", { count: r.succeeded }));
       else toast.success(t("onboard.import.gradesSaved", { count: r.succeeded }));
+      setBusy(null);
     } catch (e) {
       toast.error((e as Error).message);
-    } finally {
       setBusy(null);
+      // The answer was lost, not necessarily the import: check again, so that
+      // what is there already says so instead of being made twice.
+      if (loadFailed(e)) await check(raw);
     }
   };
 
@@ -310,7 +333,7 @@ export default function AdminBulkImport() {
         description={t("admin.bulk.description")}
       />
 
-      <Tabs value={kind} onValueChange={(v) => { setKind(v as Kind); reset(); }} className="sq-wrap-buttons">
+      <Tabs value={kind} onValueChange={(v) => { if (busy === "commit" || busy === "send") return; latest(); setBusy(null); setKind(v as Kind); reset(); }} className="sq-wrap-buttons">
         <TabsList className="max-w-full overflow-x-auto">
           <TabsTrigger value="students">{t("admin.bulk.tabStudents")}</TabsTrigger>
           <TabsTrigger value="courses">{t("admin.bulk.tabCourses")}</TabsTrigger>
@@ -367,8 +390,8 @@ export default function AdminBulkImport() {
                   {withWarnings.length > 0 && <Badge variant="outline" className="gap-1 border-warning/40 text-warning"><AlertTriangle className="h-3.5 w-3.5" /> {t("admin.bulk.withWarnings", { count: withWarnings.length })}</Badge>}
                   {withErrors.length > 0 && <Badge variant="outline" className="gap-1 border-destructive/40 text-destructive"><XCircle className="h-3.5 w-3.5" /> {t("admin.bulk.withErrors", { count: withErrors.length })}</Badge>}
                   <div className="ml-auto flex gap-1">
-                    <Button size="sm" variant={showOnly === "all" ? "secondary" : "ghost"} onClick={() => setShowOnly("all")}>{t("admin.bulk.allRows")}</Button>
-                    <Button size="sm" variant={showOnly === "problems" ? "secondary" : "ghost"} onClick={() => setShowOnly("problems")}>{t("admin.bulk.problems")}</Button>
+                    <Button size="sm" variant={showOnly === "all" ? "secondary" : "ghost"} aria-pressed={showOnly === "all"} onClick={() => setShowOnly("all")}>{t("admin.bulk.allRows")}</Button>
+                    <Button size="sm" variant={showOnly === "problems" ? "secondary" : "ghost"} aria-pressed={showOnly === "problems"} onClick={() => setShowOnly("problems")}>{t("admin.bulk.problems")}</Button>
                   </div>
                 </div>
 
@@ -422,11 +445,11 @@ export default function AdminBulkImport() {
                 )}
 
                 <div className="flex flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-end">
-                  <Button variant="ghost" onClick={reset}><RotateCcw className="mr-1.5 h-4 w-4" /> {t("admin.bulk.startOver")}</Button>
+                  <Button variant="ghost" disabled={busy === "commit"} onClick={() => { latest(); setBusy(null); reset(); }}><RotateCcw className="mr-1.5 h-4 w-4" /> {t("admin.bulk.startOver")}</Button>
                   {withErrors.length > 0 && (
                     <Button variant="outline" onClick={downloadErrors}><Download className="mr-1.5 h-4 w-4" /> {t("admin.bulk.downloadErrors")}</Button>
                   )}
-                  <Button onClick={commit} disabled={valid.length === 0 || busy === "commit"} data-testid="import-commit">
+                  <Button onClick={commit} disabled={valid.length === 0 || !!busy} data-testid="import-commit">
                     {busy === "commit" && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                     {commitLabel}
                   </Button>
