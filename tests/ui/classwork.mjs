@@ -201,9 +201,9 @@ export async function classworkJourneys(env) {
     const dialog = n.page.getByRole("dialog").last();
     const stop = dialog.getByRole("button", { name: /stop sharing|unshare|remove/i });
     await stop.first().click();
-    await settle(n.page, 1200);
+    const said = await n.page.getByText("Couldn't stop sharing the note. Try again.").first().waitFor({ timeout: 5000 }).then(() => true, () => false);
     if ((await stop.count()) !== 1) issues.push("sharing goes on, but the person is gone from the list");
-    if (!(await n.page.locator("[data-sonner-toast]").count())) issues.push("nothing says the sharing didn't stop");
+    if (!said) issues.push("nothing says the sharing didn't stop");
     n.c.__problems.length = 0;
     await n.c.close();
     expect(issues.length === 0, issues.join("\n     "));
