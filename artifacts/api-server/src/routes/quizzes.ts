@@ -1662,10 +1662,6 @@ router.patch(
       return;
     }
     const scores = (req.body ?? {}).scores;
-    if (!scores || typeof scores !== "object" || Array.isArray(scores)) {
-      res.status(400).json({ error: "scores must be an object of question id to points" });
-      return;
-    }
     // The marks the page showed when they were typed over: { [questionId]: points or null }.
     const seenRaw = (req.body ?? {}).seen;
     const seen = seenRaw && typeof seenRaw === "object" && !Array.isArray(seenRaw) ? (seenRaw as Record<string, unknown>) : {};
@@ -1693,6 +1689,10 @@ router.patch(
       }
       if (attempt.status === "in_progress") {
         res.status(409).json({ error: "The student has not submitted this attempt yet" });
+        return;
+      }
+      if (!scores || typeof scores !== "object" || Array.isArray(scores)) {
+        res.status(400).json({ error: "scores must be an object of question id to points" });
         return;
       }
       // Marked out of what was handed in. The quiz as it is today can have other

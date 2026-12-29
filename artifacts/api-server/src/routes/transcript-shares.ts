@@ -84,8 +84,9 @@ async function resolveTarget(req: AuthenticatedRequest, requestedStudentId: unkn
     } catch {
       return { ok: false, status: 503, error: "Service temporarily unavailable. Please try again." };
     }
-    // (adminScope keeps a former student's list to the codes made in this school.)
-    if (roleHere !== "student" && opts.former) return { ok: true, studentId: student.id as string, schoolId: req.schoolId ?? null, adminScope: req.schoolId, former: true };
+    // (adminScope keeps a former student's list to the codes made in this
+    // school; an admin without one has no such list.)
+    if (roleHere !== "student" && opts.former && req.schoolId) return { ok: true, studentId: student.id as string, schoolId: req.schoolId, adminScope: req.schoolId, former: true };
     if (!roleHere) return { ok: false, status: 404, error: "Student not found" };
     if (roleHere !== "student") return { ok: false, status: 400, error: "Transcripts can only be shared for students" };
     return { ok: true, studentId: student.id as string, schoolId: req.schoolId ?? null, adminScope: req.schoolId };
