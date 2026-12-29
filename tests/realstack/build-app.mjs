@@ -1,5 +1,5 @@
 // Bundles the REAL api-server app (real supabase-js + real verifyToken) for in-process scenario runs.
-// Only nodemailer (captured), pdf-parse and the logger (to a file) are stubbed.
+// Only nodemailer (captured) and the logger (to a file) are stubbed.
 // Usage: node build-app.mjs [repo-root]   (default: this checkout)
 import path from "node:path";
 import fs from "node:fs";
@@ -22,8 +22,12 @@ await build({
     setup(b) {
       b.onResolve({ filter: /(^|\/)logger$/ }, (a) => a.importer.includes("/api-server/src/") ? { path: path.join(here, "stubs/logger.ts") } : undefined);
       b.onResolve({ filter: /^nodemailer$/ }, () => ({ path: path.join(here, "stubs/fake-nodemailer.ts") }));
-      b.onResolve({ filter: /^pdf-parse$/ }, () => ({ path: path.join(here, "stubs/fake-pdf.ts") }));
     },
   }],
 });
+// The PDF reader is loaded by its own thread while the app runs (lib/pdfText.ts), from beside the bundle.
+const beside = path.join(path.dirname(process.env.APP_OUT || path.join(here, "out/app.mjs")), "node_modules");
+fs.mkdirSync(beside, { recursive: true });
+fs.rmSync(path.join(beside, "pdf-parse"), { force: true, recursive: true });
+fs.symlinkSync(fs.realpathSync(path.join(root, "node_modules/pdf-parse")), path.join(beside, "pdf-parse"));
 console.log("built out/app.mjs");

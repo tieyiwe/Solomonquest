@@ -98,7 +98,10 @@ export async function makeCtx({ seedObject, filter = process.argv[2] ?? "", name
   const [part, parts] = partText ? partText.split("/").map(Number) : [1, 1];
   if (!(Number.isInteger(part) && Number.isInteger(parts) && part >= 1 && part <= parts)) throw new Error(`RS_PART must look like 2/3, not "${partText}"`);
   let position = 0;
+  let finished = false;
   async function check(nm, fn) {
+    // Written under the finish() line it ran, failed, and nobody was told.
+    if (finished) throw new Error(`"${nm}" comes after finish(): it would not be counted`);
     if (filter && !nm.includes(filter)) return;
     if (position++ % parts !== part - 1) return;
     try { seed(); } catch (e) { results.push(["FAIL", `${nm}: SEED ERROR ${e.message}`]); return; }
@@ -123,6 +126,7 @@ export async function makeCtx({ seedObject, filter = process.argv[2] ?? "", name
   const DAY = 86400000;
   const iso = (ms) => new Date(Date.now() + ms).toISOString();
   function finish() {
+    finished = true;
     server.close(); gwServer.close();
     for (const [s, n] of results) console.log(s, n);
     const failed = results.filter((r) => r[0] === "FAIL").length;
@@ -130,6 +134,8 @@ export async function makeCtx({ seedObject, filter = process.argv[2] ?? "", name
     if (warn.length) console.log("\nseed warnings:\n  " + warn.slice(0, 40).join("\n  "));
     if (parts > 1) console.log(`\npart ${part} of ${parts}: ${results.length} of ${position} checks`);
     console.log(`\n${results.length - failed}/${results.length} passed`);
+    // A filter that matches nothing (a renamed check) looked like a suite that passed.
+    if (!results.length && parts === 1) { console.log(`No check ran${filter ? `: none has "${filter}" in its name` : ""}.`); return 1; }
     return failed;
   }
   return { quiet, callText, call, sweepGet, check, allow500, expect, ok, show, seed, db, iso, DAY, settle, emails, storageLog: gw.storageLog, schemaErrors, results, G, F: G, finish, base, sql, A, createAssignment: (u, c, b) => call("POST", `/courses/${c}/assignments`, u, b) };
