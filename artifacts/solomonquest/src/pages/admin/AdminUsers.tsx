@@ -1,3 +1,4 @@
+import { useLatest } from "@/lib/latest";
 import { PrerequisiteAsk, prerequisiteMissing, type PrerequisiteMissing } from "@/components/admin/PrerequisiteFields";
 import { liftSuspension } from "@/components/accounting/DisputesTab";
 import { useState, useEffect } from "react";
@@ -100,7 +101,7 @@ import { BackLink } from "@/components/layout/BackLink";
 import { useBulkSelection, type BulkSelection } from "@/components/bulk/useBulkSelection";
 import { BulkActionBar, BulkHeaderCheckbox, BulkRowCheckbox } from "@/components/bulk/BulkActionBar";
 import { BulkRunDialog, postBulk, type BulkItem } from "@/components/bulk/BulkRunDialog";
-import { downloadCsv } from "@/lib/csv";
+import { downloadCsv, parseCsv as readCsv } from "@/lib/csv";
 
 function getInitials(firstName?: string | null, lastName?: string | null) {
   return `${firstName?.[0] || ""}${lastName?.[0] || ""}`.toUpperCase() || "U";
@@ -1161,17 +1162,20 @@ function BulkImportButton({ onImported }: { onImported: () => void }) {
   const [parseError, setParseError] = useState("");
   const [importing, setImporting] = useState(false);
   const [results, setResults] = useState<BulkImportRowResult[] | null>(null);
-  const { data: programs } = useListPrograms({ query: { enabled: open } });
-  const { data: students } = useListUsers({ role: "student" }, { query: { enabled: open } });
+  const { data: programs, isError: programsFailed, refetch: refetchPrograms } = useListPrograms({ query: { enabled: open } });
+  const { data: students, isError: studentsFailed, refetch: refetchStudents } = useListUsers({ role: "student" }, { query: { enabled: open } });
+  // Names in the file are looked up in these: without them every row would be refused.
+  const listsFailed = (programsFailed && !programs) || (studentsFailed && !students);
+  const picked = useLatest();
 
   const parseCsv = (text: string) => {
-    const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+    const lines = readCsv(text);
     if (lines.length === 0) {
       setParseError(t("admin.users.fileEmpty"));
       setRows([]);
       return;
     }
-    const header = lines[0].split(",").map((h) => h.trim().toLowerCase());
+    const header = lines[0].map((h) => h.trim().toLowerCase());
     const emailIdx = header.indexOf("email");
     const roleIdx = header.indexOf("role");
     const programIdx = header.indexOf("program");
@@ -1183,7 +1187,7 @@ function BulkImportButton({ onImported }: { onImported: () => void }) {
     }
 
     const parsed = lines.slice(1).map((line) => {
-      const cols = line.split(",").map((c) => c.trim());
+      const cols = line.map((c) => c.trim());
       return {
         email: cols[emailIdx] ?? "",
         role: (roleIdx !== -1 ? cols[roleIdx] : "") || "student",
@@ -1209,8 +1213,11 @@ function BulkImportButton({ onImported }: { onImported: () => void }) {
   const handleFile = (file: File) => {
     setFileName(file.name);
     setResults(null);
+    setRows([]);
+    setParseError("");
+    const current = picked();
     const reader = new FileReader();
-    reader.onload = () => parseCsv(String(reader.result ?? ""));
+    reader.onload = () => { if (current()) parseCsv(String(reader.result ?? "")); };
     reader.readAsText(file);
   };
 
@@ -1218,11 +1225,15 @@ function BulkImportButton({ onImported }: { onImported: () => void }) {
     setImporting(true);
     try {
       // An open program wins over a closed one of the same name (last season's).
+      // A name two of them share is not a match: the other family would be let in.
+      const shared = (names: string[]) => new Set(names.filter((n, i) => names.indexOf(n) !== i));
+      const nameOf = (s: { firstName?: string | null; lastName?: string | null }) => `${s.firstName ?? ""} ${s.lastName ?? ""}`.replace(/\s+/g, " ").trim().toLowerCase();
+      const namesakes = shared((students ?? []).map(nameOf));
+      const samePrograms = shared(openPrograms(programs).map((p) => p.name.toLowerCase()));
       const programByName = new Map([...(programs ?? []).filter((p) => p.isActive === false), ...openPrograms(programs)].map((p) => [p.name.toLowerCase(), p.id]));
       // Matched by the student's number in this school first (unambiguous;
       // the T-/S- prefix and letter case don't matter), falling back to
-      // full name (works for most rosters but can collide on common names —
-      // the number column is the more reliable option when available).
+      // full name when only one student has it.
       const numberKey = (v: string) => v.trim().replace(/^[ts]-/i, "").toLowerCase();
       const studentById = new Map(
         (students ?? [])
@@ -1230,10 +1241,21 @@ function BulkImportButton({ onImported }: { onImported: () => void }) {
           .map((s): [string, string] => [numberKey(String((s as any).uniqueStudentId)), s.id])
       );
       const studentByName = new Map(
-        (students ?? []).map((s) => [`${s.firstName ?? ""} ${s.lastName ?? ""}`.trim().toLowerCase(), s.id])
+        (students ?? []).map((s) => [nameOf(s), s.id])
       );
-      const payloadRows = rows.map((r) => {
-        const identifier = r.studentIdentifier?.toLowerCase();
+      const unclear: BulkImportRowResult[] = [];
+      const payloadRows = rows.flatMap((r) => {
+        const identifier = r.studentIdentifier?.replace(/\s+/g, " ").toLowerCase();
+        const why =
+          r.role === "parent" && identifier && !studentById.has(numberKey(identifier)) && namesakes.has(identifier)
+            ? t("admin.users.sameStudentName", { name: r.studentIdentifier })
+            : r.role === "student" && r.programName && samePrograms.has(r.programName.toLowerCase())
+              ? t("admin.users.sameProgramName", { name: r.programName })
+              : null;
+        if (why) {
+          unclear.push({ email: r.email, success: false, error: why });
+          return [];
+        }
         return {
           email: r.email,
           role: r.role,
@@ -1244,6 +1266,10 @@ function BulkImportButton({ onImported }: { onImported: () => void }) {
               : undefined,
         };
       });
+      if (!payloadRows.length) {
+        setResults(unclear);
+        return;
+      }
 
       const { data: { session } } = await supabase.auth.getSession();
       const res = await fetch("/api/invitations/bulk", {
@@ -1257,12 +1283,12 @@ function BulkImportButton({ onImported }: { onImported: () => void }) {
       const body = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(body.error || t("admin.users.bulkFailed"));
 
-      setResults(body.results ?? []);
+      setResults([...unclear, ...(body.results ?? [])]);
       onImported();
-      if (body.failed === 0) {
+      if (body.failed === 0 && !unclear.length) {
         toast.success(t("admin.users.invitedAll", { count: body.succeeded }));
       } else {
-        toast.warning(t("admin.users.invitedSome", { succeeded: body.succeeded, total: body.total, failed: body.failed }));
+        toast.warning(t("admin.users.invitedSome", { succeeded: body.succeeded, total: rows.length, failed: body.failed + unclear.length }));
       }
     } catch (err: any) {
       toast.error(err.message || t("admin.users.bulkFailed"));
@@ -1305,17 +1331,21 @@ function BulkImportButton({ onImported }: { onImported: () => void }) {
               {t("admin.users.rowsReady", { file: fileName, count: rows.length })}
             </p>
           )}
-          {parseError && <p className="text-sm text-destructive">{parseError}</p>}
+          {parseError && <p className="text-sm text-destructive" role="alert">{parseError}</p>}
+          {listsFailed && <LoadFailed onRetry={() => { void refetchPrograms(); void refetchStudents(); }} />}
 
           {results && (
             <div className="max-h-56 overflow-y-auto space-y-1 border rounded-lg p-2">
               {results.map((r) => (
-                <div key={r.email} className="flex items-center justify-between text-xs gap-2">
-                  <span className="truncate">{r.email}</span>
+                <div key={r.email} className="flex items-start justify-between text-xs gap-2" data-testid="invite-row-result">
+                  <span className="min-w-0 break-words">
+                    {r.email}
+                    {!r.success && <span className="block text-muted-foreground">{programRefusal(r.code) ?? r.error}</span>}
+                  </span>
                   {r.success ? (
                     <Badge variant="outline" className="text-success border-success/30 bg-success/10 shrink-0">{t("admin.users.invited")}</Badge>
                   ) : (
-                    <Badge variant="outline" className="text-destructive border-destructive/30 bg-destructive/5 shrink-0" title={programRefusal(r.code) ?? r.error}>
+                    <Badge variant="outline" className="text-destructive border-destructive/30 bg-destructive/5 shrink-0">
                       {t("admin.users.failed")}
                     </Badge>
                   )}
@@ -1327,7 +1357,7 @@ function BulkImportButton({ onImported }: { onImported: () => void }) {
           <Button
             className="w-full"
             onClick={handleImport}
-            disabled={importing || rows.length === 0 || !!parseError || !!results}
+            disabled={importing || !programs || !students || rows.length === 0 || !!parseError || !!results}
           >
             {importing && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
             {results ? t("admin.users.done") : rows.length ? t("admin.users.importN", { count: rows.length }) : t("admin.users.importPeople")}

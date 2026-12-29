@@ -825,8 +825,14 @@ export default function AdminAdmissions() {
   // Counted again now: somebody may have joined since this page was opened, and the e-mails can't be taken back.
   const wantOpen = async () => {
     setPublishing(true);
-    const now = (await refetchWaitlist()).data?.waiting ?? waiting;
+    const read = await refetchWaitlist();
     setPublishing(false);
+    // Not known is not "nobody": opening would write to everyone who waits, unasked.
+    if (read.isError) {
+      toast.error(t("admin.admissions.toggleFailed"));
+      return;
+    }
+    const now = read.data?.waiting ?? 0;
     if (now > 0) setAskOpen(true);
     else void togglePublish();
   };

@@ -33,6 +33,21 @@ const makeResetPasswordSchema = () =>
       path: ["confirmPassword"],
     });
 
+// The link works once. A reload before the new password is saved (or a phone
+// that dropped the tab) said it had expired: this tab remembers for whom it
+// was opened, for a quarter of an hour.
+const OPENED = "sq_reset_opened";
+const rememberOpened = (userId: string | undefined) => {
+  try { if (userId) sessionStorage.setItem(OPENED, JSON.stringify({ userId, until: Date.now() + 15 * 60_000 })); } catch { /* storage unavailable */ }
+};
+const wasOpenedFor = (userId: string | undefined): boolean => {
+  try {
+    const v = JSON.parse(sessionStorage.getItem(OPENED) ?? "null") as { userId?: string; until?: number } | null;
+    return !!userId && v?.userId === userId && (v?.until ?? 0) > Date.now();
+  } catch { return false; }
+};
+const forgetOpened = () => { try { sessionStorage.removeItem(OPENED); } catch { /* storage unavailable */ } };
+
 type ResetPasswordFormValues = z.infer<ReturnType<typeof makeResetPasswordSchema>>;
 
 export default function ResetPassword() {
@@ -62,13 +77,17 @@ export default function ResetPassword() {
       if (opening) {
         const how = await opening;
         if (how === "failed") setNoAnswer(true);
-        else setIsValidSession(how === "open");
+        else {
+          if (how === "open") rememberOpened((await supabase.auth.getSession()).data.session?.user?.id);
+          setIsValidSession(how === "open");
+        }
         return;
       }
       const { data } = await supabase.auth.getSession();
       const session = data.session;
       // The set-up / reset link signed them in (its fragment is gone by now).
-      if (session && openedFromRecoveryLink) {
+      if (session && (openedFromRecoveryLink || wasOpenedFor(session.user?.id))) {
+        if (openedFromRecoveryLink) rememberOpened(session.user?.id);
         setIsValidSession(true);
         return;
       }
@@ -129,6 +148,7 @@ export default function ResetPassword() {
     try {
       const { error } = await supabase.auth.updateUser({ password: data.password });
       if (error) throw error;
+      forgetOpened();
       toast.success(t("auth.reset.updatedToast"));
       if (next) {
         // Still signed in from the link: straight on, with a fresh profile

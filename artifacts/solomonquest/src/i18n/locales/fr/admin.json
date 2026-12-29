@@ -1910,6 +1910,8 @@
     "search": "Rechercher par nom ou e-mail...",
     "selectProgram": "Sélectionnez un programme...",
     "selectRole": "Choisir un rôle",
+    "sameProgramName": "Plusieurs programmes s'appellent {{name}}. Renommez-en un d'abord.",
+    "sameStudentName": "Plusieurs élèves s'appellent {{name}}. Mettez plutôt le numéro de l'élève dans le fichier.",
     "selectStudent": "Sélectionnez l'élève...",
     "sendInvitation": "Envoyer l'invitation",
     "sendResetEmail": "Envoyer l'e-mail",

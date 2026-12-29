@@ -1910,6 +1910,8 @@
     "search": "Tafuta kwa jina au barua pepe...",
     "selectProgram": "Chagua programu...",
     "selectRole": "Chagua jukumu",
+    "sameProgramName": "Kuna zaidi ya programu moja inayoitwa {{name}}. Badilisha jina la mojawapo kwanza.",
+    "sameStudentName": "Kuna zaidi ya mwanafunzi mmoja anayeitwa {{name}}. Weka namba ya mwanafunzi kwenye faili badala yake.",
     "selectStudent": "Chagua mwanafunzi...",
     "sendInvitation": "Tuma mwaliko",
     "sendResetEmail": "Tuma barua pepe",

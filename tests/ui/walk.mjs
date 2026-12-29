@@ -169,8 +169,14 @@ export async function walkJourneys(env) {
     [/\/chat/, /^English on a \w+ page: "General"$/], // the channel's own name
     [/^visitor .*\/invite\//, /^404 GET \/api\/invitations?\//], [/\/verify\/NOPE/, /^404 GET/],
     [/^visitor .*\/(nowhere-at-all)/, /^404 GET \/api\/schools\//],
-    [/^second admin \/ownership-transfer/, /^403 GET/], // only the owner and the one they chose
-    [/^a suspended student /, /^403 GET/],
+    [/^(second admin|a super admin \w+ing a school).* \/(ownership-transfer|dashboard\/admin\/danger-zone)/, /^403 GET/], // only the owner and the one they chose
+    [/^owner \/ownership-transfer/, /^404 GET \/api\/ownership-transfers\//],
+    [/^a suspended student /, /^403 (GET|POST \/api\/activity-log)/],
+    [/\/bulk-import /, /^English on a \w+ page: "email"$/], // the column's name in the file
+    [/\/admin\/certificates /, /^English on a \w+ page: "This is to certify/], // the standard text of the certificate itself: a decision for the owner
+    [/^(a student of two schools \/alpha|no school \/alpha\/apply)/, /^another school's content/], // the public pages of any school
+    [/^no school \/help-sessions/, /^403 GET/], // help is between people of one school
+    [/^a super admin viewing a school/, /^(403 POST \/api\/(admissions\/settings|parent-digest)\/preview|says it couldn't load)$/], // read-only view refuses every POST, previews too: a decision for the owner
   ];
   const names = ["visitor", "owner", "second admin", "teacher", "staff", "student", "parent", "a student of two schools", "a parent in two schools", "no school", "a suspended student", "super admin", "supervisor", "a super admin viewing a school (read only)", "a super admin assisting a school", "the admin of a new, empty school", "a new school's teacher, student and parent"];
   for (const [i, who] of names.entries()) {

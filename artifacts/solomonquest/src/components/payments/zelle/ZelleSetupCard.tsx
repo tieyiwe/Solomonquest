@@ -7,6 +7,7 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { Skeleton } from "@/components/ui/skeleton";
+import { LoadFailed } from "@/components/common/States";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -53,7 +54,7 @@ export function ZelleSetupCard() {
   const [pendingAsk, setPendingAsk] = useState<number | null>(null);
   // Changing where payers send money waits for a confirmed email (api-server lib/emailGate.ts).
   const [needsEmail, setNeedsEmail] = useState(false);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   // Where families send money is the owner's to set (or an admin they allow).
   const locked = useOwnerPowers().locked("payouts");
@@ -67,11 +68,11 @@ export function ZelleSetupCard() {
     setQrUrl(d.qrUrl);
   };
 
-  useEffect(() => {
-    apiJson<ZelleSettingsView>("/api/accounting/zelle/settings")
-      .then(apply)
-      .catch((e) => setLoadError(e.message));
-  }, []);
+  const load = () => {
+    setFailed(false);
+    apiJson<ZelleSettingsView>("/api/accounting/zelle/settings").then(apply).catch(() => setFailed(true));
+  };
+  useEffect(load, []);
 
   const handleOk = !handle.trim() || looksLikeZelleHandle(handle);
   const nameMissing = enabled && !name.trim();
@@ -139,7 +140,7 @@ export function ZelleSetupCard() {
     }
   };
 
-  if (loadError) return <section className="sq-card p-6 text-sm text-muted-foreground">{loadError}</section>;
+  if (failed) return <LoadFailed onRetry={load} />;
   if (!data) return <Skeleton className="h-72 rounded-2xl" />;
 
   const previewHandle = handle.trim() && handleOk ? handle.trim() : "pay@yourschool.edu";

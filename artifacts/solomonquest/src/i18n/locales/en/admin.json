@@ -1910,6 +1910,8 @@
     "search": "Search by name or email...",
     "selectProgram": "Select a program...",
     "selectRole": "Select role",
+    "sameProgramName": "More than one program is called {{name}}. Rename one of them first.",
+    "sameStudentName": "More than one student is called {{name}}. Put the student's number in the file instead.",
     "selectStudent": "Select the student...",
     "sendInvitation": "Send Invitation",
     "sendResetEmail": "Send Reset Email",

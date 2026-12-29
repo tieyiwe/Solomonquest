@@ -149,15 +149,16 @@ export async function quizJourneys(env) {
     } catch (e) { await shot(page, "renewal"); throw e; } finally { await c.close(); }
   });
 
-  await check("quiz: time runs out with no connection (phone): the page says so, keeps the answers, tries again calmly, and hands in by itself when the connection is back", async () => {
+  for (const [on, dev] of [["phone", "iPhone 13"], ["computer", undefined]]) await check(`quiz: time runs out with no connection (${on}): the page says so, keeps the answers, tries again calmly, and hands in by itself when the connection is back`, async () => {
     // Sue started on another device 9 min 45 s ago: 15 s are left.
+    sql(`delete from quiz_attempts where quiz_id = '${u("uq")}' and student_id = '${u("s2")}'`);
     const started = await ctx.call("POST", "/quizzes/uq/attempts", "s2");
     expect(started.status === 201, `start: ${started.status}`);
     sql(`update quiz_attempts set started_at = now() - interval '9 minutes 45 seconds' where id = '${started.json.id}'`);
-    const { c, page, requests } = await openQuiz("s2", "uq", { dev: "iPhone 13" });
+    const { c, page, requests } = await openQuiz("s2", "uq", { dev });
     try {
       await begin(page);
-      await clockAgrees(page, "s2", "uq", "resuming on the phone");
+      await clockAgrees(page, "s2", "uq", `resuming on the ${on}`);
       await page.locator("textarea").first().click();
       await page.keyboard.type("QX_typed_just_before_the_signal_dropped");
       await c.setOffline(true);

@@ -560,4 +560,59 @@ export async function stepJourneys(env) {
     await c.close();
     expect(!/can't be used|new one/i.test(said) && form === 1, `a busy server reads: ${said.slice(0, 300)}`);
   });
+
+  await scheck("inviting families from a file: a name two students share invites nobody, says why, and the others go", async () => {
+    const kids = ["sA1", "sA2"].map((k) => `'${u(k)}'`).join(", ");
+    const was = JSON.parse(sql(`select json_agg(json_build_object('id', id, 'f', first_name, 'l', last_name)) from profiles where id in (${kids})`));
+    sql(`update profiles set first_name = 'Ama', last_name = 'Twinname' where id in (${kids}); delete from invitations where email like 'qx-csv-%'`);
+    const { c, page } = await open("own", "/dashboard/admin/users?tab=parents");
+    const list = await ctx.call("GET", "/users?role=student", "own");
+    const number = (Array.isArray(list.json) ? list.json : list.json?.users ?? []).find((x) => [u("sA1"), "sA1"].includes(x.id))?.uniqueStudentId ?? "";
+    await page.getByRole("button", { name: /import.*csv|bulk/i }).first().click();
+    await page.locator("[role=dialog] input[type=file]").setInputFiles({ name: "families.csv", mimeType: "text/csv", buffer: Buffer.from(`email,role,student\nqx-csv-a@x.test,parent,Ama Twinname\nqx-csv-b@x.test,parent,"${number}"\n`) });
+    await page.waitForTimeout(1200);
+    await page.locator("[role=dialog]").getByRole("button", { name: /import \d|invite \d/i }).click();
+    await page.waitForTimeout(3000);
+    const said = (await page.locator("[role=dialog]").innerText()).replace(/\s+/g, " ");
+    const sent = sql("select coalesce(string_agg(email || ' for ' || student_id, ', ' order by email), '') from invitations where email like 'qx-csv-%'").trim();
+    for (const w of was) sql(`update profiles set first_name = '${w.f}', last_name = '${w.l}' where id = '${w.id}'`);
+    sql("delete from invitations where email like 'qx-csv-%'");
+    c.__problems.length = 0;
+    await c.close();
+    expect(!/qx-csv-a/.test(sent) && /More than one student/.test(said), `sent: ${sent || "none"} | the dialog: ${said.slice(0, 400)}`);
+    expect(number && sent === `qx-csv-b@x.test for ${u("sA1")}`, `the row with a number: ${sent || "none"}`);
+  });
+
+  await scheck("opening applications while the waiting list can't be read: nothing opens and nobody is written to unasked", async () => {
+    sql(`update schools set applications_open = false where id = '${u("sA")}'`);
+    const { c, page } = await open("own", "/dashboard/admin");
+    await page.route((x) => x.pathname === "/api/admissions/waitlist", (r) => r.fulfill({ status: 503, contentType: "application/json", body: '{"error":"down"}' }));
+    await page.goto(`${BASE}/dashboard/admin/admissions`, { waitUntil: "load" });
+    await page.getByRole("button", { name: /publish|open applications/i }).first().click();
+    await page.waitForTimeout(9000);
+    const opened = sql(`select applications_open from schools where id = '${u("sA")}'`).trim();
+    sql(`update schools set applications_open = true where id = '${u("sA")}'`);
+    c.__problems.length = 0;
+    await c.close();
+    expect(opened === "f", "applications opened without saying that people are waiting to be told");
+  });
+
+  await scheck("a student's tuition while only the balance can't be read: no balance of the page's own making, no \"nothing here\", no \"pay the school directly\"", async () => {
+    const id = crypto.randomUUID();
+    sql(`insert into tuition_payments (id, school_id, student_id, amount_cents, currency, status, payment_method) values ('${id}', '${u("sA")}', '${u("sA1")}', 90000, 'usd', 'pending', 'full')`);
+    const issues = [];
+    for (const plans of [true, false]) {
+      const { c, page } = await open("sA1", "/dashboard/student", { lang: "en" });
+      await page.route((x) => x.pathname === "/api/tuition/me/statement", (r) => r.fulfill({ status: 503, contentType: "application/json", body: '{"error":"down"}' }));
+      if (!plans) await page.route((x) => x.pathname === "/api/tuition-payments/me", (r) => r.fulfill({ status: 200, contentType: "application/json", body: "[]" }));
+      await page.goto(`${BASE}/dashboard/student/tuition`, { waitUntil: "load" });
+      await page.waitForTimeout(3000);
+      const words = (await page.locator("main").last().innerText()).replace(/\s+/g, " ");
+      if (!/try again/i.test(words) || /directly|no tuition/i.test(words) || /\bBalance\b/.test(words)) issues.push(`${plans ? "with" : "without"} plans: ${words.slice(0, 350)}`);
+      c.__problems.length = 0;
+      await c.close();
+    }
+    sql(`delete from tuition_payments where id = '${id}'`);
+    expect(!issues.length, issues.join("\n     "));
+  });
 }

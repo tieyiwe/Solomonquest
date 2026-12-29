@@ -1910,6 +1910,8 @@
     "search": "Buscar por nombre o correo...",
     "selectProgram": "Selecciona un programa...",
     "selectRole": "Seleccionar rol",
+    "sameProgramName": "Hay más de un programa llamado {{name}}. Cambia antes el nombre de uno.",
+    "sameStudentName": "Hay más de un estudiante llamado {{name}}. Pon el número del estudiante en el archivo.",
     "selectStudent": "Selecciona al estudiante...",
     "sendInvitation": "Enviar invitación",
     "sendResetEmail": "Enviar correo de restablecimiento",
