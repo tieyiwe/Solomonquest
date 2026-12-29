@@ -50,11 +50,16 @@ router.get("/auth/me", requireAuth, async (req: AuthenticatedRequest, res): Prom
     return;
   }
 
-  let { data: profile } = await supabaseAdmin
+  let { data: profile, error: readError } = await supabaseAdmin
     .from("profiles")
     .select("*")
     .eq("id", req.userId)
-    .single();
+    .maybeSingle();
+  // Not read is not "missing": making it anew put the sign-up name and phone back over what they had changed.
+  if (readError) {
+    res.status(503).json({ error: "Service temporarily unavailable. Please try again." });
+    return;
+  }
 
   // Auto-create profile if missing (e.g. signed up before trigger existed)
   if (!profile) {
@@ -64,12 +69,11 @@ router.get("/auth/me", requireAuth, async (req: AuthenticatedRequest, res): Prom
       const meta = authUser.user_metadata ?? {};
       const firstName = (meta.first_name ?? meta.full_name?.split(" ")[0] ?? "").trim();
       const lastName = (meta.last_name ?? meta.full_name?.split(" ").slice(1).join(" ") ?? "").trim();
-      const { data: newProfile } = await supabaseAdmin
+      // Made meanwhile (another tab, the sign-up trigger): that one stays as it is.
+      await supabaseAdmin
         .from("profiles")
-        .upsert({ id: req.userId, first_name: firstName, last_name: lastName, phone: meta.phone ?? null, email: authUser.email ?? null })
-        .select()
-        .single();
-      profile = newProfile;
+        .upsert({ id: req.userId, first_name: firstName, last_name: lastName, phone: meta.phone ?? null, email: authUser.email ?? null }, { onConflict: "id", ignoreDuplicates: true });
+      ({ data: profile } = await supabaseAdmin.from("profiles").select("*").eq("id", req.userId).maybeSingle());
     }
   }
 

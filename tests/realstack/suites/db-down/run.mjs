@@ -7,6 +7,7 @@
 //   node suites/db-down/run.mjs [filter]       DB_DOWN_SHOW=1 prints every difference
 import { makeKit } from "./kit.mjs";
 import { gw } from "../../gateway.mjs";
+import { alias } from "../../harness.mjs";
 import { seedObject as coreSeed } from "../seed-core.mjs";
 
 const day = new Date().toISOString().slice(0, 10);
@@ -129,6 +130,7 @@ const GUARDS = {
   "enrolling into another school's course": ["adminA", "POST", "/courses/cB/enroll", { studentId: "s1" }],
   "work for a course one isn't in": ["s3", "POST", "/assignments/as1/submissions", { content: "hi" }],
   "someone suspended": ["s1", "GET", "/courses/my", undefined, () => sql(`update profiles set is_suspended=true where id='${u("s1")}'`)],
+  "a teacher of a suspended school": ["tA", "POST", "/announcements", { title: "Hi", content: "All", courseId: "cA" }, () => sql(`update schools set is_active=false where id='${u("sA")}'`)],
   "a grade read by a stranger's parent": ["p2", "GET", "/parents/children/s1/overview"],
   "another school's people": ["tB", "GET", "/courses/cA/students"],
 };
@@ -180,6 +182,24 @@ if (!only || "remembered".includes(only)) await check("a figure worked out while
   }
   expect(tried > 20, `only ${tried} failures tried`);
   expect(!wrong.length, wrong.slice(0, 12).join("\n    ") + ` (${wrong.length})`);
+});
+
+if (!only || only.includes("auth/me")) await check("auth/me: a profile that couldn't be read isn't made anew over what the person has changed since", async () => {
+  ctx.allow500();
+  sql(`update auth.users set raw_user_meta_data = '{"first_name":"Old","last_name":"Signup","phone":"+15550009999"}' where id = '${u("s1")}'; update profiles set phone = '+15551112222' where id = '${u("s1")}'`);
+  const mine = () => sql(`select concat_ws('|', first_name, last_name, phone, role) from profiles where id = '${u("s1")}'`).trim();
+  const before = mine();
+  let hit = 0;
+  gw.failRest = (m, p) => m === "GET" && p.startsWith("/profiles") && decodeURIComponent(p).includes("select=*") && ++hit > 0;
+  let r;
+  try { r = await once(["s1", "GET", "/auth/me"]); } finally { gw.failRest = null; }
+  expect(hit > 0 && r.status >= 500, `the read failed ${hit} times: ${show(r)}`);
+  expect(mine() === before, `their name and phone were put back: ${before} -> ${mine()}`);
+  // Someone who really has none gets one, as before.
+  alias("nobody");
+  sql(`insert into auth.users (id, email, raw_user_meta_data) values ('${u("nobody")}', 'nobody@x.test', '{"first_name":"Newly"}'); delete from profiles where id = '${u("nobody")}'`);
+  const made = await once(["nobody", "GET", "/auth/me"]);
+  expect(made.status === 200 && made.json.firstName === "Newly", `made: ${show(made)}`);
 });
 
 await guards(GUARDS);

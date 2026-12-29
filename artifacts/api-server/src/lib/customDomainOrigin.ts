@@ -15,20 +15,27 @@ import { TtlCache } from "./ttlCache";
  * Answers are kept for a minute per host, so probing random origins costs one
  * indexed lookup each at most once a minute.
  */
-const verifiedHosts = new TtlCache<boolean>(60_000, 1000);
+
+/** Host -> the school it belongs to, or "". */
+const verifiedHosts = new TtlCache<string>(60_000, 1000);
 
 export async function isVerifiedSchoolOrigin(origin: string): Promise<boolean> {
+  return (await schoolOfOrigin(origin)) !== null;
+}
+
+/** The school whose verified address this is, or null. The school runs that address: what is sent there is in its hands. */
+export async function schoolOfOrigin(origin: string): Promise<string | null> {
   let url: URL;
   try {
     url = new URL(origin);
   } catch {
-    return false;
+    return null;
   }
-  if (url.protocol !== "https:" || url.port || origin !== `https://${url.host}`) return false;
+  if (url.protocol !== "https:" || url.port || origin !== `https://${url.host}`) return null;
   const host = url.hostname.toLowerCase();
-  if (host.length > 253 || !/^[a-z0-9.-]+$/.test(host)) return false;
+  if (host.length > 253 || !/^[a-z0-9.-]+$/.test(host)) return null;
   try {
-    return await verifiedHosts.wrap(`domain:${host}`, async () => {
+    return (await verifiedHosts.wrap(`domain:${host}`, async () => {
       const { data, error } = await supabaseAdmin
         .from("schools")
         .select("id")
@@ -37,9 +44,9 @@ export async function isVerifiedSchoolOrigin(origin: string): Promise<boolean> {
         .is("deleted_at", null)
         .limit(1);
       if (error) throw error;
-      return (data ?? []).length > 0;
-    });
+      return ((data ?? [])[0]?.id as string | undefined) ?? "";
+    })) || null;
   } catch {
-    return false;
+    return null;
   }
 }

@@ -172,10 +172,12 @@ async function loadAuthProfile(userId: string, fresh = false, again = true): Pro
   let schoolId = row?.school_id ?? null;
   let suspendedHere = false;
   if (schoolId) {
-    const [{ data: s }, closedOut] = await Promise.all([
+    const [{ data: s, error: schoolError }, closedOut] = await Promise.all([
       supabaseAdmin.from("schools").select("is_active, deleted_at").eq("id", schoolId).maybeSingle(),
       isPlatformStaff(row?.role) ? false : isSuspendedIn(userId, schoolId),
     ]);
+    // Not read is not "open": a member of a suspended school was let in, and stayed in for 30 seconds.
+    if (schoolError) throw schoolError;
     suspendedHere = closedOut;
     school = (s as { is_active: boolean; deleted_at?: string | null } | null) ?? null;
     // Platform staff pass the suspended-school lock (to lift suspensions), so
