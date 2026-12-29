@@ -110,4 +110,22 @@ export async function bellJourneys(env) {
       await page.waitForURL(/\/dashboard\/admin\/branding/);
     });
   });
+
+  await check("Messages: a reply to a message I sent goes to its reader, and a recent contact is filled in", async () => {
+    sql(`insert into internal_messages (school_id, from_user_id, to_user_id, subject, body) values ('${u("sA")}', '${u("adminA")}', '${u("p2")}', 'QXN sent', 'My words')`);
+    const name = one(`select first_name || ' ' || last_name from profiles where id = '${u("p2")}'`);
+    await visit("Desktop", "en", "adminA", "/messages", async (page) => {
+      await page.getByRole("button", { name: "Sent" }).click();
+      await page.getByRole("button", { name: /QXN sent/ }).click();
+      await page.getByRole("button", { name: "Reply" }).filter({ visible: true }).click();
+      const to = page.getByRole("textbox", { name: "To" });
+      await to.waitFor();
+      expect(!/undefined|messages\./.test(await page.locator("main").innerText()), "raw text");
+      expect((await to.inputValue()).includes(name), `the reply is addressed to "${await to.inputValue()}", not ${name}`);
+      await page.getByRole("button", { name: "Cancel", exact: true }).last().click();
+      await page.getByRole("button", { name, exact: false }).first().click();
+      await to.waitFor();
+      expect((await to.inputValue()).includes(name), `a recent contact opened a letter to "${await to.inputValue()}"`);
+    });
+  });
 }

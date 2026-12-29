@@ -194,9 +194,9 @@ export default function MessagesPage() {
         },
         (payload) => {
           const newMsg = normalizeMessage(payload.new as Record<string, any>);
-          if (folder === "inbox") {
-            setMessages((prev) => [newMsg, ...prev]);
-          }
+          // The row has no name in it (it was listed under the sender's id), and
+          // may belong to another of the person's schools: the list knows both.
+          if (folder === "inbox") void fetchMessages(true);
           const fromName = newMsg.from_name ?? t("chat.typing.someone");
           toast.info(t("messages.newFrom", { name: fromName }));
         }
@@ -207,7 +207,7 @@ export default function MessagesPage() {
     };
   }, [userId, folder]);
 
-  async function fetchMessages() {
+  async function fetchMessages(quiet = false) {
     // There is no /api/messages/search route (it was caught by
     // GET /messages/:id); the search folder is populated by searchMessages.
     setFailed("");
@@ -215,12 +215,12 @@ export default function MessagesPage() {
       setMessages([]);
       return;
     }
-    setLoading(true);
+    if (!quiet) setLoading(true);
     try {
       const endpoint =
         folder === "inbox" ? "/api/messages/inbox" : "/api/messages/sent";
       const res = await apiFetch(endpoint);
-      if (!res.ok) setFailed("folder");
+      if (!res.ok) { if (!quiet) setFailed("folder"); }
       else {
         const data = await res.json();
         const rows: Message[] = (Array.isArray(data) ? data : data.messages ?? []).map(normalizeMessage);
@@ -249,7 +249,7 @@ export default function MessagesPage() {
         setRecentContacts(contacts.slice(0, 5));
       }
     } catch {
-      setFailed("folder");
+      if (!quiet) setFailed("folder");
     } finally {
       setLoading(false);
     }
@@ -291,15 +291,19 @@ export default function MessagesPage() {
     }
   }
 
-  function openCompose(reply?: Message) {
+  function openCompose(reply?: Message, to?: UserResult) {
     setReplyContext(reply ?? null);
     if (reply) {
-      setComposeToUser({
-        id: reply.from_user_id,
-        name: reply.from_name ?? reply.from_user_id,
-        internal_email: reply.from_email ?? "",
-      });
-      setComposeTo(reply.from_name ?? reply.from_email ?? "");
+      // Answering a message I sent writes to its reader again: it was
+      // addressed to its sender, me.
+      const mine = reply.from_user_id === userId;
+      const other = {
+        id: mine ? reply.to_user_id : reply.from_user_id,
+        name: (mine ? reply.to_name : reply.from_name) ?? "",
+        internal_email: (mine ? reply.to_email : reply.from_email) ?? "",
+      };
+      setComposeToUser(other);
+      setComposeTo(other.name || other.internal_email);
       setComposeSubject(
         reply.subject.startsWith("Re:") ? reply.subject : "Re: " + reply.subject
       );
@@ -307,6 +311,7 @@ export default function MessagesPage() {
       setComposeToUser(null);
       setComposeTo("");
       setComposeSubject("");
+      if (to) selectUser(to);
     }
     setComposeBody("");
     setPanelState("compose");
@@ -647,10 +652,7 @@ export default function MessagesPage() {
             {recentContacts.map((c) => (
               <button
                 key={c.id}
-                onClick={() => {
-                  selectUser(c);
-                  openCompose();
-                }}
+                onClick={() => openCompose(undefined, c)}
                 style={{
                   display: "flex",
                   alignItems: "center",
@@ -1105,10 +1107,10 @@ export default function MessagesPage() {
                 }}
               >
                 <p style={{ fontWeight: 600, color: "hsl(var(--foreground) / 0.85)", marginBottom: 2 }}>
-                  Replying to: {replyContext.subject}
+                  {t("messages.replyingTo", { subject: replyContext.subject })}
                 </p>
                 <p>
-                  From:{" "}
+                  {t("messages.from")}{" "}
                   {replyContext.from_name ?? replyContext.from_user_id}
                 </p>
               </div>

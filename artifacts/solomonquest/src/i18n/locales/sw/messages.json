@@ -19,6 +19,7 @@
   "orCompose": "Au {{link}}",
   "composeNew": "andika ujumbe mpya",
   "selectToRead": "Chagua ujumbe wa kusoma",
+  "replyingTo": "Unajibu: {{subject}}",
   "reply": "Jibu",
   "from": "Kutoka:",
   "to": "Kwa:",
