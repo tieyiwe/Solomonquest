@@ -1,4 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { refreshAfterOwnWork } from "@/lib/gradesChanged";
 import { useKeepAwake } from "@/lib/idleLock";
 import { useFinishFirst } from "@/lib/platformStatus";
 import { useAuth } from "@/contexts/AuthContext";
@@ -314,6 +316,7 @@ export default function StudentQuizTake() {
   // Rendered for both /dashboard/student/quiz/:id and
   // /dashboard/student/quizzes/:id — useRoute() on just the first pattern
   // left quizId undefined on the second.
+  const queryClient = useQueryClient();
   const params = useParams<{ id: string }>();
   const quizId = params.id;
   const { session } = useAuth();
@@ -509,6 +512,7 @@ export default function StudentQuizTake() {
         const data = await res.json();
         setResult(normalizeResult(data));
         setSubmitted(true);
+        refreshAfterOwnWork(queryClient);
         writeLocalAnswers(attemptId, null);
         toast.success(t("student.quiz.submittedToast"));
         return true;
@@ -521,7 +525,7 @@ export default function StudentQuizTake() {
         setSubmitting(false);
       }
     },
-    [quizId, attemptId, authHeader]
+    [quizId, attemptId, authHeader, queryClient]
   );
 
   // Autosave: answers are saved on the server a moment after each change,

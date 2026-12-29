@@ -175,6 +175,7 @@
     "scoreRange": "Alama ya \"{{name}}\" lazima iwe kati ya 0 na {{max}}",
     "gradeSaved": "Alama imehifadhiwa",
     "gradeSaveError": "Imeshindwa kuhifadhi alama",
+    "markedMeanwhile": "Mtu mwingine amesahihisha kazi hii sasa hivi: {{grade}}. Hifadhi tena ili kubadilisha alama yake.",
     "enterValidGrade": "Andika alama sahihi",
     "ptsPossible_one": "(alama {{count}} inayowezekana)",
     "ptsPossible_other": "(alama {{count}} zinazowezekana)",

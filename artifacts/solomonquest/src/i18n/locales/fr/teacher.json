@@ -175,6 +175,7 @@
     "scoreRange": "La note de « {{name}} » doit être comprise entre 0 et {{max}}",
     "gradeSaved": "Note enregistrée",
     "gradeSaveError": "Impossible d'enregistrer la note",
+    "markedMeanwhile": "Quelqu'un d'autre vient de noter ce travail : {{grade}}. Enregistrez à nouveau pour remplacer sa note.",
     "enterValidGrade": "Saisissez une note valide",
     "ptsPossible_one": "({{count}} pt possible)",
     "ptsPossible_other": "({{count}} pts possibles)",

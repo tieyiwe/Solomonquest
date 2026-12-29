@@ -1,3 +1,4 @@
+import { refreshAfterOwnWork } from "@/lib/gradesChanged";
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "wouter";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -336,8 +337,8 @@ function LessonReader({
       await Promise.all([
         qc.invalidateQueries({ queryKey: lessonKey(lessonId) }),
         qc.invalidateQueries({ queryKey: modulesKey(courseId) }),
-        qc.invalidateQueries({ queryKey: ["my-course-progress"] }),
       ]);
+      refreshAfterOwnWork(qc);
       if (complete) toast.success(source === "video" ? t("course.modules.toastVideoComplete") : t("course.modules.toastMarkedComplete"));
     } catch (e) {
       toast.error((e as Error).message);

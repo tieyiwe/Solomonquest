@@ -1,4 +1,5 @@
 import { mergeFresh } from "@/lib/freshForm";
+import { boxNumber } from "@/lib/numberBox";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { shrinkLogo, EXT_FOR_IMAGE_TYPE } from "@/lib/imageShrink";
 import { SafeImage } from "@/components/common/SafeImage";
@@ -95,7 +96,8 @@ type Draft = {
   signatories: CertificateSignatory[];
   accentColor: string;
   issueMode: "approval" | "auto";
-  passPercent: number;
+  /** "" while the box is empty. */
+  passPercent: number | "";
 };
 
 function draftFrom(s: CertificateSettings): Draft {
@@ -372,7 +374,7 @@ function SettingsTab({ settings }: { settings: CertificateSettings }) {
             </RadioGroup>
             <div className="space-y-1.5">
               <Label htmlFor="cert-pass">{t("admin.certificates.passMark")}</Label>
-              <Input id="cert-pass" type="number" min={0} max={100} className="w-28" value={draft.passPercent} onChange={(e) => set("passPercent", Number(e.target.value))} />
+              <Input id="cert-pass" type="number" min={0} max={100} className="w-28" value={draft.passPercent} onChange={(e) => set("passPercent", boxNumber(e.target.value))} />
               <p className="text-xs text-muted-foreground">
                 {t("admin.certificates.passMarkHelp")}
               </p>
