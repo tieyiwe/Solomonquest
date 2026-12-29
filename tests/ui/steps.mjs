@@ -294,10 +294,11 @@ export async function stepJourneys(env) {
 
   await scheck("a course on a phone: Back in a lesson goes to the list of modules, forward to the lesson; a video watched in full counts even when its last report was lost", async () => {
     const issues = [], say = (ok, what) => { if (!ok) issues.push(what); };
-    sql(`insert into course_modules (id, course_id, title, is_published) values ('${u("stMod")}', '${u("cA2")}', 'QX_A_unit', true);
-         insert into course_lessons (id, course_id, module_id, title, is_published) values ('${u("stLes")}', '${u("cA2")}', '${u("stMod")}', 'QX_A_lesson', true);
-         insert into course_module_items (course_id, module_id, item_type, lesson_id) values ('${u("cA2")}', '${u("stMod")}', 'lesson', '${u("stLes")}');
-         insert into assignments (id, course_id, title, assignment_type, video_url, require_full_watch, is_published) values ('${u("stVid")}', '${u("cA2")}', 'QX_A_film', 'video', '/qx-film.mp4', true, true)`);
+    const [mod, les, filmId] = [1, 2, 3].map(() => crypto.randomUUID());
+    sql(`insert into course_modules (id, course_id, title, is_published) values ('${mod}', '${u("cA2")}', 'QX_A_unit', true);
+         insert into course_lessons (id, course_id, module_id, title, is_published) values ('${les}', '${u("cA2")}', '${mod}', 'QX_A_lesson', true);
+         insert into course_module_items (course_id, module_id, item_type, lesson_id) values ('${u("cA2")}', '${mod}', 'lesson', '${les}');
+         insert into assignments (id, course_id, title, assignment_type, video_url, require_full_watch, is_published) values ('${filmId}', '${u("cA2")}', 'QX_A_film', 'video', '/qx-film.mp4', true, true)`);
     const course = `/dashboard/student/courses/${u("cA2")}`;
     {
       const { c, page } = await open("sA1", "/dashboard/student");
@@ -335,7 +336,7 @@ export async function stepJourneys(env) {
         at = 10;
         v.dispatchEvent(new Event("ended"));
       });
-      const done = () => sql(`select count(*) from video_watch_progress where assignment_id = '${u("stVid")}' and completed`).trim() === "1";
+      const done = () => sql(`select count(*) from video_watch_progress where assignment_id = '${filmId}' and completed`).trim() === "1";
       for (let i = 0; i < 40 && !done(); i++) await page.waitForTimeout(500);
       say(done(), `the film: watched to the end, and the server never heard it (${reports} reports)`);
       c.__problems.length = 0;
@@ -416,6 +417,50 @@ export async function stepJourneys(env) {
     say((await page.evaluate(() => window.__gone)) === 0, "the page went blank after the reply, and the place on it was lost");
     c.__problems.length = 0;
     await c.close();
+    expect(issues.length === 0, issues.join("\n     "));
+  });
+
+  await scheck("the phone was asleep, or the line was down: what was written meanwhile is in the conversation, the thread, the inbox and the notices when the person comes back", async () => {
+    const issues = [], say = (ok, what) => { if (!ok) issues.push(what); };
+    /** Away for `ms`, as the browser tells the page; nothing of the live updates arrives. */
+    const asleep = async (page, meanwhile) => {
+      const state = (v) => page.evaluate((v) => { Object.defineProperty(document, "visibilityState", { configurable: true, get: () => v }); document.dispatchEvent(new Event("visibilitychange")); }, v);
+      await state("hidden");
+      await meanwhile();
+      await page.waitForTimeout(3300);
+      await state("visible");
+    };
+    const general = sql(`select id from chat_channels where school_id = '${u("sA")}' and type <> 'direct' and name = 'General' limit 1`).trim();
+    const write = (from, words, parent = null) => sql(`insert into chat_messages (channel_id, sender_id, content, thread_parent_id) values ('${general}', '${u(from)}', '${words}', ${parent ? `'${parent}'` : "null"})`);
+    {
+      const { c, page } = await open("sA1", `/chat?channel=${general}`, { dev: "iPhone 13", lang: "fr" });
+      await page.locator("textarea").last().waitFor();
+      await page.locator("textarea").last().fill("QX half a sentence");
+      await asleep(page, async () => write("tA", "QX_A_missed one"));
+      const list = page.locator("[data-chat-scroll]");
+      await list.getByText("QX_A_missed one").waitFor({ timeout: 5000 }).catch(() => issues.push("chat: a message written while the phone slept isn't in the conversation"));
+      say((await page.locator("textarea").last().inputValue()) === "QX half a sentence", "chat: coming back loses the words being typed");
+      write("tA", "QX_A_missed two");
+      await page.evaluate(() => window.dispatchEvent(new Event("online")));
+      await list.getByText("QX_A_missed two").waitFor({ timeout: 5000 }).catch(() => issues.push("chat: a message written while the line was down isn't in the conversation"));
+      say((await list.getByText("QX_A_missed one").count()) <= 1, "chat: a message is there twice");
+      c.__problems.length = 0;
+      await c.close();
+    }
+    {
+      const { c, page } = await open("sA1", "/messages", { lang: "sw" });
+      await asleep(page, async () => sql(`insert into internal_messages (school_id, from_user_id, to_user_id, subject, body) values ('${u("sA")}', '${u("tA")}', '${u("sA1")}', 'QX_A_letter', 'x')`));
+      await page.getByText("QX_A_letter").first().waitFor({ timeout: 5000 }).catch(() => issues.push("messages: a letter that came while the phone slept isn't in the inbox"));
+      c.__problems.length = 0;
+      await c.close();
+    }
+    {
+      const { c, page } = await open("sA1", "/notifications");
+      await asleep(page, async () => sql(`insert into notifications (user_id, type, title, body) values ('${u("sA1")}', 'announcement', 'QX_A_notice', 'x')`));
+      await page.locator("main").getByText("QX_A_notice").first().waitFor({ timeout: 5000 }).catch(() => issues.push("notifications: a notice that came while the phone slept isn't on the page"));
+      c.__problems.length = 0;
+      await c.close();
+    }
     expect(issues.length === 0, issues.join("\n     "));
   });
 }

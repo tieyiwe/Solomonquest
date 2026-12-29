@@ -1,3 +1,4 @@
+import { useCameBack } from "@/lib/cameBack";
 import { LoadFailed } from "@/components/common/States";
 import { NotificationDetail } from "@/components/NotificationDetail";
 import { useEffect, useState, useCallback } from "react";
@@ -67,11 +68,13 @@ function NotificationsList() {
     fetchAll();
   }, [fetchAll]);
 
-  // New ones arrive while the page is open (the bell hears them first).
+  // New ones arrive while the page is open (the bell hears them first), or while the phone was asleep.
+  const again = useCallback(() => {
+    apiJson<NotificationItem[]>("/api/notifications?limit=50").then((d) => setNotifications(d ?? [])).catch(() => {});
+  }, []);
+  useCameBack(again);
   useEffect(() => {
-    const onChanged = () => {
-      apiJson<NotificationItem[]>("/api/notifications?limit=50").then((d) => setNotifications(d ?? [])).catch(() => {});
-    };
+    const onChanged = again;
     window.addEventListener(NOTIFICATIONS_CHANGED, onChanged);
     return () => window.removeEventListener(NOTIFICATIONS_CHANGED, onChanged);
   }, []);

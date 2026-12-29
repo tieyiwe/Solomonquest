@@ -1,3 +1,4 @@
+import { useCameBack } from "@/lib/cameBack";
 import { LoadFailed } from "@/components/common/States";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearch } from "wouter";
@@ -405,6 +406,45 @@ export default function ChatPage() {
     };
   }, [activeChannel?.id, cacheSenders, currentUserId, messagesAttempt]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // What was written while the phone slept, or the line was down: live updates
+  // sent then never arrive, and the conversation went on as if nothing was missing.
+  const [caughtUp, setCaughtUp] = useState(0);
+  const catchUp = useCallback(async () => {
+    void fetchChannels();
+    const ch = activeChannelRef.current;
+    if (!ch) return;
+    setCaughtUp((n) => n + 1);
+    try {
+      const res = await apiFetch(`/api/chat/channels/${ch.id}/messages?limit=${PAGE_SIZE}`);
+      if (!res.ok) return; // the page stays as it is; the next return tries again
+      const loaded: ChatMessage[] = ((await res.json()) as any[]).map(normalizeMessage);
+      if (activeChannelRef.current?.id !== ch.id) return;
+      cacheSenders(loaded);
+      const page = withKnownSenders(loaded);
+      const had = new Set(messagesRef.current.map((m) => m.id));
+      const missed = page.filter((m) => !had.has(m.id) && m.sender?.id !== currentUserId);
+      const joins = page.length < PAGE_SIZE || page.some((m) => had.has(m.id));
+      setMessages((prev) => {
+        const fresh = new Map(page.map((m) => [m.id, m]));
+        const waiting = prev.filter((m) => m._optimistic);
+        // More was written than one page: what was here no longer joins it, so older messages are asked for again.
+        const kept = joins ? prev.filter((m) => !m._optimistic && !fresh.has(m.id)) : [];
+        // Newer than the page: they arrived live while it was being read.
+        const last = page[page.length - 1]?.created_at ?? "";
+        return [...kept.filter((m) => m.created_at <= last), ...page, ...kept.filter((m) => m.created_at > last), ...waiting];
+      });
+      if (!joins) setHasMore(true);
+      if (missed.length) {
+        const m = missed[missed.length - 1]!;
+        setAnnouncement(t("chat.page.newMessageFrom", { who: m.sender?.name || t("chat.typing.someone"), body: m.attachmentName ? t("chat.page.sentFile", { name: m.attachmentName }) : m.content.slice(0, 120) }));
+        apiFetch(`/api/chat/channels/${ch.id}/read`, { method: "POST" }).catch(() => {});
+      }
+    } catch {
+      /* still no line: the next return tries again */
+    }
+  }, [fetchChannels, cacheSenders, withKnownSenders, currentUserId]);
+  useCameBack(() => void catchUp());
+
   const loadOlder = useCallback(async () => {
     const ch = activeChannelRef.current;
     const oldest = messagesRef.current.find((m) => !m._optimistic);
@@ -545,7 +585,13 @@ export default function ChatPage() {
       );
     }
 
-    channel.subscribe();
+    // The socket itself dropped and joined again: the same.
+    let joined = false;
+    channel.subscribe((status) => {
+      if (status !== "SUBSCRIBED") return;
+      if (joined) void catchUp();
+      joined = true;
+    });
     return () => {
       supabase.removeChannel(channel);
     };
@@ -1158,6 +1204,7 @@ export default function ChatPage() {
                 <ThreadPanel
                   key={threadParent.id}
                   parent={threadParent}
+                  refresh={caughtUp}
                   channelName={`${isDirect ? "" : "#"}${activeChannel.name}`}
                   currentUserId={currentUserId}
                   currentUserName={currentUserName}

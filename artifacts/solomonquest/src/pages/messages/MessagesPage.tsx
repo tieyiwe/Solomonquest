@@ -1,3 +1,4 @@
+import { useCameBack } from "@/lib/cameBack";
 import { useLatest } from "@/lib/latest";
 import { LoadFailed } from "@/components/common/States";
 import { useState, useEffect, useRef } from "react";
@@ -194,12 +195,13 @@ export default function MessagesPage() {
           filter: "to_user_id=eq." + userId,
         },
         (payload) => {
-          const newMsg = normalizeMessage(payload.new as Record<string, any>);
-          if (folder === "inbox") {
-            setMessages((prev) => [newMsg, ...prev]);
-          }
-          const fromName = newMsg.from_name ?? t("chat.typing.someone");
-          toast.info(t("messages.newFrom", { name: fromName }));
+          // The row alone carries no names: the inbox is read again, quietly.
+          const id = (payload.new as { id?: string }).id;
+          void (async () => {
+            const rows = folder === "inbox" ? await fetchMessages(true) : null;
+            const fromName = rows?.find((m) => m.id === id)?.from_name || t("chat.typing.someone");
+            toast.info(t("messages.newFrom", { name: fromName }));
+          })();
         }
       )
       .subscribe();
@@ -208,23 +210,33 @@ export default function MessagesPage() {
     };
   }, [userId, folder]);
 
-  async function fetchMessages() {
+  useCameBack(() => { if (userId && folder !== "search") void fetchMessages(true); });
+
+  /** `quiet`: what is on the page stays there meanwhile, also when it can't be read. */
+  const latestFolder = useLatest();
+  async function fetchMessages(quiet = false): Promise<Message[] | null> {
+    // Inbox and Sent pressed quickly one after the other: only the last one's list is shown.
+    const stillWanted = latestFolder();
     // There is no /api/messages/search route (it was caught by
     // GET /messages/:id); the search folder is populated by searchMessages.
-    setFailed("");
+    if (!quiet) setFailed("");
     if (folder === "search") {
       setMessages([]);
-      return;
+      setLoading(false);
+      return null;
     }
-    setLoading(true);
+    if (!quiet) setLoading(true);
     try {
       const endpoint =
         folder === "inbox" ? "/api/messages/inbox" : "/api/messages/sent";
       const res = await apiFetch(endpoint);
-      if (!res.ok) setFailed("folder");
+      if (!stillWanted()) return null;
+      if (!res.ok) { if (!quiet) setFailed("folder"); }
       else {
         const data = await res.json();
         const rows: Message[] = (Array.isArray(data) ? data : data.messages ?? []).map(normalizeMessage);
+        if (!stillWanted()) return null;
+        setFailed("");
         setMessages(rows);
         // Build recent contacts
         const contacts: UserResult[] = [];
@@ -248,16 +260,19 @@ export default function MessagesPage() {
           }
         }
         setRecentContacts(contacts.slice(0, 5));
+        return rows;
       }
     } catch {
-      setFailed("folder");
+      if (stillWanted() && !quiet) setFailed("folder");
     } finally {
-      setLoading(false);
+      if (stillWanted()) setLoading(false);
     }
+    return null;
   }
 
   async function searchMessages() {
     if (!searchQuery.trim()) return;
+    const stillWanted = latestFolder();
     setLoading(true);
     setFailed("");
     try {
@@ -273,6 +288,7 @@ export default function MessagesPage() {
         const data = await res.json();
         rows.push(...(Array.isArray(data) ? data : data.messages ?? []).map(normalizeMessage));
       }
+      if (!stillWanted()) return;
       const q = searchQuery.trim().toLowerCase();
       const seen = new Set<string>();
       setMessages(
@@ -286,9 +302,9 @@ export default function MessagesPage() {
           .sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)))
       );
     } catch {
-      setFailed("search");
+      if (stillWanted()) setFailed("search");
     } finally {
-      setLoading(false);
+      if (stillWanted()) setLoading(false);
     }
   }
 

@@ -36,6 +36,7 @@ export function ThreadPanel({
   typers = [],
   onTyping,
   onStopTyping,
+  refresh,
 }: {
   parent: ChatMessage;
   channelName: string;
@@ -53,6 +54,8 @@ export function ThreadPanel({
   typers?: Typer[];
   onTyping?: () => void;
   onStopTyping?: () => void;
+  /** Changes when the page was read again after a pause (ChatPage catchUp). */
+  refresh?: number;
 }) {
   const channelId = parent.channel_id;
   const [replies, setReplies] = useState<ChatMessage[]>([]);
@@ -80,6 +83,18 @@ export function ThreadPanel({
       alive = false;
     };
   }, [channelId, parent.id, attempt]);
+
+  useEffect(() => {
+    if (!refresh) return;
+    let alive = true;
+    apiFetch(`/api/chat/channels/${channelId}/messages/${parent.id}/thread`)
+      .then((r) => okJson<any[]>(r))
+      .then((data) => alive && setReplies((prev) => [...data.map(normalizeMessage), ...prev.filter((m) => m._optimistic)]))
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [refresh]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Closed: the keyboard goes back to where the thread was opened from.
   useEffect(() => {
