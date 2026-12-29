@@ -1913,7 +1913,12 @@
   "A page that sends \"what I saw\" and keeps the old one after its own save": null,
   "Several saves at once from one list": null,
   "A sticky or fixed bar placed by a guessed height": null,
-  "A layout test that never had the content it measures": null
+  "A layout test that never had the content it measures": null,
+  "New rights written before the old ones end": null,
+  "A last step nobody can repeat": null,
+  "A repair that searches by time, on a row whose time nobody writes": null,
+  "A long send remembered as one run": null,
+  "A name in an imported file that nobody compares": null
  },
  "runs": [
   {
