@@ -1,6 +1,7 @@
 import { appUrl } from "../lib/appUrl";
 import { lockUnprovenAccount } from "../lib/guestApplications";
 import { Router, type IRouter, type Response } from "express";
+import { likeExact } from "../lib/like";
 import { supabaseAdmin } from "../lib/supabase";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { logger } from "../lib/logger";
@@ -188,7 +189,7 @@ router.post("/super-admin/platform-team/invite", requireAuth, requireSuperAdmin,
     const { data: matches } = await supabaseAdmin
       .from("profiles")
       .select("id, role, school_id, first_name, last_name, email")
-      .ilike("email", email)
+      .ilike("email", likeExact(email))
       .limit(20);
     const existing = (matches ?? []).find((m) => String(m.email ?? "").toLowerCase() === email) as
       | { id: string; role: string | null; school_id: string | null; first_name: string | null; last_name: string | null; email: string | null }

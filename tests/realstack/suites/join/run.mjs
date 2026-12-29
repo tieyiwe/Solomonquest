@@ -351,6 +351,19 @@ await check("approve guest whose email is a student of another school: confirm t
   expect(authUsers("sb1@x.test") === 1, "no new account");
 });
 
+await check("approve guest whose address has an underscore, when dozens of others look like it: attached to their own account; names with $ signs arrive as written in the letter", async () => {
+  sql(`insert into auth.users (id, email, email_confirmed_at, raw_user_meta_data) select gen_random_uuid(), 'gi' || chr(97 + g % 26) || chr(97 + g / 26) || 'a@x.test', now(), '{}' from generate_series(0, 59) g where not (chr(97 + g % 26) = 'n' and g / 26 = 0)`);
+  sql(`insert into auth.users (id, email, email_confirmed_at, raw_user_meta_data) values (gen_random_uuid(), 'gi__a@x.test', now(), '{}'); update programs set name = 'Cash $$ and $& Co' where id = '${u("prog1")}'`);
+  const mine = one(`select id from auth.users where email = 'gi__a@x.test'`);
+  sql(`update profiles set first_name = 'Gi$$na' where id = '${mine}'`);
+  const g = await guestApply("gi__a@x.test", { firstName: "Gi$$na" });
+  ok(await approve("adminA", g.id), "approve");
+  expect(one(`select applicant_id from student_applications where id='${u(g.id)}'`) === mine, "attached to " + one(`select applicant_id from student_applications where id='${u(g.id)}'`));
+  await settle();
+  const html = emails.filter((m) => m.to === "gi__a@x.test").at(-1).html;
+  expect(html.includes("Congratulations, Gi$$na") && html.includes("Welcome to Cash $$ and $&amp; Co!"), "letter: " + html.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").slice(0, 600));
+});
+
 await check("reject guest: no account; rejection email with the status link; status page shows it", async () => {
   const app = await guestApply();
   ok(await call("PATCH", `/applications/${app.id}/status`, "adminA", { status: "rejected", rejectionReason: "Class is full" }), "reject");
