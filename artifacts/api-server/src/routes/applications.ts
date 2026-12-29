@@ -995,6 +995,16 @@ router.post("/guest-applications", async (req, res): Promise<void> => {
 
   if (body.sponsorship === undefined) {
     const account = await findAccountByEmail(ticket.email as string).then((a) => ({ id: a?.id ?? null }), () => null);
+    // Suspended by this very school: the same answer as signed in (POST /applications).
+    try {
+      if (account?.id && (await isSuspendedIn(account.id, checked.prepared.schoolId))) {
+        res.status(403).json(MEMBER_SUSPENDED);
+        return;
+      }
+    } catch {
+      tenantLookupFailed(res);
+      return;
+    }
     const needed = account ? await prerequisiteFor(checked.prepared, account.id) : { status: 503, body: PREREQUISITE_LOOKUP_FAILED };
     if (needed) {
       res.status(needed.status).json(needed.body);

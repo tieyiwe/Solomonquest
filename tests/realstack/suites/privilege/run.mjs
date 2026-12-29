@@ -600,6 +600,16 @@ await check("suspended by one of their schools: they can't come in there again b
   const tries = {
     enrol: () => call("POST", "/standalone-enrollments", "s2", { courseId: "0c0c0c0c-0000-4000-8000-000000000001" }),
     apply: () => call("POST", "/applications", "s2", { schoolId: u("sA"), programId: u("progA"), message: "again" }),
+    "apply without signing in": async () => {
+      const ip = { "X-Forwarded-For": "10.88.1.1" };
+      ok(await call("POST", "/guest-applications/send-code", null, { email: "s2@x.test", schoolId: "sA" }, ip), "send code");
+      const code = emails.filter((m) => [m.to].flat().includes("s2@x.test")).map((m) => /\b(\d{6})\b/.exec(m.subject)?.[1]).filter(Boolean).at(-1);
+      const { verificationToken } = ok(await call("POST", "/guest-applications/verify-code", null, { email: "s2@x.test", code }, ip), "verify");
+      const before = one("select count(*) from student_applications");
+      const r = await call("POST", "/guest-applications", null, { verificationToken, firstName: "Sam", lastName: "Two", schoolId: "sA", programId: "progA", locale: "en" }, ip);
+      if (r.status >= 400) expect(one("select count(*) from student_applications") === before, "refused, and stored");
+      return r;
+    },
     accept: () => call("POST", `/invitations/accept/${token}`, "s2", {}),
     "switch": () => call("POST", "/me/active-school", "s2", { schoolId: u("sA") }),
   };
