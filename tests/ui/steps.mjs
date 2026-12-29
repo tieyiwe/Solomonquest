@@ -542,4 +542,22 @@ export async function stepJourneys(env) {
     await c.close();
     expect(/Ne payez pas une deuxième fois/.test(words), `it only asks for the money again: ${words.slice(0, 500)}`);
   });
+
+  await scheck("opening an invitation while the server is busy: it can be tried again, and isn't called unusable", async () => {
+    sql(`insert into invitations (id, school_id, email, role, token, status, invited_by, expires_at) values ('${crypto.randomUUID()}', '${u("sA")}', 'qx-new@x.test', 'student', 'qx-busy-token', 'pending', '${u("own")}', now() + interval '3 days')`);
+    const { c, page } = await open(null, "/");
+    let busy = true;
+    await page.route((x) => x.pathname.startsWith("/api/invitations/accept/"), (r) => (busy ? r.fulfill({ status: 503, contentType: "application/json", body: '{"error":"Service temporarily unavailable. Please try again."}' }) : r.fallback()));
+    await page.goto(`${BASE}/invite/qx-busy-token`, { waitUntil: "load" });
+    await page.waitForTimeout(1500);
+    const said = (await page.locator("main").last().innerText().catch(() => page.locator("body").innerText())).replace(/\s+/g, " ");
+    busy = false;
+    const retry = page.getByRole("button", { name: /try again/i });
+    if (await retry.count()) await retry.click();
+    await page.waitForTimeout(1500);
+    const form = await page.locator("input[name=firstName]").count();
+    c.__problems.length = 0;
+    await c.close();
+    expect(!/can't be used|new one/i.test(said) && form === 1, `a busy server reads: ${said.slice(0, 300)}`);
+  });
 }

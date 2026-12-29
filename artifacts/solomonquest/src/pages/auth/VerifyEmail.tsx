@@ -1,6 +1,7 @@
 import { Link } from "wouter";
 import { Loader2 } from "lucide-react";
 import { t } from "@/i18n";
+import { LoadFailed } from "@/components/common/States";
 import { PublicLayout } from "@/components/layout/PublicLayout";
 import { Container, PaperBackdrop, PaperCard } from "@/components/public/Primitives";
 import { EmailCodeBox, EmailVerifiedNote, useEmailVerification } from "@/components/account/EmailVerification";
@@ -11,7 +12,7 @@ import { EmailCodeBox, EmailVerifiedNote, useEmailVerification } from "@/compone
  * code every unverified owner and admin gets). Routes: routes/account-email.ts.
  */
 export default function VerifyEmail() {
-  const { status, setVerified } = useEmailVerification();
+  const { status, failed, reload, setVerified } = useEmailVerification();
   return (
     <PublicLayout>
       <PaperBackdrop>
@@ -20,7 +21,9 @@ export default function VerifyEmail() {
             <div data-testid="verify-email-page">
             <h1 className="font-serif text-[2rem] leading-tight text-ink">{t("auth.emailVerify.title")}</h1>
             <p className="mt-2 mb-6 text-ink-soft">{t("auth.emailVerify.pageBody")}</p>
-            {!status ? (
+            {failed ? (
+              <LoadFailed onRetry={reload} />
+            ) : !status ? (
               <div className="flex justify-center py-6" role="status" aria-label={t("auth.setup.loading")}>
                 <Loader2 className="h-5 w-5 animate-spin text-ink-soft" />
               </div>

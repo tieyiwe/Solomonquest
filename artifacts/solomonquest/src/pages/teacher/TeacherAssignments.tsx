@@ -243,7 +243,7 @@ function SubmissionsPanel({
   dueDate?: string | null;
   onClose: () => void;
 }) {
-  const { data: submissions, isLoading, refetch } = useListSubmissions(assignmentId, {
+  const { data: submissions, isLoading, isError, refetch } = useListSubmissions(assignmentId, {
     query: { enabled: !!assignmentId },
   });
   const gradeSubmission = useGradeSubmission();
@@ -275,7 +275,7 @@ function SubmissionsPanel({
         <div>
           <CardTitle className="text-sm">{t("assignment.submissionsFor", { title: assignmentTitle })}</CardTitle>
           <CardDescription className="text-xs mt-0.5">
-            {t("assignment.submissionCount", { count: submissions?.length ?? 0 })}
+            {submissions && t("assignment.submissionCount", { count: submissions.length })}
           </CardDescription>
         </div>
         <Button variant="ghost" size="sm" onClick={onClose} aria-label={t("common.close")}>
@@ -289,6 +289,8 @@ function SubmissionsPanel({
               <Skeleton key={i} className="h-10 w-full" />
             ))}
           </div>
+        ) : isError && !submissions ? (
+          <LoadFailed onRetry={() => void refetch()} />
         ) : submissions && submissions.length > 0 ? (
           <div className="overflow-x-auto">
           <Table>
@@ -967,7 +969,7 @@ export function CourseAssignmentsPanel({
     }
   });
 
-  const { data: assignments, isLoading } = useListAssignments(courseId, {
+  const { data: assignments, isLoading, isError, refetch } = useListAssignments(courseId, {
     query: { enabled: !!courseId },
   });
 
@@ -981,7 +983,7 @@ export function CourseAssignmentsPanel({
         </div>
         <span className="font-semibold text-sm">{courseName}</span>
         <Badge variant="outline" className="ml-1 text-xs">
-          {assignments?.length ?? 0}
+          {assignments?.length ?? "—"}
         </Badge>
       </div>
 
@@ -992,6 +994,8 @@ export function CourseAssignmentsPanel({
               <Skeleton key={i} className="h-16 w-full rounded-lg" />
             ))}
           </div>
+        ) : isError && !assignments ? (
+          <LoadFailed onRetry={() => void refetch()} />
         ) : assignments && assignments.length > 0 ? (
           assignments.map((assignment) => (
             <Card

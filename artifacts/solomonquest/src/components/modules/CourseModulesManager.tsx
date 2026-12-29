@@ -871,11 +871,11 @@ function AttachDialog({
   const [isSequential, setIsSequential] = useState(false);
   const [saving, setSaving] = useState(false);
 
-  const { data: assignments = [], isLoading: aLoading } = useQuery<{ id: string; title: string; isPublished?: boolean }[]>({
+  const { data: assignments = [], isLoading: aLoading, isError: aFailed, refetch: refetchA } = useQuery<{ id: string; title: string; isPublished?: boolean }[]>({
     queryKey: ["modules-attach-assignments", courseId],
     queryFn: () => modulesApi(`/courses/${courseId}/assignments`),
   });
-  const { data: quizzes = [], isLoading: qLoading } = useQuery<{ id: string; title: string; is_published?: boolean }[]>({
+  const { data: quizzes = [], isLoading: qLoading, isError: qFailed, refetch: refetchQ } = useQuery<{ id: string; title: string; is_published?: boolean }[]>({
     queryKey: ["modules-attach-quizzes", courseId],
     queryFn: () => modulesApi(`/quizzes?course_id=${courseId}`),
   });
@@ -921,6 +921,8 @@ function AttachDialog({
           </div>
           {aLoading || qLoading ? (
             <LoadingRows rows={2} />
+          ) : (kind === "assignment" ? aFailed : qFailed) && options.length === 0 ? (
+            <LoadFailed onRetry={() => { void refetchA(); void refetchQ(); }} />
           ) : options.length === 0 ? (
             <p className="text-sm text-muted-foreground">{kind === "assignment" ? t("course.modules.noAssignmentsLeft") : t("course.modules.noQuizzesLeft")}</p>
           ) : (

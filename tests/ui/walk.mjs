@@ -169,6 +169,7 @@ export async function walkJourneys(env) {
     [/\/chat/, /^English on a \w+ page: "General"$/], // the channel's own name
     [/^visitor .*\/invite\//, /^404 GET \/api\/invitations?\//], [/\/verify\/NOPE/, /^404 GET/],
     [/^visitor .*\/(nowhere-at-all)/, /^404 GET \/api\/schools\//],
+    [/^second admin \/ownership-transfer/, /^403 GET/], // only the owner and the one they chose
     [/^a suspended student /, /^403 GET/],
   ];
   const names = ["visitor", "owner", "second admin", "teacher", "staff", "student", "parent", "a student of two schools", "a parent in two schools", "no school", "a suspended student", "super admin", "supervisor", "a super admin viewing a school (read only)", "a super admin assisting a school", "the admin of a new, empty school", "a new school's teacher, student and parent"];
@@ -232,20 +233,23 @@ export async function walkJourneys(env) {
   // The server answers who one is and nothing else: a page says that it couldn't load, and never
   // "nothing here yet", which reads as "it is all gone" or "there is nothing to do".
   // Standing explanations that say "no" or "nothing" whatever the reads answered.
-  const STANDING = ["nothing else is needed", "No payment processor is connected yet", "They belong to no school", "Nothing was changed"];
+  const STANDING = ["nothing else is needed", "No payment processor is connected yet", "They belong to no school", "Nothing was changed", "No bio added yet"];
   const KNOWN = /^\/api\/(notes|notifications\/unread-count|permissions\/my|me\/email-verification|auth\/me|me\/(memberships|active-school|schools)|schools\/[^/]+|platform\/status|features?|presence)/;
-  for (const [who, dev, lang] of [["owner", "iPhone 13", "en"], ["teacher", "iPhone SE", "en"], ["student", "iPhone 13", "en"], ["parent", "iPhone SE", "en"], ["super admin", "Desktop", "en"], ["visitor", "iPhone 13", "en"], ["no school", "iPhone SE", "en"], ["a super admin assisting a school", "iPhone 13", "en"]]) {
+  // `half`: who one is, the courses and the course itself can be read, and what is in them can't.
+  const COURSES = /^\/api\/(courses(\/my|\/[0-9a-f-]{36})?|programs|users\/[0-9a-f-]{36})$/;
+  for (const [who, dev, lang, half] of [["owner", "iPhone 13", "en"], ["teacher", "iPhone SE", "en"], ["student", "iPhone 13", "en"], ["parent", "iPhone SE", "en"], ["super admin", "Desktop", "en"], ["visitor", "iPhone 13", "en"], ["no school", "iPhone SE", "en"], ["teacher", "iPhone 13", "en", true], ["student", "iPhone SE", "en", true], ["owner", "Desktop", "en", true]]) {
     setWorld("multi");
-    await check(`down: every page as ${who} (${dev}) when nothing can be read says so, and never that there is nothing`, async () => {
-      const me = PEOPLE()[who], issues = [], queue = [...me.pages].filter((p) => !/^\/(help|onboarding|verify-email)/.test(p));
+    await check(`down: every page as ${who} (${dev}) when ${half ? "a course can be read and what is in it can't" : "nothing can be read"} says so, and never that there is nothing`, async () => {
+      const me = PEOPLE()[who], issues = [], queue = [...me.pages].filter((p) => !/^\/(help\b|onboarding\/setup)/.test(p) && (!half || /course|grade|assign|quiz|resource|attend/.test(p)));
       await Promise.all([1, 2, 3].map(async () => {
         for (let p = queue.shift(); p; p = queue.shift()) {
           const { c, page } = await tab(me.as, dev, lang, me.inside);
           const refused = [];
           await page.route((x) => x.pathname.startsWith("/api/"), (r) => {
             const x = new URL(r.request().url());
-            if (r.request().method() !== "GET" || KNOWN.test(x.pathname)) return r.fallback();
-            refused.push(x.pathname.replace(/[0-9a-f]{8}-[0-9a-f-]{27}/g, "ID"));
+            if (r.request().method() !== "GET" || KNOWN.test(x.pathname) || (half && COURSES.test(x.pathname))) return r.fallback();
+            // The teachers of the course form (AdminCourses): said there, when it is open.
+            if (!(p.endsWith("/admin/courses") && x.pathname === "/api/users")) refused.push(x.pathname.replace(/[0-9a-f]{8}-[0-9a-f-]{27}/g, "ID"));
             return r.fulfill({ status: 503, contentType: "application/json", body: '{"error":"Service temporarily unavailable. Please try again."}' });
           });
           await page.goto(BASE + p, { waitUntil: "load" });

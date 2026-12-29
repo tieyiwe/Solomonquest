@@ -150,15 +150,15 @@ export default function TeacherCourseDetail() {
     query: { enabled: !!courseId, queryKey: getGetCourseQueryKey(courseId) },
   });
 
-  const { data: students, isLoading: isStudentsLoading } = useGetCourseStudents(courseId, {
+  const { data: students, isLoading: isStudentsLoading, isError: studentsFailed, refetch: refetchStudents } = useGetCourseStudents(courseId, {
     query: { enabled: !!courseId },
   });
 
-  const { data: assignments, isLoading: isAssignmentsLoading } = useListAssignments(courseId, {
+  const { data: assignments, isLoading: isAssignmentsLoading, isError: assignmentsFailed, refetch: refetchAssignments } = useListAssignments(courseId, {
     query: { enabled: !!courseId && features.assignments },
   });
 
-  const { data: submissions, isLoading: isSubmissionsLoading } = useListSubmissions(
+  const { data: submissions, isLoading: isSubmissionsLoading, isError: submissionsFailed, refetch: refetchSubmissions } = useListSubmissions(
     selectedAssignmentId || "",
     { query: { enabled: !!selectedAssignmentId } }
   );
@@ -172,7 +172,7 @@ export default function TeacherCourseDetail() {
   const updateAssignment = useUpdateAssignment();
   const gradeSubmission = useGradeSubmission();
 
-  const { data: resources, isLoading: isResourcesLoading } = useQuery<any[]>({
+  const { data: resources, isLoading: isResourcesLoading, isError: resourcesFailed, refetch: refetchResources } = useQuery<any[]>({
     queryKey: ["teacher-course-resources", courseId],
     queryFn: async () => {
       const res = await fetch(`/api/courses/${courseId}/resources`, {
@@ -184,7 +184,7 @@ export default function TeacherCourseDetail() {
     enabled: !!courseId && !!session && features.resources,
   });
 
-  const { data: quizzes, isLoading: isQuizzesLoading } = useQuery<any[]>({
+  const { data: quizzes, isLoading: isQuizzesLoading, isError: quizzesFailed, refetch: refetchQuizzes } = useQuery<any[]>({
     queryKey: ["teacher-course-quizzes", courseId],
     queryFn: async () => {
       const res = await fetch(`/api/quizzes?course_id=${courseId}`, {
@@ -554,7 +554,7 @@ export default function TeacherCourseDetail() {
           <div className="flex items-center gap-6 mt-4">
             <div className="flex items-center gap-1.5 text-sm text-muted-foreground">
               <Users className="h-4 w-4" />
-              <span className="font-medium text-foreground">{students?.length || 0}</span> {t("course.detail.studentsWord", { count: students?.length || 0 })}
+              <span className="font-medium text-foreground">{students?.length ?? "—"}</span> {t("course.detail.studentsWord", { count: students?.length || 0 })}
             </div>
             <div className="flex items-center gap-1.5 text-sm text-muted-foreground">
               <FileText className="h-4 w-4" />
@@ -724,16 +724,16 @@ export default function TeacherCourseDetail() {
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               <Card className="text-center p-6">
-                <div className="text-3xl font-bold text-primary">{students?.length || 0}</div>
+                <div className="text-3xl font-bold text-primary">{students?.length ?? "—"}</div>
                 <div className="text-sm text-muted-foreground mt-1">{t("course.detail.enrolledStudents")}</div>
               </Card>
               <Card className="text-center p-6">
-                <div className="text-3xl font-bold text-primary">{assignments?.length || 0}</div>
+                <div className="text-3xl font-bold text-primary">{assignments?.length ?? "—"}</div>
                 <div className="text-sm text-muted-foreground mt-1">{t("course.detail.tabs.assignments")}</div>
               </Card>
               <Card className="text-center p-6">
                 <div className="text-3xl font-bold text-success">
-                  {attendance?.length || 0}
+                  {attendance?.length ?? "—"}
                 </div>
                 <div className="text-sm text-muted-foreground mt-1">{t("course.detail.attendanceRecords")}</div>
               </Card>
@@ -748,7 +748,7 @@ export default function TeacherCourseDetail() {
               <CardHeader>
                 <CardTitle>{t("course.detail.enrolledStudents")}</CardTitle>
                 <CardDescription>
-                  {t("course.detail.studentsEnrolledIn", { count: students?.length || 0 })}
+                  {students && t("course.detail.studentsEnrolledIn", { count: students.length })}
                 </CardDescription>
               </CardHeader>
               <CardContent>
@@ -758,7 +758,9 @@ export default function TeacherCourseDetail() {
                       <Skeleton key={i} className="h-16 w-full rounded-lg" />
                     ))}
                   </div>
-                ) : students && students.length > 0 ? (
+                ) : studentsFailed && !students ? (
+              <LoadFailed onRetry={() => void refetchStudents()} />
+            ) : students && students.length > 0 ? (
                   <div className="divide-y">
                     {students.map((student) => {
                       const att = getAttendanceSummary(student.id);
@@ -935,7 +937,9 @@ export default function TeacherCourseDetail() {
                       <Skeleton key={i} className="h-16 w-full rounded-lg" />
                     ))}
                   </div>
-                ) : resources && resources.length > 0 ? (
+                ) : resourcesFailed && !resources ? (
+              <LoadFailed onRetry={() => void refetchResources()} />
+            ) : resources && resources.length > 0 ? (
                   <div className="space-y-3">
                     {resources.map((resource) => (
                       <Card key={resource.id} className="hover:border-primary/40 transition-colors">
@@ -1112,6 +1116,8 @@ export default function TeacherCourseDetail() {
                   <Skeleton key={i} className="h-20 w-full rounded-lg" />
                 ))}
               </div>
+            ) : assignmentsFailed && !assignments ? (
+              <LoadFailed onRetry={() => void refetchAssignments()} />
             ) : assignments && assignments.length > 0 ? (
               <div className="space-y-3">
                 {assignments.map((assignment) => (
@@ -1217,7 +1223,9 @@ export default function TeacherCourseDetail() {
                         <Skeleton key={i} className="h-12 w-full" />
                       ))}
                     </div>
-                  ) : submissions && submissions.length > 0 ? (
+                  ) : submissionsFailed && !submissions ? (
+              <LoadFailed onRetry={() => void refetchSubmissions()} />
+            ) : submissions && submissions.length > 0 ? (
                     <Table>
                       <TableHeader>
                         <TableRow>
@@ -1319,6 +1327,8 @@ export default function TeacherCourseDetail() {
                   <Skeleton key={i} className="h-20 w-full rounded-lg" />
                 ))}
               </div>
+            ) : quizzesFailed && !quizzes ? (
+              <LoadFailed onRetry={() => void refetchQuizzes()} />
             ) : quizzes && quizzes.length > 0 ? (
               <div className="space-y-3">
                 {quizzes.map((quiz) => (

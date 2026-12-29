@@ -887,7 +887,7 @@ function AssignmentRow({
 export function CourseAssignmentsList({ courseId, courseName }: { courseId: string; courseName: string }) {
   const [submitTarget, setSubmitTarget] = useState<Assignment | null>(null);
 
-  const { data: assignments, isLoading } = useListAssignments(courseId, {
+  const { data: assignments, isLoading, isError, refetch } = useListAssignments(courseId, {
     query: { enabled: !!courseId },
   });
 
@@ -900,6 +900,8 @@ export function CourseAssignmentsList({ courseId, courseName }: { courseId: stri
       </div>
     );
   }
+
+  if (isError && !assignments) return <LoadFailed onRetry={() => void refetch()} />;
 
   if (!assignments || assignments.length === 0) {
     return (
