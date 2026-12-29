@@ -333,6 +333,57 @@ for (const dev of SIZES) {
   }
 }
 
+await check("answers that got lost: a transfer that was started shows as waiting, and one that was accepted opens the school as its owner; also with the page reloaded, Back, and open in a second tab", async () => {
+  verify("own", "tA");
+  const issues = [];
+  const doneButLost = async (r) => {
+    const x = new URL(r.request().url()), headers = { ...r.request().headers(), origin: BASE };
+    delete headers.host;
+    await r.fetch({ url: API + x.pathname + x.search, headers });
+    return r.abort();
+  };
+  const once = (page, rx) => { let gone = false; return page.route((x) => rx.test(x.pathname), (r) => (gone || r.request().method() === "GET" ? r.fallback() : ((gone = true), doneButLost(r)))); };
+  {
+    const { c, page } = await openAs("own", "/dashboard/admin/danger-zone", "iPhone 13", "en");
+    await once(page, /\/ownership-transfer$/);
+    await page.getByTestId("transfer-target").click();
+    await page.getByRole("option", { name: /Tom Teach/ }).click();
+    await page.getByTestId("transfer-start").click();
+    await page.getByTestId("transfer-start-password-input").fill(PW);
+    await page.getByTestId("transfer-start-password-confirm").click();
+    await settle(page, 1500);
+    await shot(page, "start-lost");
+    if (!(await page.getByTestId("transfer-pending").isVisible().catch(() => false))) issues.push(`started, but the page doesn't show it waiting: ${(await page.locator("[role=dialog]").allInnerTexts()).join(" ").replace(/\s+/g, " ").slice(0, 300)}`);
+    await page.reload({ waitUntil: "load" });
+    await page.getByTestId("transfer-pending").waitFor({ timeout: 10000 }).catch(() => issues.push("after a reload the waiting transfer isn't shown"));
+    if (sql("select count(*) from school_ownership_transfers where status = 'pending'").trim() !== "1") issues.push("not exactly one transfer waiting");
+    await c.close();
+  }
+  const id = sql("select id from school_ownership_transfers where status = 'pending'").trim();
+  const code = (await ctx.call("POST", "/schools/sA/transfer-code/reveal", "own", { password: PW })).json.code;
+  const { c, page } = await openAs("tA", `/ownership-transfer/${id}`, "iPhone 13", "en");
+  const second = await newPage(c);
+  await second.goto(`${BASE}/ownership-transfer/${id}`, { waitUntil: "load" });
+  await second.getByTestId("accept-transfer-code").waitFor();
+  await page.bringToFront();
+  await once(page, /\/accept$/);
+  const accept = async (p) => { await p.getByTestId("accept-transfer-password").fill(PW); await p.getByTestId("accept-transfer-code").fill(code); await p.getByTestId("accept-transfer-submit").click(); };
+  await accept(page);
+  await page.waitForURL(/\/dashboard\/admin/, { timeout: 8000 }).catch(() => {});
+  await settle(page, 1200);
+  await shot(page, "accept-lost");
+  if (sql(`select owner_id from schools where id = '${u("sA")}'`).trim() !== u("tA")) issues.push("the school didn't change hands");
+  if (!/\/dashboard\/admin/.test(page.url())) issues.push(`the school is theirs, and the page says: ${(await page.getByTestId("accept-transfer-page").innerText()).replace(/\s+/g, " ").slice(0, 400)}`);
+  await second.bringToFront();
+  await accept(second);
+  await second.waitForURL(/\/dashboard\/admin/, { timeout: 8000 }).catch(() => {});
+  await settle(second, 1200);
+  if (!/\/dashboard\/admin/.test(second.url())) issues.push(`the second tab says: ${(await second.getByTestId("accept-transfer-page").innerText()).replace(/\s+/g, " ").slice(0, 400)}`);
+  c.__problems.length = 0;
+  await c.close();
+  expect(issues.length === 0, issues.join("\n     "));
+});
+
 await check("Desktop: the super admin's Ownership and transfer code dialog opens from a school's Actions (owner, code card, support transfer)", async () => {
   const { c, page } = await openAs("superP", "/super_admin?section=schools", "Desktop", "en");
   try {

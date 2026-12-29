@@ -2,8 +2,9 @@ import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useGradeSubmission } from "@workspace/api-client-react";
 import { toast } from "sonner";
+import { loadFailed } from "@/lib/okJson";
 import { t } from "@/i18n";
-import { markedMeanwhile, refreshGraded, refreshSubmissions } from "@/lib/gradesChanged";
+import { markedMeanwhile, refreshGraded, refreshSubmissions, sendMark } from "@/lib/gradesChanged";
 
 /**
  * Marks typed down a list, one box per student. Several can be on their way at
@@ -19,7 +20,7 @@ export function useSaveMark() {
   const saveMark = async (assignmentId: string, submissionId: string, grade: number, seenGradedAt: string | null, onRefused: () => void) => {
     setSaving((ids) => [...ids, submissionId]);
     try {
-      const saved = await mutateAsync({ id: submissionId, data: { grade, seenGradedAt } as any });
+      const saved = await sendMark(mutateAsync, submissionId, { grade, seenGradedAt });
       toast.success(t("teacher.gradebook.gradeSaved"));
       refreshSubmissions(queryClient, assignmentId, saved);
       refreshGraded(queryClient);
@@ -27,7 +28,8 @@ export function useSaveMark() {
       onRefused();
       const theirs = markedMeanwhile(err);
       toast.error(theirs ? t("teacher.gradebook.markedMeanwhile", { grade: theirs.grade ?? "—" }) : t("teacher.gradebook.gradeSaveError"));
-      if (theirs) refreshSubmissions(queryClient, assignmentId);
+      // An answer that got lost may have been a mark that was saved: the list says.
+      if (theirs || loadFailed(err)) refreshSubmissions(queryClient, assignmentId);
     } finally {
       setSaving((ids) => ids.filter((id) => id !== submissionId));
     }

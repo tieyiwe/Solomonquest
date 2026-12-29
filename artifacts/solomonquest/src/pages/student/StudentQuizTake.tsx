@@ -504,6 +504,7 @@ export default function StudentQuizTake() {
           // Another tab, or the time ran out and the server handed in the saved answers.
           setResult({ release_scores_immediately: false, show_results_immediately: false, question_results: [] });
           setSubmitted(true);
+          refreshAfterOwnWork(queryClient);
           writeLocalAnswers(attemptId, null);
           toast.info(t("student.quiz.alreadySubmitted"));
           return true;
@@ -592,6 +593,9 @@ export default function StudentQuizTake() {
       }
       setSaveState("error");
       if (st.stopped) return;
+      // It may have arrived all the same: what the server has isn't known now,
+      // so an answer changed back is sent again, not taken for saved.
+      st.saved = "";
       st.fails += 1;
       st.retry = setTimeout(() => void pushAnswers(), Math.min(30000, 2000 * 2 ** Math.min(st.fails - 1, 4)));
     },

@@ -409,7 +409,7 @@ function SubmissionsPanel({
               refreshGraded(queryClient);
             }}
           />
-        ) : !isLoading ? (
+        ) : submissions ? (
           <div className="text-center py-6">
             <Clock className="h-7 w-7 mx-auto text-muted-foreground/50 mb-2" />
             <p className="text-xs text-muted-foreground">{t("assignment.noSubmissions")}</p>

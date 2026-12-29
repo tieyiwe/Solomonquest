@@ -95,7 +95,8 @@ export default function TeacherReminders() {
   const [sendAt, setSendAt] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
-  const fetchReminders = async () => {
+  /** `again`: the list is on the page already, which then says nothing itself when it can't be read. */
+  const fetchReminders = async (again = false) => {
     setLoadingReminders(true);
     setRemindersFailed(false);
     try {
@@ -106,7 +107,7 @@ export default function TeacherReminders() {
       setReminders(data);
     } catch (err: any) {
       setRemindersFailed(true);
-      toast.error(err.message || t("teacher.reminders.loadError"));
+      if (again) toast.error(err.message || t("teacher.reminders.loadError"));
     } finally {
       setLoadingReminders(false);
     }
@@ -219,7 +220,7 @@ export default function TeacherReminders() {
       setSelectedStudentId(null);
       setSelectedCourseId("");
       setTargetType("all");
-      await fetchReminders();
+      await fetchReminders(true);
     } catch (err: any) {
       toast.error(err.message || t("teacher.reminders.scheduleError"));
     } finally {

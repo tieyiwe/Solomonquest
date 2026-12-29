@@ -276,7 +276,8 @@ export default function AdminResources() {
   const setField = (key: keyof AddResourceForm, value: string) =>
     setForm((f) => ({ ...f, [key]: value }));
 
-  const fetchResources = useCallback(async () => {
+  /** `again`: the list is on the page already, which then says nothing itself when it can't be read. */
+  const fetchResources = useCallback(async (again = false) => {
     if (!schoolId) return;
     setLoading(true);
     setFailed(false);
@@ -290,7 +291,7 @@ export default function AdminResources() {
       setResources(Array.isArray(data) ? data : data.resources ?? []);
     } catch (err: any) {
       setFailed(true);
-      toast.error(err.message || t("admin.resources.loadFailed"));
+      if (again) toast.error(err.message || t("admin.resources.loadFailed"));
     } finally {
       setLoading(false);
     }
@@ -364,7 +365,7 @@ export default function AdminResources() {
       toast.success(t("admin.resources.added"));
       setForm(defaultForm);
       setAddOpen(false);
-      fetchResources();
+      fetchResources(true);
     } catch (err: any) {
       toast.error(err.message || t("admin.resources.uploadFailed"));
     } finally {

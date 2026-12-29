@@ -101,7 +101,7 @@ import { BackLink } from "@/components/layout/BackLink";
 import { useBulkSelection, type BulkSelection } from "@/components/bulk/useBulkSelection";
 import { BulkActionBar, BulkHeaderCheckbox, BulkRowCheckbox } from "@/components/bulk/BulkActionBar";
 import { BulkRunDialog, postBulk, type BulkItem } from "@/components/bulk/BulkRunDialog";
-import { downloadCsv, parseCsv as readCsv } from "@/lib/csv";
+import { downloadCsv, parseCsv as readCsv, readTextFile } from "@/lib/csv";
 
 function getInitials(firstName?: string | null, lastName?: string | null) {
   return `${firstName?.[0] || ""}${lastName?.[0] || ""}`.toUpperCase() || "U";
@@ -1217,9 +1217,7 @@ function BulkImportButton({ onImported }: { onImported: () => void }) {
     setRows([]);
     setParseError("");
     const current = picked();
-    const reader = new FileReader();
-    reader.onload = () => { if (current()) parseCsv(String(reader.result ?? "")); };
-    reader.readAsText(file);
+    void readTextFile(file).then((text) => { if (current()) parseCsv(text); });
   };
 
   const handleImport = async () => {

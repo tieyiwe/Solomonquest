@@ -1,4 +1,5 @@
 import { LoadFailed } from "@/components/common/States";
+import { loadFailed } from "@/lib/okJson";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -110,7 +111,8 @@ export function StudentBalancesTab({ onDataChanged, onOpenSettings }: { onDataCh
       // Not the rows of the filter before, under this one.
       setData(null);
       setFailed(true);
-      toast.error(e.message || t("accounting.balances.loadFailed"));
+      // The page says so itself; a refusal has its own reason.
+      if (!loadFailed(e)) toast.error(e.message || t("accounting.balances.loadFailed"));
     } finally {
       if (stillWanted()) setLoading(false);
     }

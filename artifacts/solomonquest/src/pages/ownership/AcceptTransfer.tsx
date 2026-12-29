@@ -16,7 +16,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { EmailCodeBox, useEmailVerification } from "@/components/account/EmailVerification";
 import { ConfirmEmailNotice, isEmailUnverified } from "@/components/account/ConfirmEmailNotice";
-import { ownershipError } from "@/components/ownership/shared";
+import { answerLost, ownershipError } from "@/components/ownership/shared";
 
 interface TransferView {
   id: string;
@@ -61,15 +61,20 @@ export default function AcceptTransfer() {
     if (!data) return;
     setBusy(true);
     setError("");
-    try {
-      await api(`/ownership-transfers/${encodeURIComponent(id)}/accept`, { method: "POST", body: JSON.stringify({ password, code }) });
+    const theirs = () => {
       toast.success(t("ownership.accept.done", { school: data.schoolName }));
       // A new role in this school (admin, owner): start the app over there.
       window.location.assign("/dashboard/admin");
+    };
+    try {
+      await api(`/ownership-transfers/${encodeURIComponent(id)}/accept`, { method: "POST", body: JSON.stringify({ password, code }) });
+      theirs();
     } catch (err) {
+      // Accepted already, and only the answer got lost (or in another tab): the school is theirs.
+      if ((answerLost(err) || (err instanceof ApiError && err.status === 410)) && (await refetch()).data?.status === "accepted") return theirs();
       if (isEmailUnverified(err)) setNeedsEmail(true);
       else setError(ownershipError(err));
-      if (err instanceof ApiError && (err.status === 410 || err.code === "too_many_wrong_codes")) void refetch();
+      if (err instanceof ApiError && err.code === "too_many_wrong_codes") void refetch();
       if (err instanceof ApiError && err.code === "wrong_transfer_code") setCode("");
     } finally {
       setBusy(false);
