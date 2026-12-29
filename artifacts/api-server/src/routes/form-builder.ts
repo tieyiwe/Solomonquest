@@ -52,9 +52,13 @@ router.get(
   async (req: AuthenticatedRequest, res): Promise<void> => {
     const schoolId = String(req.params.schoolId);
 
-    // A suspended school's questions are hidden with its apply page (platform staff may preview).
+    // A suspended school's questions are hidden with its apply page (platform staff may preview), and a deleted one's.
     if (/^[0-9a-f-]{36}$/i.test(schoolId)) {
-      const { data: school } = await supabaseAdmin.from("schools").select("slug, is_active").eq("id", schoolId).maybeSingle();
+      const { data: school } = await supabaseAdmin.from("schools").select("slug, is_active, deleted_at").eq("id", schoolId).maybeSingle();
+      if (school?.deleted_at) {
+        res.status(404).json({ error: "School not found" });
+        return;
+      }
       if (school && !(await publicSchoolVisible(req, res, school))) return;
     }
 
