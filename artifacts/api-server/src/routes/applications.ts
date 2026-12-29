@@ -1500,6 +1500,11 @@ router.patch(
     // decision made on a page opened earlier never undoes an approval.
     if (!alreadyApproved) updateQuery = updateQuery.neq("status", "approved");
     if (approving && !alreadyApproved) updateQuery = updateQuery.neq("status", "rejected");
+    // Any other decision too: pressed twice (or by two admins) it is made, and e-mailed, once.
+    if (!approving) {
+      updateQuery = updateQuery.eq("status", existing.status as string);
+      updateQuery = existing.reviewed_at ? updateQuery.eq("reviewed_at", existing.reviewed_at as string) : updateQuery.is("reviewed_at", null);
+    }
     if (waivedPayment && !(await waivePayment(waivedPayment, req.userId ?? null, waiverReason?.trim().slice(0, 500) || null))) {
       res.status(409).json({ error: "The payment changed while you were working on it. Refresh and try again." });
       return;
@@ -1519,6 +1524,10 @@ router.patch(
       if (approving && current?.status === "approved") {
         // A double click / second admin: nothing runs twice; describe what the first did.
         res.json({ ...formatApplication(current), congratsEmail: null, alreadyApproved: true, admission: await describeAdmission(current) });
+        return;
+      }
+      if (!approving && current?.status === status) {
+        res.json(formatApplication(current));
         return;
       }
       res.status(409).json({ error: "This application changed while you were working on it. Refresh and try again." });

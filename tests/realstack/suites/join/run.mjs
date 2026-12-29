@@ -368,6 +368,31 @@ await check("reject guest: no account; rejection email with the status link; sta
   expect(authUsers("gina@x.test") === 1, "one account");
 });
 
+await check("Reject pressed twice, by two admins at once, or Under review twice: the applicant hears once (guest, signed-in, sponsor's page left alone)", async () => {
+  const mailsTo = (to) => emails.filter((m) => m.to === to).length;
+  const a = await guestApply("twice@x.test");
+  await settle();
+  for (const status of ["under_review", "rejected"]) {
+    const before = mailsTo("twice@x.test");
+    const rs = await Promise.all(["adminA", "adminA2", "adminA", "adminA2"].map((w) => call("PATCH", `/applications/${a.id}/status`, w, { status, rejectionReason: "No places left" })));
+    expect(rs.every((r) => r.status === 200 && r.json.status === status), rs.map(show).join(" | "));
+    await settle();
+    expect(mailsTo("twice@x.test") - before === 1, `${status}: guest e-mails ${mailsTo("twice@x.test") - before}`);
+  }
+  const mine = ok(await call("POST", "/applications", "loner", { schoolId: "sA", programId: "prog1", formResponses: [{ fieldId: "fPrev", value: "Harbor High" }] }), "signed-in", 201);
+  await settle();
+  const before = mailsTo("loner@x.test");
+  const rs = await Promise.all(["adminA", "adminA2", "adminA"].map((w) => call("PATCH", `/applications/${mine.id}/status`, w, { status: "rejected" })));
+  expect(rs.every((r) => r.status === 200), rs.map(show).join(" | "));
+  await settle();
+  expect(mailsTo("loner@x.test") - before === 1, "signed-in e-mails: " + (mailsTo("loner@x.test") - before));
+  // Two different decisions at once: one stands, the other is told.
+  const c = await guestApply("two-minds@x.test");
+  const two = await Promise.all([call("PATCH", `/applications/${c.id}/status`, "adminA", { status: "rejected" }), call("PATCH", `/applications/${c.id}/status`, "adminA2", { status: "under_review" })]);
+  const said = two.filter((r) => r.status === 200).map((r) => r.json.status);
+  expect(said.includes(appRow(c.id).status) && two.every((r) => [200, 409].includes(r.status)), two.map(show).join(" | "));
+});
+
 await check("concurrent double approve (two admins at once): one account, one membership, one charge, one email", async () => {
   const app = await guestApply();
   const [r1, r2] = await Promise.all([approve("adminA", app.id), approve("adminA2", app.id)]);
