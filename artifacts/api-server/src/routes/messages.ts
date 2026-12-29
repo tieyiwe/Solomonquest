@@ -11,6 +11,13 @@ const MAX_BODY_CHARS = 20000;
 
 const router: IRouter = Router();
 
+/** The lists come 200 at a time: ?offset=200 is the next page (an older message could be neither listed nor found). */
+const PAGE = 200;
+const offsetOf = (req: AuthenticatedRequest): number => {
+  const n = Number(req.query.offset);
+  return Number.isInteger(n) && n > 0 && n < 1_000_000 ? n : 0;
+};
+
 /**
  * Messages belong to the school they were sent in (school_id, the sender's
  * active school). Someone in several schools reads, answers and deletes each
@@ -87,7 +94,8 @@ router.get(
       req,
     )
       .order("created_at", { ascending: false })
-      .limit(200);
+      .order("id")
+      .range(offsetOf(req), offsetOf(req) + PAGE - 1);
 
     if (error) {
       res.status(500).json({ error: error.message });
@@ -153,7 +161,8 @@ router.get(
       )
       .is("parent_id", null)
       .not("deleted_by", "cs", `["${userId}"]`)
-      .order("created_at", { ascending: false });
+      .order("created_at", { ascending: false })
+      .order("id");
 
     if (folder === "sent") {
       query = query.eq("from_user_id", userId);
@@ -164,7 +173,7 @@ router.get(
       query = query.eq("to_user_id", userId);
     }
 
-    const { data, error } = await inSchool(query, req).limit(200);
+    const { data, error } = await inSchool(query, req).range(offsetOf(req), offsetOf(req) + PAGE - 1);
 
     if (error) {
       res.status(500).json({ error: error.message });

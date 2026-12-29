@@ -143,6 +143,27 @@ function AvatarCircle({ name, size = 36 }: { name: string; size?: number }) {
   );
 }
 
+const PAGE = 200;
+const SEARCH_PAGES = 25;
+
+/** One page of a folder. */
+async function folderPage(folder: "inbox" | "sent", offset: number): Promise<Message[]> {
+  const res = await apiFetch(`/api/messages/${folder}${offset ? `?offset=${offset}` : ""}`);
+  if (!res.ok) throw new Error(String(res.status));
+  const data = await res.json();
+  return (Array.isArray(data) ? data : data.messages ?? []).map(normalizeMessage);
+}
+/** A folder to its end: a search of the newest 200 said "nothing" about an older message. */
+async function wholeFolder(folder: "inbox" | "sent"): Promise<Message[]> {
+  const rows: Message[] = [];
+  for (let page = 0; page < SEARCH_PAGES; page++) {
+    const got = await folderPage(folder, page * PAGE);
+    rows.push(...got);
+    if (got.length < PAGE) break;
+  }
+  return rows;
+}
+
 export default function MessagesPage() {
   const { user } = useAuth();
   const userId = user?.id ?? "";
@@ -155,6 +176,11 @@ export default function MessagesPage() {
   const [failed, setFailed] = useState<"" | "folder" | "search">("");
   const [messages, setMessages] = useState<Message[]>([]);
   const [loading, setLoading] = useState(false);
+  // The server gives PAGE at a time; a full page means there may be older ones.
+  const [more, setMore] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const folderNow = useRef<Folder>("inbox");
+  folderNow.current = folder;
   const [selectedMessage, setSelectedMessage] = useState<Message | null>(null);
   const [panelState, setPanelState] = useState<PanelState>("empty");
   const [searchQuery, setSearchQuery] = useState("");
@@ -213,6 +239,7 @@ export default function MessagesPage() {
     setFailed("");
     if (folder === "search") {
       setMessages([]);
+      setMore(false);
       return;
     }
     if (!quiet) setLoading(true);
@@ -225,6 +252,7 @@ export default function MessagesPage() {
         const data = await res.json();
         const rows: Message[] = (Array.isArray(data) ? data : data.messages ?? []).map(normalizeMessage);
         setMessages(rows);
+        setMore(rows.length >= PAGE);
         // Build recent contacts
         const contacts: UserResult[] = [];
         const seen = new Set<string>();
@@ -255,6 +283,22 @@ export default function MessagesPage() {
     }
   }
 
+  async function loadOlder() {
+    if (folder === "search") return;
+    setLoadingMore(true);
+    try {
+      const older = await folderPage(folder, messages.length);
+      if (folderNow.current !== folder) return;
+      // One that arrived meanwhile moved the pages on by one: listed once.
+      setMessages((prev) => [...prev, ...older.filter((m) => !prev.some((p) => p.id === m.id))]);
+      setMore(older.length >= PAGE);
+    } catch {
+      toast.error(t("chat.errors.loadOlder"));
+    } finally {
+      setLoadingMore(false);
+    }
+  }
+
   async function searchMessages() {
     if (!searchQuery.trim()) return;
     setLoading(true);
@@ -262,16 +306,8 @@ export default function MessagesPage() {
     try {
       // No server-side search endpoint exists; search the caller's own
       // inbox + sent folders client-side.
-      const [inboxRes, sentRes] = await Promise.all([
-        apiFetch("/api/messages/inbox"),
-        apiFetch("/api/messages/sent"),
-      ]);
-      const rows: Message[] = [];
-      for (const res of [inboxRes, sentRes]) {
-        if (!res.ok) throw new Error(String(res.status));
-        const data = await res.json();
-        rows.push(...(Array.isArray(data) ? data : data.messages ?? []).map(normalizeMessage));
-      }
+      const [inbox, sent] = await Promise.all([wholeFolder("inbox"), wholeFolder("sent")]);
+      const rows = [...inbox, ...sent];
       const q = searchQuery.trim().toLowerCase();
       const seen = new Set<string>();
       setMessages(
@@ -880,6 +916,13 @@ export default function MessagesPage() {
                 </button>
               );
             })
+          )}
+          {more && !loading && !failed && folder !== "search" && (
+            <div style={{ padding: 12, textAlign: "center" }}>
+              <Button variant="outline" size="sm" disabled={loadingMore} onClick={() => void loadOlder()}>
+                {loadingMore ? t("common.loading") : t("chat.list.loadOlder")}
+              </Button>
+            </div>
           )}
         </div>
       </div>

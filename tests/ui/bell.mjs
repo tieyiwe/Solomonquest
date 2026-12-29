@@ -128,4 +128,21 @@ export async function bellJourneys(env) {
       expect((await to.inputValue()).includes(name), `a recent contact opened a letter to "${await to.inputValue()}"`);
     });
   });
+
+  await check("Messages: older ones than the newest 200 can be listed, found and opened", async () => {
+    sql(`insert into internal_messages (school_id, from_user_id, to_user_id, subject, body, is_read, created_at)
+           select '${u("sA")}', '${u("p2")}', '${u("adminA")}', 'QXN ' || g, 'x', true, now() - g * interval '1 day' from generate_series(1, 260) g`);
+    await visit("iPhone 13", "en", "adminA", "/messages", async (page) => {
+      const oldest = page.getByRole("button", { name: /QXN 260/ });
+      expect((await oldest.count()) === 0, "all at once");
+      await page.getByRole("button", { name: "Load older messages" }).click();
+      await oldest.waitFor();
+      expect((await page.getByRole("button", { name: "Load older messages" }).count()) === 0, "a button that brings nothing");
+      await page.getByRole("button", { name: "Search" }).first().click();
+      await page.getByPlaceholder(/search/i).first().fill("QXN 259");
+      await page.keyboard.press("Enter");
+      await page.getByRole("button", { name: /QXN 259/ }).click();
+      await page.getByRole("heading", { name: "QXN 259" }).waitFor();
+    });
+  });
 }
