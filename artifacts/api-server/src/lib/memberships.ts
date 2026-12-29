@@ -174,11 +174,13 @@ export async function setMemberRole(userId: string, schoolId: string, role: Memb
     const { error: updateError } = await supabaseAdmin.from("profiles").update({ role }).eq("id", userId).eq("school_id", schoolId);
     invalidateCachedProfile(userId);
     if (updateError) throw new Error(updateError.message);
+    if ((before?.role ?? p.role) !== role) await clearTestMode(userId);
     await closeOpenInvitationsOf(userId, schoolId);
     return before?.role ?? String(p.role ?? "");
   }
   invalidateCachedProfile(userId);
   if (error) throw new Error(error.message);
+  if (typeof data === "string" && data !== role) await clearTestMode(userId);
   // Also when the role is this one already: the last try may have stopped here.
   if (typeof data === "string") await closeOpenInvitationsOf(userId, schoolId);
   return typeof data === "string" ? data : null;
@@ -342,7 +344,9 @@ export async function unassignFromSchoolCourses(userId: string, schoolId: string
  * Takes Test Mode off. It sits on the account but is granted by one school:
  * someone removed from a school must not keep a Test Mode it granted (with
  * admin access, it would open real sessions in the school they still belong
- * to, where nobody granted it). Logged, not thrown.
+ * to, where nobody granted it). Nor does it outlive the role it was given
+ * for: an admin or teacher who was demoted could open an admin's sign-in
+ * with it. An admin can give it again. Logged, not thrown.
  */
 export async function clearTestMode(userId: string): Promise<void> {
   const { error } = await supabaseAdmin.from("profiles").update({ test_mode_enabled: false, test_mode_admin_access: false }).eq("id", userId).or("test_mode_enabled.eq.true,test_mode_admin_access.eq.true");

@@ -1,4 +1,4 @@
-import { isSuspendedIn, schoolsSuspending } from "../lib/memberSuspensions";
+import { isSuspendedIn, MEMBER_SUSPENDED, schoolsSuspending } from "../lib/memberSuspensions";
 import { Router, type IRouter, type Response } from "express";
 import { requireAuth, requireAuthAnySchool, type AuthenticatedRequest } from "../middlewares/auth";
 import { supabaseAdmin } from "../lib/supabase";
@@ -158,7 +158,7 @@ router.post("/me/active-school", requireAuthAnySchool, async (req: Authenticated
       return;
     }
     if (await isSuspendedIn(req.userId!, schoolId)) {
-      res.status(403).json({ error: "Your access to this school has been suspended. Contact the school.", code: "member_suspended" });
+      res.status(403).json(MEMBER_SUSPENDED);
       return;
     }
     const previousSchoolId = req.schoolId ?? null;
@@ -229,8 +229,9 @@ router.get("/me/schools/locate", requireAuth, async (req: AuthenticatedRequest, 
       res.status(404).json({ error: "Not found" });
       return;
     }
-    const rows = await myLiveMemberships(req.userId!);
-    const others = new Map(rows.filter((r) => r.s.id !== req.schoolId && r.s.is_active !== false).map((r) => [r.s.id, r]));
+    const [rows, closedOut] = await Promise.all([myLiveMemberships(req.userId!), schoolsSuspending(req.userId!)]);
+    // Not one that suspended them either: the switch would be refused.
+    const others = new Map(rows.filter((r) => r.s.id !== req.schoolId && r.s.is_active !== false && !closedOut.has(r.s.id)).map((r) => [r.s.id, r]));
     if (others.size === 0) {
       res.status(404).json({ error: "Not found" });
       return;

@@ -473,8 +473,8 @@ export async function buildDigests(opts: {
       .select("title, course_id, created_at")
       .eq("school_id", opts.schoolId)
       .gte("created_at", since)
-      .order("created_at", { ascending: false })
-      .limit(100));
+      // All of them: the newest 100 of the whole school left out a child's own course in a busy month.
+      .order("created_at", { ascending: false }));
     announcements = data ?? [];
   }
 

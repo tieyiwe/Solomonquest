@@ -260,10 +260,12 @@ await check("max upload size: a homework file above it is refused with its size,
   expect((await call("POST", `/chat/channels/${dm.id}/attachments`, "s1", file(1.2))).status === 201, "1.2 MB once the limit is 10 again");
 });
 
+/** The app keeps the first address it was given for the model: every check here answers on the same one. */
+let aiPort = 0;
 await check("AI messages per 10 minutes: counted for the person over every server, the next one is refused", async () => {
   let asked = 0;
-  const stub = http.createServer((req, res) => { asked++; req.resume(); res.writeHead(200, { "Content-Type": "application/json" }); res.end(JSON.stringify({ id: "m", type: "message", role: "assistant", model: "x", content: [{ type: "text", text: "Hi" }], stop_reason: "end_turn", usage: { input_tokens: 1, output_tokens: 1 } })); }).listen(0);
-  await new Promise((r) => stub.once("listening", r));
+  const stub = http.createServer((req, res) => { asked++; req.resume(); res.writeHead(200, { "Content-Type": "application/json" }); res.end(JSON.stringify({ id: "m", type: "message", role: "assistant", model: "x", content: [{ type: "text", text: "Hi" }], stop_reason: "end_turn", usage: { input_tokens: 1, output_tokens: 1 } })); }).listen(aiPort);
+  await new Promise((r) => stub.once("listening", r)); aiPort = stub.address().port;
   const keep = { k: process.env.ANTHROPIC_API_KEY, b: process.env.ANTHROPIC_BASE_URL };
   process.env.ANTHROPIC_API_KEY = "test"; process.env.ANTHROPIC_BASE_URL = `http://127.0.0.1:${stub.address().port}`;
   try {
@@ -564,6 +566,26 @@ await check("one address sending without end is stopped before its bodies are re
   const seen = {};
   for (let i = 0; i < 3200; i += 100) for (const st of await Promise.all(Array.from({ length: 100 }, send))) seen[st] = (seen[st] ?? 0) + 1;
   expect(seen[429] >= 150, `3,200 requests of one minute: ${JSON.stringify(seen)}`);
+});
+
+await check("the school's daily limit on AI questions holds for questions sent together", async () => {
+  let asked = 0;
+  const stub = http.createServer((req, res) => { asked++; req.resume(); setTimeout(() => { res.writeHead(200, { "Content-Type": "application/json" }); res.end(JSON.stringify({ id: "m", type: "message", role: "assistant", model: "x", content: [{ type: "text", text: "Hi" }], stop_reason: "end_turn", usage: { input_tokens: 1, output_tokens: 1 } })); }, 500); }).listen(aiPort);
+  await new Promise((r) => stub.once("listening", r)); aiPort = stub.address().port;
+  const keep = { k: process.env.ANTHROPIC_API_KEY, b: process.env.ANTHROPIC_BASE_URL };
+  process.env.ANTHROPIC_API_KEY = "test"; process.env.ANTHROPIC_BASE_URL = `http://127.0.0.1:${stub.address().port}`;
+  const all = (who) => Promise.all(who.map((w) => call("POST", "/agent/chat", w, { message: "a" })));
+  try {
+    sql(`delete from usage_events; insert into usage_events (school_id, event_type) select '${u("sA")}', 'ai_chat' from generate_series(1, 398)`); // the limit is 400
+    const rs = await all(["adminA", "adminA2", "tA", "tA2", "mAdm", "mTeach"]);
+    expect(rs.every((r) => r.status === 200), rs.map((r) => r.status).join());
+    expect(asked === 2 && rs.filter((r) => r.json.limited).length === 4, `${asked} questions went to the model, 2 were left`);
+    await sleep(200);
+    // A place is given back once the question is counted, and one the model failed on is free again.
+    sql(`delete from usage_events where id in (select id from usage_events limit 1)`);
+    asked = 0; await all(["adminA", "adminA2"]);
+    expect(asked === 1, `${asked} went through, 1 was left`);
+  } finally { stub.close(); for (const [k, v] of [["ANTHROPIC_API_KEY", keep.k], ["ANTHROPIC_BASE_URL", keep.b]]) v === undefined ? delete process.env[k] : (process.env[k] = v); }
 });
 
 const failed = ctx.finish();

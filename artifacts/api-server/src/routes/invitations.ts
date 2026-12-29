@@ -11,9 +11,10 @@ import { PROGRAM_CLOSED, anyClosed } from "../lib/closedPrograms";
 import { notifyUsers } from "../lib/notifications";
 import { has, localeForEmail, msg, recipientLocale, t } from "../i18n";
 import { logPlatformAction } from "../lib/auditLog";
-import { ensureMembership, getMembership, isMembershipRole, removeMembership, setActiveSchool, setMemberRole, unassignFromSchoolCourses, upsertMembership, type MembershipRole } from "../lib/memberships";
+import { clearTestMode, ensureMembership, getMembership, isMembershipRole, removeMembership, setActiveSchool, setMemberRole, unassignFromSchoolCourses, upsertMembership, type MembershipRole } from "../lib/memberships";
 import { studentLimit } from "../lib/platformLimits";
 import { schoolRoleOf } from "../lib/tenant";
+import { isSuspendedIn, MEMBER_SUSPENDED } from "../lib/memberSuspensions";
 import { must } from "../lib/must";
 import { invalidateCachedProfile } from "../lib/profileCache";
 import { isHiddenProgram, PROGRAM_DELETED, withoutHiddenCourses } from "../lib/deletedPrograms";
@@ -810,6 +811,13 @@ router.post(
         return;
       }
 
+      // Suspended by this school: it stays closed to them, and accepting would
+      // make it the school they work in. Good again once the school lifts it.
+      if (await isSuspendedIn(userId!, invitation.school_id as string)) {
+        res.status(403).json(MEMBER_SUSPENDED);
+        return;
+      }
+
       // Its program closed since it was sent: refused before anything changes,
       // rather than let in without the program it was for.
       if (await invitedIntoClosed(invitation)) {
@@ -864,14 +872,16 @@ router.post(
 
       invalidateCachedProfile(userId!);
 
-      // A teacher (or staff member) of this school who accepts a student or
+      // A teacher of this school who accepts a student, staff or
       // parent invitation to it is no longer the teacher of its courses:
       // course access trusts the course's teacher, whatever their role, so
       // they kept rosters and grading as a "student". The same rule as a
       // role change or a removal (lib/memberships.ts).
-      if (current && current.role !== invitation.role && (invitation.role === "student" || invitation.role === "parent")) {
+      if (current && current.role !== invitation.role && ["student", "parent", "staff"].includes(invitation.role as string)) {
         await unassignFromSchoolCourses(userId!, invitation.school_id);
       }
+      // Nor does a Test Mode given for the old role go on.
+      if (current && current.role !== invitation.role) await clearTestMode(userId!);
 
       // Auto-enroll user in school's public chat channels (non-blocking)
       enrollUserInSchoolChannels(userId!, invitation.school_id, invitation.invited_by).catch((e) =>

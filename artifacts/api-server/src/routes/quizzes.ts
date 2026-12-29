@@ -1601,6 +1601,21 @@ router.get(
           .eq("id", id)
           .maybeSingle();
 
+        // Nothing of their own here: only for someone in the course, and of a
+        // published quiz (like GET /quizzes/:id). Everyone else in the school
+        // was told its attempt limit. Who left keeps the attempts they made.
+        if ((data ?? []).length === 0) {
+          const access = await assertCourseAccess(own.course_id as string, userId, req.userRole, req.schoolId);
+          if (!access.ok) {
+            res.status(access.status).json({ error: access.error });
+            return;
+          }
+          if (quiz?.is_published !== true) {
+            res.status(404).json({ error: "Quiz not found" });
+            return;
+          }
+        }
+
         // Their own attempt whose time ran out while they were away.
         if (quiz && (await finalizeExpiredAttempts(quiz, data ?? [])).size > 0) ({ data, error } = await readOwn());
 

@@ -25,7 +25,6 @@ const NEXT_STEPS = [7, 30, 60];
 /** A step missed for this long (nobody awake, SQL run late) is not sent any more. */
 const LATEST_DAYS = 75;
 const DAY = 86_400_000;
-const MAX_PROGRAMS = 1000;
 
 type Row = Record<string, unknown>;
 type Kind = "finished" | "next_dates";
@@ -36,12 +35,14 @@ export async function dispatchProgramReminders(now = new Date()): Promise<number
   // Noon UTC the day after, so nobody is told late in the evening of the last day itself.
   const clock = now.getTime() - DAY / 2;
   const today = new Date(clock).toISOString().slice(0, 10);
+  const ago = (days: number) => new Date(now.getTime() - days * DAY).toISOString();
   const { data, error } = await supabaseAdmin
     .from("programs")
     .select("*")
     .lt("end_date", today)
-    .order("end_date", { ascending: false })
-    .limit(MAX_PROGRAMS);
+    // Only those a step can still be due for, and all of them: the newest 1,000 finish
+    // dates of every school together left out one that was closed lately but ended long ago.
+    .or(`end_date.gte.${ago(LATEST_DAYS + 1).slice(0, 10)},closed_at.gte.${ago(LATEST_DAYS + 1)}`);
   if (error) {
     // program-dates.sql not run yet: nothing to remind about.
     if (error.code !== "42703" && error.code !== "PGRST204") logger.warn({ err: error.message }, "[program-reminders] lookup failed");

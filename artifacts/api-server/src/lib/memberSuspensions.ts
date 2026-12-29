@@ -7,6 +7,9 @@ import { supabaseAdmin } from "./supabase";
  */
 const missing = (e: { code?: string } | null | undefined): boolean => !!e && (e.code === "42P01" || e.code === "PGRST205");
 
+/** What someone the school has suspended is told when they try to come in. */
+export const MEMBER_SUSPENDED = { error: "Your access to this school has been suspended. Contact the school.", code: "member_suspended" } as const;
+
 /** Has this school suspended them? Throws when it can't be told. */
 export async function isSuspendedIn(userId: string, schoolId: string): Promise<boolean> {
   const { data, error } = await supabaseAdmin.from("school_member_suspensions").select("user_id").eq("user_id", userId).eq("school_id", schoolId).maybeSingle();

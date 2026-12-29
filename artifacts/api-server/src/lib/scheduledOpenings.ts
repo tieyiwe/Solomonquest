@@ -55,10 +55,11 @@ export async function openDueApplications(now = new Date()): Promise<number> {
   const at = now.toISOString();
   // What is due first, so the time that was chosen can be named; then each is
   // opened only if it is still closed and still planned for that same time.
+  // All of them: with a limit, enough that can't be saved kept every other one shut.
   const [schools, programs] = await Promise.all([
-    supabaseAdmin.from("schools").select("id, applications_open_at").lte("applications_open_at", at).eq("applications_open", false).eq("is_active", true).is("deleted_at", null).limit(200),
+    supabaseAdmin.from("schools").select("id, applications_open_at").lte("applications_open_at", at).eq("applications_open", false).eq("is_active", true).is("deleted_at", null),
     supabaseAdmin.from("programs").select("id, school_id, name, opens_at, schools!inner(id)").lte("opens_at", at).eq("is_active", false).is("deleted_at", null)
-      .eq("schools.is_active", true).is("schools.deleted_at", null).limit(200),
+      .eq("schools.is_active", true).is("schools.deleted_at", null),
   ]);
   const error = schools.error ?? programs.error;
   if (error) {

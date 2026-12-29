@@ -1,3 +1,4 @@
+import { isSuspendedIn, MEMBER_SUSPENDED } from "../lib/memberSuspensions";
 import { prerequisitesOf, publicPrerequisite } from "../lib/prerequisites";
 import { Router, type IRouter, type Response } from "express";
 import { supabaseAdmin } from "../lib/supabase";
@@ -160,6 +161,11 @@ router.post("/standalone-enrollments", requireAuth, async (req: AuthenticatedReq
   const course = loaded.course;
   let check: Awaited<ReturnType<typeof checkEnrollingAccount>>;
   try {
+    // The school has closed them out: they would pay for a course they can't open.
+    if (await isSuspendedIn(req.userId!, course.schoolId)) {
+      res.status(403).json(MEMBER_SUSPENDED);
+      return;
+    }
     check = await checkEnrollingAccount(req.userId!, course.schoolId, course.id);
   } catch {
     tenantLookupFailed(res);
@@ -238,6 +244,10 @@ router.post("/guest-enrollments", async (req, res): Promise<void> => {
   try {
     accountId = (await accountForProvedEmail(email))?.id ?? null;
     if (accountId) {
+      if (await isSuspendedIn(accountId, course.schoolId)) {
+        res.status(403).json(MEMBER_SUSPENDED);
+        return;
+      }
       const check = await checkEnrollingAccount(accountId, course.schoolId, course.id);
       if (!check.ok) {
         res.status(check.status).json(check.body);

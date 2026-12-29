@@ -39,3 +39,15 @@ export async function refuseOwnerDemotion(res: Response, userId: string, role: s
   res.status(409).json({ ...OWNS_SCHOOL, schools: data });
   return true;
 }
+
+/**
+ * A parent account stays a parent, whoever asks: given a staff or student
+ * role it kept its links to the children. Refused for a school's own admins
+ * for long; the platform's two ways to change a role still did it. Answers
+ * 400 (and returns true) when refused.
+ */
+export function refuseParentRole(res: Response, roleNow: string | null | undefined, role: string): boolean {
+  if (roleNow !== "parent" || role === "super_admin") return false;
+  res.status(400).json({ error: "A parent account can't be given a staff or student role" });
+  return true;
+}
