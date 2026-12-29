@@ -313,7 +313,7 @@ export async function computeStudentMetrics(opts: {
         courseId,
         courseTitle,
         dueDate: due,
-        extended: !!ext,
+        extended: !!ext && due === ext.extendedDueAt,
         submittedAt: (sub?.submitted_at as string | null) ?? null,
         minutesLate: 0,
         latePenaltyPercent: Number(sub?.late_penalty_percent ?? 0) || 0,

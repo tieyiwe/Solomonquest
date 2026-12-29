@@ -677,6 +677,7 @@
  "Please keep messages under 4,000 characters.": "Escribe mensajes de menos de 4000 caracteres.",
  "Please try again.": "Conviene intentarlo de nuevo.",
  "Please wait {{1}} seconds before asking for another code.": "Hay que esperar {{1}} segundos antes de pedir otro código.",
+ "A student already has {{1}} points on this assignment. Change that grade first, or make it worth at least {{2}} points.": "Un estudiante ya tiene {{1}} puntos en esta tarea. Cambia primero esa calificación o haz que valga al menos {{2}} puntos.",
  "Points must be a whole number between 0 and {{1}}": "Los puntos deben ser un número entero de 0 a {{1}}",
  "Points must be between 0 and 1000": "Los puntos deben estar entre 0 y 1000",
  "Points must be between 0 and {{1}}": "Los puntos deben estar entre 0 y {{1}}",
