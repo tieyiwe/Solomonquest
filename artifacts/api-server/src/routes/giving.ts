@@ -60,7 +60,6 @@ import { isLocale } from "../i18n";
 
 const router: IRouter = Router();
 const UUID_RX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const LIST_MAX = 1000;
 
 function param(v: string | string[] | undefined): string {
   return (Array.isArray(v) ? v[0] : v) ?? "";
@@ -423,7 +422,7 @@ router.get("/giving/sponsorships", requireAuth, async (req: AuthenticatedRequest
   const schoolId = requireSchoolAdmin(req, res);
   if (!schoolId) return;
   try {
-    const { data, error } = await supabaseAdmin.from("application_sponsors").select("*").eq("school_id", schoolId).order("created_at", { ascending: false }).limit(LIST_MAX);
+    const { data, error } = await supabaseAdmin.from("application_sponsors").select("*").eq("school_id", schoolId).order("created_at", { ascending: false });
     if (error) {
       if (givingTableMissing(error)) {
         res.json({ sponsorships: [] });
@@ -571,7 +570,7 @@ router.post("/giving/sponsorships/:applicationId/end", requireAuth, async (req: 
 router.get("/giving/donations", requireAuth, async (req: AuthenticatedRequest, res): Promise<void> => {
   const schoolId = requireSchoolAdmin(req, res);
   if (!schoolId) return;
-  const { data, error } = await supabaseAdmin.from("donations").select("*").eq("school_id", schoolId).order("created_at", { ascending: false }).limit(LIST_MAX);
+  const { data, error } = await supabaseAdmin.from("donations").select("*").eq("school_id", schoolId).order("created_at", { ascending: false });
   if (error) {
     if (givingTableMissing(error)) res.json({ donations: [] });
     else fail(res, error, "donations not loaded");

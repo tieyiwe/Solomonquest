@@ -1,3 +1,4 @@
+import { LoadFailed } from "@/components/common/States";
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "wouter";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -144,6 +145,8 @@ function AddFromBankDialog({
         <div className="max-h-[45vh] space-y-1.5 overflow-y-auto rounded-md border p-2">
           {bank.isLoading ? (
             <p className="p-4 text-center text-sm text-muted-foreground"><Loader2 className="mr-2 inline h-4 w-4 animate-spin" />{t("common.loading")}</p>
+          ) : bank.isError && !bank.data ? (
+            <LoadFailed onRetry={() => void bank.refetch()} />
           ) : visible.length === 0 ? (
             <p className="p-4 text-center text-sm text-muted-foreground">{tag !== ALL ? t("quiz.bank.noQuestionsTag") : t("quiz.bank.noQuestionsBank")}</p>
           ) : (
@@ -251,6 +254,8 @@ export function QuizBankTools({
       <CardContent className="space-y-4">
         {banks.isLoading ? (
           <p className="text-sm text-muted-foreground">{t("quiz.bank.loadingBanks")}</p>
+        ) : !banks.data || !draws.data && draws.isError ? (
+          <LoadFailed onRetry={() => { void banks.refetch(); void draws.refetch(); }} />
         ) : bankList.length === 0 ? (
           <p className="text-sm text-muted-foreground">
             {t("quiz.bank.noBanks")}{" "}

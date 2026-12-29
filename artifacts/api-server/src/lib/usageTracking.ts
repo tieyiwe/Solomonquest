@@ -14,10 +14,10 @@ interface UsageEventInput {
 }
 
 /** Fire-and-forget usage log — never throws, never blocks the caller's
- *  response. A failed log entry should never take down the feature it's
+ *  response (the promise ends when it is written, for who counts these rows). A failed log entry should never take down the feature it's
  *  instrumenting. */
-export function logUsageEvent(input: UsageEventInput): void {
-  supabaseAdmin
+export function logUsageEvent(input: UsageEventInput): Promise<void> {
+  return Promise.resolve(supabaseAdmin
     .from("usage_events")
     .insert({
       school_id: input.schoolId,
@@ -30,7 +30,7 @@ export function logUsageEvent(input: UsageEventInput): void {
     })
     .then(({ error }) => {
       if (error) logger.warn({ err: error }, "[usageTracking] Failed to log usage event");
-    });
+    })).catch((err: unknown) => logger.warn({ err }, "[usageTracking] Failed to log usage event"));
 }
 
 // Rough published per-million-token pricing, USD — used only to give super

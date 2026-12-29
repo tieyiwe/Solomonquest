@@ -1,3 +1,4 @@
+import { LoadFailed } from "@/components/common/States";
 import { useState, useEffect } from "react";
 import { TeacherSideNav } from "@/components/layout/TeacherSideNav";
 import { TeacherBottomNav } from "@/components/layout/TeacherLayout";
@@ -205,13 +206,15 @@ export default function TeacherAnalytics() {
 
   const [analytics, setAnalytics] = useState<TeacherAnalyticsData | null>(null);
   const [loading, setLoading] = useState(true);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
+    setLoading(true);
     apiFetch<TeacherAnalyticsData>("/api/analytics/teacher")
       .then(setAnalytics)
       .catch(() => toast.error(t("teacher.analytics.loadError")))
       .finally(() => setLoading(false));
-  }, []);
+  }, [attempt]);
 
   const dist = analytics?.grade_distribution;
   const totalGrades = dist ? dist.A + dist.B + dist.C + dist.D + dist.F : 0;
@@ -253,6 +256,7 @@ export default function TeacherAnalytics() {
               <p className="text-muted-foreground mt-0.5">{t("teacher.analytics.subtitle")}</p>
             </div>
 
+            {!loading && !analytics ? <LoadFailed onRetry={() => setAttempt((n) => n + 1)} /> : (<>
             {/* Course Performance Cards */}
             <section>
               <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider mb-3">
@@ -407,6 +411,7 @@ export default function TeacherAnalytics() {
               </Card>
 
             </div>
+            </>)}
           </div>
         </main>
       </div>

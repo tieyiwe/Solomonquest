@@ -1,3 +1,4 @@
+import { LoadFailed } from "@/components/common/States";
 import { SponsorshipNote } from "@/components/giving/SponsorshipNote";
 import { useCallback, useEffect, useState } from "react";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
@@ -225,7 +226,9 @@ export function StudentLedgerSheet({
                 </div>
               </section>
             </div>
-          ) : null}
+          ) : loading || data ? null : (
+            <LoadFailed className="mt-4" onRetry={() => void load()} />
+          )}
         </SheetContent>
       </Sheet>
 

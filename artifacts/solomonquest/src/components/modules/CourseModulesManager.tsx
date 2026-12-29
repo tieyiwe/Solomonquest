@@ -103,10 +103,11 @@ export function CourseModulesManager({ courseId }: { courseId: string }) {
     try {
       await fn();
       if (ok) toast.success(ok);
-      refresh();
     } catch (e) {
       toast.error((e as Error).message || t("common.errors.generic"));
     } finally {
+      // Refused or not: a new order that wasn't saved must not stay on screen.
+      refresh();
       setBusy(false);
     }
   };
@@ -871,11 +872,11 @@ function AttachDialog({
   const [isSequential, setIsSequential] = useState(false);
   const [saving, setSaving] = useState(false);
 
-  const { data: assignments = [], isLoading: aLoading } = useQuery<{ id: string; title: string; isPublished?: boolean }[]>({
+  const { data: assignments = [], isLoading: aLoading, isError: aFailed, refetch: aAgain } = useQuery<{ id: string; title: string; isPublished?: boolean }[]>({
     queryKey: ["modules-attach-assignments", courseId],
     queryFn: () => modulesApi(`/courses/${courseId}/assignments`),
   });
-  const { data: quizzes = [], isLoading: qLoading } = useQuery<{ id: string; title: string; is_published?: boolean }[]>({
+  const { data: quizzes = [], isLoading: qLoading, isError: qFailed, refetch: qAgain } = useQuery<{ id: string; title: string; is_published?: boolean }[]>({
     queryKey: ["modules-attach-quizzes", courseId],
     queryFn: () => modulesApi(`/quizzes?course_id=${courseId}`),
   });
@@ -921,6 +922,8 @@ function AttachDialog({
           </div>
           {aLoading || qLoading ? (
             <LoadingRows rows={2} />
+          ) : options.length === 0 && (kind === "assignment" ? aFailed : qFailed) ? (
+            <LoadFailed onRetry={() => void (kind === "assignment" ? aAgain() : qAgain())} />
           ) : options.length === 0 ? (
             <p className="text-sm text-muted-foreground">{kind === "assignment" ? t("course.modules.noAssignmentsLeft") : t("course.modules.noQuizzesLeft")}</p>
           ) : (

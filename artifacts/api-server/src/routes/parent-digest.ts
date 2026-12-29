@@ -1,4 +1,5 @@
 import { Router, type IRouter, type Response } from "express";
+import { must } from "../lib/must";
 import { supabaseAdmin } from "../lib/supabase";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { logger } from "../lib/logger";
@@ -84,8 +85,9 @@ function present(s: DigestSettings) {
 }
 
 async function allowedIds(schoolId: string): Promise<{ programs: Set<string>; courses: Set<string> }> {
-  const [{ data: programs }, courses] = await Promise.all([
-    supabaseAdmin.from("programs").select("id").eq("school_id", schoolId),
+  const [programs, courses] = await Promise.all([
+    // Not read is not "none": saving then dropped the chosen programs.
+    supabaseAdmin.from("programs").select("id").eq("school_id", schoolId).then(must),
     schoolCourses(schoolId),
   ]);
   return { programs: new Set((programs ?? []).map((p) => p.id as string)), courses: new Set(courses.map((c) => c.id)) };
@@ -339,7 +341,9 @@ router.get("/parent-digest/runs", requireAuth, async (req: AuthenticatedRequest,
     .order("started_at", { ascending: false })
     .limit(50);
   if (error) {
-    res.json([]);
+    // Only a school without the table yet has no history; "nothing sent" on a failed read asks for a second send.
+    if (error.code === "42P01" || error.code === "PGRST205") res.json([]);
+    else res.status(500).json({ error: error.message });
     return;
   }
   const userIds = Array.from(new Set((data ?? []).map((r) => r.triggered_by as string | null).filter((x): x is string => !!x)));

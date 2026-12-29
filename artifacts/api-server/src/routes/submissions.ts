@@ -426,10 +426,12 @@ router.post(
 // Grade a submission
 router.patch("/submissions/:id/grade", requireAuth, async (req: AuthenticatedRequest, res): Promise<void> => {
   const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
-  const { grade, rubricScores, feedback } = req.body as {
+  const { grade, rubricScores, feedback, seenGradedAt } = req.body as {
     grade?: number;
     rubricScores?: Record<string, number>;
     feedback?: string;
+    /** When the mark the page showed was given (null: none yet). */
+    seenGradedAt?: string | null;
   };
 
   if ((grade === undefined || grade === null) && !rubricScores) {
@@ -465,10 +467,12 @@ router.patch("/submissions/:id/grade", requireAuth, async (req: AuthenticatedReq
     rubricScores,
     feedback,
     gradedBy: req.userId,
+    seenGradedAt,
   });
 
   if (!result.ok) {
-    res.status(result.status).json({ error: result.error });
+    const { ok: _ok, status, ...refusal } = result;
+    res.status(status).json(refusal);
     return;
   }
 

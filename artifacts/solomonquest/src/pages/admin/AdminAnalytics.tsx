@@ -1,3 +1,4 @@
+import { LoadFailed } from "@/components/common/States";
 import { downloadCsv } from "@/lib/csv";
 import { useState, useEffect } from "react";
 import { SidebarSchoolBrand } from "@/components/brand/SchoolLogo";
@@ -250,8 +251,13 @@ export default function AdminAnalytics() {
 
   const [analytics, setAnalytics] = useState<AdminAnalyticsData | null>(null);
   const [analyticsLoading, setAnalyticsLoading] = useState(true);
+  const [attempt, setAttempt] = useState(0);
+  // Figures that couldn't be read are not zeros, on screen or in the export.
+  const failed = (!statsLoading && !stats) || (!analyticsLoading && !analytics);
 
   useEffect(() => {
+    setStatsLoading(true);
+    setAnalyticsLoading(true);
     apiFetch<DashboardStats>("/api/dashboard/admin/stats")
       .then(setStats)
       .catch(() => toast.error(t("admin.analytics.statsFailed")))
@@ -261,7 +267,7 @@ export default function AdminAnalytics() {
       .then(setAnalytics)
       .catch(() => toast.error(t("admin.analytics.analyticsFailed")))
       .finally(() => setAnalyticsLoading(false));
-  }, []);
+  }, [attempt]);
 
   const funnel = analytics?.application_funnel;
   const funnelTotal = funnel
@@ -280,7 +286,7 @@ export default function AdminAnalytics() {
               <div className="shrink-0">
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button variant="outline" size="sm" className="gap-2">
+            <Button variant="outline" size="sm" className="gap-2" disabled={!stats || !analytics}>
               <Download className="h-4 w-4" />
               {t("admin.analytics.export")}
             </Button>
@@ -320,6 +326,8 @@ export default function AdminAnalytics() {
               </div>
             </div>
 
+
+            {failed && <LoadFailed onRetry={() => setAttempt((n) => n + 1)} />}
 
             {/* Stats Row */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -587,13 +595,17 @@ function TeacherActivityRanking() {
   const [teachers, setTeachers] = useState<TeacherActivity[]>([]);
   const [loading, setLoading] = useState(true);
   const [sortKey, setSortKey] = useState<ActivitySortKey>("activityScore");
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
+    setLoading(true);
+    setFailed(false);
     apiFetch<{ teachers: TeacherActivity[] }>("/api/analytics/admin/teacher-activity")
       .then((d) => setTeachers(d.teachers ?? []))
-      .catch(() => toast.error(t("admin.analytics.teacherActivityFailed")))
+      .catch(() => { setFailed(true); toast.error(t("admin.analytics.teacherActivityFailed")); })
       .finally(() => setLoading(false));
-  }, []);
+  }, [attempt]);
 
   const sorted = [...teachers].sort((a, b) => b[sortKey] - a[sortKey]);
 
@@ -639,7 +651,8 @@ function TeacherActivityRanking() {
         </div>
       </CardHeader>
       <CardContent className="p-0">
-        <div className="overflow-x-auto">
+        {failed && <LoadFailed className="m-4" onRetry={() => setAttempt((n) => n + 1)} />}
+        <div className={failed ? "hidden" : "overflow-x-auto"}>
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b bg-muted/40">
@@ -737,9 +750,13 @@ function TeacherActivityRanking() {
 function ActivityLog() {
   const [entries, setEntries] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
+    setLoading(true);
+    setFailed(false);
     import("@/lib/supabase").then(({ supabase }) =>
       supabase.auth.getSession().then(({ data: { session } }) => {
         if (cancelled) return;
@@ -747,14 +764,14 @@ function ActivityLog() {
         fetch("/api/activity-log?limit=50", {
           headers: { Authorization: `Bearer ${session.access_token}` },
         })
-          .then((r) => r.json())
+          .then((r) => { if (!r.ok) throw new Error(String(r.status)); return r.json(); })
           .then((d) => { if (!cancelled) setEntries(d.entries ?? []); })
-          .catch(() => {})
+          .catch(() => { if (!cancelled) setFailed(true); })
           .finally(() => { if (!cancelled) setLoading(false); });
       })
     );
     return () => { cancelled = true; };
-  }, []);
+  }, [attempt]);
 
   const KNOWN_ACTIONS = ["login", "logout", "assignment_submitted", "assignment_graded", "course_enrolled", "topic_created", "comment_posted", "deletion_requested", "branding_updated"];
   const ACTION_LABELS: Record<string, string> = Object.fromEntries(KNOWN_ACTIONS.map((a) => [a, t(`admin.analytics.actions.${a}`)]));
@@ -810,6 +827,8 @@ function ActivityLog() {
               </div>
             ))}
           </div>
+        ) : failed ? (
+          <LoadFailed className="m-4" onRetry={() => setAttempt((n) => n + 1)} />
         ) : entries.length === 0 ? (
           <div className="py-12 text-center text-muted-foreground text-sm">
             {t("admin.analytics.noActivity")}

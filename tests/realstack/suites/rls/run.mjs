@@ -92,6 +92,19 @@ expectEq("s2 forum_comments", ids("s2", "forum_comments"), "fc1");
 expectEq("sB1 forum_comments", ids("sB1", "forum_comments"), "fc2");
 expectEq("p1 forum_comments (parent not in course)", ids("p1", "forum_comments"), "");
 
+// A school that is suspended or deleted: its admin and teacher read nothing of it here either.
+const DOORS = ["courses", "chat_messages", "chat_channel_members", "chat_message_reactions", "chat_calls", "forum_comments", "internal_messages"];
+for (const [state, off] of [["suspended", "is_active = false"], ["deleted", "is_active = false, deleted_at = now()"]]) {
+  sql(`update schools set ${off} where id = '${A.toU.get("sA")}'`);
+  const still = [];
+  for (const u of ["adminA", "tA", "s1", "s2"]) for (const t of DOORS) {
+    const r = await rest("GET", `${t}?select=*`, tokenFor(u));
+    if (r.json?.length) still.push(`${u} ${t}(${r.json.length})`);
+  }
+  still.length ? fail(`a ${state} school is still read from the browser: ${still.join(", ")}`) : pass(`a ${state} school: nothing is read from the browser`);
+  sql(`update schools set is_active = true, deleted_at = null where id = '${A.toU.get("sA")}'`);
+}
+
 // 3. authenticated writes and privilege escalation attempts
 const tok = tokenFor("s1");
 const writes = [

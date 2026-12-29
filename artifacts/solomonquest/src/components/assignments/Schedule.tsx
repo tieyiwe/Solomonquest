@@ -186,6 +186,20 @@ export function ScheduledBadge({ availableFrom }: { availableFrom: string | null
   );
 }
 
+/** On a student's list, in place of the button: when it opens, or what has to be done first. */
+export function LockedLabel({ opensAt, lockTitle }: { opensAt?: string | null; lockTitle?: string | null }) {
+  return (
+    <span className="shrink-0 text-xs font-medium text-muted-foreground inline-flex items-center gap-1" data-testid={opensAt ? "opens-label" : "locked-label"}>
+      <Lock className="h-3 w-3 shrink-0" aria-hidden="true" />
+      <span className="min-w-0 break-words">
+        {opensAt
+          ? t("assignment.schedule.opens", { date: formatScheduleDate(opensAt) })
+          : lockTitle ? t("course.modules.finishFirst", { title: lockTitle }) : t("course.modules.locked")}
+      </span>
+    </span>
+  );
+}
+
 /** Student-side notice for an item that hasn't opened yet. */
 export function NotOpenYetNotice({ opensAt, kind = "assignment" }: { opensAt: string | null | undefined; kind?: "assignment" | "quiz" }) {
   return (

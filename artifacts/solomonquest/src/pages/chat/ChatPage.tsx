@@ -1,3 +1,4 @@
+import { LoadFailed } from "@/components/common/States";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearch } from "wouter";
 import { ArrowLeft, Hash, Languages, Lock, MessageSquare, Phone, Upload, Video } from "lucide-react";
@@ -90,6 +91,9 @@ export default function ChatPage() {
   const [channelsLoading, setChannelsLoading] = useState(true);
   const [activeChannel, setActiveChannel] = useState<Channel | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [channelsFailed, setChannelsFailed] = useState(false);
+  const [messagesFailed, setMessagesFailed] = useState(false);
+  const [messagesAttempt, setMessagesAttempt] = useState(0);
   const [messagesLoading, setMessagesLoading] = useState(false);
   const [hasMore, setHasMore] = useState(false);
   const [unreadAnchorId, setUnreadAnchorId] = useState<string | null>(null);
@@ -144,6 +148,7 @@ export default function ChatPage() {
   }, []);
 
   const fetchChannels = useCallback(async () => {
+    setChannelsFailed(false);
     try {
       // ?archived=true returns archived and active channels; they're split
       // client-side so the Archived section needs no second round trip.
@@ -171,6 +176,7 @@ export default function ChatPage() {
       }
       return data;
     } catch (err) {
+      setChannelsFailed(true);
       toast.error(err instanceof Error ? err.message : t("chat.errors.loadChannels"));
       return null;
     } finally {
@@ -365,6 +371,7 @@ export default function ChatPage() {
     if (!ch) return;
     let alive = true;
     setMessagesLoading(true);
+    setMessagesFailed(false);
     (async () => {
       try {
         const res = await apiFetch(`/api/chat/channels/${ch.id}/messages?limit=${PAGE_SIZE}`);
@@ -385,7 +392,7 @@ export default function ChatPage() {
           setUnreadAnchorId(first?.id ?? null);
         }
       } catch (err) {
-        if (alive) toast.error(err instanceof Error ? err.message : t("chat.errors.loadMessages"));
+        if (alive) { setMessagesFailed(true); toast.error(err instanceof Error ? err.message : t("chat.errors.loadMessages")); }
       } finally {
         if (alive) setMessagesLoading(false);
       }
@@ -393,7 +400,7 @@ export default function ChatPage() {
     return () => {
       alive = false;
     };
-  }, [activeChannel?.id, cacheSenders, currentUserId]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [activeChannel?.id, cacheSenders, currentUserId, messagesAttempt]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const loadOlder = useCallback(async () => {
     const ch = activeChannelRef.current;
@@ -1019,6 +1026,8 @@ export default function ChatPage() {
               onCreated={handleChannelCreated}
               onOpenDm={openDmWith}
               loading={channelsLoading}
+              failed={channelsFailed}
+              onRetry={() => void fetchChannels()}
             />
           </aside>
         )}
@@ -1122,7 +1131,7 @@ export default function ChatPage() {
                   otherUserLastReadAt={other?.lastReadAt ?? null}
                   isDirect={isDirect}
                   handlers={listHandlers}
-                  emptyState={emptyConversation}
+                  emptyState={messagesFailed ? <LoadFailed className="mx-4" onRetry={() => setMessagesAttempt((n) => n + 1)} /> : emptyConversation}
                   label={t("chat.page.messagesIn", { name: `${isDirect ? "" : "#"}${activeChannel.name}` })}
                 />
 

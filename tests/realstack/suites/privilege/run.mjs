@@ -554,4 +554,62 @@ await check("payout details: the owner is told (in the app and by e-mail, whatev
   expect(one(`select count(*) from notifications where type = 'payout_details_changed' and user_id <> '${u("adminA")}'`) === "0", "someone else was told");
 });
 
+await check("a parent account is never given a school role from the platform's side either (both routes, super admin and supervisor)", async () => {
+  for (const [who, p] of [["super", "/users/p1/role"], ["super", "/super-admin/users/p1/role"], ["sup", "/super-admin/users/p1/role"]]) for (const role of ["staff", "teacher", "student", "admin"]) {
+    const r = await call("PATCH", p, who, { role });
+    expect(r.status === 400, `${who} ${p} ${role}: ${show(r)}`);
+  }
+  expect(profile("p1").startsWith("parent|") && one(`select role from school_memberships where user_id = '${u("p1")}' and school_id = '${u("sA")}'`) === "parent", profile("p1"));
+});
+
+await check("where else someone works: not told by their profile or the school's list; a school that suspended them isn't offered to switch to", async () => {
+  // tA2 of Alpha also teaches at Gamma, and works there now.
+  sql(`insert into school_memberships (user_id, school_id, role) values ('${u("tA2")}', '${u("sC")}', 'teacher') on conflict (user_id, school_id) do nothing; update profiles set school_id = '${u("sC")}', role = 'teacher' where id = '${u("tA2")}'`);
+  for (const who of ["s1", "p1", "tA", "adminA2"]) {
+    const r = ok(await call("GET", "/users/tA2", who), who);
+    expect(!("activeElsewhere" in r) && r.schoolId === "sA" && r.role === "teacher", `${who}: ${JSON.stringify(r)}`);
+  }
+  expect(!(await call("GET", "/users", "adminA")).text.includes("activeElsewhere"), "the list");
+  const where = await call("GET", `/me/schools/locate?id=${u("cA2")}`, "tA2");
+  expect(where.status === 200 && where.json.schoolId === "sA", show(where));
+  sql(`insert into school_member_suspensions (school_id, user_id) values ('${u("sA")}', '${u("tA2")}')`);
+  const shut = await call("GET", `/me/schools/locate?id=${u("cA2")}`, "tA2");
+  expect(shut.status === 404, `offered a school that suspended them: ${show(shut)}`);
+});
+
+await check("a quiz's attempt limit is for the people of its course; who left keeps the attempts they made", async () => {
+  const quiz = ok(await call("POST", "/quizzes", "tA", { course_id: u("cA"), courseId: u("cA"), title: "Limits", attempt_limit: 3, is_published: true }), "quiz").id;
+  sql(`update quizzes set attempt_limit = 3, is_published = true where id = '${quiz}'`);
+  const ask = (who) => call("GET", `/quizzes/${quiz}/attempts`, who);
+  expect(ok(await ask("s1"), "in the course").attempt_limit === 3, "in the course");
+  for (const who of ["s3", "sDrop", "stA", "p1"]) { const r = await ask(who); expect(r.status === 403, `${who}: ${show(r)}`); }
+  sql(`insert into quiz_attempts (quiz_id, student_id, status, submitted_at) values ('${quiz}', '${u("sDrop")}', 'submitted', now())`);
+  expect(ok(await ask("sDrop"), "left, with an attempt").attempts_used === 1, "their own attempt");
+  sql(`update quizzes set is_published = false where id = '${quiz}'`);
+  const hidden = await ask("s1"); expect(hidden.status === 404, `unpublished: ${show(hidden)}`);
+});
+
+await check("suspended by one of their schools: they can't come in there again by enrolling, applying or an older invitation, and keep working in the other", async () => {
+  // s2 studies in Alpha and in Gamma, works in Gamma; Alpha has suspended them.
+  sql(`insert into school_memberships (user_id, school_id, role) values ('${u("s2")}', '${u("sC")}', 'student') on conflict (user_id, school_id) do nothing;
+       update profiles set school_id = '${u("sC")}' where id = '${u("s2")}'; update schools set applications_open = true where id = '${u("sA")}';
+       insert into courses (id, school_id, teacher_id, title, is_published) values ('0c0c0c0c-0000-4000-8000-000000000001', '${u("sA")}', '${u("tA")}', 'Open course', true) on conflict do nothing;
+       insert into school_member_suspensions (school_id, user_id) values ('${u("sA")}', '${u("s2")}')`);
+  const token = "tok-" + Date.now();
+  sql(`insert into invitations (school_id, email, role, token, status, expires_at) values ('${u("sA")}', 's2@x.test', 'student', '${token}', 'pending', now() + interval '1 day')`);
+  const tries = {
+    enrol: () => call("POST", "/standalone-enrollments", "s2", { courseId: "0c0c0c0c-0000-4000-8000-000000000001" }),
+    apply: () => call("POST", "/applications", "s2", { schoolId: u("sA"), programId: u("progA"), message: "again" }),
+    accept: () => call("POST", `/invitations/accept/${token}`, "s2", {}),
+    "switch": () => call("POST", "/me/active-school", "s2", { schoolId: u("sA") }),
+  };
+  const got = [];
+  for (const [k, f] of Object.entries(tries)) { const r = await f(); if (r.status !== 403 || r.json?.code !== "member_suspended") got.push(`${k}: ${show(r)}`); }
+  expect(!got.length, got.join(" | "));
+  expect(one(`select school_id from profiles where id = '${u("s2")}'`) === u("sC") && one(`select status from invitations where token = '${token}'`) === "pending", "moved, or the invitation is used up");
+  // Lifted, each works again.
+  sql(`delete from school_member_suspensions where user_id = '${u("s2")}'`);
+  for (const k of ["enrol", "apply", "accept"]) { const r = await tries[k](); expect(r.status < 300, `${k} once it is lifted: ${show(r)}`); }
+});
+
 process.exit(ctx.finish() ? 1 : 0);

@@ -2,7 +2,7 @@ import { Router, type IRouter } from "express";
 import { attendancePercentOf, tallyAttendance } from "../lib/attendanceStats";
 import { supabaseAdmin } from "../lib/supabase";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
-import { schoolRolesOf, tenantLookupFailed } from "../lib/tenant";
+import { schoolRoleOf, schoolRolesOf, tenantLookupFailed } from "../lib/tenant";
 import { memberNumbersIn } from "../lib/memberNumbers";
 
 const router: IRouter = Router();
@@ -86,6 +86,16 @@ router.get(
       res.status(403).json({ error: "You are not linked to this student" });
       return;
     }
+    // ... and still a student of this school, as in the list of children.
+    try {
+      if ((await schoolRoleOf(studentId, req.schoolId)) !== "student") {
+        res.status(404).json({ error: "Student not found" });
+        return;
+      }
+    } catch {
+      tenantLookupFailed(res);
+      return;
+    }
 
     const thirtyDaysAgo = new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10);
 
@@ -108,7 +118,7 @@ router.get(
         .eq("student_id", studentId)
         .eq("assignments.courses.school_id", schoolId)
         .not("grade", "is", null)
-        .order("graded_at", { ascending: false })
+        .order("graded_at", { ascending: false, nullsFirst: false })
         .limit(10),
       courseIds.length
         ? supabaseAdmin

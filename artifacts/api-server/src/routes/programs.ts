@@ -79,7 +79,7 @@ router.post("/programs", requireAuth, async (req: AuthenticatedRequest, res): Pr
     .from("programs")
     .insert({
       school_id: req.schoolId,
-      name,
+      name: name.trim(),
       code: code ?? null,
       description: description ?? null,
       level: level ?? null,
@@ -285,7 +285,7 @@ router.patch("/programs/:id", requireAuth, async (req: AuthenticatedRequest, res
   }
 
   const updates: Record<string, unknown> = {};
-  if (name !== undefined) updates.name = name;
+  if (name !== undefined) updates.name = name.trim();
   if (code !== undefined) updates.code = code;
   if (description !== undefined) updates.description = description;
   if (level !== undefined) updates.level = level;

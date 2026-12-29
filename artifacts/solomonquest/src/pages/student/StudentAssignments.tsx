@@ -1,3 +1,4 @@
+import { refreshAfterOwnWork } from "@/lib/gradesChanged";
 import { useEffect, useRef, useState } from "react";
 import { attachmentMaxBytes, attachmentMaxLabel } from "@/lib/uploadPolicy";
 import { usePlatformStatus } from "@/lib/platformStatus";
@@ -12,9 +13,7 @@ import {
   useSubmitAssignment,
   useGetMyCourses,
   useListAssignments,
-  getListPendingAssignmentsQueryKey,
   getGetStudentStatsQueryKey,
-  getListAssignmentsQueryKey,
 } from "@workspace/api-client-react";
 import type { Assignment } from "@workspace/api-client-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -62,7 +61,7 @@ import PageHeader from "@/components/layout/PageHeader";
 import { Progress } from "@/components/ui/progress";
 import { DesktopSuggestion } from "@/components/common/DesktopSuggestion";
 import { useKeyboardSafeDialogStyle } from "@/hooks/use-keyboard-safe-dialog";
-import { formatScheduleDate, NotOpenYetNotice } from "@/components/assignments/Schedule";
+import { LockedLabel, NotOpenYetNotice } from "@/components/assignments/Schedule";
 
 type DuePriority = "overdue" | "today" | "soon" | "future" | "none";
 
@@ -387,10 +386,9 @@ export function SubmitDialog({
         onSuccess: () => {
           setSubmitted(true);
           writeAssignmentDraft(userId, assignment.id, "");
-          queryClient.invalidateQueries({ queryKey: getListPendingAssignmentsQueryKey() });
           queryClient.invalidateQueries({ queryKey: getGetStudentStatsQueryKey() });
-          // The course list shows the submitted / graded state.
-          if (assignment.courseId) queryClient.invalidateQueries({ queryKey: getListAssignmentsQueryKey(assignment.courseId) });
+          // The lists show the submitted / graded state, and what waited for this work.
+          refreshAfterOwnWork(queryClient);
         },
         onError: (err: unknown) => {
           toast.error(
@@ -723,6 +721,9 @@ interface EnrichedAssignment extends Assignment, LateInfo {
   /** Start date still ahead: title and dates only, nothing to hand in yet. */
   notOpenYet?: boolean;
   opensAt?: string | null;
+  /** Something earlier in the course has to be done first: likewise. */
+  locked?: boolean;
+  lockTitle?: string | null;
 }
 
 function AssignmentRow({
@@ -837,11 +838,8 @@ function AssignmentRow({
                   </Button>
                 )}
               </div>
-            ) : assignment.notOpenYet ? (
-              <span className="text-xs font-medium text-muted-foreground inline-flex items-center gap-1" data-testid="opens-label">
-                <Lock className="h-3 w-3 shrink-0" />
-                {t("assignment.schedule.opens", { date: formatScheduleDate(assignment.opensAt) })}
-              </span>
+            ) : assignment.notOpenYet || assignment.locked ? (
+              <LockedLabel opensAt={assignment.opensAt} lockTitle={assignment.lockTitle} />
             ) : closedReason ? (
               <span className="text-xs font-medium text-destructive">{closedReason}</span>
             ) : (
@@ -887,7 +885,7 @@ function AssignmentRow({
 export function CourseAssignmentsList({ courseId, courseName }: { courseId: string; courseName: string }) {
   const [submitTarget, setSubmitTarget] = useState<Assignment | null>(null);
 
-  const { data: assignments, isLoading } = useListAssignments(courseId, {
+  const { data: assignments, isLoading, isError, refetch } = useListAssignments(courseId, {
     query: { enabled: !!courseId },
   });
 
@@ -900,6 +898,9 @@ export function CourseAssignmentsList({ courseId, courseName }: { courseId: stri
       </div>
     );
   }
+
+  // Not "no assignments": they couldn't be asked for.
+  if (isError && !assignments) return <LoadFailed onRetry={() => void refetch()} />;
 
   if (!assignments || assignments.length === 0) {
     return (

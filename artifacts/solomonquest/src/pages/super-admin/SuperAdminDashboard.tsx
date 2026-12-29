@@ -420,14 +420,24 @@ export default function SuperAdminDashboard() {
   const [rejectSchoolRequestNotes, setRejectSchoolRequestNotes] = useState("");
   const [rejectingSchoolRequest, setRejectingSchoolRequest] = useState(false);
 
+  // Lists that couldn't be read: "no schools", "no requests" is never said of those.
+  const [failedLists, setFailedLists] = useState<Set<string>>(new Set());
+  const markFailed = useCallback((list: string, yes: boolean) => setFailedLists((was) => {
+    if (was.has(list) === yes) return was;
+    const now = new Set(was);
+    if (yes) now.add(list); else now.delete(list);
+    return now;
+  }), []);
   const fetchSchoolRequests = useCallback(async () => {
     setSchoolRequestsLoading(true);
+    markFailed("schoolRequests", false);
     try {
       const res = await apiFetch("/api/school-requests");
       if (!res.ok) throw new Error();
       setSchoolRequests(await res.json());
     } catch {
       toast.error(t("superAdmin.failedToLoadSchoolRequests"));
+      markFailed("schoolRequests", true);
     } finally {
       setSchoolRequestsLoading(false);
     }
@@ -582,6 +592,7 @@ export default function SuperAdminDashboard() {
 
   const fetchUsage = useCallback(async (days: string) => {
     setUsageLoading(true);
+    markFailed("usage", false);
     try {
       const res = await apiFetch(`/api/super-admin/usage?days=${days}`);
       if (!res.ok) throw new Error();
@@ -589,6 +600,7 @@ export default function SuperAdminDashboard() {
       setUsageSchools(data.schools ?? []);
     } catch {
       toast.error(t("superAdmin.failedToLoadUsageData"));
+      markFailed("usage", true);
     } finally {
       setUsageLoading(false);
     }
@@ -597,6 +609,7 @@ export default function SuperAdminDashboard() {
   const openUsageDrilldown = async (schoolId: string, schoolName: string) => {
     setUsageDrilldown({ schoolId, schoolName });
     setUsageDrilldownLoading(true);
+    markFailed("drilldown", false);
     try {
       const res = await apiFetch(`/api/super-admin/usage/schools/${schoolId}/users?days=${usageDays}`);
       if (!res.ok) throw new Error();
@@ -604,6 +617,7 @@ export default function SuperAdminDashboard() {
       setUsageDrilldownUsers(data.users ?? []);
     } catch {
       toast.error(t("superAdmin.failedToLoadPerUserUsage"));
+      markFailed("drilldown", true);
       setUsageDrilldownUsers([]);
     } finally {
       setUsageDrilldownLoading(false);
@@ -719,6 +733,7 @@ export default function SuperAdminDashboard() {
 
   const fetchSchools = useCallback(async () => {
     setSchoolsLoading(true);
+    markFailed("schools", false);
     try {
       const res = await apiFetch("/api/super-admin/schools");
       if (!res.ok) throw new Error();
@@ -726,6 +741,7 @@ export default function SuperAdminDashboard() {
       setSchools(raw.map((s) => ({ ...s, ownerEmail: s.owner_email ?? null })));
     } catch {
       toast.error(t("superAdmin.failedToLoadSchools"));
+      markFailed("schools", true);
     } finally {
       setSchoolsLoading(false);
     }
@@ -743,6 +759,7 @@ export default function SuperAdminDashboard() {
       return;
     }
     setUsersLoading(true);
+    markFailed("users", false);
     try {
       const res = await apiFetch(`/api/super-admin/users?search=${encodeURIComponent(userSearch.trim())}`);
       if (!res.ok) throw new Error();
@@ -752,7 +769,7 @@ export default function SuperAdminDashboard() {
       setUsers(found.users);
       setMoreUsers(found.more);
     } catch {
-      if (turn === userSearchTurn.current) toast.error(t("superAdmin.failedToLoadUsers"));
+      if (turn === userSearchTurn.current) { toast.error(t("superAdmin.failedToLoadUsers")); markFailed("users", true); }
     } finally {
       if (turn === userSearchTurn.current) setUsersLoading(false);
     }
@@ -760,12 +777,14 @@ export default function SuperAdminDashboard() {
 
   const fetchDeletionRequests = useCallback(async () => {
     setDeletionLoading(true);
+    markFailed("deletion", false);
     try {
       const res = await apiFetch("/api/super-admin/deletion-requests");
       if (!res.ok) throw new Error();
       setDeletionRequests(await res.json());
     } catch {
       toast.error(t("superAdmin.failedToLoadDeletionRequests"));
+      markFailed("deletion", true);
     } finally {
       setDeletionLoading(false);
     }
@@ -773,12 +792,14 @@ export default function SuperAdminDashboard() {
 
   const fetchDomainRequests = useCallback(async () => {
     setDomainRequestsLoading(true);
+    markFailed("domains", false);
     try {
       const res = await apiFetch("/api/super-admin/domain-requests");
       if (!res.ok) throw new Error();
       setDomainRequests(await res.json());
     } catch {
       toast.error(t("superAdmin.failedToLoadDomainRequests"));
+      markFailed("domains", true);
     } finally {
       setDomainRequestsLoading(false);
     }
@@ -786,6 +807,7 @@ export default function SuperAdminDashboard() {
 
   const fetchSubscriptions = useCallback(async () => {
     setSubscriptionsLoading(true);
+    markFailed("subscriptions", false);
     try {
       const res = await apiFetch("/api/super-admin/subscriptions");
       if (!res.ok) throw new Error();
@@ -794,6 +816,7 @@ export default function SuperAdminDashboard() {
       setSubscriptionSchools(data.schools);
     } catch {
       toast.error(t("superAdmin.failedToLoadSubscriptions"));
+      markFailed("subscriptions", true);
     } finally {
       setSubscriptionsLoading(false);
     }
@@ -818,7 +841,8 @@ export default function SuperAdminDashboard() {
         body: JSON.stringify({
           plan: subscriptionForm.plan,
           subscription_status: subscriptionForm.subscription_status,
-          billing_amount_cents: Math.round(parseFloat(subscriptionForm.amount || "0") * 100),
+          // Empty is refused by the server (null), not saved as a price of 0.
+          billing_amount_cents: Math.round(parseFloat(subscriptionForm.amount) * 100),
           trial_ends_at: subscriptionForm.trialEndsAt || null,
         }),
       });
@@ -889,12 +913,14 @@ export default function SuperAdminDashboard() {
 
   const fetchArchive = useCallback(async () => {
     setArchiveLoading(true);
+    markFailed("archive", false);
     try {
       const res = await apiFetch("/api/super-admin/archive");
       if (!res.ok) throw new Error();
       setArchive(await res.json());
     } catch {
       toast.error(t("superAdmin.failedToLoadArchive"));
+      markFailed("archive", true);
     } finally {
       setArchiveLoading(false);
     }
@@ -902,6 +928,7 @@ export default function SuperAdminDashboard() {
 
   const fetchAuditLogs = useCallback(async () => {
     setAuditLoading(true);
+    markFailed("audit", false);
     try {
       const params = new URLSearchParams();
       if (auditDateFrom) params.set("from", auditDateFrom);
@@ -912,6 +939,7 @@ export default function SuperAdminDashboard() {
       setAuditLogs(await res.json());
     } catch {
       toast.error(t("superAdmin.failedToLoadAuditLog"));
+      markFailed("audit", true);
     } finally {
       setAuditLoading(false);
     }
@@ -1726,7 +1754,8 @@ export default function SuperAdminDashboard() {
                     ))}
                   </tbody>
                 </table>
-                {filteredSchools.length === 0 && !schoolsLoading && (
+                {filteredSchools.length === 0 && !schoolsLoading && failedLists.has("schools") && <LoadFailed className="m-4" onRetry={() => void fetchSchools()} />}
+                {filteredSchools.length === 0 && !schoolsLoading && !failedLists.has("schools") && (
                   <EmptyState compact icon={Building2} title={t("superAdmin.noSchoolsFound")} description={t("superAdmin.tryADifferentSearchOrFilter")} className="m-4" />
                 )}
               </div>
@@ -1835,7 +1864,8 @@ export default function SuperAdminDashboard() {
                     ))}
                   </tbody>
                 </table>
-                {schoolRequests.length === 0 && !schoolRequestsLoading && (
+                {schoolRequests.length === 0 && !schoolRequestsLoading && failedLists.has("schoolRequests") && <LoadFailed className="m-4" onRetry={() => void fetchSchoolRequests()} />}
+                {schoolRequests.length === 0 && !schoolRequestsLoading && !failedLists.has("schoolRequests") && (
                   <p className="text-muted-foreground text-sm text-center py-8">{t("superAdmin.noSchoolRequests")}</p>
                 )}
               </div>
@@ -1959,7 +1989,8 @@ export default function SuperAdminDashboard() {
                     ))}
                   </tbody>
                 </table>
-                {filteredUsers.length === 0 && !usersLoading && (
+                {filteredUsers.length === 0 && !usersLoading && failedLists.has("users") && <LoadFailed className="m-4" onRetry={() => void fetchUsers()} />}
+                {filteredUsers.length === 0 && !usersLoading && !failedLists.has("users") && (
                   <div data-testid={userSearchReady ? "people-none" : "people-search-hint"}>
                     {userSearchReady ? (
                       <EmptyState compact icon={Users} title={t("superAdmin.noUsersFound")} description={t("superAdmin.tryADifferentSearchOrFilter")} className="m-4" />
@@ -2022,7 +2053,8 @@ export default function SuperAdminDashboard() {
                     ))}
                   </tbody>
                 </table>
-                {deletionRequests.length === 0 && !deletionLoading && (
+                {deletionRequests.length === 0 && !deletionLoading && failedLists.has("deletion") && <LoadFailed className="m-4" onRetry={() => void fetchDeletionRequests()} />}
+                {deletionRequests.length === 0 && !deletionLoading && !failedLists.has("deletion") && (
                   <p className="text-muted-foreground text-sm text-center py-8">{t("superAdmin.noDeletionRequests")}</p>
                 )}
               </div>
@@ -2084,7 +2116,8 @@ export default function SuperAdminDashboard() {
                     ))}
                   </tbody>
                 </table>
-                {subscriptionSchools.length === 0 && !subscriptionsLoading && (
+                {subscriptionSchools.length === 0 && !subscriptionsLoading && failedLists.has("subscriptions") && <LoadFailed className="m-4" onRetry={() => void fetchSubscriptions()} />}
+                {subscriptionSchools.length === 0 && !subscriptionsLoading && !failedLists.has("subscriptions") && (
                   <EmptyState compact icon={Building2} title={t("superAdmin.noSchoolsYet")} className="m-4" />
                 )}
               </div>
@@ -2136,7 +2169,8 @@ export default function SuperAdminDashboard() {
                     ))}
                   </tbody>
                 </table>
-                {domainRequests.length === 0 && !domainRequestsLoading && (
+                {domainRequests.length === 0 && !domainRequestsLoading && failedLists.has("domains") && <LoadFailed className="m-4" onRetry={() => void fetchDomainRequests()} />}
+                {domainRequests.length === 0 && !domainRequestsLoading && !failedLists.has("domains") && (
                   <p className="text-muted-foreground text-sm text-center py-8">{t("superAdmin.noDomainRequests")}</p>
                 )}
               </div>
@@ -2210,7 +2244,8 @@ export default function SuperAdminDashboard() {
                     ))}
                   </tbody>
                 </table>
-                {usageSchools.length === 0 && !usageLoading && (
+                {usageSchools.length === 0 && !usageLoading && failedLists.has("usage") && <LoadFailed className="m-4" onRetry={() => void fetchUsage(usageDays)} />}
+                {usageSchools.length === 0 && !usageLoading && !failedLists.has("usage") && (
                   <p className="text-muted-foreground text-sm text-center py-8">{t("superAdmin.noUsageRecordedInThisPeriod")}</p>
                 )}
               </div>
@@ -2292,7 +2327,8 @@ export default function SuperAdminDashboard() {
                     ))}
                   </tbody>
                 </table>
-                {archive.length === 0 && !archiveLoading && (
+                {archive.length === 0 && !archiveLoading && failedLists.has("archive") && <LoadFailed className="m-4" onRetry={() => void fetchArchive()} />}
+                {archive.length === 0 && !archiveLoading && !failedLists.has("archive") && (
                   <p className="text-muted-foreground text-sm text-center py-8">{t("superAdmin.archiveIsEmpty")}</p>
                 )}
               </div>
@@ -2384,7 +2420,8 @@ export default function SuperAdminDashboard() {
                     ))}
                   </tbody>
                 </table>
-                {auditLogs.length === 0 && !auditLoading && (
+                {auditLogs.length === 0 && !auditLoading && failedLists.has("audit") && <LoadFailed className="m-4" onRetry={() => void fetchAuditLogs()} />}
+                {auditLogs.length === 0 && !auditLoading && !failedLists.has("audit") && (
                   <EmptyState compact icon={FileText} title={t("superAdmin.noAuditLogsFound")} description={t("superAdmin.tryADifferentSearchOrFilter")} className="m-4" />
                 )}
               </div>
@@ -2881,7 +2918,8 @@ export default function SuperAdminDashboard() {
                 </tbody>
               </table>
             )}
-            {!usageDrilldownLoading && (usageDrilldownUsers ?? []).length === 0 && (
+            {!usageDrilldownLoading && (usageDrilldownUsers ?? []).length === 0 && failedLists.has("drilldown") && <LoadFailed className="m-4" onRetry={() => void openUsageDrilldown(usageDrilldown!.schoolId, usageDrilldown!.schoolName)} />}
+                {!usageDrilldownLoading && (usageDrilldownUsers ?? []).length === 0 && !failedLists.has("drilldown") && (
               <p className="text-muted-foreground text-sm text-center py-6">{t("superAdmin.noUsageRecordedForThisSchool")}</p>
             )}
           </div>

@@ -26,7 +26,9 @@ import {
   resetOpenNoticeIfNeeded,
   announceIfOpen,
   lockAssignmentView,
+  lockedAssignmentView,
 } from "../lib/availability";
+import { lockedItemError, lockedItems } from "../lib/courseProgress";
 
 const router: IRouter = Router();
 
@@ -282,8 +284,9 @@ async function withStudentView<T extends { id: unknown; dueDate: unknown }>(
 ): Promise<(T & Record<string, unknown>)[]> {
   const ids = items.map((a) => a.id as string);
   if (ids.length === 0) return items as (T & Record<string, unknown>)[];
-  const [extensions, subsRes] = await Promise.all([
+  const [extensions, locks, subsRes] = await Promise.all([
     getStudentExtensions(studentId, ids),
+    lockedItems(studentId, "assignment", ids),
     supabaseAdmin.from("submissions").select("*").eq("student_id", studentId).in("assignment_id", ids),
   ]);
   const subByAssignment = new Map((subsRes.data ?? []).map((s) => [s.assignment_id as string, s as Record<string, unknown>]));
@@ -292,10 +295,14 @@ async function withStudentView<T extends { id: unknown; dueDate: unknown }>(
     const due = effectiveDueDate(a.dueDate as string | null, ext);
     const sub = subByAssignment.get(a.id as string);
     const handedIn = !!sub && (sub.status === "submitted" || sub.status === "graded");
-    // Before its start date a student sees the title and dates only.
+    const lock = locks.get(a.id as string);
+    // Before its start date, or while something else in the course comes
+    // first, a student sees the title and dates only.
     const shown = isNotOpenYet({ available_from: (a as Record<string, unknown>).availableFrom })
       ? lockAssignmentView(a as Record<string, unknown>)
-      : { ...a, notOpenYet: false, opensAt: null };
+      : lock && !handedIn
+        ? lockedAssignmentView(a as Record<string, unknown>, lock)
+        : { ...a, notOpenYet: false, opensAt: null, locked: false };
     // Role Permissions: "Grades" off for this role hides the mark, feedback and penalty.
     const graded = hideGrades ? undefined : sub;
     return {
@@ -666,6 +673,7 @@ router.get("/assignments/:id", requireAuth, async (req: AuthenticatedRequest, re
 interface WatchAssignmentRow {
   id: string;
   course_id: string;
+  is_published?: boolean | null;
   assignment_type: string | null;
   require_full_watch: boolean | null;
   points_possible: number | null;
@@ -680,6 +688,18 @@ async function loadWatchAssignment(id: string): Promise<WatchAssignmentRow | nul
   // along once their migrations are applied and are simply absent before.
   const { data } = await supabaseAdmin.from("assignments").select("*").eq("id", id).maybeSingle();
   return (data as WatchAssignmentRow | null) ?? null;
+}
+
+/** Is this student in the course now? */
+async function takesCourse(courseId: string, studentId: string): Promise<boolean> {
+  const { data } = await supabaseAdmin
+    .from("course_enrollments")
+    .select("course_id")
+    .eq("course_id", courseId)
+    .eq("student_id", studentId)
+    .eq("status", "active")
+    .maybeSingle();
+  return !!data;
 }
 
 /** The teacher-saved video length, or null when none is stored. */
@@ -714,9 +734,13 @@ router.get("/assignments/:id/watch-progress", requireAuth, async (req: Authentic
       .maybeSingle(),
     loadWatchAssignment(assignmentId),
   ]);
-  // In the school the student is working in (someone who studies in two schools).
-  if (!assignment || !(await courseHere(assignment.course_id as string, req))) {
+  // In the school the student is working in (someone who studies in two schools), and never a draft.
+  if (!assignment || assignment.is_published !== true || !(await courseHere(assignment.course_id as string, req))) {
     res.status(404).json({ error: "Assignment not found" });
+    return;
+  }
+  if (!(await takesCourse(assignment.course_id, req.userId))) {
+    res.status(403).json({ error: "You are not enrolled in this course" });
     return;
   }
   const trueDuration = assignment ? assignmentVideoDuration(assignment) : null;
@@ -755,8 +779,8 @@ router.post("/assignments/:id/watch-progress", requireAuth, async (req: Authenti
   }
 
   const assignment = await loadWatchAssignment(assignmentId);
-  // Watched from inside the assignment's school, like handing it in.
-  if (!assignment || !(await courseHere(assignment.course_id as string, req))) {
+  // Watched from inside the assignment's school and once published, like handing it in.
+  if (!assignment || assignment.is_published !== true || !(await courseHere(assignment.course_id as string, req))) {
     res.status(404).json({ error: "Assignment not found" });
     return;
   }
@@ -785,16 +809,15 @@ router.post("/assignments/:id/watch-progress", requireAuth, async (req: Authenti
   // Same enrollment check submissions.ts uses for POST /submissions — only
   // an actively enrolled student may record progress against this
   // assignment's course.
-  const { data: enrollment } = await supabaseAdmin
-    .from("course_enrollments")
-    .select("course_id")
-    .eq("course_id", assignment.course_id as string)
-    .eq("student_id", studentId)
-    .eq("status", "active")
-    .maybeSingle();
-
-  if (!enrollment) {
+  if (!(await takesCourse(assignment.course_id, studentId))) {
     res.status(403).json({ error: "You are not enrolled in this course" });
+    return;
+  }
+
+  // Waits for something else in the course: not handed out yet either.
+  const lockError = await lockedItemError(assignment.course_id, studentId, { type: "assignment", id: assignmentId });
+  if (lockError) {
+    res.status(403).json({ error: lockError, code: "locked" });
     return;
   }
 

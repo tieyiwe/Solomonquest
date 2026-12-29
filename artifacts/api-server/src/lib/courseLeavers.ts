@@ -45,6 +45,25 @@ export async function studentsNow(role: string | null | undefined, courseIds: st
   return (courseId, studentId) => now.has(`${courseId}:${studentId}`);
 }
 
+/**
+ * The first `limit` rows that pass `keep`, read 200 at a time in the query's
+ * order. Cut first and left out after, a short list ("the 5 newest to grade")
+ * was empty while the newest were all by students who left.
+ */
+export async function firstKept<T>(
+  limit: number,
+  page: (from: number, to: number) => PromiseLike<{ data: unknown; error: { message: string } | null }>,
+  keep: (row: T) => boolean
+): Promise<T[]> {
+  const out: T[] = [];
+  for (let from = 0; out.length < limit; from += 200) {
+    const rows = (must((await page(from, from + 199)) as { data: T[] | null; error: { message: string } | null }) ?? []) as T[];
+    out.push(...rows.filter(keep));
+    if (rows.length < 200) break;
+  }
+  return out.slice(0, limit);
+}
+
 /** The refusal for a teacher opening or marking the work of someone who left. */
 export const STUDENT_LEFT = { code: "student_left", error: "This student is no longer in the course. Their grades are under Students who left, in the gradebook." } as const;
 

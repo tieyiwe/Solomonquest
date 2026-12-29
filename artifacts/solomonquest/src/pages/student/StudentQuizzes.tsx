@@ -9,9 +9,9 @@ import { supabase } from "@/lib/supabase";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { ClipboardList, Clock, FileQuestion, Lock } from "lucide-react";
+import { ClipboardList, Clock, FileQuestion } from "lucide-react";
 import { t } from "@/i18n";
-import { formatScheduleDate } from "@/components/assignments/Schedule";
+import { formatScheduleDate, LockedLabel } from "@/components/assignments/Schedule";
 
 // Raw quizzes rows from GET /quizzes?course_id= (students only get
 // published ones).
@@ -26,6 +26,9 @@ interface QuizRow {
   /** Set by the API before the quiz's start date (title and dates only). */
   not_open_yet?: boolean;
   opens_at?: string | null;
+  /** ... or while something earlier in the course has to be done first. */
+  locked?: boolean;
+  lock_title?: string | null;
 }
 
 async function fetchQuizzes(courseId: string): Promise<QuizRow[]> {
@@ -95,11 +98,8 @@ export default function StudentQuizzes() {
                         {quiz.due_date ? <span>{t("assignment.schedule.dueOn", { date: formatScheduleDate(quiz.due_date) })}</span> : null}
                       </div>
                     </div>
-                    {quiz.not_open_yet ? (
-                      <span className="shrink-0 text-xs font-medium text-muted-foreground inline-flex items-center gap-1" data-testid="opens-label">
-                        <Lock className="h-3 w-3 shrink-0" />
-                        {t("assignment.schedule.opens", { date: formatScheduleDate(quiz.opens_at) })}
-                      </span>
+                    {quiz.not_open_yet || quiz.locked ? (
+                      <LockedLabel opensAt={quiz.opens_at} lockTitle={quiz.lock_title} />
                     ) : (
                       <Button size="sm" asChild className="shrink-0">
                         <Link href={`/dashboard/student/quiz/${quiz.id}`}>{t("common.open")}</Link>

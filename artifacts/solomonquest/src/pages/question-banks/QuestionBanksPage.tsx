@@ -313,10 +313,13 @@ function ImportQuizDialog({
             </Select>
           </div>
         </div>
+        {quizzes.isError && !quizzes.data && <LoadFailed onRetry={() => void quizzes.refetch()} />}
         {quizId && (
           <div className="max-h-[40vh] space-y-1 overflow-y-auto rounded-md border p-2">
             {quiz.isLoading ? (
               <p className="p-4 text-center text-sm text-muted-foreground">{t("common.loading")}</p>
+            ) : quiz.isError && !quiz.data ? (
+              <LoadFailed onRetry={() => void quiz.refetch()} />
             ) : qs.length === 0 ? (
               <p className="p-4 text-center text-sm text-muted-foreground">{t("questionBank.quizNoQuestions")}</p>
             ) : (

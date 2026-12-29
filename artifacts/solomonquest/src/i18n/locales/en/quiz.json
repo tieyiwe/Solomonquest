@@ -130,6 +130,7 @@
     "points": "Points",
     "saveMarks": "Save marks",
     "marksSaved": "Marks saved",
-    "marksError": "Couldn't save the marks. Try again."
+    "marksError": "Couldn't save the marks. Try again.",
+    "markedMeanwhile": "Someone else has just marked one of these answers. Save again to replace their mark."
   }
 }

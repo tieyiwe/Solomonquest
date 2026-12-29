@@ -1,10 +1,11 @@
-import { studentsNow } from "../lib/courseLeavers";
+import { firstKept, studentsNow } from "../lib/courseLeavers";
 import { Router, type IRouter } from "express";
 import { withoutHiddenCourses } from "../lib/deletedPrograms";
 import { attendancePercentOf, tallyAttendance } from "../lib/attendanceStats";
 import { supabaseAdmin } from "../lib/supabase";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
-import { countMembersWithRole, memberProfiles } from "../lib/memberships";
+import { must } from "../lib/must";
+import { memberProfiles } from "../lib/memberships";
 
 const router: IRouter = Router();
 
@@ -154,51 +155,25 @@ router.get("/analytics/admin", requireAuth, async (req: AuthenticatedRequest, re
     const oneWeekAgo = new Date();
     oneWeekAgo.setDate(oneWeekAgo.getDate() - 7);
 
-    // Scoped to this school's assignments — previously counted every
-    // submission on the platform, so the number leaked (and was wrong for)
-    // every other school's activity.
-    let active_this_week: number | null = 0;
-    if (courseIds.length > 0) {
-      const { data: weekAssigns } = await supabaseAdmin
-        .from("assignments")
-        .select("id")
-        .in("course_id", courseIds);
-      const weekAssignIds = (weekAssigns ?? []).map((a: any) => a.id as string);
-      if (weekAssignIds.length > 0) {
-        const { count } = await supabaseAdmin
-          .from("submissions")
-          .select("student_id", { count: "exact", head: true })
-          .in("assignment_id", weekAssignIds)
-          .gte("submitted_at", oneWeekAgo.toISOString());
-        active_this_week = count;
-      }
-    }
-
-    // Avg assignments submitted per student
+    // About the school's students, by membership (a student working in another
+    // of their schools right now is still a student here; one who left isn't).
+    // "Active this week" is people: five assignments handed in by one student
+    // counted as five.
+    let active_this_week = 0;
     let avg_assignments_submitted = 0;
-    // By membership: a student working in another of their schools right now is still a student here.
-    const totalStudentsCount = schoolId ? await countMembersWithRole(schoolId, "student") : 0;
-
-    if ((totalStudentsCount ?? 0) > 0 && courseIds.length > 0) {
-      const allAssignIds: string[] = [];
-      const { data: allAssigns } = await supabaseAdmin
-        .from("assignments")
-        .select("id")
-        .in("course_id", courseIds);
-      allAssignIds.push(...(allAssigns ?? []).map((a: any) => a.id as string));
-
-      if (allAssignIds.length > 0) {
-        const { count: totalSubs } = await supabaseAdmin
-          .from("submissions")
-          .select("*", { count: "exact", head: true })
-          .in("assignment_id", allAssignIds);
-
-        avg_assignments_submitted = Math.round(((totalSubs ?? 0) / (totalStudentsCount ?? 1)) * 10) / 10;
-      }
+    const students = new Set(schoolId ? (await memberProfiles(schoolId, "student", "id")).map((p) => p.id as string) : []);
+    if (students.size > 0 && courseIds.length > 0) {
+      const handedIn = must(await supabaseAdmin
+        .from("submissions")
+        .select("student_id, submitted_at, assignments!inner(course_id)")
+        .in("assignments.course_id", courseIds)) ?? [];
+      const theirs = handedIn.filter((r) => students.has(r.student_id as string));
+      active_this_week = new Set(theirs.filter((r) => r.submitted_at && new Date(r.submitted_at as string) >= oneWeekAgo).map((r) => r.student_id)).size;
+      avg_assignments_submitted = Math.round((theirs.length / students.size) * 10) / 10;
     }
 
     const student_activity = {
-      active_this_week: active_this_week ?? 0,
+      active_this_week,
       avg_assignments_submitted,
     };
 
@@ -385,6 +360,7 @@ router.get("/analytics/teacher", requireAuth, async (req: AuthenticatedRequest, 
 
       const attendByCourse: Record<string, any[]> = {};
       for (const a of attendanceData ?? []) {
+        if (!now(a.course_id, a.student_id)) continue;
         if (!attendByCourse[(a as any).course_id]) attendByCourse[(a as any).course_id] = [];
         attendByCourse[(a as any).course_id].push(a);
       }
@@ -513,17 +489,22 @@ router.get("/analytics/teacher", requireAuth, async (req: AuthenticatedRequest, 
 
       const rAssignIds = Object.keys(assignIdToTitle);
       if (rAssignIds.length > 0) {
-        const { data: rSubs } = await supabaseAdmin
-          .from("submissions")
-          // profiles has no full_name column — selecting it made PostgREST
-          // reject the whole query, so recent_submissions was always [].
-          .select("assignment_id, student_id, submitted_at, grade, profiles:student_id(first_name, last_name)")
-          .in("assignment_id", rAssignIds)
-          .order("submitted_at", { ascending: false })
-          .limit(100);
         const now = await studentsNow("teacher", myCourseIds);
+        const rSubs = await firstKept<any>(
+          10,
+          (from, to) => supabaseAdmin
+            .from("submissions")
+            // profiles has no full_name column — selecting it made PostgREST
+            // reject the whole query, so recent_submissions was always [].
+            .select("assignment_id, student_id, submitted_at, grade, profiles:student_id(first_name, last_name), assignments:assignment_id!inner(course_id)")
+            .in("assignments.course_id", myCourseIds)
+            .order("submitted_at", { ascending: false, nullsFirst: false })
+            .order("id")
+            .range(from, to),
+          (s) => now(rCourseOf.get(s.assignment_id), s.student_id)
+        );
 
-        recent_submissions = (rSubs ?? []).filter((s: any) => now(rCourseOf.get(s.assignment_id), s.student_id)).slice(0, 10).map((s: any) => {
+        recent_submissions = rSubs.map((s: any) => {
           const profile = Array.isArray(s.profiles) ? s.profiles[0] : s.profiles;
           const name = `${profile?.first_name ?? ""} ${profile?.last_name ?? ""}`.trim() || "Unknown";
           const percent = percentOf(s.grade, rPointsOf.get(s.assignment_id));

@@ -130,6 +130,7 @@
     "points": "Puntos",
     "saveMarks": "Guardar calificaciones",
     "marksSaved": "Calificaciones guardadas",
-    "marksError": "No se pudieron guardar las calificaciones. Inténtalo de nuevo."
+    "marksError": "No se pudieron guardar las calificaciones. Inténtalo de nuevo.",
+    "markedMeanwhile": "Otra persona acaba de calificar una de estas respuestas. Guarda de nuevo para reemplazar su calificación."
   }
 }

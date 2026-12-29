@@ -79,6 +79,7 @@ import { sendSponsorStatus, sendSponsorThankYou } from "../lib/givingEmails";
 import { deliver } from "../lib/notifications";
 import { studentLimit } from "../lib/platformLimits";
 import { schoolRoleOf, tenantLookupFailed } from "../lib/tenant";
+import { isSuspendedIn, MEMBER_SUSPENDED } from "../lib/memberSuspensions";
 import { approveWaitingEnrollment, completeEnrollment, declineEnrollment, describeEnrollment, hasStandaloneEnrollment, loadEnrollableCourse } from "../lib/standaloneEnrollment";
 
 const router: IRouter = Router();
@@ -608,6 +609,16 @@ router.post(
         locale: await recipientLocale(userId),
         applicationId: applicationIdFor(`sponsor:${userId}`, checked.prepared, (req.body as SubmissionBody).requestId),
       });
+      return;
+    }
+    // Suspended by this very school: the school lifts that first (they would pay the fee for a place they can't use).
+    try {
+      if (await isSuspendedIn(userId, checked.prepared.schoolId)) {
+        res.status(403).json(MEMBER_SUSPENDED);
+        return;
+      }
+    } catch {
+      tenantLookupFailed(res);
       return;
     }
     const needed = await prerequisiteFor(checked.prepared, userId);

@@ -10,6 +10,7 @@ import {
   LifeBuoy, BookOpenCheck, Clock, Zap, Sparkles,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { LoadFailed } from "@/components/common/States";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/lib/supabase";
 import { apiJson } from "@/lib/apiClient";
@@ -50,7 +51,7 @@ async function runSearch(q: string): Promise<SearchResponse> {
   const res = await fetch(`/api/search?q=${encodeURIComponent(q)}`, {
     headers: { Authorization: `Bearer ${session?.access_token ?? ""}` },
   });
-  if (!res.ok) return EMPTY_RESULTS;
+  if (!res.ok) throw new Error(String(res.status));
   return res.json();
 }
 
@@ -149,6 +150,9 @@ export function GlobalSearch() {
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<SearchResponse>(EMPTY_RESULTS);
   const [isLoading, setIsLoading] = useState(false);
+  // "No results" is only said when the search answered.
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const requestIdRef = useRef(0);
   const { entries } = useNavIndex();
@@ -179,6 +183,7 @@ export function GlobalSearch() {
     if (!open) return;
     const trimmed = query.trim();
     if (debounceRef.current) clearTimeout(debounceRef.current);
+    setFailed(false);
 
     if (trimmed.length < 2) {
       setResults(EMPTY_RESULTS);
@@ -193,6 +198,11 @@ export function GlobalSearch() {
         .then((data) => {
           if (requestIdRef.current === thisRequestId) setResults(data);
         })
+        .catch(() => {
+          if (requestIdRef.current !== thisRequestId) return;
+          setResults(EMPTY_RESULTS);
+          setFailed(true);
+        })
         .finally(() => {
           if (requestIdRef.current === thisRequestId) setIsLoading(false);
         });
@@ -201,7 +211,7 @@ export function GlobalSearch() {
     return () => {
       if (debounceRef.current) clearTimeout(debounceRef.current);
     };
-  }, [query, open]);
+  }, [query, open, attempt]);
 
   const closeAndReset = useCallback(() => {
     setOpen(false);
@@ -241,7 +251,7 @@ export function GlobalSearch() {
   const hasRecords =
     results.users.length + results.courses.length + results.submissions.length + work.length +
       (results.programs?.length ?? 0) + (results.applications?.length ?? 0) + (results.announcements?.length ?? 0) > 0;
-  const nothing = !!trimmedQuery && !pageHits.length && !actionHits.length && !hasRecords && !help.length && !isLoading;
+  const nothing = !!trimmedQuery && !pageHits.length && !actionHits.length && !hasRecords && !help.length && !isLoading && !failed;
 
   const entryItem = (e: NavEntry, group: string) => {
     const Icon = e.icon;
@@ -365,6 +375,7 @@ export function GlobalSearch() {
                 {trimmedQuery.length === 1 && !pageHits.length && !actionHits.length && (
                   <p className="py-6 text-center text-sm text-muted-foreground">{t("search.minChars")}</p>
                 )}
+                {failed && <LoadFailed onRetry={() => setAttempt((n) => n + 1)} className="m-2" />}
                 {nothing && trimmedQuery.length > 1 && (
                   <div className="flex flex-col items-center gap-2 py-10 text-center text-sm text-muted-foreground">
                     <Sparkles className="h-5 w-5" aria-hidden="true" />

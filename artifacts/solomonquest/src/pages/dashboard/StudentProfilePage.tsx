@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { toast } from "sonner";
+import { LoadFailed } from "@/components/common/States";
 import { Copy, BookOpen, ClipboardList } from "lucide-react";
 import { Link } from "wouter";
 import { t, hasKey } from "@/i18n";
@@ -65,9 +66,12 @@ export default function StudentProfilePage() {
   const [courses, setCourses] = useState<Course[]>([]);
   const [applications, setApplications] = useState<Application[]>([]);
   const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     if (!user) return;
+    setFailed(false);
     Promise.all([
       apiFetch<Profile>(`/api/users/${user.id}`),
       // /courses/my = the courses this student is actually enrolled in
@@ -81,10 +85,10 @@ export default function StudentProfilePage() {
       setProfile(prof);
       setCourses(courseList ?? []);
       setApplications(apps ?? []);
-    }).catch((e) => {
-      toast.error(e.message ?? t("profile.student.loadFailed"));
+    }).catch(() => {
+      setFailed(true);
     }).finally(() => setLoading(false));
-  }, [user]);
+  }, [user, attempt]);
 
   function copyUniqueId() {
     const uid = profile?.uniqueStudentId ?? "";
@@ -102,7 +106,7 @@ export default function StudentProfilePage() {
   if (!profile) {
     return (
       <div className="min-h-screen flex items-center justify-center">
-        <p className="text-muted-foreground">{t("profile.student.notFound")}</p>
+        {failed ? <LoadFailed onRetry={() => setAttempt((n) => n + 1)} /> : <p className="text-muted-foreground">{t("profile.student.notFound")}</p>}
       </div>
     );
   }

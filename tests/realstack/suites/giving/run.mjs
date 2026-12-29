@@ -540,6 +540,17 @@ await check("sponsor's address taken by an unconfirmed sign-up: the stranger's p
   expect(pw() !== before && pw().length > 0, "the stranger's password was replaced");
 });
 
+await check("a school with thousands of gifts and sponsors sees them all, also with a thousand card payments nobody finished in between", async () => {
+  sql(`insert into donations (school_id, donor_name, donor_email, amount_cents, method, status, reference, created_at) select '${u("sA")}', 'Old ' || g, 'old' || g || '@give.test', 500, 'other', 'received', 'OLD' || g, now() - interval '300 days' + g * interval '1 minute' from generate_series(1, 1200) g;
+    insert into donations (school_id, donor_name, donor_email, amount_cents, method, status, reference, created_at) select '${u("sA")}', 'Gone ' || g, 'gone' || g || '@give.test', 500, 'card', 'pending', 'GONE' || g, now() - g * interval '1 minute' from generate_series(1, 1000) g;`);
+  const { donations } = ok(await call("GET", "/giving/donations", "adminA"), "donations");
+  expect(donations.length === 1200 && new Set(donations.map((d) => d.reference)).size === 1200, `${donations.length} of 1200 gifts`);
+  sql(`with apps as (insert into student_applications (school_id, applicant_first_name, applicant_last_name, applicant_email, status, email_verified_at) select '${u("sA")}', 'Stu' || g, 'Dent', 'stu' || g || '@give.test', 'submitted', now() from generate_series(1, 1100) g returning id)
+    insert into application_sponsors (application_id, school_id, first_name, last_name, email, phone, relationship, percent) select id, '${u("sA")}', 'Spo', 'Nsor', 'sp@give.test', '+15550102030', 'friend', 60 from apps`);
+  const { sponsorships } = ok(await call("GET", "/giving/sponsorships", "adminA"), "sponsorships");
+  expect(sponsorships.length === 1100, `${sponsorships.length} of 1100 sponsors`);
+});
+
 
 fakeStripe.close();
 process.exit(ctx.finish() ? 1 : 0);

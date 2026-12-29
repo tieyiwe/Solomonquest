@@ -534,7 +534,8 @@ begin
       using (
         public.current_user_role() = 'super_admin'
         or (public.current_user_role() in ('admin', 'teacher')
-            and school_id = public.current_user_school_id())
+            and school_id = public.current_user_school_id()
+            and public.role_feature_on('courses')) -- not a suspended or deleted school's (courses-door.sql)
       );
     grant select on public.courses to authenticated;
   end if;

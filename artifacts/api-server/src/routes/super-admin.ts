@@ -16,8 +16,8 @@ import { logger } from "../lib/logger";
 import { openAndTellSoon } from "../lib/scheduledOpenings";
 import { notifyUsers } from "../lib/notifications";
 import { msg } from "../i18n";
-import { becameOwner, OWNS_SCHOOL, refuseOwnerDemotion } from "../lib/ownerRole";
-import { closeOpenInvitations, isMembershipRole, memberIdsWithRole, schoolHeadcount, setMemberRole, unassignFromSchoolCourses, upsertMembership } from "../lib/memberships";
+import { becameOwner, OWNS_SCHOOL, refuseOwnerDemotion, refuseParentRole } from "../lib/ownerRole";
+import { clearTestMode, closeOpenInvitations, isMembershipRole, memberIdsWithRole, schoolHeadcount, setMemberRole, unassignFromSchoolCourses, upsertMembership } from "../lib/memberships";
 import { invalidateCachedProfile, invalidateCachedProfilesForSchool } from "../lib/profileCache";
 import { invalidateFeatureCache } from "../lib/featureFlags";
 import { isMissingRelation } from "../lib/tuitionLedger";
@@ -833,6 +833,7 @@ router.patch(
       // supervisor or a super admin (lib/ownerRole.ts): ownership is handed
       // over first, or moved with the recorded override.
       if (await refuseOwnerDemotion(res, id, role, (profile.school_id as string | null) ?? null)) return;
+      if (refuseParentRole(res, profile.role as string | null, role)) return;
 
       // A school role for someone who has one: changed in the school they
       // are working in, named, in one step (sq_set_member_role). The profile's
@@ -870,6 +871,7 @@ router.patch(
 
         // Keep the active school's membership in step with the new role.
         if (profile.school_id && role !== "super_admin") await upsertMembership(id, profile.school_id as string, role);
+        if (profile.role !== role) await clearTestMode(id);
       }
       // A supervisor moved to another role loses their platform permissions.
       if (profile.role === "platform_supervisor") {

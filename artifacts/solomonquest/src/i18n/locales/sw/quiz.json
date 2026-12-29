@@ -130,6 +130,7 @@
     "points": "Alama",
     "saveMarks": "Hifadhi alama",
     "marksSaved": "Alama zimehifadhiwa",
-    "marksError": "Imeshindwa kuhifadhi alama. Jaribu tena."
+    "marksError": "Imeshindwa kuhifadhi alama. Jaribu tena.",
+    "markedMeanwhile": "Mtu mwingine amesahihisha mojawapo ya majibu haya sasa hivi. Hifadhi tena ili kubadilisha alama yake."
   }
 }
