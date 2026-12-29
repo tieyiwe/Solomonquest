@@ -300,12 +300,13 @@ await check("forgot password: the link works for ten minutes, once, and only as 
   expect((await verify()) === 200 && (await verify()) === 403, "the token opened twice, or never");
 });
 
-await check("forgot password asked from a school's own address: only that school's own people get a link to it; everyone else gets ours", async () => {
+await check("forgot password asked from a school's own address: the link opens on ours, for everybody: the school runs its own", async () => {
   let ip = 0;
   ctx.emails.length = 0;
   sql(`update schools set custom_domain = 'beta-school.test', custom_domain_status = 'verified' where id = '${u("sB")}';
        insert into school_memberships (user_id, school_id, role) values ('${u("tB")}', '${u("sA")}', 'teacher') on conflict do nothing;
-       insert into auth.users (id, email) values (gen_random_uuid(), 'noschool@x.test')`);
+       insert into auth.users (id, email) values (gen_random_uuid(), 'noschool@x.test'), (gen_random_uuid(), 'named@x.test');
+       insert into profiles (id, email) select id, email from auth.users where email = 'named@x.test' on conflict (id) do nothing`);
   const hostFor = async (to) => {
     const r = await raw("POST", "/auth/forgot-password", null, { email: to }, { "X-Forwarded-For": `10.91.0.${++ip}`, Origin: "https://beta-school.test" });
     expect(r.status === 200 && JSON.stringify(r.json) === '{"ok":true}', `${to}: ${show(r)}`);
@@ -313,10 +314,12 @@ await check("forgot password asked from a school's own address: only that school
     for (let i = 0; i < 40 && !m; i++) { m = ctx.emails.find((x) => x.to.toLowerCase() === to.toLowerCase()); if (!m) await new Promise((d) => setTimeout(d, 50)); }
     return m ? new URL(m.html.match(/href="([^"]*reset-password[^"]*)"/)[1]).host : "no e-mail";
   };
-  expect((await hostFor("sb1@x.test")) === "beta-school.test", "the school's own student isn't taken back to it");
+  // Somebody can be made a member without a word of theirs: named as a sponsor and approved, they are a parent
+  // of that school and of no other (lib/sponsorship.ts). And whoever runs the address isn't always the owner.
+  sql(`insert into school_memberships (user_id, school_id, role) select id, '${u("sB")}', 'parent' from auth.users where email = 'named@x.test'; update schools set owner_id = '${u("adminB")}' where id = '${u("sB")}'`);
   const wrong = [];
-  // Another school's admin and student, platform staff, a teacher of both schools, an account of no school.
-  for (const to of ["adminA@x.test", "s1@x.test", "boss2@x.test", "tB@x.test", "noschool@x.test"]) { const host = await hostFor(to); if (host === "beta-school.test" || host === "no e-mail") wrong.push(`${to} (${host})`); }
+  // Its own student, its owner, somebody only named as a sponsor; another school's admin and student, platform staff, a teacher of both schools, an account of no school.
+  for (const to of ["sb1@x.test", "adminB@x.test", "named@x.test", "adminA@x.test", "s1@x.test", "boss2@x.test", "tB@x.test", "noschool@x.test"]) { const host = await hostFor(to); if (host === "beta-school.test" || host === "no e-mail") wrong.push(`${to} (${host})`); }
   expect(!wrong.length, `their link, with its token, opens on another school's server: ${wrong.join(", ")}`);
 });
 
