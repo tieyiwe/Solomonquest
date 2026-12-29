@@ -5,7 +5,8 @@ import { supabaseAdmin } from "./supabase";
  * Late-work rules and per-student extensions (late-work-and-alerts.sql).
  *
  * Effective due date for a student = the later of the assignment's due_date
- * and their extension's extended_due_at, if they have one. Lateness is measured against
+ * and their extension's extended_due_at, if they have one (an assignment
+ * without a due_date can't be handed in late). Lateness is measured against
  * the effective due date. The hard cutoff (late_cutoff_at) is pushed out to
  * the extended due date when an extension is later than the cutoff.
  *
@@ -126,7 +127,10 @@ export async function getExtension(assignmentId: string, studentId: string): Pro
 export function effectiveDueDate(dueDate: string | null | undefined, ext: Extension | null | undefined): string | null {
   if (!ext) return dueDate ?? null;
   // An extension is more time, never less: when the whole class is given
-  // longer than it, the class's date counts.
+  // longer than it, the class's date counts. When the class has no deadline
+  // (it was taken off, or never set) the student's own date is only a date to
+  // aim at: once it is over there is nothing to be late for.
+  if (!dueDate && Date.parse(ext.extendedDueAt) <= Date.now()) return null;
   return dueDate && Date.parse(dueDate) > Date.parse(ext.extendedDueAt) ? dueDate : ext.extendedDueAt;
 }
 

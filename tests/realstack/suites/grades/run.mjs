@@ -185,7 +185,7 @@ await check("extension: when the mark can't follow it, that is said, and doing i
 
 await check("extension: more time for the whole class is more time for the one with an extension too, everywhere", async () => {
   // Sam was given two more days; then the teacher moves the whole class's deadline a week later.
-  const at = (d) => new Date(Math.floor((Date.now() + d * 86400000) / 60000) * 60000).toISOString(), same = (a, b) => Date.parse(a) === Date.parse(b);
+  const start = Date.now(), at = (d) => new Date(Math.floor((start + d * 86400000) / 60000) * 60000).toISOString(), same = (a, b) => Date.parse(a) === Date.parse(b);
   work(1, { due: "now() + interval '1 day'", extra: ", 10, 50" });
   ok(await call("PUT", `/assignments/${id(1)}/extensions/${u("s1")}`, "tA", { extendedDueAt: at(2) }), "extension");
   ok(await call("PATCH", `/assignments/${id(1)}`, "tA", { due_date: at(7) }), "the class's new deadline");
@@ -205,6 +205,30 @@ await check("extension: more time for the whole class is more time for the one w
   // An extension later than the class's deadline still counts.
   ok(await call("PUT", `/assignments/${id(1)}/extensions/${u("s1")}`, "tA", { extendedDueAt: at(9) }), "a longer one");
   expect(same((await mine()).dueDate, at(9)), "the longer extension is lost");
+});
+
+await check("extension: no deadline for the class is no deadline to have missed for the one who was given more time", async () => {
+  // Sam got two more days; then the teacher took the deadline off for everybody (or there never was one).
+  work(1, { due: "null", extra: ", 10, 50" });
+  sql(`update assignments set allow_late_submissions = false where id = '${id(1)}';
+       insert into assignment_extensions (assignment_id, student_id, extended_due_at) values ('${id(1)}', '${u("s1")}', now() + interval '1 day')`);
+  const mine = async () => ok(await call("GET", "/courses/cA/assignments", "s1"), "list").find((a) => a.id === id(1));
+  expect((await mine()).dueDate, "the date he was given is not shown while it is ahead");
+  sql(`update assignment_extensions set extended_due_at = now() - interval '3 days' where assignment_id = '${id(1)}'`);
+  const got = [];
+  if ((await mine()).dueDate) got.push(`his page says it was due ${(await mine()).dueDate}`);
+  await digestOn();
+  const d = await digest();
+  if (!/\b0 missing/.test(d.bell)) got.push(`his parent is told: ${d.bell}`);
+  const sent = await call("POST", `/assignments/${id(1)}/submissions`, "s1", { content: "my work" });
+  if (sent.status >= 300) got.push(`refused: ${show(sent)}`);
+  sql(`update assignments set allow_late_submissions = true where id = '${id(1)}'`);
+  if (sent.status >= 300) ok(await call("POST", `/assignments/${id(1)}/submissions`, "s1", { content: "my work" }), "hand in");
+  const sub = one(`select id from submissions where assignment_id = '${id(1)}'`);
+  ok(await call("PATCH", `/submissions/${sub}/grade`, "tA", { grade: 100 }), "mark");
+  const row = one(`select grade || '|' || submitted_late from submissions where id = '${sub}'`).split("|");
+  if (Number(row[0]) !== 100 || row[1] !== "false") got.push(`marked down to ${row[0]}, late: ${row[1]}`);
+  expect(!got.length, got.join(" | "));
 });
 
 await check("digest: what is coming up says each child's own deadline, extensions included", async () => {
