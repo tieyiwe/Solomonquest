@@ -493,7 +493,9 @@ router.get("/me/schools/overview", requireAuth, async (req: AuthenticatedRequest
       res.status(403).json({ error: "Use the platform console for every school's figures." });
       return;
     }
-    const rows = (await myLiveMemberships(req.userId!)).filter((r) => r.m.role === "admin");
+    // Not a school that has suspended them: they are closed out of it, its figures included.
+    const [mine, closedOut] = await Promise.all([myLiveMemberships(req.userId!), schoolsSuspending(req.userId!)]);
+    const rows = mine.filter((r) => r.m.role === "admin" && !closedOut.has(r.s.id));
     if (rows.length < 2) {
       res.status(403).json({ error: "The overview is for people who run two or more schools." });
       return;

@@ -11,6 +11,7 @@
 //   node suites/classwork/run.mjs [filter]
 import http from "node:http";
 import { makeCtx } from "../../realctx.mjs";
+import { gw } from "../../gateway.mjs";
 import { alias } from "../../harness.mjs";
 import { seedObject as coreSeed } from "../seed-core.mjs";
 
@@ -122,6 +123,44 @@ await check("due soon: someone with more time is reminded before their own date,
   await cron(); await cron();
   expect(told("s2", "assignment_due_soon").length === 1, `s2 the day before their own date: ${JSON.stringify(told("s2", "assignment_due_soon"))}`);
   expect(told("s1", "assignment_due_soon").filter((n) => /Work aVid/.test(n.title + n.body)).length === 1, "the others were told again");
+});
+
+const dueIn = (title, course, hours) => sql(`insert into assignments (course_id, title, is_published, points_possible, due_date) values ('${u(course)}', '${title}', true, 10, now() + interval '${hours} hours')`);
+/** How often each person was told of it. */
+const toldOf = (title) => one(`select string_agg(user_id::text, ',' order by user_id::text) from notifications where type = 'assignment_due_soon' and (title || body) like '%${title}%'`).split(",").filter(Boolean).map((x) => A.toA.get(x) ?? x).sort().join();
+
+await check("due soon: a school whose notices can't be saved gets them at the next run; the others got theirs, once", async () => {
+  dueIn("Alpha essay", "cA", 5); dueIn("Beta essay", "cB", 6);
+  let saved = 0;
+  gw.failRest = (m, p) => m === "POST" && p.startsWith("/notifications") && ++saved > 1;
+  try { await cron(); } finally { gw.failRest = null; }
+  expect(saved > 1, `only ${saved} notices were saved`);
+  await cron(); await cron();
+  expect(toldOf("Alpha essay") === "s1,s2,s2s" && toldOf("Beta essay") === "sB1", `Alpha: ${toldOf("Alpha essay")}; Beta: ${toldOf("Beta essay")}`);
+});
+
+await check("due soon: a server that stops while telling one school doesn't lose the next ones' day, and nobody gets it twice", async () => {
+  dueIn("Alpha essay", "cA", 5); dueIn("Beta essay", "cB", 6);
+  // Stopped at the first notice: whatever it wrote down before is there, and nothing after. (The school being told may lose this one:
+  // whether its notices left can't be known, and twice is worse.)
+  let stopped = false;
+  gw.failRest = (m, p) => (stopped ||= m === "POST" && p.startsWith("/notifications"));
+  try { await cron(); } catch { /* it is gone */ } finally { gw.failRest = null; }
+  expect(stopped, "nothing was sent");
+  await cron(); await cron();
+  const whole = [[toldOf("Alpha essay"), "s1,s2,s2s"], [toldOf("Beta essay"), "sB1"]];
+  expect(whole.every(([got, all]) => got === all || got === "") && whole.some(([got]) => got), `told: ${JSON.stringify(whole)}`);
+});
+
+await check("a program that is over: a server that stops while telling one school doesn't lose the next ones' reminder", async () => {
+  sql(`delete from programs where end_date is not null; insert into programs (school_id, name, is_active, start_date, end_date) values ('${u("sA")}', 'Ended A', true, current_date - 90, current_date - 3), ('${u("sB")}', 'Ended B', true, current_date - 90, current_date - 3)`);
+  let stopped = false;
+  gw.failRest = (m, p) => (stopped ||= m === "POST" && p.startsWith("/notifications"));
+  try { await cron(); } catch { /* it is gone */ } finally { gw.failRest = null; }
+  expect(stopped, "nothing was sent");
+  await cron(); await cron();
+  const each = ["sA", "sB"].map((s) => count(`select coalesce(max(n), 0) from (select count(*) n from notifications where type = 'program_finished' and school_id = '${u(s)}' group by user_id) x`));
+  expect(each.includes(1) && each.every((n) => n <= 1), `told: ${JSON.stringify(each)}`);
 });
 
 await check("due soon: handed in, or a later date for the whole class, ends the reminder for more time", async () => {
@@ -268,6 +307,16 @@ await check("messages: both people deleting at once both keep it deleted; a repl
   ok(await call("POST", "/messages", "tA", { to_user_id: u("s1"), subject: "Re: Topic", body: "three", parent_id: u(m.id) }), "again");
   ok(await call("GET", `/messages/${m.id}`, "tA"), "opened by its writer");
   expect(one(`select is_read from internal_messages where body = 'three'`) === "f", "the writer's look counted as the reader's");
+});
+
+await check("messages: an answer to somebody who has left the school is refused, not sent to someone who can't open it", async () => {
+  const m = ok(await call("POST", "/messages", "s2", { to_user_id: u("tA"), subject: "Marks", body: "one" }), "sent");
+  ok(await call("POST", "/messages", "tA", { to_user_id: u("s2"), subject: "Re: Marks", body: "two", parent_id: u(m.id) }), "answered while they are here");
+  sql(`delete from school_memberships where user_id = '${u("s2")}'; insert into school_memberships (user_id, school_id, role) values ('${u("s2")}', '${u("sB")}', 'student'); update profiles set school_id = '${u("sB")}' where id = '${u("s2")}'; delete from notifications`);
+  const r = await call("POST", "/messages", "tA", { to_user_id: u("s2"), subject: "Re: Marks", body: "SECRET_AFTER", parent_id: u(m.id) });
+  await quiet();
+  expect(count(`select count(*) from notifications where user_id = '${u("s2")}'`) === 0, "they are told of a message they can't open");
+  expect(r.status === 400 && count(`select count(*) from internal_messages where body = 'SECRET_AFTER'`) === 0, `answered: ${r.status} ${JSON.stringify(r.json).slice(0, 150)}`);
 });
 
 await check("an emptied number box is refused, not saved as 0: the certificate pass mark, the at-risk limits, a school's price", async () => {

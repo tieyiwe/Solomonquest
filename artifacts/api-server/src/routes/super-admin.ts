@@ -1003,11 +1003,12 @@ router.delete(
         return;
       }
 
-      const { data: profile } = await supabaseAdmin
+      // Its address also ends the invitations still open to it (below): unread, one would let them back in.
+      const profile = must(await supabaseAdmin
         .from("profiles")
         .select("id, first_name, last_name, email")
         .eq("id", id)
-        .single();
+        .maybeSingle());
 
       // It goes from every school. Not while they own one (transfer it, or
       // delete the school, first) or while money is open between them and a

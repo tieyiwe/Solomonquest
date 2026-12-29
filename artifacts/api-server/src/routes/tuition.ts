@@ -67,14 +67,14 @@ function tooSmallError(amountCents: number, count: number | null) {
  * a student could still start it, would bill them on top of the program.
  */
 async function liveProgramOfCourse(courseId: string, schoolId: string): Promise<string | null> {
-  const { data: course } = await supabaseAdmin.from("courses").select("program_id, school_id").eq("id", courseId).maybeSingle();
+  const course = must(await supabaseAdmin.from("courses").select("program_id, school_id").eq("id", courseId).maybeSingle());
   const programId = (course?.program_id as string | null | undefined) ?? null;
   if (!course || course.school_id !== schoolId || !programId) return null;
-  let { data: program, error } = await supabaseAdmin.from("programs").select("id, school_id, deleted_at").eq("id", programId).maybeSingle();
+  const read = await supabaseAdmin.from("programs").select("id, school_id, deleted_at").eq("id", programId).maybeSingle();
   // program-soft-delete.sql not run yet: no deleted_at column.
-  if (error && /deleted_at/.test(error.message ?? "")) {
-    ({ data: program } = await supabaseAdmin.from("programs").select("id, school_id").eq("id", programId).maybeSingle());
-  }
+  const program = read.error && /deleted_at/.test(read.error.message ?? "")
+    ? must(await supabaseAdmin.from("programs").select("id, school_id").eq("id", programId).maybeSingle())
+    : must(read);
   const row = program as { id: string; school_id: string; deleted_at?: string | null } | null;
   if (!row || row.school_id !== schoolId || row.deleted_at) return null;
   return row.id;

@@ -59,7 +59,7 @@ for s in $SUITES; do
   case $s in
     rc)            cmd=(timeout 1800 node suites/rc/run.mjs) ;;
     join)          cmd=(timeout 900 node suites/join/run.mjs) ;;
-    admission-payments) cmd=(env POST_SETTLE_MS=30 timeout 1200 node suites/admission-payments/run.mjs) ;;
+    admission-payments) cmd=(env POST_SETTLE_MS=30 timeout 1200 node suites/admission-payments/run.mjs "${RS_ONLY:-}") ;;
     giving)        cmd=(env POST_SETTLE_MS=30 timeout 1200 node suites/giving/run.mjs) ;;
     books)         cmd=(env POST_SETTLE_MS=30 timeout 2700 node suites/books/run.mjs) ;;
     help)          cmd=(env POST_SETTLE_MS=30 timeout 900 node suites/help/run.mjs) ;;
@@ -79,11 +79,11 @@ for s in $SUITES; do
     student-isolation) cmd=(env POST_SETTLE_MS=30 timeout 2400 node suites/student-isolation/run.mjs) ;;
     viewonly)      cmd=(env POST_SETTLE_MS=20 timeout 1800 node suites/viewonly/run.mjs) ;;
     assist)        cmd=(env POST_SETTLE_MS=20 timeout 1800 node suites/assist/run.mjs) ;;
-    multi-owner)   cmd=(env POST_SETTLE_MS=30 timeout 3600 node suites/multi-owner/run.mjs) ;;
+    multi-owner)   cmd=(env POST_SETTLE_MS=30 timeout 3600 node suites/multi-owner/run.mjs "${RS_ONLY:-}") ;;
     notifications) cmd=(timeout 900 node suites/notifications/run.mjs) ;;
     waitlist)      cmd=(timeout 600 node suites/waitlist/run.mjs) ;;
     prerequisites) cmd=(timeout 600 node suites/prerequisites/run.mjs) ;;
-    standalone)    cmd=(timeout 1200 node suites/standalone/run.mjs) ;;
+    standalone)    cmd=(timeout 1200 node suites/standalone/run.mjs "${RS_ONLY:-}") ;;
     money)         cmd=(timeout 1200 node suites/money/run.mjs) ;;
     records)       cmd=(timeout 900 node suites/records/run.mjs) ;;
     settings-grading) cmd=(timeout 900 node suites/settings-grading/run.mjs) ;;

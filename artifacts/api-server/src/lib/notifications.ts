@@ -209,6 +209,8 @@ async function claimEvent(key: string, windowSeconds?: number): Promise<boolean 
 }
 
 const settledKeys = new Set<string>();
+/** This process has claimed it already, or was told that it is: nothing left to do for it. */
+export const isSettled = (key: string): boolean => settledKeys.has(key);
 
 /** Gives back what a job claimed and then could not send, for its next run. */
 export async function releaseEvents(keys: string[]): Promise<void> {

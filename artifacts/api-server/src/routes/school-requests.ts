@@ -75,12 +75,12 @@ export function slugify(name: string): string {
 async function slugProblem(slug: string): Promise<"invalid" | "reserved" | "taken" | null> {
   if (!SLUG_RE.test(slug)) return "invalid";
   if (isReservedSlug(slug)) return "reserved";
-  const { data } = await supabaseAdmin.from("schools").select("id").eq("slug", slug).maybeSingle();
+  const data = must(await supabaseAdmin.from("schools").select("id").eq("slug", slug).maybeSingle());
   return data || (await slugOfAnother(slug)) ? "taken" : null;
 }
 
 async function nameTaken(name: string): Promise<boolean> {
-  const { data } = await supabaseAdmin.from("schools").select("id").ilike("name", likeExact(name)).limit(1);
+  const data = must(await supabaseAdmin.from("schools").select("id").ilike("name", likeExact(name)).limit(1));
   return (data ?? []).length > 0;
 }
 

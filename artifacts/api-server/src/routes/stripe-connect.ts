@@ -2,6 +2,7 @@ import { appUrl } from "../lib/appUrl";
 import { saveStripeAccountState } from "../lib/stripeAccountState";
 import { Router, type IRouter } from "express";
 import { supabaseAdmin } from "../lib/supabase";
+import { must } from "../lib/must";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { requireOwnerPower } from "../lib/ownerPowers";
 import { tellOwnerPayoutChanged } from "../lib/payoutNotice";
@@ -136,14 +137,14 @@ router.post("/schools/:id/stripe/connect", requireAuth, async (req: Authenticate
     // the same school run one after the other here, and the account is only
     // stored where none is yet (across server instances too).
     const accountId = await inTurn(`stripe-connect:${id}`, async () => {
-      const { data: fresh } = await supabaseAdmin.from("schools").select("stripe_connect_account_id").eq("id", id).maybeSingle();
+      const fresh = must(await supabaseAdmin.from("schools").select("stripe_connect_account_id").eq("id", id).maybeSingle());
       const existing = (fresh?.stripe_connect_account_id as string | null | undefined) ?? null;
       if (existing) return existing;
       // The Stripe account is the school's: from School assist it is opened
       // with the owner's email, never the platform administrator's.
       let contactId = req.userId ?? "";
       if (req.assistSession) {
-        const { data: s } = await supabaseAdmin.from("schools").select("owner_id").eq("id", id).maybeSingle();
+        const s = must(await supabaseAdmin.from("schools").select("owner_id").eq("id", id).maybeSingle());
         contactId = (s?.owner_id as string | null | undefined) ?? "";
       }
       const { data: owner } = contactId ? await supabaseAdmin.from("profiles").select("email").eq("id", contactId).maybeSingle() : { data: null };
@@ -162,7 +163,7 @@ router.post("/schools/:id/stripe/connect", requireAuth, async (req: Authenticate
       }
       // Another server stored one first: use the school's, leave this one unused.
       logger.warn({ schoolId: id, unused: created }, "[stripe-connect] a second Stripe account was created at the same moment; keeping the school's");
-      const { data: winner } = await supabaseAdmin.from("schools").select("stripe_connect_account_id").eq("id", id).maybeSingle();
+      const winner = must(await supabaseAdmin.from("schools").select("stripe_connect_account_id").eq("id", id).maybeSingle());
       return (winner?.stripe_connect_account_id as string | null | undefined) ?? created;
     });
 

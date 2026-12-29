@@ -3,7 +3,7 @@ import { logger } from "./logger";
 import { cleanName, ensureApplicantAccount, normalizeEmail } from "./guestApplications";
 import { cleanPhone, givingTableMissing, GIVING_SETUP_ERROR, loadGivingSettings, minPercentFor, validPercent } from "./givingSettings";
 import { ensureMembership } from "./memberships";
-import { must } from "./must";
+import { again, must, mustIfThere } from "./must";
 import { invalidateCachedProfile } from "./profileCache";
 import { schoolRoleOf } from "./tenant";
 import { accountLinkFor, loadProgramPlan } from "./admissionApproval";
@@ -194,9 +194,9 @@ async function tuitionOf(app: Record<string, unknown>): Promise<{ amountCents: n
   const schoolId = app.school_id as string;
   const programId = (app.program_id as string | null) ?? null;
   if (app.status === "approved" && app.applicant_id) {
-    const { data: picks } = await supabaseAdmin.from("application_course_selections").select("course_id").eq("application_id", app.id as string);
+    const picks = await again(async () => mustIfThere(await supabaseAdmin.from("application_course_selections").select("course_id").eq("application_id", app.id as string)));
     const courses = new Set((picks ?? []).map((p) => p.course_id as string));
-    const { data: charges } = await supabaseAdmin.from("tuition_payments").select("*").eq("school_id", schoolId).eq("student_id", app.applicant_id as string);
+    const charges = await again(async () => must(await supabaseAdmin.from("tuition_payments").select("*").eq("school_id", schoolId).eq("student_id", app.applicant_id as string)));
     const mine = ((charges ?? []) as Record<string, unknown>[]).filter(
       (c) => c.charge_kind !== "registration" && (c.id === app.tuition_payment_id || (programId && c.program_id === programId) || (c.course_id && courses.has(c.course_id as string)))
     );

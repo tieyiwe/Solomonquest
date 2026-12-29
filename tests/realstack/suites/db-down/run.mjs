@@ -133,6 +133,24 @@ const GUARDS = {
   "a teacher of a suspended school": ["tA", "POST", "/announcements", { title: "Hi", content: "All", courseId: "cA" }, () => sql(`update schools set is_active=false where id='${u("sA")}'`)],
   "a grade read by a stranger's parent": ["p2", "GET", "/parents/children/s1/overview"],
   "another school's people": ["tB", "GET", "/courses/cA/students"],
+  "an owner's power for a suspended admin": ["adminA", "PUT", "/schools/sA/owner-powers/adminTwo", { power: "deletion", allowed: true }, () => sql(`update profiles set is_suspended=true where id='${u("adminTwo")}'`)],
+  "an owner's power for an admin the school suspended": ["adminA", "PUT", "/schools/sA/owner-powers/adminTwo", { power: "deletion", allowed: true }, () => sql(`insert into school_member_suspensions (school_id, user_id) values ('${u("sA")}', '${u("adminTwo")}')`)],
+  "a member of a school in the platform team": ["boss", "POST", "/super-admin/platform-team/invite", { email: "news@x.test", permissions: [] }, () => sql(`insert into school_memberships (user_id, school_id, role) values ('${u("newS")}', '${u("sB")}', 'teacher'); update profiles set role=null, school_id=null where id='${u("newS")}'`)],
+  "a school's owner in the platform team": ["boss", "POST", "/super-admin/platform-team/invite", { email: "news@x.test", permissions: [] }, () => sql(`update schools set owner_id='${u("newS")}' where id='${u("sB")}'; delete from school_memberships where user_id='${u("newS")}'; update profiles set role=null, school_id=null where id='${u("newS")}'`)],
+  "the assistant, switched off for the school": ["adminA", "POST", "/agent/chat", { message: "Hello" }, () => sql(`update schools set enabled_features='{"ai_agent": false}' where id='${u("sA")}'`)],
+  "a conversation with a suspended account": ["tA", "POST", "/chat/channels", { type: "direct", memberIds: ["s2"] }, () => sql(`update profiles set is_suspended=true where id='${u("s2")}'`)],
+  "a program's course bought on top of the program": ["s3", "POST", "/tuition-payments", { tuitionPlanId: "tpC", paymentMethod: "full" }, () => sql(`insert into tuition_plans (id, school_id, course_id, amount_cents, currency, allow_full_payment, allow_installments, installment_count) values ('${alias("tpC")}', '${u("sA")}', '${u("cP1")}', 7000, 'usd', true, false, 1)`)],
+};
+
+/** Who hears of it: [who, method, path, body, before?]. A failed look-up isn't "nobody to tell". */
+const TOLD = {
+  "a school announcement": ["adminA", "POST", "/announcements", { title: "News", content: "x" }],
+  "a course announcement": ["tA", "POST", "/announcements", { title: "News", content: "x", courseId: "cA" }],
+  "a grade": ["tA", "PATCH", "/submissions/sub1/grade", { grade: 90 }, () => sql(`insert into submissions (id, assignment_id, student_id, content, status, submitted_at) values ('${alias("sub1")}', '${u("as1")}', '${u("s1")}', 'x', 'submitted', now())`)],
+  "work handed in": ["s1", "POST", "/assignments/as1/submissions", { content: "My essay" }],
+  "scores released": ["tA", "PUT", "/quizzes/qz", { release_scores_immediately: true }, () => sql(`update quizzes set release_scores_immediately=false where id='${u("qz")}'; insert into quiz_attempts (quiz_id, student_id, status, submitted_at, score) values ('${u("qz")}', '${u("s1")}', 'graded', now(), 100)`)],
+  "how families pay, changed by an admin": ["adminTwo", "PUT", "/accounting/payment-instructions", { paymentInstructions: "To my own account" }, () => sql(`update profiles set email_verified_at=now(), email_verified_address=email where id='${u("adminTwo")}'`)],
+  "a school's deletion asked for by an admin": ["adminTwo", "POST", "/schools/sA/request-deletion", { reason: "x" }, () => sql(`insert into school_owner_power_grants (school_id, user_id, power) values ('${u("sA")}', '${u("adminTwo")}', 'deletion') on conflict do nothing; delete from student_applications; delete from tuition_plans; delete from course_enrollments; update courses set school_id='${u("sB")}', program_id=null; update school_memberships set role='admin' where school_id='${u("sA")}'; update profiles set role='admin' where school_id='${u("sA")}'`)],
 };
 
 await writes(WRITES);
@@ -216,6 +234,52 @@ if (!only || only.includes("confirm e-mail")) await check("confirm e-mail: a con
   const again = await once(["adminA", "POST", "/me/email-verification/verify", { code }]);
   const now = await once(["adminA", "GET", "/me/email-verification"]);
   expect(again.status === 200 && now.json.verified === true, `again: ${show(again)} ${show(now)}`);
+});
+
+for (const [label, sc] of Object.entries(TOLD)) {
+  if (only && !only.split("|").some((o) => `told: ${label}`.includes(o))) continue;
+  await check(`told: ${label}: whichever look-up fails once, everybody it is for still hears of it, once`, async () => {
+    ctx.allow500();
+    const heard = () => sql(`select string_agg(user_id::text || ' ' || type, ',' order by user_id::text, type) from notifications`).trim().replace(/[0-9a-f-]{36}/g, (m) => ctx.A.toA.get(m) ?? m);
+    /** Sent after the answer: waited for, up to two seconds. */
+    const heardAs = async (want) => { for (let i = 0; i < 20 && heard() !== want; i++) await ctx.settle(100); return heard(); };
+    sc[4]?.();
+    let want;
+    const run = async (k) => {
+      let i = 0, hit = "";
+      gw.fault = (service, m, p) => { if (service !== "rest" || (m !== "GET" && m !== "HEAD")) return null; i += 1; if (i !== k) return null; hit = decodeURIComponent(p).slice(0, 120); return "fail"; };
+      try { const r = await once(sc); if (!k || r.status < 300) await (k ? heardAs(want) : ctx.settle(900)); return { r, hit, n: i }; } finally { gw.fault = null; }
+    };
+    const good = await run(0);
+    expect(good.r.status < 300, `without a fault: ${show(good.r)}`);
+    want = heard();
+    expect(!!want, "nobody hears of it to begin with");
+    const wrong = [];
+    for (let k = 1; k <= good.n; k++) {
+      ctx.seed();
+      sc[4]?.();
+      const { r, hit } = await run(k);
+      if (r.status < 300 && heard() !== want) wrong.push(`#${k} ${hit}: ${heard() || "nobody"} | expected ${want}`);
+    }
+    expect(!wrong.length, `${wrong.length} of ${good.n}:\n    ` + wrong.join("\n    "));
+  });
+}
+
+if (!only || only.includes("deleted for good")) await check("deleted for good: an address that couldn't be read doesn't leave an open invitation to come back with", async () => {
+  ctx.allow500();
+  const wrong = [];
+  for (let k = 1; k <= 60; k++) {
+    ctx.seed();
+    sql(`insert into invitations (school_id, email, role, token, status, invited_by, expires_at) values ('${u("sA")}', 's3@x.test', 'student', 'tok-s3', 'pending', '${u("adminA")}', now() + interval '2 days')`);
+    let i = 0, hit = "";
+    gw.fault = (service, m, p) => { if (service !== "rest" || m !== "GET") return null; i += 1; if (i !== k) return null; hit = decodeURIComponent(p).slice(0, 120); return "fail"; };
+    let r;
+    try { r = await once(["boss", "DELETE", "/super-admin/users/s3?confirmPayments=1"]); } finally { gw.fault = null; }
+    if (!hit) { expect(k > 3 && r.status < 300, `only ${k} look-ups: ${show(r)}`); break; }
+    const gone = sql(`select count(*) from profiles where id='${u("s3")}'`).trim() === "0";
+    if (gone && sql(`select count(*) from invitations where email='s3@x.test' and status='pending' and expires_at > now()`).trim() !== "0") wrong.push(`${hit}: deleted, and the invitation still opens`);
+  }
+  expect(!wrong.length, wrong.join("\n    "));
 });
 
 await guards(GUARDS);

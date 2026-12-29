@@ -414,7 +414,7 @@ router.post(
     // Validate recipient exists and is in same school
     const { data: recipient, error: recipientError } = await supabaseAdmin
       .from("profiles")
-      .select("id, school_id, first_name, last_name")
+      .select("id, school_id, role, first_name, last_name")
       .eq("id", to_user_id)
       .maybeSingle();
 
@@ -476,6 +476,12 @@ router.post(
       // (and the third person got a reply to a conversation they can't open).
       if (to_user_id !== otherParty) {
         res.status(400).json({ error: "A reply goes to the other person in the conversation. Start a new message to write to someone else.", code: "reply_recipient" });
+        return;
+      }
+      // They have left this school since: they would be told of a message they can't open.
+      // (A conversation with the platform team is no school's, or theirs to answer from anywhere.)
+      if (!crossSchoolOk && parentMsg.school_id && !recipientInSchool && recipient.role !== "super_admin") {
+        res.status(400).json({ error: "Recipient is not in the same school" });
         return;
       }
 

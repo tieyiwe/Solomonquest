@@ -1,12 +1,10 @@
 import { Router, type IRouter } from "express";
 import { appUrl } from "../lib/appUrl";
-import { schoolOfOrigin } from "../lib/customDomainOrigin";
 import { mailServerAnswers, sendPasswordResetEmail } from "../lib/email";
 import { normalizeEmail } from "../lib/guestApplications";
 import { logger } from "../lib/logger";
 import { lockResetToken, openResetToken, RESET_LINK_MINUTES } from "../lib/resetLinks";
 import { supabaseAdmin } from "../lib/supabase";
-import { otherSchoolsOf, schoolRoleOf } from "../lib/tenant";
 import { isLocale, recipientLocale } from "../i18n";
 
 const router: IRouter = Router();
@@ -42,18 +40,12 @@ function pageOfOurs(next: unknown): string | null {
 }
 
 /**
- * The address the link opens on. It lets whoever holds it into the account,
- * and a school runs its own address: only for someone who belongs to that
- * school and to no other, never for platform staff. Anyone could ask for
- * anyone's link from there, and it came in our e-mail.
+ * The link always opens on our own address, wherever it was asked for: it
+ * lets whoever holds it into the account, and a school runs its own address.
+ * Belonging to that school is no proof of trust either: somebody named as a
+ * sponsor becomes a parent of it without a word of theirs.
  */
-async function siteFor(userId: string, origin: string): Promise<string> {
-  const school = origin ? await schoolOfOrigin(origin) : null;
-  if (!school || !(await schoolRoleOf(userId, school)) || (await otherSchoolsOf(userId, school)).length) return appUrl();
-  return origin;
-}
-
-async function sendLink(email: string, origin: string, next: string | null, asked: unknown): Promise<void> {
+async function sendLink(email: string, next: string | null, asked: unknown): Promise<void> {
   const { data, error } = await supabaseAdmin.auth.admin.generateLink({ type: "recovery", email });
   if (error) {
     // Nobody has this address: nothing to send, and nobody is told.
@@ -62,9 +54,8 @@ async function sendLink(email: string, origin: string, next: string | null, aske
   }
   const token = data.properties?.hashed_token;
   if (!token || !data.user) throw new Error("no link was made");
-  const site = await siteFor(data.user.id, origin).catch(() => appUrl());
   // Never the service's own link: it lasts longer than ours (lib/resetLinks.ts).
-  const link = `${site}/auth/reset-password?link=${lockResetToken(token)}${next ? `&next=${encodeURIComponent(next)}` : ""}`;
+  const link = `${appUrl()}/auth/reset-password?link=${lockResetToken(token)}${next ? `&next=${encodeURIComponent(next)}` : ""}`;
   const locale = isLocale(asked) ? asked : await recipientLocale(data.user.id);
   await sendPasswordResetEmail({ to: email, resetUrl: link, minutes: RESET_LINK_MINUTES, locale });
 }
@@ -82,8 +73,7 @@ router.post("/auth/forgot-password", async (req, res): Promise<void> => {
   }
   res.json({ ok: true });
   if (!mayWriteTo(email)) return;
-  // A school on its own address gets its people back there.
-  sendLink(email, req.get("origin") ?? "", pageOfOurs(body.next), body.locale).catch((err) => {
+  sendLink(email, pageOfOurs(body.next), body.locale).catch((err) => {
     sentTo.delete(email); // it never left: they may ask again at once
     logger.error({ err: (err as Error).message.replace(/[^\s<>"']+@[^\s<>"']+/g, "<address>") }, "[forgot-password] the link was not sent");
   });

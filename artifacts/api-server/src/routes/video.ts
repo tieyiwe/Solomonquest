@@ -1,6 +1,7 @@
 import { Router, type IRouter } from "express";
 import { randomBytes, randomUUID } from "node:crypto";
 import { supabaseAdmin } from "../lib/supabase";
+import { must } from "../lib/must";
 import { msg } from "../i18n";
 import { dispatchNotifications } from "../lib/notifyAudience";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
@@ -359,17 +360,17 @@ router.post("/video/chat-calls", requireAuth, requireSchoolFeature("video_calls"
     // Jitsi room instead of minting a new one — otherwise each participant
     // who clicks "Start Video Call" lands in their own separate room and
     // never actually meets the other person.
-    const { data: existingCall } = await supabaseAdmin
+    const existingCall = must(await supabaseAdmin
       .from("chat_calls")
       .select("id, jitsi_room, channel_id, status, started_at, started_by")
       .eq("channel_id", channel_id)
       .eq("status", "active")
       .order("started_at", { ascending: false })
       .limit(1)
-      .maybeSingle();
+      .maybeSingle());
 
     // Course channels: joining (or starting) the call is attendance.
-    const { data: channel } = await supabaseAdmin.from("chat_channels").select("id, course_id").eq("id", channel_id).maybeSingle();
+    const channel = must(await supabaseAdmin.from("chat_channels").select("id, course_id").eq("id", channel_id).maybeSingle());
     const channelCourseId = (channel?.course_id as string | null) ?? null;
     await openCallSession(req, channelCourseId);
 

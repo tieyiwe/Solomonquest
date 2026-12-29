@@ -1,6 +1,7 @@
 import { Router, type IRouter, type Response } from "express";
 import { supabaseAdmin } from "../lib/supabase";
 import { logger } from "../lib/logger";
+import { must } from "../lib/must";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { requireSuperAdmin } from "../lib/platformPermissions";
 import { logPlatformAction } from "../lib/auditLog";
@@ -145,20 +146,20 @@ router.post("/me/email-verification/verify", requireAuth, async (req: Authentica
 
 /** Owners and admins (by membership) of live schools, with their profile's verification. */
 async function liveSchoolLeaders(): Promise<{ id: string; email: string | null; verified: boolean }[]> {
-  const { data: schools } = await supabaseAdmin.from("schools").select("id, owner_id").eq("is_active", true).is("deleted_at", null);
+  const schools = must(await supabaseAdmin.from("schools").select("id, owner_id").eq("is_active", true).is("deleted_at", null));
   const schoolIds = (schools ?? []).map((s) => s.id as string);
   const ids = new Set((schools ?? []).map((s) => s.owner_id as string | null).filter(Boolean) as string[]);
   for (let i = 0; i < schoolIds.length; i += 200) {
-    const { data: admins } = await supabaseAdmin.from("school_memberships").select("user_id").eq("role", "admin").in("school_id", schoolIds.slice(i, i + 200));
+    const admins = must(await supabaseAdmin.from("school_memberships").select("user_id").eq("role", "admin").in("school_id", schoolIds.slice(i, i + 200)));
     for (const a of admins ?? []) ids.add(a.user_id as string);
   }
   const all = Array.from(ids);
   const out: { id: string; email: string | null; verified: boolean }[] = [];
   for (let i = 0; i < all.length; i += 200) {
-    const { data: profiles } = await supabaseAdmin
+    const profiles = must(await supabaseAdmin
       .from("profiles")
       .select("id, email, role, email_verified_at, email_verified_address")
-      .in("id", all.slice(i, i + 200));
+      .in("id", all.slice(i, i + 200)));
     for (const p of profiles ?? []) {
       if (p.role === "super_admin" || p.role === "platform_supervisor") continue;
       out.push({ id: p.id as string, email: (p.email as string | null) ?? null, verified: verifiedFor(p as Record<string, string | null>, p.email as string | null) });

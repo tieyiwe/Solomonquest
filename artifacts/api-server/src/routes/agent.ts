@@ -1,5 +1,6 @@
 import { Router, type IRouter, type Response } from "express";
 import { supabaseAdmin } from "../lib/supabase";
+import { must } from "../lib/must";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { getAnthropicClient, AGENT_MODEL, AGENT_MODEL_FAST } from "../lib/anthropic";
 import { sendBroadcastEmail } from "../lib/email";
@@ -454,11 +455,11 @@ router.post(
         return;
       }
 
-      const { data: schoolRow } = await supabaseAdmin
+      const schoolRow = must(await supabaseAdmin
         .from("schools")
         .select("enabled_features")
         .eq("id", schoolId)
-        .single();
+        .maybeSingle());
       const enabledFeatures = (schoolRow?.enabled_features as Record<string, boolean>) ?? {};
       if (enabledFeatures.ai_agent === false) {
         res.status(403).json({ error: "The AI assistant is not enabled for your school. Contact your platform administrator." });

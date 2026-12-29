@@ -1,5 +1,6 @@
 import { supabaseAdmin } from "./supabase";
 import { logger } from "./logger";
+import { again, mustIfThere } from "./must";
 import { type Localized } from "../i18n";
 import { deliver, prefAllows as basePrefAllows, type NotificationCategory, type DeliveryRecipient } from "./notifications";
 import type { SchoolRole } from "./tenant";
@@ -68,18 +69,20 @@ export async function parentsOfStudents(studentIds: string[]): Promise<{ parentI
   const unique = Array.from(new Set(studentIds.filter(Boolean)));
   const out: { parentId: string; studentId: string }[] = [];
   for (let i = 0; i < unique.length; i += ID_CHUNK) {
-    const { data, error } = await supabaseAdmin
-      .from("parent_student_links")
-      .select("parent_id, student_id")
-      .in("student_id", unique.slice(i, i + ID_CHUNK));
-    if (error) {
-      // parent-portal.sql not applied — no parents to notify.
-      logger.warn({ err: error }, "parentsOfStudents lookup failed");
-      continue;
-    }
+    // parent-portal.sql not applied: no parents to notify. Anything else is asked again, then thrown.
+    const data = await again(async () =>
+      mustIfThere(await supabaseAdmin.from("parent_student_links").select("parent_id, student_id").in("student_id", unique.slice(i, i + ID_CHUNK))));
     for (const l of data ?? []) out.push({ parentId: l.parent_id as string, studentId: l.student_id as string });
   }
   return out;
+}
+
+/** parentsOfStudents() for a notice: when they can't be read, the students still hear of it. */
+export async function parentsToTell(studentIds: string[]): Promise<{ parentId: string; studentId: string }[]> {
+  return parentsOfStudents(studentIds).catch((err) => {
+    logger.error({ err: (err as Error).message }, "the parents could not be read: this notice leaves without them");
+    return [];
+  });
 }
 
 /** Where a parent lands for news about one child: that child's progress report. */
@@ -97,7 +100,7 @@ export async function studentAndParentRecipients(
   studentLink: (studentId: string) => string
 ): Promise<AudienceRecipient[]> {
   const recipients: AudienceRecipient[] = studentIds.map((id) => ({ userId: id, link: studentLink(id) }));
-  for (const l of await parentsOfStudents(studentIds)) {
+  for (const l of await parentsToTell(studentIds)) {
     recipients.push({ userId: l.parentId, link: parentLinkForChild(l.studentId), forStudentId: l.studentId });
   }
   return recipients;

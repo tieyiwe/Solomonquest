@@ -1,7 +1,7 @@
 import type Stripe from "stripe";
 import { supabaseAdmin } from "./supabase";
 import { logger } from "./logger";
-import { must } from "./must";
+import { again, must } from "./must";
 import { getStripe, isStripeConfigured } from "./stripe";
 import { closeOpenCheckout, inTurn } from "./checkoutGuard";
 import { isFeatureEnabled } from "./featureFlags";
@@ -402,9 +402,9 @@ export async function waivePayment(p: AdmissionPaymentRow, actorId: string | nul
  * A sponsor's payment is left as it is (it was agreed with the sponsor).
  */
 export async function releaseRegistrationDeposits(schoolId: string, studentId: string): Promise<void> {
-  const { data: me } = await supabaseAdmin.from("profiles").select("email").eq("id", studentId).maybeSingle();
+  const me = await again(async () => must(await supabaseAdmin.from("profiles").select("email").eq("id", studentId).maybeSingle()));
   const email = String(me?.email ?? "").trim().toLowerCase();
-  const open = () => supabaseAdmin.from("student_applications").select("*").eq("school_id", schoolId).not("status", "in", "(approved,rejected)");
+  const open =() => supabaseAdmin.from("student_applications").select("*").eq("school_id", schoolId).not("status", "in", "(approved,rejected)");
   const [own, guest] = await Promise.all([
     open().eq("applicant_id", studentId),
     // Applied without an account, with the address that is now theirs.

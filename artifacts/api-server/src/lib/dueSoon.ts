@@ -1,11 +1,11 @@
 import { appendAll } from "./appendAll";
 import { supabaseAdmin } from "./supabase";
 import { logger } from "./logger";
-import { claimRecurringEvent, deliver, releaseEvents } from "./notifications";
+import { claimRecurringEvent, deliver, isSettled, releaseEvents } from "./notifications";
 import { formatDateTimeUtcL, t, type Locale } from "../i18n";
 import { mentionsHidden } from "./deletedPrograms";
 import { isNotOpenYet } from "./availability";
-import { notThere } from "./must";
+import { again, notThere } from "./must";
 
 /**
  * "Due soon": a day before a published assignment is due, every student
@@ -56,9 +56,9 @@ async function personalDue(now: Date, until: Date): Promise<Personal[]> {
     const a = byId.get(e.assignment_id as string);
     if (!a || !laterThanClass(e, a) || isNotOpenYet(a, now.getTime())) continue;
     if (!enrolled.has(`${a.course_id}:${e.student_id}`) || handedIn.has(`${a.id}:${e.student_id}`)) continue;
-    if (await mentionsHidden([a.course_id, a.id])) continue;
     const key = `due_soon:${a.id as string}:${e.student_id as string}:${e.extended_due_at as string}`;
-    if (await claimRecurringEvent(key)) out.push({ assignment: { ...a, due_date: e.extended_due_at }, studentId: e.student_id as string, key });
+    if (isSettled(key) || (await mentionsHidden([a.course_id, a.id]))) continue;
+    out.push({ assignment: { ...a, due_date: e.extended_due_at }, studentId: e.student_id as string, key });
   }
   return out;
 }
@@ -101,31 +101,56 @@ export async function dispatchDueSoon(now = new Date()): Promise<number> {
     startErr ? [] : (starts ?? []).filter((s) => s.available_from && Date.parse(s.available_from as string) > now.getTime()).map((s) => s.id as string)
   );
 
-  // Claim each (assignment, due date) once.
-  const claimed: Row[] = [];
+  const forClass: Row[] = [];
   for (const a of due) {
-    if (notOpen.has(a.id as string)) continue;
+    if (notOpen.has(a.id as string) || isSettled(dueKey(a))) continue;
     // Nothing about a course of a deleted program (lib/deletedPrograms.ts).
     if (await mentionsHidden([a.course_id, a.id])) continue;
-    if (await claimRecurringEvent(dueKey(a))) claimed.push(a);
+    forClass.push(a);
   }
   const personal = await personalDue(now, until).catch((err) => {
     logger.warn({ err: (err as Error).message }, "[due-soon] own dates could not be read");
     return [] as Personal[];
   });
+  const courseIds = [...new Set([...forClass, ...personal.map((p) => p.assignment)].map((a) => a.course_id as string).filter(Boolean))];
+  if (courseIds.length === 0) return 0;
+  let courses: Row[];
+  try {
+    courses = await inChunks<Row>(courseIds, (p) => supabaseAdmin.from("courses").select("id, title, school_id").in("id", p));
+  } catch (err) {
+    logger.error({ err: (err as Error).message }, "[due-soon] course lookup failed");
+    return 0;
+  }
+  const courseById = new Map(courses.map((c) => [c.id as string, c]));
+
+  // One school after the other, each claimed when its turn comes: claimed all
+  // at once, a server that stopped halfway left every school after it untold.
+  let notified = 0;
+  for (const schoolId of new Set(courses.map((c) => c.school_id as string).filter(Boolean))) {
+    const here = (a: Row) => courseById.get(a.course_id as string)?.school_id === schoolId;
+    notified += await tellSchool(schoolId, forClass.filter(here), personal.filter((p) => here(p.assignment)), courseById);
+  }
+  return notified;
+}
+
+/** One school's reminders. Never throws: the other schools go on. */
+async function tellSchool(schoolId: string, forClass: Row[], own: Personal[], courseById: Map<string, Row>): Promise<number> {
+  // Claim each (assignment, due date) once.
+  const claimed: Row[] = [];
+  for (const a of forClass) if (await claimRecurringEvent(dueKey(a))) claimed.push(a);
+  const personal: Personal[] = [];
+  for (const p of own) if (await claimRecurringEvent(p.key)) personal.push(p);
   if (claimed.length === 0 && personal.length === 0) return 0;
 
   let notified = 0;
   try {
-    const courseIds = [...new Set([...claimed, ...personal.map((p) => p.assignment)].map((a) => a.course_id as string).filter(Boolean))];
+    const courseIds = [...new Set([...claimed, ...personal.map((p) => p.assignment)].map((a) => a.course_id as string))];
     const assignmentIds = claimed.map((a) => a.id as string);
-    const [courses, enrollments, submissions, extensions] = await Promise.all([
-      inChunks<Row>(courseIds, (p) => supabaseAdmin.from("courses").select("id, title, school_id").in("id", p)),
+    const [enrollments, submissions, extensions] = await Promise.all([
       inChunks<Row>(courseIds, (p) => supabaseAdmin.from("course_enrollments").select("course_id, student_id").in("course_id", p).eq("status", "active")),
       inChunks<Row>(assignmentIds, (p) => supabaseAdmin.from("submissions").select("assignment_id, student_id, status").in("assignment_id", p)),
       inChunks<Row>(assignmentIds, (p) => supabaseAdmin.from("assignment_extensions").select("assignment_id, student_id, extended_due_at").in("assignment_id", p)).catch(() => [] as Row[]),
     ]);
-    const courseById = new Map(courses.map((c) => [c.id as string, c]));
     const handedIn = new Set(submissions.filter((s) => s.status === "submitted" || s.status === "graded").map((s) => `${s.assignment_id}:${s.student_id}`));
     // Theirs is another date: personalDue() tells them when that one comes.
     const claimedById = new Map(claimed.map((a) => [a.id as string, a]));
@@ -135,33 +160,24 @@ export async function dispatchDueSoon(now = new Date()): Promise<number> {
     const studentsOf = new Map<string, string[]>();
     for (const e of enrollments) studentsOf.set(e.course_id as string, [...(studentsOf.get(e.course_id as string) ?? []), e.student_id as string]);
 
-    // student -> school -> their assignments due soon
-    const perStudent = new Map<string, Map<string, Row[]>>();
+    // student -> their assignments due soon
+    const perStudent = new Map<string, Row[]>();
     const toTell = [
       ...claimed.map((a) => ({ a, students: (studentsOf.get(a.course_id as string) ?? []).filter((sid) => !handedIn.has(`${a.id}:${sid}`) && !ownDate.has(`${a.id}:${sid}`)) })),
       ...personal.map((p) => ({ a: p.assignment, students: [p.studentId] })),
     ];
     for (const { a, students } of toTell) {
-      const course = courseById.get(a.course_id as string);
-      if (!course?.school_id) continue;
-      for (const sid of students) {
-        const bySchool = perStudent.get(sid) ?? new Map<string, Row[]>();
-        const list = bySchool.get(course.school_id as string) ?? [];
-        list.push({ ...a, courseTitle: course.title ?? "" });
-        bySchool.set(course.school_id as string, list);
-        perStudent.set(sid, bySchool);
-      }
+      const courseTitle = courseById.get(a.course_id as string)?.title ?? "";
+      for (const sid of students) perStudent.set(sid, [...(perStudent.get(sid) ?? []), { ...a, courseTitle }]);
     }
 
-    // Students with the same list in the same school get one delivery together.
-    const groups = new Map<string, { schoolId: string; items: Row[]; students: string[] }>();
-    for (const [sid, bySchool] of perStudent) {
-      for (const [schoolId, items] of bySchool) {
-        const key = `${schoolId}|${items.map((i) => `${i.id}@${i.due_date}`).sort().join(",")}`;
-        const g = groups.get(key) ?? { schoolId, items, students: [] };
-        g.students.push(sid);
-        groups.set(key, g);
-      }
+    // Students with the same list get one delivery together.
+    const groups = new Map<string, { items: Row[]; students: string[] }>();
+    for (const [sid, items] of perStudent) {
+      const key = items.map((i) => `${i.id}@${i.due_date}`).sort().join(",");
+      const g = groups.get(key) ?? { items, students: [] };
+      g.students.push(sid);
+      groups.set(key, g);
     }
 
     for (const g of groups.values()) {
@@ -179,7 +195,7 @@ export async function dispatchDueSoon(now = new Date()): Promise<number> {
             : t(l, "notifications.due_soon.title_many", { count: items.length }),
         body: (l) => items.map((i) => line(l, i)).join("\n"),
         link: items.length === 1 ? `/dashboard/student/courses/${first.course_id as string}` : "/dashboard/student/assignments",
-        schoolId: g.schoolId,
+        schoolId,
         membersOnly: true,
         metadata: { assignmentIds: items.map((i) => i.id), courseId: items.length === 1 ? first.course_id : null },
         orThrow: true,
@@ -188,9 +204,12 @@ export async function dispatchDueSoon(now = new Date()): Promise<number> {
     }
     return notified;
   } catch (err) {
-    logger.error({ err: (err as Error).message }, "[due-soon] dispatch failed");
-    // Nobody heard yet: the next run tells them. Once somebody has, not again.
-    if (notified === 0) await releaseEvents([...claimed.map((a) => dueKey(a)), ...personal.map((p) => p.key)]);
+    logger.error({ err: (err as Error).message, schoolId }, "[due-soon] dispatch failed");
+    // Nobody here heard yet: the next run tells them. Once somebody has, not again.
+    if (notified === 0) {
+      await again(() => releaseEvents([...claimed.map((a) => dueKey(a)), ...personal.map((p) => p.key)]))
+        .catch((e) => logger.error({ err: (e as Error).message, schoolId }, "[due-soon] could not be given back"));
+    }
     return notified;
   }
 }
