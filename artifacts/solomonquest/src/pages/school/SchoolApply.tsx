@@ -505,7 +505,8 @@ export default function SchoolApply() {
       const rows = await okJson(res);
       return Array.isArray(rows) ? (rows as Course[]) : [];
     },
-    enabled: !!school?.id,
+    // Closed, the page is the waiting list: it shows no courses.
+    enabled: !!school?.id && !!(school as { applicationsOpen?: boolean }).applicationsOpen,
   });
 
   // The school's application questions (public: visitors answer them too).

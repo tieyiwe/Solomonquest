@@ -249,6 +249,7 @@ export async function walkJourneys(env) {
     await check(`down: every page as ${who} (${dev}) when ${half ? "a course can be read and what is in it can't" : "nothing can be read"} says so, and never that there is nothing`, async () => {
       const me = PEOPLE()[who], issues = [], queue = [...me.pages].filter((p) => !/^\/(help\b|onboarding\/setup)/.test(p) && (!half || /course|grade|assign|quiz|resource|attend/.test(p))
         && !(who === "no school" && p === "/forum")); // no school, no forum: nothing is asked for
+      sql(`update schools set applications_open = true where id = '${u("sA")}'`); // open, or the apply page is only the waiting list
       await Promise.all([1, 2, 3].map(async () => {
         for (let p = queue.shift(); p; p = queue.shift()) {
           const { c, page } = await tab(me.as, dev, lang, me.inside);
