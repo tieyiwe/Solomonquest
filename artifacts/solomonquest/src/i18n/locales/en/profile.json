@@ -54,7 +54,6 @@
   },
   "student": {
     "requestFailed": "Request failed: {{status}}",
-    "loadFailed": "Failed to load profile",
     "idCopied": "Unique ID copied!",
     "notFound": "Profile not found.",
     "uniqueId": "Unique Student ID",

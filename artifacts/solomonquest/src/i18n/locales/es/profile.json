@@ -54,7 +54,6 @@
   },
   "student": {
     "requestFailed": "La solicitud falló: {{status}}",
-    "loadFailed": "No se pudo cargar el perfil",
     "idCopied": "¡ID único copiado!",
     "notFound": "Perfil no encontrado.",
     "uniqueId": "ID único del estudiante",

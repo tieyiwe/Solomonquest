@@ -54,6 +54,8 @@ export async function classworkJourneys(env) {
     await look("adminA", "the teachers' ranking", "/dashboard/admin/analytics", /\/teacher-activity$/);
     await look("adminA", "the activity log", "/dashboard/admin/analytics", /\/activity-log$/);
     await look("adminA", "the students' balances", "/dashboard/admin/accounting?tab=students", /\/accounting\/balances$/);
+    await look("s1", "the profile page", "/dashboard/student/profile", /^\/api\/courses\/my$/);
+    await look("s1", "chat's search for a person", "/chat", /^\/api\/users\/search$/, async (page) => { await page.getByRole("button", { name: /new message/i }).filter({ visible: true }).first().click(); });
     await look("s1", "chat", "/chat", /\/chat\/channels$/);
     await look("tA", "the bell", "/dashboard/teacher", /^\/api\/notifications$/, (page) => page.locator('[data-testid="bell-button"], button[aria-label*="otif"]').filter({ visible: true }).first().click());
     await look("adminA", "the digests sent", "/dashboard/admin/parent-digest", /\/parent-digest\/runs$/);
@@ -147,5 +149,29 @@ export async function classworkJourneys(env) {
     a.c.__problems.length = 0;
     await a.c.close();
     expect(issues.length === 0, issues.join("\n     "));
+  });
+
+  await check("classwork: a lesson whose video was watched can still be completed with the button when saving it by itself failed", async () => {
+    const [mod, les, item] = [1, 2, 3].map((n) => `00000000-0000-4000-8000-0000000c1a7${n}`);
+    sql(`insert into course_modules (id, course_id, title, position, is_published) values ('${mod}', '${u("cA")}', 'QX_unit', 0, true);
+         insert into course_lessons (id, course_id, module_id, title, is_published, video_url, require_video_watch) values ('${les}', '${u("cA")}', '${mod}', 'QX_video_lesson', true, 'https://drive.google.com/file/d/1AbCdEfGhIjKlMnOpQrStUvWx/view', true);
+         insert into course_module_items (id, course_id, module_id, item_type, lesson_id, position, is_sequential) values ('${item}', '${u("cA")}', '${mod}', 'lesson', '${les}', 0, false)`);
+    const { c, page } = await open("s1");
+    let down = true;
+    await page.route((x) => /\/lessons\/[^/]+\/complete$/.test(x.pathname), (r) => (down ? r.fulfill({ status: 500, contentType: "application/json", body: '{"error":"QX500"}' }) : r.fallback()));
+    await page.clock.install();
+    await page.goto(BASE + `/dashboard/student/courses/${u("cA")}?tab=modules`, { waitUntil: "load" });
+    await page.getByRole("button", { name: /QX_video_lesson/ }).first().click();
+    await page.getByTestId("drive-confirm-button").waitFor();
+    await page.clock.runFor(125_000);
+    await page.getByTestId("drive-confirm-button").click();
+    await settle(page, 1200);
+    down = false;
+    await page.getByRole("button", { name: "Mark complete" }).click();
+    await settle(page, 1200);
+    const done = one(`select count(*) from lesson_completions where lesson_id = '${les}'`);
+    c.__problems.length = 0;
+    await c.close();
+    expect(done === "1", "the button is refused: the lesson can't be completed any more");
   });
 }

@@ -437,7 +437,7 @@ function LessonReader({
                 <p className="text-sm text-muted-foreground">
                   {canComplete ? t("course.modules.finishedReading") : t("course.modules.watchWholeVideo")}
                 </p>
-                <Button disabled={saving || !canComplete} onClick={() => setComplete(true)} className="sm:shrink-0">
+                <Button disabled={saving || !canComplete} onClick={() => setComplete(true, mustWatch ? "video" : "manual")} className="sm:shrink-0">
                   {saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <CheckCircle2 className="mr-2 h-4 w-4" />}
                   {t("course.modules.markComplete")}
                 </Button>
