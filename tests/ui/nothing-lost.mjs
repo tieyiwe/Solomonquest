@@ -177,6 +177,25 @@ export async function quizJourneys(env) {
     }
   });
 
+  for (const dev of ["iPhone SE", "iPhone 13"]) await check(`quiz: scrolled to the end on a phone (${dev}), the last answer lies clear above the bar with Next and Submit`, async () => {
+    sql(`delete from quiz_attempts where student_id = '${u("s2")}'`);
+    const { c, page } = await openQuiz("s2", "ub", { dev });
+    try {
+      await begin(page);
+      // A question longer than the screen.
+      await page.locator("textarea").last().evaluate((e) => { e.style.height = `${innerHeight}px`; });
+      await page.evaluate(() => { for (const e of [document.scrollingElement, ...document.querySelectorAll("main, [class*=overflow-y-auto]")]) e.scrollTop = e.scrollHeight; });
+      await page.waitForTimeout(300);
+      const at = await page.evaluate(() => {
+        const bar = document.querySelector("[data-testid=quiz-action-bar]").getBoundingClientRect();
+        const last = [...document.querySelectorAll("textarea")].at(-1).getBoundingClientRect();
+        return { bar: bar.top, last: last.bottom, inside: bar.bottom <= innerHeight + 1 };
+      });
+      expect(at.inside, "the bar isn't on the screen");
+      expect(at.last <= at.bar, `the answer ends at ${Math.round(at.last)}, the bar begins at ${Math.round(at.bar)}`);
+    } catch (e) { await shot(page, "bar"); throw e; } finally { await c.close(); }
+  });
+
   for (const [on, dev] of [["phone", "iPhone 13"], ["computer", undefined]]) await check(`quiz: time runs out with no connection (${on}): the page says so, keeps the answers, tries again calmly, and hands in by itself when the connection is back`, async () => {
     // Sue started on another device 9 min 45 s ago: 15 s are left.
     sql(`delete from quiz_attempts where quiz_id = '${u("uq")}' and student_id = '${u("s2")}'`);
