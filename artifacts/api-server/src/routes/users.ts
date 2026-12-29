@@ -411,6 +411,12 @@ router.delete("/users/:id", requireAuth, async (req: AuthenticatedRequest, res):
   // function (membership-lifecycle.sql not run yet) keeps the two steps.
   let data: unknown = null;
   let error: { code?: string; message?: string; details?: string } | null = null;
+  // An older invitation still in their mail would let them sign up and in again.
+  // Before the account goes: afterwards nobody could finish it ("User not found").
+  if (!(await closeOpenInvitations(target.email as string | null, role === "super_admin" ? null : req.schoolId ?? null))) {
+    res.status(500).json({ error: "This user could not be deleted. Try again in a moment." });
+    return;
+  }
   // Where their own uploads are: nothing says so once the account is gone.
   const uploads = await filesOfPerson(id);
   if (role !== "super_admin" && req.schoolId) {
@@ -434,8 +440,6 @@ router.delete("/users/:id", requireAuth, async (req: AuthenticatedRequest, res):
     return;
   }
   await removePersonFiles(uploads, id);
-  // An older invitation still in their mail would let them sign up and in again.
-  await closeOpenInvitations(target.email as string | null, role === "super_admin" ? null : req.schoolId ?? null);
   await forgetAddress(target.email as string | null);
   // The SQL removed the auth row; this only cleans up if it didn't.
   await Promise.resolve()

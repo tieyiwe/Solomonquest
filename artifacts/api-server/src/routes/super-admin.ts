@@ -1045,6 +1045,13 @@ router.delete(
         }
       }
 
+      // An older invitation still in their mail would let them sign up and in again.
+      // Before the account goes: afterwards nobody could finish it ("User not found").
+      if (!(await closeOpenInvitations(profile?.email as string | null | undefined, null))) {
+        res.status(500).json({ error: "Could not delete this user. Nothing was changed." });
+        return;
+      }
+
       // Archived schools they own: drop the ownership (only while still
       // archived and still theirs), so purge_user can remove the account.
       const archivedIds = archivedOwned.map((s) => s.id as string);
@@ -1080,8 +1087,6 @@ router.delete(
         return;
       }
       await removePersonFiles(uploads, id);
-      // An older invitation still in their mail would let them sign up and in again.
-      await closeOpenInvitations(profile?.email as string | null | undefined, null);
       await forgetAddress(profile?.email as string | null | undefined);
       // The SQL removed the auth row; this only cleans up if it didn't.
       await Promise.resolve()
