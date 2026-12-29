@@ -676,6 +676,9 @@ await check("submission copies: the teacher and every admin by default; then cho
 
 await check("teacher reminders reach the school's teachers by membership (also those working elsewhere)", async () => {
   ok(await call("POST", "/reminders", "adminA", { target_role: "teacher", message: "Grades due Friday", send_at: new Date(Date.now() + 60_000).toISOString() }), "schedule");
+  // A run the request above set off may be past its reminders already, and the
+  // next one asked for joins it: let that one end first.
+  await cron();
   sql(`update reminders set send_at = now() - interval '1 minute'`);
   const r = await cron();
   expect(r.status === 200, `cron ${r.status} ${r.text}`);
