@@ -607,8 +607,9 @@ router.put("/accounting/zelle/settings", requireAuth, async (req: AuthenticatedR
     const goesTo = v.value.enabled && v.value.handle ? [v.value.recipientName, v.value.handle].filter(Boolean).join(", ") : null;
     const wentTo = before.enabled && before.handle ? [before.recipientName, before.handle].filter(Boolean).join(", ") : null;
     if (goesTo !== wentTo) tellOwnerPayoutChanged({ schoolId, actorId: req.userId, kind: "zelle", recipient: goesTo });
-    // The picture families scan and the words beside it say where to pay as much as the name does.
-    else if (goesTo && ((before.qrUrl ?? null) !== qr || (before.instructions ?? null) !== v.value.instructions)) tellOwnerPayoutChanged({ schoolId, actorId: req.userId, kind: "zelle_details" });
+    // The picture families scan says where to pay as much as the name does
+    // (the note beside it doesn't tell the owner: agreed, suite privilege).
+    else if (goesTo && (before.qrUrl ?? null) !== qr) tellOwnerPayoutChanged({ schoolId, actorId: req.userId, kind: "zelle_details" });
     const after = await loadZelleSettings(schoolId);
     res.json({ ...settingsView(after), pendingCount: await pendingCount(schoolId).catch(() => 0) });
   } catch (err) {
