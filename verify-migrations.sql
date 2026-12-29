@@ -979,5 +979,8 @@ select * from (values
     and coalesce(not has_function_privilege('anon', to_regprocedure('public.sq_storage_change_allowed(text, boolean)'), 'execute'), false)
     and coalesce(has_function_privilege('authenticated', to_regprocedure('public.sq_storage_change_allowed(text, boolean)'), 'execute'), false)
     and (select count(*) = 3 from pg_policies where schemaname = 'storage' and tablename = 'objects' and permissive = 'RESTRICTIVE' and policyname like 'sq\_storage\_change\_allowed\_%'))
+  , ('courses-door.sql: a suspended or deleted school''s courses can''t be read straight from the database',
+    exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'courses' and policyname = 'lockdown_courses_select_staff' and qual like '%role_feature_on%')
+    and (select count(*) = 1 from pg_policies where schemaname = 'public' and tablename = 'courses' and permissive = 'PERMISSIVE'))
 ) as checks(migration, ok)
 order by ok asc, migration;

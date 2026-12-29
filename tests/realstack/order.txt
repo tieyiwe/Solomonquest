@@ -111,3 +111,4 @@ live-door-switches.sql
 application-waitlist.sql
 server-table-access.sql
 payment-qr-door.sql
+courses-door.sql
