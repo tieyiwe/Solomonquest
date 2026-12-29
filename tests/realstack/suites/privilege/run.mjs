@@ -466,6 +466,16 @@ await check("supervisors: opening a school shows its people only with 'users', i
   for (const perms of [["schools.toggle_active"], ["schools.view", "users.view"], ["schools.view", "audit_log.view"]]) { await grant(perms); got[perms.join("+")] = await seen("sup"); }
   const want = { "a super admin": "111", "schools.toggle_active": "000", "schools.view+users.view": "100", "schools.view+audit_log.view": "010" };
   expect(JSON.stringify(got) === JSON.stringify(want), `people / log / money: ${JSON.stringify(got)}`);
+  // What a school pays the platform is 'subscriptions', in the list and on the school's page too.
+  sql(`update schools set billing_amount_cents = 98765 where id = '${u("sA")}'`);
+  const pays = async (who) => { const l = await call("GET", "/super-admin/schools", who), d = await call("GET", "/super-admin/schools/sA", who); expect(l.status === 200 && d.status === 200, `${who}: ${show(l)} ${show(d)}`); return [/987\.65/.test(l.text), /98765/.test(d.text)].map(Number).join(""); };
+  const amounts = { super: await pays("super") };
+  for (const perms of [["schools.view"], ["schools.view", "subscriptions.view"]]) { await grant(perms); amounts[perms.join("+")] = await pays("sup"); }
+  expect(JSON.stringify(amounts) === JSON.stringify({ super: "11", "schools.view": "00", "schools.view+subscriptions.view": "11" }), `the amount in the list / on the page: ${JSON.stringify(amounts)}`);
+  // The newest sign-ups on the console's first page are people too.
+  const signups = {};
+  for (const perms of [["dashboard.view"], ["dashboard.view", "users.view"]]) { await grant(perms); signups[perms.join("+")] = ok(await call("GET", "/super-admin/dashboard", "sup"), "dashboard").recentSignups.length > 0; }
+  expect(!signups["dashboard.view"] && signups["dashboard.view+users.view"], `names of the newest accounts: ${JSON.stringify(signups)}`);
 });
 
 await check("console: a school's subscription takes a real amount, plan and date (refused in plain words), and a school that isn't there is not found", async () => {

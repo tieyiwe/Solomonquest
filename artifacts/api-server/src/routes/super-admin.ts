@@ -180,7 +180,8 @@ router.get(
         activeSchools: activeSchoolIds.size,
         pendingDeletions: pendingDeletionRes.count ?? 0,
         archivedSchools: archiveRes.count ?? 0,
-        recentSignups,
+        // People's names, pupils included: "users.view", as on a school's page.
+        recentSignups: (await platformPermissionsFor(req.userId, req.userRole)).includes("users.view") ? recentSignups : [],
       });
     } catch (err) {
       console.error("Dashboard error:", err);
@@ -190,9 +191,10 @@ router.get(
 );
 
 /** A school's row for a platform supervisor: not where its money goes, nor the code that proves its domain is its own. */
-function withoutPrivateColumns(school: Record<string, unknown>): Record<string, unknown> {
-  const { payment_instructions: _p, stripe_connect_account_id: _s, custom_domain_token: _t, assignment_routing: _r, ...rest } = school;
-  return rest;
+function withoutPrivateColumns(school: Record<string, unknown>, maySeeBilling: boolean): Record<string, unknown> {
+  const { payment_instructions: _p, stripe_connect_account_id: _s, custom_domain_token: _t, assignment_routing: _r, billing_amount_cents, ...rest } = school;
+  // What the school pays the platform is "subscriptions.view", as on the Subscriptions page.
+  return maySeeBilling ? { ...rest, billing_amount_cents } : rest;
 }
 
 // ─── Schools List ─────────────────────────────────────────────────────────────
@@ -272,6 +274,7 @@ router.get(
         courseCountBySchool.set(row.school_id, (courseCountBySchool.get(row.school_id) ?? 0) + 1);
       }
 
+      const maySeeBilling = (await platformPermissionsFor(req.userId, req.userRole)).includes("subscriptions.view");
       const enriched = (schools ?? []).map((school) => {
         const owner = school.owner_id ? ownerById.get(school.owner_id as string) : null;
         const ownerEmail = owner?.email ?? null;
@@ -307,7 +310,7 @@ router.get(
           details: {
             plan: school.plan ?? "free",
             subscription_status: school.subscription_status ?? "active",
-            billing_amount: `$${(((school.billing_amount_cents as number) ?? 0) / 100).toFixed(2)}/mo`,
+            ...(maySeeBilling ? { billing_amount: `$${(((school.billing_amount_cents as number) ?? 0) / 100).toFixed(2)}/mo` } : {}),
             custom_domain: school.custom_domain ?? "none",
             custom_domain_status: school.custom_domain_status ?? "unset",
           },
@@ -445,7 +448,7 @@ router.get(
       }
       const numbers = await memberNumbersIn(id, ids);
       res.json({
-        school: req.userRole === "super_admin" ? schoolRes.data : withoutPrivateColumns(schoolRes.data as Record<string, unknown>),
+        school: req.userRole === "super_admin" ? schoolRes.data : withoutPrivateColumns(schoolRes.data as Record<string, unknown>, may.has("subscriptions.view")),
         users: !may.has("users.view") ? [] : members.map((m) => ({
           id: m.user_id,
           first_name: names.get(m.user_id)?.first_name ?? null,

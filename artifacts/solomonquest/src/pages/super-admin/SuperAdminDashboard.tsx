@@ -1351,8 +1351,8 @@ export default function SuperAdminDashboard() {
                     ))}
                   </div>
 
-                  {/* Recent signups */}
-                  <div className="bg-card rounded-lg border border-border mb-6">
+                  {/* Recent signups: people's names, so only with "users.view" (the API sends none without it) */}
+                  {can("users.view") && <div className="bg-card rounded-lg border border-border mb-6">
                     <div className="px-4 py-3 border-b border-border">
                       <h2 className="font-semibold text-foreground">{t("superAdmin.recentSignUps")}</h2>
                     </div>
@@ -1380,7 +1380,7 @@ export default function SuperAdminDashboard() {
                         </tbody>
                       </table>
                     </div>
-                  </div>
+                  </div>}
 
                   {/* Quick actions */}
                   <div className="sq-wrap-buttons flex flex-wrap gap-3">
