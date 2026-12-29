@@ -709,6 +709,17 @@ await check("assignments due soon: one batched notice per student, never twice, 
   schoolNamedEverywhere();
 });
 
+await check("assignments due soon: a busy evening elsewhere on the platform doesn't keep a student from being told", async () => {
+  // Hundreds due today at other courses, all told already or with nobody in them; then one of Alpha's.
+  sql(`insert into courses (id, school_id, title) select gen_random_uuid(), '${u("sB")}', 'QX busy';
+       insert into assignments (course_id, title, points_possible, is_published, due_date)
+         select (select id from courses where title = 'QX busy'), 'Busy ' || g, 10, true, now() + interval '5 hours' from generate_series(1, 505) g;
+       insert into assignments (id, course_id, title, points_possible, is_published, due_date) values ('${u("dLate")}', '${u("cA")}', 'Night essay', 10, true, now() + interval '6 hours')`);
+  for (let i = 0; i < 3; i++) { ok(await cron(), "run"); await quiet(); }
+  const told = rowsOfType("assignment_due_soon").filter((r) => /Night essay/.test(r.title + r.body));
+  sameSet(told.map((r) => r.user), ["s1", "s2", "sMul"], "told about the essay");
+});
+
 await check("a teacher of record who is one of the school's admins gets links an admin can open (submission copy, attendance alert, course handed over), also while working in another school", async () => {
   // Owners of small schools teach: mAdm (admin at Alpha and Beta, working in Beta) is Biology's teacher of record.
   sql(`update courses set teacher_id = '${u("mAdm")}' where id = '${u("cA")}';
