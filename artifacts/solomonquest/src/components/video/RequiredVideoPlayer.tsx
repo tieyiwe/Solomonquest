@@ -26,6 +26,8 @@ function formatTime(secs: number) {
 // The video element's timeupdate event fires many times per second — we
 // only want a periodic heartbeat, not a flood of requests.
 const PROGRESS_REPORT_INTERVAL_MS = 12_000;
+const FINAL_REPORT_EVERY_MS = 5_000;
+const FINAL_REPORT_TRIES = 36; // 3 minutes, as the YouTube player does
 
 export function RequiredVideoPlayer({ src, onComplete, className = "", assignmentId }: RequiredVideoPlayerProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -119,24 +121,25 @@ export function RequiredVideoPlayer({ src, onComplete, className = "", assignmen
   // via devtools or a direct API call). Fire-and-forget: a failed report
   // never blocks playback or the existing client-side UX.
   const reportProgress = useCallback(
-    (watchedSeconds: number) => {
-      if (!assignmentId) return;
+    async (watchedSeconds: number): Promise<boolean> => {
+      if (!assignmentId) return true;
       const v = videoRef.current;
       const durationSeconds = v?.duration;
-      if (!durationSeconds || !Number.isFinite(durationSeconds)) return;
-
-      supabase.auth.getSession().then(({ data: { session } }) => {
-        fetch(`/api/assignments/${assignmentId}/watch-progress`, {
+      if (!durationSeconds || !Number.isFinite(durationSeconds)) return true;
+      try {
+        const { data: { session } } = await supabase.auth.getSession();
+        const res = await fetch(`/api/assignments/${assignmentId}/watch-progress`, {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
             Authorization: `Bearer ${session?.access_token ?? ""}`,
           },
           body: JSON.stringify({ watchedSeconds, durationSeconds }),
-        }).catch(() => {
-          // Ignored — next periodic tick or the completion report will retry.
         });
-      });
+        return res.ok && (await res.json().catch(() => null))?.completed === true;
+      } catch {
+        return false; // the next periodic tick, or the completion report below, tries again
+      }
     },
     [assignmentId]
   );
@@ -161,7 +164,7 @@ export function RequiredVideoPlayer({ src, onComplete, className = "", assignmen
     ) {
       lastReportedAtRef.current = now;
       lastReportedSecondsRef.current = maxWatchedRef.current;
-      reportProgress(maxWatchedRef.current);
+      void reportProgress(maxWatchedRef.current);
     }
   }, [assignmentId, reportProgress, saveLocal]);
 
@@ -172,7 +175,7 @@ export function RequiredVideoPlayer({ src, onComplete, className = "", assignmen
     if (assignmentId && maxWatchedRef.current > lastReportedSecondsRef.current) {
       lastReportedAtRef.current = Date.now();
       lastReportedSecondsRef.current = maxWatchedRef.current;
-      reportProgress(maxWatchedRef.current);
+      void reportProgress(maxWatchedRef.current);
     }
   }, [assignmentId, reportProgress, saveLocal]);
 
@@ -208,9 +211,21 @@ export function RequiredVideoPlayer({ src, onComplete, className = "", assignmen
     // the true end-of-video position right away.
     lastReportedAtRef.current = Date.now();
     lastReportedSecondsRef.current = maxWatchedRef.current;
-    reportProgress(maxWatchedRef.current);
+    // Until the server has it: a report lost to a dropped line at the very end
+    // left a video watched in full whose assignment could not be handed in.
+    void (async () => {
+      for (let i = 0; i < FINAL_REPORT_TRIES && mounted.current; i++) {
+        if (await reportProgress(maxWatchedRef.current)) return;
+        await new Promise((r) => setTimeout(r, FINAL_REPORT_EVERY_MS));
+      }
+    })();
     onComplete?.();
   }, [onComplete, reportProgress]);
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
 
   const handleLoadedMetadata = () => {
     const v = videoRef.current;
