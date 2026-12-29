@@ -286,6 +286,7 @@ await check("an emptied number box is refused, not saved as 0: the certificate p
 });
 
 await check("parents' digests: a history that can't be read is not 'nothing sent yet' (that asks for a second send)", async () => {
+  ctx.allow500();
   sql(`revoke select on digest_runs from service_role`);
   try {
     const r = await call("GET", "/parent-digest/runs", "adminA");
