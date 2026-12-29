@@ -239,14 +239,17 @@ export async function walkJourneys(env) {
   // The server answers who one is and nothing else: a page says that it couldn't load, and never
   // "nothing here yet", which reads as "it is all gone" or "there is nothing to do".
   // Standing explanations that say "no" or "nothing" whatever the reads answered.
-  const STANDING = ["nothing else is needed", "No payment processor is connected yet", "They belong to no school", "Nothing was changed", "No bio added yet"];
+  const STANDING = ["nothing else is needed", "No payment processor is connected yet", "They belong to no school", "Nothing was changed", "No bio added yet",
+    "haven't chosen a language for themselves", "nothing they shouldn't", "No school sees another's records", "No patchwork of spreadsheets"];
   const KNOWN = /^\/api\/(notes|notifications\/unread-count|permissions\/my|me\/email-verification|auth\/me|me\/(memberships|active-school|schools)|schools\/[^/]+|platform\/status|features?|presence)/;
   // `half`: who one is, the courses and the course itself can be read, and what is in them can't.
   const COURSES = /^\/api\/(courses(\/my|\/[0-9a-f-]{36})?|programs|users\/[0-9a-f-]{36})$/;
   for (const [who, dev, lang, half] of [["owner", "iPhone 13", "en"], ["teacher", "iPhone SE", "en"], ["student", "iPhone 13", "en"], ["parent", "iPhone SE", "en"], ["super admin", "Desktop", "en"], ["visitor", "iPhone 13", "en"], ["no school", "iPhone SE", "en"], ["teacher", "iPhone 13", "en", true], ["student", "iPhone SE", "en", true], ["owner", "Desktop", "en", true]]) {
     setWorld("multi");
     await check(`down: every page as ${who} (${dev}) when ${half ? "a course can be read and what is in it can't" : "nothing can be read"} says so, and never that there is nothing`, async () => {
-      const me = PEOPLE()[who], issues = [], queue = [...me.pages].filter((p) => !/^\/(help\b|onboarding\/setup)/.test(p) && (!half || /course|grade|assign|quiz|resource|attend/.test(p)));
+      const me = PEOPLE()[who], issues = [], queue = [...me.pages].filter((p) => !/^\/(help\b|onboarding\/setup)/.test(p) && (!half || /course|grade|assign|quiz|resource|attend/.test(p))
+        && !(who === "no school" && p === "/forum")); // no school, no forum: nothing is asked for
+      sql(`update schools set applications_open = true where id = '${u("sA")}'`); // open, or the apply page is only the waiting list
       await Promise.all([1, 2, 3].map(async () => {
         for (let p = queue.shift(); p; p = queue.shift()) {
           const { c, page } = await tab(me.as, dev, lang, me.inside);
@@ -259,20 +262,20 @@ export async function walkJourneys(env) {
             return r.fulfill({ status: 503, contentType: "application/json", body: '{"error":"Service temporarily unavailable. Please try again."}' });
           });
           await page.goto(BASE + p, { waitUntil: "load" });
-          await settle(page, 6500);
+          await settle(page, /\/apply$/.test(p) ? 10000 : 6500); // the courses are asked for four times first
           const looks = () => page.evaluate((STANDING) => {
             const seen = (e) => e.getClientRects().length;
             const main = document.querySelector("main") ?? document.body;
             const words = STANDING.reduce((w, x) => w.replaceAll(x, " "), main.innerText.replace(/\s+/g, " "));
             return { said: [...document.querySelectorAll("[data-testid=load-failed],[role=alert],[data-sonner-toast]")].filter(seen).length > 0 || /couldn.t|could not|failed|went wrong|unavailable|try again/i.test(words),
               empty: [...new Set((words.match(/(?:\bNo |\bNothing |\bnobody |You (?:don.t|haven.t|have no)|haven.t|All caught up|\bnot? yet)[^.!?]{0,50}/gi) ?? []).map((x) => x.trim()))].slice(0, 5),
-              loading: [...main.querySelectorAll(".animate-spin,.animate-pulse")].filter((e) => seen(e) && !e.textContent.trim()).length, blank: words.trim().length < 20 };
+              loading: [...main.querySelectorAll(".animate-spin,.animate-pulse")].filter((e) => seen(e) && !e.textContent.trim()).length, blank: words.trim().length < 20, start: words.trim().slice(0, 300) };
           }, STANDING);
           const bad = [];
           const judge = async (where) => {
             const r = await looks(), what = [...new Set(refused)].slice(0, 4).join(", ");
             if (!refused.length) return;
-            if (!r.said) bad.push(`${where}nothing says that ${what} couldn't be read`);
+            if (!r.said) bad.push(`${where}nothing says that ${what} couldn't be read (it reads: ${r.start})`);
             if (r.empty.length) bad.push(`${where}"${r.empty.join('" "')}"`);
             if (r.loading) bad.push(`${where}still loading (${r.loading})`);
             if (r.blank) bad.push(`${where}blank`);
