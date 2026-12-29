@@ -22,7 +22,7 @@ import { invalidateCachedProfile, invalidateCachedProfilesForSchool } from "../l
 import { invalidateFeatureCache } from "../lib/featureFlags";
 import { isMissingRelation } from "../lib/tuitionLedger";
 import { estimateCostCents, roundCosts } from "../lib/usageTracking";
-import { requirePlatformPermission, requireSuperAdmin, invalidateSupervisorPermissions } from "../lib/platformPermissions";
+import { platformPermissionsFor, requirePlatformPermission, requireSuperAdmin, invalidateSupervisorPermissions } from "../lib/platformPermissions";
 import { memberNumbersIn } from "../lib/memberNumbers";
 import { DOMAIN_CHANGED, SCHOOL_DELETED } from "../lib/schoolDoors";
 
@@ -188,6 +188,12 @@ router.get(
     }
   }
 );
+
+/** A school's row for a platform supervisor: not where its money goes, nor the code that proves its domain is its own. */
+function withoutPrivateColumns(school: Record<string, unknown>): Record<string, unknown> {
+  const { payment_instructions: _p, stripe_connect_account_id: _s, custom_domain_token: _t, assignment_routing: _r, ...rest } = school;
+  return rest;
+}
 
 // ─── Schools List ─────────────────────────────────────────────────────────────
 router.get(
@@ -403,6 +409,11 @@ router.get(
   async (req: AuthenticatedRequest, res: Response): Promise<void> => {
     try {
       const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
+      // Every supervisor may open this one ("schools.view" comes with the
+      // default permission). Who is in the school and what was done in it are
+      // permissions of their own: everyone's name, pupils included, and the
+      // audit log were handed out with it.
+      const may = new Set(await platformPermissionsFor(req.userId, req.userRole));
 
       const [schoolRes, usersRes, coursesRes, recentActivityRes] = await Promise.all([
         supabaseAdmin.from("schools").select("*").eq("id", id).single(),
@@ -434,8 +445,8 @@ router.get(
       }
       const numbers = await memberNumbersIn(id, ids);
       res.json({
-        school: schoolRes.data,
-        users: members.map((m) => ({
+        school: req.userRole === "super_admin" ? schoolRes.data : withoutPrivateColumns(schoolRes.data as Record<string, unknown>),
+        users: !may.has("users.view") ? [] : members.map((m) => ({
           id: m.user_id,
           first_name: names.get(m.user_id)?.first_name ?? null,
           last_name: names.get(m.user_id)?.last_name ?? null,
@@ -444,7 +455,7 @@ router.get(
           joined_at: m.created_at,
         })),
         courses: coursesRes.data ?? [],
-        recent_activity: recentActivityRes.data ?? [],
+        recent_activity: may.has("audit_log.view") ? recentActivityRes.data ?? [] : [],
       });
     } catch (err) {
       console.error("School detail error:", err);

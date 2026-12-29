@@ -453,6 +453,21 @@ await check("supervisors: each permission alone opens exactly its own console ro
   }
 });
 
+await check("supervisors: opening a school shows its people only with 'users', its log only with 'audit log', and never where its money goes", async () => {
+  sql(`update schools set payment_instructions = 'PAYHERE-1', stripe_connect_account_id = 'acct_HERE1', custom_domain_token = 'TOKEN-HERE1' where id = '${u("sA")}'`);
+  sql(`insert into platform_audit_log (action, target_type, target_id, target_name, performed_by) values ('LOGGED-HERE1', 'school', '${u("sA")}', 'Alpha', '${u("adminA")}')`);
+  const seen = async (who) => {
+    const r = await call("GET", "/super-admin/schools/sA", who);
+    expect(r.status === 200 && r.json.school.enabled_features !== undefined && r.json.school.name, `${who}: ${show(r)}`);
+    return [r.json.users.length > 0, /LOGGED-HERE1/.test(r.text), /PAYHERE-1|acct_HERE1|TOKEN-HERE1/.test(r.text)].map(Number).join("");
+  };
+  const grant = async (perms) => ok(await call("PATCH", "/super-admin/platform-team/sup/permissions", "super", { permissions: perms }), `grant ${perms}`);
+  const got = { "a super admin": await seen("super") };
+  for (const perms of [["schools.toggle_active"], ["schools.view", "users.view"], ["schools.view", "audit_log.view"]]) { await grant(perms); got[perms.join("+")] = await seen("sup"); }
+  const want = { "a super admin": "111", "schools.toggle_active": "000", "schools.view+users.view": "100", "schools.view+audit_log.view": "010" };
+  expect(JSON.stringify(got) === JSON.stringify(want), `people / log / money: ${JSON.stringify(got)}`);
+});
+
 // ── platform feature flags (super admin console → a school's features) ─────
 
 await check("platform feature flags: chat off closes message translation too; the AI assistant off closes its action route too", async () => {
