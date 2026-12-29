@@ -76,9 +76,12 @@ export async function dispatchDueDigests(now = new Date()): Promise<number> {
       }
       continue;
     }
-    const { data: claimed } = await take();
+    const { data: claimed, error: takeError } = await take();
+    // No answer: the slot may have moved on all the same, and without its run
+    // nobody got anything this week. The run stays, and is finished later.
+    if (takeError) continue;
     if (!claimed) {
-      // Changed or switched off just now, or the database didn't answer: the next tick decides.
+      // Changed or switched off just now: the next tick decides.
       await supabaseAdmin.from("digest_runs").delete().eq("id", run.id as string);
       continue;
     }

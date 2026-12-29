@@ -118,8 +118,16 @@ export async function thankDonor(d: DonationRow): Promise<boolean> {
   }
 }
 
-/** The school is told and the donor thanked, once each, before Stripe is answered: after the answer it never asks again. */
-const tellOfGift = async (d: DonationRow): Promise<void> => { await Promise.all([tellSchoolOfDonation(d, "received"), thankDonor(d)]); };
+/**
+ * The school is told and the donor thanked, once each, before Stripe is
+ * answered: after the answer it never asks again. A mail server that doesn't
+ * answer (minutes) isn't waited for: Stripe gives up sooner, and so does the
+ * donor on the page that says thank you. It goes on by itself then.
+ */
+const TELL_WAIT_MS = 6000;
+const tellOfGift = async (d: DonationRow): Promise<void> => {
+  await Promise.race([Promise.all([tellSchoolOfDonation(d, "received"), thankDonor(d)]), new Promise((r) => setTimeout(r, TELL_WAIT_MS))]);
+};
 
 /**
  * A Checkout Session tagged `type: donation`. The metadata can be written by

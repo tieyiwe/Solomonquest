@@ -1991,7 +1991,9 @@ export async function finishCutApprovals(): Promise<number> {
     } else {
       // What the admin confirmed the first time stands.
       const actor = { userId: (app.reviewed_by as string | null) ?? undefined, userRole: "admin", schoolId: app.school_id as string, cutSince: app.reviewed_at as string } as unknown as AuthenticatedRequest;
-      const { status } = await invokeRoute(routeHandlers(router, "patch", "/applications/:id/status"), actor, {
+      // Nobody is let into (or welcomed to) a school closed since: it waits for an admin.
+      const school = must(await supabaseAdmin.from("schools").select("is_active, deleted_at").eq("id", app.school_id as string).maybeSingle());
+      const { status } = !school || school.is_active === false || school.deleted_at ? { status: 409 } : await invokeRoute(routeHandlers(router, "patch", "/applications/:id/status"), actor, {
         params: { id },
         body: { status: "approved", sponsorConfirmed: true, transferStudent: true, existingAccountConfirmed: true },
       });

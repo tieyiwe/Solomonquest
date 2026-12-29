@@ -996,7 +996,7 @@ export async function afterEnrollmentFeePaid(applicationId: string, payment: Enr
  * nobody was told (a card payment is sent again by Stripe). Once per server;
  * one that can't be enrolled is the admins' to decide, and they hear of it once.
  */
-const paidTried = new Set<string>();
+const paidTried = new Map<string, number>(); // when it may be tried again
 export async function finishPaidEnrollments(now = Date.now()): Promise<number> {
   const { data, error } = await supabaseAdmin
     .from("student_applications")
@@ -1012,10 +1012,12 @@ export async function finishPaidEnrollments(now = Date.now()): Promise<number> {
   if (error && ["42703", "PGRST204"].includes(error.code ?? "")) return 0;
   let finished = 0;
   for (const app of must({ data, error }) ?? []) {
-    if (paidTried.has(app.id as string)) continue;
-    paidTried.add(app.id as string);
+    if ((paidTried.get(app.id as string) ?? 0) > now) continue;
+    paidTried.set(app.id as string, Infinity);
     const done = await completeEnrollment(app.id as string, {});
     if (done.outcome === "enrolled" || done.outcome === "already_enrolled") finished++;
+    // The database or the account service didn't answer: that is nobody's decision, so it is tried again (not every minute).
+    else if (done.outcome === "error") paidTried.set(app.id as string, now + 30 * 60_000);
     else if (done.outcome === "blocked") await notifyStuck(app as Record<string, unknown>, Number(app.fee_amount_cents) || 0, String(app.fee_currency ?? "usd"), done);
   }
   return finished;
