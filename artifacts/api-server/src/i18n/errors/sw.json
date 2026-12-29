@@ -1033,6 +1033,7 @@
  "This request was already {{1}}.": "Ombi hili tayari limeshughulikiwa ({{1:term}}).",
  "This school can no longer be restored: it has already been deleted or restored.": "Shule hii haiwezi kurejeshwa tena: tayari imefutwa au imerejeshwa.",
  "This school can't take online payments right now. Contact the school.": "Shule hii haiwezi kupokea malipo ya mtandaoni kwa sasa. Wasiliana na shule.",
+ "The school is suspended or archived at the moment.": "Shule imesimamishwa au imewekwa kwenye kumbukumbu kwa sasa.",
  "This school has been suspended. Contact the platform administrator.": "Shule hii imesimamishwa. Wasiliana na msimamizi wa jukwaa.",
  "This school has no owner yet, so nobody can be allowed this.": "Shule hii bado haina mmiliki, kwa hiyo hakuna anayeweza kuruhusiwa hili.",
  "This school has reached the most courses a school can have on the platform ({{1}}). Ask the platform team to raise it.": "Shule hii imefikia idadi ya juu ya kozi ambazo shule inaweza kuwa nazo kwenye jukwaa ({{1}}). Omba timu ya jukwaa iiongeze.",

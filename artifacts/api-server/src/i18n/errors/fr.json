@@ -1033,6 +1033,7 @@
  "This request was already {{1}}.": "Cette demande a déjà été traitée ({{1:term}}).",
  "This school can no longer be restored: it has already been deleted or restored.": "Cette école ne peut plus être restaurée : elle a déjà été supprimée ou restaurée.",
  "This school can't take online payments right now. Contact the school.": "Cette école ne peut pas recevoir de paiements en ligne pour le moment. Contactez l'école.",
+ "The school is suspended or archived at the moment.": "L'école est suspendue ou archivée pour le moment.",
  "This school has been suspended. Contact the platform administrator.": "Cette école a été suspendue. Contactez l'administrateur de la plateforme.",
  "This school has no owner yet, so nobody can be allowed this.": "Cette école n'a pas encore de propriétaire : personne ne peut recevoir cette autorisation.",
  "This school has reached the most courses a school can have on the platform ({{1}}). Ask the platform team to raise it.": "Cette école a atteint le nombre maximal de cours par école sur la plateforme ({{1}}). Demandez à l'équipe de la plateforme de l'augmenter.",
