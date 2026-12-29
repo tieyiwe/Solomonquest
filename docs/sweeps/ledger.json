@@ -1918,7 +1918,11 @@
   "A last step nobody can repeat": null,
   "A repair that searches by time, on a row whose time nobody writes": null,
   "A long send remembered as one run": null,
-  "A name in an imported file that nobody compares": null
+  "A name in an imported file that nobody compares": null,
+  "A repair with rules of its own": null,
+  "\"Tried once\" that counts a database error as a try": null,
+  "Waiting for mail before answering a payment provider": null,
+  "A background line of the test's own step taken for a finding": null
  },
  "runs": [
   {

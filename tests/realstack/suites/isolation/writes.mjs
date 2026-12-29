@@ -214,6 +214,7 @@ await check("removing someone from one school leaves everything they have in the
     ctx.seed();
     // Half of them are working in the school they are removed from, half in the other one.
     await switchTo(who, admin === "adminA" ? school : other);
+    await ctx.quiet(300); // the switch writes its own log line, in the background
     const before = snapRows();
     const mailed = emails.length;
     const r = await raw("DELETE", `/users/${who}`, admin, { confirmPayments: true });
