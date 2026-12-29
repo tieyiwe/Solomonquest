@@ -78,18 +78,31 @@ async function isRateLimited(userId: string): Promise<boolean> {
 // runs several). Counted from usage_events, which every call already writes.
 const SCHOOL_DAILY_LIMIT = Number(process.env.AGENT_DAILY_LIMIT_PER_SCHOOL ?? 400);
 
-async function schoolOverDailyLimit(schoolId: string): Promise<boolean> {
-  if (!Number.isFinite(SCHOOL_DAILY_LIMIT) || SCHOOL_DAILY_LIMIT <= 0) return false;
+/** Questions on their way to the model now, per school: not in usage_events yet, so questions sent together all passed the limit. */
+const onTheWay = new Map<string, number>();
+
+/** A place under the school's daily ceiling (give it back when the call is written down), or null when there is none left. */
+async function takeDailyPlace(schoolId: string): Promise<(() => void) | null> {
+  if (!Number.isFinite(SCHOOL_DAILY_LIMIT) || SCHOOL_DAILY_LIMIT <= 0) return () => {};
   const since = new Date();
   since.setUTCHours(0, 0, 0, 0);
+  // One that was on its way before the count and no longer is after it may be missing from the count.
+  const before = onTheWay.get(schoolId) ?? 0;
   const { count, error } = await supabaseAdmin
     .from("usage_events")
     .select("id", { count: "exact", head: true })
     .eq("school_id", schoolId)
     .eq("event_type", "ai_chat")
     .gte("created_at", since.toISOString());
-  if (error) return false; // usage-tracking.sql not run: fall back to the per-user guard
-  return (count ?? 0) >= SCHOOL_DAILY_LIMIT;
+  if (error) return () => {}; // usage-tracking.sql not run: fall back to the per-user guard
+  const now = onTheWay.get(schoolId) ?? 0;
+  if ((count ?? 0) + Math.max(before, now) >= SCHOOL_DAILY_LIMIT) return null;
+  onTheWay.set(schoolId, now + 1);
+  return () => {
+    const left = (onTheWay.get(schoolId) ?? 0) - 1;
+    if (left > 0) onTheWay.set(schoolId, left);
+    else onTheWay.delete(schoolId);
+  };
 }
 
 const DAILY_LIMIT_MESSAGE =
@@ -391,6 +404,8 @@ router.post(
   "/agent/chat",
   requireAuth,
   async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+    let givePlaceBack: (() => void) | null = null;
+    let written: Promise<void> = Promise.resolve();
     try {
       const { schoolId, userRole, userId } = req;
       if (!isStaff(userRole)) {
@@ -440,7 +455,8 @@ router.post(
         return;
       }
 
-      if (await schoolOverDailyLimit(schoolId)) {
+      givePlaceBack = await takeDailyPlace(schoolId);
+      if (!givePlaceBack) {
         res.json({ type: "message", message: DAILY_LIMIT_MESSAGE, limited: true });
         return;
       }
@@ -501,7 +517,7 @@ router.post(
         messages: anthropicMessages,
       });
 
-      logUsageEvent({
+      written = logUsageEvent({
         schoolId,
         userId,
         eventType: "ai_chat",
@@ -565,6 +581,8 @@ router.post(
     } catch (err: any) {
       req.log?.error?.({ err }, "agent route failed");
       res.status(500).json({ error: "Something went wrong. Please try again." });
+    } finally {
+      if (givePlaceBack) void written.then(givePlaceBack);
     }
   }
 );

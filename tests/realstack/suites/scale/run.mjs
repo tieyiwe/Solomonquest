@@ -247,4 +247,27 @@ await check("one student's progress reads that student's work, not the whole cla
   expect(attendancePercent === 75 && missingCount === 2 && lateCount === 3, `3 of 4 days, 2 missing, 3 handed in late: ${JSON.stringify(r.summary)}`);
 });
 
+await check("a busy school's digest still names the news of the child's own course", async () => {
+  sql(`insert into announcements (school_id, course_id, title, content, posted_by, created_at) values ('${u("sA")}', '${u("cA")}', 'Biology excursion', 'x', '${u("tA")}', now() - interval '20 hours');
+       insert into announcements (school_id, course_id, title, content, posted_by, created_at) select '${u("sA")}', '${u("cA2")}', 'History ' || i, 'x', '${u("tA2")}', now() - i * interval '1 minute' from generate_series(1, 150) i;
+       delete from course_enrollments where course_id = '${u("cA2")}' and student_id = '${u("s1")}';
+       insert into school_digest_settings (school_id, enabled, frequency) values ('${u("sA")}', true, 'manual');`);
+  const sent = await call("POST", "/parent-digest/send-now", "adminA", {});
+  expect(sent.status === 202, `send now: ${sent.status} ${sent.text.slice(0, 160)}`);
+  for (let i = 0; i < 50 && one(`select status from digest_runs where id = '${sent.json.runId}'`) === "running"; i++) await quiet(200);
+  const mail = ctx.emails.find((e) => e.to === "p1@x.test");
+  expect(mail && /Biology excursion/.test(mail.html), "the excursion isn't in Pat's digest");
+});
+
+await check("programs that ended long ago don't crowd out the reminder about one closed last week", async () => {
+  sql(`insert into programs (school_id, name, is_active, start_date, end_date, closed_at) select '${u("sB")}', 'Old ' || i, false, current_date - 400, current_date - 100, now() - interval '99 days' from generate_series(1, 1050) i;
+       insert into programs (school_id, name, is_active, start_date, end_date, closed_at) values ('${u("sA")}', 'Nursing', false, current_date - 700, current_date - 300, now() - interval '8 days'), ('${u("sA")}', 'Carpentry', true, current_date - 300, current_date - 2, null);`);
+  await fetch(`${ctx.base}/internal/run-scheduled`, { method: "POST", headers: { "x-cron-secret": process.env.CRON_SECRET } });
+  await quiet(300);
+  const told = (kind) => one(`select count(*) from notifications where user_id = '${u("adminA")}' and type = 'program_${kind}'`);
+  expect(told("next_dates") === "1", "nobody was asked for Nursing's next dates");
+  expect(told("finished") === "1", "nobody was told that Carpentry is over");
+  expect(one(`select count(*) from notifications where user_id = '${u("adminB")}' and type like 'program_%'`) === "0", "asked about programs closed long ago");
+});
+
 process.exit(ctx.finish() ? 1 : 0);
