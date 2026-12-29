@@ -36,8 +36,10 @@ export async function joinWaitlist(schoolId: string, who: { name: string; email:
       body: JSON.stringify({ ...who, locale: getLocale() }),
     });
     if (res.ok) return { result: "joined" };
-    const body = (await res.json().catch(() => ({}))) as { code?: string };
+    const body = (await res.json().catch(() => ({}))) as { code?: string; error?: string };
     if (body.code === "applications_are_open") return { result: "open" };
+    // From inside View school or School assist it can't be done at all: "try again" is no help, the server says why.
+    if (res.status === 403 && body.error) return { result: "error", message: body.error };
     const key = body.code === "email_invalid" ? "emailInvalid" : body.code === "name_required" ? "nameRequired" : res.status === 429 ? "tooMany" : "failed";
     return { result: "error", message: t(`waitlist.form.${key}`) };
   } catch {

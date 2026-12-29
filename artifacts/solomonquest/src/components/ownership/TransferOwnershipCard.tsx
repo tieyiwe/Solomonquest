@@ -12,7 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ConfirmEmailNotice, isEmailUnverified } from "@/components/account/ConfirmEmailNotice";
-import { PasswordDialog, ownershipError, ownershipKey, personName, useOwnership } from "./shared";
+import { PasswordDialog, answerLost, ownershipError, ownershipKey, personName, useOwnership } from "./shared";
 
 /**
  * Danger Zone > Transfer school ownership (api-server routes/ownership-transfer.ts):
@@ -22,7 +22,7 @@ import { PasswordDialog, ownershipError, ownershipKey, personName, useOwnership 
  * owner can cancel it. Nobody but the owner gets this card.
  */
 export function TransferOwnershipCard({ schoolId }: { schoolId: string | undefined }) {
-  const { data: status } = useOwnership(schoolId);
+  const { data: status, refetch } = useOwnership(schoolId);
   const queryClient = useQueryClient();
   const [target, setTarget] = useState("");
   const [ask, setAsk] = useState(false);
@@ -36,15 +36,22 @@ export function TransferOwnershipCard({ schoolId }: { schoolId: string | undefin
   const showUnverified = unverified || !status.emailVerified;
 
   const start = async (password: string): Promise<string | null> => {
-    try {
-      await api(`/schools/${schoolId}/ownership-transfer`, { method: "POST", body: JSON.stringify({ newOwnerId: target, password }) });
+    const started = () => {
       const name = chosen ? personName(chosen) : "";
       toast.success(t("ownership.start.sent", { name }));
       setSentTo(name);
       setTarget("");
+    };
+    try {
+      await api(`/schools/${schoolId}/ownership-transfer`, { method: "POST", body: JSON.stringify({ newOwnerId: target, password }) });
+      started();
       await refresh();
       return null;
     } catch (err) {
+      if (answerLost(err) && (await refetch()).data?.pending?.toUserId === target) {
+        started();
+        return null;
+      }
       if (isEmailUnverified(err)) {
         setUnverified(true);
         setAsk(false);
@@ -62,7 +69,11 @@ export function TransferOwnershipCard({ schoolId }: { schoolId: string | undefin
       setSentTo(null);
       await refresh();
     } catch (err) {
-      toast.error(ownershipError(err));
+      const now = answerLost(err) ? await refetch() : null;
+      if (now?.isSuccess && now.data && !now.data.pending) {
+        toast.success(t("ownership.pending.cancelled"));
+        setSentTo(null);
+      } else toast.error(ownershipError(err));
     } finally {
       setCancelling(false);
     }

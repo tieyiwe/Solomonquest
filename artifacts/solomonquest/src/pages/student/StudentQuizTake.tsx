@@ -504,6 +504,7 @@ export default function StudentQuizTake() {
           // Another tab, or the time ran out and the server handed in the saved answers.
           setResult({ release_scores_immediately: false, show_results_immediately: false, question_results: [] });
           setSubmitted(true);
+          refreshAfterOwnWork(queryClient);
           writeLocalAnswers(attemptId, null);
           toast.info(t("student.quiz.alreadySubmitted"));
           return true;

@@ -197,7 +197,10 @@ await check("a mark someone else gave since the page was opened isn't replaced u
   hand("subM", "aFree", "s1");
   ok(await call("PATCH", "/submissions/subM/grade", "tA", { grade: 9, feedback: "Good", seenGradedAt: null }), "first marker");
   const late = await call("PATCH", "/submissions/subM/grade", "adminA", { grade: 2, seenGradedAt: null });
-  expect(late.status === 409 && late.json?.code === "marked_meanwhile", `second marker, old page: ${late.status} ${late.text}`);
+  expect(late.status === 409 && late.json?.code === "marked_meanwhile" && late.json.mine === false, `second marker, old page: ${late.status} ${late.text}`);
+  // The same teacher, whose last save went through while its answer got lost: said to be their own.
+  const own = await call("PATCH", "/submissions/subM/grade", "tA", { grade: 3, seenGradedAt: null });
+  expect(own.status === 409 && own.json?.mine === true && own.json.grade === 9, `the same marker, old page: ${own.status} ${own.text}`);
   expect(one(`select grade from submissions where id = '${u("subM")}'`) === "9", "the first mark was replaced");
   const seen = ok(await call("GET", "/assignments/aFree/submissions", "tA"), "reload")[0].gradedAt;
   ok(await call("PATCH", "/submissions/subM/grade", "tA", { grade: 8, seenGradedAt: seen }), "after reloading");

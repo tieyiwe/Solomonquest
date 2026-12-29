@@ -233,7 +233,14 @@ export default function AdminDangerZone() {
       setDialogOpen(false);
       toast.success(t("admin.danger.deletionSubmitted"));
     } catch {
-      toast.error(t("admin.danger.deletionFailed"));
+      // Filed, and only the answer lost? Then it is waiting: that is what the page says.
+      const filed = await apiFetch(`/api/schools/${schoolId}/deletion-status`).then(okJson).then((d) => (d?.request?.status === "pending" ? d.request : null)).catch(() => null);
+      if (filed) {
+        setExistingRequest(filed);
+        setStep("success");
+        setDialogOpen(false);
+        toast.success(t("admin.danger.deletionSubmitted"));
+      } else toast.error(t("admin.danger.deletionFailed"));
     } finally {
       setSubmitting(false);
     }
