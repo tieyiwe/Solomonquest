@@ -14,6 +14,7 @@ import {
   hasUnverifiedPendingRequest,
   isAccountVerified,
   markAccountVerified,
+  releaseAccountCode,
   runsLiveSchool,
   sendAccountCode,
   signInEmailOf,
@@ -130,7 +131,11 @@ router.post("/me/email-verification/verify", requireAuth, async (req: Authentica
       res.status(claim.status).json(claim.body);
       return;
     }
-    await markAccountVerified(req.userId!, email, claim.verifiedAt);
+    if (!(await markAccountVerified(req.userId!, email, claim.verifiedAt))) {
+      await releaseAccountCode(claim.codeId);
+      res.status(500).json({ error: "Could not check the code right now. Try again in a moment." });
+      return;
+    }
     res.json({ verified: true, email });
   } catch (err) {
     logger.error({ err }, "[account-email] verify failed");

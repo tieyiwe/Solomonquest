@@ -104,6 +104,8 @@ router.post("/announcements", requireAuth, async (req: AuthenticatedRequest, res
   // A teacher posts to a course they teach; school-wide announcements are
   // for admins. Previously a teacher could post into any course id (or the
   // whole school), including courses in other schools.
+  // A course's announcement belongs to the course's school: a super admin's own is none, and nobody could read it.
+  let schoolId = req.schoolId;
   if (courseId) {
     const { data: course } = await supabaseAdmin
       .from("courses")
@@ -118,6 +120,7 @@ router.post("/announcements", requireAuth, async (req: AuthenticatedRequest, res
       res.status(403).json({ error: "You can only post announcements to courses you teach" });
       return;
     }
+    schoolId = course.school_id as string;
   } else if (req.userRole === "teacher") {
     res.status(403).json({ error: "Teachers post announcements to a course" });
     return;
@@ -126,7 +129,7 @@ router.post("/announcements", requireAuth, async (req: AuthenticatedRequest, res
   const { data, error } = await supabaseAdmin
     .from("announcements")
     .insert({
-      school_id: req.schoolId,
+      school_id: schoolId,
       title,
       content: content ?? null,
       course_id: courseId ?? null,

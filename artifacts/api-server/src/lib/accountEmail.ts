@@ -241,14 +241,24 @@ export async function claimAccountCode(
   return { ok: true, codeId: r.id, verifiedAt: now };
 }
 
-/** Records the confirmed address on the account and on its pending school requests. */
-export async function markAccountVerified(userId: string, email: string, at: string): Promise<void> {
+/** Records the confirmed address on the account and on its pending school requests. False: not recorded (logged). */
+export async function markAccountVerified(userId: string, email: string, at: string): Promise<boolean> {
   const { error } = await supabaseAdmin.from("profiles").update({ email_verified_at: at, email_verified_address: email }).eq("id", userId);
-  if (error) logger.error({ err: error }, "[account-email] could not record the confirmed email");
-  await supabaseAdmin
+  if (error) {
+    logger.error({ err: error }, "[account-email] could not record the confirmed email");
+    return false;
+  }
+  const { error: requestError } = await supabaseAdmin
     .from("school_creation_requests")
     .update({ email_verified_at: at })
     .eq("requester_id", userId)
     .eq("status", "pending")
     .is("email_verified_at", null);
+  if (requestError) logger.error({ err: requestError }, "[account-email] could not record the confirmed email on the school request");
+  return !requestError;
+}
+
+/** What the code was for couldn't be written: it can be typed again. */
+export async function releaseAccountCode(codeId: string): Promise<void> {
+  await supabaseAdmin.from("application_email_codes").update({ verified_at: null, consumed_at: null }).eq("id", codeId);
 }

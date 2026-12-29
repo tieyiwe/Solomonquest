@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { randomBytes } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import { supabaseAdmin } from "../lib/supabase";
 import { msg } from "../i18n";
 import { dispatchNotifications } from "../lib/notifyAudience";
@@ -9,6 +9,7 @@ import { assertChannelMember } from "./chat";
 import { unhideDirect } from "../lib/chatHidden";
 import { logUsageEvent } from "../lib/usageTracking";
 import { logger } from "../lib/logger";
+import { namedUuid } from "../lib/namedUuid";
 import {
   COURSE_SCHEDULE_COLUMNS,
   courseTimezone,
@@ -28,6 +29,24 @@ import {
 const NO_SCHOOL = "00000000-0000-0000-0000-000000000000";
 
 const router: IRouter = Router();
+
+/**
+ * The id of the next call of a channel (or live class of a course): named after
+ * the one before it, so whoever starts it at the same moment writes the same
+ * row (23505) and joins that room instead of opening one of their own.
+ */
+async function nextRowId(table: "chat_calls" | "video_sessions", column: "channel_id" | "course_id", owner: string): Promise<string> {
+  const { data, error } = await supabaseAdmin
+    .from(table)
+    .select("id")
+    .eq(column, owner)
+    .order("started_at", { ascending: false, nullsFirst: false })
+    .order("id")
+    .limit(1)
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  return namedUuid(`${table}:${owner.toLowerCase()}:${(data?.id as string | undefined) ?? "first"}`);
+}
 
 /**
  * Automatic attendance from calls: an enrolled student of the course who
@@ -103,31 +122,44 @@ router.post("/video/sessions", requireAuth, requireSchoolFeature("video_calls"),
     // and a timestamp.
     const room_name = "solomonquest-" + String(course_id).slice(0, 8) + "-" + randomBytes(12).toString("hex");
 
+    const SESSION = "id, room_name, course_id, is_active, started_at";
+    const start = (id: string) =>
+      supabaseAdmin
+        .from("video_sessions")
+        .insert({
+          id,
+          course_id,
+          title: `Live class: ${course.title}`,
+          room_name,
+          is_active: true,
+          created_by: userId,
+          started_by: userId,
+          started_at: new Date().toISOString(),
+        })
+        .select(SESSION)
+        .single();
+    const sessionId = await nextRowId("video_sessions", "course_id", String(course.id));
+    let { data: session, error: sessionError } = await start(sessionId);
+    if (sessionError?.code === "23505") {
+      // Pressed twice, or in two tabs: the class the other press just started.
+      const { data: started, error: readError } = await supabaseAdmin.from("video_sessions").select(SESSION).eq("id", sessionId).maybeSingle();
+      if (readError) return res.status(500).json({ error: readError.message });
+      if (started?.is_active) return res.status(200).json(started);
+      ({ data: session, error: sessionError } = await start(randomUUID()));
+    }
+
+    if (sessionError || !session) {
+      return res.status(500).json({ error: sessionError?.message ?? "Internal server error" });
+    }
+
     // Starting again (e.g. after the teacher's tab closed) replaces the
     // earlier session rather than leaving two "live" rooms for the course.
     await supabaseAdmin
       .from("video_sessions")
       .update({ is_active: false, ended_at: new Date().toISOString() })
       .eq("course_id", course_id)
-      .eq("is_active", true);
-
-    const { data: session, error: sessionError } = await supabaseAdmin
-      .from("video_sessions")
-      .insert({
-        course_id,
-        title: `Live class: ${course.title}`,
-        room_name,
-        is_active: true,
-        created_by: userId,
-        started_by: userId,
-        started_at: new Date().toISOString(),
-      })
-      .select("id, room_name, course_id, is_active, started_at")
-      .single();
-
-    if (sessionError) {
-      return res.status(500).json({ error: sessionError.message });
-    }
+      .eq("is_active", true)
+      .neq("id", session.id as string);
 
     logUsageEvent({ schoolId: req.schoolId!, userId, eventType: "video_call" });
 
@@ -320,6 +352,9 @@ router.post("/video/chat-calls", requireAuth, requireSchoolFeature("video_calls"
       return res.status(403).json({ error: "You are not a member of this channel" });
     }
 
+    // Read before looking for a running call: one started in between has this id.
+    const callId = await nextRowId("chat_calls", "channel_id", String(channel_id));
+
     // If someone already started a call in this channel, reuse the same
     // Jitsi room instead of minting a new one — otherwise each participant
     // who clicks "Start Video Call" lands in their own separate room and
@@ -354,20 +389,27 @@ router.post("/video/chat-calls", requireAuth, requireSchoolFeature("video_calls"
     await unhideDirect(String(channel_id));
     const jitsi_room = "solomonquest-chat-" + String(channel_id).slice(0, 8) + "-" + randomBytes(12).toString("hex");
 
-    const { data: call, error: callError } = await supabaseAdmin
-      .from("chat_calls")
-      .insert({
-        channel_id,
-        jitsi_room,
-        status: "active",
-        started_at: new Date().toISOString(),
-        started_by: req.userId,
-      })
-      .select("id, jitsi_room, channel_id, status, started_at, started_by")
-      .single();
+    const CALL = "id, jitsi_room, channel_id, status, started_at, started_by";
+    const start = (id: string) =>
+      supabaseAdmin
+        .from("chat_calls")
+        .insert({ id, channel_id, jitsi_room, status: "active", started_at: new Date().toISOString(), started_by: req.userId })
+        .select(CALL)
+        .single();
+    let { data: call, error: callError } = await start(callId);
+    if (callError?.code === "23505") {
+      // Someone else pressed "call" at the same moment: everyone meets in their room.
+      const { data: theirs, error: readError } = await supabaseAdmin.from("chat_calls").select(CALL).eq("id", callId).maybeSingle();
+      if (readError) return res.status(500).json({ error: readError.message });
+      if (theirs?.status === "active") {
+        const attendance = await captureCallAttendance(req, channelCourseId, "call", theirs.started_at as string | null);
+        return res.status(200).json({ ...theirs, attendance });
+      }
+      ({ data: call, error: callError } = await start(randomUUID()));
+    }
 
-    if (callError) {
-      return res.status(500).json({ error: callError.message });
+    if (callError || !call) {
+      return res.status(500).json({ error: callError?.message ?? "Internal server error" });
     }
 
     const attendance = await captureCallAttendance(req, channelCourseId, "call", call.started_at as string | null);

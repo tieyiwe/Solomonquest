@@ -202,6 +202,22 @@ if (!only || only.includes("auth/me")) await check("auth/me: a profile that coul
   expect(made.status === 200 && made.json.firstName === "Newly", `made: ${show(made)}`);
 });
 
+if (!only || only.includes("confirm e-mail")) await check("confirm e-mail: a confirmation that couldn't be written down isn't called done, and the code still works", async () => {
+  ctx.allow500();
+  ctx.emails.length = 0;
+  const sent = await once(["adminA", "POST", "/me/email-verification/send-code", {}]);
+  const code = ctx.emails.map((m) => `${m.text ?? ""} ${m.html ?? ""}`.replace(/#\d{6}/g, "").match(/\b\d{6}\b/)?.[0]).find(Boolean);
+  expect(sent.status === 200 && !!code, `the code: ${show(sent)}`);
+  let hit = 0;
+  gw.failRest = (m, p) => m === "PATCH" && p.startsWith("/profiles") && ++hit > 0;
+  let r;
+  try { r = await once(["adminA", "POST", "/me/email-verification/verify", { code }]); } finally { gw.failRest = null; }
+  expect(hit > 0 && r.status >= 500, `the write failed ${hit} times: ${show(r)}`);
+  const again = await once(["adminA", "POST", "/me/email-verification/verify", { code }]);
+  const now = await once(["adminA", "GET", "/me/email-verification"]);
+  expect(again.status === 200 && now.json.verified === true, `again: ${show(again)} ${show(now)}`);
+});
+
 await guards(GUARDS);
 await reads(READS);
 process.exit(ctx.finish() ? 1 : 0);

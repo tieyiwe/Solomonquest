@@ -320,4 +320,42 @@ await check("forgot password asked from a school's own address: only that school
   expect(!wrong.length, `their link, with its token, opens on another school's server: ${wrong.join(", ")}`);
 });
 
+await check("a call or a live class started by several people at once is one room, not one each", async () => {
+  const made = await call("POST", "/chat/channels", "tA", { type: "direct", memberIds: [u("s1")] });
+  const ch = made.json?.id;
+  expect(!!ch, `the conversation: ${show(made)}`);
+  const calls = await Promise.all(Array.from({ length: 10 }, (_, i) => raw("POST", "/video/chat-calls", i % 2 ? "s1" : "tA", { channel_id: ch })));
+  expect(calls.every((r) => r.status === 200 || r.status === 201), calls.map(show).join(" "));
+  const rooms = new Set(calls.map((r) => r.json.jitsi_room));
+  expect(rooms.size === 1, `they sit in ${rooms.size} different rooms`);
+  // Hung up and called again: a new room, and one again.
+  const id1 = calls[0].json.id;
+  expect((await raw("PUT", `/video/chat-calls/${id1}/end`, "tA", {})).status === 200, "hang up");
+  const again = await Promise.all(["tA", "s1", "s1"].map((w) => raw("POST", "/video/chat-calls", w, { channel_id: ch })));
+  expect(again.every((r) => r.json.id !== id1 && r.json.status === "active") && new Set(again.map((r) => r.json.jitsi_room)).size === 1, `again: ${again.map(show).join(" ")}`);
+  const classes = await Promise.all(Array.from({ length: 6 }, () => raw("POST", "/video/sessions", "tA", { course_id: u("cA") })));
+  expect(classes.some((r) => r.status === 201), classes.map(show).join(" "));
+  const live = one(`select count(*) from video_sessions where course_id = '${u("cA")}' and is_active`);
+  expect(live === "1", `${live} live classes of one course`);
+  // Started again later: replaces the earlier one.
+  const next = await raw("POST", "/video/sessions", "tA", { course_id: u("cA") });
+  expect(next.status === 201 && next.json.id !== classes[0].json.id && one(`select string_agg(id::text, ',') from video_sessions where course_id = '${u("cA")}' and is_active`) === next.json.id, `again: ${show(next)}`);
+});
+
+await check("odd rubrics are refused, not a crash", async () => {
+  for (const rubric of [[null], [5], ["x"], [[]], [{}], {}, "x"]) {
+    const r = await raw("POST", `/courses/${u("cA")}/assignments`, "tA", { title: "Essay", rubric });
+    expect(r.status === 400, `${JSON.stringify(rubric)}: ${show(r)}`);
+  }
+});
+
+await check("a super admin's announcement to a course is the course's school's: its students can read it", async () => {
+  const a = await raw("POST", "/announcements", "boss2", { courseId: u("cA"), title: "From the platform" });
+  expect(a.status === 201, show(a));
+  const seen = await raw("GET", "/announcements", "s1");
+  expect(seen.status === 200 && seen.json.some((x) => x.id === a.json.id), `s1 sees: ${show(seen)}`);
+  const other = await raw("GET", "/announcements", "sB1");
+  expect(!other.json.some((x) => x.id === a.json.id), "another school's student sees it");
+});
+
 process.exit(ctx.finish() ? 1 : 0);

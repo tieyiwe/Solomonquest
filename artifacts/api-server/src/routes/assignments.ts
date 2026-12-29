@@ -58,7 +58,7 @@ function validateRubric(input: unknown): { rubric: RubricCriterion[] | null; err
   const seenIds = new Set<string>();
   const rubric: RubricCriterion[] = [];
   for (const raw of input) {
-    const c = raw as Record<string, unknown>;
+    const c = (raw ?? {}) as Record<string, unknown>;
     const id = typeof c.id === "string" && c.id ? c.id : null;
     const name = typeof c.name === "string" ? c.name.trim() : "";
     const maxPoints = typeof c.maxPoints === "number" ? c.maxPoints : Number(c.maxPoints);
