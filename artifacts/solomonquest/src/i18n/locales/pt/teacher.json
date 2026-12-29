@@ -88,7 +88,7 @@
     "assignmentCompletion": "Tarefas entregues",
     "attendanceRate": "Taxa de frequência",
     "quizAvg": "Média nos questionários",
-    "avgGrade": "Nota média",
+    "avgGrade": "Média das tarefas",
     "noCourses": "Nenhum curso encontrado. Crie seu primeiro curso para ver os relatórios.",
     "gradeDistribution": "Distribuição de notas",
     "gradedAcross_one": "{{count}} entrega corrigida em todos os cursos",

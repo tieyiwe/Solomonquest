@@ -280,4 +280,29 @@ await check("an emptied number box is refused, not saved as 0: the certificate p
   ok(await call("PUT", "/at-risk/settings", "adminA", { minGradePercent: 0 }), "a typed 0 is a 0");
 });
 
+await check("work without a maximum has no percentage and counts in no average, in every place that shows a mark", async () => {
+  sql(`update assignments set points_possible = null, title = 'No maximum' where id = '${u("aVid")}';
+       delete from submissions where student_id = '${u("s2s")}';
+       insert into submissions (assignment_id, student_id, status, content, submitted_at, grade, graded_at) values
+         ('${u("aVid")}', '${u("s2s")}', 'graded', 'x', now(), 18, now()), ('${u("aFree")}', '${u("s2s")}', 'graded', 'x', now(), 9, now())`);
+  const recent = ok(await call("GET", "/grades/recent", "s2s"), "recent grades").find((g) => g.assignmentTitle === "No maximum");
+  expect(recent?.score === 18 && recent.maxScore === null, `recent grades: ${JSON.stringify(recent)}`);
+  const text = JSON.stringify(ok(await call("GET", "/students/s2s/progress-report", "adminA"), "progress report"));
+  expect(/90/.test(text), `the average is the 9/10 alone: ${text.slice(0, 300)}`);
+});
+
+await check("school figures: 'active this week' counts students, not hand-ins, and nobody who left; a course's attendance rate is of the students in it", async () => {
+  const activity = async () => ok(await call("GET", "/analytics/admin", "adminA"), "analytics").student_activity;
+  sql(`delete from submissions`);
+  for (const [i, a] of ["aFree", "aLock", "aVidLock"].entries()) hand(`subW${i}`, a, "s1");
+  hand("subWleft", "aFree", "sLeft");
+  const now = await activity();
+  expect(now.active_this_week === 1, `one student handed in three pieces, one who left handed in one: ${now.active_this_week} active`);
+  const students = count(`select count(*) from school_memberships where school_id = '${u("sA")}' and role = 'student'`);
+  expect(now.avg_assignments_submitted === Math.round((3 / students) * 10) / 10, `3 pieces by ${students} students: ${now.avg_assignments_submitted}`);
+  sql(`delete from attendance; insert into attendance (course_id, student_id, session_date, status) values ('${u("cA")}', '${u("s1")}', current_date, 'present'), ('${u("cA")}', '${u("sLeft")}', current_date, 'absent')`);
+  const course = ok(await call("GET", "/analytics/teacher", "tA"), "teacher").courses.find((c) => c.course_id === "cA" || c.course_id === u("cA"));
+  expect(course?.attendance_rate === 100, `the one student in the course was there: ${course?.attendance_rate}%`);
+});
+
 process.exit(ctx.finish() ? 1 : 0);

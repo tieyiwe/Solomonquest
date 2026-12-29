@@ -88,7 +88,7 @@
     "assignmentCompletion": "Devoirs rendus",
     "attendanceRate": "Taux de présence",
     "quizAvg": "Moy. des quiz",
-    "avgGrade": "Note moyenne",
+    "avgGrade": "Moyenne des devoirs",
     "noCourses": "Aucun cours trouvé. Créez votre premier cours pour voir les statistiques.",
     "gradeDistribution": "Répartition des notes",
     "gradedAcross_one": "{{count}} copie notée, tous cours confondus",

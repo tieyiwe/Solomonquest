@@ -88,7 +88,7 @@
     "assignmentCompletion": "Tareas entregadas",
     "attendanceRate": "Tasa de asistencia",
     "quizAvg": "Prom. cuestionarios",
-    "avgGrade": "Calificación promedio",
+    "avgGrade": "Promedio en tareas",
     "noCourses": "No se encontraron cursos. Crea tu primer curso para ver estadísticas.",
     "gradeDistribution": "Distribución de calificaciones",
     "gradedAcross_one": "{{count}} entrega calificada en todos los cursos",

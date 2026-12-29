@@ -4,7 +4,8 @@ import { withoutHiddenCourses } from "../lib/deletedPrograms";
 import { attendancePercentOf, tallyAttendance } from "../lib/attendanceStats";
 import { supabaseAdmin } from "../lib/supabase";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
-import { countMembersWithRole, memberProfiles } from "../lib/memberships";
+import { must } from "../lib/must";
+import { memberProfiles } from "../lib/memberships";
 
 const router: IRouter = Router();
 
@@ -154,51 +155,25 @@ router.get("/analytics/admin", requireAuth, async (req: AuthenticatedRequest, re
     const oneWeekAgo = new Date();
     oneWeekAgo.setDate(oneWeekAgo.getDate() - 7);
 
-    // Scoped to this school's assignments — previously counted every
-    // submission on the platform, so the number leaked (and was wrong for)
-    // every other school's activity.
-    let active_this_week: number | null = 0;
-    if (courseIds.length > 0) {
-      const { data: weekAssigns } = await supabaseAdmin
-        .from("assignments")
-        .select("id")
-        .in("course_id", courseIds);
-      const weekAssignIds = (weekAssigns ?? []).map((a: any) => a.id as string);
-      if (weekAssignIds.length > 0) {
-        const { count } = await supabaseAdmin
-          .from("submissions")
-          .select("student_id", { count: "exact", head: true })
-          .in("assignment_id", weekAssignIds)
-          .gte("submitted_at", oneWeekAgo.toISOString());
-        active_this_week = count;
-      }
-    }
-
-    // Avg assignments submitted per student
+    // About the school's students, by membership (a student working in another
+    // of their schools right now is still a student here; one who left isn't).
+    // "Active this week" is people: five assignments handed in by one student
+    // counted as five.
+    let active_this_week = 0;
     let avg_assignments_submitted = 0;
-    // By membership: a student working in another of their schools right now is still a student here.
-    const totalStudentsCount = schoolId ? await countMembersWithRole(schoolId, "student") : 0;
-
-    if ((totalStudentsCount ?? 0) > 0 && courseIds.length > 0) {
-      const allAssignIds: string[] = [];
-      const { data: allAssigns } = await supabaseAdmin
-        .from("assignments")
-        .select("id")
-        .in("course_id", courseIds);
-      allAssignIds.push(...(allAssigns ?? []).map((a: any) => a.id as string));
-
-      if (allAssignIds.length > 0) {
-        const { count: totalSubs } = await supabaseAdmin
-          .from("submissions")
-          .select("*", { count: "exact", head: true })
-          .in("assignment_id", allAssignIds);
-
-        avg_assignments_submitted = Math.round(((totalSubs ?? 0) / (totalStudentsCount ?? 1)) * 10) / 10;
-      }
+    const students = new Set(schoolId ? (await memberProfiles(schoolId, "student", "id")).map((p) => p.id as string) : []);
+    if (students.size > 0 && courseIds.length > 0) {
+      const handedIn = must(await supabaseAdmin
+        .from("submissions")
+        .select("student_id, submitted_at, assignments!inner(course_id)")
+        .in("assignments.course_id", courseIds)) ?? [];
+      const theirs = handedIn.filter((r) => students.has(r.student_id as string));
+      active_this_week = new Set(theirs.filter((r) => r.submitted_at && new Date(r.submitted_at as string) >= oneWeekAgo).map((r) => r.student_id)).size;
+      avg_assignments_submitted = Math.round((theirs.length / students.size) * 10) / 10;
     }
 
     const student_activity = {
-      active_this_week: active_this_week ?? 0,
+      active_this_week,
       avg_assignments_submitted,
     };
 
@@ -385,6 +360,7 @@ router.get("/analytics/teacher", requireAuth, async (req: AuthenticatedRequest, 
 
       const attendByCourse: Record<string, any[]> = {};
       for (const a of attendanceData ?? []) {
+        if (!now(a.course_id, a.student_id)) continue;
         if (!attendByCourse[(a as any).course_id]) attendByCourse[(a as any).course_id] = [];
         attendByCourse[(a as any).course_id].push(a);
       }

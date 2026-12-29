@@ -1,0 +1,104 @@
+// Work and lists on the pages (tests/ui/run.mjs runs these;
+// `UI_FILTER="classwork:" pnpm test:ui`). The API side:
+// tests/realstack/suites/classwork.
+export async function classworkJourneys(env) {
+  const { check, expect, u, sql, BASE, newContext, newPage, signInScript, settle } = env;
+  const one = (q) => sql(q).trim();
+  const open = async (who, dev = "Desktop") => {
+    const c = await newContext(dev);
+    await signInScript(c, who);
+    const page = await newPage(c);
+    page.setDefaultTimeout(9000);
+    return { c, page };
+  };
+
+  await check("classwork: a list that can't be read says so with Try again, never \"nothing here\": people, students, assignments, submissions, resources, quizzes, reminders, analytics, balances, notes, the bell, chat, question banks, the platform console", async () => {
+    const issues = [];
+    const look = async (who, label, p, blocked, steps) => {
+      const { c, page } = await open(who);
+      let down = true;
+      await page.route((x) => blocked.test(x.pathname), (r) => (down && r.request().method() === "GET" ? r.fulfill({ status: 500, contentType: "application/json", body: '{"error":"QX500"}' }) : r.fallback()));
+      try {
+        await page.goto(BASE + p, { waitUntil: "load" });
+        await settle(page, 1200);
+        if (steps) await steps(page);
+        const said = page.locator("[data-testid=load-failed]:visible");
+        await said.first().waitFor({ timeout: 9000 }).catch(() => {});
+        if (!(await said.count())) { issues.push(`${label}: "${(await page.evaluate(() => (document.querySelector("[role=dialog]") ?? document.querySelector("main") ?? document.body).innerText)).replace(/\s+/g, " ").slice(0, 200)}"`); return; }
+        down = false;
+        await said.first().getByRole("button").click();
+        await said.first().waitFor({ state: "detached", timeout: 9000 }).catch(() => {});
+        if (await said.count()) issues.push(`${label}: Try again doesn't load it`);
+      } catch (e) { issues.push(`${label}: ${e.message.split("\n").slice(0, 2).join(" ")}`); } finally { c.__problems.length = 0; await c.close(); }
+    };
+    const tab = (name) => (page) => page.getByRole("tab", { name }).first().click();
+    const course = `/dashboard/teacher/courses/${u("cA")}`;
+    await look("adminA", "the people list", "/dashboard/admin/users", /^\/api\/users$/);
+    await look("tA", "a course's students", course, /\/courses\/[^/]+\/students$/, tab(/students/i));
+    await look("tA", "a course's assignments", course, /\/courses\/[^/]+\/assignments$/, tab(/assignments/i));
+    await look("tA", "a course's resources", course, /\/courses\/[^/]+\/resources$/, tab(/resources/i));
+    await look("tA", "a course's quizzes", course, /^\/api\/quizzes$/, tab(/quizzes/i));
+    await look("tA", "an assignment's submissions", `/dashboard/teacher/assignments?assignment=${u("essay")}`, /\/assignments\/[^/]+\/submissions$/);
+    await look("tA", "the teacher's reminders", "/dashboard/teacher/reminders", /^\/api\/reminders$/);
+    await look("tA", "the teacher's analytics", "/dashboard/teacher/analytics", /\/analytics\/teacher$/);
+    await look("adminA", "the admin's reminders", "/dashboard/admin/reminders", /^\/api\/reminders$/);
+    await look("adminA", "the school's resources", "/dashboard/admin/resources", /^\/api\/school-resources$/);
+    await look("adminA", "the school's analytics", "/dashboard/admin/analytics", /\/analytics\/admin$/);
+    await look("adminA", "the teachers' ranking", "/dashboard/admin/analytics", /\/teacher-activity$/);
+    await look("adminA", "the activity log", "/dashboard/admin/analytics", /\/activity-log$/);
+    await look("adminA", "the students' balances", "/dashboard/admin/accounting?tab=students", /\/accounting\/balances$/);
+    await look("s1", "chat", "/chat", /\/chat\/channels$/);
+    await look("s1", "the bell", "/dashboard/student", /^\/api\/notifications$/, (page) => page.locator("button[aria-label]").filter({ visible: true }).and(page.getByRole("button", { name: /notifications/i })).first().click());
+    for (const [section, blocked] of [["schools", /super-admin\/schools$/], ["school-requests", /\/school-requests$/], ["deletion-requests", /deletion-requests$/], ["subscriptions", /super-admin\/subscriptions$/], ["archive", /super-admin\/archive$/], ["audit-log", /super-admin\/audit-log$/]])
+      await look("superP", `the console's ${section}`, `/super_admin?section=${section}`, blocked);
+    expect(issues.length === 0, issues.join("\n     "));
+  });
+
+  await check("classwork: an emptied number box is never saved as 0: a question's points, the certificate pass mark; a locked assignment says what comes first", async () => {
+    const issues = [];
+    const [cwMod, cwLes, cwI1, cwI2] = [1, 2, 3, 4].map((n) => `00000000-0000-4000-8000-0000000c1a5${n}`);
+    sql(`insert into course_modules (id, course_id, title, position, is_published) values ('${cwMod}', '${u("cA")}', 'QX_unit', 0, true);
+         insert into course_lessons (id, course_id, module_id, title, is_published) values ('${cwLes}', '${u("cA")}', '${cwMod}', 'QX_first_lesson', true);
+         insert into course_module_items (id, course_id, module_id, item_type, lesson_id, position, is_sequential) values ('${cwI1}', '${u("cA")}', '${cwMod}', 'lesson', '${cwLes}', 0, false);
+         insert into course_module_items (id, course_id, module_id, item_type, assignment_id, position, is_sequential) values ('${cwI2}', '${u("cA")}', '${cwMod}', 'assignment', '${u("essay")}', 1, true)`);
+    const s = await open("s1");
+    await s.page.goto(BASE + "/dashboard/student/assignments", { waitUntil: "load" });
+    await settle(s.page, 1200);
+    const label = s.page.getByTestId("locked-label").first();
+    await label.waitFor({ timeout: 9000 }).catch(() => {});
+    if (!(await label.count()) || !/QX_first_lesson/.test(await label.innerText())) issues.push("the locked assignment doesn't say which lesson comes first");
+    s.c.__problems.length = 0;
+    await s.c.close();
+    sql(`delete from course_modules where id = '${cwMod}'`);
+
+    const points = () => one(`select points from quiz_questions where id = '${u("uq1")}'`);
+    const t = await open("tA");
+    await t.page.goto(BASE + "/dashboard/teacher/quiz-builder", { waitUntil: "load" });
+    await t.page.getByRole("button", { name: /QX_timed_quiz/ }).first().click();
+    const box = t.page.locator(`[id="question-points-${u("uq1")}"]`);
+    const was = await box.inputValue();
+    await box.fill("");
+    await settle(t.page, 1200);
+    if (points() !== was) issues.push(`points emptied for a moment: ${was} became ${points()}`);
+    await box.fill("7");
+    await settle(t.page, 1200);
+    if (points() !== "7") issues.push(`7 typed, ${points()} saved`);
+    await box.fill("");
+    await t.page.keyboard.press("Tab");
+    if ((await box.inputValue()) !== "7") issues.push(`left empty, the box shows "${await box.inputValue()}" while 7 is stored`);
+    await t.c.close();
+
+    const a = await open("adminA");
+    await a.page.goto(BASE + "/dashboard/admin/certificates", { waitUntil: "load" });
+    await settle(a.page, 1200);
+    if (!(await a.page.locator("#cert-pass").isVisible().catch(() => false))) await a.page.getByRole("tab", { name: /settings|design/i }).first().click();
+    await a.page.locator("#cert-pass").fill("");
+    if ((await a.page.locator("#cert-pass").inputValue()) !== "") issues.push("the pass mark can't be emptied: it turns into 0");
+    await a.page.getByRole("button", { name: /^save/i }).first().click();
+    await settle(a.page, 1200);
+    if (one("select count(*) from certificate_settings where pass_percent = 0") !== "0") issues.push("an empty pass mark was saved as 0: everybody passes");
+    a.c.__problems.length = 0;
+    await a.c.close();
+    expect(issues.length === 0, issues.join("\n     "));
+  });
+}

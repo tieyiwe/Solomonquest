@@ -98,8 +98,9 @@ interface Grade {
   assignment_title?: string;
   assignmentTitle?: string;
   score?: number;
-  max_score?: number;
-  maxScore?: number;
+  max_score?: number | null;
+  /** null: the work has no maximum. */
+  maxScore?: number | null;
   graded_at?: string;
   gradedAt?: string;
   course_title?: string;
@@ -725,8 +726,8 @@ export default function StudentOverview() {
                       {grades.map((g) => {
                         const title = g.assignmentTitle || g.assignment_title || t("student.overview.assignment");
                         const score = g.score ?? 0;
-                        const max = g.maxScore || g.max_score || 100;
-                        const pct = max > 0 ? Math.round((score / max) * 100) : 0;
+                        const max = g.maxScore ?? g.max_score ?? null;
+                        const pct = max ? Math.round((score / max) * 100) : null;
                         const gradedAt = g.gradedAt || g.graded_at;
                         return (
                           <div key={g.id} className="p-3 sm:px-4 flex items-center gap-3">
@@ -744,10 +745,10 @@ export default function StudentOverview() {
                               )}
                             </div>
                             <div className="text-right shrink-0">
-                              <p className={`text-sm font-bold tabular-nums ${gradeColor(pct)}`}>
-                                {score}/{max}
+                              <p className={`text-sm font-bold tabular-nums ${pct === null ? "text-foreground" : gradeColor(pct)}`}>
+                                {score}/{max ?? "?"}
                               </p>
-                              <p className={`text-xs tabular-nums ${gradeColor(pct)}`}>{pct}%</p>
+                              {pct !== null && <p className={`text-xs tabular-nums ${gradeColor(pct)}`}>{pct}%</p>}
                             </div>
                           </div>
                         );

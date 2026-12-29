@@ -638,7 +638,8 @@ router.get("/grades/recent", requireAuth, async (req: AuthenticatedRequest, res)
       assignmentTitle: s.assignments?.title ?? "Assignment",
       courseTitle: s.assignments?.courses?.title ?? null,
       score: s.grade != null ? Number(s.grade) : null,
-      maxScore: s.assignments?.points_possible ?? 100,
+      // No maximum: no percentage (18 was shown as 18/100). It doesn't count towards averages either (lib/gradingEngine).
+      maxScore: s.assignments?.points_possible ?? null,
       gradedAt: s.graded_at,
     }))
   );

@@ -88,7 +88,7 @@
     "assignmentCompletion": "Kazi zilizowasilishwa",
     "attendanceRate": "Kiwango cha mahudhurio",
     "quizAvg": "Wastani wa majaribio",
-    "avgGrade": "Wastani wa alama",
+    "avgGrade": "Wastani wa alama za kazi",
     "noCourses": "Hakuna kozi. Unda kozi yako ya kwanza ili kuona takwimu.",
     "gradeDistribution": "Mgawanyo wa alama",
     "gradedAcross_one": "Kazi {{count}} iliyosahihishwa katika kozi zote",
