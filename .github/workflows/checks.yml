@@ -103,6 +103,8 @@ jobs:
             suites: db-down-people
           - name: db-down-content
             suites: db-down-content
+          - name: cuts
+            suites: cuts
     services:
       postgres:
         image: postgres:16

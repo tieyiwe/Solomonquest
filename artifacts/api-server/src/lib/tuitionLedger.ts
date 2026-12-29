@@ -386,7 +386,11 @@ export async function recordLedgerEntry(input: RecordLedgerInput): Promise<Ledge
       if (isMissingRelation(error)) throw new LedgerUnavailableError();
       throw new Error(error.message);
     }
-    if (existing) return existing as LedgerRow;
+    if (existing) {
+      // Written by a try that stopped before the installments said so.
+      await catchUpStatuses(existing as LedgerRow);
+      return existing as LedgerRow;
+    }
   }
 
   const row = {
@@ -524,6 +528,39 @@ export async function catchUpStatuses(entry: LedgerRow): Promise<boolean> {
   if (!(Date.now() - at < 4 * 86_400_000)) return false;
   await syncStudentStatuses(entry.school_id, entry.student_id, { downgradeFor: { entryId: entry.id, removed: !!entry.voided_at }, orThrow: true });
   return true;
+}
+
+/**
+ * The hourly job: payments, refunds and voids written just before the server
+ * stopped. The money was right, but the installment went on reading "pending"
+ * to the student and their parents (or "paid" after a refund), and nothing
+ * looked at it again. Each is looked at once per server.
+ */
+const settledEntries = new Set<string>();
+export async function finishCutStatuses(now = Date.now()): Promise<number> {
+  const ago = (ms: number) => new Date(now - ms).toISOString();
+  const between = (column: "recorded_at" | "voided_at") => supabaseAdmin.from("tuition_ledger_entries").select("*").gte(column, ago(6 * 3_600_000)).lte(column, ago(10 * 60_000));
+  const [made, voided] = await Promise.all([between("recorded_at"), between("voided_at")]);
+  const error = made.error ?? voided.error;
+  if (isMissingRelation(error)) return 0;
+  if (error) throw new Error(error.message);
+  const seen = new Set<string>();
+  let looked = 0;
+  for (const e of [...(voided.data ?? []), ...(made.data ?? [])] as LedgerRow[]) {
+    const key = `${e.id}:${e.voided_at ?? ""}`;
+    // One look per student, except for what may lower a status: that is asked entry by entry.
+    const lowers = !!e.voided_at || e.kind === "refund" || (e.kind === "adjustment" && e.amount_cents < 0);
+    const student = `${e.school_id}:${e.student_id}`;
+    if (settledEntries.has(key)) continue;
+    if (lowers || !seen.has(student)) {
+      await catchUpStatuses(e);
+      looked++;
+    }
+    seen.add(student);
+    if (settledEntries.size > 20_000) settledEntries.clear();
+    settledEntries.add(key);
+  }
+  return looked;
 }
 
 export async function voidLedgerEntry(
