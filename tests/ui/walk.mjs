@@ -40,7 +40,7 @@ export async function walkJourneys(env) {
     "second admin": { as: "adminA", sees: "A", pages: [...ADMIN(), "/calendar", "/chat", "/profile", "/help"] },
     teacher: { as: "tA", sees: "A", pages: [...TEACH(), ...SHARED(), "/sops", `${T}/courses/${u("cA2")}`, `${T}/courses/${u("cA2")}?tab=assignments`, `${T}/courses/${u("cA2")}/assignments`, `/forum/topics/${u("ft_cA2")}`, `/reports/students/${u("sA1")}`, `${S}/courses/${u("cA2")}/video`] },
     staff: { as: "ss", sees: "C", pages: [...LEARN(), ...SHARED(), "/sops", `${A}/terms`] },
-    student: { as: "sA1", sees: "A", pages: [...LEARN(), `${S}/terms`, ...SHARED(), `${S}/courses/${u("cA1")}`, `${S}/courses/${u("cA2")}`, `${S}/quiz/${u("q_cA1")}`, `${S}/quizzes/${u("q_cA1")}`, `/forum/topics/${u("ft_cA1")}`, `/reports/students/${u("sA1")}`, `/receipts/${u("le_sA")}`, `/certificates/${u("cert_sA")}`, `/applications/${u("app_sA_1")}`, `${S}/courses/${u("cA1")}/video`] },
+    student: { as: "sA1", sees: "A", pages: [...LEARN(), `${S}/terms`, "/resources", ...SHARED(), `${S}/courses/${u("cA1")}`, `${S}/courses/${u("cA2")}`, `${S}/quiz/${u("q_cA1")}`, `${S}/quizzes/${u("q_cA1")}`, `/forum/topics/${u("ft_cA1")}`, `/reports/students/${u("sA1")}`, `/receipts/${u("le_sA")}`, `/certificates/${u("cert_sA")}`, `/applications/${u("app_sA_1")}`, `${S}/courses/${u("cA1")}/video`] },
     parent: { as: "pA", sees: "A", pages: [P, `${P}/tuition`, ...SHARED(), `/reports/students/${u("sA1")}`, `/receipts/${u("le_sA")}`] },
     "a student of two schools": { as: "sw", sees: "B", pages: [...LEARN(), ...SHARED(), `${S}/courses/${u("cB1")}`, "/alpha", "/beta"] },
     "a parent in two schools": { as: "pw", sees: "B", pages: [P, `${P}/tuition`, "/calendar", "/messages", "/profile", `/reports/students/${u("sB2")}`] },
