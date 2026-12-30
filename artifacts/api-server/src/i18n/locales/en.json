@@ -652,6 +652,8 @@
       "body_zelle": "{{name}} changed where Zelle payments to {{school}} are sent. They now go to: {{recipient}}. If you did not expect this, open Accounting, Settings and check it right away.",
       "body_zelle_off": "{{name}} switched Zelle payments off for {{school}}. If you did not expect this, open Accounting, Settings and check it.",
       "body_zelle_details": "{{name}} changed the Zelle QR code families scan to pay {{school}}. If you did not expect this, open Accounting, Settings and check it right away.",
+      "body_zelle_note": "{{name}} changed the note families read next to the Zelle details of {{school}}. A note can tell them to pay someone else. If you did not expect this, open Accounting, Settings and check it right away.",
+      "note_too": "The note families read next to it was changed too.",
       "body_stripe": "{{name}} started connecting a Stripe account that will receive the card payments of {{school}}. If you did not expect this, open Accounting, Settings and check it right away.",
       "body_instructions": "{{name}} changed the payment instructions families see for {{school}}. If you did not expect this, open Accounting, Settings and check them right away.",
       "body_donations": "{{name}} changed how donors are told to give to {{school}}. If you did not expect this, open Giving, Settings and check it right away."

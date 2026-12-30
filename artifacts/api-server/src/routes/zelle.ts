@@ -606,10 +606,12 @@ router.put("/accounting/zelle/settings", requireAuth, async (req: AuthenticatedR
     // Where families send money changed, by someone other than the owner: the owner is told.
     const goesTo = v.value.enabled && v.value.handle ? [v.value.recipientName, v.value.handle].filter(Boolean).join(", ") : null;
     const wentTo = before.enabled && before.handle ? [before.recipientName, before.handle].filter(Boolean).join(", ") : null;
-    if (goesTo !== wentTo) tellOwnerPayoutChanged({ schoolId, actorId: req.userId, kind: "zelle", recipient: goesTo });
-    // The picture families scan says where to pay as much as the name does
-    // (the note beside it doesn't tell the owner: agreed, suite privilege).
-    else if (goesTo && (before.qrUrl ?? null) !== qr) tellOwnerPayoutChanged({ schoolId, actorId: req.userId, kind: "zelle_details" });
+    // The picture families scan, and the note beside it ("send it to someone
+    // else"), say where to pay as much as the name does.
+    const note = !!goesTo && (before.instructions ?? null) !== v.value.instructions;
+    if (goesTo !== wentTo) tellOwnerPayoutChanged({ schoolId, actorId: req.userId, kind: "zelle", recipient: goesTo, note });
+    else if (goesTo && (before.qrUrl ?? null) !== qr) tellOwnerPayoutChanged({ schoolId, actorId: req.userId, kind: "zelle_details", note });
+    else if (note) tellOwnerPayoutChanged({ schoolId, actorId: req.userId, kind: "zelle_note" });
     const after = await loadZelleSettings(schoolId);
     res.json({ ...settingsView(after), pendingCount: await pendingCount(schoolId).catch(() => 0) });
   } catch (err) {
@@ -805,6 +807,7 @@ router.post("/accounting/zelle/reports/:id/confirm", requireAuth, async (req: Au
           paidOn: unfinished ? String(report.received_on ?? receivedOn) : receivedOn,
           source: "manual",
           recordedBy: req.userId ?? null,
+          receipt: true,
         });
       } catch (err) {
         if (err instanceof EntryExistsError) {

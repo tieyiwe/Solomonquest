@@ -687,7 +687,7 @@
       ],
       "problems": [
         { "q": "It says Zelle isn't set up on this platform yet.", "a": "The platform owner must finish the Zelle setup first. Ask the platform team." },
-        { "q": "It says only the school owner, or an admin they allow, can change this.", "a": "The Zelle recipient decides where the school's money goes, so it belongs to the school's owner. Ask the owner to allow payment details for you." }
+        { "q": "It says only the school owner, or an admin they allow, can change this.", "a": "The Zelle recipient decides where the school's money goes, so it belongs to the school's owner. Ask the owner to allow payment details for you. The owner is told when someone else changes the recipient, the QR code or the note." }
       ],
       "related": ["admin-zelle-confirm", "admin-payment-instructions"]
     },

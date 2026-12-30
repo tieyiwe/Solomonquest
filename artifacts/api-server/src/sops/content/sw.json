@@ -532,7 +532,7 @@
       ],
       "problems": [
         { "q": "Inasema Zelle bado haijawekwa kwenye jukwaa hili.", "a": "Mmiliki wa jukwaa lazima amalize kuweka Zelle kwanza. Uliza timu ya jukwaa." },
-        { "q": "Inasema ni mmiliki wa shule tu, au msimamizi aliyemruhusu, anayeweza kubadilisha hili.", "a": "Mpokeaji wa Zelle huamua pesa za shule zinakoenda, kwa hivyo ni wa mmiliki wa shule. Mwombe mmiliki akuruhusu maelezo ya malipo." }
+        { "q": "Inasema ni mmiliki wa shule tu, au msimamizi aliyemruhusu, anayeweza kubadilisha hili.", "a": "Mpokeaji wa Zelle huamua pesa za shule zinakoenda, kwa hivyo ni wa mmiliki wa shule. Mwombe mmiliki akuruhusu maelezo ya malipo. Mmiliki huarifiwa mtu mwingine anapobadilisha mpokeaji, msimbo wa QR au ujumbe." }
       ]
     },
     "admin-zelle-confirm": {

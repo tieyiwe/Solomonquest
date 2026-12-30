@@ -2,7 +2,7 @@ import { supabaseAdmin } from "./supabase";
 import { logger } from "./logger";
 import { again, must } from "./must";
 import { notifyUsers } from "./notifications";
-import { msg } from "../i18n";
+import { msg, t } from "../i18n";
 
 /**
  * WHERE THE SCHOOL'S MONEY GOES
@@ -18,9 +18,11 @@ import { msg } from "../i18n";
 export function tellOwnerPayoutChanged(opts: {
   schoolId: string;
   actorId: string | null | undefined;
-  kind: "zelle" | "zelle_details" | "stripe" | "instructions" | "donations";
+  kind: "zelle" | "zelle_details" | "zelle_note" | "stripe" | "instructions" | "donations";
   /** Zelle: the new recipient ("Name, handle"), or null when Zelle was switched off. */
   recipient?: string | null;
+  /** Zelle: the note families read beside it changed as well. */
+  note?: boolean;
 }): void {
   void (async () => {
     const school = await again(async () => must(await supabaseAdmin.from("schools").select("name, owner_id").eq("id", opts.schoolId).maybeSingle()));
@@ -31,24 +33,15 @@ export function tellOwnerPayoutChanged(opts: {
       : { data: null };
     const name = [actor?.first_name, actor?.last_name].filter(Boolean).join(" ") || (actor?.email as string | null | undefined) || "—";
     const schoolName = (school?.name as string | null | undefined) ?? "";
+    const text = opts.kind !== "zelle" ? `body_${opts.kind}` : opts.recipient ? "body_zelle" : "body_zelle_off";
     await notifyUsers({
       userIds: [ownerId],
       type: "payout_details_changed",
       category: "platform",
       transactional: true,
       title: msg("notifications.payout_changed.title", { school: schoolName }),
-      body:
-        opts.kind === "stripe"
-          ? msg("notifications.payout_changed.body_stripe", { name, school: schoolName })
-          : opts.kind === "zelle_details"
-            ? msg("notifications.payout_changed.body_zelle_details", { name, school: schoolName })
-          : opts.kind === "instructions"
-            ? msg("notifications.payout_changed.body_instructions", { name, school: schoolName })
-            : opts.kind === "donations"
-            ? msg("notifications.payout_changed.body_donations", { name, school: schoolName })
-            : opts.recipient
-              ? msg("notifications.payout_changed.body_zelle", { name, school: schoolName, recipient: opts.recipient })
-              : msg("notifications.payout_changed.body_zelle_off", { name, school: schoolName }),
+      body: (l) => t(l, `notifications.payout_changed.${text}`, { name, school: schoolName, recipient: opts.recipient ?? "" })
+        + (opts.note ? ` ${t(l, "notifications.payout_changed.note_too")}` : ""),
       link: opts.kind === "donations" ? "/dashboard/admin/giving?tab=settings" : "/dashboard/admin/accounting?tab=settings",
       schoolId: opts.schoolId,
       metadata: { kind: opts.kind, changedBy: opts.actorId ?? null },

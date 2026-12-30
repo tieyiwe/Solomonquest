@@ -532,7 +532,7 @@
       ],
       "problems": [
         { "q": "Dice que Zelle todavía no está configurado en la plataforma.", "a": "El responsable de la plataforma debe terminar primero la configuración de Zelle. Pregunta al equipo de la plataforma." },
-        { "q": "Dice que solo el propietario de la escuela, o un administrador autorizado por él, puede cambiar esto.", "a": "El destinatario de Zelle decide adónde va el dinero de la escuela, por eso pertenece al propietario. Pide al propietario que te permita los datos de pago." }
+        { "q": "Dice que solo el propietario de la escuela, o un administrador autorizado por él, puede cambiar esto.", "a": "El destinatario de Zelle decide adónde va el dinero de la escuela, por eso pertenece al propietario. Pide al propietario que te permita los datos de pago. El propietario recibe un aviso cuando otra persona cambia el destinatario, el código QR o la nota." }
       ]
     },
     "admin-zelle-confirm": {

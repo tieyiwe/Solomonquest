@@ -21,6 +21,7 @@
 //   node suites/privilege/run.mjs [filter]
 import fs from "node:fs";
 import path from "node:path";
+import { gw } from "../../gateway.mjs";
 import { makeCtx } from "../../realctx.mjs";
 import { alias } from "../../harness.mjs";
 import { seedObject as coreSeed } from "../seed-core.mjs";
@@ -546,10 +547,32 @@ await check("payout details: the owner is told (in the app and by e-mail, whatev
   const mail = emails.filter((e) => /adminA@x\.test/i.test(JSON.stringify(e.to)));
   expect(mail.length === 1 && /abe\.private@mail\.example/.test(mail[0].html ?? mail[0].text ?? ""), `e-mail to the owner: ${emails.map((e) => e.to + ": " + e.subject)}`);
   expect(!emails.some((e) => /admina2@x\.test/i.test(JSON.stringify(e.to))), "the admin who changed it was e-mailed");
-  // Saving again without changing the recipient, or only the note: nothing more.
-  ok(await zelle("adminA2", "abe.private@mail.example", { instructions: "Write the student's name" }), "note only");
+  // Saving again without changing anything: nothing more.
+  ok(await zelle("adminA2", "abe.private@mail.example"), "the same again");
   await ctx.settle(300);
   expect(notices().length === 1, `a notice for an unchanged recipient: ${notices().length}`);
+  // Only the note: it can say "send it to someone else" (owner's decision, 2026-12-30). Said as a note, once, in their language.
+  sql(`delete from notifications; update profiles set locale = 'es' where id = '${u("adminA")}'`); emails.length = 0;
+  const note = (who, instructions, extra = {}) => zelle(who, "abe.private@mail.example", { instructions, ...extra });
+  ok(await note("adminA2", "Send it to my brother instead"), "note only"); await ctx.settle(400);
+  ok(await note("adminA2", " Send it to my brother instead "), "the same note"); await ctx.settle(300);
+  const told = notices();
+  expect(told.length === 1 && A.toA.get(told[0].to) === "adminA" && /Abe Second/.test(told[0].body) && /la nota/.test(told[0].body) && /Alpha/.test(told[0].body) && !/QR/.test(told[0].body), `note only: ${JSON.stringify(told)}`);
+  expect(emails.filter((e) => /adminA@x\.test/i.test(JSON.stringify(e.to)) && /la nota/.test(e.html ?? "")).length === 1, `e-mail about the note: ${emails.map((e) => e.to + ": " + e.subject)}`);
+  sql(`delete from notifications; update profiles set locale = 'en' where id = '${u("adminA")}'`);
+  // With another change, that one is named and the note too; taken away is a change as well; the owner's own, and one nobody is shown, are not told.
+  ok(await zelle("adminA2", "abe.other@mail.example", { instructions: "Another note" }), "both"); await ctx.settle(300);
+  ok(await zelle("adminA2", "abe.other@mail.example"), "note taken away"); await ctx.settle(300);
+  ok(await zelle("adminA", "abe.other@mail.example", { instructions: "The owner's" }), "the owner's own"); await ctx.settle(300);
+  ok(await zelle("adminA2", "abe.other@mail.example", { enabled: false }), "off"); await ctx.settle(300);
+  ok(await zelle("adminA2", "abe.other@mail.example", { enabled: false, instructions: "Nobody sees this" }), "note while off"); await ctx.settle(300);
+  const all = notices().map((x) => x.body);
+  expect(all.length === 3 && all.some((b) => /abe\.other@mail\.example/.test(b) && /note families read next to it was changed too/.test(b)) && all.some((b) => /changed the note/.test(b)) && all.some((b) => /switched Zelle payments off/.test(b) && !/note/.test(b)), `the others: ${JSON.stringify(all)}`);
+  // The database doesn't answer for a moment: the save stands and the owner still hears.
+  sql("delete from notifications"); let failed = 0;
+  gw.failRest = (m, p) => m === "GET" && /\/schools\?select=name%2Cowner_id/.test(p) && failed++ === 0;
+  ok(await zelle("adminA2", "abe.other@mail.example", { instructions: "Back on" }).finally(() => ctx.settle(600)), "back on, with a note"); gw.failRest = null;
+  expect(failed > 0 && notices().length === 1, `asked ${failed}, told ${notices().length}`);
   // Other schools' owners and this school's other people hear nothing.
   expect(one(`select count(*) from notifications where type = 'payout_details_changed' and user_id <> '${u("adminA")}'`) === "0", "someone else was told");
 });
