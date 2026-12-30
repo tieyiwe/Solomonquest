@@ -133,6 +133,7 @@ export const everyoneGuides: Guide[] = [
         ]),
         card("about", "Notify Me About", [
           toggle("t-chat", "Chat Messages", true),
+          toggle("t-chatmail", "Chat messages by email", false),
           toggle("t-forum", "Forum Activity", true),
           toggle("t-asg", "Assignments", true),
           toggle("t-grades", "Grades", true),
@@ -145,6 +146,7 @@ export const everyoneGuides: Guide[] = [
       { title: "Notification Settings", text: "Choose Notification Settings.", target: "m-notif", set: { acct: { open: true } } },
       { title: "Pick how", text: "Switch Email Notifications off if you only want alerts inside the app.", target: "emailn", set: { acct: { open: false }, emailn: { on: false } } },
       { title: "Pick what", text: "Turn individual topics on or off. For example, mute Forum Activity.", target: "t-forum", set: { "t-forum": { on: false }, saved: { open: true } }, tip: "Changes save automatically." },
+      { title: "Group chats by email", text: "Messages in group chats show inside the app only. Switch Chat messages by email on to get them by email too. Direct messages are emailed as before.", target: "t-chatmail", set: { "t-chatmail": { on: true } } },
     ],
     related: ["notifications-inbox"],
   },
@@ -376,6 +378,7 @@ export const everyoneGuides: Guide[] = [
       { title: "Open the assistant", text: "Tap the round navy assistant button at the bottom right of your dashboard." },
       { title: "Ask in plain words", text: "For example: \"What's due this week?\" or \"How do I export grades?\"" },
       { title: "Confirm actions", text: "If the assistant offers to do something for you, it always asks you to confirm first." },
+      { title: "What is kept", text: "Your conversations with the assistant are kept for one year, then deleted." },
       { title: "Step-by-step help", text: "For a full walkthrough, this Help Center is usually quicker. If you send lots of messages in a short time, the assistant will point you here.", tip: "Your school admin can rename the assistant under Settings → AI Assistant." },
     ],
   },

@@ -1102,7 +1102,8 @@
         "Vous savez qui peut voir quoi, et comment signaler un problème."
       ],
       "problems": [
-        { "q": "Un parent pose des questions sur un enfant auquel il n'est pas lié.", "a": "Ne partagez rien. Demandez-lui de contacter le secrétariat de l'école, qui lie les parents aux enfants." }
+        { "q": "Un parent pose des questions sur un enfant auquel il n'est pas lié.", "a": "Ne partagez rien. Demandez-lui de contacter le secrétariat de l'école, qui lie les parents aux enfants." },
+        { "q": "Combien de temps SolomonQuest garde-t-il les données des personnes ?", "a": "Les conversations avec l'assistant IA sont supprimées au bout d'un an. Les adresses e-mail sont retirées du journal d'audit au bout d'un an ; ce qui s'est passé y reste. Les notes antérieures importées pour quelqu'un qui n'a jamais rejoint l'école restent, mais son adresse e-mail devient illisible au bout d'un an. Quand un compte est supprimé définitivement, les notifications que d'autres personnes ont à son sujet le sont aussi. Les anciennes notifications qui n'indiquent pas de qui elles parlent ne peuvent pas être retrouvées ainsi : elles partent après 90 jours si elles ont été lues, après un an sinon." }
       ]
     },
     "owner-allow-admins": {

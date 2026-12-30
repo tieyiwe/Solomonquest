@@ -1102,7 +1102,8 @@
         "Você sabe quem pode ver o quê e como relatar um problema."
       ],
       "problems": [
-        { "q": "Um responsável pergunta sobre um aluno ao qual não está vinculado.", "a": "Não compartilhe nada. Peça que procure a secretaria da escola, que vincula os responsáveis aos alunos." }
+        { "q": "Um responsável pergunta sobre um aluno ao qual não está vinculado.", "a": "Não compartilhe nada. Peça que procure a secretaria da escola, que vincula os responsáveis aos alunos." },
+        { "q": "Por quanto tempo o SolomonQuest guarda os dados das pessoas?", "a": "As conversas com o assistente de IA são apagadas depois de um ano. Os endereços de e-mail saem do Registro de auditoria depois de um ano; o que aconteceu continua lá. As notas anteriores importadas de quem nunca entrou ficam, mas o e-mail da pessoa torna-se ilegível depois de um ano. Quando uma conta é excluída para sempre, as notificações que outras pessoas têm sobre ela também são apagadas. As notificações antigas que não registram de quem falam não podem ser encontradas assim: são apagadas 90 dias depois se já foram lidas, e depois de um ano se não foram." }
       ]
     },
     "owner-allow-admins": {
