@@ -33,6 +33,7 @@
     "colReason": "Motivo"
   },
   "reason": {
+    "several_roles": "Tiene varios roles: cámbialos en Roles y permisos",
     "not_found": "No encontrado o no pertenece a tu escuela",
     "already": "Ya está hecho, no hay nada que cambiar",
     "self": "Es tu propia cuenta",

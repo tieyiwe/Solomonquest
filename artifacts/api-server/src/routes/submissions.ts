@@ -1,3 +1,5 @@
+import { learnerIdOf } from "../lib/assistContext";
+import { refuseOwnRecord } from "../lib/ownRecords";
 import { STUDENT_LEFT, studentsNow, teacherOfFormerStudent } from "../lib/courseLeavers";
 import { Router, type IRouter } from "express";
 import { ATTACHMENT_MAX_BYTES, singleAttachment } from "../lib/uploadLimits";
@@ -133,7 +135,7 @@ async function assertStudentCanSubmit(
       .from("video_watch_progress")
       .select("completed")
       .eq("assignment_id", assignmentId)
-      .eq("student_id", req.userId ?? "")
+      .eq("student_id", learnerIdOf(req.userId))
       .maybeSingle();
     if (progress?.completed !== true) {
       return { ok: false, status: 403, error: "Watch the full video before submitting this assignment", code: "watch_video" };
@@ -144,7 +146,7 @@ async function assertStudentCanSubmit(
     .from("course_enrollments")
     .select("course_id")
     .eq("course_id", assignment.course_id as string)
-    .eq("student_id", req.userId ?? "")
+    .eq("student_id", learnerIdOf(req.userId))
     .eq("status", "active")
     .maybeSingle();
 
@@ -162,7 +164,7 @@ async function assertStudentCanSubmit(
     .from("submissions")
     .select("id, grade, graded_at")
     .eq("assignment_id", assignmentId)
-    .eq("student_id", req.userId ?? "")
+    .eq("student_id", learnerIdOf(req.userId))
     .maybeSingle());
   if (prior && (prior.grade != null || prior.graded_at)) {
     return { ok: false, status: 409, error: "This submission has already been graded and can no longer be changed", code: "already_graded" };
@@ -324,7 +326,7 @@ router.post("/assignments/:assignmentId/submissions", requireAuth, async (req: A
     : await supabaseAdmin.from("submissions").insert({ assignment_id: assignmentId, student_id: req.userId, ...work }).select().single();
   if (error?.code === "23505") {
     // Two first hand-ins at once: the other one made the row; replace it if still ungraded.
-    const { data: existing } = await supabaseAdmin.from("submissions").select("id").eq("assignment_id", assignmentId).eq("student_id", req.userId ?? "").maybeSingle();
+    const { data: existing } = await supabaseAdmin.from("submissions").select("id").eq("assignment_id", assignmentId).eq("student_id", learnerIdOf(req.userId)).maybeSingle();
     ({ data, error } = existing ? await replaceUngraded(existing.id as string) : { data: null, error });
   }
 
@@ -462,6 +464,7 @@ router.patch("/submissions/:id/grade", requireAuth, async (req: AuthenticatedReq
     res.status(409).json(STUDENT_LEFT);
     return;
   }
+  if (await refuseOwnRecord(req, res, existing.student_id as string)) return;
 
   const result = await gradeSubmission({
     submissionId: id,

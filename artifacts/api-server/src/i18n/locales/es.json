@@ -807,6 +807,10 @@
         "body": "{{name}} ha faltado a {{value}} sesiones seguidas en {{course}}."
       }
     },
+    "role_added": {
+      "title": "Tienes un rol más en {{school}}",
+      "body": "Ahora también eres {{added}} en {{school}}. Tus roles allí: {{roles}}. Usa uno a la vez: lo que puedes ver y hacer sigue al que está en uso. Para cambiar, abre el menú y elige en «Tus perfiles»."
+    },
     "role_changed": {
       "title": "Tu función en {{school}} ha cambiado",
       "body": "Ahora eres {{role}} en {{school}}. Lo que puedes ver y hacer allí sigue tu nueva función."

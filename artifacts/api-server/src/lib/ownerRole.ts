@@ -14,6 +14,12 @@ export const OWNS_SCHOOL = {
   error: "This person owns the school. Transfer the ownership first, then change their role.",
 } as const;
 
+/** A one-role change asked for someone who has several (routes/member-roles.ts sets them all). */
+export const SEVERAL_ROLES = {
+  code: "several_roles",
+  error: "This person has several roles in the school. Change them in the school's Users page, with Roles and privileges.",
+} as const;
+
 /** The database refused: they became the owner between the check and the write. */
 export const becameOwner = (err: unknown): boolean => /owns_school/.test((err as Error | undefined)?.message ?? "");
 

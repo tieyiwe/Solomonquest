@@ -23,6 +23,17 @@ export function statusText(status: string): string {
   return t(`admin.status.${s}`);
 }
 
+/** The roles a line of the audit log is about: "Student → Admin". Null for the others. */
+export function auditRoles(action: string, metadata: Record<string, unknown> | null): string | null {
+  const names = (v: unknown) => (Array.isArray(v) ? v : [v]).filter((x): x is string => typeof x === "string").map((r) => t(`common.roles.${r}`)).join(", ");
+  if (action === "user.roles_changed") {
+    const [before, after] = [names(metadata?.before), names(metadata?.after)];
+    return before === after ? `${after} · ${t("admin.audit.privileges")}` : `${before} → ${after}`;
+  }
+  if (action === "user.role_switched") return `${names(metadata?.from) || "?"} → ${names(metadata?.to)}`;
+  return null;
+}
+
 /** Audit log actions with a translated name (admin.audit.actions.*). */
 const AUDIT_ACTIONS = new Set([
   "user_role_changed",
@@ -40,6 +51,8 @@ const AUDIT_ACTIONS = new Set([
   "user_suspended_in_school",
   "user_suspension_lifted",
   "user_school_switched",
+  "user_roles_changed",
+  "user_role_switched",
   "program_deleted",
   "program_restored",
   "course_deleted",

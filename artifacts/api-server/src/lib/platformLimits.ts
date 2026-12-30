@@ -1,3 +1,4 @@
+import { heldRolesTable } from "./memberships";
 import { giveBackDaily, nextUtcDay, takeDaily, usedDaily } from "./dailyUse";
 import { controls } from "./platformControls";
 import { outsideRequest } from "./dbFailures";
@@ -35,13 +36,13 @@ export async function studentLimit(schoolId: string, o: { accountId?: string | n
   const limit = (await controls()).maxStudentsPerSchool;
   if (!limit) return null;
   const [members, open] = await Promise.all([
-    counted(() => supabaseAdmin.from("school_memberships").select("user_id", { count: "exact", head: true }).eq("school_id", schoolId).eq("role", "student")),
+    counted(async () => supabaseAdmin.from(await heldRolesTable()).select("user_id", { count: "exact", head: true }).eq("school_id", schoolId).eq("role", "student")),
     o.invited
       ? counted(() => supabaseAdmin.from("invitations").select("id", { count: "exact", head: true }).eq("school_id", schoolId).eq("role", "student").eq("status", "pending").gt("expires_at", new Date().toISOString()))
       : 0,
   ]);
   if (members === null || members + (open ?? 0) < limit) return null;
-  if (o.accountId && (await schoolRoleOf(o.accountId, schoolId).catch(() => "student")) === "student") return null;
+  if (o.accountId && (await schoolRoleOf(o.accountId, schoolId, ["student"]).catch(() => "student")) === "student") return null;
   return refusal("student_limit", limit, `This school has reached the most students a school can have on the platform (${limit}). Ask the platform team to raise it.`);
 }
 

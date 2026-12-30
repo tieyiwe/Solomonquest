@@ -16,7 +16,7 @@ export const TESTER_LIMIT = {
 
 const REFUSED: RegExp[] = [
   // Who is who: roles, Test Mode, new people with a role, what a role may do.
-  /^\/users\/[^/]+\/(role|test-mode|lift-suspension)$/,
+  /^\/users\/[^/]+\/(role|roles|test-mode|lift-suspension)$/,
   /^\/bulk\/users\/role$/,
   /^\/(bulk\/)?invitations(\/|$)/,
   /^\/bulk-import(\/|$)/,

@@ -369,14 +369,14 @@ select * from (values
     exists (select 1 from pg_proc where proname='sq_purge_rows' and pronamespace='public'::regnamespace
             and prosrc like '%sq_purge_keeps_records%' and prosrc like '%admission_payments.application_id%' and prosrc like '%tuition_payments.part_of_program_id%' and prosrc like '%help_sessions.helper_id%')),
 
-  ('user-activity.sql: user_activity_days (RLS on, one row per person, school and day) + touch_user_activity()/activity_*() (people by membership) + profiles online_at index',
+  ('user-activity.sql: user_activity_days (RLS on, one row per person, school, role and day) + touch_user_activity()/activity_*() (people by membership) + profiles online_at index',
     exists (select 1 from pg_class c join pg_namespace n on n.oid = c.relnamespace
       where n.nspname='public' and c.relname='user_activity_days' and c.relrowsecurity)
     and exists (select 1 from pg_proc where proname='touch_user_activity')
     and exists (select 1 from pg_proc where proname='activity_people')
     and exists (select 1 from pg_indexes where schemaname='public' and indexname='profiles_school_online_at_idx')
-    -- one activity row per person, SCHOOL and day (re-run user-activity.sql if this is false)
-    and to_regclass('public.user_activity_days_user_school_day_key') is not null
+    -- one activity row per person, SCHOOL, role and day (run several-roles.sql if this is false)
+    and to_regclass('public.user_activity_days_user_school_role_day_key') is not null
     and not exists (select 1 from pg_constraint where conname='user_activity_days_pkey' and conrelid=to_regclass('public.user_activity_days'))
     and coalesce((select prosrc like '%school_memberships%' from pg_proc where oid = to_regprocedure('public.activity_people(uuid, date, date, text, text, integer, integer)')), false)),
 
@@ -1028,5 +1028,24 @@ select * from (values
     (select count(*) = 3 from information_schema.columns where table_schema = 'public'
       and (table_name, column_name) in (('tuition_ledger_entries', 'receipt_mail'), ('admission_payments', 'received_mail'), ('admission_payments', 'returned_mail')))
     and to_regclass('public.tuition_ledger_entries_mail_due_idx') is not null and to_regclass('public.admission_payments_mail_due_idx') is not null)
+  , ('several-roles.sql: every role a person holds in a school, what was chosen for them in each, switching, and activity per role (closed to the browser)',
+    to_regclass('public.school_member_roles') is not null and to_regclass('public.school_member_privileges') is not null
+    and coalesce((select bool_and(relrowsecurity) from pg_class where oid in (to_regclass('public.school_member_roles'), to_regclass('public.school_member_privileges'))), false)
+    and not exists (select 1 from information_schema.role_table_grants where table_schema = 'public' and table_name in ('school_member_roles', 'school_member_privileges') and grantee in ('anon', 'authenticated'))
+    and to_regclass('public.school_member_roles_school_role_idx') is not null and to_regclass('public.school_member_privileges_school_idx') is not null
+    and to_regprocedure('public.sq_member_roles_follow()') is not null and to_regprocedure('public.sq_member_role_changed()') is not null
+    and (select count(*) = 2 from pg_trigger where not tgisinternal and tgenabled <> 'D' and tgname in ('sq_member_roles_follow', 'sq_member_role_changed'))
+    and (select count(*) = 3 from (values (to_regprocedure('public.sq_switch_role(uuid, uuid, text)')), (to_regprocedure('public.sq_add_member_role(uuid, uuid, text, boolean)')),
+          (to_regprocedure('public.sq_set_member_roles(uuid, uuid, text[], text[], jsonb, text[], uuid)'))) f(fn)
+         where fn is not null and not has_function_privilege('anon', fn, 'execute') and not has_function_privilege('authenticated', fn, 'execute'))
+    and to_regprocedure('public.activity_totals(uuid, date, date)') is not null
+    and to_regclass('public.user_activity_days_user_school_role_day_key') is not null and to_regclass('public.user_activity_days_user_school_day_key') is null)
+  , ('several-roles.sql: the functions that asked for "the" role look at every role held, and the live door at what was chosen for the person (false: an older file was run again, run several-roles.sql once more)',
+    (select count(*) = 9 from pg_proc where pronamespace = 'public'::regnamespace and prosrc like '%school_member_roles%'
+      and proname in ('sq_owner_power_grant_check', 'sq_owner_power_grants_end_member', 'sq_assign_member_number', 'sq_move_school_owner', 'sq_role_in_school',
+                      'sq_set_member_role', 'school_overview_counts', 'platform_school_figures', 'sq_member_roles_follow'))
+    and coalesce((select prosrc like '%school_member_privileges%' from pg_proc where oid = to_regprocedure('public.role_feature_on(text)')), false)
+    and coalesce((select prosrc like '%coalesce(role, %' from pg_proc where oid = to_regprocedure('public.touch_user_activity(uuid, uuid, text)')), false)
+    and coalesce((select prosrc like '%group by d.user_id, d.role%' from pg_proc where oid = to_regprocedure('public.activity_people(uuid, date, date, text, text, integer, integer)')), false))
 ) as checks(migration, ok)
 order by ok asc, migration;

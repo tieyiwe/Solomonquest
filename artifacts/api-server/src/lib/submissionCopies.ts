@@ -70,7 +70,7 @@ export async function submissionCopiesProblem(routing: unknown, schoolId: string
       return `Choose at most ${MAX_STAFF} staff members`;
     }
     if (staffIds.length) {
-      const roles = await schoolRolesOf(staffIds as string[], schoolId);
+      const roles = await schoolRolesOf(staffIds as string[], schoolId, ["staff"]);
       if ((staffIds as string[]).some((id) => roles.get(id) !== "staff")) return "Only staff members of this school can receive copies";
     }
   }

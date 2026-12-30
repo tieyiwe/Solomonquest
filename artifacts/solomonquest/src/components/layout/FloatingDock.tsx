@@ -21,8 +21,11 @@ function useHasAssistant() {
  * Their panels open just under the top bar.
  */
 export function HeaderDock({ className }: { className?: string }) {
-  // A person's notes and assistant are not a helper's (fixed for as long as the tab lives, so no hook order changes).
-  if (isHelping()) return null;
+  // A person's notes and assistant are not a helper's.
+  return isHelping() ? null : <OwnHeaderDock className={className} />;
+}
+
+function OwnHeaderDock({ className }: { className?: string }) {
   const hasAssistant = useHasAssistant();
   const { notes: hasNotes } = useMyFeatures();
   if (!hasAssistant && !hasNotes) return null;
@@ -46,8 +49,10 @@ export function HeaderDock({ className }: { className?: string }) {
  * (On tablets and computers the same buttons live in the top bar: HeaderDock.)
  */
 export function FloatingDock({ bottomNav = true }: { bottomNav?: boolean } = {}) {
-  // A person's notes and assistant are not a helper's (fixed for as long as the tab lives, so no hook order changes).
-  if (isHelping()) return null;
+  return isHelping() ? null : <OwnFloatingDock bottomNav={bottomNav} />;
+}
+
+function OwnFloatingDock({ bottomNav }: { bottomNav: boolean }) {
   const hasAssistant = useHasAssistant();
   const { notes: hasNotes } = useMyFeatures();
   const [open, setOpen] = useState(false);

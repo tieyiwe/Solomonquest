@@ -1,0 +1,192 @@
+{
+  "viewOnly": "Kuona tu",
+  "extra": "Ziada",
+  "changed": "Imebadilishwa",
+  "changedCount": "{{n}} tofauti na kawaida",
+  "intro": "Kila jukumu huanza na linachofanya kwa kawaida. Zima usichotaka, au washa cha ziada. Mabadiliko hutumika mara moja.",
+  "onePerson": "Kwa mtu mmoja tu: Watumiaji, kisha Majukumu na ruhusa kwenye safu yake.",
+  "reset": "Rudisha kawaida",
+  "resetAsk": "Rudisha ruhusa hizi ziwe za kawaida?",
+  "resetDesc": "Mabadiliko yote uliyofanya kwa jukumu hili yanaondolewa. Ulichochagua kwa mtu mmoja kwenye Watumiaji kinabaki.",
+  "resetDone": "Ruhusa za kawaida zimerudi.",
+  "adminTitle": "Wasimamizi wanaweza kufanya kila kitu katika shule yako",
+  "adminDesc": "Hakuna cha kuwasha au kuzima. Maelezo ya malipo, anwani ya tovuti, malipo ya udahili na kufuta shule hubaki kwa mmiliki, anayeweza kumruhusu msimamizi mmoja mmoja.",
+  "openUsers": "Fungua Watumiaji",
+  "readOnlyHere": "Shule yako inakuruhusu kusoma hapa, si kuchapisha.",
+  "areaOff": "Washa {{area}} kwanza.",
+  "areas": {
+    "chat": {
+      "all": "Kusoma gumzo za kozi na programu zao na mazungumzo ya moja kwa moja."
+    },
+    "forum": {
+      "all": "Kusoma mada na maoni."
+    },
+    "messages": {
+      "all": "Kusoma kikasha chao."
+    },
+    "announcements": {
+      "all": "Kusoma matangazo ya shule na ya kozi zao.",
+      "parent": "Kusoma matangazo ya shule na ya kozi za watoto wao."
+    },
+    "assignments": {
+      "all": "Kuona kazi zao, walichowasilisha na maoni.",
+      "teacher": "Kuona kazi za kozi zao na walichowasilisha wanafunzi."
+    },
+    "quizzes": {
+      "all": "Kuona majaribio yao na matokeo.",
+      "teacher": "Kuona majaribio ya kozi zao na matokeo."
+    },
+    "question_banks": {
+      "all": "Kutengeneza benki za maswali na kuzitumia kwenye majaribio."
+    },
+    "resources": {
+      "all": "Kufungua faili na viungo walivyoshirikiwa."
+    },
+    "video": {
+      "all": "Kujiunga na madarasa ya moja kwa moja."
+    },
+    "attendance": {
+      "all": "Kuona mahudhurio yao wenyewe.",
+      "teacher": "Kuona mahudhurio ya kozi zao.",
+      "parent": "Kuona mahudhurio ya watoto wao."
+    },
+    "classmates": {
+      "all": "Kuona nani mwingine yuko kwenye kozi zao."
+    },
+    "grades": {
+      "all": "Kuona alama zao, nakala ya matokeo na ripoti ya maendeleo. Hawawezi kamwe kubadilisha alama.",
+      "teacher": "Kuona kitabu cha alama, nakala za matokeo na ripoti za maendeleo za wanafunzi wao.",
+      "parent": "Kuona alama na ripoti za maendeleo za watoto wao."
+    },
+    "certificates": {
+      "all": "Kuona na kupakua vyeti vyao.",
+      "parent": "Kuona na kupakua vyeti vya watoto wao."
+    },
+    "reports": {
+      "all": "Kuona takwimu za kozi na wanafunzi walio hatarini."
+    },
+    "calendar": {
+      "all": "Kuona tarehe za mwisho, madarasa ya moja kwa moja na matukio."
+    },
+    "notes": {
+      "all": "Kuweka madokezo ya binafsi."
+    },
+    "reminders": {
+      "all": "Kupanga vikumbusho kwa wanafunzi wa kozi zao."
+    },
+    "ai_assistant": {
+      "all": "Kumuuliza maswali Sol, msaidizi wa AI."
+    },
+    "sops": {
+      "all": "Kusoma miongozo ya hatua kwa hatua ya kazi shuleni."
+    },
+    "terms": {
+      "all": "Kuona mihula na ratiba ya kozi."
+    },
+    "applications": {
+      "all": "Kuona hali ya maombi yao wenyewe. Kuomba kunaruhusiwa siku zote."
+    }
+  },
+  "actions": {
+    "chat_send": {
+      "label": "Kuandika kwenye gumzo",
+      "desc": "Kutuma ujumbe, faili na hisia."
+    },
+    "chat_start": {
+      "label": "Kuanzisha gumzo na simu",
+      "desc": "Kufungua mazungumzo na vikundi vipya, na kupiga simu kutoka kwenye gumzo."
+    },
+    "forum_post": {
+      "label": "Kuchapisha kwenye jukwaa",
+      "desc": "Kuanzisha mada, kutoa maoni na hisia."
+    },
+    "messages_send": {
+      "label": "Kutuma ujumbe",
+      "desc": "Kuwaandikia watu wa shule na kujibu."
+    },
+    "announcements_post": {
+      "label": "Kuchapisha kwenye kozi zao",
+      "desc": "Kuchapisha matangazo kwenye kozi wanazofundisha."
+    },
+    "announcements_school": {
+      "label": "Kuchapisha kwa shule nzima",
+      "desc": "Kuchapisha matangazo yanayoonwa na kila mtu shuleni."
+    },
+    "courses_manage": {
+      "label": "Kuunda na kufuta kozi",
+      "desc": "Kuongeza kozi wanazofundisha, na kuzifuta."
+    },
+    "course_content": {
+      "label": "Kuhariri kozi zao",
+      "desc": "Kubadilisha maelezo, moduli na masomo."
+    },
+    "assignments_submit": {
+      "label": "Kuwasilisha kazi",
+      "desc": "Kuwasilisha kazi na kupakia faili."
+    },
+    "assignments_manage": {
+      "label": "Kuunda na kuhariri kazi",
+      "desc": "Kuongeza, kubadilisha na kufuta kazi kwenye kozi zao."
+    },
+    "assignments_grade": {
+      "label": "Kutoa alama za kazi",
+      "desc": "Kutoa alama, maoni na muda zaidi."
+    },
+    "quizzes_take": {
+      "label": "Kufanya majaribio",
+      "desc": "Kuanza jaribio. Lililokwisha anza linaweza kumalizwa."
+    },
+    "quizzes_manage": {
+      "label": "Kuunda na kuhariri majaribio",
+      "desc": "Kutengeneza, kuchapisha na kufuta majaribio kwenye kozi zao."
+    },
+    "quizzes_grade": {
+      "label": "Kusahihisha majaribio",
+      "desc": "Kusahihisha majibu ya kuandikwa na kubadilisha alama za majaribio."
+    },
+    "resources_share": {
+      "label": "Kushiriki rasilimali",
+      "desc": "Kuongeza na kuondoa faili na viungo."
+    },
+    "video_start": {
+      "label": "Kuanzisha madarasa ya moja kwa moja",
+      "desc": "Kufungua darasa la moja kwa moja na kuweka linavyofanya kazi."
+    },
+    "attendance_checkin": {
+      "label": "Kujiandikisha darasani",
+      "desc": "Kujiandikia kuwa wapo darasa linapofunguliwa."
+    },
+    "attendance_take": {
+      "label": "Kuchukua mahudhurio",
+      "desc": "Kuandika nani yupo, hayupo au amechelewa."
+    },
+    "grades_share": {
+      "label": "Kushiriki nakala yao ya matokeo",
+      "desc": "Kutengeneza msimbo unaomruhusu mtu kuihakiki."
+    },
+    "notes_share": {
+      "label": "Kushiriki madokezo",
+      "desc": "Kumpa mwenzako ruhusa ya kuona dokezo."
+    },
+    "ai_assistant_actions": {
+      "label": "Kumruhusu Sol kutenda kwa niaba yao",
+      "desc": "Sol anaweza kuchapisha au kupanga kwa niaba yao, kamwe si zaidi ya wanachoruhusiwa wenyewe."
+    },
+    "terms_manage": {
+      "label": "Kusimamia mihula",
+      "desc": "Kuongeza, kubadilisha na kufuta mihula."
+    },
+    "student_contact_info": {
+      "label": "Barua pepe na simu za wanafunzi",
+      "desc": "Kila mahali walimu wanapoona wanafunzi: kadi, orodha za darasa, ripoti na faili zinazopakuliwa."
+    },
+    "student_program_info": {
+      "label": "Programu na kozi za wanafunzi",
+      "desc": "Kwenye kadi ya mwanafunzi."
+    },
+    "student_attendance": {
+      "label": "Rekodi ya mahudhurio ya wanafunzi",
+      "desc": "Kwenye kadi ya mwanafunzi."
+    }
+  }
+}

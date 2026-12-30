@@ -1,3 +1,4 @@
+import { heldRolesTable } from "./memberships";
 import { appUrl } from "./appUrl";
 import { outsideRequest } from "./dbFailures";
 import { baseLayout, button, escapeHtml, greeting, heading, isSmtpConfigured, paragraph, sendEmailStrict } from "./email";
@@ -151,7 +152,7 @@ async function audienceOf(a: Announcement): Promise<Who[]> {
     const ids = schools.map((s) => s.id);
     for (let i = 0; i < ids.length; i += CHUNK) {
       const part = ids.slice(i, i + CHUNK);
-      const { data, error } = await supabaseAdmin.from("school_memberships").select("user_id, school_id").eq("role", "admin").in("school_id", part).order("user_id");
+      const { data, error } = await supabaseAdmin.from(await heldRolesTable()).select("user_id, school_id").eq("role", "admin").in("school_id", part).order("user_id");
       if (error && !isSetupMissing(error)) throw new Error(error.message);
       const closedOut = new Set<string>();
       const { data: sus, error: susError } = await supabaseAdmin.from("school_member_suspensions").select("user_id, school_id").in("school_id", part);

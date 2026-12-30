@@ -15,6 +15,7 @@
  * The CSV import itself is POST /bulk-import/prior-grades/{validate,commit}
  * (routes/bulk-import.ts).
  */
+import { refuseOwnRecord } from "../lib/ownRecords";
 import { Router, type IRouter, type Response } from "express";
 import { supabaseAdmin } from "../lib/supabase";
 import { peopleExported } from "../lib/peopleWatch";
@@ -102,6 +103,7 @@ router.post("/students/:id/prior-grades", requireAuth, async (req: Authenticated
   if (!schoolId) return;
   const student = await studentInSchool(req, res, schoolId);
   if (!student) return;
+  if (await refuseOwnRecord(req, res, student.id)) return;
   const { fields, errors, warnings } = checkPriorFields((req.body ?? {}) as Record<string, unknown>);
   if (errors.length) { issuesResponse(res, errors); return; }
 
@@ -154,6 +156,7 @@ router.patch("/prior-grades/:id", requireAuth, async (req: AuthenticatedRequest,
   const row = await rowInSchool(req, res, schoolId);
   if (!row) return;
   const before = toPriorGrade(row);
+  if (await refuseOwnRecord(req, res, before.studentId)) return;
   // Fields left out keep their value.
   const b = (req.body ?? {}) as Record<string, unknown>;
   const has = (k: string) => Object.prototype.hasOwnProperty.call(b, k);
@@ -212,6 +215,7 @@ router.delete("/prior-grades/:id", requireAuth, async (req: AuthenticatedRequest
   const row = await rowInSchool(req, res, schoolId);
   if (!row) return;
   const before = toPriorGrade(row);
+  if (await refuseOwnRecord(req, res, before.studentId)) return;
   const { error } = await supabaseAdmin.from("prior_course_grades").delete().eq("id", before.id).eq("school_id", schoolId);
   if (error) { dbError(res, error, "Failed to delete the grade"); return; }
   logPlatformAction({

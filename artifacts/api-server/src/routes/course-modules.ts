@@ -1,3 +1,4 @@
+import { learnerIdOf } from "../lib/assistContext";
 import { Router, type IRouter } from "express";
 import { featuresFor } from "../lib/roleFeatures";
 import { must } from "../lib/must";
@@ -77,7 +78,7 @@ async function assertCourseAccess(courseId: string, userId: string | undefined, 
     .from("course_enrollments")
     .select("course_id")
     .eq("course_id", courseId)
-    .eq("student_id", userId ?? "")
+    .eq("student_id", learnerIdOf(userId))
     .eq("status", "active")
     .maybeSingle();
   if (!enrollment) return { ok: false, status: 403, error: "You are not enrolled in this course" };
@@ -232,7 +233,7 @@ router.get("/courses/:courseId/modules", requireAuth, async (req: AuthenticatedR
     }
     const state = await getStudentCourseState(courseId, req.userId ?? "");
     // Role Permissions: assignments or quizzes switched off for this role aren't listed.
-    const feats = await featuresFor(req.schoolId, req.userRole);
+    const feats = await featuresFor(req.schoolId, req.userRole, req.userId);
     const shown = (type: string) => (type === "assignment" ? feats.assignments : type === "quiz" ? feats.quizzes : true);
     const modules = state.modules.map((m) => ({ ...m, items: m.items.filter((i) => shown(i.itemType)) }));
     res.json({ isManager: false, modules, progress: state.progress });
@@ -843,7 +844,7 @@ router.delete("/lessons/:id/complete", requireAuth, async (req: AuthenticatedReq
     .from("lesson_completions")
     .delete()
     .eq("lesson_id", id)
-    .eq("student_id", req.userId ?? "");
+    .eq("student_id", learnerIdOf(req.userId));
   if (error) {
     res.status(500).json({ error: error.message });
     return;

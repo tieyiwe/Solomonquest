@@ -34,6 +34,7 @@ as $$
 declare
   v_role text := public.current_user_role();
   v_school uuid := public.current_user_school_id();
+  v_own boolean;
   v_school_row jsonb;
 begin
   if v_role is null then
@@ -58,7 +59,13 @@ begin
      ) then
     return false;
   end if;
-  if v_role not in ('teacher', 'student', 'staff') then return true; end if;
+  if v_role not in ('teacher', 'student', 'staff', 'parent') then return true; end if;
+  -- What was chosen for this person in this role comes first (several-roles.sql).
+  if to_regclass('public.school_member_privileges') is not null then
+    select mp.is_enabled into v_own from public.school_member_privileges mp
+     where mp.user_id = auth.uid() and mp.school_id = v_school and mp.role = v_role and mp.feature = p_feature;
+    if v_own is not null then return v_own; end if;
+  end if;
   return not exists (
     select 1 from public.role_permissions rp
      where rp.school_id = v_school and rp.role = v_role

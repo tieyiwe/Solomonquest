@@ -1,3 +1,4 @@
+import { refuseOwnRecord } from "../lib/ownRecords";
 import { addDays, dayIn, dayNoon, latestPaidOn, schoolToday, schoolZone } from "../lib/schoolDay";
 import { nothingToPayFor } from "../lib/closedPrograms";
 import { peopleExported } from "../lib/peopleWatch";
@@ -693,6 +694,7 @@ router.post("/accounting/zelle/reports/:id/confirm", requireAuth, async (req: Au
   try {
     const report = await loadOwnReport(req, res, schoolId);
     if (!report) return;
+    if (await refuseOwnRecord(req, res, report.student_id === req.userId || report.payer_id === req.userId ? req.userId : null)) return;
     // Claimed by an earlier try that couldn't write the payment, nor put the
     // report back (the database was gone): this one finishes it, as it was
     // confirmed then. The entry's id is the claim's own, so should that try
@@ -930,6 +932,7 @@ router.post("/accounting/zelle/reports/:id/reject", requireAuth, async (req: Aut
   try {
     const report = await loadOwnReport(req, res, schoolId);
     if (!report) return;
+    if (await refuseOwnRecord(req, res, report.student_id === req.userId || report.payer_id === req.userId ? req.userId : null)) return;
     const now = new Date().toISOString();
     const { data, error } = await supabaseAdmin
       .from("manual_payment_reports")
@@ -995,6 +998,7 @@ router.post("/accounting/zelle/reports/:id/reopen", requireAuth, async (req: Aut
   try {
     const report = await loadOwnReport(req, res, schoolId);
     if (!report) return;
+    if (await refuseOwnRecord(req, res, report.student_id === req.userId || report.payer_id === req.userId ? req.userId : null)) return;
     if (report.status !== "confirmed" && report.status !== "rejected") {
       res.status(409).json({ code: "not_reviewed", status: report.status, error: "Only a confirmed or not-received payment can be moved back to waiting." });
       return;

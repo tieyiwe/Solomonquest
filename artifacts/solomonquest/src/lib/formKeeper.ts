@@ -155,9 +155,9 @@ function rowOf(el: Field, sign: string, all: [Field, string][]): string {
 // ── while the person works ───────────────────────────────────────────────────
 
 /** Nothing is kept from a look through somebody else's eyes, nor for somebody in no school. */
-function owner(): { userId: string; schoolId: string } | null {
+function owner(): { userId: string; schoolId: string; role: string | null } | null {
   const e = getExpectedSchool();
-  return e?.schoolId && !getImpersonationTarget() && !isHelping() && !isViewOnly() ? { userId: e.userId, schoolId: e.schoolId } : null;
+  return e?.schoolId && !getImpersonationTarget() && !isHelping() && !isViewOnly() ? { userId: e.userId, schoolId: e.schoolId, role: e.role } : null;
 }
 
 const follow = (el: Element): Group | null => followGroup(groupOf(el));
@@ -276,7 +276,8 @@ function watchRequests(): void {
 
 // ── leaving the school ───────────────────────────────────────────────────────
 
-const keyOf = (o: { userId: string; schoolId: string }) => `${KEPT_FORMS}${o.userId}:${o.schoolId}`;
+// Each of their roles in a school has its own: what an admin was writing never comes back in the student's profile.
+const keyOf = (o: { userId: string; schoolId: string; role: string | null }) => `${KEPT_FORMS}${o.userId}:${o.schoolId}:${o.role ?? ""}`;
 function allKeys(): string[] {
   try {
     return Object.keys(localStorage).filter((k) => k.startsWith(KEPT_FORMS));
@@ -344,9 +345,9 @@ export function keepForms(): number {
   return taken.length;
 }
 
-/** What was kept for that school. */
-export function formsKeptIn(userId: string, schoolId: string): KeptForm[] {
-  return read(keyOf({ userId, schoolId }));
+/** What was kept for that school (and the role used there). */
+export function formsKeptIn(userId: string, schoolId: string, role: string | null): KeptForm[] {
+  return read(keyOf({ userId, schoolId, role }));
 }
 /** What waits for this person in the school this tab shows. */
 export function formsWaiting(userId: string, schoolId: string): KeptForm[] {
@@ -438,7 +439,7 @@ async function putBack(): Promise<void> {
     }
     const g = followGroup(found.el);
     if (!g) return;
-    const still = () => getExpectedSchool()?.schoolId === who.schoolId && getExpectedSchool()?.userId === who.userId && herePath() === path && found.el.isConnected;
+    const still = () => getExpectedSchool()?.schoolId === who.schoolId && getExpectedSchool()?.role === who.role && getExpectedSchool()?.userId === who.userId && herePath() === path && found.el.isConnected;
     const done = new Set<KeptField>();
     // Choices first: they may bring the fields the rest was written in.
     for (const kind of ["pick", "select", "tick", "text"] as Kind[]) {

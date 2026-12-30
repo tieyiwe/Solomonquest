@@ -1,3 +1,5 @@
+import { learnerIdOf } from "../lib/assistContext";
+import { refuseOwnRecord } from "../lib/ownRecords";
 import { waitingQuizzesOf, waitsForMark } from "../lib/quizMarks";
 import { deleteWork } from "../lib/deletedWork";
 import { Router, type IRouter } from "express";
@@ -138,7 +140,7 @@ export async function assertCanManageQuiz(
       ? { ok: true, courseId: quiz.course_id as string }
       : { ok: false, status: 403, error: "Forbidden" };
   }
-  if (course.teacher_id !== userId) return { ok: false, status: 403, error: "You do not teach this course" };
+  if (role !== "teacher" || course.teacher_id !== userId) return { ok: false, status: 403, error: "You do not teach this course" };
   // Their course in another of their schools: managed from that school.
   return activeSchoolId && course.school_id === activeSchoolId
     ? { ok: true, courseId: quiz.course_id as string }
@@ -185,7 +187,7 @@ async function assertCourseAccess(
     .from("course_enrollments")
     .select("course_id")
     .eq("course_id", courseId)
-    .eq("student_id", userId ?? "")
+    .eq("student_id", learnerIdOf(userId))
     .eq("status", "active")
     .maybeSingle();
 
@@ -709,7 +711,7 @@ router.get("/quizzes/:id", requireAuth, async (req: AuthenticatedRequest, res): 
         .from("quiz_attempts")
         .select("id", { count: "exact", head: true })
         .eq("quiz_id", id)
-        .eq("student_id", req.userId ?? "");
+        .eq("student_id", learnerIdOf(req.userId));
       // Locked behind a module prerequisite (unless they already took it:
       // their last score stays readable).
       if (!attempts) {
@@ -1213,7 +1215,7 @@ router.post(
         .from("course_enrollments")
         .select("student_id")
         .eq("course_id", quiz.course_id)
-        .eq("student_id", userId)
+        .eq("student_id", learnerIdOf(userId))
         .eq("status", "active")
         .maybeSingle();
 
@@ -1245,7 +1247,7 @@ router.post(
         .from("quiz_attempts")
         .select("*")
         .eq("quiz_id", id)
-        .eq("student_id", userId)
+        .eq("student_id", learnerIdOf(userId))
         .order("started_at", { ascending: false });
       if (existingError) {
         res.status(500).json({ error: existingError.message });
@@ -1531,7 +1533,7 @@ router.put(
       const releaseNow = scoresReleased(quizSettings);
       const questionById = new Map((questions ?? []).map((q) => [q.id as string, q]));
       // Their last attempt? Not known: the answers wait until the page is opened again.
-      const { data: theirs } = await supabaseAdmin.from("quiz_attempts").select("id, status").eq("quiz_id", id).eq("student_id", userId);
+      const { data: theirs } = await supabaseAdmin.from("quiz_attempts").select("id, status").eq("quiz_id", id).eq("student_id", learnerIdOf(userId));
       const answersShown = answersOpen(quizSettings, theirs ?? []);
 
       if (releaseNow && attempt.student_id) {
@@ -1678,7 +1680,7 @@ router.get(
           return;
         }
         const readOwn = () =>
-          supabaseAdmin.from("quiz_attempts").select("*").eq("quiz_id", id).eq("student_id", userId).order("started_at", { ascending: false });
+          supabaseAdmin.from("quiz_attempts").select("*").eq("quiz_id", id).eq("student_id", learnerIdOf(userId)).order("started_at", { ascending: false });
         let { data, error } = await readOwn();
 
         if (error) {
@@ -1783,6 +1785,7 @@ router.patch(
         res.status(409).json(STUDENT_LEFT);
         return;
       }
+      if (await refuseOwnRecord(req, res, attempt.student_id as string)) return;
       if (attempt.status === "in_progress") {
         res.status(409).json({ error: "The student has not submitted this attempt yet" });
         return;

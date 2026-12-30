@@ -33,6 +33,7 @@
     "colReason": "Reason"
   },
   "reason": {
+    "several_roles": "Has several roles: change them under Roles and privileges",
     "not_found": "Not found, or not in your school",
     "already": "Already done, nothing to change",
     "self": "That's your own account",

@@ -1,3 +1,4 @@
+import { learnerIdOf } from "../lib/assistContext";
 import { Router, type IRouter } from "express";
 import { randomBytes, randomUUID } from "node:crypto";
 import { supabaseAdmin } from "../lib/supabase";
@@ -114,7 +115,7 @@ router.post("/video/sessions", requireAuth, requireSchoolFeature("video_calls"),
       return res.status(404).json({ error: "Course not found" });
     }
 
-    if (course.teacher_id !== userId) {
+    if (req.userRole !== "teacher" || course.teacher_id !== userId) {
       return res.status(403).json({ error: "Only the teacher can start a video session" });
     }
 
@@ -226,10 +227,10 @@ router.get("/video/sessions", requireAuth, requireSchoolFeature("video_calls"), 
       if (hErr) return res.status(500).json({ error: hErr.message });
       const hereIds = (here ?? []).map((c) => c.id as string);
       const { data: enrolled, error: eErr } = hereIds.length
-        ? await supabaseAdmin.from("course_enrollments").select("course_id").in("course_id", hereIds).eq("student_id", userId).eq("status", "active")
+        ? await supabaseAdmin.from("course_enrollments").select("course_id").in("course_id", hereIds).eq("student_id", learnerIdOf(userId)).eq("status", "active")
         : { data: [], error: null };
       if (eErr) return res.status(500).json({ error: eErr.message });
-      const taught = (here ?? []).filter((c) => c.teacher_id === userId);
+      const taught = (here ?? []).filter((c) => req.userRole === "teacher" && c.teacher_id === userId);
       const allowed = Array.from(new Set([...taught.map((c) => c.id as string), ...(enrolled ?? []).map((e) => e.course_id as string)]));
       if (allowed.length === 0) return res.status(200).json([]);
       const { data: sessions, error: sErr } = await supabaseAdmin
@@ -264,14 +265,14 @@ router.get("/video/sessions", requireAuth, requireSchoolFeature("video_calls"), 
       return res.status(403).json({ error: "Access denied: not enrolled in this course" });
     }
 
-    const isTeacher = course.teacher_id === userId;
+    const isTeacher = req.userRole === "teacher" && course.teacher_id === userId;
 
     if (!isTeacher) {
       const { data: enrollment, error: enrollError } = await supabaseAdmin
         .from("course_enrollments")
         .select("student_id")
         .eq("course_id", course_id as string)
-        .eq("student_id", userId)
+        .eq("student_id", learnerIdOf(userId))
         .eq("status", "active")
         .maybeSingle();
 
@@ -315,13 +316,13 @@ router.post("/video/sessions/:id/join", requireAuth, requireSchoolFeature("video
     if (!session) return res.status(404).json({ error: "Session not found" });
     const { data: course } = await supabaseAdmin.from("courses").select("id, school_id, teacher_id").eq("id", session.course_id as string).maybeSingle();
     if (!course || (req.userRole !== "super_admin" && course.school_id !== req.schoolId)) return res.status(404).json({ error: "Session not found" });
-    const isTeacher = course.teacher_id === userId;
+    const isTeacher = req.userRole === "teacher" && course.teacher_id === userId;
     if (!isTeacher) {
       const { data: enrollment } = await supabaseAdmin
         .from("course_enrollments")
         .select("student_id")
         .eq("course_id", course.id as string)
-        .eq("student_id", userId)
+        .eq("student_id", learnerIdOf(userId))
         .eq("status", "active")
         .maybeSingle();
       if (!enrollment) return res.status(403).json({ error: "Access denied: not enrolled in this course" });

@@ -294,7 +294,7 @@ async function issueCertificateInner(params: IssueParams): Promise<IssueResult> 
   // Printed on it for good: "at , awarded on" when it couldn't be read.
   const school = must(schoolRes);
   // Their role in THIS school (they may be working in another of their schools right now).
-  const roleHere = student ? await schoolRoleOf(studentId, schoolId) : null;
+  const roleHere = student ? await schoolRoleOf(studentId, schoolId, ["student", "staff"]) : null;
   if (!student || (roleHere !== "student" && roleHere !== "staff")) {
     return { ok: false, status: 404, error: "Student not found in this school" };
   }

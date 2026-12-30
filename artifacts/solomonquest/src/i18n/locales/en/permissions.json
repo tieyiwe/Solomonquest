@@ -1,0 +1,192 @@
+{
+  "viewOnly": "View only",
+  "extra": "Extra",
+  "changed": "Changed",
+  "changedCount": "{{n}} changed from normal",
+  "intro": "Each role starts with what it normally does. Turn off what you don't want, or turn on an extra. Changes apply at once.",
+  "onePerson": "For one person only: Users, then Roles and privileges in their row.",
+  "reset": "Back to normal",
+  "resetAsk": "Put these permissions back to normal?",
+  "resetDesc": "Every change you made for this role is undone. What you chose for one person in Users stays.",
+  "resetDone": "Back to the normal permissions.",
+  "adminTitle": "Admins can do everything in your school",
+  "adminDesc": "There is nothing to turn on or off. Payment details, the web address, admission payments and deleting the school stay with the owner, who can allow them to one admin at a time.",
+  "openUsers": "Open Users",
+  "readOnlyHere": "Your school lets you read here, not post.",
+  "areaOff": "Turn on {{area}} first.",
+  "areas": {
+    "chat": {
+      "all": "Read their course, program and direct chats."
+    },
+    "forum": {
+      "all": "Read topics and comments."
+    },
+    "messages": {
+      "all": "Read their inbox."
+    },
+    "announcements": {
+      "all": "Read the school's announcements and those of their courses.",
+      "parent": "Read the school's announcements and those of their children's courses."
+    },
+    "assignments": {
+      "all": "See their assignments, what they handed in and the feedback.",
+      "teacher": "See the assignments of their courses and what students handed in."
+    },
+    "quizzes": {
+      "all": "See their quizzes and results.",
+      "teacher": "See the quizzes of their courses and the results."
+    },
+    "question_banks": {
+      "all": "Build question banks and use them in quizzes."
+    },
+    "resources": {
+      "all": "Open the files and links shared with them."
+    },
+    "video": {
+      "all": "Join live classes."
+    },
+    "attendance": {
+      "all": "See their own attendance.",
+      "teacher": "See the attendance of their courses.",
+      "parent": "See their children's attendance."
+    },
+    "classmates": {
+      "all": "See who else is in their courses."
+    },
+    "grades": {
+      "all": "See their own grades, transcript and progress report. They can never change a grade.",
+      "teacher": "See the gradebook, transcripts and progress reports of their students.",
+      "parent": "See their children's grades and progress reports."
+    },
+    "certificates": {
+      "all": "See and download their certificates.",
+      "parent": "See and download their children's certificates."
+    },
+    "reports": {
+      "all": "See course analytics and the students at risk."
+    },
+    "calendar": {
+      "all": "See due dates, live classes and events."
+    },
+    "notes": {
+      "all": "Keep private sticky notes."
+    },
+    "reminders": {
+      "all": "Schedule reminders to the students of their courses."
+    },
+    "ai_assistant": {
+      "all": "Ask Sol, the AI assistant, questions."
+    },
+    "sops": {
+      "all": "Read the step-by-step guides for work at the school."
+    },
+    "terms": {
+      "all": "See the terms and the course schedule."
+    },
+    "applications": {
+      "all": "See the status of their own applications. Applying is always allowed."
+    }
+  },
+  "actions": {
+    "chat_send": {
+      "label": "Write in chat",
+      "desc": "Send messages, files and reactions."
+    },
+    "chat_start": {
+      "label": "Start chats and calls",
+      "desc": "Open new conversations and groups, and call from a chat."
+    },
+    "forum_post": {
+      "label": "Post in the forum",
+      "desc": "Create topics, comment and react."
+    },
+    "messages_send": {
+      "label": "Send messages",
+      "desc": "Write to people in the school and reply."
+    },
+    "announcements_post": {
+      "label": "Post to their courses",
+      "desc": "Publish announcements in the courses they teach."
+    },
+    "announcements_school": {
+      "label": "Post to the whole school",
+      "desc": "Publish announcements everyone in the school sees."
+    },
+    "courses_manage": {
+      "label": "Create and delete courses",
+      "desc": "Add courses they teach, and delete them."
+    },
+    "course_content": {
+      "label": "Edit their courses",
+      "desc": "Change details, modules and lessons."
+    },
+    "assignments_submit": {
+      "label": "Hand in work",
+      "desc": "Submit assignments and upload files."
+    },
+    "assignments_manage": {
+      "label": "Create and edit assignments",
+      "desc": "Add, change and delete assignments in their courses."
+    },
+    "assignments_grade": {
+      "label": "Grade work",
+      "desc": "Give marks, feedback and more time."
+    },
+    "quizzes_take": {
+      "label": "Take quizzes",
+      "desc": "Start a quiz. One already started can be finished."
+    },
+    "quizzes_manage": {
+      "label": "Create and edit quizzes",
+      "desc": "Build, publish and delete quizzes in their courses."
+    },
+    "quizzes_grade": {
+      "label": "Grade quizzes",
+      "desc": "Mark written answers and change quiz marks."
+    },
+    "resources_share": {
+      "label": "Share resources",
+      "desc": "Add and remove files and links."
+    },
+    "video_start": {
+      "label": "Start live classes",
+      "desc": "Open a live class and set how it works."
+    },
+    "attendance_checkin": {
+      "label": "Check in to class",
+      "desc": "Mark themselves present when the class opens."
+    },
+    "attendance_take": {
+      "label": "Take attendance",
+      "desc": "Mark who is present, absent or late."
+    },
+    "grades_share": {
+      "label": "Share their transcript",
+      "desc": "Create a code that lets someone check it."
+    },
+    "notes_share": {
+      "label": "Share notes",
+      "desc": "Give a colleague or classmate access to a note."
+    },
+    "ai_assistant_actions": {
+      "label": "Let Sol act for them",
+      "desc": "Sol can post or schedule for them, never more than they may do themselves."
+    },
+    "terms_manage": {
+      "label": "Manage terms",
+      "desc": "Add, change and delete terms."
+    },
+    "student_contact_info": {
+      "label": "Students' email and phone",
+      "desc": "Everywhere teachers see students: cards, class lists, reports and exports."
+    },
+    "student_program_info": {
+      "label": "Students' program and courses",
+      "desc": "On the student card."
+    },
+    "student_attendance": {
+      "label": "Students' attendance record",
+      "desc": "On the student card."
+    }
+  }
+}

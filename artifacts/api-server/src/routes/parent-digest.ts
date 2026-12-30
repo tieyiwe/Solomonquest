@@ -155,7 +155,7 @@ router.get("/parent-digest/options", requireAuth, async (req: AuthenticatedReque
   const linked = new Map<string, number>();
   try {
     const links = await parentsOfStudents(ids);
-    const roles = await schoolRolesOf(links.map((l) => l.parentId), schoolId);
+    const roles = await schoolRolesOf(links.map((l) => l.parentId), schoolId, ["parent"]);
     for (const l of links) if (roles.get(l.parentId) === "parent") linked.set(l.studentId, (linked.get(l.studentId) ?? 0) + 1);
   } catch {
     tenantLookupFailed(res);

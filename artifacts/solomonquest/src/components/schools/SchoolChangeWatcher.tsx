@@ -8,7 +8,7 @@ import { followActiveSchool, switchActiveSchool, useMySchools } from "@/lib/memb
 import { getExpectedSchool, SCHOOL_CHANGED_EVENT, SCHOOL_SWITCHING_EVENT } from "@/lib/activeSchool";
 import { formsKeptIn } from "@/lib/formKeeper";
 import { apiJson } from "@/lib/apiClient";
-import { dashboardPathForRole } from "@/lib/roleHome";
+import { dashboardPathForRole, roleLabel } from "@/lib/roleHome";
 import { t } from "@/i18n";
 
 /**
@@ -35,12 +35,13 @@ export function SchoolChangeWatcher(): null {
       const from = getExpectedSchool();
       const fromName = mineRef.current?.schools.find((s) => s.schoolId === from?.schoolId)?.name;
       try {
-        await followActiveSchool(queryClient, setLocation);
-        const kept = !!from?.schoolId && formsKeptIn(from.userId, from.schoolId).some((f) => Date.now() - f.at < 60_000);
+        const now = await followActiveSchool(queryClient, setLocation);
+        const kept = !!from?.schoolId && formsKeptIn(from.userId, from.schoolId, from.role).some((f) => Date.now() - f.at < 60_000);
         const name = await apiJson<{ name?: string }>("/api/schools/my").then((s) => s?.name ?? "").catch(() => "");
-        toast.info(name ? t("schools.switcher.followed", { school: name }) : t("schools.switcher.followedNoName"), {
+        const sameSchool = !!from?.schoolId && now.schoolId === from.schoolId;
+        toast.info(sameSchool ? t("roles.switch.followed", { role: roleLabel(now.role) }) : name ? t("schools.switcher.followed", { school: name }) : t("schools.switcher.followedNoName"), {
           duration: kept ? 12000 : 6000,
-          description: kept ? (fromName ? t("schools.keptForm.left", { school: fromName }) : t("schools.keptForm.leftNoName")) : undefined,
+          description: kept ? (sameSchool && from?.role ? t("roles.switch.keptForm", { role: roleLabel(from.role) }) : fromName ? t("schools.keptForm.left", { school: fromName }) : t("schools.keptForm.leftNoName")) : undefined,
         });
       } catch {
         window.location.reload();
@@ -56,11 +57,11 @@ export function SchoolChangeWatcher(): null {
 
 /** Full-screen cover while the app moves to another school, so no page shows one school's name over another's data. */
 export function SchoolSwitchCover() {
-  const [state, setState] = useState<{ on: boolean; name: string }>({ on: false, name: "" });
+  const [state, setState] = useState<{ on: boolean; name: string; profile?: string }>({ on: false, name: "" });
   useEffect(() => {
     const on = (e: Event) => {
-      const name = (e as CustomEvent<{ schoolName: string | null }>).detail?.schoolName;
-      setState(name === null || name === undefined ? { on: false, name: "" } : { on: true, name });
+      const { schoolName: name, profile } = (e as CustomEvent<{ schoolName: string | null; profile?: string }>).detail ?? {};
+      setState(name === null || name === undefined ? { on: false, name: "" } : { on: true, name, profile });
     };
     window.addEventListener(SCHOOL_SWITCHING_EVENT, on);
     return () => window.removeEventListener(SCHOOL_SWITCHING_EVENT, on);
@@ -75,7 +76,7 @@ export function SchoolSwitchCover() {
     >
       <Loader2 className="h-7 w-7 animate-spin text-primary" aria-hidden="true" />
       <p className="px-6 text-center text-base font-medium text-foreground">
-        {state.name ? t("schools.switcher.switchingTo", { school: state.name }) : t("schools.switcher.switching")}
+        {state.profile ? t("roles.switch.switchingTo", { role: roleLabel(state.profile) }) : state.name ? t("schools.switcher.switchingTo", { school: state.name }) : t("schools.switcher.switching")}
       </p>
     </div>
   );

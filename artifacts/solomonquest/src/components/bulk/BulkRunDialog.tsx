@@ -33,6 +33,7 @@ export interface BulkItem {
 /** Server codes with a translated reason; anything else shows the server's own message. */
 const KNOWN_REASONS = new Set([
   "not_found",
+  "several_roles",
   "already",
   "self",
   "is_admin",

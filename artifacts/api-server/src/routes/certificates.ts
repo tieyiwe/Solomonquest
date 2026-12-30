@@ -1,3 +1,5 @@
+import { learnerIdOf } from "../lib/assistContext";
+import { refuseOwnRecord } from "../lib/ownRecords";
 import { Router, type IRouter, type Response } from "express";
 import { supabaseAdmin } from "../lib/supabase";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
@@ -246,7 +248,7 @@ async function computePendingCertificates(schoolId: string) {
       .in("id", passing.map(([sid]) => sid)));
     const byId = new Map((profiles ?? []).map((p) => [p.id as string, p]));
     // Members of this school (they may be working in another of their schools right now).
-    const rolesHere = await schoolRolesOf(passing.map(([sid]) => sid), schoolId);
+    const rolesHere = await schoolRolesOf(passing.map(([sid]) => sid), schoolId, ["student", "staff"]);
     for (const [sid, pct] of passing) {
       const p = byId.get(sid);
       if (!p || !rolesHere.has(sid)) continue;
@@ -294,6 +296,7 @@ router.post("/certificates/issue", requireAuth, async (req: AuthenticatedRequest
     return;
   }
   if (!schoolId) { res.status(400).json({ error: "No school associated with this account" }); return; }
+  if (await refuseOwnRecord(req, res, studentId)) return;
 
   try {
     let finalPercent: number | null = null;
@@ -325,7 +328,7 @@ router.get("/certificates/mine", requireAuth, async (req: AuthenticatedRequest, 
   try {
     // The school the person is working in: someone who studies in two
     // schools sees each school's certificates under that school's name.
-    let query = supabaseAdmin.from("certificates").select("*").eq("student_id", req.userId ?? "");
+    let query = supabaseAdmin.from("certificates").select("*").eq("student_id", learnerIdOf(req.userId));
     if (req.schoolId) query = query.eq("school_id", req.schoolId);
     const { data, error } = await query.order("issued_at", { ascending: false });
     if (error) { res.status(500).json({ error: error.message }); return; }

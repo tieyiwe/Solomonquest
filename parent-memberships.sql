@@ -31,7 +31,7 @@ select distinct p.id, i.school_id, 'parent'
    and i.role = 'parent'
    and i.status = 'accepted'
    and (i.student_id is null or i.student_id = l.student_id)
-  join public.school_memberships child
+  join public.school_member_roles child
     on child.user_id = l.student_id and child.school_id = i.school_id and child.role = 'student'
  where coalesce(p.role, '') not in ('super_admin', 'platform_supervisor')
    and not exists (
@@ -50,7 +50,7 @@ on conflict (user_id, school_id) do nothing;
 -- school). A school that expects one of them invites them again as a parent.
 select s.name as school, count(distinct l.parent_id) as linked_parents_who_are_not_members
   from public.parent_student_links l
-  join public.school_memberships child on child.user_id = l.student_id and child.role = 'student'
+  join public.school_member_roles child on child.user_id = l.student_id and child.role = 'student'
   join public.schools s on s.id = child.school_id
  where not exists (
    select 1 from public.school_memberships m where m.user_id = l.parent_id and m.school_id = child.school_id)

@@ -89,6 +89,8 @@ jobs:
             suites: standalone prerequisites waitlist school-day giving admission-payments books money
           - name: people
             suites: help settings-grading member-ids role-permissions chat-start privilege role-sweep owner-powers lifecycle ownership-transfer gates safety acting acting-diff agreed-rules assumptions platform
+          - name: several-roles
+            suites: several-roles
           - name: isolation
             suites: isolation isolation-db isolation-shapes
           - name: isolation-writes

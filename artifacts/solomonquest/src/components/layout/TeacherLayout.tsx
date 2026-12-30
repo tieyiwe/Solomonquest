@@ -43,6 +43,7 @@ import { navIconActive, navIconIdle, navItemActive, navItemBase, navItemIdle, na
 
 import { SchoolLogoTile } from "@/components/brand/SchoolLogo";
 import { SchoolSwitcher, useSchoolsMoreSection } from "@/components/schools/SchoolSwitcher";
+import { useRolesMoreSection } from "@/components/roles/RoleSwitch";
 import { PersonAvatar } from "@/components/common/PersonAvatar";
 import { personName } from "@/lib/initials";
 import { t } from "@/i18n";
@@ -254,7 +255,9 @@ export function TeacherBottomNav() {
   const primaryHrefs = new Set(primary.map((l) => l.href));
   const overflow = navLinks.filter((l) => !primaryHrefs.has(l.href) && l.href !== "/help");
   const schoolsSection = useSchoolsMoreSection();
+  const rolesSection = useRolesMoreSection();
   const sections: MoreSection[] = [
+    ...(rolesSection ? [rolesSection] : []),
     ...(schoolsSection ? [schoolsSection] : []),
     { items: overflow.map((l) => ({ href: l.href, label: l.label, icon: l.icon, exact: l.exact })) },
     {

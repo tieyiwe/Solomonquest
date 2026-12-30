@@ -1,36 +1,24 @@
+import { ROLE_FEATURES, isArea, isGatedRole, normally, offeredTo, type RoleFeature } from "@/lib/featureGroups";
+import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { authedApi } from "@/lib/authedApi";
 import { useAuth } from "@/contexts/AuthContext";
 
 /**
- * The caller's Role Permissions switches in the school they are working in
- * (GET /api/permissions/my; api-server lib/roleFeatures.ts). The API refuses
- * what is off; the web app hides it. Everything counts as on until the
- * answer arrives, and for admins, parents and platform staff.
+ * The caller's Role Permissions switches in the school they are working in,
+ * for the role they are using (GET /api/permissions/my; api-server
+ * lib/roleFeatures.ts): areas (`features.chat`) and what they may do there
+ * (`features.chat_send`, only true while the area is on). The API refuses
+ * what is off; the web app hides it. The normal settings count until the
+ * answer arrives; admins and platform staff have everything.
  */
-export const ROLE_FEATURES = [
-  "chat", "forum", "messages", "announcements",
-  "assignments", "quizzes", "question_banks", "resources", "video", "attendance", "classmates",
-  "grades", "certificates", "reports",
-  "calendar", "notes", "reminders", "ai_assistant", "sops", "terms",
-  "applications",
-] as const;
-export type RoleFeature = (typeof ROLE_FEATURES)[number];
+export { ROLE_FEATURES, type RoleFeature };
 export type RoleFeatures = Record<RoleFeature, boolean>;
-
 export const ALL_ON: RoleFeatures = Object.fromEntries(ROLE_FEATURES.map((f) => [f, true])) as RoleFeatures;
-const GATED = new Set(["teacher", "student", "staff"]);
-// The roles each switch is offered for (api-server FEATURE_ROLES). The API
-// lists only the caller's own enabled features, so a feature of their role
-// that isn't listed is off; one that isn't theirs to switch is always on.
-const ALL3 = ["teacher", "student", "staff"];
-const APPLIES: Record<RoleFeature, string[]> = {
-  chat: ALL3, forum: ALL3, messages: ALL3, announcements: ALL3,
-  assignments: ALL3, quizzes: ALL3, question_banks: ["teacher"], resources: ALL3, video: ALL3, attendance: ALL3, classmates: ["student", "staff"],
-  grades: ALL3, certificates: ["student", "staff"], reports: ["teacher"],
-  calendar: ALL3, notes: ALL3, reminders: ["teacher"], ai_assistant: ["teacher", "staff"], sops: ["teacher", "staff"], terms: ["staff"],
-  applications: ALL3,
-};
+
+/** An area that isn't theirs to switch is not hidden by this; something they are never offered to do is not theirs. */
+const featuresOf = (role: string, on: (f: RoleFeature) => boolean): RoleFeatures =>
+  Object.fromEntries(ROLE_FEATURES.map((f) => [f, offeredTo(f, role) ? on(f) : isArea(f)])) as RoleFeatures;
 
 /** The last answer, for code outside React (the search palette's page index). */
 let latest: RoleFeatures = ALL_ON;
@@ -40,7 +28,7 @@ export const latestStudiesHere = (): boolean => latestStudies;
 
 function useMyPermissions() {
   const { user } = useAuth();
-  const gated = !!user && GATED.has(user.role ?? "");
+  const gated = !!user && isGatedRole(user.role);
   return { user, gated, ...useQuery({
     queryKey: ["/api/permissions/my", user?.id ?? null, user?.schoolId ?? null, user?.role ?? null],
     enabled: gated,
@@ -53,10 +41,11 @@ export function useMyFeatures(): RoleFeatures {
   const { user, gated, data } = useMyPermissions();
   const role = user?.role ?? "";
   const listed = data?.unrestricted ? undefined : data?.features;
-  const features: RoleFeatures =
-    gated && listed
-      ? (Object.fromEntries(ROLE_FEATURES.map((f) => [f, !APPLIES[f].includes(role) || listed[f] === true])) as RoleFeatures)
-      : ALL_ON;
+  // One object per answer: what depends on it isn't worked out again every time a page is drawn.
+  const features = useMemo(
+    () => (!gated || data?.unrestricted ? ALL_ON : featuresOf(role, listed ? (f) => listed[f] === true : (f) => normally(f, role))),
+    [gated, data, role], // eslint-disable-line react-hooks/exhaustive-deps
+  );
   latest = features;
   return features;
 }

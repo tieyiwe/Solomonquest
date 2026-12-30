@@ -185,7 +185,7 @@ export const ASSIST_REFUSED = {
  * platform console has its own, recorded way of doing them.
  */
 const ASSIST_REFUSED_WRITES: RegExp[] = [
-  /^\/me\/active-school$/,
+  /^\/me\/active-(school|role)$/,
   /^\/me\/email-verification\//,
   /^\/invitations\/accept\//,
   /^\/admin\/impersonate\//,

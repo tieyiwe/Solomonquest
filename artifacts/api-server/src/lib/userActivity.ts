@@ -105,7 +105,8 @@ export function recordUserActivity(
     // Per person AND school: someone who switches school is active in the
     // new one at once. Keyed by the person alone, the school they switched to
     // was not recorded until the 15 minutes ran out (never, on a short visit).
-    const key = `${userId}:${schoolId ?? ""}`;
+    // And per role: someone who changes profile is active in the new one at once.
+    const key = `${userId}:${schoolId ?? ""}:${role ?? ""}`;
     const last = lastActivityWrite.get(key);
     if (!last || last.day !== day || now - last.at >= ACTIVITY_WRITE_INTERVAL_MS) {
       lastActivityWrite.delete(key);

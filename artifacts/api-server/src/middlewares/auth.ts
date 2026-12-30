@@ -1,3 +1,4 @@
+import { rolesHeldIn } from "../lib/tenant";
 import { logger } from "../lib/logger";
 import { roleFeatureRefusal } from "../lib/roleFeatures";
 import { type Request, type Response, type NextFunction } from "express";
@@ -7,7 +8,7 @@ import { verifyAccessToken } from "../lib/verifyToken";
 import { recordUserActivity } from "../lib/userActivity";
 import { ASSIST_REFUSED, assistOnOwnAccount, recordAssistChange, resolveViewSession, tabSessionOf, VIEW_PERMISSION, type SessionMode, type ViewSession } from "../lib/viewSession";
 import { RECORDED_ROLES, watchSchoolChange } from "../lib/schoolChangeLog";
-import { runInAssist, runInHelp, runInViewAs } from "../lib/assistContext";
+import { runInAssist, runInHelp, runInViewAs, runAsRole } from "../lib/assistContext";
 import { effectivePermissions, getGrantedPermissions, isMissingSupervisorTable, normalizePermissions } from "../lib/platformPermissions";
 import { ACCOUNT_SUSPENDED, isSuspendedIn } from "../lib/memberSuspensions";
 import { onAnswered } from "../lib/onAnswered";
@@ -29,6 +30,8 @@ export interface AuthenticatedRequest extends Request {
   helpSession?: HelpContext;
   /** Set while the request comes from a "View as" or Test Mode sign-in (lib/viewAs.ts): the view's id. userId is the person viewed. */
   viewAs?: string;
+  /** Every role userId has in schoolId (several-roles.sql). userRole is the one they are using, and the only one that gives them anything. */
+  heldRoles?: string[];
 }
 
 type CachedProfile = NonNullable<ReturnType<typeof getCachedProfile>>;
@@ -116,7 +119,7 @@ async function applyHelp(req: AuthenticatedRequest, res: Response | null, helper
   }
   const { ctx } = r;
   // What the school switched off for this person's role is off for their helper too.
-  const off = await roleFeatureRefusal(req.method, path, ctx.schoolId, ctx.helpedRole);
+  const off = await roleFeatureRefusal(req.method, path, ctx.schoolId, ctx.helpedRole, ctx.helpedId);
   if (off) {
     res?.status(off.status).json(off.body);
     return false;
@@ -126,6 +129,7 @@ async function applyHelp(req: AuthenticatedRequest, res: Response | null, helper
   req.userRole = ctx.helpedRole;
   req.schoolId = ctx.schoolId;
   req.helpSession = ctx;
+  req.heldRoles = (await loadAuthProfile(ctx.helpedId))?.roles ?? [];
   if (res) {
     recordHelpAction(ctx, req, res, path);
     if (RECORDED_ROLES.has(ctx.helpedRole)) watchSchoolChange(req, res, { userId: ctx.helpedId, schoolId: ctx.schoolId, role: ctx.helpedRole, via: "school", helpSession: ctx.id });
@@ -171,14 +175,17 @@ async function loadAuthProfile(userId: string, fresh = false, again = true): Pro
   let school: { is_active: boolean; deleted_at?: string | null } | null = null;
   let schoolId = row?.school_id ?? null;
   let suspendedHere = false;
+  let roles: string[] = row?.role ? [row.role] : [];
   if (schoolId) {
-    const [{ data: s, error: schoolError }, closedOut] = await Promise.all([
+    const [{ data: s, error: schoolError }, closedOut, held] = await Promise.all([
       supabaseAdmin.from("schools").select("is_active, deleted_at").eq("id", schoolId).maybeSingle(),
       isPlatformStaff(row?.role) ? false : isSuspendedIn(userId, schoolId),
+      isPlatformStaff(row?.role) ? roles : rolesHeldIn(userId, schoolId),
     ]);
     // Not read is not "open": a member of a suspended school was let in, and stayed in for 30 seconds.
     if (schoolError) throw schoolError;
     suspendedHere = closedOut;
+    roles = held;
     school = (s as { is_active: boolean; deleted_at?: string | null } | null) ?? null;
     // Platform staff pass the suspended-school lock (to lift suspensions), so
     // a deleted (archived) or missing school must not stay "their" school:
@@ -192,7 +199,7 @@ async function loadAuthProfile(userId: string, fresh = false, again = true): Pro
   const schoolActive = schoolId
     ? ((Array.isArray(school) ? school[0]?.is_active : school?.is_active) ?? true)
     : null;
-  const read = setCachedProfile(userId, row?.role ?? null, schoolId, schoolActive, row?.is_suspended === true, mark, suspendedHere);
+  const read = setCachedProfile(userId, row?.role ?? null, schoolId, schoolActive, row?.is_suspended === true, mark, suspendedHere, roles);
   // Someone (maybe this person) switched, or was suspended or removed, while
   // this was being read: go on with what is true now.
   return again && mark !== profileReadMark() ? loadAuthProfile(userId, true, false) : read;
@@ -271,7 +278,7 @@ async function authenticate(
       // The tab says it shows another school than the one cached here: it may
       // be right (the switch went through another instance). Ask the database
       // before refusing, or before answering with the previous school's data.
-      if (fromCache && !allowSuspendedSchool && !tab && help === null && staleSchoolRefusal(req, cached?.schoolId ?? null)) {
+      if (fromCache && !allowSuspendedSchool && !tab && help === null && staleSchoolRefusal(req, cached?.schoolId ?? null, cached?.role ?? null)) {
         cached = await loadAuthProfile(verified.id, true);
         fromCache = false;
       }
@@ -289,7 +296,7 @@ async function authenticate(
     // instance (the app runs on several), the tab that just switched was
     // refused here as "school changed", told to go back to the school it had
     // just left. Ask the database once before deciding who is out of date.
-    if (!allowSuspendedSchool && !tab && help === null && staleSchoolRefusal(req, cached?.schoolId ?? null)) {
+    if (!allowSuspendedSchool && !tab && help === null && staleSchoolRefusal(req, cached?.schoolId ?? null, cached?.role ?? null)) {
       invalidateCachedProfile(verified.id);
       try {
         cached = await loadAuthProfile(verified.id);
@@ -340,7 +347,7 @@ async function authenticate(
 
     // A tab still showing a school the account has since left (switched in
     // another tab or device): refused, never run in the new school.
-    const stale = allowSuspendedSchool ? null : staleSchoolRefusal(req, cached?.schoolId ?? null);
+    const stale = allowSuspendedSchool ? null : staleSchoolRefusal(req, cached?.schoolId ?? null, cached?.role ?? null);
     if (stale) {
       res.status(409).json(stale);
       return;
@@ -357,6 +364,7 @@ async function authenticate(
     req.userId = verified.id;
     req.userRole = cached?.role ?? undefined;
     req.schoolId = cached?.schoolId ?? undefined;
+    req.heldRoles = cached?.roles ?? [];
 
     // What the school's admins and staff change (or try to), for School assist.
     if (isWrite && cached?.schoolId && cached.role && RECORDED_ROLES.has(cached.role)) {
@@ -365,7 +373,7 @@ async function authenticate(
 
     // Settings → Role Permissions: a feature the school switched off for this
     // role (in the active school) is refused on every route under it.
-    const off = await roleFeatureRefusal(req.method, apiPathOf(req), cached?.schoolId ?? null, cached?.role ?? null);
+    const off = await roleFeatureRefusal(req.method, apiPathOf(req), cached?.schoolId ?? null, cached?.role ?? null, verified.id);
     if (off) {
       res.status(off.status).json(off.body);
       return;
@@ -437,6 +445,7 @@ export async function optionalAuth(
         } else if (cached && !locked) {
           req.userRole = cached.role ?? undefined;
           req.schoolId = cached.schoolId ?? undefined;
+          req.heldRoles = cached.roles;
           req.user = {
             id: verified.id,
             role: cached.role ?? "",
@@ -457,10 +466,15 @@ export async function optionalAuth(
 function continueIn(req: AuthenticatedRequest, next: NextFunction): void {
   const s = req.assistSession;
   const h = req.helpSession;
-  if (h) runInHelp({ sessionId: h.id, helpedId: h.helpedId, helperId: h.helperId, schoolId: h.schoolId }, () => next());
-  else if (s) runInAssist({ sessionId: s.id, userId: s.userId, schoolId: s.schoolId }, () => next());
-  else if (req.viewAs && req.userId) runInViewAs({ viewId: req.viewAs, viewedId: req.userId }, () => next());
-  else next();
+  const go = (): void => {
+    if (h) runInHelp({ sessionId: h.id, helpedId: h.helpedId, helperId: h.helperId, schoolId: h.schoolId }, () => next());
+    else if (s) runInAssist({ sessionId: s.id, userId: s.userId, schoolId: s.schoolId }, () => next());
+    else if (req.viewAs && req.userId) runInViewAs({ viewId: req.viewAs, viewedId: req.userId }, () => next());
+    else next();
+  };
+  // Someone may have several roles in their school: what they do is recorded with the one they did it in.
+  if (!s && req.userId && req.userRole && req.schoolId && !isPlatformStaff(req.userRole)) runAsRole({ userId: req.userId, role: req.userRole, studiesAsStudent: !!req.heldRoles?.includes("student") }, go);
+  else go();
 }
 
 /** The request's path under /api, as Express read it to find the route (never the raw address: lib/plainUrl.ts). */

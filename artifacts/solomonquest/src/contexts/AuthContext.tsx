@@ -367,16 +367,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // refused instead of acting in the new one (lib/activeSchool.ts).
   const profileId = (profile as { id?: string } | undefined)?.id ?? null;
   const profileSchool = (profile as { schoolId?: string | null } | undefined)?.schoolId ?? null;
+  const profileRole = (profile as { role?: string | null } | undefined)?.role ?? null;
   useEffect(() => {
     const prev = getExpectedSchool();
-    setExpectedSchool(session && profileId ? profileId : null, profileSchool);
+    setExpectedSchool(session && profileId ? profileId : null, profileSchool, profileRole);
     // The profile came back in another school than the one this tab shows
     // (switched on another device, seen on a refetch): start over there,
     // rather than show the new school's name over the old one's cached data.
-    if (session && prev && profileId && prev.userId === profileId && prev.schoolId && profileSchool !== prev.schoolId) {
+    // So does another of their roles in the same school.
+    if (session && prev && profileId && prev.userId === profileId && prev.schoolId && (profileSchool !== prev.schoolId || (!!prev.role && !!profileRole && profileRole !== prev.role))) {
       announceSchoolChanged(profileSchool, "server");
     }
-  }, [session, profileId, profileSchool]);
+  }, [session, profileId, profileSchool, profileRole]);
 
   // The school the person is working in was suspended or deleted (the API
   // refuses everything with 403 school_suspended). Someone who also belongs

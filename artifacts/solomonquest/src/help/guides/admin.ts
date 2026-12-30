@@ -655,6 +655,23 @@ export const adminGuides: Guide[] = [
     ],
   },
   {
+    slug: "admin-several-roles",
+    title: "Give someone more than one role",
+    summary: "A student who also helps as staff, a teacher who is also an admin: tick their roles and choose what each one allows.",
+    roles: AS,
+    category: "people",
+    format: "steps",
+    path: "/dashboard/admin/users",
+    where: "Sidebar → Users",
+    keywords: ["role", "roles", "privileges", "permissions", "extra role", "staff", "student", "teacher", "admin", "profile"],
+    steps: [
+      { title: "Open Roles and privileges", text: "In Users, find the person and tap Roles and privileges in their row." },
+      { title: "Tick their roles", text: "Tick everything they are in your school. Each role opens what it may use, starting from your Role Permissions: change it for this person only.", tip: "Only the school's owner can allow an admin the owner's own powers: payment details, the web address and deletion." },
+      { title: "Review, then confirm", text: "Tap Review to read what they will be able to do. Nothing changes until you tap Confirm. They are told in the app and by email." },
+      { title: "Find them again", text: "They appear under each of their roles in Users. Activity and the Audit Log say which role each action was done in." },
+    ],
+  },
+  {
     slug: "admin-reminders",
     title: "Schedule reminders to teachers",
     summary: "Send a reminder to all teachers or one teacher at a set time.",

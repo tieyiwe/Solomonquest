@@ -1,3 +1,4 @@
+import { heldRolesTable } from "../lib/memberships";
 import { Router, type IRouter, type Response } from "express";
 import { supabaseAdmin } from "../lib/supabase";
 import { logger } from "../lib/logger";
@@ -150,7 +151,7 @@ async function liveSchoolLeaders(): Promise<{ id: string; email: string | null; 
   const schoolIds = (schools ?? []).map((s) => s.id as string);
   const ids = new Set((schools ?? []).map((s) => s.owner_id as string | null).filter(Boolean) as string[]);
   for (let i = 0; i < schoolIds.length; i += 200) {
-    const admins = must(await supabaseAdmin.from("school_memberships").select("user_id").eq("role", "admin").in("school_id", schoolIds.slice(i, i + 200)));
+    const admins = must(await supabaseAdmin.from(await heldRolesTable()).select("user_id").eq("role", "admin").in("school_id", schoolIds.slice(i, i + 200)));
     for (const a of admins ?? []) ids.add(a.user_id as string);
   }
   const all = Array.from(ids);

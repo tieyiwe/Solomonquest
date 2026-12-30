@@ -1,3 +1,4 @@
+import { noticeExtraRole } from "../lib/roleNotices";
 import { missingPrerequisites, PREREQUISITE_LOOKUP_FAILED, prerequisiteRefusal } from "../lib/prerequisites";
 import { findAccountByEmail } from "../lib/guestApplications";
 import { appUrl } from "../lib/appUrl";
@@ -11,12 +12,11 @@ import { PROGRAM_CLOSED, anyClosed } from "../lib/closedPrograms";
 import { claimNotificationEvent, notifyUsers } from "../lib/notifications";
 import { has, localeForEmail, msg, recipientLocale, t } from "../i18n";
 import { logPlatformAction } from "../lib/auditLog";
-import { endOldRole, ensureMembership, getMembership, isMembershipRole, removeMembership, setActiveSchool, setMemberRole, upsertMembership, type MembershipRole } from "../lib/memberships";
+import { addMemberRole, ensureMembership, getMembership, isMembershipRole, removeMembership, setActiveSchool, setMemberRoles, switchRole, type MembershipRole } from "../lib/memberships";
 import { studentLimit, takeInvitation } from "../lib/platformLimits";
-import { schoolRoleOf } from "../lib/tenant";
+import { schoolRoleOf, rolesHeldIn } from "../lib/tenant";
 import { isSuspendedIn, MEMBER_SUSPENDED } from "../lib/memberSuspensions";
 import { must } from "../lib/must";
-import { invalidateCachedProfile } from "../lib/profileCache";
 import { isHiddenProgram, PROGRAM_DELETED, withoutHiddenCourses } from "../lib/deletedPrograms";
 import { claimPendingPriorGrades } from "../lib/priorGrades";
 
@@ -142,7 +142,7 @@ export async function createInvitation(params: CreateInviteParams): Promise<Crea
     // A student of THIS school (school_memberships): the profile row is only
     // where they work right now, so a student busy in another of their
     // schools was "not found".
-    const roleHere = await schoolRoleOf(studentId, schoolId).catch(() => null);
+    const roleHere = await schoolRoleOf(studentId, schoolId, ["student"]).catch(() => null);
     if (roleHere !== "student") {
       return { ok: false, email, error: "Student not found" };
     }
@@ -290,7 +290,7 @@ export async function linkOrInviteParents(opts: {
         .eq("email", email)
         .maybeSingle());
       // Their role in THIS school (they may be working in another of their schools right now).
-      const roleHere = parent ? await schoolRoleOf(parent.id as string, opts.schoolId) : null;
+      const roleHere = parent ? await schoolRoleOf(parent.id as string, opts.schoolId, ["parent"]) : null;
       if (parent && roleHere === "parent") {
         const link = await sure(() => supabaseAdmin
           .from("parent_student_links")
@@ -305,10 +305,8 @@ export async function linkOrInviteParents(opts: {
         out.push(error ? { email, outcome: "skipped", error: error.message } : { email, outcome: "linked" });
         continue;
       }
-      if (parent && roleHere && roleHere !== "parent") {
-        out.push({ email, outcome: "skipped", error: "already a member of the school with another role" });
-        continue;
-      }
+      // Someone with another role here (a teacher whose child studies here) is
+      // invited like anyone else: accepting adds the parent role to theirs.
       const pending = await sure(() => supabaseAdmin
         .from("invitations")
         .select("id")
@@ -381,7 +379,7 @@ export async function finishImportedParents(now = Date.now()): Promise<number> {
       if (!emails.length || !(await schoolOpen(invitation.school_id as string))) continue;
       if (!(await claimNotificationEvent(`import_parents:${invitation.id as string}`, 1800))) continue; // another server is on it
       const student = must(await supabaseAdmin.from("profiles").select("id").eq("email", String(invitation.email).trim().toLowerCase()).maybeSingle());
-      if (!student || (await schoolRoleOf(student.id as string, invitation.school_id as string)) !== "student") continue;
+      if (!student || (await schoolRoleOf(student.id as string, invitation.school_id as string, ["student"])) !== "student") continue;
       // Whatever became of an earlier one (it ran out, was used): that parent was written to.
       const sent = must(await supabaseAdmin.from("invitations").select("email").eq("school_id", invitation.school_id as string).eq("student_id", student.id as string).in("email", emails)) ?? [];
       const told = new Set(sent.map((r) => String(r.email).toLowerCase()));
@@ -849,8 +847,8 @@ router.post(
         const mine = must(await supabaseAdmin.from("profiles").select("email, role, school_id").eq("id", userId!).maybeSingle());
         if (
           (mine?.email as string | null)?.toLowerCase().trim() === invitation.email.toLowerCase().trim() &&
-          mine?.school_id === invitation.school_id && mine?.role === invitation.role &&
-          (await getMembership(userId!, invitation.school_id))?.role === invitation.role &&
+          mine?.school_id === invitation.school_id &&
+          (await rolesHeldIn(userId!, invitation.school_id as string)).includes(invitation.role) &&
           (await schoolOpen(invitation.school_id as string))
         ) {
           res.json({ success: true, role: invitation.role, schoolId: invitation.school_id });
@@ -923,59 +921,35 @@ router.post(
         return;
       }
 
+      // A role they don't have here yet is ADDED to theirs (several-roles.sql):
+      // a teacher invited as a parent, or a student who starts helping as
+      // staff, keeps what they were and switches between the two.
       // Joining another school ADDS a membership (school-memberships.sql):
       // someone who already belongs to a school (an owner, a teacher who
       // teaches at two schools) keeps it and can switch back from the
       // school switcher. The invited school becomes their active one.
       const current = await getMembership(userId!, invitation.school_id);
-      if (current?.role === "admin" && invitation.role !== "admin") {
-        res.status(409).json({ error: "You're already an admin of this school, so this invitation isn't needed." });
-        return;
-      }
+      const heldBefore = await rolesHeldIn(userId!, invitation.school_id as string);
       // Refused before anything changes: the invitation stays open for when there is room.
-      if (invitation.role === "student" && current?.role !== "student") {
+      if (invitation.role === "student" && !heldBefore.includes("student")) {
         const full = await studentLimit(invitation.school_id as string, { accountId: userId });
         if (full) {
           res.status(full.status).json(full.body);
           return;
         }
       }
-      // Make sure the school they're in now is kept as a membership too.
-      if (callerRole?.school_id && callerRole.school_id !== invitation.school_id && isMembershipRole(callerRole.role)) {
+      // The role is added and becomes the one in use, in this school: one step
+      // in the database, which also keeps the school they are in now.
+      if (callerRole?.school_id && isMembershipRole(callerRole.role)) {
         await ensureMembership(userId!, callerRole.school_id as string, callerRole.role, { orThrow: true });
       }
-      // A teacher of this school who accepts a student, staff or parent
-      // invitation to it is no longer the teacher of its courses (course access
-      // trusts the course's teacher, whatever their role), nor does a Test Mode
-      // given for the old role go on. Before the new role is written: stopped in
-      // between, they kept rosters and grading as a "student", and opening the
-      // invitation again found the role in place and let them.
-      if (current) await endOldRole(userId!, invitation.school_id, invitation.role as MembershipRole);
-      const membershipSaved = await upsertMembership(userId!, invitation.school_id, invitation.role, { orThrow: true });
-      // Without the memberships table (school-memberships.sql not run yet)
-      // the person's current school can't be kept, so moving them would
-      // silently take them out of it (e.g. another school's admin). Refuse.
-      if (!membershipSaved && callerRole?.school_id && callerRole.school_id !== invitation.school_id) {
+      const given = await addMemberRole(userId!, invitation.school_id as string, invitation.role as MembershipRole, { use: true });
+      if (!given) {
         res.status(409).json({
           error: "This account already belongs to another school. Ask the school to invite a different email address.",
         });
         return;
       }
-      const { error: profileError } = await supabaseAdmin
-        .from("profiles")
-        .update({
-          role: invitation.role,
-          school_id: invitation.school_id,
-        })
-        .eq("id", userId);
-
-      if (profileError) {
-        console.error("[invitations] profile update error:", profileError);
-        res.status(500).json({ error: "Failed to update profile" });
-        return;
-      }
-
-      invalidateCachedProfile(userId!);
 
       // Auto-enroll user in school's public chat channels (non-blocking)
       enrollUserInSchoolChannels(userId!, invitation.school_id, invitation.invited_by).catch((e) =>
@@ -995,12 +969,11 @@ router.post(
       if (invitation.role === "student" && invitation.program_id && !(await isHiddenProgram(invitation.program_id))) {
         const [first] = must(await supabaseAdmin
           .from("courses")
-          .select("id")
+          .select("id, teacher_id")
           .eq("program_id", invitation.program_id)
           .eq("school_id", invitation.school_id)
-          .order("id")
-          .limit(1)) ?? [];
-        // One course brings in the whole program.
+          .order("id"))?.filter((c) => c.teacher_id !== userId) ?? [];
+        // One course brings in the whole program (but not what they teach themselves).
         if (first) await enrollStudentInCourse(first.id as string, userId!);
         const { data: program } = await supabaseAdmin.from("programs").select("name").eq("id", invitation.program_id).maybeSingle();
         notifyUsers({
@@ -1024,9 +997,9 @@ router.post(
       if (invitation.role === "student" && Array.isArray(inviteCourseIds) && inviteCourseIds.length > 0) {
         const inviteCourses = must(await supabaseAdmin
           .from("courses")
-          .select("id")
+          .select("id, teacher_id")
           .eq("school_id", invitation.school_id)
-          .in("id", (inviteCourseIds as unknown[]).map(String)));
+          .in("id", (inviteCourseIds as unknown[]).map(String)))?.filter((c) => c.teacher_id !== userId);
         for (const course of await withoutHiddenCourses((inviteCourses ?? []) as Record<string, unknown>[], "id")) {
           await enrollStudentInCourse(course.id as string, userId!);
         }
@@ -1047,7 +1020,7 @@ router.post(
       // school ends its parent links (lib/memberships.ts endSchoolParentLinks);
       // an old invitation must not make one afterwards.
       if (invitation.role === "parent" && invitation.student_id) {
-        if ((await schoolRoleOf(invitation.student_id as string, invitation.school_id as string)) === "student") {
+        if ((await schoolRoleOf(invitation.student_id as string, invitation.school_id as string, ["student"])) === "student") {
           must(await supabaseAdmin
             .from("parent_student_links")
             .upsert(
@@ -1077,7 +1050,7 @@ router.post(
       // Not there to mark: an admin deleted it while it was being accepted, and
       // was told so. What was done above is taken back (they stayed in).
       if (!firstAccept && !must(await supabaseAdmin.from("invitations").select("id").eq("id", invitation.id).maybeSingle())) {
-        await takeBackAccept(userId!, invitation.school_id as string, current?.role ?? null, (callerProfile?.school_id as string | null) ?? null);
+        await takeBackAccept(userId!, invitation.school_id as string, { roles: heldBefore, using: current?.role ?? null }, (callerProfile?.school_id as string | null) ?? null);
         res.status(410).json({ code: "invitation_cancelled", error: "This invitation has been cancelled. Contact the school." });
         return;
       }
@@ -1108,6 +1081,7 @@ router.post(
         console.warn("[invitations] Could not send welcome email:", e);
       }
 
+      void noticeExtraRole(given, userId!, invitation.school_id as string, invitation.role as string);
       res.json({ success: true, role: invitation.role, schoolId: invitation.school_id });
     } catch (err: any) {
       console.error("[invitations] Unhandled error in POST /invitations/accept/:token:", err);
@@ -1116,10 +1090,13 @@ router.post(
   }
 );
 
-/** Puts someone back as they were before an invitation that was deleted meanwhile: out of the school, or in the role they had there. */
-async function takeBackAccept(userId: string, schoolId: string, roleBefore: MembershipRole | null, schoolBefore: string | null): Promise<void> {
-  if (roleBefore) await setMemberRole(userId, schoolId, roleBefore);
-  else await removeMembership(userId, schoolId);
+/** Puts someone back as they were before an invitation that was deleted meanwhile: out of the school, or with the roles they had there. */
+async function takeBackAccept(userId: string, schoolId: string, before: { roles: string[]; using: MembershipRole | null }, schoolBefore: string | null): Promise<void> {
+  if (!before.using || !before.roles.length) await removeMembership(userId, schoolId);
+  else {
+    await switchRole(userId, schoolId, before.using);
+    if ((await rolesHeldIn(userId, schoolId)).length > before.roles.length) await setMemberRoles(userId, schoolId, before.roles as MembershipRole[]);
+  }
   // Back to the school they were working in.
   const was = schoolBefore && schoolBefore !== schoolId ? await getMembership(userId, schoolBefore) : null;
   if (was) await setActiveSchool(userId, was.schoolId, was.role);

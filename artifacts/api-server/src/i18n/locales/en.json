@@ -805,6 +805,10 @@
         "body": "{{name}} has missed {{value}} sessions in a row in {{course}}."
       }
     },
+    "role_added": {
+      "title": "You have an extra role at {{school}}",
+      "body": "You are now also {{added}} at {{school}}. Your roles there: {{roles}}. Use one at a time: what you can see and do follows the one in use. To change, open the menu and choose under “Your profiles”."
+    },
     "role_changed": {
       "title": "Your role at {{school}} has changed",
       "body": "You are now {{role}} at {{school}}. What you can see and do there follows your new role."

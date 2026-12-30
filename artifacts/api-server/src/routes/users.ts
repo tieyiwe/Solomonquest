@@ -1,6 +1,7 @@
+import { notifyRoleChanged } from "../lib/roleNotices";
 import { appUrl } from "../lib/appUrl";
 import { accountInSchools, forgetAddress, purgeAccount } from "../lib/deleteAccount";
-import { callerMayUse, featureOffBody } from "../lib/roleFeatures";
+import { callerMayUse, featureOffBody, studentDetails } from "../lib/roleFeatures";
 import { filesOfPerson, removePersonFiles } from "../lib/personFiles";
 import { suspendedInSchool } from "../lib/memberSuspensions";
 import { paymentRecordsOf } from "../lib/paymentRecords";
@@ -17,12 +18,12 @@ import { viewerIdOf } from "../lib/viewAs";
 import { mailErrorName } from "../lib/healthLog";
 import { chatEmailOn, notifyUsers } from "../lib/notifications";
 import { logger } from "../lib/logger";
-import { has, msg, recipientLocale, t, type Locale } from "../i18n";
+import { msg, recipientLocale } from "../i18n";
 import { logPlatformAction } from "../lib/auditLog";
-import { becameOwner, OWNS_SCHOOL, refuseOwnerDemotion, refuseParentRole } from "../lib/ownerRole";
-import { clearTestMode, closeOpenInvitations, isMembershipRole, removeMembership, setMemberRole, unassignFromSchoolCourses, upsertMembership } from "../lib/memberships";
+import { becameOwner, OWNS_SCHOOL, refuseOwnerDemotion, refuseParentRole, SEVERAL_ROLES } from "../lib/ownerRole";
+import { clearTestMode, closeOpenInvitations, isMembershipRole, removeMembership, setMemberRole, unassignFromSchoolCourses, upsertMembership, schoolMemberRoles, sortRoles, type MembershipRole } from "../lib/memberships";
 import { studentLimit } from "../lib/platformLimits";
-import { otherSchoolsOf, refuseIfOwnerAccount, schoolRoleOf, schoolRolesOf, tenantLookupFailed, type SchoolRole } from "../lib/tenant";
+import { otherSchoolsOf, refuseIfOwnerAccount, schoolRoleOf, schoolRolesOf, tenantLookupFailed, type SchoolRole, rolesHeldIn, rolesHeldInBy } from "../lib/tenant";
 import { invalidateCachedProfile } from "../lib/profileCache";
 import { memberNumberOf, memberNumbersIn, usersWithMemberNumberLike } from "../lib/memberNumbers";
 import { isWebUrl } from "../lib/safeUrl";
@@ -42,7 +43,7 @@ async function ownStudentIds(teacherId: string, schoolId: string): Promise<strin
   const { data: enrolled, error: enrolledError } = await supabaseAdmin.from("course_enrollments").select("student_id").in("course_id", courseIds).eq("status", "active");
   if (enrolledError) throw new Error(enrolledError.message);
   const ids = [...new Set((enrolled ?? []).map((e) => e.student_id as string))];
-  const roles = await schoolRolesOf(ids, schoolId);
+  const roles = await schoolRolesOf(ids, schoolId, ["student"]);
   return ids.filter((id) => roles.get(id) === "student");
 }
 
@@ -88,6 +89,7 @@ router.get("/users", requireAuth, async (req: AuthenticatedRequest, res): Promis
       ...mapProfile(p, contact ? (p.email as string | null) : null),
       schoolId: req.schoolId,
       role: "student",
+      roles: ["student"],
       testModeEnabled: false,
       testModeAdminAccess: false,
       isSuspended: p.is_suspended === true,
@@ -96,46 +98,32 @@ router.get("/users", requireAuth, async (req: AuthenticatedRequest, res): Promis
     return;
   }
 
-  let query = supabaseAdmin
-    .from("profiles")
-    .select("*")
-    .eq("school_id", req.schoolId);
-
-  const role = req.query.role as string | undefined;
-  if (role) {
-    query = query.eq("role", role);
-  }
-
-  const { data, error } = await query;
-
-  if (error) {
+  // Everyone who belongs to the school, whichever of their schools they are
+  // working in right now, with every role they hold HERE (several-roles.sql):
+  // `roles`, and `role`: the one asked for, else the highest. Someone who
+  // studies and helps as staff is listed under both.
+  const wanted = typeof req.query.role === "string" ? req.query.role : "";
+  const profiles: (ReturnType<typeof mapProfile> & { isSuspended: boolean; roles: string[] })[] = [];
+  try {
+    const held = await schoolMemberRoles(req.schoolId);
+    const ids = [...held].filter(([, roles]) => !wanted || roles.has(wanted as MembershipRole)).map(([id]) => id);
+    const chunks: string[][] = [];
+    for (let i = 0; i < ids.length; i += 150) chunks.push(ids.slice(i, i + 150));
+    // Email is denormalized onto profiles (kept in sync by a DB trigger, see
+    // supabase-perf-denormalize-email.sql) so a list doesn't cost one Auth
+    // Admin API call per row.
+    const found = await Promise.all(chunks.map(async (part) => must(await supabaseAdmin.from("profiles").select("*").in("id", part)) ?? []));
+    for (const p of found.flat() as Record<string, unknown>[]) {
+      if (p.role === "super_admin" || p.role === "platform_supervisor") continue;
+      const roles = sortRoles(held.get(p.id as string) ?? []);
+      // isSuspended: a super admin suspended the account (it can't sign in),
+      // so the list doesn't offer to message it.
+      profiles.push({ ...mapProfile(p, p.email as string | null), isSuspended: p.is_suspended === true, schoolId: req.schoolId, role: wanted || roles[0], roles });
+    }
+  } catch (err) {
+    req.log?.error?.({ err: (err as Error).message }, "users list failed");
     res.status(500).json({ error: "Failed to fetch users" });
     return;
-  }
-
-  // Email is denormalized onto profiles (kept in sync by a DB trigger — see
-  // supabase-perf-denormalize-email.sql) specifically so a list of users
-  // doesn't cost one Auth Admin API call per row.
-  // isSuspended: a super admin suspended the account (it can't sign in), so
-  // the list doesn't offer to message it.
-  const profiles = (data ?? []).map((p) => ({ ...mapProfile(p, p.email as string | null), isSuspended: p.is_suspended === true }));
-
-  // Members of this school whose active school is another one right now
-  // (school-memberships.sql), with their role here. They used to be missing
-  // from this list, so the school couldn't see, demote or remove them.
-  const listed = new Set(profiles.map((p) => p.id as string));
-  let memberQuery = supabaseAdmin.from("school_memberships").select("user_id, role").eq("school_id", req.schoolId);
-  if (role) memberQuery = memberQuery.eq("role", role);
-  const { data: members, error: membersError } = await memberQuery;
-  const elsewhere = membersError ? [] : (members ?? []).filter((m) => !listed.has(m.user_id as string));
-  const roleOf = new Map(elsewhere.map((m) => [m.user_id as string, m.role as string]));
-  const ids = Array.from(roleOf.keys());
-  for (let i = 0; i < ids.length; i += 200) {
-    const { data: more } = await supabaseAdmin.from("profiles").select("*").in("id", ids.slice(i, i + 200));
-    for (const p of more ?? []) {
-      if (p.role === "super_admin" || p.role === "platform_supervisor") continue;
-      profiles.push({ ...mapProfile(p, p.email as string | null), isSuspended: p.is_suspended === true, schoolId: req.schoolId, role: roleOf.get(p.id as string) ?? null } as (typeof profiles)[number]);
-    }
   }
 
   // Suspended by this school (lib/memberSuspensions.ts): shown on their row, with the way to lift it.
@@ -539,6 +527,9 @@ router.get("/users/search", requireAuth, async (req: AuthenticatedRequest, res):
       rows.push(...((more ?? []) as unknown as Record<string, unknown>[]).map(toRow));
     }
   }
+  // The embed has the role they are using right now: shown is what they are here.
+  const heldHere: Map<string, string[]> = schoolId ? await rolesHeldInBy(rows.map((r) => r.id), schoolId).catch(() => new Map()) : new Map();
+  for (const r of rows) r.role = heldHere.get(r.id)?.[0] ?? r.role;
   rows.sort((a, b) => (a.first_name ?? "").localeCompare(b.first_name ?? "") || (a.last_name ?? "").localeCompare(b.last_name ?? ""));
   const shown = rows.slice(0, limit);
 
@@ -568,7 +559,7 @@ router.get("/users/search", requireAuth, async (req: AuthenticatedRequest, res):
       if (school_name) places.set(r.id, { school_name, is_owner: !!at });
     }
   }
-  res.json(shown.map(({ school_id: _s, ...r }) => ({ ...r, unique_student_id: numbers.get(r.id) ?? null, ...(places.get(r.id) ?? {}) })));
+  res.json(shown.map(({ school_id: _s, ...r }) => ({ ...r, ...(heldHere.has(r.id) ? { roles: heldHere.get(r.id) } : {}), unique_student_id: numbers.get(r.id) ?? null, ...(places.get(r.id) ?? {}) })));
 });
 
 // POST /users/me/avatar - update current user's avatar
@@ -712,7 +703,7 @@ router.get("/users/:id/detail", requireAuth, async (req: AuthenticatedRequest, r
   let roleHere: SchoolRole | null = null;
   if (!isSuper) {
     try {
-      roleHere = await schoolRoleOf(id, req.schoolId);
+      roleHere = await schoolRoleOf(id, req.schoolId, ["student"]);
     } catch {
       tenantLookupFailed(res);
       return;
@@ -767,18 +758,12 @@ router.get("/users/:id/detail", requireAuth, async (req: AuthenticatedRequest, r
 
   let allowedFields = { contact: true, program: true, attendance: true };
   if (isTeacher) {
-    const { data: perms } = await supabaseAdmin
-      .from("role_permissions")
-      .select("feature, is_enabled")
-      .eq("school_id", req.schoolId ?? "")
-      .eq("role", "teacher")
-      .in("feature", ["student_program_info", "student_attendance"]);
-
-    const map = new Map((perms ?? []).map((p) => [p.feature, p.is_enabled]));
+    // As the school set it, or as an admin chose for this teacher.
+    const details = await studentDetails(req.schoolId ?? "", req.userId).catch(() => null);
     allowedFields = {
-      contact: await seesStudentContact(req),
-      program: map.get("student_program_info") === true,
-      attendance: map.get("student_attendance") === true,
+      contact: details?.student_contact_info === true,
+      program: details?.student_program_info === true,
+      attendance: details?.student_attendance === true,
     };
   }
 
@@ -859,7 +844,7 @@ router.get("/users/:id/teacher-detail", requireAuth, async (req: AuthenticatedRe
   let roleHere: SchoolRole | null = null;
   if (!isSuper) {
     try {
-      roleHere = await schoolRoleOf(id, req.schoolId);
+      roleHere = await schoolRoleOf(id, req.schoolId, ["teacher"]);
     } catch {
       tenantLookupFailed(res);
       return;
@@ -1104,6 +1089,17 @@ router.patch("/users/:id/role", requireAuth, async (req: AuthenticatedRequest, r
         return;
       }
     }
+    // This changes "the" role: with several, it would silently take the others
+    // away. The dialog on the Users page sets them all (PUT /users/:id/roles).
+    try {
+      if ((await rolesHeldIn(id, req.schoolId)).length > 1) {
+        res.status(409).json(SEVERAL_ROLES);
+        return;
+      }
+    } catch {
+      tenantLookupFailed(res);
+      return;
+    }
     let changedFrom: string | null;
     try {
       changedFrom = await setMemberRole(id, req.schoolId!, role);
@@ -1135,7 +1131,7 @@ router.patch("/users/:id/role", requireAuth, async (req: AuthenticatedRequest, r
       targetName: [targetProfile.first_name, targetProfile.last_name].filter(Boolean).join(" ") || id,
       metadata: { newRole: role, oldRole, schoolId: req.schoolId, ...(activeHere ? {} : { activeElsewhere: true }) },
     });
-    if (oldRole !== role) notifyRoleChanged(id, req.schoolId!, role);
+    if (oldRole !== role) notifyRoleChanged(id, req.schoolId!, [role]);
     const { data: after } = await supabaseAdmin.from("profiles").select("*").eq("id", id).maybeSingle();
     const shown = after ?? targetProfile;
     res.json({ ...mapProfile(shown, shown.email as string | null), schoolId: req.schoolId, role, uniqueStudentId: await memberNumberOf(id, req.schoolId) });
@@ -1150,6 +1146,10 @@ router.patch("/users/:id/role", requireAuth, async (req: AuthenticatedRequest, r
   if (refuseParentRole(res, before?.role as string | null | undefined, role)) return;
   if (before?.school_id && isMembershipRole(role) && isMembershipRole(before.role)) {
     try {
+      if ((await rolesHeldIn(id, before.school_id as string)).length > 1) {
+        res.status(409).json(SEVERAL_ROLES);
+        return;
+      }
       const was = await setMemberRole(id, before.school_id as string, role);
       if (was === null) {
         res.status(409).json({ error: "This person changed school just now. Reload and try again." });
@@ -1169,7 +1169,7 @@ router.patch("/users/:id/role", requireAuth, async (req: AuthenticatedRequest, r
       res.status(404).json({ error: "User not found" });
       return;
     }
-    if (before.role !== role) notifyRoleChanged(id, before.school_id as string, role);
+    if (before.role !== role) notifyRoleChanged(id, before.school_id as string, [role]);
     logPlatformAction({
       action: "user.role_changed",
       performedBy: req.userId,
@@ -1192,7 +1192,7 @@ router.patch("/users/:id/role", requireAuth, async (req: AuthenticatedRequest, r
     res.status(404).json({ error: "User not found" });
     return;
   }
-  if (before?.role !== role && data.school_id && role !== "super_admin") notifyRoleChanged(id, data.school_id as string, role);
+  if (before?.role !== role && data.school_id && role !== "super_admin") notifyRoleChanged(id, data.school_id as string, [role]);
 
   // The role is the one they hold in their active school; keep that
   // school's membership in step (a super admin is never a member).
@@ -1294,6 +1294,16 @@ router.patch("/users/:id/test-mode", requireAuth, async (req: AuthenticatedReque
     // granted it). Impersonation already refuses multi-school testers; don't
     // hand the flag out either. Turning it off always works.
     if (enabled) {
+      // Nor for someone with several roles here: it is given for one of them.
+      try {
+        if ((await rolesHeldIn(id, req.schoolId)).length > 1) {
+          res.status(409).json({ error: "Test Mode is only for someone with one role in the school.", code: "test_mode_several_roles" });
+          return;
+        }
+      } catch {
+        tenantLookupFailed(res);
+        return;
+      }
       let elsewhere: string[];
       try {
         elsewhere = await otherSchoolsOf(id, req.schoolId);
@@ -1444,30 +1454,7 @@ router.post("/users/:id/reset-password", requireAuth, async (req: AuthenticatedR
 
 export default router;
 
-/**
- * Security notices to the person themselves, in-app and by e-mail whatever
- * their notification choices: their role in a school changed, or a school
- * removed them (their account stays; they belong to other schools). Before,
- * neither said anything: the person just found their pages gone.
- */
-function notifyRoleChanged(userId: string, schoolId: string, role: string): void {
-  void (async () => {
-    const { data: school } = await supabaseAdmin.from("schools").select("name").eq("id", schoolId).maybeSingle();
-    const schoolName = (school?.name as string | null) ?? "";
-    await notifyUsers({
-      userIds: [userId],
-      type: "role_changed",
-      category: "platform",
-      transactional: true,
-      title: msg("notifications.role_changed.title", { school: schoolName }),
-      body: (l) => t(l, "notifications.role_changed.body", { school: schoolName, role: roleLabel(l, role) }),
-      link: "/notifications",
-      schoolId,
-      metadata: { role },
-    });
-  })().catch((err) => logger.error({ err }, "role change notice failed"));
-}
-
+/** Told whatever their notification choices, like a changed role (lib/roleNotices.ts). */
 function notifyRemovedFromSchool(userId: string, schoolId: string | null | undefined): void {
   if (!schoolId) return;
   void (async () => {
@@ -1485,9 +1472,4 @@ function notifyRemovedFromSchool(userId: string, schoolId: string | null | undef
       metadata: { removedSchoolId: schoolId },
     });
   })().catch((err) => logger.error({ err }, "removal notice failed"));
-}
-
-function roleLabel(l: Locale, role: string): string {
-  const key = `common.role.${role}`;
-  return has(l, key) ? t(l, key) : role;
 }

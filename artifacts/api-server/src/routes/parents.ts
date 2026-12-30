@@ -4,6 +4,7 @@ import { attendancePercentOf, tallyAttendance } from "../lib/attendanceStats";
 import { supabaseAdmin } from "../lib/supabase";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { schoolRoleOf, schoolRolesOf, tenantLookupFailed } from "../lib/tenant";
+import { callerMayUse } from "../lib/roleFeatures";
 import { memberNumbersIn } from "../lib/memberNumbers";
 
 const router: IRouter = Router();
@@ -44,7 +45,7 @@ router.get("/parents/my-children", requireAuth, async (req: AuthenticatedRequest
     .filter((p): p is Record<string, unknown> => !!p);
   let studentsHere: Map<string, string>;
   try {
-    studentsHere = await schoolRolesOf(linked.map((p) => p.id as string), req.schoolId);
+    studentsHere = await schoolRolesOf(linked.map((p) => p.id as string), req.schoolId, ["student"]);
   } catch {
     tenantLookupFailed(res);
     return;
@@ -89,7 +90,7 @@ router.get(
     }
     // ... and still a student of this school, as in the list of children.
     try {
-      if ((await schoolRoleOf(studentId, req.schoolId)) !== "student") {
+      if ((await schoolRoleOf(studentId, req.schoolId, ["student"])) !== "student") {
         res.status(404).json({ error: "Student not found" });
         return;
       }
@@ -112,8 +113,10 @@ router.get(
     const courseIds = Array.from(new Set((schoolCourses ?? []).map((c) => c.course_id as string)));
     const none = Promise.resolve({ data: [] as Record<string, unknown>[] });
 
+    // What the school keeps from parents (Role Permissions) is not sent, only named as closed.
+    const [gradesOn, attendanceOn] = await Promise.all([callerMayUse(req, "grades"), callerMayUse(req, "attendance")]);
     const [gradesRes, attendanceRes, tuitionRes] = await Promise.all([
-      supabaseAdmin
+      !gradesOn ? none : supabaseAdmin
         .from("submissions")
         .select("id, grade, feedback, graded_at, status, assignment_id, assignments:assignment_id!inner (title, points_possible, course_id, courses:course_id!inner (title, school_id))")
         .eq("student_id", studentId)
@@ -121,7 +124,7 @@ router.get(
         .not("grade", "is", null)
         .order("graded_at", { ascending: false, nullsFirst: false })
         .limit(10),
-      courseIds.length
+      courseIds.length && attendanceOn
         ? supabaseAdmin
             .from("attendance")
             .select("status, session_date")
@@ -161,7 +164,7 @@ router.get(
       createdAt: t.created_at,
     }));
 
-    res.json({ recentGrades, attendanceSummary, tuition });
+    res.json({ recentGrades, attendanceSummary, tuition, closed: { grades: !gradesOn, attendance: !attendanceOn } });
   }
 );
 

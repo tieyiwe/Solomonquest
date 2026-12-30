@@ -80,7 +80,7 @@ async function resolveTarget(req: AuthenticatedRequest, requestedStudentId: unkn
     // student is active. Another school's student answers like a missing one.
     let roleHere: SchoolRole | null;
     try {
-      roleHere = await schoolRoleOf(student.id as string, req.schoolId);
+      roleHere = await schoolRoleOf(student.id as string, req.schoolId, ["student"]);
     } catch {
       return { ok: false, status: 503, error: "Service temporarily unavailable. Please try again." };
     }

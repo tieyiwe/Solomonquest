@@ -1,0 +1,75 @@
+{
+  "switch": {
+    "title": "Tus perfiles",
+    "switched": "Ahora usas tu perfil {{role}}.",
+    "failed": "No se pudo cambiar de perfil. Inténtalo de nuevo.",
+    "followed": "Cambiaste al perfil {{role}} en otra pestaña o en otro dispositivo.",
+    "keptForm": "Lo que escribías como {{role}} sigue guardado allí.",
+    "switchingTo": "Abriendo tu perfil {{role}}…",
+    "open": "{{role}} en {{school}}: cambiar de perfil",
+    "openBoth": "{{role}} en {{school}}: cambiar de perfil o de escuela",
+    "to": "Cambiar a {{role}}",
+    "inUse": "en uso"
+  },
+  "other": {
+    "title": "Esta página está en tu perfil {{role}}",
+    "body": "Estás usando tu perfil {{using}}. Cada perfil tiene sus propias páginas y permisos: cambia a {{role}} para abrir esta.",
+    "switch": "Cambiar a {{role}}",
+    "stay": "Quedarme aquí",
+    "studies": "Tus clases, tareas y notas están en tu perfil de Estudiante."
+  },
+  "dialog": {
+    "title": "Roles y permisos",
+    "desc": "Elige qué es {{name}} en tu escuela y qué le permite cada rol. Nada cambia hasta que confirmes.",
+    "reviewTitle": "Revisa y confirma",
+    "reviewDesc": "Esto es lo que {{name}} podrá hacer.",
+    "new": "Nuevo",
+    "privileges": "Permisos",
+    "schoolDefault": "Empiezan con los Permisos por rol de tu escuela. Un cambio aquí es solo para esta persona.",
+    "useSchools": "Usar los ajustes de la escuela",
+    "different": "Distinto de la escuela",
+    "notYourself": "No puedes cambiar tus propios roles. Otro administrador o el propietario sí puede.",
+    "ownerDesc": "El propietario de la escuela es siempre administrador, con todos los poderes.",
+    "adminDesc": "Dirige la escuela: personas, cursos, admisiones, dinero y ajustes.",
+    "adminWith": "Dirige la escuela y también puede cambiar: {{list}}.",
+    "ownerGives": "Los datos de pago, la dirección web, los pagos de admisión y la eliminación quedan con el propietario, que puede autorizarlos.",
+    "parentDesc": "Ve a los estudiantes vinculados con esta persona.",
+    "parentInvite": "Este rol llega con una invitación, que vincula al padre o la madre con su hijo. Envíala desde la pestaña Padres.",
+    "about": {
+      "admin": "Dirige la escuela: personas, cursos, dinero y ajustes.",
+      "teacher": "Enseña: cursos propios, tareas, notas y asistencia.",
+      "staff": "Ayuda a llevar la escuela, sin acceso a notas ni dinero.",
+      "student": "Estudia: cursos propios, trabajos, notas y colegiatura.",
+      "parent": "Sigue a los estudiantes vinculados con esta persona."
+    },
+    "can": "Puede usar:",
+    "cannot": "No puede usar:",
+    "whatHappens": "Qué pasa",
+    "effect": {
+      "added": "La persona recibe un aviso de que ahora también es {{role}} y de cómo cambiar de perfil.",
+      "oneAtATime": "Usa un perfil a la vez. Lo que permite un rol nunca pasa a otro.",
+      "removed": {
+        "admin": "La persona ya no abre las páginas de administración. Terminan los poderes que le dio el propietario.",
+        "teacher": "La persona ya no enseña aquí: los cursos quedan sin docente hasta que elijas uno.",
+        "staff": "La persona ya no abre las páginas del personal.",
+        "student": "La persona deja las clases. Las notas y los registros se conservan.",
+        "parent": "La persona ya no sigue aquí a los estudiantes vinculados."
+      },
+      "keptAsStaff": "La persona deja de tener el perfil de Estudiante. Las clases que toma como personal siguen.",
+      "keptAsAdmin": "La persona deja de tener el perfil de Docente. Como administrador, sigue a cargo de sus cursos."
+    },
+    "back": "Atrás",
+    "confirm": "Confirmar",
+    "review": "Revisar",
+    "close": "Cerrar",
+    "atLeastOne": "Elige al menos un rol.",
+    "saved": "Los permisos de {{name}} están guardados.",
+    "savedTold": "Los roles de {{name}} están guardados. Se le avisó.",
+    "edit": "Roles y permisos",
+    "editFor": "Roles y permisos de {{name}}",
+    "severalDelete": "Esta persona tiene varios roles ({{roles}}). Eliminar quita la cuenta entera. Para quitar solo un rol, usa Roles y permisos.",
+    "bulkNote": "Cada persona recibe los Permisos por rol de la escuela para el nuevo rol. Quienes tienen varios roles se omiten: cámbialos uno por uno.",
+    "tabAdmins": "Administradores",
+    "adminsDesc": "Personas que dirigen la escuela. Cada una ve todo, salvo lo que solo puede hacer el propietario."
+  }
+}

@@ -55,11 +55,11 @@ const NEVER: Never[] = [
   { path: /^\/platform-announcements(\/|$)/ },
   { path: /^\/assist(\/|$)/ },
   // Their sign-in, and which school they are in.
-  { path: /^\/me\/(active-school|email-verification|end-views)(\/|$)/, methods: W },
+  { path: /^\/me\/(active-school|active-role|email-verification|end-views)(\/|$)/, methods: W },
   { path: /^\/auth(\/|$)/, methods: W },
   { path: /^\/me\/schools\/(overview|locate)$/ },
   { path: /^\/users\/me\/join-school$/ },
-  { path: /^\/users\/[^/]+\/(reset-password|role|test-mode)$/ },
+  { path: /^\/users\/[^/]+\/(reset-password|role|roles|test-mode)$/ },
   { path: /^\/bulk\/users\/(role|suspend|delete)/ },
   { path: /^\/permissions$/, methods: W },
   { path: /^\/(bulk\/)?invitations(\/|$)/, methods: W },

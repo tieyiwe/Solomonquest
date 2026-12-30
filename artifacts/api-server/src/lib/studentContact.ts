@@ -1,4 +1,4 @@
-import { supabaseAdmin } from "./supabase";
+import { studentDetails } from "./roleFeatures";
 import type { AuthenticatedRequest } from "../middlewares/auth";
 
 /**
@@ -17,12 +17,5 @@ import type { AuthenticatedRequest } from "../middlewares/auth";
 export async function seesStudentContact(req: AuthenticatedRequest): Promise<boolean> {
   if (req.userRole !== "teacher") return true;
   if (!req.schoolId) return false;
-  const { data, error } = await supabaseAdmin
-    .from("role_permissions")
-    .select("is_enabled")
-    .eq("school_id", req.schoolId)
-    .eq("role", "teacher")
-    .eq("feature", "student_contact_info")
-    .maybeSingle();
-  return !error && data?.is_enabled === true;
+  return (await studentDetails(req.schoolId, req.userId).catch(() => null))?.student_contact_info === true;
 }

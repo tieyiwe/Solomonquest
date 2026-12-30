@@ -16,6 +16,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { SafeImage } from "@/components/common/SafeImage";
 import { switchActiveSchool, useMySchools, type MySchool } from "@/lib/memberships";
+import { ROLE_ICONS, useRoleSwitch } from "@/components/roles/RoleSwitch";
 import { roleLabel } from "@/lib/roleHome";
 import { cn } from "@/lib/utils";
 import { t } from "@/i18n";
@@ -107,7 +108,7 @@ export function SchoolRow({ school, busy }: { school: MySchool; busy?: boolean }
       <span className="min-w-0 flex-1">
         <span className="block truncate text-sm font-medium text-foreground">{school.name}</span>
         <span className="block truncate text-xs text-muted-foreground">
-          {[roleLabel(school.role), school.isOwner ? t("schools.switcher.owner") : null, school.suspended ? t("schools.switcher.suspended") : null]
+          {[(school.roles?.length ?? 0) > 1 ? school.roles!.map(roleLabel).join(", ") : roleLabel(school.role), school.isOwner ? t("schools.switcher.owner") : null, school.suspended ? t("schools.switcher.suspended") : null]
             .filter(Boolean)
             .join(" · ")}
         </span>
@@ -129,7 +130,8 @@ export function SchoolRow({ school, busy }: { school: MySchool; busy?: boolean }
  * (and, on desktop, the person's role there). For someone in 2+ schools it is
  * also the switcher: one tap opens the list of their schools (role, current
  * one checked), "All my schools" for admins of 2+ schools, and "Add another
- * school" for admins.
+ * school" for admins. Someone who is several things in the school (teacher
+ * and student, say) changes profile here too, whatever the number of schools.
  *
  *   variant "bar"    desktop top bar: name + role
  *   variant "phone"  phone app bar: `title` (the page) above the school, or
@@ -141,9 +143,11 @@ export function SchoolSwitcher({ variant = "bar", title, className }: { variant?
   const [, setLocation] = useLocation();
   const { switchTo, switchingId } = useSchoolSwitch();
   const current = useCurrentSchool();
+  const { roles, using, switchTo: changeRole, busy: roleBusy } = useRoleSwitch();
   if (!current) return null;
   const schools = data?.schools ?? [];
-  const several = schools.length >= 2;
+  const manySchools = schools.length >= 2;
+  const several = manySchools || roles.length > 1;
   const role = roleLabel(schools.find((s) => s.active)?.role ?? user?.role);
   const mark = { name: current.name, logoUrl: current.logoUrl, primaryColor: current.primaryColor };
 
@@ -152,7 +156,14 @@ export function SchoolSwitcher({ variant = "bar", title, className }: { variant?
       <>
         <SchoolMark school={mark} className="h-7 w-7" />
         <span className="min-w-0 flex-1 text-left">
-          {title ? (
+          {title && roles.length > 1 ? (
+            <>
+              <span className="block truncate text-[16px] font-semibold leading-tight text-foreground" data-testid="app-bar-page">{title}</span>
+              <span className="block truncate text-[12px] font-medium leading-tight text-muted-foreground">
+                <span data-testid="current-role">{role}</span> · <span data-testid="current-school-name">{current.name}</span>
+              </span>
+            </>
+          ) : title ? (
             <>
               <span className="block truncate text-[16px] font-semibold leading-tight text-foreground" data-testid="app-bar-page">{title}</span>
               <span className="block truncate text-[12px] font-medium leading-tight text-muted-foreground" data-testid="current-school-name">{current.name}</span>
@@ -194,17 +205,55 @@ export function SchoolSwitcher({ variant = "bar", title, className }: { variant?
     <DropdownMenu>
       <DropdownMenuTrigger
         data-testid="school-switcher"
-        aria-label={t("schools.switcher.open", { school: current.name })}
+        aria-label={roles.length > 1 ? t(manySchools ? "roles.switch.openBoth" : "roles.switch.open", { role, school: current.name }) : t("schools.switcher.open", { school: current.name })}
         className={cn(shape, "group outline-none transition-colors hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring", variant === "bar" && "hover:border-foreground/20", className)}
       >
         <span className="contents" data-testid="current-school">{body}</span>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" sideOffset={8} collisionPadding={12} className="w-[min(21rem,calc(100vw-2rem))] rounded-2xl p-1.5 shadow-xl" data-testid="school-switcher-menu">
-        <DropdownMenuLabel className="flex items-center gap-2 px-2.5 pb-1.5 pt-2">
+        {roles.length > 1 && (
+          <>
+            <DropdownMenuLabel className="flex items-center gap-2 px-2.5 pb-1.5 pt-2">
+              <span aria-hidden="true" className="h-px w-5 bg-gold" />
+              <span className="sq-label text-muted-foreground">{t("roles.switch.title")}</span>
+            </DropdownMenuLabel>
+            {roles.map((r) => {
+              const Icon = ROLE_ICONS[r];
+              return (
+                <DropdownMenuItem
+                  key={r}
+                  disabled={!!roleBusy || !!switchingId}
+                  onSelect={(e) => {
+                    if (r === using) return;
+                    e.preventDefault();
+                    void changeRole(r);
+                  }}
+                  data-testid={`switch-role-${r}`}
+                  aria-current={r === using ? "true" : undefined}
+                  className={cn("cursor-pointer gap-3 rounded-xl px-2.5 py-2", r === using && "bg-muted/60")}
+                >
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-border bg-muted/40">
+                    <Icon className="h-4 w-4 text-foreground/80" aria-hidden="true" />
+                  </span>
+                  <span className="min-w-0 flex-1 text-sm font-medium text-foreground">{roleLabel(r)}</span>
+                  {roleBusy === r ? (
+                    <Loader2 className="h-4 w-4 shrink-0 animate-spin text-muted-foreground" aria-hidden="true" />
+                  ) : r === using ? (
+                    <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-gold text-gold-foreground" aria-label={t("schools.switcher.current")}>
+                      <Check className="h-3 w-3" aria-hidden="true" />
+                    </span>
+                  ) : null}
+                </DropdownMenuItem>
+              );
+            })}
+            {(manySchools || data?.canViewOverview || user?.role === "admin") && <DropdownMenuSeparator className="my-1.5" />}
+          </>
+        )}
+        {manySchools && <DropdownMenuLabel className="flex items-center gap-2 px-2.5 pb-1.5 pt-2">
           <span aria-hidden="true" className="h-px w-5 bg-gold" />
           <span className="sq-label text-muted-foreground">{t("schools.switcher.yourSchools")}</span>
-        </DropdownMenuLabel>
-        <div className="max-h-[min(22rem,60vh)] overflow-y-auto">
+        </DropdownMenuLabel>}
+        {manySchools && <div className="max-h-[min(22rem,60vh)] overflow-y-auto">
           {schools.map((s) => (
             <DropdownMenuItem
               key={s.schoolId}
@@ -221,8 +270,8 @@ export function SchoolSwitcher({ variant = "bar", title, className }: { variant?
               <SchoolRow school={s} busy={switchingId === s.schoolId} />
             </DropdownMenuItem>
           ))}
-        </div>
-        {(data?.canViewOverview || user?.role === "admin") && <DropdownMenuSeparator className="my-1.5" />}
+        </div>}
+        {manySchools && (data?.canViewOverview || user?.role === "admin") && <DropdownMenuSeparator className="my-1.5" />}
         {data?.canViewOverview && (
           <DropdownMenuItem className="cursor-pointer gap-3 rounded-xl px-2.5 py-2" onSelect={() => setLocation("/dashboard/admin/schools")} data-testid="all-my-schools">
             <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-border bg-muted/40">

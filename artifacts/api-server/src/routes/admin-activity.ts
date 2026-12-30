@@ -136,10 +136,13 @@ async function loadPeriod(
 ): Promise<PeriodPayload> {
   const p = periodFor(range, date);
   const args = (from: Date, to: Date) => ({ p_school_id: schoolId, p_from: iso(from), p_to: iso(to) });
-  const [cur, prev, series, people] = await Promise.all([
+  const [cur, prev, series, totals, totalsBefore, people] = await Promise.all([
     supabaseAdmin.rpc("activity_unique_counts", args(p.from, p.to)),
     supabaseAdmin.rpc("activity_unique_counts", args(p.prevFrom, p.prevTo)),
     supabaseAdmin.rpc("activity_daily_counts", args(p.seriesFrom, p.seriesTo)),
+    // Someone here in two roles counts under both, and once in a total.
+    Promise.all([supabaseAdmin.rpc("activity_totals", args(p.from, p.to)), supabaseAdmin.rpc("activity_totals", args(p.seriesFrom, p.seriesTo))]),
+    supabaseAdmin.rpc("activity_totals", args(p.prevFrom, p.prevTo)),
     supabaseAdmin.rpc("activity_people", {
       ...args(p.from, p.to),
       p_role: role,
@@ -176,13 +179,25 @@ async function loadPeriod(
     if ((ROLES as readonly string[]).includes(r.role)) slot.byRole[r.role as Role] += n;
   }
 
+  // Before several-roles.sql (no such function): one role a day, so the sums above are right.
+  type Totals = { day: string | null; users: number | string }[];
+  const whole = (r: { data: unknown }): number | null => {
+    const row = ((r.data ?? []) as Totals).find((x) => x.day === null);
+    return row ? Number(row.users) || 0 : null;
+  };
+  const withTotal = <T extends { total: number }>(c: T, total: number | null): T => (total === null ? c : { ...c, total });
+  for (const r of (totals[1].data ?? []) as Totals) {
+    const slot = r.day ? dayMap.get(String(r.day).slice(0, 10)) : undefined;
+    if (slot) slot.total = Number(r.users) || 0;
+  }
+
   const peopleRows = (people.data ?? []) as Record<string, unknown>[];
   return {
     available: true,
     ...base,
-    previous: { from: iso(p.prevFrom), to: iso(p.prevTo), ...countsToByRole((prev.data ?? []) as never) },
+    previous: { from: iso(p.prevFrom), to: iso(p.prevTo), ...withTotal(countsToByRole((prev.data ?? []) as never), whole(totalsBefore)) },
     active: {
-      ...countsToByRole((cur.data ?? []) as never),
+      ...withTotal(countsToByRole((cur.data ?? []) as never), whole(totals[0])),
       people: peopleRows.map((r) => ({
         id: r.user_id as string,
         name: nameOf(r.first_name, r.last_name),

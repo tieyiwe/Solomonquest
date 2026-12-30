@@ -33,6 +33,7 @@
     "colReason": "Sababu"
   },
   "reason": {
+    "several_roles": "Ana majukumu kadhaa: yabadilishe kwenye Majukumu na ruhusa",
     "not_found": "Haikupatikana, au si ya shule yako",
     "already": "Tayari imefanyika, hakuna cha kubadilisha",
     "self": "Hii ni akaunti yako mwenyewe",

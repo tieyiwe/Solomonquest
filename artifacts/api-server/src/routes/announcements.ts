@@ -1,8 +1,9 @@
-import { Router, type IRouter } from "express";
+import { Router, type IRouter, type Response } from "express";
 import { supabaseAdmin } from "../lib/supabase";
 import { schoolMemberRoles } from "../lib/memberships";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { dispatchNotifications, parentsToTell, type AudienceRecipient } from "../lib/notifyAudience";
+import { callerMayUse, featureOffBody } from "../lib/roleFeatures";
 import { again, must } from "../lib/must";
 import { msg } from "../i18n";
 import { logger } from "../lib/logger";
@@ -84,13 +85,29 @@ router.get("/announcements", requireAuth, async (req: AuthenticatedRequest, res)
   res.json(announcements);
 });
 
-router.post("/announcements", requireAuth, async (req: AuthenticatedRequest, res): Promise<void> => {
-  if (req.userRole !== "admin" && req.userRole !== "super_admin" && req.userRole !== "teacher") {
+/**
+ * Who may post: admins; a teacher to the courses they teach
+ * (announcements_post); a teacher or staff member to the whole school when
+ * the school allows it (announcements_school, off to begin with). Everyone
+ * else only reads. Answers the refusal itself.
+ */
+export async function mayPost(req: AuthenticatedRequest, res: Response, toCourse: boolean): Promise<boolean> {
+  const role = req.userRole;
+  if (role === "admin" || role === "super_admin") return true;
+  if (role !== "teacher" && (role !== "staff" || toCourse)) {
     res.status(403).json({ error: "Forbidden" });
-    return;
+    return false;
   }
+  const action = toCourse ? "announcements_post" : "announcements_school";
+  if (await callerMayUse(req, action)) return true;
+  if (role === "teacher" && !toCourse) res.status(403).json({ error: "Teachers post announcements to a course", code: "action_off", feature: action });
+  else res.status(403).json(featureOffBody(action));
+  return false;
+}
 
-  const { title, content, courseId, isPinned } = req.body;
+router.post("/announcements", requireAuth, async (req: AuthenticatedRequest, res): Promise<void> => {
+  const { title, content, courseId, isPinned } = req.body ?? {};
+  if (!(await mayPost(req, res, !!courseId))) return;
 
   const problem = announcementProblem(title, content);
   if (problem) {
@@ -122,9 +139,6 @@ router.post("/announcements", requireAuth, async (req: AuthenticatedRequest, res
       return;
     }
     schoolId = course.school_id as string;
-  } else if (req.userRole === "teacher") {
-    res.status(403).json({ error: "Teachers post announcements to a course" });
-    return;
   }
 
   const { data, error } = await supabaseAdmin
@@ -204,9 +218,10 @@ export async function notifyAnnouncementAudience(a: {
     // hear their school's news, named and linked to it).
     const schoolId = a.schoolId;
     const people = await again(() => schoolMemberRoles(schoolId));
-    for (const [userId, role] of people) {
-      recipients.push({ userId, link: ROLE_HOME[role] ?? "/notifications" });
-      if (role === "student") studentIds.push(userId);
+    for (const [userId, held] of people) {
+      // A link opens in the role they are using: the notifications page is everyone's.
+      recipients.push({ userId, link: held.size === 1 ? ROLE_HOME[[...held][0]] ?? "/notifications" : "/notifications" });
+      if (held.has("student")) studentIds.push(userId);
     }
   } else {
     return;
@@ -237,7 +252,7 @@ export async function notifyAnnouncementAudience(a: {
 }
 
 router.delete("/announcements/:id", requireAuth, async (req: AuthenticatedRequest, res): Promise<void> => {
-  if (req.userRole !== "admin" && req.userRole !== "super_admin" && req.userRole !== "teacher") {
+  if (req.userRole !== "admin" && req.userRole !== "super_admin" && req.userRole !== "teacher" && req.userRole !== "staff") {
     res.status(403).json({ error: "Forbidden" });
     return;
   }
@@ -260,7 +275,7 @@ router.delete("/announcements/:id", requireAuth, async (req: AuthenticatedReques
     return;
   }
 
-  if (req.userRole === "teacher" && existing.posted_by !== req.userId) {
+  if ((req.userRole === "teacher" || req.userRole === "staff") && existing.posted_by !== req.userId) {
     res.status(403).json({ error: "You can only delete your own announcements" });
     return;
   }

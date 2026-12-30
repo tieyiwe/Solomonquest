@@ -807,6 +807,10 @@
         "body": "{{name}} a manqué {{value}} séances d'affilée en {{course}}."
       }
     },
+    "role_added": {
+      "title": "Vous avez un rôle de plus à {{school}}",
+      "body": "Vous êtes maintenant aussi {{added}} à {{school}}. Vos rôles là-bas : {{roles}}. Utilisez-en un à la fois : ce que vous pouvez voir et faire suit celui en cours. Pour changer, ouvrez le menu et choisissez sous « Vos profils »."
+    },
     "role_changed": {
       "title": "Votre rôle à {{school}} a changé",
       "body": "Vous êtes maintenant {{role}} à {{school}}. Ce que vous pouvez voir et faire suit votre nouveau rôle."

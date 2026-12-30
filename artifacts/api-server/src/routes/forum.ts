@@ -1,8 +1,9 @@
+import { learnerIdOf } from "../lib/assistContext";
 import { Router, type IRouter } from "express";
 import { supabaseAdmin } from "../lib/supabase";
 import { msg, type Localized } from "../i18n";
 import { dispatch } from "../lib/notifications";
-import { schoolRolesOf } from "../lib/tenant";
+import { schoolRolesOf, rolesHeldInBy } from "../lib/tenant";
 import { logger } from "../lib/logger";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { requireSchoolFeature } from "../lib/featureFlags";
@@ -257,7 +258,7 @@ async function canAccessForumScope(
       .from("course_enrollments")
       .select("student_id")
       .eq("course_id", courseId)
-      .eq("student_id", req.userId ?? "")
+      .eq("student_id", learnerIdOf(req.userId))
       .eq("status", "active")
       .maybeSingle();
     return !!enrollment;
@@ -277,7 +278,7 @@ async function canAccessForumScope(
     .from("course_enrollments")
     .select("student_id")
     .in("course_id", courseIds)
-    .eq("student_id", req.userId ?? "")
+    .eq("student_id", learnerIdOf(req.userId))
     .eq("status", "active")
     .limit(1)
     .maybeSingle();
@@ -1094,6 +1095,8 @@ router.get(
       return;
     }
 
+    // Every role they have here, not only the one they are using right now.
+    const held: Map<string, string[]> = await rolesHeldInBy((data ?? []).map((p) => (p as unknown as { id: string }).id), req.schoolId).catch(() => new Map());
     res.json(
       ((data ?? []) as unknown as Record<string, unknown>[]).map((p) => {
         const m = p.school_memberships as { role?: string } | { role?: string }[] | null;
@@ -1101,7 +1104,7 @@ router.get(
           id: p.id,
           firstName: p.first_name,
           lastName: p.last_name,
-          role: (Array.isArray(m) ? m[0]?.role : m?.role) ?? null,
+          role: held.get(p.id as string)?.[0] ?? (Array.isArray(m) ? m[0]?.role : m?.role) ?? null,
         };
       })
     );

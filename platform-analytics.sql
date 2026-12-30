@@ -68,14 +68,20 @@ as $$
   ),
   members as (
     select m.school_id as sid,
-           count(distinct m.user_id) as people,
+           count(distinct m.user_id) as people, -- a person once, whatever roles they hold (several-roles.sql)
            count(*) filter (where m.role = 'admin') as admins,
            count(*) filter (where m.role = 'teacher') as teachers,
            count(*) filter (where m.role = 'staff') as staff,
            count(*) filter (where m.role = 'student') as students,
            count(*) filter (where m.role = 'parent') as parents,
-           count(*) filter (where m.created_at >= p_from and m.created_at < p_to + 1) as new_members
-    from public.school_memberships m
+           count(*) filter (where m.first_role and m.member_since >= p_from and m.member_since < p_to + 1) as new_members
+    from (
+      select r.user_id, r.school_id, r.role, sm.created_at as member_since,
+             row_number() over (partition by r.user_id, r.school_id order by r.role) = 1 as first_role
+        from public.school_member_roles r
+        join public.school_memberships sm on sm.user_id = r.user_id and sm.school_id = r.school_id
+       where r.school_id = any (p_school_ids)
+    ) m
     where m.school_id = any (p_school_ids)
     group by grouping sets ((m.school_id), ())
   ),

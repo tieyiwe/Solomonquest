@@ -807,6 +807,10 @@
         "body": "{{name}} faltou a {{value}} aulas seguidas em {{course}}."
       }
     },
+    "role_added": {
+      "title": "Você tem mais uma função em {{school}}",
+      "body": "Agora você também é {{added}} em {{school}}. Suas funções lá: {{roles}}. Use uma de cada vez: o que você pode ver e fazer segue a que está em uso. Para trocar, abra o menu e escolha em “Seus perfis”."
+    },
     "role_changed": {
       "title": "Sua função em {{school}} mudou",
       "body": "Agora você é {{role}} em {{school}}. O que você pode ver e fazer lá segue a sua nova função."

@@ -28,7 +28,7 @@ import { Link } from "wouter";
 import { EmptyState } from "@/components/common/States";
 import { t } from "@/i18n";
 import { formatDateTime } from "@/i18n/format";
-import { auditActionLabel, isEnglish, roleText } from "./i18nHelpers";
+import { auditActionLabel, auditRoles, isEnglish, roleText } from "./i18nHelpers";
 import { BackLink } from "@/components/layout/BackLink";
 import { useLatest } from "@/lib/latest";
 
@@ -63,7 +63,7 @@ async function apiFetch(path: string) {
 
 
 function actionLabel(action: string) {
-  const known = auditActionLabel(action);
+  const known = auditActionLabel(action, { inEnglish: action.startsWith("user.role") });
   if (known) return known;
   return action
     .split(".")
@@ -252,7 +252,8 @@ export default function AdminAuditLog() {
                         </Badge>
                       </TableCell>
                       <TableCell className="text-sm">
-                        {entry.targetName ?? entry.targetId ?? <span className="text-muted-foreground">—</span>}
+                        {entry.targetName ?? (entry.action === "user.role_switched" ? entry.performerName : entry.targetId) ?? <span className="text-muted-foreground">—</span>}
+                        {auditRoles(entry.action, entry.metadata) && <span className="block text-xs text-muted-foreground" data-testid="audit-roles">{auditRoles(entry.action, entry.metadata)}</span>}
                       </TableCell>
                       <TableCell className="text-sm">
                         {entry.performerName}

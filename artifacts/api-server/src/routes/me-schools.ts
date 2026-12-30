@@ -8,7 +8,7 @@ import { logPlatformAction } from "../lib/auditLog";
 import { PLATFORM_STAFF_ROLES } from "../lib/platformPermissions";
 import { TtlCache } from "../lib/ttlCache";
 import { ONLINE_WINDOW_MS } from "../lib/userActivity";
-import { listMemberships, setActiveSchool, type Membership } from "../lib/memberships";
+import { listMemberships, setActiveSchool, type Membership, heldRolesTable, rolesHeldBy } from "../lib/memberships";
 import { myMemberNumbers } from "../lib/memberNumbers";
 import { tuitionRevenueForRange } from "../lib/tuitionLedger";
 import { buildBalanceRows } from "../lib/tuitionBalances";
@@ -85,7 +85,7 @@ router.get("/me/schools", requireAuthAnySchool, async (req: AuthenticatedRequest
       const v = tabSession;
       res.json({
         activeSchoolId: v.schoolId,
-        schools: [{ schoolId: v.schoolId, name: v.schoolName, slug: null, logoUrl: null, primaryColor: null, role: "admin", active: true, suspended: !v.schoolActive, isOwner: false, memberNumber: null }],
+        schools: [{ schoolId: v.schoolId, name: v.schoolName, slug: null, logoUrl: null, primaryColor: null, role: "admin", roles: ["admin"], active: true, suspended: !v.schoolActive, isOwner: false, memberNumber: null }],
         adminSchoolCount: 1,
         canViewOverview: false,
       });
@@ -97,7 +97,7 @@ router.get("/me/schools", requireAuthAnySchool, async (req: AuthenticatedRequest
       const isOwner = !!s && s.owner_id === req.userId;
       res.json({
         activeSchoolId: req.helpSession.schoolId,
-        schools: s ? [{ schoolId: req.helpSession.schoolId, name: s.name, slug: s.slug, logoUrl: s.logo_url, primaryColor: s.primary_color, role: req.userRole, active: true, suspended: false, isOwner, memberNumber: null }] : [],
+        schools: s ? [{ schoolId: req.helpSession.schoolId, name: s.name, slug: s.slug, logoUrl: s.logo_url, primaryColor: s.primary_color, role: req.userRole, roles: [req.userRole], active: true, suspended: false, isOwner, memberNumber: null }] : [],
         adminSchoolCount: req.userRole === "admin" ? 1 : 0,
         canViewOverview: false,
       });
@@ -107,7 +107,7 @@ router.get("/me/schools", requireAuthAnySchool, async (req: AuthenticatedRequest
       res.json({ activeSchoolId: null, schools: [], adminSchoolCount: 0, canViewOverview: false });
       return;
     }
-    const [rows, numbers, closedOut] = await Promise.all([myLiveMemberships(req.userId!), myMemberNumbers(req.userId), schoolsSuspending(req.userId!)]);
+    const [rows, numbers, closedOut, held] = await Promise.all([myLiveMemberships(req.userId!), myMemberNumbers(req.userId), schoolsSuspending(req.userId!), rolesHeldBy(req.userId!)]);
     const adminSchoolCount = rows.filter((r) => r.m.role === "admin").length;
     res.json({
       activeSchoolId: req.schoolId ?? null,
@@ -117,11 +117,13 @@ router.get("/me/schools", requireAuthAnySchool, async (req: AuthenticatedRequest
         slug: s.slug ?? null,
         logoUrl: s.logo_url ?? null,
         primaryColor: s.primary_color ?? null,
+        // The one in use there, and every one they have there (several-roles.sql).
         role: m.role,
+        roles: held.get(s.id) ?? [m.role],
         active: s.id === req.schoolId,
         // Closed to this person: the school is suspended, or has suspended them.
         suspended: s.is_active === false || closedOut.has(s.id),
-        isOwner: s.owner_id === req.userId,
+        isOwner: s.owner_id === req.userId && m.role === "admin",
         // Their own number in that school (member-numbers.sql): the profile's
         // "Your schools" list shows each school's number side by side.
         memberNumber: numbers.get(s.id) ?? null,
@@ -334,11 +336,12 @@ async function loadCounts(ids: string[], monthStart: string, today: string, onli
   // Students/teachers from memberships when the table exists, else from profiles.
   const membersProbe = await supabaseAdmin.from("school_memberships").select("school_id", { count: "exact", head: true }).in("school_id", ids);
   const useMemberships = !membersProbe.error;
+  const table = await heldRolesTable();
   await Promise.all(
     ids.map(async (id) => {
       const people = (role: string) =>
         useMemberships
-          ? headCount(supabaseAdmin.from("school_memberships").select("user_id", { count: "exact", head: true }).eq("school_id", id).eq("role", role))
+          ? headCount(supabaseAdmin.from(table).select("user_id", { count: "exact", head: true }).eq("school_id", id).eq("role", role))
           : headCount(supabaseAdmin.from("profiles").select("id", { count: "exact", head: true }).eq("school_id", id).eq("role", role));
       const [students, teachers, activeCourses, pendingApplications, newEnrolmentsThisMonth, onlineNow] = await Promise.all([
         people("student"),

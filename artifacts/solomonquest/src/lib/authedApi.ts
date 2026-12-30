@@ -14,8 +14,9 @@ export async function authedApi<T = unknown>(path: string, init: RequestInit = {
   });
   if (!res.ok) {
     const body = await res.json().catch(() => ({}));
-    const err = new Error(body.error ?? t("ui.lib.requestFailed", { status: res.status })) as Error & { status?: number };
+    const err = new Error(body.error ?? t("ui.lib.requestFailed", { status: res.status })) as Error & { status?: number; code?: string };
     err.status = res.status;
+    err.code = typeof body.code === "string" ? body.code : undefined;
     throw err;
   }
   return (res.status === 204 ? null : await res.json()) as T;

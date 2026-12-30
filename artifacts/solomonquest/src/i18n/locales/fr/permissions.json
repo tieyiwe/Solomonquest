@@ -1,0 +1,192 @@
+{
+  "viewOnly": "Lecture seule",
+  "extra": "Supplément",
+  "changed": "Modifié",
+  "changedCount": "{{n}} différence(s) avec la normale",
+  "intro": "Chaque rôle commence par ce qu'il fait normalement. Désactivez ce que vous ne voulez pas, ou activez un supplément. Les changements s'appliquent tout de suite.",
+  "onePerson": "Pour une seule personne : Utilisateurs, puis Rôles et autorisations sur sa ligne.",
+  "reset": "Revenir à la normale",
+  "resetAsk": "Remettre ces autorisations à la normale ?",
+  "resetDesc": "Tous vos changements pour ce rôle sont annulés. Ce que vous avez choisi pour une personne dans Utilisateurs reste.",
+  "resetDone": "Autorisations normales rétablies.",
+  "adminTitle": "Les administrateurs peuvent tout faire dans votre école",
+  "adminDesc": "Il n'y a rien à activer ni à désactiver. Les coordonnées de paiement, l'adresse web, les paiements d'admission et la suppression de l'école restent au propriétaire, qui peut les accorder à un administrateur à la fois.",
+  "openUsers": "Ouvrir Utilisateurs",
+  "readOnlyHere": "Votre école vous permet de lire ici, pas de publier.",
+  "areaOff": "Activez d'abord {{area}}.",
+  "areas": {
+    "chat": {
+      "all": "Lire les discussions de leurs cours et programmes et leurs conversations directes."
+    },
+    "forum": {
+      "all": "Lire les sujets et les commentaires."
+    },
+    "messages": {
+      "all": "Lire leur boîte de réception."
+    },
+    "announcements": {
+      "all": "Lire les annonces de l'école et de leurs cours.",
+      "parent": "Lire les annonces de l'école et des cours de leurs enfants."
+    },
+    "assignments": {
+      "all": "Voir leurs devoirs, ce qu'ils ont rendu et les commentaires.",
+      "teacher": "Voir les devoirs de leurs cours et ce que les élèves ont rendu."
+    },
+    "quizzes": {
+      "all": "Voir leurs quiz et leurs résultats.",
+      "teacher": "Voir les quiz de leurs cours et les résultats."
+    },
+    "question_banks": {
+      "all": "Créer des banques de questions et les utiliser dans les quiz."
+    },
+    "resources": {
+      "all": "Ouvrir les fichiers et les liens partagés avec eux."
+    },
+    "video": {
+      "all": "Rejoindre les cours en direct."
+    },
+    "attendance": {
+      "all": "Voir leur propre assiduité.",
+      "teacher": "Voir l'assiduité dans leurs cours.",
+      "parent": "Voir l'assiduité de leurs enfants."
+    },
+    "classmates": {
+      "all": "Voir qui d'autre suit leurs cours."
+    },
+    "grades": {
+      "all": "Voir leurs propres notes, leur relevé et leur bulletin de progression. Ils ne peuvent jamais changer une note.",
+      "teacher": "Voir le carnet de notes, les relevés et les bulletins de progression de leurs élèves.",
+      "parent": "Voir les notes et les bulletins de progression de leurs enfants."
+    },
+    "certificates": {
+      "all": "Voir et télécharger leurs certificats.",
+      "parent": "Voir et télécharger les certificats de leurs enfants."
+    },
+    "reports": {
+      "all": "Voir les statistiques des cours et les élèves à risque."
+    },
+    "calendar": {
+      "all": "Voir les échéances, les cours en direct et les événements."
+    },
+    "notes": {
+      "all": "Garder des notes personnelles."
+    },
+    "reminders": {
+      "all": "Programmer des rappels aux élèves de leurs cours."
+    },
+    "ai_assistant": {
+      "all": "Poser des questions à Sol, l'assistant IA."
+    },
+    "sops": {
+      "all": "Lire les guides pas à pas du travail à l'école."
+    },
+    "terms": {
+      "all": "Voir les trimestres et le planning des cours."
+    },
+    "applications": {
+      "all": "Voir l'état de leurs propres candidatures. Candidater est toujours permis."
+    }
+  },
+  "actions": {
+    "chat_send": {
+      "label": "Écrire dans la discussion",
+      "desc": "Envoyer des messages, des fichiers et des réactions."
+    },
+    "chat_start": {
+      "label": "Lancer des discussions et des appels",
+      "desc": "Ouvrir de nouvelles conversations et des groupes, et appeler depuis une discussion."
+    },
+    "forum_post": {
+      "label": "Publier sur le forum",
+      "desc": "Créer des sujets, commenter et réagir."
+    },
+    "messages_send": {
+      "label": "Envoyer des messages",
+      "desc": "Écrire aux personnes de l'école et répondre."
+    },
+    "announcements_post": {
+      "label": "Publier dans leurs cours",
+      "desc": "Publier des annonces dans les cours qu'ils donnent."
+    },
+    "announcements_school": {
+      "label": "Publier à toute l'école",
+      "desc": "Publier des annonces que toute l'école voit."
+    },
+    "courses_manage": {
+      "label": "Créer et supprimer des cours",
+      "desc": "Ajouter des cours qu'ils donnent, et les supprimer."
+    },
+    "course_content": {
+      "label": "Modifier leurs cours",
+      "desc": "Changer les détails, les modules et les leçons."
+    },
+    "assignments_submit": {
+      "label": "Rendre des travaux",
+      "desc": "Rendre des devoirs et envoyer des fichiers."
+    },
+    "assignments_manage": {
+      "label": "Créer et modifier des devoirs",
+      "desc": "Ajouter, changer et supprimer des devoirs dans leurs cours."
+    },
+    "assignments_grade": {
+      "label": "Noter les travaux",
+      "desc": "Donner des notes, des commentaires et plus de temps."
+    },
+    "quizzes_take": {
+      "label": "Passer des quiz",
+      "desc": "Commencer un quiz. Un quiz déjà commencé peut être terminé."
+    },
+    "quizzes_manage": {
+      "label": "Créer et modifier des quiz",
+      "desc": "Composer, publier et supprimer des quiz dans leurs cours."
+    },
+    "quizzes_grade": {
+      "label": "Noter les quiz",
+      "desc": "Corriger les réponses écrites et changer les notes de quiz."
+    },
+    "resources_share": {
+      "label": "Partager des ressources",
+      "desc": "Ajouter et retirer des fichiers et des liens."
+    },
+    "video_start": {
+      "label": "Lancer des cours en direct",
+      "desc": "Ouvrir un cours en direct et régler son fonctionnement."
+    },
+    "attendance_checkin": {
+      "label": "Pointer en classe",
+      "desc": "Se marquer présent quand le cours ouvre."
+    },
+    "attendance_take": {
+      "label": "Faire l'appel",
+      "desc": "Marquer qui est présent, absent ou en retard."
+    },
+    "grades_share": {
+      "label": "Partager leur relevé de notes",
+      "desc": "Créer un code qui permet à quelqu'un de le vérifier."
+    },
+    "notes_share": {
+      "label": "Partager des notes",
+      "desc": "Donner accès à une note à un collègue ou un camarade."
+    },
+    "ai_assistant_actions": {
+      "label": "Laisser Sol agir pour eux",
+      "desc": "Sol peut publier ou programmer pour eux, jamais plus que ce qu'ils peuvent faire eux-mêmes."
+    },
+    "terms_manage": {
+      "label": "Gérer les trimestres",
+      "desc": "Ajouter, changer et supprimer des trimestres."
+    },
+    "student_contact_info": {
+      "label": "E-mail et téléphone des élèves",
+      "desc": "Partout où les enseignants voient des élèves : fiches, listes, rapports et exports."
+    },
+    "student_program_info": {
+      "label": "Programme et cours des élèves",
+      "desc": "Sur la fiche de l'élève."
+    },
+    "student_attendance": {
+      "label": "Relevé d'assiduité des élèves",
+      "desc": "Sur la fiche de l'élève."
+    }
+  }
+}

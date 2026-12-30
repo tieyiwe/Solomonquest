@@ -44,7 +44,7 @@ export const SQL_OBJECTS: Record<string, string> = {
   "scheduled-work.sql": "f:sq_school_zone f:scheduled_work_due f:run_db_maintenance",
   "rls-lockdown.sql": "f:current_user_role f:current_user_school_id f:is_channel_member f:can_view_chat_message f:can_view_forum_topic f:role_feature_on",
   "chat-typing.sql": "f:chat_typing_channel_id",
-  "school-memberships.sql": "t:school_memberships f:school_overview_counts f:school_overview_activity c:school_creation_requests.requested_slug c:school_creation_requests.country c:school_creation_requests.website c:school_creation_requests.expected_students c:school_creation_requests.default_locale",
+  "school-memberships.sql": "t:school_memberships t:school_member_roles f:school_overview_counts f:school_overview_activity c:school_creation_requests.requested_slug c:school_creation_requests.country c:school_creation_requests.website c:school_creation_requests.expected_students c:school_creation_requests.default_locale",
   "zelle-payments.sql": "t:school_payment_methods t:manual_payment_reports c:school_payment_methods.zelle_qr_url c:student_applications.fee_payment_method c:student_applications.fee_payment_reference",
   "schema-drift-fixes-2.sql": "c:forum_topics.posted_by c:forum_comments.posted_by c:course_resources.file_url c:course_resources.external_url c:course_resources.section c:school_resources.file_url c:school_resources.external_url c:school_resources.category c:school_resources.visible_to c:video_sessions.started_by c:video_sessions.room_name c:video_sessions.created_by c:video_sessions.started_at",
   "attendance-sessions.sql": "t:attendance_sessions t:attendance_audit t:attendance_alerts c:courses.meeting_days c:courses.meeting_time c:courses.meeting_timezone c:school_risk_settings.max_consecutive_absences c:school_risk_settings.late_grace_minutes c:attendance.last_joined_at c:attendance.join_count c:attendance.note c:attendance.marked_by c:attendance.marked_at c:attendance.session_id c:attendance.created_at c:attendance.updated_at",
@@ -101,4 +101,5 @@ export const SQL_OBJECTS: Record<string, string> = {
   "waiting-quizzes-and-video-length.sql": "c:course_lessons.video_duration_seconds",
   "daily-limits.sql": "t:daily_use t:people_reads f:sq_take_daily f:sq_note_people",
   "receipt-emails.sql": "c:tuition_ledger_entries.receipt_mail c:admission_payments.received_mail c:admission_payments.returned_mail",
+  "several-roles.sql": "t:school_member_privileges f:sq_switch_role f:sq_add_member_role f:sq_set_member_roles f:activity_totals",
 };

@@ -162,7 +162,7 @@ function SchoolScopedRouter() {
       </div>
     );
   }
-  return <Router key={`${user?.id ?? "-"}:${user?.schoolId ?? "-"}:${reopened}`} />;
+  return <Router key={`${user?.id ?? "-"}:${user?.schoolId ?? "-"}:${user?.role ?? "-"}:${reopened}`} />;
 }
 
 function App() {

@@ -212,7 +212,9 @@ interface UserRecord {
   id: string;
   name: string;
   email: string;
+  /** The role in use now; `roles`: everything they are in that school. */
   role: string;
+  roles?: string[];
   school: string;
   joined: string;
   suspended: boolean;
@@ -1234,7 +1236,7 @@ export default function SuperAdminDashboard() {
   });
 
   const filteredUsers = users.filter((u) => {
-    const matchRole = userRoleFilter === "all" || u.role === userRoleFilter;
+    const matchRole = userRoleFilter === "all" || (u.roles ?? [u.role]).includes(userRoleFilter);
     const matchSchool = userSchoolFilter === "all" || u.school === userSchoolFilter;
     return matchRole && matchSchool;
   });
@@ -1946,8 +1948,8 @@ export default function SuperAdminDashboard() {
                       <tr key={user.id} className={`border-b border-border/60 hover:bg-muted/30 ${user.suspended ? "opacity-60" : ""}`}>
                         <td className="px-4 py-3 text-foreground">{user.name}</td>
                         <td className="px-4 py-3 text-foreground/80 font-mono text-xs">{user.email}</td>
-                        <td className="px-4 py-3">
-                          <span className={`text-xs px-2 py-0.5 rounded-full ${ROLE_COLORS[user.role] ?? "bg-muted text-foreground/80"}`}>{codeLabel(user.role)}</span>
+                        <td className="space-x-1 px-4 py-3">
+                          {(user.roles ?? [user.role]).map((r) => <span key={r} className={`text-xs px-2 py-0.5 rounded-full ${ROLE_COLORS[r] ?? "bg-muted text-foreground/80"}`}>{codeLabel(r)}</span>)}
                         </td>
                         <td className="px-4 py-3 text-foreground/80">{user.school}</td>
                         <td className="px-4 py-3 text-muted-foreground">{formatDate(user.joined)}</td>
@@ -1956,7 +1958,7 @@ export default function SuperAdminDashboard() {
                             {isSuper && <MessagePersonButton target={{ id: user.id, name: user.name, role: user.role, isSuspended: user.suspended }} iconOnly />}
                             {/* Platform staff (super admins, supervisors) are managed by super admins only;
                                 supervisors are managed from Platform team. */}
-                            {can("users.change_role") && user.role !== "platform_supervisor" && (isSuper || user.role !== "super_admin") && (
+                            {can("users.change_role") && (user.roles?.length ?? 1) < 2 && user.role !== "platform_supervisor" && (isSuper || user.role !== "super_admin") && (
                             <select
                               // The person's real role until the change is confirmed and saved: a
                               // cancelled or refused one stayed on show, and couldn't be chosen again.

@@ -1,3 +1,4 @@
+import { refuseOwnRecord } from "../lib/ownRecords";
 import { Router, type IRouter, type Response } from "express";
 import { supabaseAdmin } from "../lib/supabase";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
@@ -84,6 +85,7 @@ router.put("/assignments/:id/extensions/:studentId", requireAuth, async (req: Au
   }
   const { assignment } = access;
   const studentId = param(req.params.studentId);
+  if (await refuseOwnRecord(req, res, studentId)) return;
   const { extendedDueAt, waivePenalty, reason } = (req.body ?? {}) as {
     extendedDueAt?: string;
     waivePenalty?: boolean;
@@ -179,6 +181,7 @@ router.delete("/assignments/:id/extensions/:studentId", requireAuth, async (req:
     return;
   }
   const studentId = param(req.params.studentId);
+  if (await refuseOwnRecord(req, res, studentId)) return;
   const { error } = await supabaseAdmin
     .from("assignment_extensions")
     .delete()

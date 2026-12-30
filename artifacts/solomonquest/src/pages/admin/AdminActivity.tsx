@@ -81,9 +81,11 @@ function DailyChart({ report, loading }: { report?: ActivityReport; loading: boo
     <figure>
       <div className="flex h-44 items-end gap-[3px]" role="img" aria-label={t("admin.activity.chartLabel")}>
         {days.map((d) => {
-          const others = d.total - d.byRole.student - d.byRole.teacher;
+          // Someone here in two roles is in both parts, and once in the bar's height.
+          const others = d.byRole.admin + d.byRole.staff + d.byRole.parent;
           const inPeriod = report && d.day >= report.from && d.day <= report.to;
-          const parts = [d.byRole.student, d.byRole.teacher, Math.max(0, others)];
+          const parts = [d.byRole.student, d.byRole.teacher, others];
+          const inRoles = parts.reduce((a, b) => a + b, 0);
           return (
             <div
               key={d.day}
@@ -92,7 +94,7 @@ function DailyChart({ report, loading }: { report?: ActivityReport; loading: boo
             >
               <div className="flex w-full flex-col-reverse overflow-hidden rounded-t-[3px]" style={{ height: `${(d.total / max) * 100}%` }}>
                 {parts.map((n, i) => (
-                  <div key={i} className={SERIES[i].cls} style={{ height: d.total ? `${(n / d.total) * 100}%` : 0 }} />
+                  <div key={i} className={SERIES[i].cls} style={{ height: inRoles ? `${(n / inRoles) * 100}%` : 0 }} />
                 ))}
               </div>
               {d.total === 0 && <div className="h-px w-full bg-border" />}
@@ -112,6 +114,7 @@ function DailyChart({ report, loading }: { report?: ActivityReport; loading: boo
           </span>
         ))}
       </figcaption>
+      <p className="mt-1 text-xs text-muted-foreground">{t("admin.activity.severalRoles")}</p>
       {/* Screen readers get the numbers as a table */}
       <div className="sr-only"><table>
         <caption>{t("admin.activity.chartLabel")}</caption>
@@ -331,7 +334,7 @@ export default function AdminActivity() {
                 </div>
                 <ul className="divide-y divide-border/70" data-testid="activity-people">
                   {data.active.people.map((p) => (
-                    <li key={p.id} className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-0.5 px-5 py-3 sm:grid-cols-[minmax(0,1.6fr)_minmax(0,0.8fr)_minmax(0,0.8fr)_minmax(0,1fr)] sm:gap-4 sm:px-6">
+                    <li key={`${p.id}:${p.role ?? ""}`} className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-0.5 px-5 py-3 sm:grid-cols-[minmax(0,1.6fr)_minmax(0,0.8fr)_minmax(0,0.8fr)_minmax(0,1fr)] sm:gap-4 sm:px-6">
                       <span className="row-span-2 flex items-center gap-3 sm:row-span-1 sm:min-w-0">
                         <Avatar className="h-8 w-8 shrink-0">
                           <AvatarImage src={p.avatarUrl || ""} alt="" />

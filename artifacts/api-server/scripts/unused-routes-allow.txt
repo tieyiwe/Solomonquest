@@ -9,3 +9,4 @@ POST /stripe/webhook   # Stripe webhooks (signature-checked)
 POST /courses/:id/enroll   # run in-process by POST /bulk/users/course (lib/bulkInvoke lazyRoute)
 PUT /users/me/join-school   # retired: answers 410 with what to do now to web apps cached before apply-first-join.sql; changes nothing
 POST /super-admin/storage/orphans   # super admin maintenance tool, API only by design (dry run, then confirm "DELETE"); super admin token required
+PATCH /users/:id/role   # run in-process by POST /bulk/users/role (lib/bulkInvoke lazyRoute); the page itself uses PUT /users/:id/roles

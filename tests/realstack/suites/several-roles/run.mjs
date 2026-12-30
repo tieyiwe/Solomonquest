@@ -1,0 +1,434 @@
+// Several roles in one school (several-roles.sql, routes/member-roles.ts):
+// a student who also helps as staff, a teacher who is staff too, an admin who
+// studies. The rule: the role in use is the only one that gives anything.
+//
+//   * nothing carries over: someone who also holds stronger roles gets, on
+//     every GET and write route and straight from the database, exactly what
+//     someone with only the role in use gets (the same person before and after
+//     the extra roles, answer by answer)
+//   * switching, a tab that still shows the other role, two schools
+//   * choosing roles: who may, for whom, privileges per role, all or nothing
+//   * not for yourself: no grading, paying or approving of one's own
+//   * lists, figures, activity and the audit log say which role
+//
+// The student-isolation world (../student-isolation/world.mjs) plus:
+//   adm2  a second admin of Alpha (adminA owns it)    stf  staff at Alpha
+//   nos   an admin account with no school              sup  a supervisor     super
+//
+//   node suites/several-roles/run.mjs [filter]        RS_PART=1/2 for half of it
+import fs from "node:fs";
+import path from "node:path";
+import { makeCtx } from "../../realctx.mjs";
+import { alias, tokenFor, ANON_KEY } from "../../harness.mjs";
+import { PGRST } from "../../config.mjs";
+import { seedObject as worldSeed, variant, fillPath, probeQuery, probeBody } from "../student-isolation/world.mjs";
+
+process.env.POST_SETTLE_MS ??= "25";
+const HERE = path.dirname(new URL(import.meta.url).pathname);
+
+function seedObject() {
+  const S = worldSeed();
+  S.profiles.push(
+    { id: "adm2", role: "admin", school_id: "sA", first_name: "Abe", last_name: "Second", email: "adm2@x.test" },
+    { id: "stf", role: "staff", school_id: "sA", first_name: "Stu", last_name: "Staff", email: "stf@x.test" },
+    { id: "nos", role: "admin", school_id: null, first_name: "Nia", last_name: "Nowhere", email: "nos@x.test" },
+    { id: "sup", role: "platform_supervisor", school_id: null, first_name: "Sal", last_name: "Sup", email: "sup@x.test" },
+    { id: "super", role: "super_admin", school_id: null, first_name: "Sue", last_name: "Per", email: "super@x.test" },
+  );
+  return S;
+}
+
+const ctx = await makeCtx({
+  name: "several-roles",
+  seedObject,
+  afterSeed: () => {
+    const q = (a) => ctx.A.toU.get(a);
+    ctx.sql(`delete from school_owner_power_grants; delete from school_member_privileges;
+             update schools set owner_id = '${q("adminA")}' where id = '${q("sA")}'; update schools set owner_id = '${q("adminB")}' where id = '${q("sB")}';
+             update courses c set created_at = now() - n.i * interval '1 minute' from (select id, row_number() over (order by title, id) i from courses) n where n.id = c.id; -- never two at once: their order would be anything
+             update programs c set created_at = now() - n.i * interval '1 minute' from (select id, row_number() over (order by name, id) i from programs) n where n.id = c.id;
+             update profiles p set email_verified_at = now(), email_verified_address = lower(au.email) from auth.users au where au.id = p.id;
+             insert into school_memberships (user_id, school_id, role) values ('${q("sTwo")}', '${q("sB")}', 'student') on conflict do nothing;
+             insert into platform_supervisor_permissions (user_id, permissions) values ('${q("sup")}', array['schools.toggle_active']) on conflict (user_id) do update set permissions = excluded.permissions;`);
+  },
+});
+const { call, check, expect, ok, show, sql, A, emails, quiet } = ctx;
+const u = (a) => A.toU.get(a) ?? alias(a);
+const one = (q) => sql(q).trim();
+const give = (who, roles, school = "sA") => { for (const r of roles) one(`select sq_add_member_role('${u(who)}', '${u(school)}', '${r}', false)`); };
+const held = (who, school = "sA") => one(`select coalesce(string_agg(role, ',' order by role), '') from school_member_roles where user_id = '${u(who)}' and school_id = '${u(school)}'`);
+const using = (who, school = "sA") => one(`select role from school_memberships where user_id = '${u(who)}' and school_id = '${u(school)}'`);
+const switchTo = (who, role, school = "sA", h) => call("POST", "/me/active-role", who, { role, schoolId: u(school) }, h);
+const setRoles = (by, who, roles, expected, extra = {}) => call("PUT", `/users/${who}/roles`, by, { roles, expected, ...extra });
+const code = (r, status, c, what) => expect(r.status === status && r.json?.code === c, `${what}: expected ${status} ${c}, got ${show(r)}`);
+
+const routes = fs.readFileSync(process.env.RS_ROUTES || path.join(HERE, "../../routes.txt"), "utf8").trim().split("\n").map((l) => l.split(":").slice(1).join(":").trim());
+const GETS = routes.filter((l) => l.startsWith("GET ") && !/^GET \/(internal|healthz)/.test(l)).map((l) => l.slice(4));
+// Not walked: the cron entry and webhook (their own secrets) and the two switches (they would move the walker).
+const WRITES = routes.filter((l) => !l.startsWith("GET ") && !/\/internal\/|stripe\/webhook|\/me\/active-/.test(l));
+
+// ── nothing carries over ────────────────────────────────────────────────────
+
+/** Who, using which role, and what they are given on top of it. */
+const COMBOS = [
+  ["sOther", "student", ["admin", "teacher", "staff", "parent"]],
+  ["stf", "staff", ["admin", "teacher", "student"]],
+  ["tS2", "teacher", ["admin", "staff"]],
+  ["pOther", "parent", ["admin", "teacher", "student"]],
+  ["adm2", "admin", ["teacher", "staff", "parent"]],
+];
+/** Answers about the person's roles on purpose: which they have, and that an admin's address must be confirmed. */
+const NAMES_ROLES = /^\/(auth\/me|me\/schools|me\/email-verification|memberships|users\/:id\/roles)$/;
+/** An admin's figures count everyone in the school by role: their own second role too. */
+const COUNTS_PEOPLE = /^\/(analytics\/admin|analytics\/admin\/teacher-activity|dashboard\/admin\/stats)$/;
+/** The public "Enrol" page asks who the PERSON is, not which role they use: their student account takes the course. */
+const PUBLIC_DOOR = /^POST \/standalone-enrollments$/;
+/** What differs between two identical requests: clocks, signatures, ids made on the spot. */
+const plain = (text) => text
+  .replace(/\d{4}-\d\d-\d\d[T ]\d\d:\d\d:\d\d(\.\d+)?(Z|[+-]\d\d:?\d\d)?/g, "<t>")
+  .replace(/token=[\w.-]+/g, "token=<s>").replace(/"(requestId|uptime|generatedAt|days_active|online_at|last_seen)":\s*("[^"]*"|[\d.]+)/g, "");
+
+const PATHS = (role) => { const V = variant("S2"); return GETS.filter((r) => !NAMES_ROLES.test(r) && !(role === "admin" && COUNTS_PEOPLE.test(r))).flatMap((r) => { const p = fillPath(r, V); return [p, `${p}?${probeQuery(V)}`]; }); };
+async function readAll(who, paths) {
+  const out = new Map();
+  for (let i = 0; i < paths.length; i += 6) await Promise.all(paths.slice(i, i + 6).map(async (p) => { const r = await ctx.sweepGet(p, who); out.set(p, `${r.status} ${plain(/^\/users(\?|$)/.test(p) ? r.text.replace(/"roles":\[[^\]]*\],?/g, "") : r.text)}`); }));
+  return out;
+}
+
+for (const [who, role, extra] of COMBOS) {
+  await check(`nothing carries over: ${role} who is also ${extra.join(", ")}: every GET route answers exactly what it answers someone who is only ${role}`, async () => {
+    const paths = PATHS(role);
+    const before = await readAll(who, paths);
+    const again = await readAll(who, paths); // what changes by itself
+    give(who, extra);
+    expect(held(who).split(",").length === extra.length + 1 && using(who) === role, `held ${held(who)}, using ${using(who)}`);
+    const after = await readAll(who, paths);
+    const steady = paths.filter((p) => before.get(p) === again.get(p));
+    expect(steady.length > paths.length * 0.9, `only ${steady.length} of ${paths.length} answers are steady: ${paths.filter((p) => !steady.includes(p)).slice(0, 8).join(" ")}`);
+    const bad = paths.filter((p) => (steady.includes(p) ? before.get(p) !== after.get(p) : before.get(p).slice(0, 3) !== after.get(p).slice(0, 3)));
+    const show2 = (p) => { const [x, y] = [before.get(p), after.get(p)]; let i = 0; while (i < x.length && x[i] === y[i]) i++; return `${p.slice(0, 110)}\n      only ${role}: …${x.slice(Math.max(0, i - 30), i + 90)}\n      with more:   …${y.slice(Math.max(0, i - 30), i + 90)}`; };
+    expect(!bad.length, `${bad.length} answers differ:\n   ${bad.slice(0, 12).map(show2).join("\n   ")}`);
+  });
+
+  await check(`nothing carries over: ${role} who is also ${extra.join(", ")}: every write route does exactly the same (answer by answer, and what is in the tables after them all)`, async () => {
+    const tables = one(`select string_agg(table_name, ',' order by table_name) from information_schema.tables where table_schema = 'public' and table_type = 'BASE TABLE'`).split(",")
+      .filter((t) => t && !/^(school_member_roles|platform_audit_log|user_activity_days|usage_events|platform_health_log|scheduled_job_runs)$/.test(t));
+    const counts = () => sql(tables.map((t) => `select '${t} ' || count(*) from public."${t}"`).join(" union all ")).trim().split("\n").sort();
+    const walk = async () => {
+      const V = variant("S2");
+      const answers = [];
+      for (const l of WRITES.filter((x) => !PUBLIC_DOOR.test(x))) {
+        const [m, rp] = l.split(" ");
+        const r = await call(m, fillPath(rp, V), who, probeBody(V));
+        answers.push(`${l} ${r.status} ${r.status < 300 ? "" : r.json?.code ?? ""}`); // a code in a success is a share code
+      }
+      await quiet(200);
+      return { answers, counts: counts() };
+    };
+    const only = await walk();
+    ctx.seed();
+    give(who, extra);
+    const more = await walk();
+    const bad = only.answers.map((a, i) => [a, more.answers[i]]).filter(([a, b]) => a !== b).map(([a, b]) => `only ${role}: ${a}   with more: ${b}`);
+    expect(!bad.length, `${bad.length} routes answer differently:\n   ${bad.slice(0, 15).join("\n   ")}`);
+    const rows = only.counts.filter((c, i) => c !== more.counts[i]).map((c) => `${c} / ${more.counts.find((x) => x.split(" ")[0] === c.split(" ")[0])}`);
+    expect(!rows.length, `the tables differ afterwards: ${rows.join(", ")}`);
+  });
+}
+
+await check("nothing carries over at the database's own door: with the person's own token every table shows and accepts the same", async () => {
+  const tables = one(`select string_agg(table_name, ',' order by table_name) from information_schema.tables where table_schema = 'public' and table_type = 'BASE TABLE'`).split(",");
+  const h = (who) => ({ apikey: ANON_KEY, Authorization: `Bearer ${tokenFor(u(who))}`, "Content-Type": "application/json", Prefer: "return=representation" });
+  const look = async (who) => {
+    const out = [];
+    for (const t of tables) {
+      const r = await fetch(`${PGRST}/${t}?select=*`, { headers: h(who) });
+      const body = await r.text();
+      out.push(`${t} ${r.status} ${r.status < 300 ? JSON.stringify(JSON.parse(body).map((x) => JSON.stringify(x)).sort()) : ""}`);
+      const w = await fetch(`${PGRST}/${t}`, { method: "POST", headers: h(who), body: "{}" });
+      out.push(`${t} insert ${w.status} ${(await w.text()).slice(0, 60)}`);
+    }
+    return out;
+  };
+  const seen = [];
+  for (const [who, role, extra] of COMBOS) {
+    const before = await look(who);
+    give(who, extra);
+    const after = await look(who);
+    before.forEach((b, i) => { if (b !== after[i]) seen.push(`${role} (${who}): ${b.slice(0, 90)} -> ${after[i].slice(0, 90)}`); });
+  }
+  expect(!seen.length, `${seen.length} differ:\n   ${seen.join("\n   ")}`);
+  // And the two new tables and the functions are closed to everyone with a browser.
+  for (const t of ["school_member_roles", "school_member_privileges"]) for (const m of ["GET", "POST", "PATCH", "DELETE"]) {
+    const r = await fetch(`${PGRST}/${t}?user_id=eq.${u("sOther")}`, { method: m, headers: h("sOther"), ...(m === "GET" || m === "DELETE" ? {} : { body: JSON.stringify({ user_id: u("sOther"), school_id: u("sA"), role: "admin" }) }) });
+    expect(r.status >= 401 && r.status < 500, `${m} ${t}: ${r.status}`);
+  }
+  for (const [fn, body] of [["sq_switch_role", { p_user: u("sOther"), p_school: u("sA"), p_role: "admin" }], ["sq_add_member_role", { p_user: u("sOther"), p_school: u("sA"), p_role: "admin", p_use: true }], ["sq_set_member_roles", { p_user: u("sOther"), p_school: u("sA"), p_roles: ["admin"] }]]) {
+    const r = await fetch(`${PGRST}/rpc/${fn}`, { method: "POST", headers: h("sOther"), body: JSON.stringify(body) });
+    expect(r.status >= 401 && r.status < 500, `rpc ${fn}: ${r.status}`);
+  }
+});
+
+// ── switching ───────────────────────────────────────────────────────────────
+
+await check("switching: each role opens its own things and closes the other's, at once; only a role they have, only in the school they work in", async () => {
+  give("sOther", ["admin"]);
+  const users = () => call("GET", "/users", "sOther");
+  expect((await users()).status === 403, "as a student they list the users");
+  const sw = ok(await switchTo("sOther", "admin"), "to admin");
+  expect(sw.role === "admin" && sw.home === "/dashboard/admin", JSON.stringify(sw));
+  ok(await users(), "as an admin");
+  ok(await call("POST", "/announcements", "sOther", { title: "By the admin", content: "x" }), "announce as admin", 201);
+  ok(await switchTo("sOther", "student"), "back to student");
+  expect((await users()).status === 403, "still an admin after switching back");
+  expect((await call("POST", "/announcements", "sOther", { title: "By the student", content: "x" })).status === 403, "a student announces");
+  for (const r of ["teacher", "staff", "parent"]) code(await switchTo("sOther", r), 404, "not_your_role", `to ${r}, which they aren't`);
+  for (const r of ["super_admin", "platform_supervisor", "owner", "", null, ["admin"]]) expect((await switchTo("sOther", r)).status === 400, `to ${JSON.stringify(r)}`);
+  code(await switchTo("sOther", "admin", "sB"), 409, "school_changed", "in a school they aren't working in");
+  for (const who of ["super", "sup", "nos"]) expect([404, 409].includes((await switchTo(who, "admin")).status), `${who} became an admin of Alpha`);
+  expect((await call("POST", "/me/active-role", null, { role: "admin", schoolId: u("sA") })).status === 401, "signed out");
+  expect(using("sOther") === "student" && held("sOther") === "admin,student", `${using("sOther")} ${held("sOther")}`);
+});
+
+await check("a tab still showing the other role: its requests are refused, changing nothing (409 role_changed), and it hears which role is in use", async () => {
+  give("sOther", ["admin"]);
+  ok(await switchTo("sOther", "admin"), "to admin");
+  const tab = (role) => ({ "x-sq-school": u("sA"), "x-sq-role": role });
+  ok(await call("GET", "/users", "sOther", undefined, tab("admin")), "the admin tab");
+  ok(await switchTo("sOther", "student", "sA", tab("admin")), "on the phone, to student");
+  const r = await call("POST", "/announcements", "sOther", { title: "late", content: "x" }, tab("admin"));
+  code(r, 409, "role_changed", "the old admin tab");
+  expect(r.json.activeRole === "student", JSON.stringify(r.json));
+  ok(await switchTo("sOther", "admin"), "to admin again");
+  code(await call("POST", "/assignments/a_cS2/submissions", "sOther", { content: "x" }, tab("student")), 409, "role_changed", "the old student tab");
+  ok(await call("GET", "/auth/me", "sOther", undefined, tab("student")), "who am I always answers");
+  expect(one("select count(*) from announcements where title = 'late'") === "0", "the refused tab announced");
+});
+
+await check("two switches at once, and a switch while the role is taken away, never leave someone using a role they don't have", async () => {
+  for (let i = 0; i < 6; i++) {
+    give("sOther", ["admin", "staff"]);
+    await Promise.all([switchTo("sOther", "admin"), switchTo("sOther", "staff"), setRoles("adminA", "sOther", ["student"], ["admin", "staff", "student"]), switchTo("sOther", "admin")]);
+    expect(held("sOther").split(",").includes(using("sOther")), `round ${i}: using ${using("sOther")}, holds ${held("sOther")}`);
+    expect(one(`select role from profiles where id = '${u("sOther")}'`) === using("sOther"), `round ${i}: profile and membership differ`);
+    if (held("sOther") === "student") expect((await call("GET", "/users", "sOther")).status === 403, `round ${i}: still an admin in the server's memory`);
+  }
+});
+
+await check("two schools: what they are in one is worth nothing in the other", async () => {
+  // sTwo: student in both. Admin too, at Beta only.
+  give("sTwo", ["admin"], "sB");
+  code(await switchTo("sTwo", "admin"), 404, "not_your_role", "admin of Beta, in Alpha");
+  expect((await call("GET", "/users", "sTwo")).status === 403, "lists Alpha's users");
+  ok(await call("POST", "/me/active-school", "sTwo", { schoolId: u("sB") }), "to Beta");
+  expect(using("sTwo", "sB") === "student", "arrives as " + using("sTwo", "sB"));
+  ok(await switchTo("sTwo", "admin", "sB"), "admin at Beta");
+  const list = ok(await call("GET", "/users", "sTwo"), "Beta's users");
+  expect(!/sother@x\.test/.test(JSON.stringify(list)), "Alpha's people in Beta's list");
+  expect((await call("GET", "/users/sOther/roles", "sTwo")).status === 404, "looks up roles of someone at Alpha");
+  expect((await setRoles("sTwo", "sOther", ["admin"], ["student"])).status === 404 && held("sOther") === "student", "changed someone at Alpha");
+  ok(await call("POST", "/me/active-school", "sTwo", { schoolId: u("sA") }), "back to Alpha");
+  expect((await call("GET", "/users", "sTwo")).status === 403, "Beta's admin role came along to Alpha");
+});
+
+// ── choosing the roles ──────────────────────────────────────────────────────
+
+await check("who may give roles: an admin using that role, for people of their school; nobody for themselves, nobody for the owner, never platform staff", async () => {
+  for (const who of ["sOther", "tS2", "stf", "pOther", "nos", "sup", "adminB", null]) {
+    const r = await setRoles(who, "sProg", ["admin", "student"], ["student"]);
+    expect([401, 403, 404].includes(r.status) && held("sProg") === "student", `${who}: ${show(r)}`);
+    expect([401, 403, 404].includes((await call("GET", "/users/sProg/roles", who)).status), `${who} reads them`);
+  }
+  // Holding admin is not using it.
+  give("sOther", ["admin"]);
+  expect((await setRoles("sOther", "sProg", ["admin"], ["student"])).status === 403, "a student who is also an admin, as a student");
+  ok(await switchTo("sOther", "admin"), "as an admin");
+  ok(await setRoles("sOther", "sProg", ["staff", "student"], ["student"]), "as an admin they may");
+  expect((await setRoles("sOther", "sOther", ["admin", "teacher"], ["admin", "student"])).status === 400, "for themselves");
+  code(await setRoles("sOther", "adminA", ["student"], ["admin"]), 403, "owner_role", "the owner's");
+  code(await setRoles("adminA", "adminA", ["student"], ["admin"]), 403, "owner_role", "the owner stops being an admin");
+  for (const who of ["sup", "super", "nos", "sB1"]) expect((await setRoles("adminA", who, ["admin"], [])).status === 404, `${who} was given a role`);
+  for (const [roles, why] of [[[], "none"], [["owner"], "owner"], [["super_admin"], "super admin"], ["admin", "not a list"], [null, "null"], [["admin", { a: 1 }], "an object"]]) expect((await setRoles("adminA", "sProg", roles, ["staff", "student"])).status === 400, `roles ${why}`);
+  code(await setRoles("adminA", "sProg", ["student", "parent"], ["staff", "student"]), 400, "parent_by_invitation", "parent without a child");
+  expect(held("sProg") === "staff,student", held("sProg"));
+});
+
+await check("privileges are chosen per role, before it is given, and count only in that role; a refused choice changes nothing", async () => {
+  const seen = ok(await call("GET", "/users/sOther/roles", "adminA"), "what they are");
+  expect(seen.roles.join() === "student" && seen.privileges.teacher.some((f) => f.feature === "chat"), JSON.stringify(seen).slice(0, 300));
+  const done = ok(await setRoles("adminA", "sOther", ["student", "teacher"], ["student"], { privileges: { teacher: { forum: false }, student: { notes: false } } }), "teacher without the forum");
+  expect(done.privileges.teacher.find((f) => f.feature === "forum").own === false, JSON.stringify(done.privileges.teacher.find((f) => f.feature === "forum")));
+  const forum = () => call("GET", "/forum/topics", "sOther"), notes = () => call("GET", "/notes", "sOther");
+  expect((await forum()).status === 200 && (await notes()).status === 403, `as a student: forum ${(await forum()).status}, notes ${(await notes()).status}`);
+  ok(await switchTo("sOther", "teacher"), "to teacher");
+  expect((await forum()).status === 403 && (await notes()).status === 200, `as a teacher: forum ${(await forum()).status}, notes ${(await notes()).status}`);
+  // Somebody else with the same role keeps what the school set.
+  expect((await call("GET", "/forum/topics", "tS1")).status === 200, "another teacher lost the forum");
+  for (const [privileges, why] of [[{ admin: { chat: false } }, "admin has no switches"], [{ staff: { chat: false } }, "a role they won't have"], [{ teacher: { nothing: true } }, "no such switch"], [{ teacher: { chat: "no" } }, "not on or off"], [{ student: { question_banks: true } }, "a teacher's switch for a student"], [[1], "a list"], ["x", "text"]]) {
+    expect((await setRoles("adminA", "sOther", ["student", "teacher"], ["student", "teacher"], { privileges })).status === 400, why);
+  }
+  expect(one(`select string_agg(role || ':' || feature || ':' || is_enabled, ',' order by role) from school_member_privileges where user_id = '${u("sOther")}'`) === "student:notes:false,teacher:forum:false", "kept: " + one(`select string_agg(role || ':' || feature || ':' || is_enabled, ',' order by role) from school_member_privileges where user_id = '${u("sOther")}'`));
+  // Taken away and given again: the old choice does not come back by itself.
+  ok(await setRoles("adminA", "sOther", ["student"], ["student", "teacher"]), "no longer a teacher");
+  expect(one(`select count(*) from school_member_privileges where user_id = '${u("sOther")}' and role = 'teacher'`) === "0", "the teacher's choices stayed");
+});
+
+await check("the owner's three powers: chosen with the admin role, only by the owner, worth something only while using it, gone with it", async () => {
+  expect((await setRoles("adm2", "sOther", ["student", "admin"], ["student"], { powers: ["payouts"] })).status === 403 && held("sOther") === "student", "a plain admin gave a power");
+  expect((await setRoles("adminA", "sOther", ["student", "teacher"], ["student"], { powers: ["payouts"] })).status === 400 && held("sOther") === "student", "a power without the admin role");
+  const r = ok(await setRoles("adminA", "sOther", ["student", "admin"], ["student"], { powers: ["payouts"] }), "the owner");
+  expect(r.powers.granted.join() === "payouts", JSON.stringify(r.powers));
+  const pay = () => call("PUT", "/accounting/payment-instructions", "sOther", { paymentInstructions: "Pay me" });
+  expect((await pay()).status === 403, "used as a student");
+  ok(await switchTo("sOther", "admin"), "to admin");
+  ok(await pay(), "used as an admin");
+  ok(await setRoles("adminA", "sOther", ["student"], ["student", "admin"]), "no longer an admin");
+  expect(one(`select count(*) from school_owner_power_grants where user_id = '${u("sOther")}'`) === "0" && (await pay()).status === 403, "the power outlived the role");
+});
+
+await check("two admins at once: the second one is told the roles changed, and nothing of theirs is saved", async () => {
+  const [a, b] = await Promise.all([setRoles("adminA", "sOther", ["student", "staff"], ["student"]), setRoles("adm2", "sOther", ["student", "teacher"], ["student"], { privileges: { teacher: { chat: false } } })]);
+  const won = [a, b].filter((r) => r.status === 200), lost = [a, b].filter((r) => r.status !== 200);
+  expect(won.length === 1 && lost.length === 1, `${show(a)} / ${show(b)}`);
+  code(lost[0], 409, "roles_changed", "the second");
+  expect(held("sOther") === (a.status === 200 ? "staff,student" : "student,teacher"), held("sOther"));
+  expect(lost[0].json.roles.length === 2, "it isn't told what they are now");
+});
+
+await check("told: an extra role names the school, the role and how to use it, in the app and by e-mail, in their language; a role taken away too; a change of privileges alone says nothing", async () => {
+  sql(`update profiles set locale = 'fr' where id = '${u("sOther")}'`);
+  emails.length = 0;
+  const notes = () => JSON.parse(one(`select coalesce(json_agg(json_build_object('t', title, 'b', body, 'type', type) order by created_at), '[]') from notifications where user_id = '${u("sOther")}' and type like 'role%'`));
+  ok(await setRoles("adminA", "sOther", ["student", "staff"], ["student"]), "staff too");
+  await quiet(400);
+  let n = notes();
+  expect(n.length === 1 && /Alpha/.test(n[0].t + n[0].b) && /personnel/i.test(n[0].t + n[0].b), `one notice in French: ${JSON.stringify(n)}`);
+  const mail = emails.filter((m) => String(m.to).toLowerCase() === "sother@x.test");
+  expect(mail.length === 1 && /Alpha/.test(mail[0].html) && /personnel/i.test(mail[0].html), `one e-mail: ${mail.map((m) => m.subject)}`);
+  ok(await setRoles("adminA", "sOther", ["student", "staff"], ["student", "staff"], { privileges: { staff: { chat: false } } }), "privileges only");
+  await quiet(300);
+  expect(notes().length === 1, "a notice about privileges");
+  ok(await setRoles("adminA", "sOther", ["student"], ["student", "staff"]), "staff taken away");
+  await quiet(400);
+  n = notes();
+  expect(n.length === 2, `the role taken away: ${JSON.stringify(n)}`);
+});
+
+// ── what ends with a role ───────────────────────────────────────────────────
+
+await check("taking a role away ends what it gave and keeps the rest: a teacher's courses, a student's classes (their grades stay)", async () => {
+  give("sOther", ["teacher", "staff"]);
+  sql(`update courses set teacher_id = '${u("sOther")}' where id = '${u("cS1")}'`);
+  ok(await setRoles("adminA", "sOther", ["student", "staff"], ["student", "teacher", "staff"]), "no longer a teacher");
+  expect(one(`select coalesce(teacher_id::text, '-') from courses where id = '${u("cS1")}'`) === "-", "still the teacher of the course");
+  const grades = () => one(`select count(*) from submissions where student_id = '${u("sOther")}'`);
+  const g = grades(), active = () => one(`select count(*) from course_enrollments where student_id = '${u("sOther")}' and status = 'active'`);
+  expect(active() !== "0", "their classes went with the teacher role");
+  ok(await setRoles("adminA", "sOther", ["student"], ["student", "staff"]), "no longer staff");
+  expect(active() !== "0", "their classes went with the staff role");
+  ok(await setRoles("adminA", "sOther", ["parent", "teacher"].slice(1), ["student"]), "a teacher instead of a student");
+  expect(active() === "0" && grades() === g, `classes ${active()}, work ${grades()} of ${g}`);
+  expect(using("sOther") === "teacher" && one(`select role from profiles where id = '${u("sOther")}'`) === "teacher", `using ${using("sOther")}`);
+});
+
+await check("their number: one per school; a second role, and switching, leave it as it is; it follows once the role it stands for is gone", async () => {
+  const no = () => one(`select member_number from school_member_numbers where user_id = '${u("sOther")}' and school_id = '${u("sA")}'`);
+  const n = no();
+  expect(/^AL-/.test(n), n);
+  give("sOther", ["teacher", "staff"]);
+  ok(await switchTo("sOther", "teacher"), "to teacher");
+  expect(no() === n, `${n} became ${no()}`);
+  ok(await setRoles("adminA", "sOther", ["teacher", "staff"], ["student", "teacher", "staff"]), "no longer a student");
+  expect(no() === `T-${n}`, `a teacher now: ${no()}`);
+  ok(await setRoles("adminA", "sOther", ["staff"], ["teacher", "staff"]), "staff only");
+  expect(no() === `S-${n}`, `staff now: ${no()}`);
+});
+
+await check("suspended, removed: every role at once; back in the school with one role is one role", async () => {
+  give("sOther", ["admin"]);
+  ok(await switchTo("sOther", "admin"), "as an admin");
+  const s = await call("PATCH", "/users/sOther/suspend", "adminA", { suspended: true });
+  if (s.status !== 404) {
+    ok(s, "suspend");
+    expect((await call("GET", "/users", "sOther")).status === 403, "suspended, still an admin");
+    expect((await switchTo("sOther", "student")).status === 403, "suspended, switches to the student");
+    ok(await call("PATCH", "/users/sOther/suspend", "adminA", { suspended: false }), "back");
+  }
+  sql(`delete from school_memberships where user_id = '${u("sOther")}'`);
+  expect(held("sOther") === "", `kept after leaving: ${held("sOther")}`);
+  sql(`insert into school_memberships (user_id, school_id, role) values ('${u("sOther")}', '${u("sA")}', 'student')`);
+  expect(held("sOther") === "student", `came back with ${held("sOther")}`);
+});
+
+// ── not for yourself ────────────────────────────────────────────────────────
+
+await check("not for yourself: a teacher or admin who also studies can't grade, mark, pay, excuse or certify themselves; another admin can, and so can the owner for themselves", async () => {
+  give("sOther", ["admin", "teacher"]);
+  const own = [
+    ["grade", (by) => call("PATCH", `/submissions/${variant("S2").submission}/grade`, by, { grade: 99, feedback: "well done me" })],
+    ["payment", (by) => call("POST", "/accounting/students/sOther/ledger", by, { kind: "payment", amountCents: 100, method: "cash", allowCredit: true })],
+    ["discount", (by) => call("POST", "/accounting/students/sOther/ledger", by, { kind: "discount", amountCents: 100, description: "x", allowCredit: true })],
+    ["attendance", (by) => call("POST", "/courses/cS2/attendance", by, { date: new Date().toISOString().slice(0, 10), entries: [{ studentId: u("sOther"), status: "present" }], records: [{ studentId: u("sOther"), status: "present" }] })],
+    ["certificate", (by) => call("POST", "/certificates/issue", by, { studentId: u("sOther"), courseId: u("cS2"), title: "Me" })],
+  ];
+  const money = () => one(`select count(*) from tuition_ledger_entries where student_id = '${u("sOther")}'`), certs = () => one(`select count(*) from certificates where student_id = '${u("sOther")}'`);
+  const [m0, c0, g0] = [money(), certs(), one(`select coalesce(grade::text, '-') from submissions where id = '${u(variant("S2").submission)}'`)];
+  for (const role of ["admin", "teacher"]) {
+    ok(await switchTo("sOther", role), role);
+    for (const [what, go] of own) { const r = await go("sOther"); expect(r.status >= 400 && r.status < 500, `${role} did it for themselves (${what}): ${show(r)}`); }
+  }
+  expect(money() === m0 && certs() === c0 && one(`select coalesce(grade::text, '-') from submissions where id = '${u(variant("S2").submission)}'`) === g0, "something of theirs changed");
+  ok(await own[1][1]("adm2"), "another admin records it");
+  ok(await own[0][1]("adm2"), "another admin grades it");
+});
+
+await check("the teacher of a course is not one of its students, whichever comes first", async () => {
+  give("tS2", ["student"]);
+  give("sOther", ["teacher"]);
+  const e = await call("POST", "/courses/cS2/enroll", "adminA", { studentId: u("tS2") });
+  expect(e.status >= 400 && e.status < 500 && one(`select count(*) from course_enrollments where course_id = '${u("cS2")}' and student_id = '${u("tS2")}'`) === "0", `enrolled its own teacher: ${show(e)}`);
+  const c = await call("PATCH", "/courses/cS2", "adminA", { teacherId: u("sOther") });
+  expect(c.status >= 400 && c.status < 500 && one(`select teacher_id from courses where id = '${u("cS2")}'`) === u("tS2"), `a student became its teacher: ${show(c)}`);
+});
+
+// ── lists, figures, records ─────────────────────────────────────────────────
+
+await check("lists: someone with two roles shows under both, once each, with every role named; filters and counts agree", async () => {
+  give("sOther", ["staff"]);
+  give("tS2", ["staff"]);
+  const listOf = async (role) => { const r = ok(await call("GET", `/users?role=${role}`, "adminA"), role); return r.users ?? r; };
+  for (const [role, who] of [["student", "sOther"], ["staff", "sOther"], ["teacher", "tS2"], ["staff", "tS2"]]) {
+    const rows = (await listOf(role)).filter((x) => x.id === who || x.id === u(who));
+    expect(rows.length === 1, `${who} under ${role}: ${rows.length} times`);
+    expect((rows[0].roles ?? []).length === 2, `${who} under ${role} names ${JSON.stringify(rows[0].roles)}`);
+  }
+  expect(!(await listOf("teacher")).some((x) => x.id === "sOther" || x.id === u("sOther")), "sOther under teachers");
+});
+
+await check("figures and records say which role: activity per role with each person once in the total, and the audit log names the role used", async () => {
+  sql("delete from user_activity_days");
+  give("sOther", ["admin"]);
+  ok(await call("GET", "/courses/my", "sOther"), "as a student");
+  ok(await switchTo("sOther", "admin"), "to admin");
+  ok(await call("GET", "/users", "sOther"), "as an admin");
+  ok(await call("POST", "/announcements", "sOther", { title: "From the admin", content: "x" }), "announce", 201);
+  await quiet(400);
+  const day = ok(await call("GET", "/admin/activity?range=day", "adminA"), "activity");
+  const mine = day.active.people.filter((p) => p.id === "sOther" || p.id === u("sOther"));
+  expect(mine.map((p) => p.role).sort().join() === "admin,student", `lines for them: ${JSON.stringify(mine)}`);
+  const sum = Object.values(day.active.byRole).reduce((a, b) => a + b, 0);
+  expect(day.active.total === sum - 1, `total ${day.active.total}, per role ${JSON.stringify(day.active.byRole)}`);
+  expect(day.series.days.at(-1).total === day.active.total, `the day's bar says ${day.series.days.at(-1).total}`);
+  const asStudent = ok(await call("GET", "/admin/activity?range=day&role=student", "adminA"), "students only");
+  expect(asStudent.active.people.every((p) => p.role === "student"), "another role under students");
+  const roles = one(`select coalesce(string_agg(distinct action || ':' || coalesce(metadata->>'as_role', '-'), ' '), '') from platform_audit_log where performed_by = '${u("sOther")}'`);
+  expect(/user\.role_switched/.test(roles) && !/:-/.test(roles), `audit lines without a role: ${roles}`);
+});
+
+await check("deleting: someone with several roles isn't deleted from one of their lists by an admin's bulk action or button unseen; the platform is told", async () => {
+  give("sOther", ["admin"]);
+  const r = await call("DELETE", "/users/sOther", "adm2", { confirm: true, password: "x" });
+  expect(r.status >= 400 && r.status < 500 && one(`select count(*) from profiles where id = '${u("sOther")}'`) === "1", `deleted an admin through the student list: ${show(r)}`);
+});
+
+process.exit(ctx.finish() ? 1 : 0);

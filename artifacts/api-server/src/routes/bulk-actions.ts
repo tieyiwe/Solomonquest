@@ -6,7 +6,8 @@ import { must } from "../lib/must";
 import { isDevelopment } from "../lib/runMode";
 import { supabaseAdmin } from "../lib/supabase";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
-import { schoolRoleOf, schoolRolesOf } from "../lib/tenant";
+import { rolesHeldInBy, schoolRoleOf, schoolRolesOf, type SchoolRole } from "../lib/tenant";
+import { SEVERAL_ROLES } from "../lib/ownerRole";
 import { logPlatformAction } from "../lib/auditLog";
 import { PROGRAM_CLOSED, anyClosed } from "../lib/closedPrograms";
 import { invokeRoute, lazyRoute, type InvokeResult } from "../lib/bulkInvoke";
@@ -256,8 +257,8 @@ async function inSchool<T extends Record<string, unknown>>(
  * (someone working in another of their schools right now is still this
  * school's member, as in GET /users).
  */
-async function peopleInSchool(ids: string[], schoolId: string): Promise<Map<string, { id: string; role: string }>> {
-  const roles = await schoolRolesOf(ids, schoolId);
+async function peopleInSchool(ids: string[], schoolId: string, as: SchoolRole[] = []): Promise<Map<string, { id: string; role: string }>> {
+  const roles = await schoolRolesOf(ids, schoolId, as);
   return new Map([...roles].map(([id, role]) => [id, { id, role }]));
 }
 
@@ -275,12 +276,14 @@ bulkRoute("/bulk/users/role", {
   params: (req) => (BULK_ROLES.includes(String(body(req).role)) ? null : `role must be one of ${BULK_ROLES.join(", ")}`),
   auditParams: (req) => ({ role: body(req).role }),
   async scope(req, ids) {
-    const rows = await peopleInSchool(ids, req.schoolId!);
+    const [rows, held] = await Promise.all([peopleInSchool(ids, req.schoolId!), rolesHeldInBy(ids, req.schoolId)]);
     const role = String(body(req).role);
     const out = new Map<string, ItemResult | null>();
     for (const [id, p] of rows) {
       if (id === req.userId) out.set(id, skip(id, "self", "You can't change your own role"));
       else if (p.role === "admin" || p.role === "super_admin") out.set(id, skip(id, "is_admin", "Change an admin's role one at a time"));
+      // One new role would take the others away: theirs are changed one person at a time.
+      else if ((held.get(id)?.length ?? 0) > 1) out.set(id, skip(id, "several_roles", SEVERAL_ROLES.error));
       else if (p.role === "parent") out.set(id, skip(id, "is_parent", "A parent account can't be given a staff or student role"));
       else if (p.role === role) out.set(id, skip(id, "already", "Already has this role"));
       else out.set(id, null);
@@ -331,7 +334,7 @@ bulkRoute("/bulk/users/program", {
   auditParams: (req) => ({ programId: body(req).programId }),
   async scope(req, ids) {
     const programId = String(body(req).programId);
-    const rows = await peopleInSchool(ids, req.schoolId!);
+    const rows = await peopleInSchool(ids, req.schoolId!, ["student"]);
     const courses = must(await supabaseAdmin.from("courses").select("id").eq("program_id", programId).eq("school_id", req.schoolId!));
     const courseIds = (courses ?? []).map((c) => c.id as string);
     const enrolled = new Map<string, number>();
@@ -369,7 +372,7 @@ bulkRoute("/bulk/users/course", {
   auditParams: (req) => ({ courseId: body(req).courseId }),
   async scope(req, ids) {
     const courseId = String(body(req).courseId);
-    const rows = await peopleInSchool(ids, req.schoolId!);
+    const rows = await peopleInSchool(ids, req.schoolId!, ["student"]);
     const enr = must(await supabaseAdmin
       .from("course_enrollments")
       .select("student_id")
@@ -496,7 +499,7 @@ bulkRoute("/bulk/courses/update", {
       // their schools right now is still a teacher here.
       let roleHere: string | null = null;
       try {
-        roleHere = await schoolRoleOf(b.teacherId, req.schoolId);
+        roleHere = await schoolRoleOf(b.teacherId, req.schoolId, ["teacher"]);
       } catch {
         return "Could not check the teacher right now. Please try again.";
       }

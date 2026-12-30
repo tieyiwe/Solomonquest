@@ -1,3 +1,5 @@
+import { learnerIdOf } from "../lib/assistContext";
+import { refuseOwnRecord, isOwnRecord } from "../lib/ownRecords";
 import { withoutHiddenCourses } from "../lib/deletedPrograms";
 import { peopleExported } from "../lib/peopleWatch";
 import { must } from "../lib/must";
@@ -247,13 +249,16 @@ router.put("/courses/:courseId/attendance/roll", requireAuth, async (req: Authen
       .eq("course_id", access.course.id)
       .eq("session_date", d.date));
     const done = new Set((marked ?? []).map((r) => r.student_id as string));
-    entries = ids.filter((id) => !done.has(id)).map((studentId) => ({ studentId, status: "present" as const }));
+    // (Not oneself, for someone who also takes the course.)
+    const own = await isOwnRecord(req, req.userId);
+    entries = ids.filter((id) => !done.has(id) && !(own && id === req.userId)).map((studentId) => ({ studentId, status: "present" as const }));
   } else {
     if (!Array.isArray(body.entries)) {
       res.status(400).json({ error: "entries must be a list" });
       return;
     }
     entries = (body.entries as Row[]).map((e) => ({ studentId: e?.studentId, status: e?.status ?? null, note: e?.note, ...(e?.ageMs !== undefined ? { ageMs: e.ageMs } : {}) }));
+    if (entries.some((e) => e.studentId === req.userId) && (await refuseOwnRecord(req, res, req.userId))) return;
   }
   const result = await saveMarks(access.course, d.date, entries, req.userId!);
   if (!result.ok) {
@@ -401,7 +406,7 @@ router.get("/attendance/my-today", requireAuth, async (req: AuthenticatedRequest
     res.json({ courses: [] });
     return;
   }
-  const { data: enr } = await supabaseAdmin.from("course_enrollments").select("course_id").eq("student_id", req.userId ?? "").eq("status", "active");
+  const { data: enr } = await supabaseAdmin.from("course_enrollments").select("course_id").eq("student_id", learnerIdOf(req.userId)).eq("status", "active");
   const ids = (enr ?? []).map((e) => e.course_id as string);
   if (!ids.length) {
     res.json({ courses: [] });
@@ -419,7 +424,7 @@ router.get("/attendance/my-today", requireAuth, async (req: AuthenticatedRequest
   const [{ data: sessions }, { data: video }, { data: mine }] = await Promise.all([
     supabaseAdmin.from("attendance_sessions").select("course_id, session_date, starts_at").in("course_id", cids).in("session_date", dates),
     supabaseAdmin.from("video_sessions").select("course_id").in("course_id", cids).eq("is_active", true).gte("started_at", liveSince()),
-    supabaseAdmin.from("attendance").select("course_id, session_date, status, checked_in_at").eq("student_id", req.userId ?? "").in("course_id", cids).in("session_date", dates),
+    supabaseAdmin.from("attendance").select("course_id, session_date, status, checked_in_at").eq("student_id", learnerIdOf(req.userId)).in("course_id", cids).in("session_date", dates),
   ]);
   const sessionOf = new Map<string, Row>();
   for (const s of sessions ?? []) if (todayOf.get(s.course_id as string) === s.session_date) sessionOf.set(s.course_id as string, s);
@@ -640,7 +645,7 @@ router.get("/students/:id/attendance", requireAuth, async (req: AuthenticatedReq
   let roleHere: SchoolRole | null = null;
   if (student && role !== "super_admin") {
     try {
-      roleHere = await schoolRoleOf(studentId, req.schoolId);
+      roleHere = await schoolRoleOf(studentId, req.schoolId, ["student"]);
     } catch {
       tenantLookupFailed(res);
       return;

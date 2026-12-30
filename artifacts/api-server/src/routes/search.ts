@@ -1,3 +1,5 @@
+import { learnerIdOf } from "../lib/assistContext";
+import { rolesHeldInBy } from "../lib/tenant";
 import { firstKept, studentsNow } from "../lib/courseLeavers";
 import { Router, type IRouter } from "express";
 import { featuresFor } from "../lib/roleFeatures";
@@ -98,7 +100,7 @@ async function enrolledCourseIds(req: AuthenticatedRequest): Promise<string[]> {
   const { data: enr } = await supabaseAdmin
     .from("course_enrollments")
     .select("course_id")
-    .eq("student_id", req.userId ?? "")
+    .eq("student_id", learnerIdOf(req.userId))
     .eq("status", "active");
   const ids = (enr ?? []).map((e) => e.course_id as string).filter(Boolean);
   if (!ids.length || !req.schoolId) return [];
@@ -274,7 +276,10 @@ async function searchUsers(req: AuthenticatedRequest, q: string): Promise<UserRe
     }
   }
   const shown = rows.slice(0, USER_LIMIT);
+  const held: Map<string, string[]> = schoolId ? await rolesHeldInBy(shown.map((p) => p.id as string), schoolId).catch(() => new Map()) : new Map();
   const roleOf = (p: Record<string, unknown>): string => {
+    const here = held.get(p.id as string);
+    if (here?.length) return here[0];
     if (!schoolId) return (p.role as string | null) ?? "";
     const m = Array.isArray(p.school_memberships) ? p.school_memberships[0] : p.school_memberships;
     return ((m as { role?: string } | undefined)?.role) ?? "";
@@ -294,7 +299,7 @@ async function searchUsers(req: AuthenticatedRequest, q: string): Promise<UserRe
       type: "user" as const,
       id: p.id as string,
       title: [p.first_name, p.last_name].filter(Boolean).join(" ") || (p.internal_email as string) || "Unknown user",
-      subtitle: `${roleOf(p)}${number ? ` · ${number}` : ""}`,
+      subtitle: `${held.get(p.id as string)?.join(", ") ?? roleOf(p)}${number ? ` · ${number}` : ""}`,
       role: roleOf(p),
     };
   });
@@ -356,7 +361,7 @@ async function searchSubmissions(req: AuthenticatedRequest, q: string): Promise<
       .order("submitted_at", { ascending: false, nullsFirst: false })
       .order("id")
       .range(from, to);
-    if (mine) query = query.eq("student_id", req.userId ?? "");
+    if (mine) query = query.eq("student_id", learnerIdOf(req.userId));
     if (role === "teacher") query = query.eq("assignments.courses.teacher_id", req.userId ?? "");
     if (role !== "super_admin") query = query.eq("assignments.courses.school_id", req.schoolId ?? "");
     return query;
@@ -429,7 +434,7 @@ router.get("/search", requireAuth, async (req: AuthenticatedRequest, res): Promi
   // Lists are scrubbed of anything in a deleted program by deletedProgramGate
   // (every item carries its id / courseId).
   // Role Permissions: no results from a feature switched off for this role.
-  const f = await featuresFor(req.schoolId, req.userRole).catch(() => null);
+  const f = await featuresFor(req.schoolId, req.userRole, req.userId).catch(() => null);
   const on = (k: "assignments" | "quizzes" | "announcements" | "applications" | "grades") => (f ? f[k] : false);
   res.json({
     users,

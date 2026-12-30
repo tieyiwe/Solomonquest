@@ -5,7 +5,7 @@ import type { Request, Response } from "express";
 import { supabaseAdmin } from "./supabase";
 import { logger } from "./logger";
 import { onAnswered } from "./onAnswered";
-import { schoolRoleOf, type SchoolRole } from "./tenant";
+import { roleInUse, type SchoolRole } from "./tenant";
 import { isSuspendedIn } from "./memberSuspensions";
 import { logPlatformAction } from "./auditLog";
 import { cleanPath } from "./schoolChangeLog";
@@ -174,10 +174,12 @@ export async function teachersOf(userId: string, role: SchoolRole, schoolId: str
  * THE rule: may this person help that one in this school, as things are now?
  * An admin may help anyone; a teacher their own students and the parents of
  * those. Asked when a request is made and again at every step and every
- * request after it (whyOver). Their roles, or null for no.
+ * request after it (whyOver). Their roles, or null for no. With several roles
+ * in the school it is the one each is USING that counts: an admin who is there
+ * as a student helps nobody, and switching ends the session.
  */
 export async function mayHelp(helperId: string, helpedId: string, schoolId: string, s: Pick<HelpSettings, "teachersHelp">): Promise<{ helperRole: SchoolRole; helpedRole: SchoolRole } | null> {
-  const [helperRole, helpedRole, out1, out2] = await Promise.all([schoolRoleOf(helperId, schoolId), schoolRoleOf(helpedId, schoolId), isSuspendedIn(helperId, schoolId), isSuspendedIn(helpedId, schoolId)]);
+  const [helperRole, helpedRole, out1, out2] = await Promise.all([roleInUse(helperId, schoolId), roleInUse(helpedId, schoolId), isSuspendedIn(helperId, schoolId), isSuspendedIn(helpedId, schoolId)]);
   if (!helperRole || !helpedRole || out1 || out2 || !roleMayHelp(helperRole, helpedRole, s)) return null;
   if (helperRole === "teacher" && !(await teachersOf(helpedId, helpedRole, schoolId)).has(helperId)) return null;
   return { helperRole, helpedRole };

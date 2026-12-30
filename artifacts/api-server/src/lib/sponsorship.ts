@@ -1,8 +1,9 @@
+import { noticeExtraRole } from "./roleNotices";
 import { supabaseAdmin } from "./supabase";
 import { logger } from "./logger";
 import { cleanName, ensureApplicantAccount, normalizeEmail } from "./guestApplications";
 import { cleanPhone, givingTableMissing, GIVING_SETUP_ERROR, loadGivingSettings, minPercentFor, validPercent } from "./givingSettings";
-import { ensureMembership } from "./memberships";
+import { ensureMembership, addMemberRole } from "./memberships";
 import { again, must, mustIfThere } from "./must";
 import { invalidateCachedProfile } from "./profileCache";
 import { schoolRoleOf } from "./tenant";
@@ -293,10 +294,12 @@ export async function connectSponsor(s: SponsorRow, studentId: string, opts: { a
   if (profile?.role === "super_admin" || profile?.role === "platform_supervisor") note = "platform_account";
   else if (accountId === studentId) note = "same_person";
   else {
-    let roleHere = await schoolRoleOf(accountId, s.school_id);
-    if (!roleHere) {
-      await ensureMembership(accountId, s.school_id, "parent", { orThrow: true });
-      roleHere = await schoolRoleOf(accountId, s.school_id);
+    // Someone who is something else here (a teacher who sponsors a student) gets
+    // the parent role as well, once the school allows the access.
+    let roleHere = await schoolRoleOf(accountId, s.school_id, ["parent"]);
+    if (!roleHere || (roleHere !== "parent" && opts.allowAccess)) {
+      await noticeExtraRole(await addMemberRole(accountId, s.school_id, "parent"), accountId, s.school_id, "parent");
+      roleHere = await schoolRoleOf(accountId, s.school_id, ["parent"]);
     }
     if (roleHere === "parent") {
       // Someone with no school yet starts here; anyone else keeps the school they are working in.
@@ -311,8 +314,8 @@ export async function connectSponsor(s: SponsorRow, studentId: string, opts: { a
         .maybeSingle());
       invalidateCachedProfile(accountId);
     }
-    if (roleHere !== "parent") note = "other_role";
-    else if (!opts.allowAccess) note = "existing_account";
+    if (!opts.allowAccess) note = "existing_account";
+    else if (roleHere !== "parent") note = "other_role";
     else {
       const link = must(await supabaseAdmin.from("parent_student_links").select("id").eq("parent_id", accountId).eq("student_id", studentId).maybeSingle());
       if (!link) {

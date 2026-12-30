@@ -1,3 +1,4 @@
+import { learnerIdOf } from "../lib/assistContext";
 import { Router, type IRouter } from "express";
 import { supabaseAdmin } from "../lib/supabase";
 import { msg } from "../i18n";
@@ -622,7 +623,7 @@ router.get("/grades/recent", requireAuth, async (req: AuthenticatedRequest, res)
   const { data, error } = await supabaseAdmin
     .from("submissions")
     .select("id, grade, graded_at, assignments:assignment_id!inner ( title, points_possible, courses:course_id!inner ( title, school_id ) )")
-    .eq("student_id", req.userId ?? "")
+    .eq("student_id", learnerIdOf(req.userId))
     .eq("status", "graded")
     .eq("assignments.courses.school_id", req.schoolId ?? NO_SCHOOL)
     .not("grade", "is", null)

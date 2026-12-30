@@ -45,6 +45,7 @@ import { navIconActive, navIconIdle, navItemActive, navItemBase, navItemIdle, na
 
 import { SchoolLogoTile } from "@/components/brand/SchoolLogo";
 import { SchoolSwitcher, useSchoolsMoreSection } from "@/components/schools/SchoolSwitcher";
+import { StudiesInOtherProfile, useRolesMoreSection } from "@/components/roles/RoleSwitch";
 import { PersonAvatar } from "@/components/common/PersonAvatar";
 import { personName } from "@/lib/initials";
 import { t } from "@/i18n";
@@ -204,11 +205,13 @@ export function StudentLayout({ children, focus = false }: StudentLayoutProps) {
 
   const roleName = user?.role === "staff" ? t("layout.roles.staff") : t("common.roles.student");
   const schoolsSection = useSchoolsMoreSection();
+  const rolesSection = useRolesMoreSection();
   const pageTitle = usePageTitle([
     ...navLinks,
     ...(courses ?? []).map((c: { id: string; title: string }) => ({ href: `/dashboard/student/courses/${c.id}`, label: c.title })),
   ]);
   const moreSections: MoreSection[] = [
+    ...(rolesSection ? [rolesSection] : []),
     ...(schoolsSection ? [schoolsSection] : []),
     { items: bottomNavOverflowLinks.filter((l) => l.href !== "/help").map((l) => ({ href: l.href, label: l.label, icon: l.icon, exact: l.exact })) },
     ...(showCourses ? [{
@@ -259,6 +262,7 @@ export function StudentLayout({ children, focus = false }: StudentLayoutProps) {
 
         <main id="main-content" tabIndex={-1} className={cn("sq-page flex-1 min-w-0 px-4 py-5 md:p-6 lg:p-8 bg-background focus:outline-none", focus ? "pb-8" : "has-bottom-nav md:pb-8 sq-dock-pad")}>
           <EmailVerifyBanner />
+          <StudiesInOtherProfile />
           {children}
         </main>
       </div>

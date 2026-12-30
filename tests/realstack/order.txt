@@ -117,3 +117,4 @@ school-time-zone.sql
 waiting-quizzes-and-video-length.sql
 daily-limits.sql
 receipt-emails.sql
+several-roles.sql

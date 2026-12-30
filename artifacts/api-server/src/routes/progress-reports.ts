@@ -108,7 +108,7 @@ router.get("/at-risk", requireAuth, async (req: AuthenticatedRequest, res): Prom
     return;
   }
 
-  let courseQuery = supabaseAdmin.from("courses").select("id, title").eq("school_id", schoolId);
+  let courseQuery = supabaseAdmin.from("courses").select("id, title").eq("school_id", schoolId).order("title").order("id");
   if (req.userRole === "teacher") courseQuery = courseQuery.eq("teacher_id", req.userId ?? "");
   const { data: courses, error: courseError } = await courseQuery;
   if (courseError) {
@@ -148,7 +148,7 @@ router.get("/at-risk", requireAuth, async (req: AuthenticatedRequest, res): Prom
  * "All my schools" overview; the caller has already checked access.
  */
 export async function schoolAtRiskCount(schoolId: string): Promise<number> {
-  const { data: courses, error } = await supabaseAdmin.from("courses").select("id, title").eq("school_id", schoolId);
+  const { data: courses, error } = await supabaseAdmin.from("courses").select("id, title").eq("school_id", schoolId).order("title").order("id");
   if (error) throw new Error(error.message);
   const payload = (await atRiskCache.wrap(`${schoolId}:admin:`, () =>
     computeAtRisk(schoolId, (courses ?? []).map((c) => c.id as string), courses ?? []),
@@ -176,7 +176,7 @@ async function computeAtRisk(schoolId: string, courseIds: string[], courses: Rec
   }
   // Only actual students of this school (enrollments can outlive a role
   // change), including those working in another of their schools right now.
-  const rolesHere = await schoolRolesOf(ids, schoolId);
+  const rolesHere = await schoolRolesOf(ids, schoolId, ["student"]);
   const profileById = new Map(
     profiles.filter((p) => rolesHere.get(p.id as string) === "student").map((p) => [p.id as string, p])
   );
@@ -230,7 +230,7 @@ router.get("/students/:id/progress-report", requireAuth, async (req: Authenticat
   let roleHere: SchoolRole | null = null;
   if (student && role !== "super_admin") {
     try {
-      roleHere = await schoolRoleOf(studentId, req.schoolId);
+      roleHere = await schoolRoleOf(studentId, req.schoolId, ["student"]);
     } catch {
       tenantLookupFailed(res);
       return;

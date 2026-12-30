@@ -1,3 +1,4 @@
+import { noticeExtraRole } from "./roleNotices";
 import { schoolToday } from "./schoolDay";
 import { appUrl } from "./appUrl";
 import { linkWithSchool } from "./notificationSchool";
@@ -7,7 +8,7 @@ import { logger } from "./logger";
 import { must, mustIfThere } from "./must";
 import { withoutHiddenCourses } from "./deletedPrograms";
 import { enrollStudentInCourse } from "./enrollment";
-import { ensureMembership, upsertMembership } from "./memberships";
+import { ensureMembership, upsertMembership, addMemberRole } from "./memberships";
 import { invalidateCachedProfile } from "./profileCache";
 import { isFeatureEnabled } from "./featureFlags";
 import { escapeHtml, sendEmailOrThrow } from "./email";
@@ -604,24 +605,13 @@ export async function runApprovalSideEffects(app: Record<string, unknown>, plan:
   // back to this school's and the enrolments below sit in their school.
   let profileOutcome: ApprovalOutcome["profile"] = { action: "keep_role", role: null, movedFromOtherSchool: false };
   if (plan.action === "make_student") {
-    // Guarded: only an account that is a student or has no role is changed,
-    // whatever happened since the plan was made.
-    const changed = must(await supabaseAdmin
-      .from("profiles")
-      .update({ role: "student", school_id: schoolId })
-      .eq("id", applicantId)
-      .or("role.is.null,role.eq.student")
-      // PostgREST re-applies an or=() filter to the RETURNING rows, so the
-      // column it tests must be selected (or the update fails with 42703).
-      .select("id, role")
-      .maybeSingle());
-    // A student of another school keeps that membership too (they can
-    // switch back); this school becomes their active one. A role they have
-    // HERE other than student (an admin, the owner, a teacher) is never
-    // overwritten: upsertMembership replaces the role.
-    const roleHere = changed ? await schoolRoleOf(applicantId, schoolId) : null;
-    if (changed && (!roleHere || roleHere === "student")) await upsertMembership(applicantId, schoolId, "student", { orThrow: true });
-    invalidateCachedProfile(applicantId);
+    // Only an account that is a student or has no role starts working here,
+    // whatever happened since the plan was made. The student role is ADDED:
+    // the school they came from keeps them (they can switch back), and so does
+    // any other role they were given here meanwhile.
+    const now = must(await supabaseAdmin.from("profiles").select("role").eq("id", applicantId).maybeSingle());
+    const changed = !!now && (!now.role || now.role === "student");
+    if (changed) await noticeExtraRole(await addMemberRole(applicantId, schoolId, "student", { use: true }), applicantId, schoolId, "student");
     profileOutcome = { action: changed ? "make_student" : "keep_role", role: changed ? "student" : null, movedFromOtherSchool: !!changed && plan.movedFromOtherSchool };
     if (changed && plan.movedFromOtherSchool) {
       logPlatformAction({
@@ -635,20 +625,11 @@ export async function runApprovalSideEffects(app: Record<string, unknown>, plan:
   } else if (plan.action === "keep_role") {
     profileOutcome = { action: "keep_role", role: plan.role, movedFromOtherSchool: false };
   } else if (plan.action === "add_student") {
-    // Staff, a teacher or a parent of another school: a student membership
-    // here (never replacing a role they may have been given here meanwhile),
-    // and their active school and roles elsewhere stay as they are. A role
-    // with no school at all starts working here as a student.
-    must(await supabaseAdmin
-      .from("profiles")
-      .update({ role: "student", school_id: schoolId })
-      .eq("id", applicantId)
-      .is("school_id", null)
-      .or("role.is.null,role.not.in.(super_admin,platform_supervisor)")
-      .select("id, role")
-      .maybeSingle());
-    await ensureMembership(applicantId, schoolId, "student", { orThrow: true });
-    invalidateCachedProfile(applicantId);
+    // They are something else already, here or in another school: the student
+    // role is added, and their other roles and active school stay as they are.
+    // Someone with no school at all starts working here as a student.
+    const now = must(await supabaseAdmin.from("profiles").select("school_id").eq("id", applicantId).maybeSingle());
+    await noticeExtraRole(await addMemberRole(applicantId, schoolId, "student", { use: !now?.school_id }), applicantId, schoolId, "student");
     profileOutcome = { action: "add_student", role: "student", movedFromOtherSchool: false };
   }
 
@@ -664,7 +645,9 @@ export async function runApprovalSideEffects(app: Record<string, unknown>, plan:
   // courses; a stand-alone course's own price is charged there). Not in those
   // of a program in Deleted programs, when they chose from others as well.
   const courseIds = (await withoutHiddenCourses((await applicationCourseIds(app)).map((course_id) => ({ course_id })))).map((c) => c.course_id);
-  for (const courseId of courseIds) await enrollStudentInCourse(courseId, applicantId);
+  // Nor in one they teach themselves (a teacher who studies here too).
+  const taught = new Set((must(await supabaseAdmin.from("courses").select("id").eq("teacher_id", applicantId).in("id", courseIds)) ?? []).map((c) => c.id as string));
+  for (const courseId of courseIds) if (!taught.has(courseId)) await enrollStudentInCourse(courseId, applicantId);
 
   // 4. In-app notification.
   const { data: school } = await supabaseAdmin.from("schools").select("name").eq("id", schoolId).maybeSingle();

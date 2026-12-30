@@ -1,3 +1,4 @@
+import { rolesHeldIn, rolesHeldInBy } from "../lib/tenant";
 import { paymentRecordsOf } from "../lib/paymentRecords";
 import { typedTitle } from "../lib/confirmPassword";
 import { describePurgeError } from "../lib/purgeErrors";
@@ -17,8 +18,8 @@ import { logger } from "../lib/logger";
 import { openAndTellSoon } from "../lib/scheduledOpenings";
 import { notifyUsers } from "../lib/notifications";
 import { msg } from "../i18n";
-import { becameOwner, OWNS_SCHOOL, refuseOwnerDemotion, refuseParentRole } from "../lib/ownerRole";
-import { clearTestMode, closeOpenInvitations, isMembershipRole, memberIdsWithRole, schoolHeadcount, setMemberRole, unassignFromSchoolCourses, upsertMembership } from "../lib/memberships";
+import { becameOwner, OWNS_SCHOOL, refuseOwnerDemotion, refuseParentRole, SEVERAL_ROLES } from "../lib/ownerRole";
+import { clearTestMode, closeOpenInvitations, isMembershipRole, memberIdsWithRole, schoolHeadcount, sortRoles, setMemberRole, unassignFromSchoolCourses, upsertMembership, heldRolesTable, countPeopleHolding } from "../lib/memberships";
 import { invalidateCachedProfile, invalidateCachedProfilesForSchool } from "../lib/profileCache";
 import { invalidateFeatureCache } from "../lib/featureFlags";
 import { isMissingRelation } from "../lib/tuitionLedger";
@@ -92,14 +93,9 @@ router.get(
         // counting them here made a deleted school look like it was still there.
         supabaseAdmin.from("schools").select("id", { count: "exact", head: true }).is("deleted_at", null),
         supabaseAdmin.from("profiles").select("id", { count: "exact", head: true }),
-        supabaseAdmin
-          .from("profiles")
-          .select("id", { count: "exact", head: true })
-          .eq("role", "student"),
-        supabaseAdmin
-          .from("profiles")
-          .select("id", { count: "exact", head: true })
-          .eq("role", "teacher"),
+        // By the roles people hold: someone who also helps as staff is still a student while they do.
+        countPeopleHolding("student"),
+        countPeopleHolding("teacher"),
         // ...and so did its courses, enrolments and applications, which the Analytics page leaves out.
         supabaseAdmin.from("courses").select("id, schools!inner(id)", { count: "exact", head: true }).is("schools.deleted_at", null),
         supabaseAdmin.from("course_enrollments").select("student_id, courses!inner(schools!inner(id))", { count: "exact", head: true }).is("courses.schools.deleted_at", null),
@@ -132,7 +128,7 @@ router.get(
       // Active schools: schools with at least 1 student, by membership (a
       // student working in another of their schools right now is one too).
       const { data: activeSchoolRows } = await supabaseAdmin
-        .from("school_memberships")
+        .from(await heldRolesTable())
         .select("school_id")
         .eq("role", "student");
 
@@ -251,7 +247,7 @@ router.get(
           ? supabaseAdmin.from("profiles").select("*").in("id", ownerIds)
           : Promise.resolve({ data: [] as Record<string, unknown>[] }),
         schoolIds.length
-          ? supabaseAdmin.from("school_memberships").select("school_id, role").in("school_id", schoolIds).then((x) => must(x) as { school_id: string; role: string }[] | null)
+          ? heldRolesTable().then((table) => supabaseAdmin.from(table).select("school_id, role").in("school_id", schoolIds)).then((x) => must(x) as { school_id: string; role: string }[] | null)
           : Promise.resolve([] as { school_id: string; role: string }[]),
         schoolIds.length
           ? supabaseAdmin.from("courses").select("school_id").in("school_id", schoolIds).then((x) => ({ data: must(x) }))
@@ -442,6 +438,7 @@ router.get(
 
       const members = (usersRes.data ?? []) as { user_id: string; role: string; created_at: string | null }[];
       const ids = members.map((m) => m.user_id);
+      const held = await rolesHeldInBy(ids, id).catch(() => new Map<string, string[]>());
       const names = new Map<string, { first_name: string | null; last_name: string | null }>();
       for (let i = 0; i < ids.length; i += 200) {
         const { data } = await supabaseAdmin.from("profiles").select("id, first_name, last_name").in("id", ids.slice(i, i + 200));
@@ -454,7 +451,8 @@ router.get(
           id: m.user_id,
           first_name: names.get(m.user_id)?.first_name ?? null,
           last_name: names.get(m.user_id)?.last_name ?? null,
-          role: m.role,
+          role: held.get(m.user_id)?.[0] ?? m.role,
+          roles: held.get(m.user_id) ?? [m.role],
           member_number: numbers.get(m.user_id) ?? null,
           joined_at: m.created_at,
         })),
@@ -761,8 +759,18 @@ router.get(
         : { data: [] as { id: string; name: string }[] };
       const schoolNameById = new Map((schoolsForUsers ?? []).map((s) => [s.id, s.name as string]));
 
+      // Everything each of them is in the school they work in (`role`: the one in use now).
+      const heldRows = profiles.length
+        ? must(await supabaseAdmin.from(await heldRolesTable()).select("user_id, school_id, role").in("user_id", profiles.map((p) => p.id as string))) as { user_id: string; school_id: string; role: string }[] | null
+        : [];
+      const rolesHere = (p: { id: unknown; school_id: unknown; role: unknown }) => {
+        const held = (heldRows ?? []).filter((r) => r.user_id === p.id && r.school_id === p.school_id).map((r) => r.role).filter(isMembershipRole);
+        return held.length && isMembershipRole(p.role as string) ? sortRoles(held) : [p.role as string];
+      };
+
       const enriched = (profiles ?? []).map((p) => ({
         id: p.id,
+        roles: rolesHere(p),
         name: `${p.first_name ?? ""} ${p.last_name ?? ""}`.trim(),
         email: p.email ?? null,
         internal_email: p.internal_email,
@@ -843,6 +851,10 @@ router.patch(
       if (profile.school_id && isMembershipRole(role) && isMembershipRole(profile.role)) {
         let was: string | null;
         try {
+          if ((await rolesHeldIn(id, profile.school_id as string)).length > 1) {
+            res.status(409).json(SEVERAL_ROLES);
+            return;
+          }
           was = await setMemberRole(id, profile.school_id as string, role);
         } catch (err) {
           if (becameOwner(err)) {
@@ -1991,7 +2003,7 @@ router.post(
         .from("schools").select("owner_id").eq("id", archiveEntry.school_id).maybeSingle());
       if (restoredSchool && !(restoredSchool as { owner_id: string | null }).owner_id) {
         const admins = must(await supabaseAdmin
-          .from("school_memberships")
+          .from(await heldRolesTable())
           .select("user_id, created_at")
           .eq("school_id", archiveEntry.school_id)
           .eq("role", "admin")

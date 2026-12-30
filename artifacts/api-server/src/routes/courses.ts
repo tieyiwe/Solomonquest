@@ -1,3 +1,5 @@
+import { learnerIdOf } from "../lib/assistContext";
+import { takesCourse, teachesCourse, TAKES_COURSE, TEACHES_COURSE } from "../lib/ownRecords";
 import { signCourseCopies } from "../lib/deletedWork";
 import { typedTitle } from "../lib/confirmPassword";
 import { Router, type IRouter, type Response } from "express";
@@ -74,7 +76,8 @@ async function assertCanManageCourse(
  */
 async function assertTeacherInSchool(
   teacherId: string,
-  schoolId: string | null | undefined
+  schoolId: string | null | undefined,
+  courseId?: string,
 ): Promise<string | null> {
   const { data: teacher } = await supabaseAdmin
     .from("profiles")
@@ -86,6 +89,7 @@ async function assertTeacherInSchool(
   const roleHere = await schoolRoleOf(teacherId, schoolId);
   if (!roleHere) return "That teacher is not in this school";
   if (roleHere === "student" || roleHere === "parent") return "Only staff can be assigned as a course teacher";
+  if (courseId && (await takesCourse(teacherId, courseId))) return TAKES_COURSE.error;
   return null;
 }
 
@@ -205,7 +209,7 @@ router.get("/courses/my", requireAuth, async (req: AuthenticatedRequest, res): P
   const { data: enrollments, error: enrollErr } = await supabaseAdmin
     .from("course_enrollments")
     .select("course_id")
-    .eq("student_id", userId ?? "")
+    .eq("student_id", learnerIdOf(userId))
     .eq("status", "active");
 
   if (enrollErr) {
@@ -507,7 +511,7 @@ router.patch("/courses/:id", requireAuth, async (req: AuthenticatedRequest, res)
   }
 
   if (teacherId) {
-    const teacherError = await assertTeacherInSchool(teacherId, access.schoolId);
+    const teacherError = await assertTeacherInSchool(teacherId, access.schoolId, id);
     if (teacherError) {
       res.status(400).json({ error: teacherError });
       return;
@@ -796,7 +800,7 @@ router.get("/courses/:id/students", requireAuth, async (req: AuthenticatedReques
       .from("course_enrollments")
       .select("course_id")
       .eq("course_id", id)
-      .eq("student_id", req.userId ?? "")
+      .eq("student_id", learnerIdOf(req.userId))
       .eq("status", "active")
       .maybeSingle();
     isEnrolledStudent = !!ownEnrollment;
@@ -879,7 +883,7 @@ router.post("/courses/:id/enroll", requireAuth, async (req: AuthenticatedRequest
   // their schools right now).
   let roleHere: SchoolRole | null;
   try {
-    roleHere = await schoolRoleOf(String(studentId), access.schoolId);
+    roleHere = await schoolRoleOf(String(studentId), access.schoolId, ["student"]);
   } catch {
     tenantLookupFailed(res);
     return;
@@ -893,6 +897,11 @@ router.post("/courses/:id/enroll", requireAuth, async (req: AuthenticatedRequest
   // billed the course's tuition) by anyone who manages the course.
   if (roleHere !== "student") {
     res.status(400).json({ code: "not_student", error: "Only students can be enrolled in a course" });
+    return;
+  }
+
+  if (await teachesCourse(String(studentId), id)) {
+    res.status(409).json(TEACHES_COURSE);
     return;
   }
 

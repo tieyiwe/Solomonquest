@@ -1,3 +1,4 @@
+import { learnerIdOf } from "../lib/assistContext";
 import { Router, type IRouter } from "express";
 import { featuresFor } from "../lib/roleFeatures";
 import { supabaseAdmin } from "../lib/supabase";
@@ -149,7 +150,7 @@ router.get("/calendar", requireAuth, async (req: AuthenticatedRequest, res): Pro
       const { data: extRows, error: extError } = await supabaseAdmin
         .from("assignment_extensions")
         .select("*")
-        .eq("student_id", userId);
+        .eq("student_id", learnerIdOf(userId));
       if (!extError) {
         for (const r of extRows ?? []) extByAssignment.set(r.assignment_id as string, mapExtension(r));
       }
@@ -277,7 +278,7 @@ router.get("/calendar", requireAuth, async (req: AuthenticatedRequest, res): Pro
   events.sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
 
   // Role Permissions: nothing from a feature switched off for this role.
-  const feats = await featuresFor(req.schoolId, req.userRole).catch(() => null);
+  const feats = await featuresFor(req.schoolId, req.userRole, req.userId).catch(() => null);
   // (A failed lookup hides them rather than show what may be switched off.)
   const shown = (type: string) =>
     type.startsWith("assignment_") ? !!feats?.assignments : type.startsWith("quiz_") ? !!feats?.quizzes : type === "video_session" ? !!feats?.video : true;

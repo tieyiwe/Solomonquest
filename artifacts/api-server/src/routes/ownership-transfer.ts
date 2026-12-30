@@ -97,7 +97,7 @@ async function ownerAccess(req: AuthenticatedRequest, res: Response, opts: { sup
     }
     return { as: "super_admin", school };
   }
-  if (!school || school.deleted_at || !req.userId || school.owner_id !== req.userId || req.schoolId !== school.id) {
+  if (!school || school.deleted_at || !req.userId || school.owner_id !== req.userId || req.schoolId !== school.id || req.userRole !== "admin") {
     deny();
     return null;
   }

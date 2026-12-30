@@ -1,3 +1,5 @@
+import { learnerIdOf } from "../lib/assistContext";
+import { refuseOwnRecord } from "../lib/ownRecords";
 import { schoolToday } from "../lib/schoolDay";
 import { appUrl } from "../lib/appUrl";
 import { Router, type IRouter } from "express";
@@ -455,7 +457,10 @@ router.post("/tuition-payments", requireAuth, async (req: AuthenticatedRequest, 
   // Only a student of the school, or an applicant to it, starts a charge on
   // their own account. A parent, teacher, staff member or admin clicking Pay
   // on the apply page used to put a tuition debt on their own account.
-  const callerRole = await schoolRoleOf(req.userId, plan.school_id as string).catch(() => undefined);
+  // In the school they are working in, the role they are using is the one that counts.
+  const callerRole = plan.school_id === req.schoolId && req.userRole
+    ? req.userRole
+    : await schoolRoleOf(req.userId, plan.school_id as string, ["student"]).catch(() => undefined);
   if (callerRole === undefined) {
     tenantLookupFailed(res);
     return;
@@ -673,6 +678,7 @@ router.post(
     // page's test-mode fallback. Only school staff recording money they
     // received ("Mark paid") stay allowed there; the test path needs
     // ALLOW_SIMULATED_PAYMENTS=true.
+    if (isSchoolStaff && isOwnPayment && (await refuseOwnRecord(req, res, req.userId))) return;
     const simulationAllowed =
       isDevelopment || process.env.ALLOW_SIMULATED_PAYMENTS === "true";
     if (!(isSchoolStaff && !isOwnPayment) && !simulationAllowed) {
@@ -956,7 +962,7 @@ router.get("/tuition-payments/me", requireAuth, async (req: AuthenticatedRequest
   const { data: payments, error } = await supabaseAdmin
     .from("tuition_payments")
     .select("*")
-    .eq("student_id", req.userId ?? "")
+    .eq("student_id", learnerIdOf(req.userId))
     .eq("school_id", req.schoolId)
     .order("created_at", { ascending: false });
 

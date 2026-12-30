@@ -1,3 +1,4 @@
+import { learnerIdOf } from "../lib/assistContext";
 import { deleteWork } from "../lib/deletedWork";
 import { Router, type IRouter } from "express";
 import { supabaseAdmin } from "../lib/supabase";
@@ -106,7 +107,7 @@ async function assertCanManageAssignmentCourse(
       ? { ok: true }
       : { ok: false, status: 403, error: "Forbidden" };
   }
-  if (course.teacher_id !== userId) return { ok: false, status: 403, error: "You do not have permission to manage this assignment" };
+  if (role !== "teacher" || course.teacher_id !== userId) return { ok: false, status: 403, error: "You do not have permission to manage this assignment" };
   // Their course in another of their schools: managed from that school.
   const { data: me } = await supabaseAdmin.from("profiles").select("school_id").eq("id", userId ?? "").single();
   return me?.school_id === course.school_id ? { ok: true } : { ok: false, status: 404, error: "Course not found" };
@@ -316,7 +317,7 @@ async function withStudentView<T extends { id: unknown; dueDate: unknown }>(
 async function gradesHidden(req: AuthenticatedRequest): Promise<boolean> {
   try {
     // Nor on a helper's screen before the student allowed "Grades and records".
-    return !(await roleFeatureAllowed(req.schoolId, req.userRole, "grades")) || !(await helperMaySee(req, "records"));
+    return !(await roleFeatureAllowed(req.schoolId, req.userRole, "grades", req.userId)) || !(await helperMaySee(req, "records"));
   } catch {
     return true; // can't tell: don't show a mark the school may have hidden
   }
@@ -349,7 +350,7 @@ async function courseViewAccess(
       .from("course_enrollments")
       .select("course_id")
       .eq("course_id", courseId)
-      .eq("student_id", req.userId ?? "")
+      .eq("student_id", learnerIdOf(req.userId))
       .eq("status", "active")
       .maybeSingle();
     return enrollment ? { ok: true, includeDrafts: false } : { ok: false };
@@ -392,7 +393,7 @@ router.get("/assignments/pending", requireAuth, async (req: AuthenticatedRequest
   const { data: submitted } = await supabaseAdmin
     .from("submissions")
     .select("assignment_id")
-    .eq("student_id", userId ?? "")
+    .eq("student_id", learnerIdOf(userId))
     .in("status", ["submitted", "graded"]);
 
   const submittedIds = new Set((submitted ?? []).map((s: Record<string, unknown>) => s.assignment_id as string));
@@ -751,7 +752,7 @@ router.get("/assignments/:id/watch-progress", requireAuth, async (req: Authentic
       .from("video_watch_progress")
       .select("max_watched_seconds, duration_seconds, watched_percent, completed")
       .eq("assignment_id", assignmentId)
-      .eq("student_id", req.userId)
+      .eq("student_id", learnerIdOf(req.userId))
       .maybeSingle(),
     loadWatchAssignment(assignmentId),
   ]);

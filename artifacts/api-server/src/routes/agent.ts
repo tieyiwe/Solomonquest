@@ -7,7 +7,7 @@ import { getAnthropicClient, AGENT_MODEL, AGENT_MODEL_FAST } from "../lib/anthro
 import { sendBroadcastEmail } from "../lib/email";
 import { recipientLocales } from "../i18n";
 import { schoolMemberIds } from "../lib/notifications";
-import { announcementProblem, notifyAnnouncementAudience } from "./announcements";
+import { announcementProblem, mayPost, notifyAnnouncementAudience } from "./announcements";
 import { isFeatureEnabled } from "../lib/featureFlags";
 import { isHiddenCourse, withoutHiddenCourses } from "../lib/deletedPrograms";
 import { suspendedInSchool } from "../lib/memberSuspensions";
@@ -22,9 +22,9 @@ import type Anthropic from "@anthropic-ai/sdk";
 /** The Role Permissions switch each of the assistant's actions falls under. */
 const TOOL_FEATURES: Record<string, RoleFeature> = {
   create_reminder: "reminders",
-  create_announcement: "announcements",
-  post_forum_note: "forum",
-  send_broadcast: "messages",
+  create_announcement: "announcements", // and who may post: mayPost
+  post_forum_note: "forum_post",
+  send_broadcast: "messages_send",
 };
 
 /** The most people one broadcast reaches. */
@@ -686,7 +686,7 @@ router.post(
       if (toolFeature) {
         let allowed: boolean;
         try {
-          allowed = await roleFeatureAllowed(schoolId, userRole, toolFeature);
+          allowed = await roleFeatureAllowed(schoolId, userRole, toolFeature, userId);
         } catch {
           res.status(503).json({ error: "Service temporarily unavailable. Please try again." });
           return;
@@ -801,16 +801,8 @@ router.post(
           res.status(400).json(problem);
           return;
         }
-        if (userRole !== "admin" && userRole !== "super_admin" && userRole !== "teacher") {
-          res.status(403).json({ error: "Not authorized to post announcements" });
-          return;
-        }
-        // Same rule as POST /announcements: teachers post to a course they
-        // teach, never school-wide.
-        if (userRole === "teacher" && !course_id) {
-          res.status(403).json({ error: "Teachers post announcements to a course" });
-          return;
-        }
+        // Same rule as POST /announcements.
+        if (!(await mayPost(req, res, !!course_id))) return;
 
         // Security: course_id was never checked against the caller — a
         // teacher/admin could attach an announcement to any other school's

@@ -61,6 +61,8 @@ async function readerOf(req: AuthenticatedRequest): Promise<SopReader> {
   if (!req.userId || !req.schoolId || isViewOnly(req)) return {};
   // School assist: the super admin helps with the owner's work too.
   if (req.assistSession) return { isOwner: true };
+  // The owner's own guides, while they work as an admin (several-roles.sql): not in their teacher or student profile.
+  if (req.userRole !== "admin") return {};
   try {
     return { isOwner: await isSchoolOwner(req.userId, req.schoolId) };
   } catch {

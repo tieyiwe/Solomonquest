@@ -1,7 +1,9 @@
+import { RolesDialog } from "@/components/roles/RolesDialog";
+import { roleLabel } from "@/lib/roleHome";
 import { useLatest } from "@/lib/latest";
 import { PrerequisiteAsk, prerequisiteMissing, type PrerequisiteMissing } from "@/components/admin/PrerequisiteFields";
 import { liftSuspension } from "@/components/accounting/DisputesTab";
-import { useState, useEffect } from "react";
+import { Fragment, useState, useEffect } from "react";
 import { OwnerPowersCard } from "@/components/ownerPowers/ownerPowers";
 import { Link } from "wouter";
 import { AdminLayout } from "@/components/layout/AdminLayout";
@@ -10,7 +12,6 @@ import { TeacherDetailDialog } from "@/components/TeacherDetailDialog";
 import { MessagePersonButton, MessagePersonMenuItem, type MessageTarget } from "@/components/chat/MessagePerson";
 import {
   useListUsers,
-  useUpdateUserRole,
   useListPrograms,
   useListCourses,
   getListUsersQueryKey,
@@ -81,6 +82,7 @@ import {
   UserRound,
   FileText,
   BookOpen,
+  ShieldCheck,
 } from "lucide-react";
 import {
   DropdownMenu,
@@ -404,7 +406,12 @@ function AddToProgramButton({
   );
 }
 
-type UserLike = { id: string; role?: string | null; firstName?: string | null; lastName?: string | null; email?: string | null; isSuspended?: boolean | null; suspendedHere?: boolean | null };
+type UserLike = { id: string; role?: string | null; roles?: string[] | null; firstName?: string | null; lastName?: string | null; email?: string | null; isSuspended?: boolean | null; suspendedHere?: boolean | null };
+
+/** Every role they hold in this school, highest first (`role` is the one this list is about). */
+const heldBy = (u: UserLike): string[] => (u.roles?.length ? u.roles : u.role ? [u.role] : []);
+const roleBadges = (u: UserLike) => <span className="flex flex-wrap gap-1" data-testid={`roles-held-${u.id}`}>{(heldBy(u).length ? heldBy(u) : [null]).map((r) => <Fragment key={r ?? "none"}>{roleBadge(r)}</Fragment>)}</span>;
+const rolesInWords = (u: UserLike): string => heldBy(u).map((r) => roleLabel(r)).join(", ");
 
 /** "Suspended" beside someone this school has closed out (Accounting, Disputes). */
 function SuspendedBadge({ user }: { user: UserLike }) {
@@ -422,7 +429,7 @@ function messageTarget(user: UserLike): MessageTarget {
 }
 
 /** Permanently deletes a student, teacher, parent or staff member (type their name to confirm). */
-function DeleteUserDialog({ userId, userName, open, onOpenChange }: { userId: string; userName: string } & ControlledProps) {
+function DeleteUserDialog({ userId, userName, roles, open, onOpenChange }: { userId: string; userName: string; roles?: string } & ControlledProps) {
   const queryClient = useQueryClient();
   const [typed, setTyped] = useState("");
   const [loading, setLoading] = useState(false);
@@ -459,6 +466,7 @@ function DeleteUserDialog({ userId, userName, open, onOpenChange }: { userId: st
           <AlertDialogDescription>{t("admin.users.deleteBody")}</AlertDialogDescription>
         </AlertDialogHeader>
         <p className="text-sm font-medium text-destructive">{t("admin.users.deleteWarning")}</p>
+        {roles && <p className="rounded-lg border border-warning/40 bg-warning/5 px-3 py-2 text-sm" role="note" data-testid="delete-several-roles">{t("roles.dialog.severalDelete", { roles })}</p>}
         <div className="space-y-1.5">
           <Label htmlFor={`del-${userId}`}>{t("admin.users.deleteTypeName", { name: userName })}</Label>
           <Input id={`del-${userId}`} value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" data-testid="delete-user-confirm" />
@@ -496,7 +504,8 @@ function RowActions({ user, onViewDetails }: { user: UserLike; onViewDetails?: (
     }
   };
   const canViewAs = user.role === "student" || user.role === "teacher" || user.role === "staff";
-  const canDelete = ["student", "teacher", "parent", "staff"].includes(String(user.role ?? ""));
+  // An admin is never deleted from here, whichever list they are shown in.
+  const canDelete = heldBy(user).length > 0 && heldBy(user).every((r) => ["student", "teacher", "parent", "staff"].includes(r));
   const close = (o: boolean) => { if (!o) setDialog(null); };
   return (
     <>
@@ -552,7 +561,7 @@ function RowActions({ user, onViewDetails }: { user: UserLike; onViewDetails?: (
       <PasswordResetButton userId={user.id} userName={name} open={dialog === "reset"} onOpenChange={close} />
       {canViewAs && <ViewAsButton userId={user.id} userName={name} role={user.role!} open={dialog === "viewAs"} onOpenChange={close} />}
       {user.role === "student" && <AddToProgramButton studentId={user.id} studentName={name} open={dialog === "program"} onOpenChange={close} />}
-      {canDelete && <DeleteUserDialog userId={user.id} userName={name} open={dialog === "delete"} onOpenChange={close} />}
+      {canDelete && <DeleteUserDialog userId={user.id} userName={name} roles={heldBy(user).length > 1 ? rolesInWords(user) : undefined} open={dialog === "delete"} onOpenChange={close} />}
     </>
   );
 }
@@ -590,7 +599,7 @@ function UserBulkActions({ role, users, selection }: { role?: string; users: Use
   const exportSelected = () => {
     downloadCsv(`${role ?? "users"}-selected.csv`, [
       [t("admin.users.csvFirstName"), t("admin.users.csvLastName"), t("admin.users.csvEmail"), t("admin.users.csvRole"), t("admin.users.csvStudentId")],
-      ...selection.selectedIds.map((id) => byId.get(id)).filter((u): u is UserRow => !!u).map((u) => [u.firstName ?? "", u.lastName ?? "", u.email ?? "", u.role ?? "", u.uniqueStudentId ?? ""]),
+      ...selection.selectedIds.map((id) => byId.get(id)).filter((u): u is UserRow => !!u).map((u) => [u.firstName ?? "", u.lastName ?? "", u.email ?? "", rolesInWords(u), u.uniqueStudentId ?? ""]),
     ]);
   };
 
@@ -601,7 +610,7 @@ function UserBulkActions({ role, users, selection }: { role?: string; users: Use
         selection={selection}
         label={t("bulk.users.barLabel")}
         actions={[
-          ...(role !== "parent" ? [{ key: "role", label: t("bulk.users.changeRole"), icon: Users, onClick: () => open("role"), testId: "bulk-users-role" }] : []),
+          ...(role !== "parent" && role !== "admin" ? [{ key: "role", label: t("bulk.users.changeRole"), icon: Users, onClick: () => open("role"), testId: "bulk-users-role" }] : []),
           ...(isStudents
             ? [
                 { key: "program", label: t("bulk.users.addToProgram"), icon: GraduationCap, onClick: () => open("program"), testId: "bulk-users-program" },
@@ -609,7 +618,7 @@ function UserBulkActions({ role, users, selection }: { role?: string; users: Use
               ]
             : []),
           { key: "export", label: t("bulk.users.export"), icon: Download, onClick: exportSelected, testId: "bulk-users-export" },
-          { key: "delete", label: t("bulk.users.delete"), icon: Trash2, onClick: () => open("delete"), variant: "destructive" as const, testId: "bulk-users-delete" },
+          ...(role !== "admin" ? [{ key: "delete", label: t("bulk.users.delete"), icon: Trash2, onClick: () => open("delete"), variant: "destructive" as const, testId: "bulk-users-delete" }] : []),
         ]}
       />
 
@@ -633,6 +642,7 @@ function UserBulkActions({ role, users, selection }: { role?: string; users: Use
               </SelectContent>
             </Select>
             <p className="text-xs text-muted-foreground">{t("bulk.users.roleAdminNote")}</p>
+            <p className="text-xs text-muted-foreground">{t("roles.dialog.bulkNote")}</p>
           </div>
         </BulkRunDialog>
       )}
@@ -701,7 +711,6 @@ function UserTable({
 }) {
   const queryClient = useQueryClient();
   const { data: users, isLoading, refetch } = useListUsers(role ? { role } : undefined);
-  const updateUserRole = useUpdateUserRole();
   const [viewStudentId, setViewStudentId] = useState<string | null>(null);
   const [viewTeacherId, setViewTeacherId] = useState<string | null>(null);
   const [testModeOverrides, setTestModeOverrides] = useState<
@@ -714,26 +723,7 @@ function UserTable({
   });
   const selection = useBulkSelection(filtered.map((u) => u.id));
 
-  // The role being saved: shown at once, and given back when it is refused
-  // (the drop-down kept showing the refused role, and after a change made
-  // elsewhere, in bulk or on the phone card, the one from before).
-  const [savingRole, setSavingRole] = useState<{ id: string; role: string } | null>(null);
-  const handleRoleChange = (userId: string, newRole: string) => {
-    setSavingRole({ id: userId, role: newRole });
-    updateUserRole.mutate(
-      { id: userId, data: { role: newRole } },
-      {
-        onSuccess: () => {
-          toast.success(t("admin.users.roleUpdated"));
-          void queryClient.invalidateQueries({ queryKey: getListUsersQueryKey() }).finally(() => setSavingRole(null));
-        },
-        onError: (err: any) => {
-          setSavingRole(null);
-          toast.error(err?.data?.code === "owner_role" ? t("admin.users.ownerRoleLocked") : err.message || t("admin.users.roleFailed"));
-        },
-      }
-    );
-  };
+  const [rolesOf, setRolesOf] = useState<{ id: string; name: string } | null>(null);
 
   if (isLoading) {
     return (
@@ -784,7 +774,7 @@ function UserTable({
       u.firstName ?? "",
       u.lastName ?? "",
       u.email ?? "",
-      u.role ?? "",
+      rolesInWords(u as UserLike),
       (u as any).uniqueStudentId ?? "",
     ]);
     downloadCsv(`${role ?? "users"}.csv`, [headers, ...rows]);
@@ -793,25 +783,12 @@ function UserTable({
   const detailsFor = (u: UserLike) =>
     u.role === "student" ? () => setViewStudentId(u.id) : u.role === "teacher" ? () => setViewTeacherId(u.id) : undefined;
 
-  const roleSelect = (user: (typeof filtered)[number], className = "h-8 w-32 text-xs") => (
-    <Select
-      value={savingRole?.id === user.id ? savingRole.role : user.role || ""}
-      onValueChange={(val) => handleRoleChange(user.id, val)}
-      disabled={updateUserRole.isPending}
-    >
-      <SelectTrigger
-        className={className}
-        aria-label={t("admin.users.changeRoleFor", { name: `${user.firstName ?? ""} ${user.lastName ?? ""}`.trim() || user.email || "" })}
-      >
-        <SelectValue placeholder={t("admin.users.selectRole")} />
-      </SelectTrigger>
-      <SelectContent>
-        <SelectItem value="student">{t("admin.users.student")}</SelectItem>
-        <SelectItem value="teacher">{t("admin.users.teacher")}</SelectItem>
-        <SelectItem value="staff">{t("admin.users.staff")}</SelectItem>
-        <SelectItem value="admin">{t("admin.users.adminRole")}</SelectItem>
-      </SelectContent>
-    </Select>
+  const nameOf = (u: UserLike) => `${u.firstName ?? ""} ${u.lastName ?? ""}`.trim() || u.email || t("admin.users.user");
+  // What they are and what each role allows are chosen together, then confirmed.
+  const rolesButton = (user: UserLike) => (
+    <Button variant="outline" size="sm" className="h-9 gap-1.5 text-xs" onClick={() => setRolesOf({ id: user.id, name: nameOf(user) })} aria-label={t("roles.dialog.editFor", { name: nameOf(user) })} data-testid={`roles-edit-${user.id}`}>
+      <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />{t("roles.dialog.edit")}
+    </Button>
   );
 
   return (
@@ -852,13 +829,14 @@ function UserTable({
                   <p className="truncate text-sm font-medium text-foreground">{name}</p>
                 )}
                 <p className="truncate text-xs text-muted-foreground">{user.email}</p>
+                {(heldBy(user as UserLike).length > 1) && <div className="mt-1">{roleBadges(user as UserLike)}</div>}
                 <SuspendedBadge user={user as UserLike} />
               </div>
               <RowActions user={user} onViewDetails={open} />
             </div>
             <div className="flex flex-wrap items-center justify-between gap-2 pl-[5rem]">
               <MessagePersonButton target={messageTarget(user)} />
-              {roleSelect(user, "h-9 w-36 text-xs")}
+              {rolesButton(user as UserLike)}
               <TestModeToggle
                 userId={user.id}
                 userName={name}
@@ -926,8 +904,8 @@ function UserTable({
               )}
             </TableCell>
             <TableCell className="text-muted-foreground text-sm">{user.email}<SuspendedBadge user={user as UserLike} /></TableCell>
-            <TableCell>{roleBadge(user.role)}</TableCell>
-            <TableCell>{roleSelect(user)}</TableCell>
+            <TableCell>{roleBadges(user as UserLike)}</TableCell>
+            <TableCell>{rolesButton(user as UserLike)}</TableCell>
             <TableCell>
               <TestModeToggle
                 userId={user.id}
@@ -951,6 +929,7 @@ function UserTable({
     </Table>
     </div>
     <UserBulkActions key="bulk" role={role} users={filtered as UserRow[]} selection={selection} />
+    <RolesDialog userId={rolesOf?.id ?? ""} name={rolesOf?.name ?? ""} open={!!rolesOf} onOpenChange={(o) => !o && setRolesOf(null)} />
     <StudentDetailDialog
       studentId={viewStudentId}
       open={!!viewStudentId}
@@ -1710,7 +1689,7 @@ export default function AdminUsers() {
   // ?tab=students opens that tab (e.g. "Invite a walk-in student" from Admissions).
   const [activeTab, setActiveTab] = useState(() => {
     const tab = new URLSearchParams(window.location.search).get("tab");
-    return tab && ["teachers", "students", "staff", "parents", "invitations"].includes(tab) ? tab : "teachers";
+    return tab && ["teachers", "students", "staff", "parents", "admins", "invitations"].includes(tab) ? tab : "teachers";
   });
   const [inviteRefreshKey, setInviteRefreshKey] = useState(0);
   const addInvite = () => setInviteRefreshKey((k) => k + 1);
@@ -1751,6 +1730,7 @@ export default function AdminUsers() {
               { value: "students", label: t("admin.users.tabStudents"), icon: GraduationCap },
               { value: "staff", label: t("admin.users.tabStaff"), icon: Briefcase },
               { value: "parents", label: t("admin.users.tabParents"), icon: Users },
+              { value: "admins", label: t("roles.dialog.tabAdmins"), icon: ShieldCheck },
               { value: "invitations", label: t("admin.users.tabInvitations"), icon: Mail },
             ].map((tab) => {
               const Icon = tab.icon;
@@ -1766,6 +1746,17 @@ export default function AdminUsers() {
               );
             })}
           </TabsList>
+
+          <TabsContent value="admins" className="mt-5 space-y-5">
+            <Card className="border-0 shadow-sm">
+              <div className="border-b px-4 py-4 sm:px-5">
+                <p className="text-sm text-muted-foreground">{t("roles.dialog.adminsDesc")}</p>
+              </div>
+              <CardContent className="p-0">
+                <UserTable role="admin" search={search} />
+              </CardContent>
+            </Card>
+          </TabsContent>
 
           <TabsContent value="teachers" className="mt-5 space-y-5">
             <Card className="border-0 shadow-sm">

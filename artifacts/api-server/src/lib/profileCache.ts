@@ -20,6 +20,8 @@ export interface CachedProfile {
   suspended: boolean;
   // Suspended by the school they are in (lib/memberSuspensions.ts), and only there.
   suspendedHere: boolean;
+  // Every role they have in that school (several-roles.sql); `role` is the one in use.
+  roles: string[];
   expiresAt: number;
 }
 
@@ -58,8 +60,9 @@ export function setCachedProfile(
   suspended: boolean,
   mark: number,
   suspendedHere = false,
+  roles: string[] = role ? [role] : [],
 ): CachedProfile {
-  const entry = { role, schoolId, schoolActive, suspended, suspendedHere, expiresAt: Date.now() + TTL_MS };
+  const entry = { role, schoolId, schoolActive, suspended, suspendedHere, roles, expiresAt: Date.now() + TTL_MS };
   if (mark === invalidations) cache.set(userId, entry);
   return entry;
 }

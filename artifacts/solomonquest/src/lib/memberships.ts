@@ -12,13 +12,17 @@ import { broadcastSchoolSwitch, setExpectedSchool, setSwitching } from "@/lib/ac
  * follows the person to any device.
  */
 
+export type SchoolRole = "admin" | "teacher" | "staff" | "student" | "parent";
+
 export interface MySchool {
   schoolId: string;
   name: string;
   slug: string | null;
   logoUrl: string | null;
   primaryColor: string | null;
-  role: "admin" | "teacher" | "staff" | "student" | "parent";
+  /** The role they are using there; `roles`: every one they hold, highest first. */
+  role: SchoolRole;
+  roles?: SchoolRole[];
   active: boolean;
   suspended: boolean;
   isOwner: boolean;
@@ -81,11 +85,11 @@ export const OVERVIEW_KEY = ["me", "schools", "overview"] as const;
 export function useMySchools() {
   const { user } = useAuth();
   return useQuery<MySchoolsResponse>({
-    queryKey: [...MY_SCHOOLS_KEY, user?.id ?? "", user?.schoolId ?? ""],
+    queryKey: [...MY_SCHOOLS_KEY, user?.id ?? "", user?.schoolId ?? "", user?.role ?? ""],
     queryFn: () => apiJson<MySchoolsResponse>("/api/me/schools"),
     // The active school is the one the profile names (the one on screen). A list
     // a moment out of date marked the school just left, and tapping it did nothing.
-    select: (d) => (user?.schoolId ? { ...d, activeSchoolId: user.schoolId, schools: d.schools.map((s) => ({ ...s, active: s.schoolId === user.schoolId })) } : d),
+    select: (d) => (user?.schoolId ? { ...d, activeSchoolId: user.schoolId, schools: d.schools.map((s) => (s.schoolId === user.schoolId ? { ...s, active: true, role: (user.role as SchoolRole | undefined) ?? s.role } : { ...s, active: false })) } : d),
     enabled: !!user && user.role !== "super_admin" && user.role !== "platform_supervisor",
     staleTime: 60_000,
     retry: false,
@@ -134,13 +138,13 @@ export async function switchActiveSchool(
     });
     // From here on this tab speaks for the new school.
     const before = queryClient.getQueryData(getGetMeQueryKey()) as { id?: string } | undefined;
-    if (before?.id) setExpectedSchool(before.id, result.schoolId);
+    if (before?.id) setExpectedSchool(before.id, result.schoolId, result.role);
     await startOver(queryClient);
     const me = (await queryClient.fetchQuery({ queryKey: getGetMeQueryKey(), queryFn: () => getMe() })) as { id?: string; role?: string | null; schoolId?: string | null };
     const role = me.role ?? result.role;
     if (me.id) {
-      setExpectedSchool(me.id, me.schoolId ?? schoolId);
-      broadcastSchoolSwitch(me.id, me.schoolId ?? schoolId);
+      setExpectedSchool(me.id, me.schoolId ?? schoolId, role);
+      broadcastSchoolSwitch(me.id, me.schoolId ?? schoolId, role);
     }
     const home = dashboardPathForRole(role);
     // A page of their role there, or a page every role has (chat, calendar,
@@ -154,6 +158,53 @@ export async function switchActiveSchool(
 }
 
 /**
+ * Uses another of the person's roles in the school they are working in. The
+ * same as a school switch: the API then treats them as that role and nothing
+ * else, so everything the previous one had loaded is dropped and the pages
+ * start afresh. They land on `path` when it is a page of the new role.
+ */
+export async function switchActiveRole(
+  schoolId: string,
+  role: SchoolRole,
+  queryClient: QueryClient,
+  navigate: (path: string, opts?: { replace?: boolean }) => void,
+  path?: string,
+): Promise<void> {
+  setSwitching("", role);
+  try {
+    const result = await apiJson<{ schoolId: string; role: SchoolRole }>("/api/me/active-role", { method: "POST", body: JSON.stringify({ role, schoolId }) });
+    const before = queryClient.getQueryData(getGetMeQueryKey()) as { id?: string } | undefined;
+    if (before?.id) setExpectedSchool(before.id, result.schoolId, result.role);
+    await startOver(queryClient);
+    const me = (await queryClient.fetchQuery({ queryKey: getGetMeQueryKey(), queryFn: () => getMe() })) as { id?: string; role?: string | null; schoolId?: string | null };
+    const now = me.role ?? result.role;
+    if (me.id) {
+      setExpectedSchool(me.id, me.schoolId ?? schoolId, now);
+      broadcastSchoolSwitch(me.id, me.schoolId ?? schoolId, now);
+    }
+    navigate(path && roleOpens(now, path) ? path : dashboardPathForRole(now));
+  } finally {
+    setSwitching(null);
+  }
+}
+
+/** Is this page one of that role's own, or one every role has? */
+export function roleOpens(role: string, path: string): boolean {
+  const home = dashboardPathForRole(role);
+  // Terms & Scheduling lives with the admin's pages and is the staff's too.
+  if (role === "staff" && /^\/dashboard\/admin\/terms(\/|\?|$)/.test(path)) return true;
+  return !path.startsWith("/dashboard/") || path === home || path.startsWith(`${home}/`) || path.startsWith(`${home}?`);
+}
+
+/** Every role the person holds in the school they are working in, highest first (one for most people). */
+export function useMyRoles(): { schoolId: string | null; schoolName: string; using: string | null; roles: SchoolRole[] } {
+  const { user } = useAuth();
+  const { data } = useMySchools();
+  const here = data?.schools.find((s) => s.active);
+  return { schoolId: here?.schoolId ?? null, schoolName: here?.name ?? "", using: user?.role ?? null, roles: here?.roles ?? (here ? [here.role] : []) };
+}
+
+/**
  * Starts the tab over in the account's active school after it changed
  * elsewhere (another tab, another device): drops the old school's data and
  * colours, reloads the profile and goes to the role's home there.
@@ -163,11 +214,11 @@ export async function followActiveSchool(queryClient: QueryClient, navigate: (pa
   try {
     // Whatever the server says now is where this tab works.
     const before = queryClient.getQueryData(getGetMeQueryKey()) as { id?: string } | undefined;
-    const fresh = (await getMe()) as { id?: string; schoolId?: string | null };
-    if (before?.id && fresh.id === before.id) setExpectedSchool(fresh.id, fresh.schoolId ?? null);
+    const fresh = (await getMe()) as { id?: string; schoolId?: string | null; role?: string | null };
+    if (before?.id && fresh.id === before.id) setExpectedSchool(fresh.id, fresh.schoolId ?? null, fresh.role);
     await startOver(queryClient);
     const me = (await queryClient.fetchQuery({ queryKey: getGetMeQueryKey(), queryFn: () => getMe() })) as { id?: string; role?: string | null; schoolId?: string | null };
-    if (me.id) setExpectedSchool(me.id, me.schoolId ?? null);
+    if (me.id) setExpectedSchool(me.id, me.schoolId ?? null, me.role);
     navigate(dashboardPathForRole(me.role));
     return { role: me.role ?? "", schoolId: me.schoolId ?? null };
   } finally {

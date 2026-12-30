@@ -21,18 +21,38 @@ import type { Request } from "express";
  * request runs as before, in the active school. The routes that list and
  * switch schools (requireAuthAnySchool) and GET /auth/me always answer: the
  * app needs them to find out where it is.
+ *
+ * The same for the ROLE the tab is showing (X-SQ-Role), for someone who has
+ * several in one school (several-roles.sql): a page opened as an admin must not
+ * go on as one, nor as the student they switched to on their phone. 409
+ * { code: "role_changed", activeRole }.
  */
 export const SCHOOL_HEADER = "x-sq-school";
+export const ROLE_HEADER = "x-sq-role";
 
-export function staleSchoolRefusal(
-  req: Request,
-  activeSchoolId: string | null,
-): { error: string; code: "school_changed"; activeSchoolId: string | null } | null {
-  const raw = req.headers[SCHOOL_HEADER];
-  if (raw === undefined) return null;
-  const sent = Array.isArray(raw) ? raw[0] : raw;
+type Stale =
+  | { error: string; code: "school_changed"; activeSchoolId: string | null }
+  | { error: string; code: "role_changed"; activeSchoolId: string | null; activeRole: string | null };
+
+const headerOf = (req: Request, name: string): string | undefined => {
+  const raw = req.headers[name];
+  return Array.isArray(raw) ? raw[0] : raw;
+};
+
+export function staleSchoolRefusal(req: Request, activeSchoolId: string | null, activeRole: string | null): Stale | null {
+  const sent = headerOf(req, SCHOOL_HEADER);
+  if (sent === undefined) return null;
   if (req.method === "GET" && /^\/api\/auth\/me(\?|$)/.test(req.originalUrl)) return null;
-  if (sent === activeSchoolId) return null;
+  if (sent === activeSchoolId) {
+    const role = headerOf(req, ROLE_HEADER);
+    if (role === undefined || role === activeRole) return null;
+    return {
+      error: "Your profile in this school changed in another tab or on another device, so nothing was done here. The page reloads in that profile.",
+      code: "role_changed",
+      activeSchoolId,
+      activeRole,
+    };
+  }
   return {
     error: "You switched to another school in another tab or on another device, so nothing was done here. The page reloads in that school.",
     code: "school_changed",

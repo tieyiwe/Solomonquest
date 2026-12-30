@@ -45,8 +45,11 @@ create table if not exists public.user_activity_days (
 -- primary key on user and day only: dropped here). Accounts without a school
 -- (platform staff) share one "no school" slot per day.
 alter table public.user_activity_days drop constraint if exists user_activity_days_pkey;
-create unique index if not exists user_activity_days_user_school_day_key
-  on public.user_activity_days (user_id, (coalesce(school_id, '00000000-0000-0000-0000-000000000000'::uuid)), day);
+-- And one per ROLE (several-roles.sql): someone who teaches in the morning and
+-- studies in the afternoon counts in both, each with its own times.
+drop index if exists public.user_activity_days_user_school_day_key;
+create unique index if not exists user_activity_days_user_school_role_day_key
+  on public.user_activity_days (user_id, (coalesce(school_id, '00000000-0000-0000-0000-000000000000'::uuid)), (coalesce(role, '')), day);
 
 create index if not exists user_activity_days_school_day_idx
   on public.user_activity_days (school_id, day);
@@ -69,9 +72,8 @@ set search_path = public, pg_temp
 as $$
   insert into public.user_activity_days (user_id, school_id, role, day, first_seen, last_seen)
   values (p_user_id, p_school_id, p_role, (now() at time zone 'utc')::date, now(), now())
-  on conflict (user_id, (coalesce(school_id, '00000000-0000-0000-0000-000000000000'::uuid)), day) do update
-    set last_seen = greatest(public.user_activity_days.last_seen, excluded.last_seen),
-        role      = coalesce(excluded.role, public.user_activity_days.role);
+  on conflict (user_id, (coalesce(school_id, '00000000-0000-0000-0000-000000000000'::uuid)), (coalesce(role, '')), day) do update
+    set last_seen = greatest(public.user_activity_days.last_seen, excluded.last_seen);
 $$;
 
 revoke execute on function public.touch_user_activity(uuid, uuid, text) from public, anon, authenticated;
@@ -147,15 +149,16 @@ begin
   end if;
 
   return query
+  -- One line per person AND role they were here in (several-roles.sql).
   with agg as (
-    select d.user_id, max(d.last_seen) as last_seen, count(distinct d.day)::bigint as days_active
+    select d.user_id, d.role, max(d.last_seen) as last_seen, count(distinct d.day)::bigint as days_active
     from public.user_activity_days d
     where d.school_id = p_school_id and d.day between p_from and p_to
       and (p_role is null or d.role = p_role)
-    group by d.user_id
+    group by d.user_id, d.role
   ), joined as (
     select a.user_id,
-           coalesce(m.role, case when p.school_id = p_school_id then p.role end) as role,
+           coalesce(a.role, m.role, case when p.school_id = p_school_id then p.role end) as role,
            p.first_name, p.last_name, p.avatar_url, a.days_active, a.last_seen
     from agg a
     join public.profiles p on p.id = a.user_id

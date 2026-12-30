@@ -191,7 +191,7 @@
       "problems": [
         { "q": "It says today's invitations are used up.", "a": "A school can send a set number of invitation emails a day. The rest can go out when the new day starts (midnight UTC); for a very large school, ask the platform team to raise it." },
         { "q": "They never got the email.", "a": "Ask them to check spam. If it shows Expired, delete the invitation and send a new one." },
-        { "q": "I invited someone with the wrong role.", "a": "Delete the pending invitation on the Invitations tab and invite them again. After they join, use Change Role instead." },
+        { "q": "I invited someone with the wrong role.", "a": "Delete the pending invitation on the Invitations tab and invite them again. After they join, change it under Roles and privileges in their row." },
         { "q": "Someone says Join your school didn't make them a member.", "a": "Joining is by application now: Join your school opens your application form, and the account is created when you approve it. If applications are closed, the page offers your waiting list instead; to let someone in right away, send an invitation here." }
       ],
       "related": ["admin-bulk-import", "admin-parent-links", "admin-roles-and-removal"]
@@ -294,7 +294,7 @@
       "category": "people",
       "audience": "admin",
       "minutes": 10,
-      "updated": "2026-12-19",
+      "updated": "2026-12-30",
       "title": "Change roles, reset passwords and remove users",
       "summary": "Keep each person's access right, help people who are locked out, and remove accounts safely.",
       "before": [
@@ -302,10 +302,12 @@
       ],
       "steps": [
         { "action": "Open Users and find the person with the search box.", "where": "Users", "link": "/dashboard/admin/users" },
-        { "action": "To change what someone can do, pick a new role under Change Role.", "warning": "Roles decide what people can see. Never give a student or parent a staff role.", "tip": "Nobody else can change the school owner's role: the owner hands over ownership first, in Danger Zone. Making someone an admin, or changing an admin, is done one person at a time." },
+        { "action": "In the person's row, open Roles and privileges. Tick every role they have here (a student who helps can also be Staff), then choose what each role may use.", "where": "Users", "link": "/dashboard/admin/users", "warning": "A role decides what people can see. Give someone a second role only if they really do that work: a student who is also staff sees what your staff see while using the Staff profile.", "tip": "Nobody else can change the school owner's role: the owner hands over ownership first, in Danger Zone. Making someone an admin, or changing an admin, is done one person at a time." },
+        { "action": "Tap Review, read what they will be able to do and what will happen, then tap Confirm. Nothing changes before that.", "tip": "They are told in the app and by email. Taking a role away works the same way: untick it." },
+        { "action": "Someone with several roles appears under each of them in Users, and uses one profile at a time: they change it from the school name at the top or in the menu. What one role allows never works in another.", "tip": "Figures and the Audit Log say which role each action was done in. Nobody grades, marks present or confirms payments for themselves: another admin or teacher does, except in the owner's case." },
         { "action": "Locked out? Open the row's actions menu and choose Reset Password, then Send Reset Email.", "tip": "They get an email link and choose a new password themselves. Nobody at the school types or sees it." },
         { "action": "To check what a teacher, student or staff member sees, choose View As. Use Return to My Account in the banner to come back.", "tip": "View As isn't offered for admins, and it's refused for the school owner and for anyone who also belongs to another school: only a platform administrator can view as them." },
-        { "action": "To let a trusted tester switch between accounts on their own, turn on Test Mode in their row. Tick Admin access only if they must also see admin screens.", "warning": "Test Mode opens real accounts: what the tester does there really happens. A tester viewing as an admin can look around and try the everyday work, but can't change roles, delete anything or handle money. It only works for an account that belongs to your school alone, never opens the owner's account, and should be turned off when testing is done." },
+        { "action": "To let a trusted tester switch between accounts on their own, turn on Test Mode in their row. Tick Admin access only if they must also see admin screens.", "warning": "Test Mode opens real accounts: what the tester does there really happens. A tester viewing as an admin can look around and try the everyday work, but can't change roles, delete anything or handle money. It only works for an account that belongs to your school alone and has one role, never opens the owner's account, and should be turned off when testing is done." },
         { "action": "To remove someone, open the row's actions menu, choose Delete user, type their name exactly as shown, then tap Delete permanently.", "warning": "This permanently removes their submissions, grades, messages and enrolments. It can't be undone.", "tip": "Someone who also belongs to another school is only removed from yours: their account and their other school stay." },
         { "action": "If the student has payments recorded in Accounting, a red warning says how many. Deleting the student also deletes those payments from your books (revenue, receipts and exports). To keep them, remove the student from their courses instead; to go ahead, tap Delete student and payments." },
         { "action": "To delete several people, tick them, tap Delete in the bar that appears and type the number of people to confirm.", "tip": "Admins, school owners and students with payments in Accounting are skipped, each with the reason in the summary. Delete such a student on their own to confirm the payments." },
@@ -316,6 +318,7 @@
         "A removed person no longer appears in Users."
       ],
       "problems": [
+        { "q": "A student who is also staff can't see their grades.", "a": "They are using their Staff profile. Their classes, grades and tuition are in the Student profile: they change it from the school name at the top." },
         { "q": "How do I suspend someone instead of deleting them?", "a": "Suspending an account is done by the platform team. Contact them; meanwhile reset the password or change the role." },
         { "q": "I can't change my own role.", "a": "That's on purpose. Another admin, or the platform team, can change it." },
         { "q": "Delete user is missing, or it says Admins can't be deleted here.", "a": "Admins can't be deleted from Users: change their role first. The school owner can't be deleted until they transfer ownership in Danger Zone." },

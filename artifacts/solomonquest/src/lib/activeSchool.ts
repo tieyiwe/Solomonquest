@@ -13,30 +13,37 @@
  *    (BroadcastChannel), the tab drops everything it holds and starts again
  *    in the active school (components/schools/SchoolChangeWatcher.tsx).
  *
+ * The same for the ROLE: someone who is several things in one school (a
+ * student who also helps as staff) uses one at a time, for the whole account.
+ * Requests also carry the role this tab shows (X-SQ-Role); after a switch
+ * elsewhere the API answers 409 `role_changed` and the tab starts over too.
+ *
  * Only requests made with the token of the person this tab shows get the
  * header (View-as and "log in to another account" swap the session first).
  */
 import { t } from "@/i18n";
 export const SCHOOL_HEADER = "X-SQ-School";
+export const ROLE_HEADER = "X-SQ-Role";
 export const SCHOOL_CHANGED_EVENT = "sq:school-changed";
 export const SCHOOL_SWITCHING_EVENT = "sq:school-switching";
 
 interface Expected {
   userId: string;
   schoolId: string | null;
+  role: string | null;
 }
 let expected: Expected | null = null;
 
 /** Set by AuthContext from the profile it shows (null when signed out). */
-export function setExpectedSchool(userId: string | null | undefined, schoolId: string | null | undefined): void {
-  expected = userId ? { userId, schoolId: schoolId ?? null } : null;
+export function setExpectedSchool(userId: string | null | undefined, schoolId: string | null | undefined, role?: string | null): void {
+  expected = userId ? { userId, schoolId: schoolId ?? null, role: role ?? null } : null;
 }
 export function getExpectedSchool(): Expected | null {
   return expected;
 }
 
 // Requests the app needs to find out where it is, or to move: never refused.
-const EXEMPT = /^\/api\/(auth\/me|me\/schools|me\/active-school)(\/|\?|$)/;
+const EXEMPT = /^\/api\/(auth\/me|me\/schools|me\/active-(school|role))(\/|\?|$)/;
 
 function tokenSubject(authorization: string | null): string | null {
   if (!authorization?.startsWith("Bearer ")) return null;
@@ -107,20 +114,21 @@ export function installSchoolHeader(): void {
     // The profile comes back from another school (changed on the phone): the page goes as soon as the app reads it.
     if (path && want?.schoolId && /^\/api\/auth\/me(\?|$)/.test(path)) {
       const res = await original(input, init);
-      const me = res.ok ? ((await res.clone().json().catch(() => null)) as { id?: string; schoolId?: string | null } | null) : null;
-      if (me?.id === want.userId && expected === want && (me.schoolId ?? null) !== want.schoolId) beforeLeaving();
+      const me = res.ok ? ((await res.clone().json().catch(() => null)) as { id?: string; schoolId?: string | null; role?: string | null } | null) : null;
+      if (me?.id === want.userId && expected === want && ((me.schoolId ?? null) !== want.schoolId || (!!want.role && !!me.role && me.role !== want.role))) beforeLeaving();
       return res;
     }
     if (!path || EXEMPT.test(path) || !want?.schoolId) return original(input, init);
     const headers = new Headers(init?.headers ?? (input instanceof Request ? input.headers : undefined));
     if (tokenSubject(headers.get("Authorization")) !== want.userId) return original(input, init);
     headers.set(SCHOOL_HEADER, want.schoolId);
+    if (want.role) headers.set(ROLE_HEADER, want.role);
     const res = input instanceof Request && !init ? await original(new Request(input, { headers })) : await original(input, { ...init, headers });
     // Read before the page gets the answer: a list that couldn't be loaded turns into "try again",
     // and the choice made in it was gone before the form could be kept.
     if (res.status === 409) {
       const b = (await res.clone().json().catch(() => null)) as { code?: string; activeSchoolId?: string | null } | null;
-      if (b?.code === "school_changed") announceSchoolChanged(b.activeSchoolId ?? null, "server");
+      if (b?.code === "school_changed" || b?.code === "role_changed") announceSchoolChanged(b.activeSchoolId ?? null, "server");
     }
     return res;
   };
@@ -129,24 +137,24 @@ export function installSchoolHeader(): void {
 // ── other tabs of this browser ───────────────────────────────────────────────
 const channel: BroadcastChannel | null = typeof BroadcastChannel !== "undefined" ? new BroadcastChannel("sq-active-school") : null;
 
-/** Tells this browser's other tabs that the account moved to another school. */
-export function broadcastSchoolSwitch(userId: string, schoolId: string): void {
+/** Tells this browser's other tabs that the account moved to another school, or to another of its roles there. */
+export function broadcastSchoolSwitch(userId: string, schoolId: string, role?: string | null): void {
   try {
-    channel?.postMessage({ type: "switched", userId, schoolId });
+    channel?.postMessage({ type: "switched", userId, schoolId, role: role ?? null });
   } catch {
     /* closed channel: the server check still catches the other tabs */
   }
 }
 
 if (channel) {
-  channel.onmessage = (e: MessageEvent<{ type?: string; userId?: string; schoolId?: string }>) => {
+  channel.onmessage = (e: MessageEvent<{ type?: string; userId?: string; schoolId?: string; role?: string | null }>) => {
     const m = e.data;
-    if (m?.type !== "switched" || !expected || m.userId !== expected.userId || m.schoolId === expected.schoolId) return;
+    if (m?.type !== "switched" || !expected || m.userId !== expected.userId || (m.schoolId === expected.schoolId && (!m.role || m.role === expected.role))) return;
     announceSchoolChanged(m.schoolId ?? null, "other-tab");
   };
 }
 
-/** Shows (or hides) the full-screen "Switching to …" cover while a switch is under way. */
-export function setSwitching(schoolName: string | null): void {
-  window.dispatchEvent(new CustomEvent(SCHOOL_SWITCHING_EVENT, { detail: { schoolName } }));
+/** Shows (or hides) the full-screen "Switching to …" cover while a switch is under way (`profile`: to that role, in the same school). */
+export function setSwitching(schoolName: string | null, profile?: string): void {
+  window.dispatchEvent(new CustomEvent(SCHOOL_SWITCHING_EVENT, { detail: { schoolName, profile } }));
 }

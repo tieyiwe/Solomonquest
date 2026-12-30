@@ -15,6 +15,7 @@ import { APP_BAR_CLASS, MobileAppBarTitle, usePageTitle } from "@/components/lay
 import { NotificationBell } from "@/components/NotificationBell";
 
 import { SchoolSwitcher, useSchoolsMoreSection } from "@/components/schools/SchoolSwitcher";
+import { useRolesMoreSection } from "@/components/roles/RoleSwitch";
 import { PersonAvatar } from "@/components/common/PersonAvatar";
 import { personName } from "@/lib/initials";
 import { getGetMySchoolQueryKey, useGetMySchool } from "@workspace/api-client-react";
@@ -32,7 +33,9 @@ export function ParentLayout({ children }: ParentLayoutProps) {
   // Phones: a tab bar like the other roles, with the rest in "More".
   const tabs = getParentLinks();
   const schoolsSection = useSchoolsMoreSection();
+  const rolesSection = useRolesMoreSection();
   const moreSections: MoreSection[] = [
+    ...(rolesSection ? [rolesSection] : []),
     ...(schoolsSection ? [schoolsSection] : []),
     {
       items: [

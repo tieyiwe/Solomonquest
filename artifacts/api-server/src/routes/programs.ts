@@ -797,7 +797,7 @@ router.post(
     // A student of this school (they may be working in another of their schools right now).
     let roleHere: SchoolRole | null;
     try {
-      roleHere = await schoolRoleOf(studentId, req.schoolId);
+      roleHere = await schoolRoleOf(studentId, req.schoolId, ["student"]);
     } catch {
       tenantLookupFailed(res);
       return;
@@ -822,7 +822,7 @@ router.post(
 
     const { data: courses, error: coursesError } = await supabaseAdmin
       .from("courses")
-      .select("id")
+      .select("id, teacher_id")
       .eq("program_id", id)
       .eq("school_id", req.schoolId ?? "");
 
@@ -832,7 +832,8 @@ router.post(
     }
 
     try {
-      for (const course of courses ?? []) await enrollStudentInCourse(course.id as string, studentId);
+      // (Not a course they teach themselves.)
+      for (const course of (courses ?? []).filter((c) => c.teacher_id !== studentId)) await enrollStudentInCourse(course.id as string, studentId);
     } catch (err) {
       logger.error({ err: (err as Error)?.message, programId: id, studentId }, "program enrolment failed");
       res.status(500).json({ error: "The student could not be enrolled. Try again in a moment." });

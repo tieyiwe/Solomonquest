@@ -320,7 +320,11 @@ function YourSchoolsCard() {
               <div className="min-w-0 flex-1 basis-40">
                 <p className="font-medium text-foreground break-words" data-testid="profile-school-name">{s.name}</p>
                 <div className="mt-1 flex flex-wrap items-center gap-1.5">
-                  <Badge variant="secondary" data-testid="profile-school-role">{roleLabel(s.role)}</Badge>
+                  {(s.roles?.length ? s.roles : [s.role]).map((r) => (
+                    <Badge key={r} variant="secondary" data-testid="profile-school-role">
+                      {roleLabel(r)}{s.active && (s.roles?.length ?? 0) > 1 && r === s.role ? ` · ${t("roles.switch.inUse")}` : ""}
+                    </Badge>
+                  ))}
                   {s.isOwner && <Badge variant="outline">{t("schools.switcher.owner")}</Badge>}
                   {s.active && <Badge variant="outline" className="border-primary/40 text-primary">{t("schools.switcher.current")}</Badge>}
                   {s.suspended && <Badge variant="destructive">{t("schools.switcher.suspended")}</Badge>}

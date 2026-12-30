@@ -1,3 +1,4 @@
+import { peopleWithout } from "./roleFeatures";
 import { schoolZone } from "./schoolDay";
 import { appendAll } from "./appendAll";
 import { must } from "./must";
@@ -328,7 +329,7 @@ export async function resolveAudience(schoolId: string, settings: DigestSettings
   );
   // Students of this school, including those working in another of their
   // schools right now (the digest covers this school's courses only).
-  const rolesHere = await schoolRolesOf(childIds, schoolId);
+  const rolesHere = await schoolRolesOf(childIds, schoolId, ["student"]);
   const students = new Map(
     studentRows
       .filter((p) => rolesHere.get(p.id as string) === "student")
@@ -343,7 +344,7 @@ export async function resolveAudience(schoolId: string, settings: DigestSettings
   );
   // By their role in THIS school, wherever they are working right now. A
   // lookup that fails stops the run (it is tried again) rather than guessing.
-  const parentsHere = await schoolRolesOf(parentRows.map((p) => p.id as string), schoolId);
+  const parentsHere = await schoolRolesOf(parentRows.map((p) => p.id as string), schoolId, ["parent"]);
   // Closed out by this school (payment-disputes.sql): not by e-mail either.
   const closedOut = await suspendedInSchool(schoolId);
   const parents = new Map<string, ParentProfile>(
@@ -480,7 +481,17 @@ export async function buildDigests(opts: {
     announcements = data ?? [];
   }
 
+  // Role Permissions, for parents: a section the school keeps from them (or from one of them) isn't in their e-mail either.
+  const asParents = new Map([...opts.childrenByParent.keys()].map((id) => [id, ["parent"]] as const));
+  const [noGrades, noAttendance, noAnnouncements] = await Promise.all((["grades", "attendance", "announcements"] as const).map((f) => peopleWithout(opts.schoolId, [f], asParents)));
+
   for (const [parentId, kids] of opts.childrenByParent) {
+    const include = {
+      ...settings.include,
+      grades: settings.include.grades && !noGrades.has(parentId),
+      attendance: settings.include.attendance && !noAttendance.has(parentId),
+      announcements: settings.include.announcements && !noAnnouncements.has(parentId),
+    };
     const locale = locales.get(parentId) ?? "en";
     const children = kids
       .map((id) => {
@@ -493,14 +504,14 @@ export async function buildDigests(opts: {
           metrics: m,
           flags: m ? riskFlags(m, thresholds, now) : [],
           thresholds,
-          toggles: settings.include,
+          toggles: include,
           upcoming: upcomingByStudent.get(id) ?? [],
           locale,
         });
       })
       .sort((a, b) => a.fullName.localeCompare(b.fullName));
     let anns: DigestAnnouncement[] | undefined;
-    if (settings.include.announcements) {
+    if (include.announcements) {
       const kidCourses = new Set(kids.flatMap((id) => (metrics.get(id)?.courses ?? []).map((c: { courseId: string }) => c.courseId)));
       anns = announcements
         .filter((a) => !a.course_id || kidCourses.has(a.course_id))
@@ -515,7 +526,7 @@ export async function buildDigests(opts: {
       timezone: tz,
       periodLabel: periodLabelL(settings.frequency, locale),
       message: settings.message,
-      toggles: settings.include,
+      toggles: include,
       children,
       announcements: anns,
       locale,
@@ -546,7 +557,7 @@ export async function previewForStudent(
     .select("id, first_name, last_name, role, school_id")
     .eq("id", studentId)
     .maybeSingle();
-  if (!student || (await schoolRoleOf(studentId, schoolId)) !== "student") return null;
+  if (!student || (await schoolRoleOf(studentId, schoolId, ["student"])) !== "student") return null;
 
   const links = must(await supabaseAdmin.from("parent_student_links").select("parent_id").eq("student_id", studentId));
   const parentIds = (links ?? []).map((l) => l.parent_id as string);
@@ -559,7 +570,7 @@ export async function previewForStudent(
       .in("id", parentIds);
     // The same people a send reaches (resolveAudience): a parent here who is
     // working in another school under another role was "no parent linked".
-    const [rolesHere, closedOut] = await Promise.all([schoolRolesOf(parentIds, schoolId), suspendedInSchool(schoolId)]);
+    const [rolesHere, closedOut] = await Promise.all([schoolRolesOf(parentIds, schoolId, ["parent"]), suspendedInSchool(schoolId)]);
     const parents = (ps ?? []).filter((p) => rolesHere.get(p.id as string) === "parent" && p.is_suspended !== true && !closedOut.has(p.id as string)) as (ParentProfile & { role: string })[];
     parentCount = parents.length;
     parent = parents.sort((a, b) => (a.first_name ?? "").localeCompare(b.first_name ?? ""))[0] ?? null;
@@ -573,7 +584,7 @@ export async function previewForStudent(
     const sibIds = (sib ?? []).map((l) => l.student_id as string).filter((id) => id !== studentId);
     if (sibIds.length) {
       const { data: sp } = await supabaseAdmin.from("profiles").select("id, first_name, last_name, role, school_id").in("id", sibIds);
-      const siblingRoles = await schoolRolesOf(sibIds, schoolId);
+      const siblingRoles = await schoolRolesOf(sibIds, schoolId, ["student"]);
       for (const p of sp ?? []) {
         if (siblingRoles.get(p.id as string) === "student") {
           students.set(p.id as string, { first_name: p.first_name ?? null, last_name: p.last_name ?? null });

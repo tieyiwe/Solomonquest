@@ -49,6 +49,7 @@ import { FloatingDock, HeaderDock } from "@/components/layout/FloatingDock";
 import { NotificationBell } from "@/components/NotificationBell";
 import { StickyNotesLayer } from "@/components/notes/StickyNotesLayer";
 import { SchoolSwitcher, useSchoolsMoreSection } from "@/components/schools/SchoolSwitcher";
+import { useRolesMoreSection } from "@/components/roles/RoleSwitch";
 import { useMySchools } from "@/lib/memberships";
 import { PersonAvatar } from "@/components/common/PersonAvatar";
 import { personName } from "@/lib/initials";
@@ -276,6 +277,7 @@ export function AdminLayout({ children }: { children: React.ReactNode }) {
   const place = useCurrentPlace();
   const { data: mySchools } = useMySchools();
   const schoolsSection = useSchoolsMoreSection();
+  const rolesSection = useRolesMoreSection();
   const atHome = location.replace(/\/+$/, "") === "/dashboard/admin";
   const sharedTitle = usePageTitle([]);
   const pageTitle = place.page ?? sharedTitle;
@@ -350,6 +352,7 @@ export function AdminLayout({ children }: { children: React.ReactNode }) {
             />
           ),
           sections: [
+            ...(rolesSection ? [rolesSection] : []),
             ...(schoolsSection ? [schoolsSection] : []),
             ...getMoreSections({
               isSuperAdmin: user?.role === "super_admin",

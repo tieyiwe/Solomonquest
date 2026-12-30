@@ -40,6 +40,129 @@ function warnMissing(): void {
 }
 
 /**
+ * SEVERAL ROLES IN ONE SCHOOL (several-roles.sql)
+ * ================================================
+ * school_member_roles has every role a person HOLDS in a school;
+ * school_memberships.role is the one they are USING there, and profiles.role
+ * the one they are using right now.
+ *  - What the CALLER may do comes only from the role they are using
+ *    (req.userRole): nothing of their other roles carries over.
+ *  - A question about ANOTHER PERSON ("is she a student here?") is about the
+ *    roles they hold (rolesHeldIn, lib/tenant.ts hasSchoolRole), whichever one
+ *    they happen to be using.
+ *
+ * Both tables have the columns user_id, school_id and role. Until
+ * several-roles.sql has run, everyone holds exactly the one of their membership.
+ */
+let rolesTableAt = 0;
+let rolesTableThere = false;
+export async function heldRolesTable(): Promise<"school_member_roles" | "school_memberships"> {
+  if (!rolesTableThere && Date.now() - rolesTableAt > 30_000) {
+    const { error } = await supabaseAdmin.from("school_member_roles").select("role").limit(1);
+    if (!error) rolesTableThere = true;
+    else if (error.code !== "42P01" && error.code !== "PGRST205") throw new Error(error.message);
+    else {
+      rolesTableAt = Date.now();
+      logger.warn("[memberships] school_member_roles missing: run several-roles.sql. Everyone has one role per school until then.");
+    }
+  }
+  return rolesTableThere ? "school_member_roles" : "school_memberships";
+}
+
+/** Most to least: which role is named first, and used when the one in use is taken away. */
+export function sortRoles(roles: Iterable<MembershipRole>): MembershipRole[] {
+  return [...new Set(roles)].sort((a, b) => MEMBERSHIP_ROLES.indexOf(a) - MEMBERSHIP_ROLES.indexOf(b));
+}
+
+/** Every role `userId` holds, per school. */
+export async function rolesHeldBy(userId: string): Promise<Map<string, MembershipRole[]>> {
+  const { data, error } = await supabaseAdmin.from(await heldRolesTable()).select("school_id, role").eq("user_id", userId);
+  if (error) {
+    if (!missingTable(error)) throw new Error(error.message);
+    return new Map((await listMemberships(userId)).map((m) => [m.schoolId, [m.role]]));
+  }
+  const out = new Map<string, MembershipRole[]>();
+  for (const r of (data ?? []) as { school_id: string; role: string }[]) {
+    if (isMembershipRole(r.role)) out.set(r.school_id, sortRoles([...(out.get(r.school_id) ?? []), r.role]));
+  }
+  return out;
+}
+
+/**
+ * Gives a role WITHOUT taking the ones they have (sq_add_member_role): an
+ * invitation accepted, an application approved. `use`: they start using it
+ * now, in this school. "held": they had it already. null: nobody to give it to
+ * (platform staff). Throws when it failed.
+ */
+export async function addMemberRole(userId: string, schoolId: string, role: MembershipRole, opts: { use?: boolean } = {}): Promise<"added" | "held" | null> {
+  const args = { p_user: userId, p_school: schoolId, p_role: role, p_use: opts.use === true };
+  let { data, error } = await supabaseAdmin.rpc("sq_add_member_role", args);
+  if (crossed(error)) ({ data, error } = await supabaseAdmin.rpc("sq_add_member_role", args));
+  if (error && missingFunction(error, "sq_add_member_role")) {
+    // several-roles.sql not run: one role per school, as before.
+    const before = await getMembership(userId, schoolId);
+    if (before && before.role !== role) await endOldRole(userId, schoolId, role);
+    await upsertMembership(userId, schoolId, role, { orThrow: true });
+    if (opts.use) must(await supabaseAdmin.from("profiles").update({ role, school_id: schoolId }).eq("id", userId));
+    invalidateCachedProfile(userId);
+    return before?.role === role ? "held" : "added";
+  }
+  invalidateCachedProfile(userId);
+  if (error) throw new Error(error.message);
+  return data === "added" || data === "held" ? data : null;
+}
+
+/** The person uses another role they hold in the school they are working in (sq_switch_role). null: not one of theirs. */
+export async function switchRole(userId: string, schoolId: string, role: MembershipRole): Promise<MembershipRole | null> {
+  const args = { p_user: userId, p_school: schoolId, p_role: role };
+  let { data, error } = await supabaseAdmin.rpc("sq_switch_role", args);
+  if (crossed(error)) ({ data, error } = await supabaseAdmin.rpc("sq_switch_role", args));
+  invalidateCachedProfile(userId);
+  if (error) throw new Error(error.message);
+  return isMembershipRole(data) ? data : null;
+}
+
+export type SetRolesResult =
+  | { result: "ok"; before: MembershipRole[]; roles: MembershipRole[]; added: MembershipRole[]; removed: MembershipRole[]; using: MembershipRole }
+  | { result: "not_member" }
+  | { result: "changed"; roles: MembershipRole[] };
+
+/**
+ * Everything someone is in ONE school, with what was chosen for each role, in
+ * one step (sq_set_member_roles). A parent's links end before the role does,
+ * and open invitations for a role just taken away are closed after. Throws
+ * "owns_school" when the school's owner would stop being its admin.
+ */
+export async function setMemberRoles(
+  userId: string,
+  schoolId: string,
+  roles: MembershipRole[],
+  opts: { expected?: string[]; privileges?: Record<string, Record<string, boolean>>; powers?: string[]; by?: string | null } = {},
+): Promise<SetRolesResult> {
+  const args = {
+    p_user: userId,
+    p_school: schoolId,
+    p_roles: roles,
+    p_expected: opts.expected ?? null,
+    p_privileges: opts.privileges ?? null,
+    p_powers: opts.powers ?? null,
+    p_by: opts.by ?? null,
+  };
+  let { data, error } = await supabaseAdmin.rpc("sq_set_member_roles", args);
+  if (crossed(error)) ({ data, error } = await supabaseAdmin.rpc("sq_set_member_roles", args));
+  invalidateCachedProfile(userId);
+  if (error) throw new Error(error.message);
+  const r = data as SetRolesResult;
+  if (r.result === "ok") {
+    // Asked of what is true now, not of what this change took: a try that
+    // stopped here is finished by doing it again.
+    if (!r.roles.includes("parent")) await endSchoolParentLinks(userId, schoolId);
+    if (r.removed.length) await closeOpenInvitationsOf(userId, schoolId);
+  }
+  return r;
+}
+
+/**
  * Adds (or updates the role of) a membership. Never touches the person's
  * active school. Returns false when the table is missing or the write failed
  * (logged; callers treat memberships as best-effort on top of the profile).
@@ -374,96 +497,107 @@ export async function clearTestMode(userId: string): Promise<void> {
   invalidateCachedProfile(userId);
 }
 
-/** Ids of the schools the person administers (admin membership). */
+/** Ids of the schools the person administers (admin among the roles they hold there). */
 export async function adminSchoolIds(userId: string): Promise<string[]> {
-  return (await listMemberships(userId)).filter((m) => m.role === "admin").map((m) => m.schoolId);
+  return [...(await rolesHeldBy(userId))].filter(([, roles]) => roles.includes("admin")).map(([id]) => id);
 }
 
 /**
- * Everyone who belongs to the school, with their role THERE: the memberships,
- * plus whoever has it as their active school (their profile's role wins, as
- * in lib/tenant.ts schoolRoleOf). Someone who belongs to several schools is
- * counted (and told) in each, whichever one they are working in right now;
- * profiles.school_id alone missed them. With the table missing: the profiles,
- * as before. Throws when a lookup fails.
+ * Everyone who belongs to the school, with every role they hold THERE
+ * (several-roles.sql). Someone who belongs to several schools is counted (and
+ * told) in each, whichever one they are working in right now;
+ * profiles.school_id alone missed them. Whoever has it as their active school
+ * without a membership row (older data) counts with their profile's role.
+ * Throws when a lookup fails.
  */
-export async function schoolMemberRoles(schoolId: string): Promise<Map<string, MembershipRole>> {
-  const out = new Map<string, MembershipRole>();
+export async function schoolMemberRoles(schoolId: string): Promise<Map<string, Set<MembershipRole>>> {
+  const out = new Map<string, Set<MembershipRole>>();
   const PAGE = 1000;
+  const table = await heldRolesTable();
   for (let from = 0; ; from += PAGE) {
     const { data, error } = await supabaseAdmin
-      .from("school_memberships")
+      .from(table)
       .select("user_id, role")
       .eq("school_id", schoolId)
       .order("user_id")
+      .order("role")
       .range(from, from + PAGE - 1);
     if (error) {
       if (!missingTable(error)) throw new Error(error.message);
       warnMissing();
       break;
     }
-    for (const r of data ?? []) if (isMembershipRole(r.role)) out.set(r.user_id as string, r.role);
+    for (const r of data ?? []) {
+      if (!isMembershipRole(r.role)) continue;
+      const id = r.user_id as string;
+      if (!out.has(id)) out.set(id, new Set());
+      out.get(id)!.add(r.role);
+    }
     if (!data || data.length < PAGE) break;
   }
   for (let from = 0; ; from += PAGE) {
     const { data, error } = await supabaseAdmin.from("profiles").select("id, role").eq("school_id", schoolId).order("id").range(from, from + PAGE - 1);
     if (error) throw new Error(error.message);
     for (const p of data ?? []) {
-      if (isMembershipRole(p.role)) out.set(p.id as string, p.role);
-      else out.delete(p.id as string); // platform staff / no role: not a member here
+      if (!isMembershipRole(p.role)) out.delete(p.id as string); // platform staff / no role: not a member here
+      else if (!out.has(p.id as string)) out.set(p.id as string, new Set([p.role]));
     }
     if (!data || data.length < PAGE) break;
   }
   return out;
 }
 
-/**
- * How many people the school has per role, by membership (schoolMemberRoles):
- * "is this school empty?" asked of profiles.school_id missed everyone working
- * in another of their schools right now.
- */
-export async function schoolHeadcount(schoolId: string): Promise<Record<MembershipRole, number>> {
-  const out: Record<MembershipRole, number> = { admin: 0, teacher: 0, staff: 0, student: 0, parent: 0 };
-  for (const role of (await schoolMemberRoles(schoolId)).values()) out[role]++;
-  return out;
-}
-
-/** The ids of everyone with `role` in the school (see schoolMemberRoles). */
-export async function memberIdsWithRole(schoolId: string, role: MembershipRole): Promise<string[]> {
-  return [...(await schoolMemberRoles(schoolId))].filter(([, r]) => r === role).map(([id]) => id);
-}
-
-/**
- * Profile rows (the given columns) of everyone with `role` in the school, by
- * membership: also the members working in another of their schools right
- * now, whom a `profiles.school_id` filter misses (and never someone whose
- * role here is another one). Throws when the lookup fails.
- */
-export async function memberProfiles(schoolId: string, role: MembershipRole, columns: string): Promise<Record<string, unknown>[]> {
-  const out: Record<string, unknown>[] = [];
+/** How many people on the platform hold this role in some school (each once), in the shape of a count query. */
+export async function countPeopleHolding(role: MembershipRole): Promise<{ count: number | null; error: { message: string } | null }> {
+  const table = await heldRolesTable();
+  const people = new Set<string>();
   const PAGE = 1000;
   for (let from = 0; ; from += PAGE) {
-    const { data, error } = await supabaseAdmin
-      .from("profiles")
-      .select(`${columns}, school_memberships!inner(role, school_id)`)
-      .eq("school_memberships.school_id", schoolId)
-      .eq("school_memberships.role", role)
-      .order("id")
-      .range(from, from + PAGE - 1);
-    if (error) throw new Error(error.message);
-    for (const p of (data ?? []) as unknown as Record<string, unknown>[]) {
-      const { school_memberships: _m, ...rest } = p;
-      out.push(rest);
-    }
-    if (!data || data.length < PAGE) break;
+    const { data, error } = await supabaseAdmin.from(table).select("user_id").eq("role", role).order("user_id").order("school_id").range(from, from + PAGE - 1);
+    if (error) return { count: null, error: { message: error.message } };
+    for (const r of data ?? []) people.add(r.user_id as string);
+    if (!data || data.length < PAGE) return { count: people.size, error: null };
+  }
+}
+
+/**
+ * How many people the school has per role (schoolMemberRoles). Someone with
+ * two roles counts in both; `people` counts everyone once.
+ */
+export async function schoolHeadcount(schoolId: string): Promise<Record<MembershipRole | "people", number>> {
+  const out = { admin: 0, teacher: 0, staff: 0, student: 0, parent: 0, people: 0 };
+  for (const roles of (await schoolMemberRoles(schoolId)).values()) {
+    out.people++;
+    for (const role of roles) out[role]++;
   }
   return out;
 }
 
-/** How many people have `role` in the school, by membership. */
+/** The ids of everyone who holds `role` in the school (see schoolMemberRoles). */
+export async function memberIdsWithRole(schoolId: string, role: MembershipRole): Promise<string[]> {
+  return [...(await schoolMemberRoles(schoolId))].filter(([, roles]) => roles.has(role)).map(([id]) => id);
+}
+
+/**
+ * Profile rows (the given columns) of everyone who holds `role` in the
+ * school: also the members working in another of their schools, or in another
+ * of their roles, right now. Throws when the lookup fails.
+ */
+export async function memberProfiles(schoolId: string, role: MembershipRole, columns: string): Promise<Record<string, unknown>[]> {
+  const ids = (await memberIdsWithRole(schoolId, role)).sort();
+  const out: Record<string, unknown>[] = [];
+  for (let i = 0; i < ids.length; i += 150) {
+    const { data, error } = await supabaseAdmin.from("profiles").select(columns).in("id", ids.slice(i, i + 150)).order("id");
+    if (error) throw new Error(error.message);
+    out.push(...((data ?? []) as unknown as Record<string, unknown>[]));
+  }
+  return out;
+}
+
+/** How many people hold `role` in the school. */
 export async function countMembersWithRole(schoolId: string, role: MembershipRole): Promise<number> {
   const { count, error } = await supabaseAdmin
-    .from("school_memberships")
+    .from(await heldRolesTable())
     .select("user_id", { count: "exact", head: true })
     .eq("school_id", schoolId)
     .eq("role", role);

@@ -398,6 +398,22 @@ export const everyoneGuides: Guide[] = [
     ],
   },
   {
+    slug: "change-profile",
+    title: "Change profile when you have several roles",
+    summary: "One account, several roles in your school: use them one at a time.",
+    roles: ["admin", "teacher", "staff", "student", "parent"],
+    category: "account",
+    format: "steps",
+    path: "/",
+    where: "School name, at the top",
+    keywords: ["profile", "role", "roles", "switch", "change role", "staff", "student", "teacher", "admin"],
+    steps: [
+      { title: "Open Your profiles", text: "Tap your school's name at the top. If your school gave you several roles, they are listed under Your profiles. On a phone they are also under More." },
+      { title: "Choose one", text: "Tap the role you need. The menu and pages change to that role's.", tip: "What one role allows never works in another. For example, your classes and grades are in your Student profile only." },
+      { title: "From a link", text: "If a link opens a page of another of your roles, the app says so and offers to change profile." },
+    ],
+  },
+  {
     slug: "replay-the-tour",
     title: "Replay the guided tour",
     summary: "Run the short welcome tour of your dashboard again.",

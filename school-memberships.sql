@@ -70,6 +70,61 @@ join public.profiles p on p.id = s.owner_id
 where coalesce(p.role, '') <> 'super_admin'
 on conflict (user_id, school_id) do nothing;
 
+-- ─── 2b. Every role a person holds in a school (several-roles.sql) ─────────
+-- school_memberships.role is the one they are USING there. The same text is
+-- in several-roles.sql, so this older file never undoes it.
+create table if not exists public.school_member_roles (
+  user_id    uuid not null,
+  school_id  uuid not null,
+  role       text not null check (role in ('admin', 'teacher', 'staff', 'student', 'parent')),
+  created_at timestamptz not null default now(),
+  primary key (user_id, school_id, role),
+  -- To the membership only (no key to profiles or schools: PostgREST would see
+  -- a second way between those tables and refuse the reads that join them).
+  constraint school_member_roles_member_fkey
+    foreign key (user_id, school_id) references public.school_memberships (user_id, school_id) on delete cascade
+);
+create index if not exists school_member_roles_school_role_idx on public.school_member_roles (school_id, role);
+alter table public.school_member_roles enable row level security;
+revoke all on table public.school_member_roles from anon, authenticated;
+grant select, insert, update, delete on table public.school_member_roles to service_role;
+
+-- A membership comes: its role is held. Its role changes: a role they hold
+-- already is only a switch (nothing is lost, nothing is gained); any other is
+-- the old one replaced, as it always was.
+create or replace function public.sq_member_roles_follow()
+returns trigger
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+begin
+  if tg_op = 'UPDATE' then
+    if new.role is not distinct from old.role then
+      return null;
+    end if;
+    if exists (select 1 from public.school_member_roles r where r.user_id = new.user_id and r.school_id = new.school_id and r.role = new.role) then
+      return null;
+    end if;
+    delete from public.school_member_roles r where r.user_id = new.user_id and r.school_id = new.school_id and r.role = old.role;
+  end if;
+  insert into public.school_member_roles (user_id, school_id, role)
+  values (new.user_id, new.school_id, new.role)
+  on conflict do nothing;
+  return null;
+end;
+$$;
+drop trigger if exists sq_member_roles_follow on public.school_memberships;
+create trigger sq_member_roles_follow
+  after insert or update of role on public.school_memberships
+  for each row execute function public.sq_member_roles_follow();
+revoke execute on function public.sq_member_roles_follow() from public, anon, authenticated;
+
+-- Everyone who has a role today holds it.
+insert into public.school_member_roles (user_id, school_id, role)
+select m.user_id, m.school_id, m.role from public.school_memberships m
+on conflict do nothing;
+
 -- ─── 3. Sync triggers ───────────────────────────────────────────────────────
 -- A profile's active school + role is always one of its memberships.
 create or replace function public.sq_membership_from_profile()
@@ -209,10 +264,11 @@ begin
   return query
   with ids as (select unnest(p_school_ids) as id),
   members as (
+    -- Everyone who holds the role, whichever one they are using (several-roles.sql).
     select m.school_id as sid,
            count(*) filter (where m.role = 'student') as students,
            count(*) filter (where m.role = 'teacher') as teachers
-    from public.school_memberships m
+    from public.school_member_roles m
     where m.school_id = any (p_school_ids)
     group by m.school_id
   ),

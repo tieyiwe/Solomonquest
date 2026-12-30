@@ -145,15 +145,13 @@ export function planAdmissionProfile(
   if (role === "super_admin" || role === "platform_supervisor") {
     return { action: "block", code: "platform_account", reason: "This is a platform staff account, so it can't be admitted to a school. Ask them to apply with a different email address." };
   }
-  // The profile row is only the school someone is working in right now. A
-  // member of THIS school (school_memberships, lib/tenant.ts) keeps what they
-  // are here: an admin or the owner working in another school as a student
-  // was "made a student" here (their membership overwritten), and a student
-  // of this school who teaches elsewhere was refused as "staff elsewhere".
-  if (opts.roleHere && !sameSchool) return { action: "keep_role", role: opts.roleHere };
-  if (opts.roleHere && opts.roleHere !== "student") return { action: "keep_role", role: opts.roleHere };
+  // The profile row is only the school and the role someone is using right
+  // now. A member of THIS school keeps what they are here (`roleHere`, "student"
+  // when that is one of their roles): a teacher, a staff member or a parent
+  // becomes a student as well, never instead.
+  if (opts.roleHere && opts.roleHere !== "student") return { action: "add_student" };
+  if (opts.roleHere && (!sameSchool || role !== "student")) return { action: "keep_role", role: opts.roleHere };
   if (STAFF_ROLES.has(role)) {
-    if (sameSchool) return { action: "keep_role", role };
     // Staff, a teacher or a parent at another school (or a role with no
     // school) studies here like anyone enrolling from the school page: a
     // student membership here; their roles elsewhere and active school stay.

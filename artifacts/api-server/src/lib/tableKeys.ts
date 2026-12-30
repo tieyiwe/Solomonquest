@@ -27,6 +27,8 @@ export const ROW_KEYS: Record<string, string> = {
   school_digest_settings: "school_id",
   school_giving_settings: "school_id",
   school_member_numbers: "school_id,user_id",
+  school_member_privileges: "user_id,school_id,role,feature",
+  school_member_roles: "user_id,school_id,role",
   school_member_suspensions: "user_id,school_id",
   school_memberships: "user_id,school_id",
   school_money_record_rows: "record_id,section,n",

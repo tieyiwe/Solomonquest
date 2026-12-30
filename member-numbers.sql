@@ -107,16 +107,33 @@ declare
   v_wanted text;
   v_code text;
   v_candidate text;
+  v_role text;
+  v_held text[];
 begin
   if p_user_id is null or p_school_id is null then
     return null;
   end if;
+  -- Someone with several roles here (several-roles.sql) keeps ONE number. A
+  -- second role leaves it as it is (it is on their transcripts), and so does
+  -- switching: its letter changes only once they no longer hold a role it
+  -- stands for, to that of the first of these they do.
+  -- (Asked only when the table is there: this file may run before that one.)
+  if to_regclass('public.school_member_roles') is not null then
+    select array_agg(r.role::text order by array_position(array['teacher', 'staff', 'admin', 'student', 'parent'], r.role::text)) into v_held
+      from public.school_member_roles r
+     where r.user_id = p_user_id and r.school_id = p_school_id;
+  end if;
+  v_role := coalesce(v_held[1], p_role);
   for attempt in 1..25 loop
     select member_number into v_current
       from public.school_member_numbers
      where school_id = p_school_id and user_id = p_user_id;
     if found then
-      v_wanted := public.sq_member_prefix(p_role) || regexp_replace(v_current, '^[TtSs]-', '');
+      if exists (select 1 from unnest(v_held) as h(role)
+                  where public.sq_member_prefix(h.role) = upper(coalesce(substring(v_current from '^[TtSs]-'), ''))) then
+        return v_current;
+      end if;
+      v_wanted := public.sq_member_prefix(v_role) || regexp_replace(v_current, '^[TtSs]-', '');
       if v_wanted is distinct from v_current then
         update public.school_member_numbers
            set member_number = v_wanted
@@ -125,7 +142,7 @@ begin
       return v_wanted;
     end if;
     v_code := coalesce(v_code, public.sq_school_code(p_school_id));
-    v_candidate := public.sq_member_prefix(p_role) || v_code || '-'
+    v_candidate := public.sq_member_prefix(v_role) || v_code || '-'
       || lpad((floor(random() * 100000000))::bigint::text, 8, '0');
     begin
       insert into public.school_member_numbers (school_id, user_id, member_number)

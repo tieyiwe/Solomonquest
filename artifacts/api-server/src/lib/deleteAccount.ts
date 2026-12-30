@@ -1,3 +1,4 @@
+import { heldRolesTable } from "./memberships";
 import { supabaseAdmin } from "./supabase";
 import { must } from "./must";
 import { logger } from "./logger";
@@ -9,7 +10,7 @@ export interface AccountSchool { id: string; name: string; roles: string[]; owne
 /** Throws when it can't be read: a delete must never go on without knowing. */
 export async function accountInSchools(userId: string): Promise<{ schools: AccountSchool[]; owed: Owed[] }> {
   const [memberships, profile, owned, owed] = await Promise.all([
-    supabaseAdmin.from("school_memberships").select("school_id, role").eq("user_id", userId),
+    supabaseAdmin.from(await heldRolesTable()).select("school_id, role").eq("user_id", userId),
     supabaseAdmin.from("profiles").select("school_id, role").eq("id", userId).maybeSingle(),
     supabaseAdmin.from("schools").select("id").eq("owner_id", userId),
     owedByPerson(userId),

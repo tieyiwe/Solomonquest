@@ -140,6 +140,8 @@ begin
   -- Their active role too, only while this is the school they are working in.
   update public.profiles set role = p_role
    where id = p_user and school_id = p_school and role is distinct from p_role;
+  -- "Their role is now X" means X and nothing else (several-roles.sql).
+  delete from public.school_member_roles where user_id = p_user and school_id = p_school and role <> p_role;
   return coalesce(v_old, '');
 end;
 $$;

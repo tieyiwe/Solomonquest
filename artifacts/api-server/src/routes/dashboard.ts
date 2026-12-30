@@ -1,3 +1,4 @@
+import { learnerIdOf } from "../lib/assistContext";
 import { PENDING_APPLICATION_STATUSES } from "../lib/admissions";
 import { firstKept, studentsNow } from "../lib/courseLeavers";
 import { fetchAllIn } from "../lib/studentProgress";
@@ -242,7 +243,7 @@ router.get("/dashboard/student/stats", requireAuth, async (req: AuthenticatedReq
       const { data: submitted } = await supabaseAdmin
         .from("submissions")
         .select("assignment_id, grade")
-        .eq("student_id", userId)
+        .eq("student_id", learnerIdOf(userId))
         .in("assignment_id", assignmentIds);
 
       const submittedIds = new Set((submitted ?? []).map((s: Record<string, unknown>) => s.assignment_id as string));
@@ -270,7 +271,7 @@ router.get("/dashboard/student/stats", requireAuth, async (req: AuthenticatedReq
     ? await supabaseAdmin
         .from("submissions")
         .select("id, status, submitted_at, assignments:assignment_id!inner(course_id)")
-        .eq("student_id", userId)
+        .eq("student_id", learnerIdOf(userId))
         .in("assignments.course_id", courseIds)
         .order("submitted_at", { ascending: false, nullsFirst: false })
         .limit(5)

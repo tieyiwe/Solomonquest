@@ -1,3 +1,4 @@
+import { heldRolesTable } from "./memberships";
 import { createHash } from "node:crypto";
 import { supabaseAdmin } from "./supabase";
 import { logger } from "./logger";
@@ -198,7 +199,7 @@ export async function studentSchoolIds(studentId: string): Promise<{ email: stri
   const ids = new Set<string>();
   if (p?.school_id && p.role === "student") ids.add(p.school_id as string);
   const { data: ms, error } = await supabaseAdmin
-    .from("school_memberships")
+    .from(await heldRolesTable())
     .select("school_id, role")
     .eq("user_id", studentId)
     .eq("role", "student");

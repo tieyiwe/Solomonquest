@@ -33,6 +33,7 @@
     "colReason": "Motivo"
   },
   "reason": {
+    "several_roles": "Tem várias funções: mude em Funções e permissões",
     "not_found": "Não encontrado ou não pertence à sua escola",
     "already": "Já feito, nada a alterar",
     "self": "É a sua própria conta",

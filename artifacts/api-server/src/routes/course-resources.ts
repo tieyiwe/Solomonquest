@@ -1,3 +1,4 @@
+import { learnerIdOf } from "../lib/assistContext";
 import { Router, type IRouter } from "express";
 import { supabaseAdmin } from "../lib/supabase";
 import { courseHere } from "../lib/courseAccess";
@@ -74,7 +75,7 @@ router.get(
         .from("course_enrollments")
         .select("course_id")
         .eq("course_id", courseId)
-        .eq("student_id", req.userId ?? "")
+        .eq("student_id", learnerIdOf(req.userId))
         .eq("status", "active")
         .maybeSingle();
       if (!enrollment) {

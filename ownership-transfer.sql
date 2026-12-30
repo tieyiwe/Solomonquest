@@ -87,6 +87,12 @@ language plpgsql
 set search_path = public, pg_temp
 as $$
 begin
+  -- Someone with several roles here gains admin and keeps them all; someone
+  -- with one role is promoted, as before (several-roles.sql).
+  if (select count(*) from public.school_member_roles r where r.user_id = p_new_owner and r.school_id = p_school) > 1 then
+    insert into public.school_member_roles (user_id, school_id, role) values (p_new_owner, p_school, 'admin')
+    on conflict do nothing;
+  end if;
   insert into public.school_memberships (user_id, school_id, role)
   values (p_new_owner, p_school, 'admin')
   on conflict (user_id, school_id) do update set role = 'admin';
@@ -100,7 +106,8 @@ begin
 end;
 $$;
 
--- The person's role in this school: the membership, else their active school.
+-- The person's role in this school: the highest of those they hold there
+-- (several-roles.sql), else their active school's.
 create or replace function public.sq_role_in_school(p_user uuid, p_school uuid)
 returns text
 language sql
@@ -108,6 +115,8 @@ stable
 set search_path = public, pg_temp
 as $$
   select coalesce(
+    (select r.role from public.school_member_roles r where r.user_id = p_user and r.school_id = p_school
+      order by array_position(array['admin', 'teacher', 'staff', 'student', 'parent'], r.role) limit 1),
     (select m.role from public.school_memberships m where m.user_id = p_user and m.school_id = p_school),
     (select p.role from public.profiles p where p.id = p_user and p.school_id = p_school)
   );

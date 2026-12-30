@@ -49,14 +49,15 @@ language plpgsql
 security definer
 set search_path = public, pg_temp
 as $$
-declare
-  v_role text;
 begin
-  select m.role into v_role
-  from public.school_memberships m
-  where m.user_id = new.user_id and m.school_id = new.school_id
-  for update;
-  if v_role is distinct from 'admin' then
+  -- The membership row is locked first: a role being taken away at the same
+  -- moment waits, or is seen here. Admin among the roles they HOLD here
+  -- (several-roles.sql), whichever one they are using.
+  perform 1 from public.school_memberships m
+   where m.user_id = new.user_id and m.school_id = new.school_id
+     for update;
+  if not exists (select 1 from public.school_member_roles r
+                  where r.user_id = new.user_id and r.school_id = new.school_id and r.role = 'admin') then
     raise exception 'owner power grant: the person is not an admin of this school' using errcode = '23514';
   end if;
   if exists (select 1 from public.profiles p where p.id = new.user_id and coalesce(p.is_suspended, false)) then
@@ -79,7 +80,10 @@ security definer
 set search_path = public, pg_temp
 as $$
 begin
-  if tg_op = 'DELETE' or new.role is distinct from 'admin' then
+  -- Using another of their roles is not a demotion (several-roles.sql).
+  if tg_op = 'DELETE' or (new.role is distinct from 'admin' and not exists (
+       select 1 from public.school_member_roles r
+        where r.user_id = old.user_id and r.school_id = old.school_id and r.role = 'admin')) then
     delete from public.school_owner_power_grants g
     where g.user_id = old.user_id and g.school_id = old.school_id;
   end if;
@@ -141,7 +145,7 @@ revoke execute on function public.sq_owner_power_grants_end_owner() from public,
 -- Rows left from before a re-run that no longer belong to a current admin.
 delete from public.school_owner_power_grants g
 where not exists (
-  select 1 from public.school_memberships m
+  select 1 from public.school_member_roles m
   where m.user_id = g.user_id and m.school_id = g.school_id and m.role = 'admin'
 );
 

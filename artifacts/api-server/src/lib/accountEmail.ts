@@ -1,3 +1,4 @@
+import { adminSchoolIds } from "./memberships";
 import { appUrl } from "./appUrl";
 import { supabaseAdmin } from "./supabase";
 import { logger } from "./logger";
@@ -83,12 +84,11 @@ export async function isAccountVerified(userId: string, email?: string | null): 
 
 /** Owner or admin (by membership) of a live school: asked to confirm their email. */
 export async function runsLiveSchool(userId: string): Promise<boolean> {
-  const [{ data: owned }, { data: adminOf }] = await Promise.all([
+  const [{ data: owned }, ids] = await Promise.all([
     supabaseAdmin.from("schools").select("id").eq("owner_id", userId).eq("is_active", true).is("deleted_at", null).limit(1),
-    supabaseAdmin.from("school_memberships").select("school_id").eq("user_id", userId).eq("role", "admin"),
+    adminSchoolIds(userId),
   ]);
   if ((owned ?? []).length) return true;
-  const ids = (adminOf ?? []).map((m) => m.school_id as string);
   if (!ids.length) return false;
   const { data: live } = await supabaseAdmin.from("schools").select("id").in("id", ids).eq("is_active", true).is("deleted_at", null).limit(1);
   return (live ?? []).length > 0;

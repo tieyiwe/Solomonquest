@@ -1,3 +1,4 @@
+import { learnerIdOf } from "./assistContext";
 import { supabaseAdmin } from "./supabase";
 import { hiddenIndex, withoutHiddenCourses } from "./deletedPrograms";
 
@@ -20,7 +21,7 @@ const NO_SCHOOL = "00000000-0000-0000-0000-000000000000";
 
 /** The students whose courses `userId` sees: themselves, or a parent's linked children. */
 export async function learnersOf(userId: string, role: string | null | undefined): Promise<string[]> {
-  if (role !== "parent") return [userId];
+  if (role !== "parent") return [learnerIdOf(userId)];
   const { data, error } = await supabaseAdmin.from("parent_student_links").select("student_id").eq("parent_id", userId);
   if (error) throw new Error(error.message);
   return (data ?? []).map((l) => l.student_id as string);
@@ -32,7 +33,7 @@ export async function learnersOf(userId: string, role: string | null | undefined
  * sees each school's courses while working in it).
  */
 export async function activeCourseIdsOf(studentIds: readonly string[], schoolId?: string | null): Promise<Set<string>> {
-  const ids = [...new Set(studentIds.filter(Boolean))];
+  const ids = [...new Set(studentIds.filter(Boolean).map(learnerIdOf))];
   if (ids.length === 0) return new Set();
   const { data, error } = await supabaseAdmin.from("course_enrollments").select("course_id").in("student_id", ids).eq("status", "active");
   if (error) throw new Error(error.message);
@@ -72,7 +73,7 @@ export async function hasStudiedIn(userId: string, schoolId: string): Promise<bo
  */
 export async function takesProgram(userId: string | null | undefined, programId: string | null | undefined): Promise<boolean> {
   if (!userId || !programId) return false;
-  return (await whoTakesProgram(programId, [userId])).has(userId);
+  return (await whoTakesProgram(programId, [learnerIdOf(userId)])).has(userId);
 }
 
 /** takesProgram for many people at once: those of `userIds` who take the program. */

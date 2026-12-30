@@ -5,6 +5,8 @@ import { CloudOff, Loader2, WifiOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { t } from "@/i18n";
 import { safeRedirectPath } from "@/lib/roleHome";
+import { useMyRoles, useMySchools, type SchoolRole } from "@/lib/memberships";
+import { OtherRolePage } from "@/components/roles/RoleSwitch";
 import { NoSchoolHome } from "@/pages/onboarding/NoSchoolHome";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -54,8 +56,16 @@ export function ProtectedRoute({
     return () => window.removeEventListener("online", again);
   }, [waitingForNetwork]);
 
+  // The page belongs to another role they hold in this school: they are asked,
+  // not sent home without a word. Known once the list of their roles is here.
+  const refused = !isLoading && !!user && !!allowedRoles && !allowedRoles.includes(user.role || "");
+  const { isLoading: rolesLoading } = useMySchools();
+  const { roles } = useMyRoles();
+  const otherRole: SchoolRole | undefined = refused && !switchPending ? roles.find((r) => r !== user?.role && allowedRoles!.includes(r)) : undefined;
+  const askingRoles = refused && rolesLoading;
+
   useEffect(() => {
-    if (switchPending || waitingForNetwork || noSchoolHome) return;
+    if (switchPending || waitingForNetwork || noSchoolHome || otherRole || askingRoles) return;
     if (!isLoading && !user) {
       // Back to this page after signing in: a link from an e-mail (a grade,
       // a message, a receipt) opened while signed out used to land on the
@@ -82,7 +92,7 @@ export function ProtectedRoute({
         setLocation("/");
       }
     }
-  }, [user, isLoading, allowedRoles, setLocation, superWithoutSchool, switchPending, waitingForNetwork, noSchoolHome]);
+  }, [user, isLoading, allowedRoles, setLocation, superWithoutSchool, switchPending, waitingForNetwork, noSchoolHome, otherRole, askingRoles]);
 
   if (waitingForNetwork && !user) {
     return (
@@ -97,7 +107,9 @@ export function ProtectedRoute({
     );
   }
 
-  if (isLoading || switchPending) {
+  if (otherRole) return <OtherRolePage role={otherRole} />;
+
+  if (isLoading || switchPending || askingRoles) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-background">
         <Loader2 className="h-8 w-8 animate-spin text-primary" />

@@ -7,7 +7,7 @@ import { logger } from "../lib/logger";
 import { grantedPowers } from "../lib/ownerPowers";
 import { isSuspendedIn } from "../lib/memberSuspensions";
 import { endView, endViewsOf, openViewAs, signInBefore, viewedBy, type ViewAsSession } from "../lib/viewAs";
-import { otherSchoolsOf, schoolRoleOf, tenantLookupFailed } from "../lib/tenant";
+import { otherSchoolsOf, schoolRoleOf, tenantLookupFailed, rolesHeldIn, roleInUse } from "../lib/tenant";
 
 const router: IRouter = Router();
 
@@ -75,6 +75,10 @@ async function mayView(caller: Caller, userId: string): Promise<Decision> {
     if ((await otherSchoolsOf(caller.id, caller.schoolId)).length > 0) {
       return no(403, "Test Mode only works for an account that belongs to one school.", "test_mode_multi_school");
     }
+    // Nor for someone with several roles in it: it was given for one of them.
+    if ((await rolesHeldIn(caller.id, caller.schoolId)).length > 1) {
+      return no(403, "Test Mode is only for someone with one role in the school.", "test_mode_several_roles");
+    }
     callerHasAdminTestAccess = own.test_mode_admin_access === true;
   }
 
@@ -96,6 +100,8 @@ async function mayView(caller: Caller, userId: string): Promise<Decision> {
     const roleHere = await schoolRoleOf(userId, caller.schoolId);
     if (!roleHere) return no(403, "Forbidden");
     targetRole = roleHere;
+    // The view opens in the role they are using, and ends when they change it.
+    if ((await roleInUse(userId, caller.schoolId)) === "parent") return no(403, "You can only view as a teacher, staff member, student, or admin");
   }
 
   if (!IMPERSONATABLE_ROLES.has(targetRole)) return no(403, "You can only view as a teacher, staff member, student, or admin");

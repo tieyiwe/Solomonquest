@@ -805,6 +805,10 @@
         "body": "{{name}} amekosa vipindi {{value}} mfululizo katika {{course}}."
       }
     },
+    "role_added": {
+      "title": "Una jukumu la ziada katika {{school}}",
+      "body": "Sasa wewe pia ni {{added}} katika {{school}}. Majukumu yako huko: {{roles}}. Tumia moja kwa wakati: unachoweza kuona na kufanya kinafuata linalotumika. Kubadilisha, fungua menyu na uchague chini ya “Wasifu wako”."
+    },
     "role_changed": {
       "title": "Jukumu lako katika {{school}} limebadilika",
       "body": "Sasa wewe ni {{role}} katika {{school}}. Unachoweza kuona na kufanya kinafuata jukumu lako jipya."

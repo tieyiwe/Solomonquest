@@ -153,7 +153,8 @@ router.get("/activity-log", requireAuth, async (req: AuthenticatedRequest, res):
           ? `${profile.first_name ?? ""} ${profile.last_name ?? ""}`.trim() || (profile.email as string)
           : "Unknown",
         // Not a member: someone from the platform who came through School assist.
-        performerRole: rolesHere.get(e.performed_by as string) ??
+        // The role they did it in; for older rows, the highest one they have here.
+        performerRole: ((e.metadata as { as_role?: string } | null)?.as_role) ?? rolesHere.get(e.performed_by as string) ??
           (String(e.action).startsWith("school_assist_") || (e.metadata as { school_assist?: unknown } | null)?.school_assist ? "super_admin" : ""),
         // Made in a help session: who really did it, and in whose account.
         help: helps.get(e.id as string) ?? null,

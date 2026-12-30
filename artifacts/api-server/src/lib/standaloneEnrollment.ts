@@ -1,3 +1,5 @@
+import { noticeExtraRole } from "./roleNotices";
+import { teachesCourse, TEACHES_COURSE } from "./ownRecords";
 import { dayIn, schoolZone } from "./schoolDay";
 import { getStripe } from "./stripe";
 import { linkWithSchool } from "./notificationSchool";
@@ -8,7 +10,7 @@ import { logger } from "./logger";
 import { again, must, mustIfThere } from "./must";
 import { isFeatureEnabled } from "./featureFlags";
 import { schoolRoleOf, otherSchoolsOf } from "./tenant";
-import { ensureMembership, upsertMembership } from "./memberships";
+import { ensureMembership, upsertMembership, addMemberRole } from "./memberships";
 import { invalidateCachedProfile } from "./profileCache";
 import { ensureCourseTuitionPayment, isFlexiblePlan, type PlanRow } from "./programTuition";
 import { ensureRegistrationCharge, loadRegistrationFees, resolveRegistrationFee } from "./enrollmentCharges";
@@ -230,8 +232,8 @@ export type AccountState = "student_here" | "no_school" | "elsewhere";
 
 /**
  * Whether this account may enroll itself in the course: platform staff never,
- * a teacher / admin / staff / parent of THIS school never (their one role
- * here would become "student"), someone already in the course is told so,
+ * a teacher / admin / staff / parent of THIS school only once the school has
+ * given them the student role as well, the course's own teacher never, someone already in the course is told so,
  * and someone the school dropped from it asks the school.
  */
 export async function checkEnrollingAccount(
@@ -246,14 +248,15 @@ export async function checkEnrollingAccount(
   if (role === "super_admin" || role === "platform_supervisor") {
     return { ok: false, status: 409, body: { code: "platform_account", error: "Platform accounts can't enroll in a school's course. Use a different email address." } };
   }
-  const roleHere = await schoolRoleOf(accountId, schoolId);
+  const roleHere = await schoolRoleOf(accountId, schoolId, ["student"]);
   if (roleHere && roleHere !== "student") {
     return {
       ok: false,
       status: 409,
-      body: { code: "staff_here", error: "This account is a staff or parent account at this school, so it can't enroll as a student. Use a different email address, or ask the school." },
+      body: { code: "staff_here", error: "This account is a staff or parent account at this school, so it can't enroll as a student yet. Ask the school to add the student role to it." },
     };
   }
+  if (await teachesCourse(accountId, courseId)) return { ok: false, status: 409, body: { ...TEACHES_COURSE } };
   const row = must(await supabaseAdmin
     .from("course_enrollments")
     .select("status")
@@ -668,24 +671,11 @@ async function completeEnrollmentNow(applicationId: string, opts: { payment?: En
       must(await supabaseAdmin.from("student_applications").update({ applicant_id: studentId }).eq("id", applicationId).is("applicant_id", null));
     }
 
-    // 2. A student of this school. Someone with no school yet is made a
-    // student here; anyone else keeps their active school and role and gets
-    // a student membership here (they switch to it to study).
+    // 2. A student of this school. Someone with no school yet starts here;
+    // anyone else keeps the school and the roles they have and gets the
+    // student role here (they switch to it to study).
     const profile = must(await supabaseAdmin.from("profiles").select("school_id").eq("id", studentId).maybeSingle());
-    if (!profile?.school_id) {
-      must(await supabaseAdmin
-        .from("profiles")
-        .update({ role: "student", school_id: course.schoolId })
-        .eq("id", studentId)
-        .is("school_id", null)
-        // PostgREST re-applies an or=() filter to the RETURNING rows, so role is selected.
-        .or("role.is.null,role.not.in.(super_admin,platform_supervisor)")
-        .select("id, role")
-        .maybeSingle());
-      await upsertMembership(studentId, course.schoolId, "student", { orThrow: true });
-    } else {
-      await ensureMembership(studentId, course.schoolId, "student", { orThrow: true });
-    }
+    await noticeExtraRole(await addMemberRole(studentId, course.schoolId, "student", { use: !profile?.school_id }), studentId, course.schoolId, "student");
     invalidateCachedProfile(studentId);
 
     // 3. The charges: the course's tuition and, for the fee option, the

@@ -1,3 +1,4 @@
+import { TEACHES_COURSE } from "./ownRecords";
 import { supabaseAdmin } from "./supabase";
 import { logger } from "./logger";
 import { must } from "./must";
@@ -33,6 +34,7 @@ async function priorEnrollment(
  * Enrolls a student in a course and, if that course belongs to a program,
  * cascades the enrollment to every other course in the same program and
  * ensures the student is a member of that program's shared chat channel.
+ * Not a course they teach themselves (someone can be both in a school).
  * Safe to call for a course that isn't in a program (cascade is a no-op).
  *
  * THROWS when they could not be enrolled or billed, and is safe to call
@@ -42,8 +44,9 @@ async function priorEnrollment(
  * first enrolment is billed.
  */
 export async function enrollStudentInCourse(courseId: string, studentId: string): Promise<void> {
-  const course = must(await supabaseAdmin.from("courses").select("program_id, school_id").eq("id", courseId).maybeSingle());
+  const course = must(await supabaseAdmin.from("courses").select("program_id, school_id, teacher_id").eq("id", courseId).maybeSingle());
   if (!course) throw new Error("The course no longer exists");
+  if (course.teacher_id === studentId) throw new Error(TEACHES_COURSE.error);
   const schoolId = course.school_id as string | null;
   let programId = (course.program_id as string | null) ?? null;
 
@@ -64,12 +67,12 @@ export async function enrollStudentInCourse(courseId: string, studentId: string)
 
   if (foreignProgram) programId = null;
   const siblings = programId
-    ? must(await supabaseAdmin.from("courses").select("id").eq("program_id", programId).eq("school_id", schoolId as string))
+    ? must(await supabaseAdmin.from("courses").select("id, teacher_id").eq("program_id", programId).eq("school_id", schoolId as string))
     : [];
   // Always in the same order: two enrolments of one student through different
   // courses of a program locked the same rows crosswise, and the database
   // refused one of them ("deadlock detected").
-  const ids = Array.from(new Set([courseId, ...(siblings ?? []).map((c) => c.id as string)])).sort();
+  const ids = Array.from(new Set([courseId, ...(siblings ?? []).filter((c) => c.teacher_id !== studentId).map((c) => c.id as string)])).sort();
   must(await supabaseAdmin
     .from("course_enrollments")
     // Not ignoreDuplicates: a dropped enrollment (removed from the school,

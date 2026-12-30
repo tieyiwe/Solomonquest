@@ -3,6 +3,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { Link } from "wouter";
 import { SchoolSwitcherDialog } from "@/components/SchoolSwitcherDialog";
 import { useMySchools } from "@/lib/memberships";
+import { ROLE_ICONS, useRoleSwitch } from "@/components/roles/RoleSwitch";
 import { getLinkedSchools } from "@/lib/schoolSwitch";
 import { LanguageMenuItems, ThemeMenuItems } from "@/components/ThemeMenuItems";
 import { roleLabel } from "@/lib/roleHome";
@@ -42,6 +43,8 @@ export function ProfileMenu() {
   const canSwitchSchools =
     (mySchools?.schools.length ?? 0) > 1 || user?.role === "admin" || user?.role === "staff" || getLinkedSchools().length > 0;
 
+  const { roles, using, switchTo } = useRoleSwitch();
+
   return (
     <>
     <DropdownMenu>
@@ -71,6 +74,21 @@ export function ProfileMenu() {
           </div>
         </DropdownMenuLabel>
 
+        {roles.length > 1 && (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuLabel className="py-1 text-xs font-medium text-muted-foreground">{t("roles.switch.title")}</DropdownMenuLabel>
+            {roles.filter((r) => r !== using).map((r) => {
+              const Icon = ROLE_ICONS[r];
+              return (
+                <DropdownMenuItem key={r} className="cursor-pointer gap-2" onSelect={() => void switchTo(r)} data-testid={`menu-switch-role-${r}`}>
+                  <Icon className="h-4 w-4 text-muted-foreground" />
+                  <span>{t("roles.switch.to", { role: roleLabel(r) })}</span>
+                </DropdownMenuItem>
+              );
+            })}
+          </>
+        )}
         <DropdownMenuSeparator />
 
         <DropdownMenuItem className="cursor-pointer gap-2" asChild><Link href={profileLink(user?.role)}>

@@ -168,7 +168,7 @@ interface FoundProfile { id: string; email: string | null; school_id: string | n
 
 /** Students of this school among the given profiles (active school or a student membership). */
 async function studentsOfSchool(schoolId: string, profiles: FoundProfile[]): Promise<Set<string>> {
-  const roles = await schoolRolesOf(profiles.map((p) => p.id), schoolId);
+  const roles = await schoolRolesOf(profiles.map((p) => p.id), schoolId, ["student"]);
   return new Set(profiles.filter((p) => roles.get(p.id) === "student").map((p) => p.id));
 }
 

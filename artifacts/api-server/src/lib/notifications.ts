@@ -7,11 +7,11 @@ import { must } from "./must";
 import { inTurn } from "./checkoutGuard";
 import { localize, recipientLocales, type Locale, type Localized } from "../i18n";
 import { mentionsHidden } from "./deletedPrograms";
-import { schoolRolesOf, type SchoolRole } from "./tenant";
+import { rolesHeldInBy, type SchoolRole } from "./tenant";
 import { findNotificationSchool, linkWithSchool } from "./notificationSchool";
 import { schoolMemberRoles } from "./memberships";
 import { suspendedInSchool } from "./memberSuspensions";
-import { rolesWithout, type RoleFeature } from "./roleFeatures";
+import { peopleWithout, type RoleFeature } from "./roleFeatures";
 
 /**
  * NOTIFICATION DELIVERY
@@ -358,12 +358,12 @@ async function deliverOnce(n: DeliveryOptions, progress: { claimed: boolean }): 
   // is gone): nobody, rather than everyone.
   if (n.membersOnly && !schoolId) return none;
   if (n.membersOnly && schoolId) {
-    let roles: Map<string, SchoolRole>;
+    let roles: Map<string, SchoolRole[]>;
     let closedOut = new Set<string>();
     try {
       const ids = new Set<string>();
       for (const r of byId.values()) { ids.add(r.userId); if (r.forStudentId) ids.add(r.forStudentId); }
-      roles = await schoolRolesOf([...ids], schoolId);
+      roles = await rolesHeldInBy([...ids], schoolId);
       // Suspended by this school (lib/memberSuspensions.ts): closed out of it
       // until an admin lifts it, so its grades, messages and announcements
       // don't follow them by e-mail. What they must hear (transactional) does.
@@ -380,11 +380,11 @@ async function deliverOnce(n: DeliveryOptions, progress: { claimed: boolean }): 
         continue;
       }
       if (r.forStudentId) {
-        if (roles.get(r.forStudentId) !== "student" || !roles.has(id)) byId.delete(id);
+        if (!roles.get(r.forStudentId)?.includes("student") || !roles.has(id)) byId.delete(id);
         continue;
       }
-      const role = roles.get(id);
-      if (!role || (allowed && !allowed.has(role))) byId.delete(id);
+      const held = roles.get(id);
+      if (!held || (allowed && !held.some((role) => allowed.has(role)))) byId.delete(id);
     }
     if (byId.size === 0) return none;
   }
@@ -395,10 +395,13 @@ async function deliverOnce(n: DeliveryOptions, progress: { claimed: boolean }): 
   const features = featuresOfNotice(n);
   if (features && schoolId) {
     try {
-      const closedRoles = await rolesWithout(schoolId, features);
       const closedOut = n.membersOnly ? new Set<string>() : await suspendedInSchool(schoolId);
-      const roles = closedRoles.size ? await schoolRolesOf([...byId.keys()], schoolId) : new Map<string, SchoolRole>();
-      for (const id of [...byId.keys()]) if (closedOut.has(id) || closedRoles.has(roles.get(id) ?? "")) byId.delete(id);
+      // Someone with several roles hears it as long as they can open it in one
+      // of the roles it is for.
+      const forRoles = Array.isArray(n.membersOnly) ? new Set<string>(n.membersOnly) : null;
+      const held = new Map([...(await rolesHeldInBy([...byId.keys()], schoolId))].map(([id, roles]) => [id, forRoles ? roles.filter((r) => forRoles.has(r)) : roles]));
+      const without = await peopleWithout(schoolId, features, held);
+      for (const id of [...byId.keys()]) if (closedOut.has(id) || without.has(id)) byId.delete(id);
     } catch (err) {
       logger.error({ err: (err as Error).message }, "[notifications] the school's switches could not be read; nothing sent");
       throw new NothingSent((err as Error).message);
@@ -609,5 +612,5 @@ export function dispatch(n: DeliveryOptions): void {
 export async function schoolMemberIds(schoolId: string | null | undefined, roles: readonly SchoolRole[]): Promise<string[]> {
   if (!schoolId || roles.length === 0) return [];
   const wanted = new Set<string>(roles);
-  return [...(await schoolMemberRoles(schoolId))].filter(([, role]) => wanted.has(role)).map(([id]) => id);
+  return [...(await schoolMemberRoles(schoolId))].filter(([, held]) => [...held].some((role) => wanted.has(role))).map(([id]) => id);
 }
