@@ -3772,7 +3772,16 @@
   "A text file read as UTF-8 only": null,
   "A time limit around a test runner that leaves its child running": null,
   "A card that is only there on some days, or at some hours": null,
-  "A test that moves time back an hour, run just after midnight": null
+  "A test that moves time back an hour, run just after midnight": null,
+  "A settings page that saves every switch at once": null,
+  "A look-up whose failure is ignored on the way to a message": null,
+  "A page that clears itself on a shared computer": null,
+  "A day kept as \"noon UTC\"": null,
+  "Unmarked work counted as 0": null,
+  "The answer given away beside the answer key": null,
+  "A value found for one link that stays when the link changes": null,
+  "A form put back into the wrong place": null,
+  "A test that waits a fixed time, or reads a field that isn't there": null
  },
  "runs": [
   {
