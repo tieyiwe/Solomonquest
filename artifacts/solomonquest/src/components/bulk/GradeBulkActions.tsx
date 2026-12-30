@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { CheckCheck } from "lucide-react";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -12,7 +13,8 @@ import { t } from "@/i18n";
  * A teacher's submissions list: give the selected submissions the same score
  * and (optionally) the same feedback, e.g. full marks on a completion task.
  * Each one is graded exactly like a single grade (late penalty, transcript,
- * student + parent notification); ones that already have this grade are skipped.
+ * student + parent notification); ones that already have this grade are skipped,
+ * and ones marked with a rubric keep it unless the teacher says to erase it.
  */
 export function GradeBulkActions({
   submissions,
@@ -20,7 +22,7 @@ export function GradeBulkActions({
   selection,
   onFinished,
 }: {
-  submissions: { id: string; studentName: string }[];
+  submissions: { id: string; studentName: string; hasRubricScores: boolean }[];
   pointsPossible: number | null;
   selection: BulkSelection;
   onFinished: () => void;
@@ -29,6 +31,8 @@ export function GradeBulkActions({
   const [items, setItems] = useState<BulkItem[]>([]);
   const [score, setScore] = useState("");
   const [feedback, setFeedback] = useState("");
+  const [eraseRubric, setEraseRubric] = useState(false);
+  const withRubric = submissions.filter((s) => s.hasRubricScores && items.some((i) => i.id === s.id)).length;
   const nameById = new Map(submissions.map((s) => [s.id, s.studentName]));
 
   const n = Number(score);
@@ -50,6 +54,7 @@ export function GradeBulkActions({
               setItems(selection.selectedIds.map((id) => ({ id, label: nameById.get(id) ?? id })));
               setScore(pointsPossible != null ? String(pointsPossible) : "");
               setFeedback("");
+              setEraseRubric(false);
               setOpenDialog(true);
             },
           },
@@ -64,13 +69,22 @@ export function GradeBulkActions({
         confirmLabel={t("bulk.grading.confirm", { count: items.length })}
         doneLabel={t("bulk.grading.graded")}
         canRun={scoreOk}
-        run={postBulk("/bulk/submissions/grade", { grade: n, ...(feedback.trim() ? { feedback: feedback.trim() } : {}) })}
+        run={postBulk("/bulk/submissions/grade", { grade: n, ...(feedback.trim() ? { feedback: feedback.trim() } : {}), ...(eraseRubric ? { eraseRubricScores: true } : {}) })}
         onFinished={() => {
           selection.clear();
           onFinished();
         }}
       >
         <div className="grid gap-3">
+          {withRubric > 0 && (
+            <div className="space-y-2 rounded-lg border border-warning/50 bg-warning/10 p-3 text-sm" data-testid="bulk-rubric">
+              <p>{t("bulk.grading.rubricWarning", { count: withRubric })}</p>
+              <Label className="flex min-h-11 items-center gap-2 font-normal">
+                <Checkbox checked={eraseRubric} onCheckedChange={(v) => setEraseRubric(v === true)} data-testid="bulk-rubric-erase" />
+                {t("bulk.grading.rubricErase")}
+              </Label>
+            </div>
+          )}
           <div className="space-y-1.5">
             <Label htmlFor="bulk-score">{t("bulk.grading.score")}</Label>
             <div className="flex items-center gap-2">

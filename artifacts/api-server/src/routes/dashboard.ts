@@ -223,6 +223,7 @@ router.get("/dashboard/student/stats", requireAuth, async (req: AuthenticatedReq
 
   let pendingAssignments = 0;
   let averageGrade: number | null = null;
+  let quizzesWaiting = 0;
   // Role Permissions: no mark with Grades off, no assignment figures with
   // Assignments off (for the caller's role in this school).
   // Nor on a helper's screen before the student allowed "Grades and records".
@@ -256,6 +257,8 @@ router.get("/dashboard/student/stats", requireAuth, async (req: AuthenticatedReq
     // (9/10 and 20/30 showed as "14.5%").
     // Held quiz scores don't count until the teacher releases them.
     const perCourse = await Promise.all(courseIds.map((cid) => computeCourseGrade(cid, userId, { heldQuizScores: "exclude" })));
+    // Not in it yet: quizzes a teacher still has to mark.
+    quizzesWaiting = perCourse.reduce((n, g) => n + g.quizzesWaiting, 0);
     const pcts = perCourse.map((g) => g.overallPercent).filter((p): p is number => p !== null);
     if (pcts.length > 0) {
       averageGrade = Math.round((pcts.reduce((sum, p) => sum + p, 0) / pcts.length) * 10) / 10;
@@ -285,6 +288,7 @@ router.get("/dashboard/student/stats", requireAuth, async (req: AuthenticatedReq
     enrolledCourses,
     pendingAssignments,
     averageGrade,
+    quizzesWaiting,
     recentActivity,
   });
 });

@@ -66,7 +66,11 @@
     "driveStep2": "Partager → Accès général : Tous les utilisateurs disposant du lien (Lecteur)",
     "driveStep3": "Copier le lien et collez-le ici",
     "preview": "Aperçu",
-    "savedLegacy": "Ce lien a été enregistré plus tôt et fonctionne toujours pour les élèves. Pour le changer, collez un lien YouTube (non répertoriée) ou Google Drive."
+    "savedLegacy": "Ce lien a été enregistré plus tôt et fonctionne toujours pour les élèves. Pour le changer, collez un lien YouTube (non répertoriée) ou Google Drive.",
+    "lengthRequired": "Saisissez la durée de la vidéo, ex. 12:30 : les élèves doivent la regarder jusqu'au bout.",
+    "lengthMissing": "Durée de la vidéo manquante",
+    "lengthMissingHint": "Cette vidéo n'a pas encore de durée. Elle fonctionne toujours pour les élèves ; ajoutez-la pour que le visionnage soit vérifié par rapport à elle.",
+    "lengthHelp": "Remplie depuis le lecteur YouTube. Si elle reste vide, saisissez-la, ex. 12:30."
   },
   "resumed": "Reprise à {{time}}"
 }

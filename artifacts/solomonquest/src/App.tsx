@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Router as WouterRouter } from "wouter";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/sonner";
+import { AskFirstHost } from "@/components/common/AskFirst";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { AuthProvider, startedSignedIn, useAuth } from "@/contexts/AuthContext";
 import { Router } from "@/Router";
@@ -203,6 +204,7 @@ function App() {
                   <MaintenanceScreen />
                   <LockScreen />
                   {!helping && <InstallPrompt />}
+                  <AskFirstHost />
                   <Toaster />
                 </NotesProvider>
               </I18nProvider>

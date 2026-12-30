@@ -39,6 +39,7 @@ import {
 import { Dialog } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { isToday, isFuture, parseISO } from "date-fns";
+import { QuizzesWaiting } from "@/components/quiz/QuizzesWaiting";
 import { t, hasKey } from "@/i18n";
 import { formatDateTime, formatDayShort, formatClock, formatTime, formatDate as fmtDate } from "@/i18n/format";
 import AttendanceCheckin from "@/components/AttendanceCheckin";
@@ -76,6 +77,8 @@ interface StudentStats {
   enrolledCourses?: number;
   pendingAssignments?: number;
   averageGrade?: number;
+  /** Quizzes a teacher still has to mark: not in the average. */
+  quizzesWaiting?: number;
   applicationStatus?: string;
 }
 
@@ -167,6 +170,7 @@ function StatCard({
   bg,
   loading,
   highlight,
+  note,
 }: {
   title: string;
   value: string | number;
@@ -175,6 +179,7 @@ function StatCard({
   bg: string;
   loading: boolean;
   highlight?: boolean;
+  note?: React.ReactNode;
 }) {
   return (
     <Card className={cn("h-full border shadow-sm transition-colors group-hover:border-primary/40", highlight && "border-warning/30")}>
@@ -192,6 +197,7 @@ function StatCard({
             {value}
           </div>
         )}
+        {note}
       </CardContent>
     </Card>
   );
@@ -513,6 +519,7 @@ export default function StudentOverview() {
               color="text-success"
               bg="bg-success/10"
               loading={statsLoading}
+              note={<QuizzesWaiting count={stats?.quizzesWaiting} />}
             />
           </Link>}
           <a href="#my-courses" className="group block rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">

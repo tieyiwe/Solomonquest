@@ -540,6 +540,8 @@
     },
     "inapp": {
       "average_grade": "promedio {{percent}}",
+      "quizzes_waiting_one": "{{count}} cuestionario por corregir",
+      "quizzes_waiting_other": "{{count}} cuestionarios por corregir",
       "attendance": "asistencia {{percent}}",
       "missing": "{{count}} sin entregar",
       "upcoming": "{{count}} para los próximos 7 días",

@@ -2,6 +2,7 @@ import { deleteWork } from "../lib/deletedWork";
 import { Router, type IRouter } from "express";
 import { supabaseAdmin } from "../lib/supabase";
 import { checkNewVideoLink } from "../lib/videoLinks";
+import { applyVideoDuration, lengthMissing, lengthRefusal, parseVideoDurationInput } from "../lib/videoLength";
 import { optionalLink } from "../lib/safeUrl";
 import { logPlatformAction } from "../lib/auditLog";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
@@ -135,27 +136,6 @@ async function writeAssignment(
     return op(Object.fromEntries(Object.entries(row).filter(([k]) => !LATE_POLICY_COLUMNS.includes(k))));
   }
   return result;
-}
-
-/** Longest video a "Video Watch" assignment may declare: 12 hours. */
-const MAX_VIDEO_DURATION_SECONDS = 12 * 60 * 60;
-
-/**
- * Reads the teacher-supplied video length (`videoDurationSeconds`, or
- * `video_duration_seconds`) from a create/update body.
- *   undefined → field not sent (leave as is)
- *   null      → clear it ("" and null both mean "unknown")
- *   number    → seconds, must be > 0 and <= 12h (stored to the millisecond)
- */
-function parseVideoDurationInput(body: Record<string, unknown>): { value?: number | null; error?: string } {
-  const raw = body.videoDurationSeconds !== undefined ? body.videoDurationSeconds : body.video_duration_seconds;
-  if (raw === undefined) return {};
-  if (raw === null || raw === "") return { value: null };
-  const n = typeof raw === "number" ? raw : typeof raw === "string" ? Number(raw) : NaN;
-  if (!Number.isFinite(n) || n <= 0 || n > MAX_VIDEO_DURATION_SECONDS) {
-    return { error: "videoDurationSeconds must be a positive number of seconds, at most 12 hours" };
-  }
-  return { value: Math.round(n * 1000) / 1000 };
 }
 
 const ASSIGNMENT_TYPES = ["standard", "video"];
@@ -441,6 +421,8 @@ async function createAssignmentRow(
   if (duration.error) return { status: 400, error: duration.error };
   const badSchedule = scheduleError(row, null);
   if (badSchedule) return { status: 400, error: badSchedule.error, code: badSchedule.code };
+  const noLength = await lengthRefusal("assignments", null, { ...row, video_duration_seconds: duration.value ?? null });
+  if (noLength) return noLength;
 
   const { data: assignment, error, code } = await writeAssignment((r) => supabaseAdmin
     .from("assignments")
@@ -490,6 +472,8 @@ async function updateAssignmentRow(
   const duration = parseVideoDurationInput(body);
   if (duration.error) return { status: 400, error: duration.error };
   applyVideoDuration(updates, existing, updates.video_url, duration.value);
+  const noLength = await lengthRefusal("assignments", existing, updates);
+  if (noLength) return noLength;
   // Points sent alone don't change what a rubric is worth.
   const rubricNow = existing.rubric as RubricCriterion[] | null;
   if (updates.points_possible !== undefined && updates.rubric === undefined && Array.isArray(rubricNow) && rubricNow.length > 0) updates.points_possible = rubricTotal(rubricNow);
@@ -956,26 +940,6 @@ router.patch("/assignments/:id", requireAuth, async (req: AuthenticatedRequest, 
   res.json(result.assignment);
 });
 
-/**
- * Puts the video length into an update. A new length is saved as sent; when
- * the video URL changes without one, the old length no longer describes the
- * video, so it is cleared (watch-progress then falls back to locking the
- * first length the student's player reports, as before).
- */
-function applyVideoDuration(
-  updates: Record<string, unknown>,
-  existing: Record<string, unknown>,
-  newVideoUrl: unknown,
-  duration: number | null | undefined
-) {
-  if (duration !== undefined) {
-    updates.video_duration_seconds = duration;
-    return;
-  }
-  const urlChanged = newVideoUrl !== undefined && (newVideoUrl ?? null) !== (existing.video_url ?? null);
-  if (urlChanged && existing.video_duration_seconds != null) updates.video_duration_seconds = null;
-}
-
 function enrichAssignmentFields(a: Record<string, unknown>, courseTitle: string | null) {
   return {
     id: a.id,
@@ -994,6 +958,7 @@ function enrichAssignmentFields(a: Record<string, unknown>, courseTitle: string 
     videoUrl: (a.video_url as string | null) ?? null,
     requireFullWatch: (a.require_full_watch as boolean) ?? false,
     videoDurationSeconds: a.video_duration_seconds != null ? Number(a.video_duration_seconds) : null,
+    videoLengthMissing: lengthMissing("assignments", a),
     rubric: (a.rubric as RubricCriterion[] | null) ?? null,
     ...latePolicyFields(a),
   };

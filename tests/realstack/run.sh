@@ -66,8 +66,8 @@ for s in $SUITES; do
     delete-users)  cmd=(env NODE_ENV=production timeout 600 node suites/delete/users.mjs) ;;
     delete-errors) cmd=(env NODE_ENV=production timeout 600 node suites/delete/errors.mjs) ;;
     schools)       cmd=(bash -c "timeout 600 node suites/schools/run.mjs && timeout 600 node suites/schools/lifecycle.mjs && timeout 600 node suites/schools/no-school.mjs && timeout 600 node suites/schools/owner-delete.mjs && timeout 900 node suites/schools/doors.mjs") ;;
-    courses)       cmd=(timeout 600 node suites/courses/run.mjs) ;;
-    quizzes)       cmd=(timeout 900 node suites/quizzes/run.mjs) ;;
+    courses)       cmd=(timeout 600 node suites/courses/run.mjs "${RS_ONLY:-}") ;;
+    quizzes)       cmd=(timeout 900 node suites/quizzes/run.mjs "${RS_ONLY:-}") ;;
     attendance-roll) cmd=(timeout 600 node suites/attendance-roll/run.mjs) ;;
     scale)         cmd=(env POST_SETTLE_MS=30 DIGEST_EMAIL_DELAY_MS=0 timeout 900 node suites/scale/run.mjs "${SCALE_FILTER:-}") ;;
     course-delete) cmd=(timeout 600 node suites/course-delete/run.mjs) ;;
@@ -80,7 +80,7 @@ for s in $SUITES; do
     viewonly)      cmd=(env POST_SETTLE_MS=20 timeout 1800 node suites/viewonly/run.mjs) ;;
     assist)        cmd=(env POST_SETTLE_MS=20 timeout 1800 node suites/assist/run.mjs) ;;
     multi-owner)   cmd=(env POST_SETTLE_MS=30 timeout 3600 node suites/multi-owner/run.mjs "${RS_ONLY:-}") ;;
-    notifications) cmd=(timeout 900 node suites/notifications/run.mjs) ;;
+    notifications) cmd=(timeout 900 node suites/notifications/run.mjs "${RS_ONLY:-}") ;;
     waitlist)      cmd=(timeout 600 node suites/waitlist/run.mjs) ;;
     school-day)    cmd=(env POST_SETTLE_MS=30 timeout 900 node suites/school-day/run.mjs) ;;
     prerequisites) cmd=(timeout 600 node suites/prerequisites/run.mjs) ;;
@@ -107,7 +107,7 @@ for s in $SUITES; do
     gates)         cmd=(env POST_SETTLE_MS=30 timeout 900 node suites/gates/run.mjs) ;;
     agreed-rules)  cmd=(env POST_SETTLE_MS=30 timeout 1200 node suites/agreed-rules/run.mjs "${RS_ONLY:-}") ;;
     classwork)     cmd=(env POST_SETTLE_MS=30 timeout 900 node suites/classwork/run.mjs "${RS_ONLY:-}") ;;
-    grades)        cmd=(env POST_SETTLE_MS=30 timeout 900 node suites/grades/run.mjs) ;;
+    grades)        cmd=(env POST_SETTLE_MS=30 timeout 900 node suites/grades/run.mjs "${RS_ONLY:-}") ;;
     platform)      cmd=(env POST_SETTLE_MS=30 timeout 900 node suites/platform/run.mjs) ;;
     assumptions)   cmd=(env POST_SETTLE_MS=30 timeout 900 node suites/assumptions/run.mjs "${RS_ONLY:-}") ;;
     repairs)       cmd=(env POST_SETTLE_MS=10 NODE_OPTIONS=--max-old-space-size=4096 timeout 600 node suites/cuts/repairs.mjs "${RS_ONLY:-}") ;;

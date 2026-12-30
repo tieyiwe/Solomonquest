@@ -384,11 +384,12 @@ router.get("/transcript/:student_id", requireAuth, async (req: AuthenticatedRequ
         c.attendancePercent = breakdown.attendancePercent;
         c.attendanceWeightPercent = breakdown.attendanceWeightPercent;
         c.letterGrade = percentToLetterGrade(breakdown.overallPercent);
+        c.quizzesWaiting = breakdown.quizzesWaiting;
         return c;
       })
     );
 
-    const listed = courses.filter((c: any) => !c.quizOnly || c.courseAverage !== null);
+    const listed = courses.filter((c: any) => !c.quizOnly || c.courseAverage !== null || c.quizzesWaiting > 0);
     for (const c of listed) delete (c as any).quizOnly;
 
     // Courses that were permanently deleted (e.g. their program was purged
@@ -533,6 +534,7 @@ router.get("/gradebook", requireAuth, async (req: AuthenticatedRequest, res) => 
           student_id: studentId,
           student_name: profile ? [profile.first_name, profile.last_name].filter(Boolean).join(" ") || null : null,
           course_average: breakdown.overallPercent,
+          quizzes_waiting: breakdown.quizzesWaiting,
           grades,
         };
       })

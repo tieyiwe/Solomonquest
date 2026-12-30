@@ -10,8 +10,8 @@ import { again, notThere } from "./must";
 /**
  * "Due soon": a day before a published assignment is due, every student
  * actively enrolled in its course who hasn't handed it in gets one
- * notification (a student with an extension: a day before THEIR date, which
- * used to pass without a word), listing everything of theirs
+ * notification (a student with an extension: a day before THEIR date, also when
+ * the class has none), listing everything of theirs
  * that falls due in the next 24 hours, per school. Through the shared
  * delivery: the "assignments" preference, language, the school's name and
  * e-mail, students still in the school only.
@@ -63,8 +63,8 @@ async function personalDue(now: Date, until: Date): Promise<Personal[]> {
   return out;
 }
 
-/** The extension is what gives the student their time (not once the class's own date is later, or there is none). */
-const laterThanClass = (e: Row, a: Row): boolean => !!a.due_date && Date.parse(e.extended_due_at as string) > Date.parse(a.due_date as string);
+/** The extension is the student's date: later than the class's, or the only one there is. Not once the class has longer. */
+const laterThanClass = (e: Row, a: Row): boolean => !a.due_date || Date.parse(e.extended_due_at as string) > Date.parse(a.due_date as string);
 
 async function inChunks<T>(ids: string[], fn: (part: string[]) => PromiseLike<{ data: T[] | null; error: unknown }>): Promise<T[]> {
   const out: T[] = [];
@@ -155,7 +155,7 @@ async function tellSchool(schoolId: string, forClass: Row[], own: Personal[], co
     // Theirs is another date: personalDue() tells them when that one comes.
     const claimedById = new Map(claimed.map((a) => [a.id as string, a]));
     const ownDate = new Set(
-      extensions.filter((e) => e.extended_due_at && laterThanClass(e, claimedById.get(e.assignment_id as string) ?? {})).map((e) => `${e.assignment_id}:${e.student_id}`)
+      extensions.filter((e) => e.extended_due_at && laterThanClass(e, claimedById.get(e.assignment_id as string)!)).map((e) => `${e.assignment_id}:${e.student_id}`)
     );
     const studentsOf = new Map<string, string[]>();
     for (const e of enrollments) studentsOf.set(e.course_id as string, [...(studentsOf.get(e.course_id as string) ?? []), e.student_id as string]);

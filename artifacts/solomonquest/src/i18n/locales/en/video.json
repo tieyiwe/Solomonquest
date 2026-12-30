@@ -66,7 +66,11 @@
     "driveStep2": "Share → General access: Anyone with the link (Viewer)",
     "driveStep3": "Copy link and paste it here",
     "preview": "Preview",
-    "savedLegacy": "This link was saved earlier and still works for students. To change it, paste a YouTube (unlisted) or Google Drive link."
+    "savedLegacy": "This link was saved earlier and still works for students. To change it, paste a YouTube (unlisted) or Google Drive link.",
+    "lengthRequired": "Enter how long the video is, e.g. 12:30: students must watch it to the end.",
+    "lengthMissing": "No video length",
+    "lengthMissingHint": "This video has no length yet. It still works for students; add the length so watching can be checked against it.",
+    "lengthHelp": "Filled in from the YouTube player. If it stays empty, type it in, e.g. 12:30."
   },
   "resumed": "Resumed at {{time}}"
 }

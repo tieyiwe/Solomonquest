@@ -66,7 +66,11 @@
     "driveStep2": "Compartir → Acceso general: Cualquier persona con el enlace (Lector)",
     "driveStep3": "Copiar enlace y pégalo aquí",
     "preview": "Vista previa",
-    "savedLegacy": "Este enlace se guardó antes y sigue funcionando para los estudiantes. Para cambiarlo, pega un enlace de YouTube (no listado) o de Google Drive."
+    "savedLegacy": "Este enlace se guardó antes y sigue funcionando para los estudiantes. Para cambiarlo, pega un enlace de YouTube (no listado) o de Google Drive.",
+    "lengthRequired": "Escribe la duración del video, p. ej., 12:30: los estudiantes deben verlo hasta el final.",
+    "lengthMissing": "Falta la duración del video",
+    "lengthMissingHint": "Este video aún no tiene duración. Sigue funcionando para los estudiantes; agrégala para que se compruebe que lo vieron.",
+    "lengthHelp": "Se completa desde el reproductor de YouTube. Si queda vacía, escríbela, p. ej., 12:30."
   },
   "resumed": "Reanudado en {{time}}"
 }

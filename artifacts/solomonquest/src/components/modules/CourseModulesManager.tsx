@@ -50,6 +50,8 @@ import { cn } from "@/lib/utils";
 import { SafeMarkdown, safeImageSrc } from "./SafeMarkdown";
 import { canSaveVideoLink, parseVideoUrl } from "@/lib/videoUrl";
 import { VideoLinkField } from "@/components/video/VideoLinkField";
+import { VideoLengthMissing } from "@/components/video/VideoLengthMissing";
+import { badVideoLength, formatVideoDuration, lengthAfterLinkChange, parseVideoDuration } from "@/lib/videoLength";
 import {
   modulesApi,
   modulesKey,
@@ -373,6 +375,7 @@ function ManagerItemRow({
                   · <Video className="h-3 w-3" /> {item.requireVideoWatch ? t("course.modules.videoMustWatch") : t("course.modules.video")}
                 </span>
               )}
+              {item.videoLengthMissing && <VideoLengthMissing short />}
               {!item.isPublished && <Badge variant="secondary" className="h-5 px-1.5 text-[11px]">{t("course.modules.draft")}</Badge>}
               {item.isSequential && (
                 <Badge variant="outline" className="h-5 gap-0.5 px-1.5 text-[11px]">
@@ -608,6 +611,7 @@ function LessonForm({
   const [body, setBody] = useState(lesson?.body ?? "");
   const [videoUrl, setVideoUrl] = useState(lesson?.videoUrl ?? "");
   const [requireVideoWatch, setRequireVideoWatch] = useState(lesson?.requireVideoWatch ?? false);
+  const [videoLength, setVideoLength] = useState(lesson?.videoDurationSeconds ? formatVideoDuration(lesson.videoDurationSeconds) : "");
   const [attachments, setAttachments] = useState<LessonAttachment[]>(lesson?.attachments ?? []);
   const [isPublished, setIsPublished] = useState(lesson?.isPublished ?? false);
   const [isSequential, setIsSequential] = useState(lesson?.isSequential ?? false);
@@ -626,6 +630,9 @@ function LessonForm({
   const savedVideo = lesson?.videoUrl ?? null;
   const videoAllowed = canSaveVideoLink(videoUrl, savedVideo);
   const canRequireWatch = !!parsed && parsed.kind !== "unsupported" && videoAllowed;
+  const mustWatch = canRequireWatch && requireVideoWatch;
+  // Saved so before a length was asked for: it may stay as it is.
+  const savedWithoutLength = lesson?.videoLengthMissing === true && videoUrl.trim() === (savedVideo ?? "").trim();
 
   const upload = async (files: FileList | null) => {
     if (!files?.length) return;
@@ -728,13 +735,23 @@ function LessonForm({
       toast.error(t("video.link.unsupported"));
       return;
     }
+    const seconds = parsed ? parseVideoDuration(videoLength) : null;
+    if (badVideoLength(seconds)) {
+      toast.error(t("assignment.form.errVideoLength"));
+      return;
+    }
+    if (mustWatch && seconds === null && !savedWithoutLength) {
+      toast.error(t("video.link.lengthRequired"));
+      return;
+    }
     setSaving(true);
     try {
       const payload = {
         title,
         body,
         videoUrl: videoUrl.trim() || null,
-        requireVideoWatch: canRequireWatch && requireVideoWatch,
+        requireVideoWatch: mustWatch,
+        videoDurationSeconds: seconds,
         attachments,
         isPublished,
         isSequential,
@@ -746,7 +763,7 @@ function LessonForm({
       onClose();
     } catch (e) {
       const code = (e as { body?: { code?: unknown } }).body?.code;
-      toast.error(code === "unsupported_video_link" ? t("video.link.unsupported") : (e as Error).message);
+      toast.error(code === "unsupported_video_link" ? t("video.link.unsupported") : code === "video_length_required" ? t("video.link.lengthRequired") : (e as Error).message);
     } finally {
       setSaving(false);
     }
@@ -809,9 +826,27 @@ function LessonForm({
             </TabsContent>
           </Tabs>
           <div className="space-y-1.5">
-            <VideoLinkField id="lesson-video" label={t("course.modules.videoUrl")} value={videoUrl} onChange={setVideoUrl} savedValue={savedVideo} requireWatch={canRequireWatch && requireVideoWatch} />
+            <VideoLinkField
+              id="lesson-video"
+              label={t("course.modules.videoUrl")}
+              value={videoUrl}
+              onChange={(v) => { setVideoLength(lengthAfterLinkChange(videoUrl, v, videoLength)); setVideoUrl(v); }}
+              onDuration={(s, forUrl) => { if (forUrl === videoUrl.trim() && !badVideoLength(s)) setVideoLength(formatVideoDuration(s)); }}
+              savedValue={savedVideo}
+              requireWatch={mustWatch}
+            />
+            {parsed && (
+              <div className="space-y-1.5">
+                <Label htmlFor="lesson-video-length">{t("assignment.form.videoLength")}{mustWatch && " *"}</Label>
+                <Input id="lesson-video-length" inputMode="numeric" placeholder="m:ss" className="w-32" value={videoLength} onChange={(e) => setVideoLength(e.target.value)} aria-describedby="lesson-video-length-help" aria-required={mustWatch} />
+                <p id="lesson-video-length-help" className="text-xs text-muted-foreground">
+                  {parsed.kind === "drive" ? t("assignment.form.lengthDrive") : t("video.link.lengthHelp")}
+                </p>
+                {mustWatch && savedWithoutLength && !videoLength.trim() && <VideoLengthMissing />}
+              </div>
+            )}
             <label className={cn("flex items-center gap-2 text-sm", !canRequireWatch && "opacity-50")}>
-              <Switch checked={canRequireWatch && requireVideoWatch} disabled={!canRequireWatch} onCheckedChange={setRequireVideoWatch} />
+              <Switch checked={mustWatch} disabled={!canRequireWatch} onCheckedChange={setRequireVideoWatch} />
               {t("course.modules.requireWatch")}
             </label>
           </div>

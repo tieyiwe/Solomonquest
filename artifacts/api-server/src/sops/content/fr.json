@@ -805,7 +805,7 @@
         { "action": "Retards : laissez Accepter les rendus en retard activé et réglez la Pénalité par jour de retard (%) et la Pénalité maximale (%), ou désactivez-le pour refuser tout retard.", "tip": "La Date butoir (facultatif) refuse tout rendu après cette heure, sauf pour les élèves ayant une prolongation au-delà." },
         { "action": "Grille facultative : touchez Ajouter un critère pour chaque critère (par exemple Thèse) avec ses points. Les points s'additionnent pour former le total." },
         { "action": "Activez Publié et touchez Créer un devoir. Les élèves sont prévenus et le devoir apparaît dans leur calendrier." },
-        { "action": "Pour donner plus de temps à un élève, ouvrez Rendus sur le devoir et ajoutez une prolongation avec une nouvelle date limite (cochez Lever la pénalité de retard si besoin).", "where": "Devoirs > Rendus > Prolongations" }
+        { "action": "Pour donner plus de temps à un élève, ouvrez Rendus sur le devoir et ajoutez une prolongation avec une nouvelle date limite (cochez Lever la pénalité de retard si besoin). L'élève reçoit un rappel avant la nouvelle date, même quand la classe n'a pas de date limite.", "where": "Devoirs > Rendus > Prolongations" }
       ],
       "done": [
         "Les élèves voient le devoir avec sa date limite.",
@@ -825,7 +825,7 @@
         { "action": "Ouvrez Devoirs, touchez Nouveau devoir et choisissez le cours.", "where": "Devoirs > Nouveau devoir" },
         { "action": "Sous Type de devoir, choisissez Visionnage vidéo." },
         { "action": "Collez le lien YouTube ou Google Drive. Un aperçu s'affiche et, pour YouTube, la durée de la vidéo est remplie pour vous." },
-        { "action": "Activez Exiger le visionnage complet. Sur YouTube, les élèves ne peuvent pas avancer et Rendre reste verrouillé tant qu'ils n'ont pas regardé la vidéo. Google Drive ne transmet pas le visionnage : les élèves confirment une fois la durée de la vidéo écoulée." },
+        { "action": "Activez Exiger le visionnage complet. Sur YouTube, les élèves ne peuvent pas avancer et Rendre reste verrouillé tant qu'ils n'ont pas regardé la vidéo. Google Drive ne transmet pas le visionnage : les élèves confirment une fois la durée de la vidéo écoulée. Indiquez aussi la durée de la vidéo : elle est remplie depuis YouTube si possible, et saisie pour Google Drive. Les plus anciennes sans durée fonctionnent toujours et portent la mention Durée de la vidéo manquante." },
         { "action": "Ajoutez le titre, la date limite et les points, activez Publié et touchez Créer un devoir.", "tip": "Préférez des vidéos courtes. Les élèves sur téléphone vous remercieront." }
       ],
       "done": [
@@ -845,7 +845,7 @@
       "steps": [
         { "action": "Ouvrez Banques de questions, touchez Nouvelle banque, nommez-la et choisissez son cours. Cochez Partagée avec toute l'école pour que vos collègues puissent l'utiliser.", "where": "Banques de questions > Nouvelle banque" },
         { "action": "Ajoutez des questions avec Ajouter une question, ou Importer depuis un quiz pour copier les questions d'un quiz existant. Étiquetez-les (par exemple « factorisation »)." },
-        { "action": "Ouvrez le Créateur de quiz, choisissez le cours et touchez Créer un quiz. Donnez-lui un nom, réglez la limite de temps et le nombre de tentatives.", "where": "Créateur de quiz" },
+        { "action": "Ouvrez le Créateur de quiz, choisissez le cours et touchez Créer un quiz. Donnez-lui un nom, réglez la limite de temps et le nombre de tentatives. Les élèves voient les bonnes réponses après leur dernière tentative ; avec un nombre de tentatives illimité, jamais.", "where": "Créateur de quiz" },
         { "action": "Décidez pour les notes : laissez Publier les notes immédiatement activé, ou désactivez-le pour les publier plus tard.", "tip": "Les questions à réponse rédigée doivent toujours être corrigées par vous." },
         { "action": "Dans le panneau des banques de questions, utilisez Tirage aléatoire (banque, nombre, étiquette facultative) pour donner une série différente à chaque élève, ou Ajouter depuis la banque pour des questions fixes." },
         { "action": "Mettez les questions dans l'ordre avec les flèches Monter et Descendre. L'ordre est enregistré tout de suite et c'est celui que voient les élèves ; une nouvelle question est ajoutée à la fin." },
@@ -859,7 +859,7 @@
       ],
       "problems": [
         { "q": "Les élèves disent qu'ils ne voient pas leur note.", "a": "Les résultats sont retenus. Ouvrez Tentatives et correction et touchez Publier les résultats." },
-        { "q": "La moyenne de l'élève ou du parent n'inclut pas encore le quiz.", "a": "Les résultats retenus ne comptent pas dans les notes de l'élève et du parent tant que vous n'avez pas touché Publier les résultats. Le quiz apparaît quand même comme passé." },
+        { "q": "La moyenne de l'élève ou du parent n'inclut pas encore le quiz.", "a": "Les résultats retenus ne comptent pas dans les notes de l'élève et du parent tant que vous n'avez pas touché Publier les résultats. Le quiz apparaît quand même comme passé. Un quiz dont une réponse rédigée n'est pas encore corrigée ne compte nulle part : il est indiqué en attente de correction jusqu'à ce que vous la corrigiez." },
         { "q": "Il est indiqué que le nouvel ordre des questions n'a pas pu être enregistré.", "a": "Les questions ont repris leur ordre enregistré. Vérifiez votre connexion et déplacez de nouveau la question." },
         { "q": "Que deviennent les notes quand je dépublie un quiz ?", "a": "Il ne compte plus dans aucune note ni moyenne tant que vous ne le republiez pas. On vous dit d'abord combien d'élèves ont un résultat." }
       ]
@@ -874,7 +874,7 @@
         { "action": "Ouvrez le Carnet de notes et choisissez le cours. Les élèves sont en lignes, les devoirs en colonnes.", "where": "Carnet de notes" },
         { "action": "Touchez une case en attente pour ouvrir le panneau de notation." },
         { "action": "Ouvrez le travail (Voir le PDF, ou le fichier rendu). Un badge Rendu en retard signifie que la pénalité de retard s'applique.", "tip": "Saisissez la note avant pénalité ; celle-ci est appliquée à l'enregistrement." },
-        { "action": "Notez chaque critère de la grille, ou saisissez une note unique. Le total se calcule pour vous." },
+        { "action": "Notez chaque critère de la grille, ou saisissez une note unique. Le total se calcule pour vous. Si vous saisissez de simples points par-dessus une note donnée avec la grille, une confirmation vous est demandée, car les points de la grille sont effacés." },
         { "action": "Rédigez un commentaire : un point réussi et un point à améliorer." },
         { "action": "Touchez Enregistrer la note. L'élève est prévenu et la moyenne se met à jour." },
         { "action": "Touchez Exporter en CSV pour obtenir une copie de tout le carnet." }

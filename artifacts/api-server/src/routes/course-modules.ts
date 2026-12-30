@@ -4,6 +4,7 @@ import { must } from "../lib/must";
 import { supabaseAdmin } from "../lib/supabase";
 import { seesStudentContact } from "../lib/studentContact";
 import { checkNewVideoLink } from "../lib/videoLinks";
+import { applyVideoDuration, lengthMissing, lengthRefusal, parseVideoDurationInput, writeWithLength } from "../lib/videoLength";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { maybeIssueCertificate } from "../lib/certificates";
 import { activeCourseIdsOf } from "../lib/courseAccess";
@@ -124,6 +125,8 @@ function mapLesson(l: Record<string, unknown>, item?: Record<string, unknown> | 
     body: l.body ?? "",
     videoUrl: l.video_url ?? null,
     requireVideoWatch: l.require_video_watch === true,
+    videoDurationSeconds: l.video_duration_seconds != null ? Number(l.video_duration_seconds) : null,
+    videoLengthMissing: lengthMissing("course_lessons", l),
     attachments: Array.isArray(l.attachments) ? (l.attachments as Attachment[]) : [],
     isPublished: l.is_published === true,
     createdAt: l.created_at ?? null,
@@ -414,22 +417,29 @@ router.post("/modules/:id/lessons", requireAuth, async (req: AuthenticatedReques
     return;
   }
 
+  const duration = parseVideoDurationInput(req.body ?? {});
+  if (duration.error) {
+    res.status(400).json({ error: duration.error });
+    return;
+  }
+  const watch = { video_url: video.value, require_video_watch: requireVideoWatch === true && !!video.value, video_duration_seconds: video.value ? duration.value ?? null : null };
+  const noLength = await lengthRefusal("course_lessons", null, watch);
+  if (noLength) {
+    res.status(noLength.status).json({ error: noLength.error, code: noLength.code });
+    return;
+  }
+
   const position = await nextItemPosition(moduleId); // before anything is written
-  const { data: lesson, error } = await supabaseAdmin
-    .from("course_lessons")
-    .insert({
-      course_id: courseId,
-      module_id: moduleId,
-      title: title.trim().slice(0, 200),
-      body: typeof body === "string" ? body : null,
-      video_url: video.value,
-      require_video_watch: requireVideoWatch === true && !!video.value,
-      attachments: files.value,
-      is_published: isPublished === true,
-      created_by: req.userId,
-    })
-    .select()
-    .single();
+  const { data: lesson, error } = await writeWithLength((row) => supabaseAdmin.from("course_lessons").insert(row).select().single(), {
+    course_id: courseId,
+    module_id: moduleId,
+    title: title.trim().slice(0, 200),
+    body: typeof body === "string" ? body : null,
+    ...watch,
+    attachments: files.value,
+    is_published: isPublished === true,
+    created_by: req.userId,
+  });
   if (error || !lesson) {
     res.status(400).json({ error: error?.message ?? "Failed to create lesson" });
     return;
@@ -732,8 +742,19 @@ router.patch("/lessons/:id", requireAuth, async (req: AuthenticatedRequest, res)
     updates.attachments = files.value;
   }
   if (isPublished !== undefined) updates.is_published = isPublished === true;
+  const duration = parseVideoDurationInput(req.body ?? {});
+  if (duration.error) {
+    res.status(400).json({ error: duration.error });
+    return;
+  }
+  applyVideoDuration(updates, lesson, updates.video_url, finalVideo ? duration.value : undefined);
+  const noLength = await lengthRefusal("course_lessons", lesson, updates);
+  if (noLength) {
+    res.status(noLength.status).json({ error: noLength.error, code: noLength.code });
+    return;
+  }
 
-  const { data, error } = await supabaseAdmin.from("course_lessons").update(updates).eq("id", id).select().single();
+  const { data, error } = await writeWithLength((row) => supabaseAdmin.from("course_lessons").update(row).eq("id", id).select().single(), updates);
   if (error || !data) {
     res.status(400).json({ error: error?.message ?? "Failed to update lesson" });
     return;

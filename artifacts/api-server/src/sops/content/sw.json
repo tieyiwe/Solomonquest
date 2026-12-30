@@ -805,7 +805,7 @@
         { "action": "Kuchelewa: acha Pokea kazi zilizochelewa ikiwa imewashwa na uweke Adhabu kwa kila siku ya kuchelewa (%) na Adhabu ya juu zaidi (%), au uizime ili kusiwe na kazi za kuchelewa.", "tip": "Tarehe ya kufunga (si lazima) inakataa kila kitu baada ya muda huo, isipokuwa wanafunzi wenye nyongeza ya muda inayozidi hapo." },
         { "action": "Rubriki (si lazima): gusa Ongeza kigezo kwa kila kigezo (kwa mfano Hoja kuu) pamoja na alama zake. Alama hujumlishwa kuwa jumla." },
         { "action": "Washa Imechapishwa na ugusa Unda kazi. Wanafunzi wanajulishwa na kazi inaonekana kwenye kalenda yao." },
-        { "action": "Kumpa mwanafunzi muda zaidi, fungua Zilizowasilishwa kwenye kazi na uongeze nyongeza ya muda yenye tarehe mpya (weka alama Samehe adhabu ya kuchelewa ikihitajika).", "where": "Kazi > Zilizowasilishwa > Nyongeza za muda" }
+        { "action": "Kumpa mwanafunzi muda zaidi, fungua Zilizowasilishwa kwenye kazi na uongeze nyongeza ya muda yenye tarehe mpya (weka alama Samehe adhabu ya kuchelewa ikihitajika). Mwanafunzi hukumbushwa kabla ya tarehe mpya, hata kama darasa halina tarehe ya mwisho.", "where": "Kazi > Zilizowasilishwa > Nyongeza za muda" }
       ],
       "done": [
         "Wanafunzi wanaona kazi pamoja na tarehe ya mwisho.",
@@ -825,7 +825,7 @@
         { "action": "Fungua Kazi, gusa Kazi mpya na uchague kozi.", "where": "Kazi > Kazi mpya" },
         { "action": "Chini ya Aina ya kazi, chagua Kutazama video." },
         { "action": "Bandika kiungo cha YouTube au Google Drive. Onyesho la awali linaonekana, na kwa YouTube urefu wa video hujazwa kwa ajili yako." },
-        { "action": "Washa Lazimisha kutazama yote. Kwenye YouTube, wanafunzi hawawezi kuruka mbele na kitufe cha Wasilisha kinabaki kimefungwa hadi waitazame. Google Drive haiwezi kuripoti utazamaji: wanafunzi huthibitisha baada ya urefu wa video kupita." },
+        { "action": "Washa Lazimisha kutazama yote. Kwenye YouTube, wanafunzi hawawezi kuruka mbele na kitufe cha Wasilisha kinabaki kimefungwa hadi waitazame. Google Drive haiwezi kuripoti utazamaji: wanafunzi huthibitisha baada ya urefu wa video kupita. Weka pia urefu wa video: hujazwa kutoka YouTube inapowezekana, na huandikwa kwa Google Drive. Za zamani zisizo na urefu bado zinafanya kazi na huonyeshwa Hakuna urefu wa video." },
         { "action": "Ongeza kichwa, tarehe ya mwisho na alama, washa Imechapishwa na ugusa Unda kazi.", "tip": "Tumia video fupi. Wanafunzi wanaotumia simu watashukuru." }
       ],
       "done": [
@@ -845,7 +845,7 @@
       "steps": [
         { "action": "Fungua Benki za maswali, gusa Benki mpya, ipe jina na uchague kozi yake. Weka alama Inashirikiwa na shule nzima ili wenzako waitumie pia.", "where": "Benki za maswali > Benki mpya" },
         { "action": "Ongeza maswali kwa Ongeza swali, au tumia Ingiza kutoka jaribio kunakili maswali ya jaribio lililopo. Yawekee lebo (kwa mfano \"vipengele\")." },
-        { "action": "Fungua Kiunda majaribio, chagua kozi na gusa Unda jaribio. Lipe jina, weka kikomo cha muda na idadi ya majaribio.", "where": "Kiunda majaribio" },
+        { "action": "Fungua Kiunda majaribio, chagua kozi na gusa Unda jaribio. Lipe jina, weka kikomo cha muda na idadi ya majaribio. Wanafunzi wanaona majibu sahihi baada ya jaribio lao la mwisho; majaribio yakiwa bila kikomo, hawayaoni kamwe.", "where": "Kiunda majaribio" },
         { "action": "Amua kuhusu alama: acha Toa alama mara moja ikiwa imewashwa, au uizime ili utoe alama baadaye.", "tip": "Maswali ya insha daima yanahitaji usahihishaji wako." },
         { "action": "Kwenye paneli ya benki za maswali, tumia Uteuzi wa nasibu (benki, idadi, na lebo si lazima) kumpa kila mwanafunzi seti tofauti, au Ongeza kutoka benki kwa maswali yasiyobadilika." },
         { "action": "Panga maswali kwa mishale ya Panda juu na Shuka chini. Mpangilio huhifadhiwa papo hapo na ndio wanafunzi wanaouona; swali jipya huongezwa mwishoni." },
@@ -859,7 +859,7 @@
       ],
       "problems": [
         { "q": "Wanafunzi wanasema hawaoni alama zao.", "a": "Alama zimezuiliwa. Fungua Majaribio na usahihishaji na ugusa Toa alama." },
-        { "q": "Wastani wa mwanafunzi au mzazi bado haujajumuisha jaribio.", "a": "Alama zilizozuiwa hazihesabiwi kwenye alama za mwanafunzi na mzazi mpaka uguse Toa alama. Jaribio bado linaonekana kuwa limefanywa." },
+        { "q": "Wastani wa mwanafunzi au mzazi bado haujajumuisha jaribio.", "a": "Alama zilizozuiwa hazihesabiwi kwenye alama za mwanafunzi na mzazi mpaka uguse Toa alama. Jaribio bado linaonekana kuwa limefanywa. Jaribio lenye jibu la kuandika ambalo bado halijasahihishwa halihesabiwi popote: linaonyeshwa kuwa linasubiri kusahihishwa hadi ulisahihishe." },
         { "q": "Inasema mpangilio mpya wa maswali haukuweza kuhifadhiwa.", "a": "Maswali yamerudi kwenye mpangilio uliohifadhiwa. Angalia muunganisho wako na usogeze swali tena." },
         { "q": "Alama zinakuwaje nikiondoa jaribio kwenye uchapishaji?", "a": "Halihesabiwi tena kwenye alama wala wastani wowote hadi ulichapishe tena. Kwanza unaambiwa ni wanafunzi wangapi wana matokeo." }
       ]
@@ -874,7 +874,7 @@
         { "action": "Fungua Daftari la alama na uchague kozi. Wanafunzi ni safu za mlalo, kazi ni safu wima.", "where": "Daftari la alama" },
         { "action": "Gusa kisanduku kinachosubiri kufungua paneli ya kusahihisha." },
         { "action": "Fungua kazi (Tazama PDF, au faili iliyowasilishwa). Beji ya Imewasilishwa kwa kuchelewa inamaanisha adhabu ya kuchelewa itatumika.", "tip": "Andika alama kabla ya adhabu; adhabu hutumika unapohifadhi." },
-        { "action": "Toa alama kwa kila kigezo cha rubriki, au andika alama moja. Jumla hujumlishwa kwa ajili yako." },
+        { "action": "Toa alama kwa kila kigezo cha rubriki, au andika alama moja. Jumla hujumlishwa kwa ajili yako. Ukiandika alama za kawaida juu ya alama zilizotolewa kwa rubriki, unaulizwa kwanza, kwa sababu alama za rubriki hufutwa." },
         { "action": "Andika maoni: jambo moja lililofanywa vizuri na moja la kuboresha." },
         { "action": "Gusa Hifadhi alama. Mwanafunzi anajulishwa na wastani unasasishwa." },
         { "action": "Gusa Hamisha CSV unapohitaji nakala ya daftari zima la alama." }

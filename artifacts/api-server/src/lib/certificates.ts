@@ -1,3 +1,4 @@
+import { waitingAmong } from "./quizMarks";
 import { randomInt } from "crypto";
 import { TtlCache } from "./ttlCache";
 import { must } from "./must";
@@ -146,8 +147,8 @@ export interface CourseEligibility {
  */
 /**
  * The students whose newest try at one of the course's published quizzes still
- * waits for a teacher's mark. Until then its written answers count as 0: a
- * certificate would keep a percent that isn't theirs. Throws when it can't be read.
+ * waits for a teacher's mark. Until then it is in no average: a certificate
+ * would keep a percent that isn't theirs. Throws when it can't be read.
  */
 export async function awaitingQuizMarks(courseId: string, studentIds: string[]): Promise<Set<string>> {
   const out = new Set<string>();
@@ -155,15 +156,16 @@ export async function awaitingQuizMarks(courseId: string, studentIds: string[]):
   if (!quizzes?.length || !studentIds.length) return out;
   const tries = must(await supabaseAdmin
     .from("quiz_attempts")
-    .select("quiz_id, student_id, status")
+    .select("id, quiz_id, student_id, status")
     .in("quiz_id", quizzes.map((q) => q.id as string))
     .in("student_id", studentIds)
     .in("status", ["submitted", "graded"])
     .order("submitted_at", { ascending: false }));
+  const waiting = await waitingAmong(tries ?? []);
   const seen = new Set<string>();
   for (const a of tries ?? []) {
     const key = `${a.quiz_id}:${a.student_id}`;
-    if (!seen.has(key) && a.status === "submitted") out.add(a.student_id as string);
+    if (!seen.has(key) && waiting.has(a.id as string)) out.add(a.student_id as string);
     seen.add(key);
   }
   return out;
@@ -205,6 +207,10 @@ export async function checkCourseEligibility(
 
   const grade = await computeCourseGrade(courseId, studentId);
   const pct = grade.overallPercent;
+  // First: what is still to be marked may be what they are missing.
+  if ((await awaitingQuizMarks(courseId, [studentId])).has(studentId)) {
+    return { eligible: false, reason: "A quiz is still waiting to be marked", finalPercent: pct, publishedAssignments: assignmentIds.length, gradedAssignments: gradedCount };
+  }
   if (pct === null || pct < passPercent) {
     return {
       eligible: false,
@@ -213,9 +219,6 @@ export async function checkCourseEligibility(
       publishedAssignments: assignmentIds.length,
       gradedAssignments: gradedCount,
     };
-  }
-  if ((await awaitingQuizMarks(courseId, [studentId])).has(studentId)) {
-    return { eligible: false, reason: "A quiz is still waiting to be marked", finalPercent: pct, publishedAssignments: assignmentIds.length, gradedAssignments: gradedCount };
   }
   // Course modules (course-modules.sql): when the course has module items,
   // every one of them must be done too. Courses without modules, or a

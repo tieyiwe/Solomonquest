@@ -66,7 +66,11 @@
     "driveStep2": "Shiriki → Ufikiaji wa jumla: Mtu yeyote mwenye kiungo (Mtazamaji)",
     "driveStep3": "Nakili kiungo na ukibandike hapa",
     "preview": "Onyesho la awali",
-    "savedLegacy": "Kiungo hiki kilihifadhiwa awali na bado kinafanya kazi kwa wanafunzi. Ili kukibadilisha, bandika kiungo cha YouTube (haijaorodheshwa) au Google Drive."
+    "savedLegacy": "Kiungo hiki kilihifadhiwa awali na bado kinafanya kazi kwa wanafunzi. Ili kukibadilisha, bandika kiungo cha YouTube (haijaorodheshwa) au Google Drive.",
+    "lengthRequired": "Andika urefu wa video, mf. 12:30: wanafunzi lazima waitazame hadi mwisho.",
+    "lengthMissing": "Hakuna urefu wa video",
+    "lengthMissingHint": "Video hii bado haina urefu. Bado inafanya kazi kwa wanafunzi; ongeza urefu ili utazamaji ukaguliwe dhidi yake.",
+    "lengthHelp": "Hujazwa kutoka kicheza video cha YouTube. Ukibaki tupu, uandike, mf. 12:30."
   },
   "resumed": "Imeendelea kutoka {{time}}"
 }

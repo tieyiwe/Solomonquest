@@ -38,6 +38,8 @@ export interface DigestCourseLine {
   title: string;
   gradePercent: number | null;
   letterGrade: string | null;
+  /** Quizzes a teacher still has to mark: not in the grade. */
+  quizzesWaiting: number;
   tone: Tone | null;
   toneLabel: string | null;
   completionPercent: number | null;
@@ -264,6 +266,7 @@ export function buildChildSection(input: {
         title: c.courseTitle,
         gradePercent: toggles.grades ? c.gradePercent : null,
         letterGrade: toggles.grades ? c.letterGrade : null,
+        quizzesWaiting: toggles.grades ? c.quizzesWaiting : 0,
         tone: g.tone,
         toneLabel: g.label,
         completionPercent: toggles.completion ? c.completionPercent : null,
@@ -331,6 +334,8 @@ export function renderDigestInApp(d: ParentDigest): { title: string; body: strin
   for (const c of d.children) {
     const bits = [`${c.firstName}: ${c.statusLabel}`];
     if (c.averageGrade !== null) bits.push(t(loc, "digest.inapp.average_grade", { percent: pct(c.averageGrade) }));
+    const waiting = (c.courses ?? []).reduce((n, x) => n + x.quizzesWaiting, 0);
+    if (waiting) bits.push(t(loc, "digest.inapp.quizzes_waiting", { count: waiting }));
     if (c.attendance && c.attendance.percent !== null) bits.push(t(loc, "digest.inapp.attendance", { percent: pct(c.attendance.percent) }));
     if (c.missing) bits.push(t(loc, "digest.inapp.missing", { count: c.totals?.missing ?? c.missing.length }));
     if (c.upcoming) bits.push(t(loc, "digest.inapp.upcoming", { count: c.totals?.upcoming ?? c.upcoming.length }));
@@ -402,9 +407,10 @@ function childHtml(c: DigestChildSection, d: ParentDigest, appUrl: string): stri
             `<tr>${td(escapeHtml(x.title))}${
               showGrade
                 ? td(
-                    x.gradePercent === null
+                    (x.gradePercent === null
                       ? `<span style="color:#666666;">${t(loc, "digest.email.no_grades")}</span>`
-                      : `<strong>${pct(x.gradePercent)}</strong>${x.letterGrade ? ` (${escapeHtml(x.letterGrade)})` : ""}<br/>${pill(x.tone, x.toneLabel)}`
+                      : `<strong>${pct(x.gradePercent)}</strong>${x.letterGrade ? ` (${escapeHtml(x.letterGrade)})` : ""}<br/>${pill(x.tone, x.toneLabel)}`) +
+                      (x.quizzesWaiting ? `<br/><span style="color:#666666;font-size:12px;">${t(loc, "digest.inapp.quizzes_waiting", { count: x.quizzesWaiting })}</span>` : "")
                   )
                 : ""
             }${showCompletion ? td(x.completionPercent === null ? "—" : loc === "en" ? `${x.completionPercent}%` : pct(x.completionPercent), "right") : ""}</tr>`

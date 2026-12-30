@@ -1151,7 +1151,7 @@
         { "action": "Late work: leave Accept late submissions on and set Penalty per day late (%) and Maximum penalty (%), or switch it off for no late work.", "tip": "Hard cutoff (optional) refuses everything after that time, except students with an extension past it." },
         { "action": "Optional rubric: tap Add Criterion for each criterion (for example Thesis) with its points. The points add up to the total." },
         { "action": "Turn on Published and tap Create Assignment. Students are notified and it appears on their calendar." },
-        { "action": "To give one student more time, open Submissions on the assignment and add an extension with a new due date (tick Waive late penalty if needed).", "where": "Assignments > Submissions > Extensions" }
+        { "action": "To give one student more time, open Submissions on the assignment and add an extension with a new due date (tick Waive late penalty if needed). They are reminded before the new date, also when the class has no due date. They are reminded before the new date, also when the class has no due date.", "where": "Assignments > Submissions > Extensions" }
       ],
       "done": [
         "Students see the assignment with its due date.",
@@ -1177,7 +1177,7 @@
         { "action": "Open Assignments, tap New Assignment and pick the course.", "where": "Assignments > New Assignment", "link": "/dashboard/teacher/assignments" },
         { "action": "Under Assignment Type, choose Video Watch." },
         { "action": "Paste the YouTube or Google Drive link. A preview appears, and for YouTube the video length is filled in for you." },
-        { "action": "Turn on Require full watch. On YouTube, students can't skip ahead and Submit stays locked until they have watched it. Google Drive can't report watching: students confirm once the video's length has passed." },
+        { "action": "Turn on Require full watch. On YouTube, students can't skip ahead and Submit stays locked until they have watched it. Google Drive can't report watching: students confirm once the video's length has passed. Enter the video length too: it is filled in from YouTube when possible, and typed in for Google Drive. Older ones without a length still work and are marked No video length." },
         { "action": "Add the title, due date and points, turn on Published and tap Create Assignment.", "tip": "Keep videos short. Students on phones will thank you." }
       ],
       "done": [
@@ -1203,7 +1203,7 @@
       "steps": [
         { "action": "Open Question Banks, tap New bank, name it and choose the course it belongs to. Tick Shared with the whole school to let colleagues use it.", "where": "Question Banks > New bank", "link": "/dashboard/teacher/question-banks" },
         { "action": "Add questions with Add question, or Import from quiz to copy an existing quiz's questions. Tag them (for example \"factoring\")." },
-        { "action": "Open Quiz Builder, choose the course and tap Create Quiz. Name it, set the time limit and attempts.", "where": "Quiz Builder", "link": "/dashboard/teacher/quiz-builder" },
+        { "action": "Open Quiz Builder, choose the course and tap Create Quiz. Name it, set the time limit and attempts. Students see the correct answers after their last attempt; with unlimited attempts, never.", "where": "Quiz Builder", "link": "/dashboard/teacher/quiz-builder" },
         { "action": "Decide on scores: leave Release Scores Immediately on, or switch it off to release them later.", "tip": "Essay questions always need you to mark them." },
         { "action": "In the Question banks panel, use Random draw (bank, how many, optional tag) to give each student a different set, or Add from bank for fixed questions." },
         { "action": "Put the questions in order with the Move up and Move down arrows. The order is saved straight away and is the order students see; a new question is added at the end." },
@@ -1217,7 +1217,7 @@
       ],
       "problems": [
         { "q": "Students say they can't see their score.", "a": "Scores are held back. Open Attempts & marking and tap Release scores." },
-        { "q": "A student's or parent's average doesn't include the quiz yet.", "a": "Held-back scores don't count in the student's and parent's grades until you tap Release scores. The quiz still shows as taken." },
+        { "q": "A student's or parent's average doesn't include the quiz yet.", "a": "Held-back scores don't count in the student's and parent's grades until you tap Release scores. The quiz still shows as taken. A quiz with a written answer nobody has marked yet doesn't count anywhere: it is shown as waiting for marking until you mark it." },
         { "q": "It says Couldn't save the new question order.", "a": "The questions went back to their saved order. Check your connection and move the question again." },
         { "q": "What happens to grades when I unpublish a quiz?", "a": "It stops counting in every grade and average until you publish it again. You're told first how many students have a result." }
       ],
@@ -1238,7 +1238,7 @@
         { "action": "Open Gradebook and pick the course. Students are rows, assignments are columns.", "where": "Gradebook", "link": "/dashboard/teacher/gradebook" },
         { "action": "Tap a pending cell to open the grading panel." },
         { "action": "Open the work (View PDF, or Open the submitted file). A Submitted late badge means the late penalty applies.", "tip": "Enter the score before penalty; the penalty is applied when you save." },
-        { "action": "Score each rubric criterion, or enter one grade. The total adds up for you." },
+        { "action": "Score each rubric criterion, or enter one grade. The total adds up for you. If you type plain points over a grade given with the rubric, you're asked first, because the rubric scores are erased." },
         { "action": "Write feedback: one thing done well and one thing to improve." },
         { "action": "Tap Save Grade. The student is notified and the average updates." },
         { "action": "Tap Export CSV when you need a copy of the whole gradebook." }

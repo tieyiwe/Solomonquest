@@ -426,12 +426,14 @@ router.post(
 // Grade a submission
 router.patch("/submissions/:id/grade", requireAuth, async (req: AuthenticatedRequest, res): Promise<void> => {
   const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
-  const { grade, rubricScores, feedback, seenGradedAt } = req.body as {
+  const { grade, rubricScores, feedback, seenGradedAt, eraseRubricScores } = req.body as {
     grade?: number;
     rubricScores?: Record<string, number>;
     feedback?: string;
     /** When the mark the page showed was given (null: none yet). */
     seenGradedAt?: string | null;
+    /** The marker was asked, and plain points may erase the rubric's scores. */
+    eraseRubricScores?: boolean;
   };
 
   if ((grade === undefined || grade === null) && !rubricScores) {
@@ -468,6 +470,7 @@ router.patch("/submissions/:id/grade", requireAuth, async (req: AuthenticatedReq
     feedback,
     gradedBy: req.userId,
     seenGradedAt,
+    eraseRubricScores: eraseRubricScores === true,
   });
 
   if (!result.ok) {

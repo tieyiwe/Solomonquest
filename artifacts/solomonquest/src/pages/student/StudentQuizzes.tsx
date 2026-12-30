@@ -29,6 +29,8 @@ interface QuizRow {
   /** ... or while something earlier in the course has to be done first. */
   locked?: boolean;
   lock_title?: string | null;
+  /** Handed in, and a teacher still has to mark it. */
+  waiting_for_marks?: boolean;
 }
 
 async function fetchQuizzes(courseId: string): Promise<QuizRow[]> {
@@ -95,6 +97,7 @@ export default function StudentQuizzes() {
                           <span className="flex items-center gap-1"><Clock className="h-3 w-3" />{t("student.minutes", { count: quiz.time_limit_minutes })}</span>
                         ) : null}
                         {quiz.attempt_limit ? <span>{t("student.quizzes.attempts", { count: quiz.attempt_limit })}</span> : null}
+                        {quiz.waiting_for_marks ? <span className="font-medium text-warning" title={t("common.quizzesWaitingHint")} data-testid="quiz-waiting">{t("common.quizWaiting")}</span> : null}
                         {quiz.due_date ? <span>{t("assignment.schedule.dueOn", { date: formatScheduleDate(quiz.due_date) })}</span> : null}
                       </div>
                     </div>

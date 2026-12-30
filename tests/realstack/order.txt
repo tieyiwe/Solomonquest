@@ -114,3 +114,4 @@ payment-qr-door.sql
 courses-door.sql
 privacy-year.sql
 school-time-zone.sql
+waiting-quizzes-and-video-length.sql

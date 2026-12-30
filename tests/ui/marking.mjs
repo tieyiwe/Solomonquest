@@ -76,6 +76,62 @@ export async function markingJourneys(env) {
     expect(issues.length === 0, issues.join("\n     "));
   });
 
+  await check("marking: plain points over work marked with a rubric ask first, everywhere: \"cancel\" keeps the mark and shows it again, \"yes\" replaces it; several at once leave it unless ticked", async () => {
+    const issues = [];
+    const RUBRIC = '{"c1": {"score": 5}}';
+    const now = () => one(`select coalesce(rubric_scores::text, 'none') || ' ' || grade::float from submissions where assignment_id = '${u("essay")}' and student_id = '${u("s1")}'`);
+    const again = () => { handedIn(); sql(`update submissions set status = 'graded', grade = 5, graded_at = now(), rubric_scores = '${RUBRIC}' where assignment_id = '${u("essay")}'`); };
+    for (const [label, width, at] of [["course page", 360, `/dashboard/teacher/courses/${u("cA")}`], ["Assignments", 390, `/dashboard/teacher/assignments?assignment=${u("essay")}`], ["gradebook", 360, "/dashboard/teacher/gradebook"], ["gradebook", 0, "/dashboard/teacher/gradebook"]]) {
+      again();
+      const where = `${label} ${width || "computer"}`;
+      const { c, page } = await open("tA", { width });
+      await page.goto(BASE + at, { waitUntil: "load" });
+      let box, save;
+      if (label === "gradebook") {
+        await page.getByRole("main").getByRole("combobox").first().click();
+        await page.getByRole("option", { name: /Biology/ }).click();
+        await page.locator(`[role="button"][aria-label*="QX_essay"]`).filter({ hasNotText: "—" }).first().click();
+        box = page.locator("#grade-input");
+        save = () => page.getByRole("button", { name: /save grade/i }).click();
+      } else {
+        if (label === "course page") { await page.getByRole("tab", { name: /assignments/i }).first().click(); await page.getByRole("button", { name: /submissions/i }).first().click(); }
+        box = page.getByLabel(/^(Score|Mark) for/i).first();
+        save = () => box.press("Enter");
+      }
+      const ask = page.getByTestId("ask-first");
+      await box.fill("9"); await save();
+      await ask.waitFor();
+      if (!/rubric/i.test(await ask.innerText()) || (await measure(page)).off.length) issues.push(`${where}: the question: ${await ask.innerText()} ${JSON.stringify(await measure(page))}`);
+      await ask.getByRole("button", { name: "Cancel" }).click();
+      await settle(page, 600);
+      if (now() !== `${RUBRIC} 5`) issues.push(`${where}: cancelled, and stored ${now()}`);
+      if (label !== "gradebook" && (await box.inputValue()) !== "5") issues.push(`${where}: cancelled, and the box says ${await box.inputValue()}`);
+      if (await page.getByText(/Failed to save|Grade saved/).count()) issues.push(`${where}: cancelled, and a message says it was saved or failed`);
+      await box.fill("9"); await save();
+      await page.getByTestId("ask-first-yes").click();
+      await settle(page, 900);
+      if (now() !== "none 9") issues.push(`${where}: agreed, and stored ${now()}`);
+      if (label === "gradebook" && !(await box.isVisible())) issues.push(`${where}: the panel closed itself`);
+      await c.close();
+    }
+    for (const erase of [false, true]) {
+      again();
+      const { c, page } = await open("tA", { width: 360 });
+      await page.goto(BASE + `/dashboard/teacher/assignments?assignment=${u("essay")}`, { waitUntil: "load" });
+      await page.getByRole("checkbox", { name: /^Select / }).last().click();
+      await page.getByTestId("bulk-grade").click();
+      await page.getByTestId("bulk-score").fill("8");
+      if (!/1 of these was marked with a rubric/.test(await page.getByTestId("bulk-rubric").innerText())) issues.push("several: no warning");
+      if (erase) await page.getByTestId("bulk-rubric-erase").click();
+      await page.getByTestId("bulk-run").click();
+      const summary = await page.getByTestId("bulk-summary").innerText();
+      if (now() !== (erase ? "none 8" : `${RUBRIC} 5`)) issues.push(`several, ${erase ? "ticked" : "not ticked"}: stored ${now()}`);
+      if (!erase && !/left as it is/.test(summary)) issues.push(`several: the reason: ${summary}`);
+      await c.close();
+    }
+    expect(issues.length === 0, issues.join("\n     "));
+  });
+
   await check("marking: marks typed quickly down the list (61, Tab, 75, Tab): the second is not lost while the first is on its way, and when the first can't be saved the teacher is told and the box shows it", async () => {
     const issues = [];
     for (const [label, path] of [["the course page", `/dashboard/teacher/courses/${u("cA")}`], ["the Assignments page", `/dashboard/teacher/assignments?assignment=${u("essay")}`]]) {
@@ -289,6 +345,131 @@ export async function markingJourneys(env) {
     if (toasts.length) issues.push(`chat: a quiet read again that failed is announced: ${toasts.join(" | ")}`);
     c.__problems.length = 0;
     await c.close();
+    expect(issues.length === 0, issues.join("\n     "));
+  });
+
+  await check("marking: a quiz: the correct answers come after the last attempt, on the result and when it is opened again; one that waits for a mark is said to wait, also on the transcript, the report and in the gradebook", async () => {
+    const issues = [], Q = "0c000000-0000-4000-8000-0000000000e1", E = Q.replace(/e1$/, "e2"), B = Q.replace(/e1$/, "e3");
+    const wipe = () => sql(`delete from quizzes where id in ('${Q}', '${B}')`);
+    wipe();
+    sql(`insert into quizzes (id, course_id, title, is_published, attempt_limit, release_scores_immediately) values ('${Q}', '${u("cA")}', 'QX_two_tries', true, 2, true), ('${B}', '${u("cA")}', 'QX_no_limit', true, null, true);
+         insert into quiz_questions (id, quiz_id, type, question_type, question, question_text, points, correct_answer, explanation, order_index, options) values
+           ('${E}', '${Q}', 'multiple_choice', 'multiple_choice', 'QX_pick', 'QX_pick', 2, '"b"', 'QX_because', 0, '[{"id":"a","text":"QX_first"},{"id":"b","text":"QX_second"}]'),
+           ('${E.replace(/e2$/, "e4")}', '${Q}', 'essay', 'essay', 'QX_tell', 'QX_tell', 8, null, null, 1, null)`);
+    try {
+      for (const [dev, width, lang] of [["Pixel 5", 360, "pt"], ["Desktop", 0, "en"]]) {
+        sql(`delete from quiz_attempts where quiz_id = '${Q}'`);
+        const { c, page } = await open("s1", { dev, width, lang });
+        const fits = async (where) => { const m = await measure(page); if (m.off.length || m.cut?.length) issues.push(`${dev}, ${where}: ${JSON.stringify(m).slice(0, 300)}`); };
+        for (const n of [1, 2]) {
+          await page.goto(BASE + `/dashboard/student/quizzes/${Q}`, { waitUntil: "load" });
+          await page.locator("button.w-full.min-h-12").first().click();
+          await page.getByText("QX_first").click();
+          await page.locator('nav button:visible').filter({ hasText: "2" }).first().click();
+          await page.locator("textarea").first().fill("QX_mine");
+          await page.getByRole("button", { name: /^(submit quiz|enviar questionário)$/i }).first().click();
+          if (!width) await page.getByRole("alertdialog").getByRole("button", { name: /^(submit quiz|enviar questionário)$/i }).click();
+          const review = page.getByTestId("quiz-review"); await review.waitFor();
+          const text = await review.innerText(), told = (await review.locator("svg.text-success, .border-success").count()) + (await review.locator(".text-destructive, .border-destructive, .border-l-destructive").count());
+          if (!/QX_mine/.test(text)) issues.push(`${dev}, attempt ${n}: their own answer isn't there`);
+          if (n === 1 && (told || /QX_because/.test(text) || !(await page.getByTestId("quiz-answers-later").count()))) issues.push(`${dev}: the first attempt tells: ${told} ${text}`);
+          if (n === 2 && (!told || !/QX_because/.test(text) || (await page.getByTestId("quiz-answers-later").count()))) issues.push(`${dev}: the last attempt doesn't tell: ${told} ${text}`);
+          if (!(await page.getByTestId("quiz-result-waiting").count())) issues.push(`${dev}: the result isn't said to wait`);
+          await fits(`result ${n}`);
+        }
+        await page.goto(BASE + `/dashboard/student/quizzes/${Q}`, { waitUntil: "load" });
+        const again = page.getByTestId("quiz-review"); await again.waitFor();
+        if (!/QX_because/.test(await again.innerText()) || !/QX_mine/.test(await again.innerText())) issues.push(`${dev}: opened again: ${await again.innerText()}`);
+        await fits("opened again");
+        const waiting = lang === "pt" ? /aguardando correção/i : /waiting for marking/i;
+        for (const path of ["/dashboard/student/transcript", `/reports/students/${u("s1")}`, "/dashboard/student/quizzes", "/dashboard/student"]) {
+          await page.goto(BASE + path, { waitUntil: "load" });
+          await page.getByText(waiting).first().waitFor({ timeout: 9000 }).catch(() => issues.push(`${dev}, ${path}: not said to wait`));
+          await fits(path);
+        }
+        c.__problems.length = 0; await c.close();
+        const t = await open("tA", { dev, width, lang });
+        const fitsT = async (where) => { const m = await measure(t.page); if (m.off.length) issues.push(`${dev}, ${where}: ${JSON.stringify(m.off).slice(0, 300)}`); };
+        await t.page.goto(BASE + "/dashboard/teacher/gradebook", { waitUntil: "load" });
+        await t.page.getByRole("main").getByRole("combobox").first().click();
+        await t.page.getByRole("option", { name: /Biology/ }).click();
+        await t.page.getByText(waiting).first().waitFor({ timeout: 9000 }).catch(() => issues.push(`${dev}, gradebook: not said to wait`));
+        await fitsT("gradebook");
+        // The teacher is told when the answers are shown: on both kinds of quiz.
+        for (const [title, words] of [["QX_two_tries", /after their last attempt|depois da última tentativa/i], ["QX_no_limit", /never shown|nunca veem/i]]) {
+          await t.page.goto(BASE + "/dashboard/teacher/quiz-builder", { waitUntil: "load" });
+          await t.page.getByRole("button", { name: new RegExp(title) }).first().click();
+          const hint = t.page.getByTestId("quiz-answers-hint").first(); await hint.waitFor();
+          if (!words.test(await hint.innerText())) issues.push(`${dev}, ${title}: ${await hint.innerText()}`);
+          await fitsT(`the settings of ${title}`);
+        }
+        t.c.__problems.length = 0; await t.c.close();
+      }
+    } finally { wipe(); }
+    expect(issues.length === 0, issues.join("\n     "));
+  });
+
+  await check("marking: a video students must watch to the end is only saved with its length: filled in from YouTube, typed for Drive; one from before is flagged and can still be saved; lessons and assignments, on a phone and a computer", async () => {
+    const issues = [], DRIVE = "https://drive.google.com/file/d/1AbCdEfGhIjKlMnOpQrStUvWx/view", YT = "https://www.youtube.com/watch?v=dQw4w9WgXcQ";
+    const [mod, old, item, film] = [1, 2, 3, 4].map((n) => `00000000-0000-4000-8000-0000000c1b7${n}`);
+    const wipe = () => sql(`delete from course_modules where id = '${mod}'; delete from course_lessons where course_id = '${u("cA")}' and title like 'QX_len%'; delete from assignments where title like 'QX_len%'`);
+    wipe();
+    sql(`insert into course_modules (id, course_id, title, position, is_published) values ('${mod}', '${u("cA")}', 'QX_lengths', 0, true);
+         insert into course_lessons (id, course_id, module_id, title, is_published, video_url, require_video_watch) values ('${old}', '${u("cA")}', '${mod}', 'QX_len_old', true, '${DRIVE}', true);
+         insert into course_module_items (id, course_id, module_id, item_type, lesson_id, position, is_sequential) values ('${item}', '${u("cA")}', '${mod}', 'lesson', '${old}', 0, false);
+         insert into assignments (id, course_id, title, is_published, assignment_type, video_url, require_full_watch) values ('${film}', '${u("cA")}', 'QX_len_film', true, 'video', '${DRIVE}', true)`);
+    const secs = (table, title) => one(`select coalesce(video_duration_seconds::float8::text, 'none') from ${table} where title = '${title}'`);
+    try {
+      for (const [dev, width, lang] of [["Pixel 5", 360, "pt"], ["Desktop", 0, "en"]]) {
+        const { c, page } = await open("tA", { dev, width, lang });
+        // YouTube's player, answering "listening" with a length as the real one does.
+        await c.route(/youtube(-nocookie)?\.com\/embed/, (r) => r.fulfill({ contentType: "text/html", body: `<script>addEventListener("message", (e) => e.source.postMessage(JSON.stringify({ event: "infoDelivery", info: { currentTime: 0, duration: 212, playerState: 5 } }), "*"))</script>` }));
+        const fits = async (where) => { const m = await measure(page); if (m.off.length) issues.push(`${dev}, ${where}: ${JSON.stringify(m.off).slice(0, 300)}`); };
+        const pick = lang === "pt" ? { need: /Informe a duração/, flag: /Sem duração do vídeo/, save: /^(salvar|criar|guardar)/i } : { need: /Enter (how long|the video length)/, flag: /No video length/, save: /^(save|create)/i };
+        const both = [
+          { table: "course_lessons", go: `/dashboard/teacher/courses/${u("cA")}?tab=modules`, old: "QX_len_old", url: "#lesson-video", len: "#lesson-video-length", title: "#lesson-title",
+            row: (t) => page.getByTestId("module-item").filter({ hasText: t }), start: () => page.getByRole("button", { name: /^(add lesson|adicionar lição)$/i }).first().click(), must: (d) => d.locator("label", { hasText: /whole video|assistido inteiro/i }).getByRole("switch").click() },
+          { table: "assignments", go: "/dashboard/teacher/assignments", old: "QX_len_film", url: "#video_url", len: "#video_duration", title: "#title",
+            row: (t) => page.getByRole("heading", { name: t }).locator("xpath=ancestor::div[contains(@class,'justify-between')][1]"),
+            start: async () => { await page.getByRole("button", { name: /(new|create|add) assignment|(nova|criar) tarefa/i }).first().click(); await page.getByRole("dialog").getByRole("button", { name: /video|vídeo/i }).first().click(); }, must: async (d) => { const w = d.getByRole("switch").first(); if ((await w.getAttribute("aria-checked")) !== "true") await w.click(); } },
+        ];
+        for (const k of both) {
+          const where = `${k.table}`, title = `QX_len_${dev.replace(/\W/g, "")}_${k.table}`;
+          await page.goto(BASE + k.go, { waitUntil: "load" });
+          if (k.table === "assignments") {
+            await page.getByRole("main").getByRole("combobox").first().click();
+            await page.getByRole("option", { name: /Biology/ }).first().click();
+          }
+          // The one from before: flagged in the list and in its form, and saved as it is.
+          const row = k.row(k.old).first(); await row.waitFor();
+          if (!pick.flag.test(await row.innerText())) issues.push(`${dev}, ${where}: the old one isn't flagged: ${await row.innerText()}`);
+          await fits(`${where} list`);
+          await row.getByRole("button", { name: /edit|editar/i }).first().click();
+          const form = page.getByRole("dialog"); await form.locator(k.url).waitFor();
+          if (!(await form.getByTestId("video-length-missing").count())) issues.push(`${dev}, ${where}: the form doesn't say the length is missing`);
+          await fits(`${where} form`);
+          await form.getByRole("button", { name: pick.save }).last().click();
+          await form.waitFor({ state: "detached" }).catch(() => issues.push(`${dev}, ${where}: the old one can't be saved as it was`));
+          await page.keyboard.press("Escape").catch(() => {});
+          // A new one: Drive can't tell its length.
+          await k.start();
+          const d = page.getByRole("dialog"); await d.locator(k.title).fill(title);
+          await d.locator(k.url).fill(DRIVE); await k.must(d);
+          await d.getByRole("button", { name: pick.save }).last().click();
+          await page.locator("[data-sonner-toast]").filter({ hasText: pick.need }).first().waitFor({ timeout: 6000 }).catch(() => issues.push(`${dev}, ${where}: not told that the length is needed`));
+          if (secs(k.table, title) !== "") issues.push(`${dev}, ${where}: saved without a length`);
+          await d.locator(k.len).fill("9:09");
+          // Another link: YouTube says how long it is.
+          await d.locator(k.url).fill(YT);
+          await page.waitForFunction((sel) => document.querySelector(sel)?.value === "3:32", k.len, { timeout: 9000 }).catch(async () => issues.push(`${dev}, ${where}: not filled in from YouTube: "${await d.locator(k.len).inputValue()}"`));
+          await fits(`${where} new`);
+          await d.getByRole("button", { name: pick.save }).last().click();
+          await d.waitFor({ state: "detached" }).catch(() => issues.push(`${dev}, ${where}: not saved with a length`));
+          if (secs(k.table, title) !== "212") issues.push(`${dev}, ${where}: stored ${secs(k.table, title)}`);
+        }
+        c.__problems.length = 0; await c.close();
+      }
+    } finally { wipe(); }
     expect(issues.length === 0, issues.join("\n     "));
   });
 }

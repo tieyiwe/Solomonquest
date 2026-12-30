@@ -24,6 +24,10 @@ const id = (n) => `00000000-0000-4000-b000-${String(n).padStart(12, "0")}`;
 let ip = 0;
 const nextIp = () => ({ "X-Forwarded-For": `10.77.${Math.floor(ip / 250)}.${ip++ % 250}` });
 
+/** A handed-in attempt stored as "submitted": with an essay nobody has marked (waiting), or from before 2026-12-13, when all were stored so. */
+const attemptSql = (quiz, who, earned, total, { waiting = true, at = "now()" } = {}) =>
+  `insert into quiz_attempts (quiz_id, student_id, status, score, earned_points, total_points, submitted_at, graded_answers) values ('${quiz}', '${u(who)}', 'submitted', ${(earned / total) * 100}, ${earned}, ${total}, ${at}, '${JSON.stringify([{ question_id: "a", score: earned, is_correct: true, ...(waiting ? { manual: false } : {}) }, ...(waiting ? [{ question_id: "b", score: null, is_correct: null, manual: true }] : [])])}')`;
+
 // ── a course with everything in it, from a seed ─────────────────────────────
 const random = (seed) => () => { seed |= 0; seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 function course(seed) {
@@ -44,6 +48,8 @@ function course(seed) {
       const total = pick([10, 3, 0, 50]), got = Math.round(r() * total);
       out.push(`insert into quiz_attempts (quiz_id, student_id, status, score, earned_points, total_points, submitted_at) values ('${id(200 + i)}', '${u("s1")}', 'graded', ${total ? (got / total) * 100 : 0}, ${got}, ${total}, now() - interval '${k + 1} hours')`);
     }
+    // Sometimes the newest one waits for a teacher's mark (in no average); one stored before that was told apart doesn't.
+    if (r() > 0.6) out.push(attemptSql(id(200 + i), "s1", 2, 10, { waiting: r() > 0.3, at: "now() - interval '10 minutes'" }));
     out.push(`insert into quiz_attempts (quiz_id, student_id, status, submitted_at) values ('${id(200 + i)}', '${u("s1")}', 'in_progress', null)`);
   }
   for (let d = 1; d <= Math.floor(r() * 8); d++) out.push(`insert into attendance (course_id, student_id, session_date, status) values ('${u("cA")}', '${u("s1")}', current_date - ${d}, '${pick(["present", "present", "late", "absent", "excused"])}')`);
@@ -64,7 +70,7 @@ async function shown() {
   if (line) out.digest = [line.gradePercent, line.letterGrade];
   const now = JSON.parse(one(`select sq_course_grades_now('${u("cA")}', '${u("s1")}')`));
   out["copy for the teacher when they leave"] = [now.average];
-  one(`begin; select archive_course_grades(array['${u("cA")}']::uuid[], 'course_delete'); commit`);
+  one(`begin; delete from archived_course_grades; select archive_course_grades(array['${u("cA")}']::uuid[], 'course_delete'); commit`);
   const kept = one(`select json_build_array(final_percent, letter_grade) from archived_course_grades where student_id = '${u("s1")}' and course_id_snapshot = '${u("cA")}'`);
   out["copy kept when the course is deleted"] = kept ? JSON.parse(kept) : [null];
   return out;
@@ -273,6 +279,57 @@ await check("video: a hundred reports in a row are not a video watched; real min
   sql(`update video_watch_progress set max_watched_seconds = 100, updated_at = now() - interval '12 seconds'`);
   ok(await report(118), "an honest report");
   expect(Number(one(`select max_watched_seconds from video_watch_progress`)) === 118, "an honest report was cut");
+});
+
+await check("waiting for marking: such a quiz is in no average, wherever one is worked out, and is said to be waiting; marked, it counts", async () => {
+  await digestOn();
+  work(1); handed(1, "s1", 90);
+  sql(`insert into transcripts (student_id, school_id, course_id, assignment_id, submission_id, grade, graded_at) values ('${u("s1")}', '${u("sA")}', '${u("cA")}', '${id(1)}', '${id(101)}', '90', now());
+       insert into quizzes (id, course_id, title, is_published, release_scores_immediately) values ('${id(320)}', '${u("cA")}', 'Essay quiz', true, true), ('${id(321)}', '${u("cB")}', 'Only quiz', true, true);
+       insert into quiz_questions (id, quiz_id, question_text, question_type, points, correct_answer) values ('${id(322)}', '${id(320)}', 'Is it?', 'true_false', 50, '"true"'), ('${id(323)}', '${id(320)}', 'Why?', 'essay', 50, null);
+       insert into quiz_attempts (quiz_id, student_id, status, score, earned_points, total_points, submitted_at) values ('${id(320)}', '${u("s1")}', 'graded', 100, 100, 100, now() - interval '1 day');
+       ${attemptSql(id(321), "sB1", 3, 10)}`);
+  const report = async (who) => ok(await call("GET", "/students/s1/progress-report", who), "report").courses.find((x) => x.courseId === "cA").quizzesWaiting;
+  const waits = async () => {
+    const book = ok(await call("GET", "/gradebook?course_id=cA", "tA"), "gradebook").students;
+    const s = ok(await call("POST", "/transcripts/shares", "adminA", { studentId: "s1", expiresInDays: 1 }), "share", 201);
+    return {
+      gradebook: book.find((x) => x.student_id === "s1").quizzes_waiting, "somebody else": 1 - book.find((x) => x.student_id === "s2").quizzes_waiting,
+      "own transcript": ok(await call("GET", "/transcript/s1", "s1"), "transcript").courses.find((x) => x.id === "cA").quizzesWaiting,
+      "shared transcript": ok(await call("POST", "/transcripts/verify", null, { code: s.code }, nextIp()), "verify").courses.find((c) => c.title === "Biology").quizzesWaiting,
+      "own report": await report("s1"), "the parent's report": await report("p1"), "own overview": ok(await call("GET", "/dashboard/student/stats", "s1"), "overview").quizzesWaiting,
+      "the quiz list": Number(ok(await call("GET", "/quizzes?course_id=cA", "s1"), "list").find((x) => x.id === id(320)).waiting_for_marks),
+    };
+  };
+  expect((await shown()).gradebook[0] === 95, "90 of 100 and 100 of 100");
+  // Taken again, half of it essays: the older attempt doesn't stand in for it.
+  const start = ok(await call("POST", `/quizzes/${id(320)}/attempts`, "s1", {}), "start", 201), aid = start.id ?? start.attempt?.id;
+  ok(await call("PUT", `/quizzes/${id(320)}/attempts/${aid}`, "s1", { answers: { [id(322)]: "true", [id(323)]: "Because" } }), "hand in");
+  const got = await shown(), w = await waits();
+  expect(got.gradebook[0] === 90 && !differ(got).length, `gradebook ${got.gradebook[0]}; ${differ(got).join("; ")}`);
+  expect(Object.values(w).every((n) => n === 1), `said to be waiting: ${JSON.stringify(w)}`);
+  expect(ok(await call("GET", "/dashboard/student/stats", "s1"), "overview").averageGrade === 90, "the student's own overview");
+  const a = ok(await call("GET", `/quizzes/${id(320)}/analytics`, "tA"), "analytics");
+  expect(a.attempt_count === 2 && a.waiting_for_marks === 1 && Number(a.average_score) === 100, `the quiz's own average: ${JSON.stringify([a.attempt_count, a.waiting_for_marks, a.average_score])}`);
+  const d = await digest();
+  expect(/90/.test(d.bell) && /1 quiz waiting for marking/.test(d.bell) && /1 quiz waiting for marking/.test(d.mail[0]), `the digest: ${d.bell}`);
+  const copy = JSON.parse(one(`select sq_course_grades_now('${u("cA")}', '${u("s1")}')`)).quizzes[0];
+  expect(copy.waiting === true && copy.grade === null, `the copy when they leave: ${JSON.stringify(copy)}`);
+  // A course with nothing else: on the transcripts, without a grade; in the other school too.
+  const b = ok(await call("GET", "/transcript/sB1", "sB1"), "Beta's transcript");
+  expect(b.courses.length === 1 && b.courses[0].courseAverage === null && b.courses[0].quizzesWaiting === 1 && b.gpa === null, `only a waiting quiz: ${JSON.stringify(b.courses)} GPA ${b.gpa}`);
+  // It can't be read which ones wait: no average is made up from what could be.
+  ctx.allow500();
+  gw.failRest = (m, p) => /quiz_attempts.*graded_answers=cs/.test(decodeURIComponent(p));
+  const blind = []; for (const [p, who] of [["/gradebook?course_id=cA", "tA"], ["/transcript/s1", "s1"], ["/students/s1/progress-report", "p1"]]) blind.push((await call("GET", p, who)).status);
+  gw.failRest = null;
+  expect(blind.every((x) => x >= 500), `not known which wait: ${blind}`);
+  // Marked: it counts, everywhere, and nothing waits.
+  ok(await call("PATCH", `/quizzes/${id(320)}/attempts/${aid}/grade`, "tA", { scores: { [id(323)]: 20 } }), "mark");
+  const after = await shown(), none = await waits();
+  expect(after.gradebook[0] === 80 && !differ(after).length, `marked 70 of 100: gradebook ${after.gradebook[0]}; ${differ(after).join("; ")}`);
+  delete none["somebody else"];
+  expect(Object.values(none).every((n) => n === 0), `still waiting: ${JSON.stringify(none)}`);
 });
 
 // ── written answers ─────────────────────────────────────────────────────────

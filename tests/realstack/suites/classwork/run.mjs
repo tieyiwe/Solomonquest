@@ -9,6 +9,7 @@
 // parent of a child who left Alpha; root a super admin.
 //
 //   node suites/classwork/run.mjs [filter]
+import { readFileSync } from "node:fs";
 import http from "node:http";
 import { makeCtx } from "../../realctx.mjs";
 import { gw } from "../../gateway.mjs";
@@ -174,6 +175,29 @@ await check("due soon: handed in, or a later date for the whole class, ends the 
   expect(told("s2", "assignment_due_soon").length === 0, "the class has longer than the extension: not due tomorrow");
 });
 
+await check("due soon: a date of one's own on work the class has no deadline for is reminded, once, and not to who switched it off, handed it in, left, or has no date", async () => {
+  dueIn("Open essay", "cA", 1); dueIn("Beta open essay", "cB", 1); dueIn("Draft open essay", "cA", 1);
+  sql(`update assignments set due_date = null where title like '%pen essay'; update assignments set is_published = false where title = 'Draft open essay';
+       update profiles set notification_prefs = '{"assignments": false}' where id = '${u("s2")}';
+       insert into assignment_extensions (assignment_id, student_id, extended_due_at)
+         select a.id, p.id, now() + interval '10 hours' from assignments a, profiles p where (a.title in ('Open essay', 'Draft open essay') and p.id in ('${u("s1")}', '${u("s2")}', '${u("sDrop")}')) or (a.title = 'Beta open essay' and p.id = '${u("sB1")}')`);
+  // The dates can't be read: nobody is told, and the next run tells them.
+  gw.failRest = (m, p) => p.startsWith("/assignment_extensions");
+  try { await cron(); } finally { gw.failRest = null; }
+  expect(toldOf("pen essay") === "", `told without the dates: ${toldOf("pen essay")}`);
+  await cron(); await cron();
+  expect(toldOf("Open essay") === "s1", `told of the open essay: ${toldOf("Open essay")}`);
+  expect(toldOf("Beta open essay") === "sB1" && toldOf("Draft open essay") === "", `Beta: ${toldOf("Beta open essay")}; the draft: ${toldOf("Draft open essay")}`);
+  // Two more days for it: told again when that date comes, not before; handed in: not at all.
+  sql(`update assignment_extensions set extended_due_at = now() + interval '50 hours' where student_id = '${u("s1")}'`);
+  await cron();
+  expect(toldOf("Open essay") === "s1", `the new date is far off: ${toldOf("Open essay")}`);
+  sql(`update assignment_extensions set extended_due_at = now() + interval '11 hours' where student_id = '${u("s1")}';
+       insert into submissions (assignment_id, student_id, status, content, submitted_at) select id, '${u("s1")}', 'submitted', 'x', now() from assignments where title = 'Open essay'`);
+  await cron();
+  expect(toldOf("Open essay") === "s1", `handed in already: ${toldOf("Open essay")}`);
+});
+
 await check("a teacher's planned reminder: not to someone who dropped the course, and not once the teacher no longer teaches it", async () => {
   const plan = async (who, body) => ok(await call("POST", "/reminders", who, { send_at: new Date(Date.now() + 60_000).toISOString(), ...body }), "planned");
   await plan("tA", { target_role: "student", target_user_id: u("s1"), course_id: u("cA"), message: "One stays" });
@@ -251,6 +275,42 @@ await check("two people grading one submission at the same moment: one is told, 
   hand("subR", "aFree", "s1");
   const r = await Promise.all([1, 2, 3, 4].map((g) => call("PATCH", "/submissions/subR/grade", g % 2 ? "tA" : "adminA", { grade: g, seenGradedAt: null })));
   expect(r.filter((x) => x.status === 200).length === 1 && r.filter((x) => x.json?.code === "marked_meanwhile").length === 3, `answers: ${r.map((x) => `${x.status} ${x.json?.code ?? ""}`)}`);
+});
+
+await check("plain points over work marked with a rubric: refused with a code from every door until confirmed; the same points, or the rubric again, keep the scores", async () => {
+  sql(`update assignments set rubric = '[{"id":"c1","name":"Ideas","maxPoints":6},{"id":"c2","name":"Style","maxPoints":4}]' where id = '${u("aFree")}'`);
+  hand("subX", "aFree", "s1"); hand("subY", "aFree", "s2"); hand("subZ", "aFree", "s2s");
+  const grade = (sub, body, who = "tA") => call("PATCH", `/submissions/${sub}/grade`, who, body);
+  const kept = (sub = "subX") => one(`select coalesce(rubric_scores::text, 'none') || ' ' || grade::float from submissions where id = '${u(sub)}'`);
+  const RUBRIC = '{"c1": {"score": 5}, "c2": {"score": 2}} 7';
+  for (const s of ["subX", "subY"]) ok(await grade(s, { rubricScores: { c1: 5, c2: 2 } }), "with the rubric");
+  for (const [who, body] of [["tA", { grade: 9 }], ["adminA", { grade: 0 }], ["tA", { grade: 9, eraseRubricScores: "yes" }]]) {
+    const r = await grade("subX", body, who);
+    expect(r.status === 409 && r.json?.code === "rubric_scores_erased" && kept() === RUBRIC, `${who} ${JSON.stringify(body)}: ${r.status} ${r.text} ${kept()}`);
+  }
+  const old = await grade("subX", { grade: 9, seenGradedAt: null });
+  expect(old.json?.code === "marked_meanwhile", `an old page hears of the mark first: ${old.text}`);
+  // New feedback with the same points.
+  ok(await grade("subX", { grade: 7, feedback: "Clear" }), "same points");
+  expect(kept() === RUBRIC && one(`select feedback from submissions where id = '${u("subX")}'`) === "Clear", `same points: ${kept()}`);
+  // Several at once: the ones marked with a rubric are left and named, the other is graded.
+  const ids = ["subX", "subY", "subZ"].map(u);
+  const some = ok(await call("POST", "/bulk/submissions/grade", "tA", { ids, grade: 10 }), "bulk");
+  expect(some.succeeded === 1 && some.results.filter((x) => x.outcome === "skipped" && x.code === "rubric_scores_erased").length === 2, `bulk: ${JSON.stringify(some)}`);
+  expect(kept() === RUBRIC && kept("subY") === RUBRIC && kept("subZ") === "none 10", `after bulk: ${kept()} | ${kept("subY")} | ${kept("subZ")}`);
+  // Somebody uses the rubric in the moment between the look and the write.
+  hand("subW", "aFree", "sDrop");
+  let slipped = false;
+  gw.failRest = (m, p) => { if (!slipped && m === "PATCH" && p.startsWith("/submissions")) { slipped = true; sql(`update submissions set rubric_scores = '{"c1": {"score": 1}}', grade = 1, status = 'graded' where id = '${u("subW")}'`); } return false; };
+  let r; try { r = await grade("subW", { grade: 9 }, "adminA"); } finally { gw.failRest = null; }
+  expect(slipped && r.json?.code === "rubric_scores_erased" && kept("subW") === '{"c1": {"score": 1}} 1', `in between: ${r.status} ${r.text} ${kept("subW")}`);
+  // Confirmed.
+  ok(await grade("subX", { grade: 9, eraseRubricScores: true }), "confirmed");
+  ok(await call("POST", "/bulk/submissions/grade", "tA", { ids: [u("subY")], grade: 3, eraseRubricScores: true }), "bulk, confirmed");
+  expect(kept() === "none 9" && kept("subY") === "none 3", `confirmed: ${kept()} | ${kept("subY")}`);
+  ok(await grade("subX", { grade: 8 }), "no scores left to ask about");
+  // Confirming opens no other door.
+  for (const who of ["tB", "adminB", "s1", "p1"]) expect((await grade("subZ", { grade: 1, eraseRubricScores: true }, who)).status >= 403, `${who} graded it`);
 });
 
 // ── parents, shares, search, messages ───────────────────────────────────────
@@ -428,5 +488,61 @@ await check("the assistant: an announcement it posts is told to its people, once
   }
 });
 model.close();
+
+// ── a video that must be watched to the end ─────────────────────────────────
+
+const YT = "https://www.youtube.com/watch?v=dQw4w9WgXcQ", YT2 = "https://www.youtube.com/watch?v=aqz-KE-bpKQ", DRIVE = "https://drive.google.com/file/d/1AbCdEfGhIjKlMnOpQrStUvWxYz012345/view";
+await check("a must-watch video needs its length: not newly saved without one, as an assignment or a lesson, by a teacher or an admin; one from before goes on, is flagged, and can still be edited", async () => {
+  sql(`insert into course_modules (id, course_id, title, position, is_published) values ('${u("modB")}', '${u("cB")}', 'QX', 0, true)`);
+  for (const [who, course, mod] of [["tA", "cA", "mod"], ["adminA", "cA", "mod"], ["tB", "cB", "modB"]]) {
+    const kinds = [
+      { name: "assignment", table: "assignments", must: "require_full_watch", make: `/courses/${course}/assignments`, at: (id) => `/assignments/${id}`, base: { title: "QX film", assignment_type: "video", video_url: YT }, on: { require_full_watch: true }, off: { require_full_watch: false }, link: (v) => ({ video_url: v }) },
+      { name: "lesson", table: "course_lessons", must: "require_video_watch", make: `/modules/${mod}/lessons`, at: (id) => `/lessons/${id}`, base: { title: "QX film", videoUrl: YT }, on: { requireVideoWatch: true }, off: { requireVideoWatch: false }, link: (v) => ({ videoUrl: v }) },
+    ];
+    for (const k of kinds) {
+      const row = (id) => JSON.parse(one(`select row_to_json(x) from (select ${k.must} as must, video_url, video_duration_seconds as secs, title from ${k.table} where id = '${u(id)}') x`));
+      const no = async (m, p, body, what) => { const before = one(`select md5(string_agg(x::text, '' order by id)) from ${k.table} x`); const r = await call(m, p, who, body); expect(r.status === 400 && r.json.code === "video_length_required" && one(`select md5(string_agg(x::text, '' order by id)) from ${k.table} x`) === before, `${who}, ${k.name}, ${what}: ${r.status} ${r.text.slice(0, 160)}`); };
+      await no("POST", k.make, { ...k.base, ...k.on }, "new without");
+      await no("POST", k.make, { ...k.base, ...k.on, ...k.link(DRIVE), videoDurationSeconds: null }, "new, Drive, emptied");
+      for (const bad of [0, -5, "abc", 43201]) expect((await call("POST", k.make, who, { ...k.base, ...k.on, videoDurationSeconds: bad })).status === 400, `${k.name}: length ${bad} taken`);
+      const made = ok(await call("POST", k.make, who, { ...k.base, ...k.on, videoDurationSeconds: 754.4 }), `${k.name} with a length`, 201);
+      expect(Number(row(made.id).secs) === 754.4 && row(made.id).must === true && made.videoDurationSeconds === 754.4 && made.videoLengthMissing === false, `kept: ${JSON.stringify(row(made.id))}`);
+      await no("PATCH", k.at(made.id), { videoDurationSeconds: null }, "length taken away");
+      await no("PATCH", k.at(made.id), k.link(YT2), "another video without its length");
+      ok(await call("PATCH", k.at(made.id), who, { ...k.link(YT2), videoDurationSeconds: 60 }), "another video with its length");
+      ok(await call("PATCH", k.at(made.id), who, { ...k.off, videoDurationSeconds: null }), "not required: no length needed");
+      await no("PATCH", k.at(made.id), k.on, "turned on without");
+      // Saved before a length was asked for.
+      sql(`update ${k.table} set ${k.must} = true, video_duration_seconds = null, is_published = true where id = '${u(made.id)}'`);
+      const kept = ok(await call("PATCH", k.at(made.id), who, { ...k.base, ...k.on, ...k.link(YT2), title: "QX renamed", videoDurationSeconds: null, isPublished: true }), "the whole form of an old one, still without");
+      expect(kept.videoLengthMissing === true && row(made.id).must === true && row(made.id).title === "QX renamed", `an old one: ${JSON.stringify(row(made.id))}`);
+      ok(await call("PATCH", k.at(made.id), who, { isPublished: false }), "taken back"); ok(await call("PATCH", k.at(made.id), who, { isPublished: true }), "published again");
+      if (k.name === "lesson") {
+        const outline = async () => ok(await call("GET", `/courses/${course}/modules`, who), "outline").modules.flatMap((m) => m.items).find((i) => i.targetId === made.id);
+        expect((await outline()).videoLengthMissing === true, "the outline doesn't say so");
+        const student = course === "cA" ? "s1" : "sB1";
+        ok(await call("POST", `/lessons/${made.id}/complete`, student, { source: "video" }), "a student can still finish an old one");
+        expect(ok(await call("PATCH", k.at(made.id), who, { videoDurationSeconds: 90 }), "length added").videoLengthMissing === false && (await outline()).videoLengthMissing === false && ok(await call("GET", k.at(made.id), student), "the student's page").videoDurationSeconds === 90, "still flagged with a length");
+      } else expect(ok(await call("GET", `/courses/${course}/assignments`, who), "list").find((x) => x.id === made.id).videoLengthMissing === true, "the list doesn't say so");
+    }
+  }
+});
+
+await check("the length of a lesson's video, before its SQL file has run: lessons save, open and list as they did", async () => {
+  sql("alter table course_lessons drop column video_duration_seconds; notify pgrst, 'reload schema'");
+  try {
+    await new Promise((r) => setTimeout(r, 1500));
+    for (const extra of [{}, { videoDurationSeconds: 60 }]) {
+      const made = ok(await call("POST", "/modules/mod/lessons", "tA", { title: "QX early", videoUrl: YT, requireVideoWatch: true, isPublished: true, ...extra }), "new", 201);
+      expect(made.requireVideoWatch === true && made.videoLengthMissing === false, JSON.stringify(made).slice(0, 200));
+      ok(await call("PATCH", `/lessons/${made.id}`, "tA", { title: "QX early 2", videoUrl: YT2, requireVideoWatch: true, ...extra }), "edit");
+      ok(await call("GET", `/lessons/${made.id}`, "s1"), "the student's page");
+    }
+    for (const who of ["tA", "s1"]) expect(ok(await call("GET", "/courses/cA/modules", who), "outline").modules[0].items.length === (who === "tA" ? 6 : 6), "items missing");
+  } finally {
+    sql(readFileSync(new URL("../../../../waiting-quizzes-and-video-length.sql", import.meta.url), "utf8")); sql("notify pgrst, 'reload schema'");
+    await new Promise((r) => setTimeout(r, 1500));
+  }
+});
 
 process.exit(ctx.finish() ? 1 : 0);

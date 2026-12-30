@@ -431,6 +431,7 @@
  "Failed to save edit history": "Não foi possível salvar o histórico de edições",
  "Failed to save extension": "Não foi possível salvar a prorrogação",
  "Someone else marked this while you had it open. Reload to see their mark, then change it if you need to.": "Outra pessoa deu uma nota enquanto você tinha isto aberto. Recarregue para ver a nota dela e altere-a se for preciso.",
+ "This work was marked with a rubric. Saving plain points erases the rubric scores. Confirm that you want this, or mark it with the rubric.": "Este trabalho foi avaliado com uma rubrica. Salvar só a pontuação apaga as notas da rubrica. Confirme que é isso que você quer, ou avalie com a rubrica.",
  "Failed to save program settings": "Não foi possível salvar as configurações do programa",
  "Failed to save the application fee": "Não foi possível salvar a taxa de candidatura",
  "Failed to save the grade": "Não foi possível salvar a nota",
@@ -1255,5 +1256,6 @@
  "{{1}} student(s) have work on this. Enter your password to delete it.": "{{1}} aluno(s) têm trabalhos aqui. Digite sua senha para excluir.",
  "You have made several groups in the last hour. Try again later, or ask a teacher or the school.": "Você criou vários grupos na última hora. Tente de novo mais tarde, ou fale com um professor ou com a escola.",
  "Choose an emoji": "Escolha um emoji",
- "You have reacted to this message many times already": "Você já reagiu a esta mensagem muitas vezes"
+ "You have reacted to this message many times already": "Você já reagiu a esta mensagem muitas vezes",
+ "Students must watch this video to the end, so enter how long it is": "Os alunos precisam assistir a este vídeo até o fim, então informe a duração dele"
 }

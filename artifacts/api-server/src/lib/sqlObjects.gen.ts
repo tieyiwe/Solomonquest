@@ -98,4 +98,5 @@ export const SQL_OBJECTS: Record<string, string> = {
   "payment-qr-door.sql": "f:sq_storage_change_allowed",
   "privacy-year.sql": "f:sq_forget_notices f:sq_no_addresses f:sq_address_print f:sq_privacy_year",
   "school-time-zone.sql": "c:schools.time_zone c:school_creation_requests.time_zone",
+  "waiting-quizzes-and-video-length.sql": "c:course_lessons.video_duration_seconds",
 };

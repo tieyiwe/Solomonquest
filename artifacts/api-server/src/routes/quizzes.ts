@@ -1,3 +1,4 @@
+import { waitingQuizzesOf, waitsForMark } from "../lib/quizMarks";
 import { deleteWork } from "../lib/deletedWork";
 import { Router, type IRouter } from "express";
 import { supabaseAdmin } from "../lib/supabase";
@@ -197,7 +198,8 @@ async function assertCourseAccess(
  *  ({ id, text, is_correct }), so stripping only `correct_answer` still
  *  handed every student the answer key in the options array. */
 export function sanitizeQuestionsForStudent(questions: Record<string, unknown>[]): Record<string, unknown>[] {
-  return questions.map(({ correct_answer, ...rest }) => ({
+  // An explanation tells the answer too: it comes with the answers (quizReview).
+  return questions.map(({ correct_answer, explanation, ...rest }) => ({
     ...rest,
     options: Array.isArray(rest.options)
       ? (rest.options as unknown[]).map((o) => {
@@ -287,12 +289,33 @@ function scoresReleased(quiz: Record<string, unknown> | null | undefined): boole
   return quiz?.release_scores_immediately === true;
 }
 
-/** A student's view of their own attempt: scores and per-question marks only once released. */
-function studentAttemptView(attempt: Record<string, unknown>, released: boolean): Record<string, unknown> {
+/**
+ * Whether a student may see the correct answers (owner's decision,
+ * 2026-12-30): after their last allowed attempt, once the scores are out.
+ * Without an attempt limit there is always another attempt, so never by
+ * itself. A due date doesn't end it (late attempts are taken), and neither
+ * does taking the quiz back for a while. `attempts` are all of theirs.
+ */
+function answersOpen(quiz: Record<string, unknown> | null | undefined, attempts: Record<string, unknown>[]): boolean {
+  const limit = Number(quiz?.attempt_limit ?? 0);
+  return scoresReleased(quiz) && limit > 0 && attempts.length >= limit && !attempts.some((a) => a.status === "in_progress");
+}
+
+/**
+ * A student's view of their own attempt: scores only once released, and which
+ * answers were right only once they may see the correct ones (a wrong "True"
+ * says it is "False", and a choice left out is one less to try next time).
+ */
+function studentAttemptView(attempt: Record<string, unknown>, released: boolean, answers = false): Record<string, unknown> {
   const { graded_answers, score, earned_points, total_points, passed, drawn_question_ids, ...rest } = attempt;
   void drawn_question_ids;
+  const marks = attempt.status === "in_progress" || !Array.isArray(graded_answers) ? null : (graded_answers as Record<string, unknown>[]);
   return released
-    ? { ...rest, graded_answers: attempt.status === "in_progress" ? null : graded_answers, score, earned_points, total_points, passed, scores_released: true }
+    ? {
+        ...rest,
+        graded_answers: answers ? marks : marks?.map((g) => (g.manual === true ? g : { question_id: g.question_id, submitted_answer: g.submitted_answer ?? null, max_score: g.max_score ?? null })) ?? null,
+        score, earned_points, total_points, passed, scores_released: true, waiting_for_mark: waitsForMark(attempt),
+      }
     : { ...rest, score: null, earned_points: null, total_points: null, passed: null, scores_released: false };
 }
 
@@ -331,6 +354,26 @@ async function attemptQuestions(quizId: string, attempt: Record<string, unknown>
 function askedIds(attempt: Record<string, unknown>): Set<string> | null {
   if (attempt.status !== "in_progress" || !Array.isArray(attempt.graded_answers)) return null;
   return new Set((attempt.graded_answers as Record<string, unknown>[]).map((g) => String(g?.question_id)));
+}
+
+/** A finished attempt with the correct answers, for the student who may see them (answersOpen). */
+async function quizReview(quizId: string, attempt: Record<string, unknown>): Promise<{ questions: Record<string, unknown>[]; results: Record<string, unknown>[] }> {
+  const marks = (Array.isArray(attempt.graded_answers) ? attempt.graded_answers : []) as Record<string, unknown>[];
+  const fixed = must(await supabaseAdmin.from("quiz_questions").select("*").eq("quiz_id", quizId));
+  const byId = new Map([...(fixed ?? []), ...(await loadBankQuestionsAsQuizRows(drawnIdsOf(attempt), quizId))].map((q) => [q.id as string, q as Record<string, unknown>]));
+  const asked = marks.filter((g) => byId.has(g.question_id as string));
+  return { questions: sanitizeQuestionsForStudent(asked.map((g) => byId.get(g.question_id as string)!)), results: asked.map((g) => questionResult(g, byId.get(g.question_id as string))) };
+}
+
+/** One question of a review. The model answer of a hand-marked one is the teacher's own note and isn't given. */
+function questionResult(g: Record<string, unknown>, q: Record<string, unknown> | undefined): Record<string, unknown> {
+  return {
+    question_id: g.question_id,
+    submitted_answer: g.submitted_answer ?? null,
+    is_correct: g.is_correct,
+    correct_answer: g.manual ? null : q?.correct_answer ?? null,
+    explanation: g.manual ? null : q?.explanation ?? null,
+  };
 }
 
 /** Notes, on an attempt just started, which questions it was given. Kept where their marks will be once it is handed in. */
@@ -507,10 +550,17 @@ router.get("/quizzes", requireAuth, async (req: AuthenticatedRequest, res): Prom
     }
 
     // Students see a quiz that hasn't opened yet, or that waits for an earlier item, by title and dates only.
-    const locks = access.isManager ? new Map() : await lockedItems(req.userId ?? "", "quiz", (data ?? []).map((q) => q.id as string));
-    res.json(access.isManager ? data ?? [] : (data ?? []).map((q) => {
+    if (access.isManager) {
+      res.json(data ?? []);
+      return;
+    }
+    const ids = (data ?? []).map((q) => q.id as string);
+    const [locks, waiting] = await Promise.all([lockedItems(req.userId ?? "", "quiz", ids), waitingQuizzesOf(req.userId ?? "", ids)]);
+    res.json((data ?? []).map((q) => {
       const lock = locks.get(q.id as string);
-      return isNotOpenYet(q) ? lockQuizRow(q) : lock ? lockedQuizRow(q, lock) : q;
+      const row = isNotOpenYet(q) ? lockQuizRow(q) : lock ? lockedQuizRow(q, lock) : q;
+      // Handed in, and a teacher still has to mark it: it is in no average yet, and the list says why.
+      return { ...row, waiting_for_marks: waiting.has(q.id as string) };
     }));
   } catch (err: any) {
     res.status(500).json({ error: err.message });
@@ -1479,7 +1529,10 @@ router.put(
       // the quiz's release settings and a per-question breakdown. Scores and
       // correct answers are only included once the quiz releases them.
       const releaseNow = scoresReleased(quizSettings);
-      const correctById = new Map((questions ?? []).map((q) => [q.id as string, q.correct_answer ?? null]));
+      const questionById = new Map((questions ?? []).map((q) => [q.id as string, q]));
+      // Their last attempt? Not known: the answers wait until the page is opened again.
+      const { data: theirs } = await supabaseAdmin.from("quiz_attempts").select("id, status").eq("quiz_id", id).eq("student_id", userId);
+      const answersShown = answersOpen(quizSettings, theirs ?? []);
 
       if (releaseNow && attempt.student_id) {
         const studentId = attempt.student_id as string;
@@ -1512,7 +1565,7 @@ router.put(
       }
 
       res.json({
-        ...studentAttemptView(updatedAttempt, releaseNow),
+        ...studentAttemptView(updatedAttempt, releaseNow, answersShown),
         submitted_late: late,
         needs_manual_grading: updatedAttempt.status === "submitted",
         max_score: releaseNow ? totalPoints : null,
@@ -1520,12 +1573,10 @@ router.put(
         passing_score: quizSettings?.passing_score ?? null,
         release_scores_immediately: quizSettings?.release_scores_immediately === true,
         show_results_immediately: quizSettings?.release_scores_immediately === true,
-        question_results: releaseNow
-          ? ((updatedAttempt.graded_answers as Record<string, unknown>[]) ?? []).map((g) => ({
-              question_id: g.question_id,
-              is_correct: g.is_correct,
-              correct_answer: g.manual ? null : correctById.get(g.question_id as string) ?? null,
-            }))
+        attempt_limit: quizSettings?.attempt_limit ?? null,
+        answers_available: answersShown,
+        question_results: answersShown
+          ? ((updatedAttempt.graded_answers as Record<string, unknown>[]) ?? []).map((g) => questionResult(g, questionById.get(g.question_id as string)))
           : [],
       });
     } catch (err: any) {
@@ -1664,6 +1715,8 @@ router.get(
         const attemptLimit = quiz?.attempt_limit ?? null;
         const remainingAttempts = attemptLimit != null ? Math.max(0, attemptLimit - attemptsUsed) : null;
         const open = (data ?? []).find((a) => a.status === "in_progress");
+        const answersShown = answersOpen(quiz, data ?? []);
+        const last = answersShown ? (data ?? [])[0] : undefined;
 
         res.json({
           attempts_used: attemptsUsed,
@@ -1672,7 +1725,10 @@ router.get(
           // An unfinished attempt can always be resumed, even with no attempts left.
           in_progress_attempt_id: open?.id ?? null,
           scores_released: released,
-          attempts: (data ?? []).map((a) => studentAttemptView(a, released)),
+          // The latest attempt with the correct answers, once there is no attempt left.
+          answers_available: answersShown,
+          review: last ? await quizReview(id, last) : null,
+          attempts: (data ?? []).map((a) => studentAttemptView(a, released, answersShown)),
         });
       }
     } catch (err: any) {
@@ -1880,13 +1936,15 @@ router.get(
       const attemptList = (attempts ?? []).filter((a) => now(courseId, a.student_id));
       const attemptCount = attemptList.length;
 
+      // An attempt with answers still to be marked has no score yet.
+      const scored = attemptList.filter((a) => !waitsForMark(a));
       const averageScore =
-        attemptCount > 0
-          ? attemptList.reduce(
+        scored.length > 0
+          ? scored.reduce(
               (sum: number, a: Record<string, unknown>) => sum + ((a.score as number) ?? 0),
               0
-            ) / attemptCount
-          : 0;
+            ) / scored.length
+          : null;
 
       // Fetch questions for breakdown
       const { data: questions, error: qError } = await supabaseAdmin
@@ -1937,6 +1995,7 @@ router.get(
         quiz_id: id,
         attempt_count: attemptCount,
         average_score: averageScore,
+        waiting_for_marks: attemptCount - scored.length,
         question_breakdown: Object.entries(questionStats).map(([qid, stats]) => ({
           question_id: qid,
           ...stats,

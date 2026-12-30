@@ -89,6 +89,8 @@ interface Quiz {
   questions_count?: number;
   is_published: boolean;
   due_date?: string;
+  /** Handed in, and a teacher still has to mark it. */
+  waiting_for_marks?: boolean;
   /** Set by the API before the quiz's start date (title and dates only). */
   not_open_yet?: boolean;
   opens_at?: string | null;
@@ -300,6 +302,9 @@ function QuizzesTab({ courseId }: { courseId: string }) {
                     <Clock className="h-3 w-3" />
                     {t("student.minutes", { count: quiz.time_limit_minutes })}
                   </span>
+                )}
+                {quiz.waiting_for_marks && (
+                  <span className="text-xs font-medium text-warning" title={t("common.quizzesWaitingHint")} data-testid="quiz-waiting">{t("common.quizWaiting")}</span>
                 )}
                 {safeFormat(quiz.due_date, "monthDay") && (
                   <span className="text-xs text-warning flex items-center gap-1 font-medium">

@@ -50,8 +50,11 @@ as $$
       left join public.submissions s on s.assignment_id = a.id and s.student_id = p_student
      where a.course_id = p_course and a.is_published is true
   ),
+  -- A quiz whose latest attempt still waits for a teacher's mark is left out
+  -- (owner's decision, 2026-12-30): its written answers would count as 0.
   q as (
-    select distinct on (q.id) q.id, q.title, qa.earned_points, qa.total_points, qa.submitted_at
+    select distinct on (q.id) q.id, q.title, qa.earned_points, qa.total_points, qa.submitted_at,
+           qa.status = 'submitted' and coalesce(qa.graded_answers @> '[{"manual": true, "score": null}]'::jsonb, false) as waiting
       from public.quizzes q
       join public.quiz_attempts qa on qa.quiz_id = q.id and qa.student_id = p_student and qa.status in ('submitted', 'graded')
      where q.course_id = p_course and q.is_published is true
@@ -59,9 +62,9 @@ as $$
   ),
   pts as (
     select coalesce((select sum(grade) from a where grade is not null and coalesce(points_possible, 0) > 0), 0)
-         + coalesce((select sum(coalesce(earned_points, 0)) from q where coalesce(total_points, 0) > 0), 0) as earned,
+         + coalesce((select sum(coalesce(earned_points, 0)) from q where coalesce(total_points, 0) > 0 and not waiting), 0) as earned,
            coalesce((select sum(points_possible) from a where grade is not null and coalesce(points_possible, 0) > 0), 0)
-         + coalesce((select sum(total_points) from q where coalesce(total_points, 0) > 0), 0) as possible
+         + coalesce((select sum(total_points) from q where coalesce(total_points, 0) > 0 and not waiting), 0) as possible
   ),
   att as (
     select count(*) filter (where status in ('present', 'late')) as attended,
@@ -81,7 +84,7 @@ as $$
     'attendance', round(attendance, 1),
     'assignments', coalesce((select jsonb_agg(jsonb_build_object('id', id, 'title', title, 'pointsPossible', points_possible, 'grade', grade, 'submittedAt', submitted_at)
                                               order by due_date nulls last, title, id) from a), '[]'::jsonb),
-    'quizzes', coalesce((select jsonb_agg(jsonb_build_object('id', id, 'title', title, 'pointsPossible', total_points, 'grade', earned_points, 'submittedAt', submitted_at)
+    'quizzes', coalesce((select jsonb_agg(jsonb_build_object('id', id, 'title', title, 'pointsPossible', total_points, 'grade', case when not waiting then earned_points end, 'waiting', waiting, 'submittedAt', submitted_at)
                                           order by submitted_at, id) from q), '[]'::jsonb)
   ) from pct;
 $$;

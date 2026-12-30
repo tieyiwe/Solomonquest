@@ -167,6 +167,7 @@
   "gradebook": {
     "email": "Barua pepe",
     "averagePct": "Wastani (%)",
+    "quizzesWaitingCol": "Majaribio yanayosubiri kusahihishwa",
     "fetchPdfError": "Imeshindwa kupata faili la PDF",
     "conversionFailed": "Ubadilishaji umeshindwa",
     "converted": "Imebadilishwa! Upakuaji umeanza.",
@@ -176,6 +177,9 @@
     "gradeSaved": "Alama imehifadhiwa",
     "gradeSaveError": "Imeshindwa kuhifadhi alama",
     "markedMeanwhile": "Mtu mwingine amesahihisha kazi hii sasa hivi: {{grade}}. Hifadhi tena ili kubadilisha alama yake.",
+    "eraseRubricTitle": "Futa alama za rubriki?",
+    "eraseRubricBody": "Kazi hii ilisahihishwa kwa rubriki. Ukihifadhi alama za kawaida, alama ya kila kigezo inafutwa na haiwezi kurudishwa. Ili kuzihifadhi, ghairi kisha usahihishe kwa rubriki kwenye daftari la alama.",
+    "eraseRubricConfirm": "Futa na uhifadhi",
     "enterValidGrade": "Andika alama sahihi",
     "ptsPossible_one": "(alama {{count}} inayowezekana)",
     "ptsPossible_other": "(alama {{count}} zinazowezekana)",

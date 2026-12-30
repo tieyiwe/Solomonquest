@@ -1,3 +1,4 @@
+import { waitingAmong } from "./quizMarks";
 import { supabaseAdmin } from "./supabase";
 import { must } from "./must";
 import { attendancePercentOf, tallyAttendance } from "./attendanceStats";
@@ -35,6 +36,8 @@ export interface GradeSubmissionParams {
   notify?: boolean;
   /** When the mark the marker's page showed was given (null: none). Left out: not checked. */
   seenGradedAt?: string | null;
+  /** The marker agreed that plain points erase the scores given with the rubric. */
+  eraseRubricScores?: boolean;
 }
 
 export type GradeSubmissionResult =
@@ -43,6 +46,11 @@ export type GradeSubmissionResult =
 
 /** The refusal when someone else marked it since the page that is saving was loaded. */
 export const MARKED_MEANWHILE = { code: "marked_meanwhile", error: "Someone else marked this while you had it open. Reload to see their mark, then change it if you need to." } as const;
+
+/** The refusal when plain points would erase the scores given with a rubric, and nobody said they may. */
+export const RUBRIC_SCORES_ERASED = { code: "rubric_scores_erased", error: "This work was marked with a rubric. Saving plain points erases the rubric scores. Confirm that you want this, or mark it with the rubric." } as const;
+
+export const hasRubricScores = (s: Record<string, unknown>): boolean => !!s.rubric_scores && typeof s.rubric_scores === "object" && Object.keys(s.rubric_scores).length > 0;
 
 const meanwhile = (s: Record<string, unknown>, marker: string | undefined): GradeSubmissionResult => ({
   ok: false, status: 409, ...MARKED_MEANWHILE,
@@ -93,6 +101,7 @@ export async function gradeSubmission(params: GradeSubmissionParams): Promise<Gr
   if (feedback !== undefined) updates.feedback = feedback;
 
   let finalGrade: number;
+  let keepRubric = false;
 
   if (rubricScores) {
     const rubric = assignment?.rubric ?? null;
@@ -129,7 +138,12 @@ export async function gradeSubmission(params: GradeSubmissionParams): Promise<Gr
       return { ok: false, status: 400, error: typeof pointsPossible === "number" ? `Grade must be a number between 0 and ${pointsPossible}` : "Grade must be a number, 0 or more" };
     }
     updates.grade = grade;
-    updates.rubric_scores = null;
+    // The points it already has (new feedback, say) leave the rubric as it is;
+    // others replace it, and only when the marker said so.
+    const before = (existing.raw_grade ?? existing.grade) as number | null | undefined;
+    if (hasRubricScores(existing) && before !== null && before !== undefined && Number(before) === grade) keepRubric = true;
+    else if (hasRubricScores(existing) && params.eraseRubricScores !== true) return { ok: false, status: 409, ...RUBRIC_SCORES_ERASED };
+    else updates.rubric_scores = null;
     finalGrade = grade;
   }
 
@@ -163,6 +177,9 @@ export async function gradeSubmission(params: GradeSubmissionParams): Promise<Gr
   write = existing.submitted_at ? write.eq("submitted_at", existing.submitted_at as string) : write.is("submitted_at", null);
   // Nor over a mark given in that moment, when the page says what it showed.
   if (params.seenGradedAt !== undefined) write = gradedAt ? write.eq("graded_at", gradedAt) : write.is("graded_at", null);
+  // Nor over rubric scores given in that moment.
+  const plain = !rubricScores && !keepRubric && params.eraseRubricScores !== true;
+  if (plain && existing.rubric_scores == null) write = write.is("rubric_scores", null);
   const { data: updated, error: updateError } = await write.select().maybeSingle();
 
   if (updateError) {
@@ -170,9 +187,10 @@ export async function gradeSubmission(params: GradeSubmissionParams): Promise<Gr
     return { ok: false, status: 500, error: "The grade could not be saved. Please try again." };
   }
   if (!updated) {
-    if (params.seenGradedAt !== undefined) {
+    if (params.seenGradedAt !== undefined || plain) {
       const { data: now } = await supabaseAdmin.from("submissions").select("*").eq("id", submissionId).maybeSingle();
-      if (now && instant((now.graded_at as string | null) ?? null) !== instant(gradedAt)) return meanwhile(now, gradedBy);
+      if (now && plain && params.seenGradedAt === undefined && hasRubricScores(now)) return { ok: false, status: 409, ...RUBRIC_SCORES_ERASED };
+      if (now && params.seenGradedAt !== undefined && instant((now.graded_at as string | null) ?? null) !== instant(gradedAt)) return meanwhile(now, gradedBy);
     }
     return { ok: false, status: 409, error: "The student handed in this work again just now. Reload to see it, then grade it." };
   }
@@ -273,6 +291,8 @@ export interface CourseGradeBreakdown {
   assignmentPointsPossible: number;
   quizPointsEarned: number;
   quizPointsPossible: number;
+  /** Quizzes left out because the latest attempt still waits for a teacher's mark (lib/quizMarks.ts). */
+  quizzesWaiting: number;
 }
 
 /**
@@ -330,7 +350,7 @@ export async function computeCourseGrade(courseId: string, studentId: string, op
   if (quizIds.length > 0) {
     const { data, error } = await supabaseAdmin
       .from("quiz_attempts")
-      .select("quiz_id, earned_points, total_points, submitted_at")
+      .select("id, quiz_id, earned_points, total_points, submitted_at, status")
       .in("quiz_id", quizIds)
       .eq("student_id", studentId)
       // "graded" = every question marked (auto-only quizzes, or essays marked
@@ -340,16 +360,18 @@ export async function computeCourseGrade(courseId: string, studentId: string, op
     if (error) throw new Error(`course grade lookup failed: ${error.message}`);
     attempts = (data ?? []) as AttemptRow[];
   }
+  const waiting = await waitingAmong(attempts);
 
   return breakdownOf(
     assignments,
     attempts,
+    waiting,
     (attendanceRes.data ?? []) as { status?: unknown }[],
     (courseRes.data?.attendance_weight_percent as number | null) ?? 0
   );
 }
 
-interface AttemptRow { quiz_id: string; earned_points: number | null; total_points: number | null; submitted_at?: string | null }
+interface AttemptRow { id: string; status: string | null; quiz_id: string; earned_points: number | null; total_points: number | null; submitted_at?: string | null }
 
 /**
  * The formula itself, from one student's rows: each published assignment's
@@ -361,6 +383,8 @@ interface AttemptRow { quiz_id: string; earned_points: number | null; total_poin
 function breakdownOf(
   assignments: { points_possible: number | null; grade: number | null }[],
   attemptsNewestFirst: AttemptRow[],
+  /** Attempts that wait for a teacher's mark. */
+  waiting: Set<string>,
   attendanceRows: { status?: unknown }[],
   attendanceWeightPercent: number
 ): CourseGradeBreakdown {
@@ -376,12 +400,17 @@ function breakdownOf(
 
   let quizPointsEarned = 0;
   let quizPointsPossible = 0;
+  let quizzesWaiting = 0;
   // Best (most recent, since the rows are newest first) attempt per quiz.
   const seenQuiz = new Set<string>();
   for (const attempt of attemptsNewestFirst) {
     const qid = attempt.quiz_id;
     if (seenQuiz.has(qid)) continue;
     seenQuiz.add(qid);
+    if (waiting.has(attempt.id)) {
+      quizzesWaiting += 1;
+      continue;
+    }
     const earned = attempt.earned_points ?? 0;
     const total = attempt.total_points ?? 0;
     if (total <= 0) continue;
@@ -414,6 +443,7 @@ function breakdownOf(
     assignmentPointsPossible,
     quizPointsEarned,
     quizPointsPossible,
+    quizzesWaiting,
   };
 }
 
@@ -447,7 +477,7 @@ export async function computeCourseGrades(courseId: string, studentIds: string[]
     quizIds.length
       ? supabaseAdmin
           .from("quiz_attempts")
-          .select("quiz_id, student_id, earned_points, total_points, submitted_at")
+          .select("id, quiz_id, student_id, earned_points, total_points, submitted_at, status")
           .in("quiz_id", quizIds)
           .in("status", ["submitted", "graded"])
           .order("submitted_at", { ascending: false })
@@ -458,6 +488,8 @@ export async function computeCourseGrades(courseId: string, studentIds: string[]
   for (const r of [subsRes, attemptsRes, attendanceRes] as { error?: { message: string } | null }[]) {
     if (r.error) throw new Error(`course grades lookup failed: ${r.error.message}`);
   }
+
+  const waiting = await waitingAmong((attemptsRes.data ?? []) as AttemptRow[]);
 
   const gradeBy = new Map<string, number | null>();
   for (const s of (subsRes.data ?? []) as { assignment_id: string; student_id: string; grade: number | null }[]) {
@@ -482,6 +514,7 @@ export async function computeCourseGrades(courseId: string, studentIds: string[]
       breakdownOf(
         assignments.map((a) => ({ points_possible: a.points_possible, grade: gradeBy.has(`${id}:${a.id}`) ? gradeBy.get(`${id}:${a.id}`)! : null })),
         attemptsBy.get(id) ?? [],
+        waiting,
         attendanceBy.get(id) ?? [],
         weight
       )
