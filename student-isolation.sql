@@ -124,6 +124,15 @@ begin
 
   if v_course is null and v_program is null then return true; end if;
 
+  -- sq-several-roles: someone who is a student here too takes their courses as
+  -- one; while they use another role (staff, parent) they are not in the course
+  -- (the API's learnerIdOf). several-roles.sql has the same function.
+  if v_role not in ('student', 'teacher') and to_regclass('public.school_member_roles') is not null then
+    if exists (select 1 from public.school_member_roles r where r.user_id = v_uid and r.school_id = v_school and r.role = 'student') then
+      return false;
+    end if;
+  end if;
+
   if v_course is not null then
     if v_role = 'teacher' then
       return exists (select 1 from public.courses c where c.id = v_course and c.teacher_id = v_uid);

@@ -76,6 +76,7 @@
     "email_required": "Barua pepe inahitajika",
     "bad_email": "\"{{email}}\" si barua pepe sahihi",
     "duplicate_row": "Nakala ya safu {{row}} katika faili hii",
+    "own_record": "Mwanafunzi huyu ni wewe: msimamizi mwingine ndiye anayepaswa kuweka alama zako",
     "id_email_mismatch": "Kitambulisho cha mwanafunzi {{id}} ni cha barua pepe nyingine",
     "grade_other_name": "Faili inasema {{file}}, lakini anwani hii au kitambulisho hiki cha mwanafunzi ni cha {{name}}",
     "other_name": "Barua pepe hii ni ya {{name}} hapa. Kwa ndugu, tumia barua pepe nyingine",

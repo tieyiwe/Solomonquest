@@ -254,8 +254,8 @@ begin
       update public.courses set teacher_id = null where school_id = p_school and teacher_id = p_user;
     end if;
   end if;
-  -- Staff may take courses too: their enrolments stay.
-  if 'student' = any (v_removed) and not 'staff' = any (v_roles) then
+  -- Staff may take courses too: their enrolments stay, until neither role is left.
+  if v_removed && array['student', 'staff'] and not v_roles && array['student', 'staff'] then
     update public.course_enrollments e set status = 'dropped'
       from public.courses c
      where c.id = e.course_id and c.school_id = p_school and e.student_id = p_user and e.status = 'active';
@@ -892,5 +892,78 @@ revoke execute on function public.touch_user_activity(uuid, uuid, text) from pub
 revoke execute on function public.activity_people(uuid, date, date, text, text, int, int) from public, anon, authenticated;
 grant execute on function public.touch_user_activity(uuid, uuid, text) to service_role;
 grant execute on function public.activity_people(uuid, date, date, text, text, int, int) to service_role;
+
+-- ─── The live door to forum comments, for someone with several roles ────────
+-- The same function as in rls-lockdown.sql and student-isolation.sql.
+create or replace function public.can_view_forum_topic(p_topic_id uuid)
+returns boolean
+language plpgsql
+stable
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  v_uid uuid := auth.uid();
+  v_role text := public.current_user_role();
+  v_school uuid := public.current_user_school_id();
+  v_topic jsonb;
+  v_course uuid;
+  v_program uuid;
+begin
+  if v_uid is null or v_role is null or p_topic_id is null then return false; end if;
+
+  select to_jsonb(t) into v_topic from public.forum_topics t where t.id = p_topic_id;
+  if v_topic is null then return false; end if;
+
+  v_course := nullif(v_topic->>'course_id', '')::uuid;
+  v_program := nullif(v_topic->>'program_id', '')::uuid;
+
+  -- sq-student-isolation: closed while its program is in Deleted programs.
+  if exists (select 1 from public.programs p
+              where nullif(to_jsonb(p)->>'deleted_at', '') is not null
+                and (p.id = v_program or p.id = (select c.program_id from public.courses c where c.id = v_course))) then
+    return false;
+  end if;
+
+  if v_role = 'super_admin' then return true; end if;
+  if v_school is null or nullif(v_topic->>'school_id', '')::uuid is distinct from v_school then
+    return false;
+  end if;
+  if v_role = 'admin' then return true; end if;
+
+  if v_course is null and v_program is null then return true; end if;
+
+  -- sq-several-roles: someone who is a student here too takes their courses as
+  -- one; while they use another role (staff, parent) they are not in the course
+  -- (the API's learnerIdOf). several-roles.sql has the same function.
+  if v_role not in ('student', 'teacher') and to_regclass('public.school_member_roles') is not null then
+    if exists (select 1 from public.school_member_roles r where r.user_id = v_uid and r.school_id = v_school and r.role = 'student') then
+      return false;
+    end if;
+  end if;
+
+  if v_course is not null then
+    if v_role = 'teacher' then
+      return exists (select 1 from public.courses c where c.id = v_course and c.teacher_id = v_uid);
+    end if;
+    return exists (
+      select 1 from public.course_enrollments e
+      where e.course_id = v_course and e.student_id = v_uid and e.status = 'active'
+    );
+  end if;
+
+  if v_role = 'teacher' then
+    return exists (select 1 from public.courses c where c.program_id = v_program and c.teacher_id = v_uid);
+  end if;
+  return exists (
+    select 1 from public.course_enrollments e
+    join public.courses c on c.id = e.course_id
+    where c.program_id = v_program and e.student_id = v_uid and e.status = 'active'
+  );
+end;
+$$;
+
+revoke execute on function public.can_view_forum_topic(uuid) from public, anon;
+grant execute on function public.can_view_forum_topic(uuid) to authenticated, service_role;
 
 notify pgrst, 'reload schema';

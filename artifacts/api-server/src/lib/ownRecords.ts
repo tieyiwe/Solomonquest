@@ -2,6 +2,7 @@ import type { Response } from "express";
 import { supabaseAdmin } from "./supabase";
 import { must } from "./must";
 import { isSchoolOwner, tenantLookupFailed } from "./tenant";
+import { viewerIdOf } from "./viewAs";
 import type { AuthenticatedRequest } from "../middlewares/auth";
 
 /**
@@ -15,6 +16,9 @@ import type { AuthenticatedRequest } from "../middlewares/auth";
  *  - a course's teacher is not one of its students.
  * The school's owner may (a small school has nobody else), and so may the
  * platform's super admin.
+ *
+ * "They" is whoever is at the keyboard: an admin who opened a teacher's account
+ * (View as) or helps on someone's screen is still themselves (actingIds).
  */
 export const OWN_RECORD = {
   code: "own_record",
@@ -29,11 +33,31 @@ export const TAKES_COURSE = {
   error: "This person is a student in this course, so they can't be its teacher.",
 } as const;
 
+export const OWN_INVITE = {
+  code: "own_invite",
+  error: "This is your own email address. Another admin has to give you the role.",
+} as const;
+
+/** Everyone acting in this request: the account, and who opened it (View as) or helps in it. Throws when it can't be told. */
+export async function actingIds(req: AuthenticatedRequest): Promise<string[]> {
+  return [...new Set([req.userId, await viewerIdOf(req), req.helpSession?.helperId].filter((x): x is string => !!x))];
+}
+
 /** Is this the caller's own record as a student (or an applicant), and not theirs to change? Throws when it can't be told. */
 export async function isOwnRecord(req: AuthenticatedRequest, studentId: string | null | undefined): Promise<boolean> {
-  if (!studentId || req.userId !== studentId || (req.userRole !== "teacher" && req.userRole !== "admin")) return false;
-  if (req.assistSession) return false;
-  return !(req.userRole === "admin" && (await isSchoolOwner(req.userId, req.schoolId)));
+  if (!studentId || req.assistSession || (req.userRole !== "teacher" && req.userRole !== "admin")) return false;
+  if (!(await actingIds(req)).includes(studentId)) return false;
+  // The owner, as an admin: in their own account, or looking into someone's.
+  if (studentId === req.userId && req.userRole !== "admin") return true;
+  return !(await isSchoolOwner(studentId, req.schoolId));
+}
+
+/** Whose records and roles this request may not touch, with their addresses (lower case): nobody for the owner alone. */
+export async function ownSelves(req: AuthenticatedRequest): Promise<{ ids: Set<string>; emails: Set<string> }> {
+  const ids = new Set<string>();
+  for (const id of await actingIds(req)) if (await isOwnRecord(req, id)) ids.add(id);
+  const rows = ids.size ? must(await supabaseAdmin.from("profiles").select("email").in("id", [...ids])) : [];
+  return { ids, emails: new Set((rows ?? []).map((r) => String(r.email ?? "").trim().toLowerCase()).filter(Boolean)) };
 }
 
 /** Answers 403 `own_record` (or 503) and returns true when it is. */

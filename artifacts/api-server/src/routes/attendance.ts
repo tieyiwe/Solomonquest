@@ -1,5 +1,5 @@
 import { learnerIdOf } from "../lib/assistContext";
-import { refuseOwnRecord, isOwnRecord } from "../lib/ownRecords";
+import { refuseOwnRecord, ownSelves } from "../lib/ownRecords";
 import { withoutHiddenCourses } from "../lib/deletedPrograms";
 import { peopleExported } from "../lib/peopleWatch";
 import { must } from "../lib/must";
@@ -250,15 +250,17 @@ router.put("/courses/:courseId/attendance/roll", requireAuth, async (req: Authen
       .eq("session_date", d.date));
     const done = new Set((marked ?? []).map((r) => r.student_id as string));
     // (Not oneself, for someone who also takes the course.)
-    const own = await isOwnRecord(req, req.userId);
-    entries = ids.filter((id) => !done.has(id) && !(own && id === req.userId)).map((studentId) => ({ studentId, status: "present" as const }));
+    const own = (await ownSelves(req)).ids;
+    entries = ids.filter((id) => !done.has(id) && !own.has(id)).map((studentId) => ({ studentId, status: "present" as const }));
   } else {
     if (!Array.isArray(body.entries)) {
       res.status(400).json({ error: "entries must be a list" });
       return;
     }
     entries = (body.entries as Row[]).map((e) => ({ studentId: e?.studentId, status: e?.status ?? null, note: e?.note, ...(e?.ageMs !== undefined ? { ageMs: e.ageMs } : {}) }));
-    if (entries.some((e) => e.studentId === req.userId) && (await refuseOwnRecord(req, res, req.userId))) return;
+    const own = (await ownSelves(req)).ids;
+    const mine = entries.find((e) => own.has(String(e.studentId)));
+    if (mine && (await refuseOwnRecord(req, res, String(mine.studentId)))) return;
   }
   const result = await saveMarks(access.course, d.date, entries, req.userId!);
   if (!result.ok) {

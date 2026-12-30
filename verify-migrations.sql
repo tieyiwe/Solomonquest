@@ -1045,6 +1045,7 @@ select * from (values
       and proname in ('sq_owner_power_grant_check', 'sq_owner_power_grants_end_member', 'sq_assign_member_number', 'sq_move_school_owner', 'sq_role_in_school',
                       'sq_set_member_role', 'school_overview_counts', 'platform_school_figures', 'sq_member_roles_follow'))
     and coalesce((select prosrc like '%school_member_privileges%' from pg_proc where oid = to_regprocedure('public.role_feature_on(text)')), false)
+    and coalesce((select prosrc like '%sq-several-roles%' from pg_proc where oid = to_regprocedure('public.can_view_forum_topic(uuid)')), false)
     and coalesce((select prosrc like '%coalesce(role, %' from pg_proc where oid = to_regprocedure('public.touch_user_activity(uuid, uuid, text)')), false)
     and coalesce((select prosrc like '%group by d.user_id, d.role%' from pg_proc where oid = to_regprocedure('public.activity_people(uuid, date, date, text, text, integer, integer)')), false))
 ) as checks(migration, ok)

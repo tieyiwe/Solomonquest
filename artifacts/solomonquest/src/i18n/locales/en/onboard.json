@@ -76,6 +76,7 @@
     "email_required": "Email is required",
     "bad_email": "\"{{email}}\" is not a valid email",
     "duplicate_row": "Duplicate of row {{row}} in this file",
+    "own_record": "This student is you: another admin has to record your grades",
     "id_email_mismatch": "Student ID {{id}} belongs to a different email",
     "grade_other_name": "The file says {{file}}, but this address or student ID is {{name}}'s",
     "other_name": "This address belongs to {{name}} here. For a brother or sister, use another email address",

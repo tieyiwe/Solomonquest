@@ -76,6 +76,7 @@
     "email_required": "L'e-mail est obligatoire",
     "bad_email": "« {{email}} » n'est pas un e-mail valide",
     "duplicate_row": "Doublon de la ligne {{row}} de ce fichier",
+    "own_record": "Cet élève, c'est vous : un autre administrateur doit saisir vos notes",
     "id_email_mismatch": "L'identifiant élève {{id}} correspond à un autre e-mail",
     "grade_other_name": "Le fichier indique {{file}}, mais cette adresse ou cet identifiant d'élève est à {{name}}",
     "other_name": "Cette adresse est celle de {{name}} ici. Pour un frère ou une sœur, utilisez une autre adresse e-mail",

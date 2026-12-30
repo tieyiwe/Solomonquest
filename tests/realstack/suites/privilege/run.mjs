@@ -299,7 +299,7 @@ await check("teacher: the user list is their own students only; no contact detai
   const card = async (who, id) => ok(await call("GET", `/users/${id}`, who), `${who} reads ${id}`);
   // Their own student's: when the school lets teachers see students' contact info (off until it does).
   expect((await card("tA", "s1")).email === null && all.every((p) => !p.email), "student contact info was never switched on, yet tA got a student's address");
-  sql(`insert into role_permissions (school_id, role, feature, is_enabled) values ('${u("sA")}', 'teacher', 'student_contact_info', true) on conflict (school_id, role, feature) do update set is_enabled = true`);
+  ok(await call("PUT", "/permissions", "adminA", { school_id: u("sA"), role: "teacher", feature: "student_contact_info", enabled: true }), "the school allows it");
   expect((await card("tA", "s1")).email === "s1@x.test", "own student's address");
   expect(ok(await call("GET", "/users", "tA"), "list").every((p) => /@x\.test$/.test(p.email ?? "")), "own students' addresses in the list");
   expect((await card("tA", "adminA")).email === "adminA@x.test" && (await card("tA", "tA2")).email === "tA2@x.test", "a colleague's address");

@@ -76,6 +76,7 @@
     "email_required": "Se requiere el correo",
     "bad_email": "\"{{email}}\" no es un correo válido",
     "duplicate_row": "Duplicado de la fila {{row}} de este archivo",
+    "own_record": "Este estudiante eres tú: otro administrador tiene que registrar tus calificaciones",
     "id_email_mismatch": "El ID de estudiante {{id}} pertenece a otro correo",
     "grade_other_name": "El archivo dice {{file}}, pero esta dirección o este ID de estudiante es de {{name}}",
     "other_name": "Este correo es de {{name}} aquí. Para un hermano o una hermana, usa otro correo",

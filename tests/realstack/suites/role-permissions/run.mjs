@@ -620,4 +620,18 @@ await check("side door: what a role is switched off, and what someone is suspend
   expect(sql(`select count(*) filter (where to_user_id = '${u("s1")}') || '/' || (count(*) > 0) from internal_messages`).trim() === "0/true", "a broadcast message was stored for someone suspended");
 });
 
+await check("starting calls off: a call that is running can still be joined (and counts as attendance); a new one can't be started", async () => {
+  await setSwitch("student", "chat_start", false);
+  const ch = (await call("POST", "/chat/channels", "tA", { type: "private", name: "Calls", memberIds: [u("s1"), u("s2")] })).json?.id;
+  expect(ch, "no channel");
+  ctx.sql(`update chat_calls set status = 'ended' where channel_id = '${ch}'`);
+  const start = await call("POST", "/video/chat-calls", "s1", { channel_id: ch });
+  expect(start.status === 403 && start.json?.code === "action_off", `started one: ${start.status} ${start.text ?? ""}`);
+  const t = await call("POST", "/video/chat-calls", "tA", { channel_id: ch });
+  expect(t.status < 300, `the call: ${t.status} ${t.text ?? ""}`);
+  const join = await call("POST", "/video/chat-calls", "s1", { channel_id: ch });
+  expect(join.status === 200 && join.json?.jitsi_room === t.json.jitsi_room, `joining: ${join.status} ${join.text ?? ""}`);
+  await setSwitch("student", "chat_start", true);
+});
+
 process.exit(ctx.finish() ? 1 : 0);

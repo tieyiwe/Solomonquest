@@ -1,3 +1,4 @@
+import { callerMayUse, featureOffBody } from "../lib/roleFeatures";
 import { learnerIdOf } from "../lib/assistContext";
 import { Router, type IRouter } from "express";
 import { randomBytes, randomUUID } from "node:crypto";
@@ -98,6 +99,9 @@ async function openCallSession(req: AuthenticatedRequest, courseId: string | nul
 }
 
 // POST /video/sessions - start a session (teacher only)
+/** A course's teacher, using a role that teaches: an admin (often the owner of a small school) may be one too. */
+const teaches = (req: AuthenticatedRequest): boolean => req.userRole === "teacher" || req.userRole === "admin";
+
 router.post("/video/sessions", requireAuth, requireSchoolFeature("video_calls"), async (req: AuthenticatedRequest, res) => {
   try {
     const { course_id } = req.body;
@@ -115,7 +119,7 @@ router.post("/video/sessions", requireAuth, requireSchoolFeature("video_calls"),
       return res.status(404).json({ error: "Course not found" });
     }
 
-    if (req.userRole !== "teacher" || course.teacher_id !== userId) {
+    if (!teaches(req) || course.teacher_id !== userId) {
       return res.status(403).json({ error: "Only the teacher can start a video session" });
     }
 
@@ -230,7 +234,7 @@ router.get("/video/sessions", requireAuth, requireSchoolFeature("video_calls"), 
         ? await supabaseAdmin.from("course_enrollments").select("course_id").in("course_id", hereIds).eq("student_id", learnerIdOf(userId)).eq("status", "active")
         : { data: [], error: null };
       if (eErr) return res.status(500).json({ error: eErr.message });
-      const taught = (here ?? []).filter((c) => req.userRole === "teacher" && c.teacher_id === userId);
+      const taught = (here ?? []).filter((c) => teaches(req) && c.teacher_id === userId);
       const allowed = Array.from(new Set([...taught.map((c) => c.id as string), ...(enrolled ?? []).map((e) => e.course_id as string)]));
       if (allowed.length === 0) return res.status(200).json([]);
       const { data: sessions, error: sErr } = await supabaseAdmin
@@ -265,7 +269,7 @@ router.get("/video/sessions", requireAuth, requireSchoolFeature("video_calls"), 
       return res.status(403).json({ error: "Access denied: not enrolled in this course" });
     }
 
-    const isTeacher = req.userRole === "teacher" && course.teacher_id === userId;
+    const isTeacher = teaches(req) && course.teacher_id === userId;
 
     if (!isTeacher) {
       const { data: enrollment, error: enrollError } = await supabaseAdmin
@@ -316,7 +320,7 @@ router.post("/video/sessions/:id/join", requireAuth, requireSchoolFeature("video
     if (!session) return res.status(404).json({ error: "Session not found" });
     const { data: course } = await supabaseAdmin.from("courses").select("id, school_id, teacher_id").eq("id", session.course_id as string).maybeSingle();
     if (!course || (req.userRole !== "super_admin" && course.school_id !== req.schoolId)) return res.status(404).json({ error: "Session not found" });
-    const isTeacher = req.userRole === "teacher" && course.teacher_id === userId;
+    const isTeacher = teaches(req) && course.teacher_id === userId;
     if (!isTeacher) {
       const { data: enrollment } = await supabaseAdmin
         .from("course_enrollments")
@@ -369,6 +373,8 @@ router.post("/video/chat-calls", requireAuth, requireSchoolFeature("video_calls"
       .order("started_at", { ascending: false })
       .limit(1)
       .maybeSingle());
+
+    if (!existingCall && !(await callerMayUse(req, "chat_start"))) return res.status(403).json(featureOffBody("chat_start"));
 
     // Course channels: joining (or starting) the call is attendance.
     const channel = must(await supabaseAdmin.from("chat_channels").select("id, course_id").eq("id", channel_id).maybeSingle());

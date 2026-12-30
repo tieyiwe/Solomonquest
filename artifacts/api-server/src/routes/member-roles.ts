@@ -9,9 +9,8 @@ import { rolesHeldIn, roleInUse, tenantLookupFailed } from "../lib/tenant";
 import { callerOwnerPowers, grantedPowers, isOwnerPower } from "../lib/ownerPowers";
 import { GATED_ROLES, invalidatePersonalFeatures, privilegesOf, switchExists } from "../lib/roleFeatures";
 import { studentLimit } from "../lib/platformLimits";
-import { viewerIdOf } from "../lib/viewAs";
 import { notifyRoleChanged } from "../lib/roleNotices";
-import { takesCoursesTheyWouldTeach } from "../lib/ownRecords";
+import { actingIds, takesCoursesTheyWouldTeach } from "../lib/ownRecords";
 
 /**
  * One person, several roles in one school (several-roles.sql).
@@ -92,7 +91,7 @@ async function target(req: AuthenticatedRequest, res: Response, change: boolean)
       return null;
     }
     const isOwner = !!school?.owner_id && school.owner_id === id;
-    const self = id === req.userId || id === (await viewerIdOf(req));
+    const self = (await actingIds(req)).includes(id);
     if (change && self && !(isOwner && id === req.userId)) {
       res.status(400).json({ error: "You cannot change your own role" });
       return null;

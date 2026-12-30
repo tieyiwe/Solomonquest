@@ -159,7 +159,7 @@ await check("profile card: classmates, other students and parents get a member's
   expect(ok(await call("GET", "/users/sOne", "sOne"), "own").email === emailOf("sOne"), "own email");
   expect(ok(await call("GET", "/users/sOther", "adminA"), "admin").email === emailOf("sOther"), "admin sees the email");
   expect(!ok(await call("GET", "/users/sOne", "tS1"), "teacher").email, "a teacher sees the email though the school never allowed it");
-  sql(`insert into role_permissions (school_id, role, feature, is_enabled) values ('${u("sA")}', 'teacher', 'student_contact_info', true) on conflict (school_id, role, feature) do update set is_enabled = true`);
+  ok(await call("PUT", "/permissions", "adminA", { school_id: u("sA"), role: "teacher", feature: "student_contact_info", enabled: true }), "the school allows it");
   expect(ok(await call("GET", "/users/sOne", "tS1"), "teacher").email === emailOf("sOne"), "allowed, the teacher still doesn't see the email");
   expect((await call("GET", "/users/sB1", "sOne")).status === 403, "another school's student");
 });
@@ -339,9 +339,8 @@ for (const [reader, where] of [...READERS.map((r) => [r, ""]), ["sTwo", "sB"], [
 }
 
 // ── 3b. A teacher and Settings → "Student Contact Info" ──────────────────────
-const contactSwitch = (on) => sql(on === null
-  ? `delete from role_permissions where school_id = '${u("sA")}' and role = 'teacher' and feature = 'student_contact_info'`
-  : `insert into role_permissions (school_id, role, feature, is_enabled) values ('${u("sA")}', 'teacher', 'student_contact_info', ${on}) on conflict (school_id, role, feature) do update set is_enabled = excluded.is_enabled`);
+// As Settings does (what is saved past the API is only seen when its 15 s memory ends).
+const contactSwitch = async (on) => ok(await call("PUT", "/permissions", "adminA", { school_id: u("sA"), role: "teacher", ...(on === null ? { reset: true } : { feature: "student_contact_info", enabled: on }) }), `contact info ${on}`);
 /** Students' e-mails and phones in every GET answer (lists, cards, exports, searches) for this teacher. */
 async function contactSweep(who) {
   const seen = new Map();
@@ -365,7 +364,7 @@ async function contactSweep(who) {
 await check("Student Contact Info off (or never set, which Settings shows as off): a teacher gets no student's e-mail or phone from any list, card, export or search; the names stay; on again brings them back; admins always see them", async () => {
   const list = async (who) => ok(await call("GET", "/courses/cS1/students", who), `${who} roster`);
   for (const state of [null, false]) {
-    contactSwitch(state);
+    await contactSwitch(state);
     for (const who of state === null ? ["tS1"] : ["tS1", "tP"]) {
       const seen = await contactSweep(who);
       expect(!seen.size, `${who}, switch ${state === null ? "never set" : "off"}, still sees:\n   ` + [...seen].map(([p, w]) => `${p} -> ${w}`).join("\n   "));
@@ -377,12 +376,12 @@ await check("Student Contact Info off (or never set, which Settings shows as off
   const r = await fetch(`${PGRST}/profiles?select=id,email,phone`, { headers: { apikey: ANON_KEY, Authorization: `Bearer ${tokenFor("tS1")}` } });
   const direct = await r.text();
   expect(!STUDENTS.some((st) => direct.includes(emailOf(st)) || direct.includes(phoneOf(st))), `the database gives a teacher the students' contacts: ${direct.slice(0, 200)}`);
-  contactSwitch(true);
+  await contactSwitch(true);
   expect(JSON.stringify(await list("tS1")).includes(emailOf("sOne")), "switched on, the roster still hides e-mails");
   const card = ok(await call("GET", "/users/sOne/detail", "tS1"), "card");
   expect(card.email === emailOf("sOne") && card.phone === phoneOf("sOne"), "switched on, the card still hides them");
   // Only that school's switch counts, and only for its teachers.
-  contactSwitch(null);
+  await contactSwitch(null);
 });
 
 // ── 4. Write sweep ───────────────────────────────────────────────────────────

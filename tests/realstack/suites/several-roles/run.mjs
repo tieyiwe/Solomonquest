@@ -59,6 +59,8 @@ const held = (who, school = "sA") => one(`select coalesce(string_agg(role, ',' o
 const using = (who, school = "sA") => one(`select role from school_memberships where user_id = '${u(who)}' and school_id = '${u(school)}'`);
 const switchTo = (who, role, school = "sA", h) => call("POST", "/me/active-role", who, { role, schoolId: u(school) }, h);
 const setRoles = (by, who, roles, expected, extra = {}) => call("PUT", `/users/${who}/roles`, by, { roles, expected, ...extra });
+const TODAY = new Date().toISOString().slice(0, 10);
+const PAST = { course: "Calculus", term: "Fall 2020", percent: 100, credits: 3 };
 const code = (r, status, c, what) => expect(r.status === status && r.json?.code === c, `${what}: expected ${status} ${c}, got ${show(r)}`);
 
 const routes = fs.readFileSync(process.env.RS_ROUTES || path.join(HERE, "../../routes.txt"), "utf8").trim().split("\n").map((l) => l.split(":").slice(1).join(":").trim());
@@ -368,18 +370,99 @@ await check("not for yourself: a teacher or admin who also studies can't grade, 
     ["grade", (by) => call("PATCH", `/submissions/${variant("S2").submission}/grade`, by, { grade: 99, feedback: "well done me" })],
     ["payment", (by) => call("POST", "/accounting/students/sOther/ledger", by, { kind: "payment", amountCents: 100, method: "cash", allowCredit: true })],
     ["discount", (by) => call("POST", "/accounting/students/sOther/ledger", by, { kind: "discount", amountCents: 100, description: "x", allowCredit: true })],
-    ["attendance", (by) => call("POST", "/courses/cS2/attendance", by, { date: new Date().toISOString().slice(0, 10), entries: [{ studentId: u("sOther"), status: "present" }], records: [{ studentId: u("sOther"), status: "present" }] })],
+    ["attendance", (by) => call("PUT", "/courses/cS2/attendance/roll", by, { date: TODAY, entries: [{ studentId: u("sOther"), status: "present" }] })],
+    ["past grade", (by) => call("POST", "/students/sOther/prior-grades", by, PAST)],
+    ["past grade by file", (by) => call("POST", "/bulk-import/prior-grades/commit", by, { rows: [{ studentEmail: "sOther@x.test".toLowerCase(), ...PAST }] })],
     ["certificate", (by) => call("POST", "/certificates/issue", by, { studentId: u("sOther"), courseId: u("cS2"), title: "Me" })],
   ];
   const money = () => one(`select count(*) from tuition_ledger_entries where student_id = '${u("sOther")}'`), certs = () => one(`select count(*) from certificates where student_id = '${u("sOther")}'`);
   const [m0, c0, g0] = [money(), certs(), one(`select coalesce(grade::text, '-') from submissions where id = '${u(variant("S2").submission)}'`)];
   for (const role of ["admin", "teacher"]) {
     ok(await switchTo("sOther", role), role);
-    for (const [what, go] of own) { const r = await go("sOther"); expect(r.status >= 400 && r.status < 500, `${role} did it for themselves (${what}): ${show(r)}`); }
+    for (const [what, go] of own) {
+      const r = await go("sOther");
+      // Refused for this very reason (a wrong address would answer 404 and prove nothing). The file answers row by row.
+      if (what === "past grade by file") expect(role === "admin" ? r.json?.results?.[0]?.success === false && /about yourself/.test(r.json.results[0].error) : r.status === 403, `${role}: ${what}: ${show(r)}`);
+      else if (role === "admin") code(r, 403, "own_record", `${role} did it for themselves (${what})`);
+      else expect(r.status >= 400 && r.status < 500 && r.status !== 404, `${role} did it for themselves (${what}): ${show(r)}`);
+    }
   }
   expect(money() === m0 && certs() === c0 && one(`select coalesce(grade::text, '-') from submissions where id = '${u(variant("S2").submission)}'`) === g0, "something of theirs changed");
   ok(await own[1][1]("adm2"), "another admin records it");
   ok(await own[0][1]("adm2"), "another admin grades it");
+  ok(await own[3][1]("adm2"), "another admin marks them present");
+  expect(ok(await own[5][1]("adm2"), "another admin's file").results[0].success === true, "another admin's file is refused");
+});
+
+/** A call with a token of one's own (an account opened with View as). */
+const via = async (token, method, p, body) => {
+  const res = await fetch(ctx.base + p, { method, headers: { "content-type": "application/json", authorization: `Bearer ${token}` }, body: body ? JSON.stringify(body) : undefined });
+  const text = await res.text(); let json = null; try { json = JSON.parse(text); } catch { /* not JSON */ }
+  return { status: res.status, json, text };
+};
+
+await check("not for yourself through someone else's account: an admin who also studies opens their teacher's account (View as) and still can't grade or mark themselves; others they can", async () => {
+  give("sOther", ["admin"]);
+  ok(await switchTo("sOther", "admin"), "to admin");
+  const token = ok(await call("POST", "/admin/impersonate/tS2", "sOther", {}), "open the teacher's account").session.access_token;
+  const sub = variant("S2").submission, graded = () => one(`select coalesce(grade::text, '-') || coalesce(graded_by::text, '-') from submissions where id = '${u(sub)}'`), g0 = graded();
+  code(await via(token, "PATCH", `/submissions/${u(sub)}/grade`, { grade: 9 }), 403, "own_record", "graded themselves in the teacher's name");
+  const roll = `/courses/${u("cS2")}/attendance/roll`;
+  code(await via(token, "PUT", roll, { date: TODAY, entries: [{ studentId: u("sOther"), status: "present" }] }), 403, "own_record", "marked themselves present in the teacher's name");
+  one(`delete from attendance where course_id = '${u("cS2")}'`);
+  const all = await via(token, "PUT", roll, { date: TODAY, markAllPresent: true });
+  expect(all.status === 200 && one(`select count(*) from attendance where course_id = '${u("cS2")}' and student_id = '${u("sOther")}'`) === "0", `everyone present, themselves too: ${show(all)}`);
+  expect(graded() === g0, `the grade changed: ${g0} -> ${graded()}`);
+});
+
+await check("nobody gives themselves a role by inviting their own address: refused when sent (single, list, file) and when opened; the owner may, and another admin may", async () => {
+  const mine = one(`select email from profiles where id = '${u("adm2")}'`);
+  code(await call("POST", "/invitations", "adm2", { email: mine.toUpperCase(), role: "teacher" }), 400, "own_invite", "invited themselves");
+  const list = await call("POST", "/invitations/bulk", "adm2", { rows: [{ email: mine, role: "staff" }] });
+  expect(list.json?.results?.[0]?.code === "own_invite", `the list: ${show(list)}`);
+  const file = await call("POST", "/bulk-import/students/commit", "adm2", { rows: [{ email: mine, firstName: "Abe", lastName: "Second" }] });
+  expect(file.status < 500 && file.json?.results?.[0]?.success === false, `the file: ${show(file)}`);
+  // One sent before this rule.
+  one(`insert into invitations (email, role, school_id, invited_by, status, token, expires_at) values ('${mine}', 'teacher', '${u("sA")}', '${u("adm2")}', 'pending', 'own-old-token-0123456789', now() + interval '1 day')`);
+  code(await call("POST", "/invitations/accept/own-old-token-0123456789", "adm2", {}), 403, "own_invite", "opened their own invitation");
+  expect(held("adm2") === "admin", `holds ${held("adm2")}`);
+  one(`update invitations set invited_by = '${u("adminA")}' where token = 'own-old-token-0123456789'`);
+  ok(await call("POST", "/invitations/accept/own-old-token-0123456789", "adm2", {}), "another admin's invitation");
+  expect(held("adm2") === "admin,teacher", `holds ${held("adm2")}`);
+  const owner = await call("POST", "/invitations", "adminA", { email: one(`select email from profiles where id = '${u("adminA")}'`), role: "teacher" });
+  expect(owner.status === 201, `the owner: ${show(owner)}`);
+});
+
+await check("no role left to study with: their classes and program chat end, also when student went first and staff later", async () => {
+  give("sOther", ["staff"]);
+  ok(await setRoles("adminA", "sOther", ["staff"], ["staff", "student"]), "staff only");
+  const active = () => one(`select count(*) from course_enrollments where student_id = '${u("sOther")}' and status = 'active' and course_id in (select id from courses where school_id = '${u("sA")}')`);
+  const chats = () => one(`select count(*) from chat_channel_members m join chat_channels c on c.id = m.channel_id where m.user_id = '${u("sOther")}' and c.type = 'program' and c.school_id = '${u("sA")}'`);
+  expect(active() !== "0" && chats() !== "0", "staff may study: their classes stay");
+  ok(await setRoles("adminA", "sOther", ["teacher"], ["staff"]), "teacher only");
+  expect(active() === "0" && chats() === "0", `classes ${active()}, program chats ${chats()}`);
+});
+
+await check("an admin who teaches a course themselves runs its live class with the admin role; using their student role they can't", async () => {
+  one(`update courses set teacher_id = '${u("adm2")}' where id = '${u("cP2")}'`);
+  give("adm2", ["student"]);
+  const s = await call("POST", "/video/sessions", "adm2", { course_id: u("cP2") });
+  expect(s.status < 300, `start: ${show(s)}`);
+  ok(await call("GET", `/video/sessions?course_id=${u("cP2")}`, "adm2"), "their live class");
+  ok(await switchTo("adm2", "student"), "to student");
+  const r = await call("GET", `/video/sessions?course_id=${u("cP2")}`, "adm2");
+  expect(r.status === 403, `as a student: ${show(r)}`);
+});
+
+await check("the live door to course forums closes with the student role: nothing to read there while they use another one", async () => {
+  const h = () => ({ apikey: ANON_KEY, Authorization: `Bearer ${tokenFor(u("sOther"))}` });
+  const read = async () => (await (await fetch(`${PGRST}/forum_comments?select=id,topic_id`, { headers: h() })).json()).filter((c) => [u("ft_cS2"), u("ft_progP")].includes(c.topic_id)).length;
+  const student = await read();
+  expect(student > 0, "a student reads their course's forum");
+  give("sOther", ["staff"]);
+  expect((await read()) === student, "still using student");
+  ok(await switchTo("sOther", "staff"), "to staff");
+  expect((await read()) === 0, "the comments are still there as staff");
 });
 
 await check("the teacher of a course is not one of its students, whichever comes first", async () => {

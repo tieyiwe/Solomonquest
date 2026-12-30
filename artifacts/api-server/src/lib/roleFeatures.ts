@@ -193,7 +193,7 @@ const FEATURE_ROUTES: Rule[] = [
   { feature: "chat_send", path: /^\/chat\/channels\/[^/]+\/(messages|attachments)$/, methods: ["POST"] },
   { feature: "chat_send", path: /^\/chat\/messages\/[^/]+(\/reactions)?$/, methods: ["POST", "PATCH"] },
   { feature: "chat_start", path: /^\/chat\/channels$/, methods: ["POST"] },
-  { feature: "chat_start", path: /^\/video\/chat-calls$/, methods: ["POST"] },
+  // POST /video/chat-calls starts a call or joins the running one: routes/video.ts tells which.
   { feature: "forum_post", path: /^\/forum\//, methods: ["POST"] },
   { feature: "messages_send", path: /^\/messages$/, methods: ["POST"] },
   // POST /announcements: which of the two depends on the body (routes/announcements.ts).

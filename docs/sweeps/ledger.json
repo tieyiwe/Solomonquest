@@ -3796,7 +3796,11 @@
   "Content behind a count": null,
   "A switch for a whole area where seeing and doing are different things": null,
   "A switch that strands someone in the middle": null,
-  "Menus built for a role, shown to someone who does that under their other role": null
+  "Menus built for a role, shown to someone who does that under their other role": null,
+  "\"Not for yourself\" that only looks at the account in use": null,
+  "A rule on the form and not on the file": null,
+  "A refusal test that a wrong address passes": null,
+  "A right tightened to one role that another role had too": null
  },
  "runs": [
   {

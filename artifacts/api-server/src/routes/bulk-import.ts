@@ -1,3 +1,4 @@
+import { OWN_RECORD, ownSelves } from "../lib/ownRecords";
 import { fullName, namesDiffer } from "../lib/guestApplications";
 import { missingPrerequisites, PREREQUISITE_LOOKUP_FAILED, prerequisiteRefusal } from "../lib/prerequisites";
 import { Router, type IRouter, type Response } from "express";
@@ -377,6 +378,7 @@ async function commitStudents(req: AuthenticatedRequest, schoolId: string, rows:
   const validated = await validateStudents(schoolId, rows);
   const results: CommitRow[] = [];
   const invitedBy = req.userId ?? "";
+  const ownEmails = (await ownSelves(req)).emails;
   // Sequential on purpose: each row can send an email (see /invitations/bulk).
   for (const v of validated) {
     const label = v.email || v.studentId || v.name;
@@ -395,6 +397,7 @@ async function commitStudents(req: AuthenticatedRequest, schoolId: string, rows:
         programOptional: true,
         sendEmail,
         parentEmails: v.parents,
+        ownEmails,
       });
       results.push(r.ok
         ? { row: v.row, label, success: true, id: r.invitation.id as string, invitationId: r.invitation.id as string, action: "invited", held: !sendEmail || r.emailed === false }
@@ -451,7 +454,7 @@ async function commitStudents(req: AuthenticatedRequest, schoolId: string, rows:
         }
       }
       const parents = v.parents.length
-        ? await linkOrInviteParents({ studentId: v.profileId, schoolId, emails: v.parents, invitedBy, sendEmail })
+        ? await linkOrInviteParents({ studentId: v.profileId, schoolId, emails: v.parents, invitedBy, sendEmail, ownEmails })
         : [];
       // Said, and importing the file again puts it right (it was reported as "unchanged").
       const over = parents.find((p) => p.code === "invitation_limit");
@@ -491,7 +494,8 @@ interface PriorRowResult {
   warningCodes: Issue[];
 }
 
-async function validatePriorGrades(schoolId: string, rows: Record<string, unknown>[]): Promise<PriorRowResult[]> {
+async function validatePriorGrades(req: AuthenticatedRequest, schoolId: string, rows: Record<string, unknown>[]): Promise<PriorRowResult[]> {
+  const own = await ownSelves(req);
   // Who each row is for: an email or a SolomonQuest student ID, in either
   // the student / student_email / student_id column.
   const ref = (r: Record<string, unknown>) => {
@@ -561,6 +565,7 @@ async function validatePriorGrades(schoolId: string, rows: Record<string, unknow
         iss.warn("pending_student", "Invited, not joined yet: the grade is attached when they accept");
       } else if (who.sid && !who.email) iss.error("unknown_student_id", `No student with ID ${who.sid} in your school`, { id: who.sid });
       else iss.error("unknown_student", `No student or pending student invitation for ${label} in your school`, { student: label });
+      if ((studentProfileId && own.ids.has(studentProfileId)) || (pendingEmail && own.emails.has(pendingEmail))) iss.error(OWN_RECORD.code, OWN_RECORD.error);
       // The file says whose grades these are: not this person's (a brother's or sister's address, a slip by one row).
       const nameInFile = s(r.nameInFile, 200);
       if (studentName && namesDiffer(nameInFile, studentName)) iss.warn("grade_other_name", `The file says ${nameInFile}, but this address or student ID is ${studentName}'s`, { file: nameInFile, name: studentName });
@@ -608,7 +613,7 @@ async function validatePriorGrades(schoolId: string, rows: Record<string, unknow
 }
 
 async function commitPriorGrades(req: AuthenticatedRequest, schoolId: string, rows: Record<string, unknown>[]): Promise<CommitRow[]> {
-  const validated = await validatePriorGrades(schoolId, rows);
+  const validated = await validatePriorGrades(req, schoolId, rows);
   const results: CommitRow[] = [];
   const good = validated.filter((v) => v.values && v.action);
   for (const v of validated) {
@@ -664,7 +669,7 @@ router.post("/bulk-import/:kind/validate", requireAuth, async (req: Authenticate
     if (kind === "courses") { res.json({ rows: await validateCourses(schoolId, rows) }); return; }
     if (kind === "prior-grades") {
       // `values` is internal (what the commit writes).
-      res.json({ rows: (await validatePriorGrades(schoolId, rows)).map(({ values: _v, ...r }) => r) });
+      res.json({ rows: (await validatePriorGrades(req, schoolId, rows)).map(({ values: _v, ...r }) => r) });
       return;
     }
     res.status(404).json({ error: "Unknown import type" });

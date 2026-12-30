@@ -1,3 +1,4 @@
+import { OWN_INVITE, ownSelves } from "../lib/ownRecords";
 import { noticeExtraRole } from "../lib/roleNotices";
 import { missingPrerequisites, PREREQUISITE_LOOKUP_FAILED, prerequisiteRefusal } from "../lib/prerequisites";
 import { findAccountByEmail } from "../lib/guestApplications";
@@ -14,7 +15,7 @@ import { has, localeForEmail, msg, recipientLocale, t } from "../i18n";
 import { logPlatformAction } from "../lib/auditLog";
 import { addMemberRole, ensureMembership, getMembership, isMembershipRole, removeMembership, setActiveSchool, setMemberRoles, switchRole, type MembershipRole } from "../lib/memberships";
 import { studentLimit, takeInvitation } from "../lib/platformLimits";
-import { schoolRoleOf, rolesHeldIn } from "../lib/tenant";
+import { isSchoolOwner, schoolRoleOf, rolesHeldIn } from "../lib/tenant";
 import { isSuspendedIn, MEMBER_SUSPENDED } from "../lib/memberSuspensions";
 import { must } from "../lib/must";
 import { isHiddenProgram, PROGRAM_DELETED, withoutHiddenCourses } from "../lib/deletedPrograms";
@@ -47,6 +48,8 @@ interface CreateInviteParams {
   sendEmail?: boolean;
   /** CSV students import: parent/guardian emails to link or invite when the student accepts. */
   parentEmails?: string[] | null;
+  /** The addresses of whoever is inviting (lib/ownRecords.ts ownSelves): nobody gives themselves a role. */
+  ownEmails?: Set<string>;
 }
 
 const INVITE_DAYS = 7;
@@ -88,6 +91,8 @@ export async function createInvitation(params: CreateInviteParams): Promise<Crea
   if (!email || email.length > 254 || !SINGLE_EMAIL_RX.test(email)) {
     return { ok: false, email, error: "Missing or invalid email" };
   }
+
+  if (params.ownEmails?.has(email)) return { ok: false, email, ...OWN_INVITE };
 
   const validRoles = ["teacher", "staff", "student", "parent"];
   if (!validRoles.includes(role)) {
@@ -278,6 +283,7 @@ export async function linkOrInviteParents(opts: {
   emails: string[];
   invitedBy: string;
   sendEmail: boolean;
+  ownEmails?: Set<string>;
 }): Promise<ParentOutcome[]> {
   const out: ParentOutcome[] = [];
   for (const raw of opts.emails) {
@@ -326,6 +332,7 @@ export async function linkOrInviteParents(opts: {
         schoolId: opts.schoolId,
         invitedBy: opts.invitedBy,
         sendEmail: opts.sendEmail,
+        ownEmails: opts.ownEmails,
       });
       out.push(r.ok ? { email, outcome: "invited" } : { email, outcome: r.code === "invitation_limit" ? "failed" : "skipped", error: r.error, code: r.code });
     } catch (err) {
@@ -425,6 +432,7 @@ router.post(
         studentId,
         schoolId,
         invitedBy: userId ?? "",
+        ownEmails: (await ownSelves(req)).emails,
       });
 
       if (!result.ok) {
@@ -490,6 +498,7 @@ router.post(
       }
 
       const results: { email: string; success: boolean; error?: string }[] = [];
+      const ownEmails = (await ownSelves(req)).emails;
 
       // Sequential, not parallel — this can be dozens to hundreds of rows,
       // each doing its own inserts and sending an email; a burst of
@@ -504,6 +513,7 @@ router.post(
           studentId: row.studentId,
           schoolId,
           invitedBy: userId ?? "",
+          ownEmails,
         });
         results.push(
           result.ok && result.emailed === false
@@ -904,6 +914,12 @@ router.post(
 
       if (invitation.role === "parent" && invitation.student_id === userId) {
         res.status(409).json(OWN_PARENT);
+        return;
+      }
+
+      // One they sent themselves (a role for oneself is for another admin to give); the owner may.
+      if (invitation.invited_by === userId && !(await isSchoolOwner(userId!, invitation.school_id as string))) {
+        res.status(403).json(OWN_INVITE);
         return;
       }
 

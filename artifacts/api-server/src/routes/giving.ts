@@ -1,3 +1,4 @@
+import { OWN_INVITE, ownSelves } from "../lib/ownRecords";
 import { rowIdFor } from "../lib/namedUuid";
 import { must } from "../lib/must";
 import { Router, type IRouter, type Response } from "express";
@@ -524,6 +525,10 @@ router.post("/giving/sponsorships/:applicationId/access", requireAuth, async (re
   const loaded = await loadForAdmin(req, res);
   if (!loaded || !approvedOrRefuse(res, loaded.s, loaded.app)) return;
   try {
+    if ((await ownSelves(req)).emails.has(loaded.s.email.trim().toLowerCase())) {
+      res.status(403).json(OWN_INVITE);
+      return;
+    }
     res.json(mapSponsor(await connectSponsor(loaded.s, loaded.app.applicant_id as string, { allowAccess: true })));
   } catch (err) {
     fail(res, err, "sponsor access not given");
