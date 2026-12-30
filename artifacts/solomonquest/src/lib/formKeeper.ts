@@ -259,7 +259,7 @@ function watchRequests(): void {
     let sent: Group[] = [];
     try {
       const url = new URL(typeof input === "string" ? input : input instanceof URL ? input.href : input.url, window.location.href);
-      if (url.pathname.startsWith("/api/") && !NOT_SENDING.test(url.pathname)) {
+      if (/^\/api\//.test(url.pathname) && !NOT_SENDING.test(url.pathname)) {
         // Changed and sent in one: it saves by itself.
         if (last?.group && !last.pressed && kindOf(last.el as Field) !== "text") last.group.touched.delete(last.el as Field);
         const body = init?.body;
