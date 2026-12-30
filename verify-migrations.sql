@@ -741,6 +741,8 @@ select * from (values
     and coalesce(not has_function_privilege('authenticated', to_regprocedure('public.override_ownership_transfer(uuid, uuid, uuid)'), 'execute'), false)
     and coalesce(not has_function_privilege('authenticated', to_regprocedure('public.transfer_wrong_code(uuid, uuid, integer)'), 'execute'), false)
     and coalesce(not has_function_privilege('authenticated', to_regprocedure('public.sq_move_school_owner(uuid, uuid)'), 'execute'), false)),
+  ('ownership-transfer.sql (updated 2026-12-30): a hand-over and the new owner''s own switch into the school at the same moment no longer block each other',
+    (select count(*) = 2 from pg_proc where oid in (to_regprocedure('public.complete_ownership_transfer(uuid, uuid, integer)'), to_regprocedure('public.override_ownership_transfer(uuid, uuid, uuid)')) and prosrc like '%for no key update%')),
   ('member-numbers.sql: a member number per school (school_member_numbers, RLS on, unique ignoring T-/S-), assigned on membership, old role-change ID trigger gone, sign-up makes no ID',
     to_regclass('public.school_member_numbers') is not null
     and coalesce((select relrowsecurity from pg_class where oid = to_regclass('public.school_member_numbers')), false)

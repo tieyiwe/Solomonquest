@@ -3781,7 +3781,10 @@
   "The answer given away beside the answer key": null,
   "A value found for one link that stays when the link changes": null,
   "A form put back into the wrong place": null,
-  "A test that waits a fixed time, or reads a field that isn't there": null
+  "A test that waits a fixed time, or reads a field that isn't there": null,
+  "A fault \"seen once and not reproduced\"": null,
+  "An empty money box that becomes 0 on the page": null,
+  "A stricter rule let in through another action": null
  },
  "runs": [
   {

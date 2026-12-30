@@ -23,8 +23,10 @@
 //
 //   node suites/lifecycle/run.mjs [filter]
 process.env.TRANSFER_CODE_KEY ??= "q8nY0m7T1pVb3fZ6cH2kL9sR4wX5aE1dG8jU0iO3yQk="; // test-only (lib/transferCode.ts)
+import { spawn } from "node:child_process";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
+import { psqlArgs } from "../../config.mjs";
 import { makeCtx } from "../../realctx.mjs";
 import { seedObject as coreSeed } from "../seed-core.mjs";
 import { HERE as RS_HERE, tokenFor, translatePath, toDb, fromDb } from "../../harness.mjs";
@@ -516,6 +518,25 @@ await check("a school handed to someone at the moment another admin removes or d
     expect(/owns_school/.test(refused), `${q.split("(")[0]} ran on the school's owner: ${refused.slice(0, 200)}`);
   }
   invariants("the owner after late writes");
+});
+
+await check("a hand-over and the new owner's own switch into that school at the same moment wait for each other: never a deadlock", async () => {
+  // The switch holds the person, then needs the school (its foreign key); the hand-over holds the school, then needs the person.
+  readyToOwn("mx");
+  sql(`update schools set owner_id='${u("adminB")}' where id='${u("sB")}';
+       insert into school_memberships (user_id, school_id, role) values ('${u("mx")}', '${u("sB")}', 'teacher') on conflict (user_id, school_id) do update set role='teacher';
+       update profiles set school_id='${u("sA")}', role='admin' where id='${u("mx")}';`);
+  const psql = (q) => new Promise((done) => {
+    const p = spawn("psql", [...psqlArgs(), "-At", "-v", "ON_ERROR_STOP=1"]);
+    let out = ""; p.stdout.on("data", (d) => (out += d)); p.stderr.on("data", (d) => (out += d)); p.on("close", () => done(out)); p.stdin.end(q);
+  });
+  const switching = psql(`begin; select 1 from profiles where id='${u("mx")}' for update; select pg_sleep(1.5); select sq_set_active_school('${u("mx")}', '${u("sB")}'); commit;`);
+  await new Promise((r) => setTimeout(r, 500));
+  const [over, switched] = await Promise.all([handOver("sB", "mx"), switching]);
+  expect(!/deadlock|ERROR/.test(switched), "the switch: " + switched);
+  ok(over, "the hand-over");
+  expect(ownerNow("sB") === "mx" && profile("mx").school === "sB" && profile("mx").role === "admin", `owner ${ownerNow("sB")}, working in ${profile("mx").school} as ${profile("mx").role}`);
+  invariants("a hand-over met by a switch");
 });
 
 await check("ownership moving to someone working in another of their schools: promoted here only, their other school and active school untouched", async () => {

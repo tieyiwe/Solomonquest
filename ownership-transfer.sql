@@ -139,7 +139,7 @@ begin
     update public.school_ownership_transfers set status = 'expired', decided_at = now() where id = t.id;
     return jsonb_build_object('ok', false, 'result', 'expired');
   end if;
-  select owner_id into v_owner from public.schools where id = t.school_id and deleted_at is null for update;
+  select owner_id into v_owner from public.schools where id = t.school_id and deleted_at is null for no key update;
   if not found or v_owner is distinct from t.from_user_id then
     update public.school_ownership_transfers
        set status = 'cancelled', cancel_reason = 'owner_changed', decided_at = now()
@@ -211,7 +211,9 @@ declare
   v_owner uuid;
   v_role text;
 begin
-  select owner_id into v_owner from public.schools where id = p_school and deleted_at is null for update;
+  -- "no key": the recipient switching into this school at this moment holds their
+  -- profile and needs the school's key; "for update" kept it from them (a deadlock).
+  select owner_id into v_owner from public.schools where id = p_school and deleted_at is null for no key update;
   if not found then return jsonb_build_object('ok', false, 'result', 'not_found'); end if;
   if v_owner = p_new_owner then return jsonb_build_object('ok', false, 'result', 'already_owner'); end if;
   -- The person's profile first, like membership-lifecycle.sql: a removal, a
