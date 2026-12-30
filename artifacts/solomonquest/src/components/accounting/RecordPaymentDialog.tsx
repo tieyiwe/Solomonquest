@@ -1,3 +1,4 @@
+import { schoolToday } from "@/lib/schoolDay";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -9,7 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "sonner";
 import { Loader2 } from "lucide-react";
-import { apiJson, itemLabel, paymentMethods, planName, money, toCents, todayLocal, type LedgerEntry, type Statement, type StatementPayload } from "./shared";
+import { apiJson, itemLabel, paymentMethods, planName, money, toCents, type LedgerEntry, type Statement, type StatementPayload } from "./shared";
 import { t } from "@/i18n";
 import { loadFailed } from "@/lib/okJson";
 
@@ -57,7 +58,7 @@ export function RecordPaymentDialog({
   const [loading, setLoading] = useState(false);
   const [mode, setMode] = useState<EntryMode>(initialMode);
   const [amount, setAmount] = useState("");
-  const [date, setDate] = useState(todayLocal());
+  const [date, setDate] = useState(schoolToday());
   const [method, setMethod] = useState("cash");
   const [reference, setReference] = useState("");
   const [note, setNote] = useState("");
@@ -74,7 +75,7 @@ export function RecordPaymentDialog({
     if (!open || !studentId) return;
     setMode(initialMode);
     setAmount("");
-    setDate(todayLocal());
+    setDate(schoolToday());
     setMethod("cash");
     setReference("");
     setNote("");
@@ -238,7 +239,7 @@ export function RecordPaymentDialog({
               </div>
               <div>
                 <Label htmlFor="rp-date">{mode === "payment" ? t("accounting.record.dateReceived") : t("accounting.record.date")}</Label>
-                <Input id="rp-date" type="date" max={todayLocal()} value={date} onChange={(e) => setDate(e.target.value)} />
+                <Input id="rp-date" type="date" max={schoolToday()} value={date} onChange={(e) => setDate(e.target.value)} />
               </div>
               {(mode === "payment" || mode === "refund") ? (
                 <div>

@@ -1,3 +1,4 @@
+import { setSchoolZone } from "@/lib/schoolDay";
 import { createContext, useContext, useEffect, useState, ReactNode, useRef } from "react";
 import { Session, User } from "@supabase/supabase-js";
 import { supabase } from "@/lib/supabase";
@@ -358,6 +359,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const idleMinutes = (profile as { idleLockMinutes?: number } | undefined)?.idleLockMinutes;
   useEffect(() => setIdleMinutes(idleMinutes), [idleMinutes]);
+  // Before the pages below are drawn: what they call "today" is the school's day.
+  setSchoolZone((profile as { schoolTimeZone?: string | null } | undefined)?.schoolTimeZone);
 
   // The school this tab shows: sent with every API request, so a request
   // from a tab left on a school the account has since moved away from is

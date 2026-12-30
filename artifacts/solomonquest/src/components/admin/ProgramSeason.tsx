@@ -1,3 +1,4 @@
+import { schoolToday } from "@/lib/schoolDay";
 import { useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { CalendarClock, Loader2 } from "lucide-react";
@@ -8,7 +9,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
-import { day, todayLocal } from "@/components/accounting/shared";
+import { day } from "@/components/accounting/shared";
 import { t } from "@/i18n";
 
 /**
@@ -32,7 +33,7 @@ export interface SeasonTask {
 
 const P = "admin.programs.season";
 
-export const hasFinished = (p: SeasonProgram) => !!p.endDate && p.endDate < todayLocal();
+export const hasFinished = (p: SeasonProgram) => !!p.endDate && p.endDate < schoolToday();
 
 /** Close a program, move its finish date, or set the next season's dates. */
 export function ProgramSeasonDialog({ task, onChange }: { task: SeasonTask | null; onChange: (task: SeasonTask | null) => void }) {
@@ -79,7 +80,7 @@ export function ProgramSeasonDialog({ task, onChange }: { task: SeasonTask | nul
     const from = step === "extend" ? (program.startDate ?? "") : start;
     if (!from || !end) return setError(t("admin.programs.datesRequired"));
     if (end < from) return setError(t("admin.programs.datesOrder"));
-    if (end < todayLocal()) return setError(t(`${P}.futureOnly`));
+    if (end < schoolToday()) return setError(t(`${P}.futureOnly`));
     save(step === "extend" ? { endDate: end } : { startDate: start, endDate: end, ...(openNow ? { isActive: true } : {}) }, () => {
       toast.success(t(`${P}.datesSaved`, { name }));
       onChange(null);
@@ -121,7 +122,7 @@ export function ProgramSeasonDialog({ task, onChange }: { task: SeasonTask | nul
           {step !== "close" && (
             <div className="space-y-1.5">
               <Label htmlFor="season-end">{t("admin.programs.endDate")}</Label>
-              <Input id="season-end" type="date" min={start || todayLocal()} value={end} onChange={(e) => setEnd(e.target.value)} />
+              <Input id="season-end" type="date" min={start || schoolToday()} value={end} onChange={(e) => setEnd(e.target.value)} />
             </div>
           )}
           {step === "next" && (

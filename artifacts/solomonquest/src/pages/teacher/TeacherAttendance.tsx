@@ -1,3 +1,4 @@
+import { schoolZone } from "@/lib/schoolDay";
 import { loadFailed } from "@/lib/okJson";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { getExpectedSchool } from "@/lib/activeSchool";
@@ -151,7 +152,7 @@ function ScheduleDialog({
       return "UTC";
     }
   }, []);
-  const tz = roll.course.hasTimezone ? roll.course.timezone : browserTz;
+  const tz = roll.course.hasTimezone ? roll.course.timezone : (schoolZone() ?? browserTz);
   useEffect(() => {
     if (open) {
       setDays(roll.course.meetingDays);

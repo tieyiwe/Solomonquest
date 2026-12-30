@@ -78,5 +78,8 @@
   "countryPick": "Chagua nchi",
   "countrySearch": "Tafuta nchi…",
   "countryNone": "Hakuna nchi iliyopatikana",
-  "countryClear": "Futa"
+  "countryClear": "Futa",
+  "timeZonePick": "Chagua ukanda wa saa",
+  "timeZoneSearch": "Tafuta jiji…",
+  "timeZoneNone": "Hakuna ukanda wa saa uliopatikana"
 }

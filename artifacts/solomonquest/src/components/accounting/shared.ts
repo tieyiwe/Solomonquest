@@ -62,11 +62,6 @@ export function day(value: string | null | undefined): string {
   return `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}`;
 }
 
-export function todayLocal(): string {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-}
-
 /**
  * "12.50" → 1250; null when not a valid non-negative amount. A decimal comma
  * is a decimal: the app itself shows "12,50 $US" in French, Portuguese and

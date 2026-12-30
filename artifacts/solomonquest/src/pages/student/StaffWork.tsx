@@ -1,3 +1,4 @@
+import { schoolToday } from "@/lib/schoolDay";
 import type { ComponentType, ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "wouter";
@@ -32,7 +33,6 @@ function useMine<T>(path: string, enabled = true) {
 }
 
 /** The local calendar day, "2026-12-26". */
-const dayOf = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
 function Section({ id, title, icon: Icon, href, more, children }: { id: string; title: string; icon: ComponentType<{ className?: string }>; href?: string; more?: string; children: ReactNode }) {
   return (
@@ -114,7 +114,7 @@ function Week() {
 
 function Terms() {
   const q = useMine<Term[]>("/terms");
-  const today = dayOf(new Date());
+  const today = schoolToday();
   // The terms running today, then the next one to start.
   const open = (q.data ?? []).filter((x) => x.status !== "archived" && x.endDate.slice(0, 10) >= today).sort((a, b) => a.startDate.localeCompare(b.startDate));
   const now = open.filter((x) => x.startDate.slice(0, 10) <= today);

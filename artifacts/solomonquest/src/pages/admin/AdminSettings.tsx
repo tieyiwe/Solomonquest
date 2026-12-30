@@ -7,6 +7,7 @@ import {
   useGetMySchool,
   useUpdateSchool,
   getGetMySchoolQueryKey,
+  getGetMeQueryKey,
 } from "@workspace/api-client-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/lib/supabase";
@@ -18,6 +19,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import { Checkbox } from "@/components/ui/checkbox";
 import { CountrySelect } from "@/components/forms/CountrySelect";
+import { TimeZoneSelect } from "@/components/forms/TimeZoneSelect";
+import { browserZone, nowIn, zoneLabel } from "@/lib/schoolDay";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
@@ -659,7 +662,7 @@ function SchoolSettingsTab() {
   const { data: school, isLoading, refetch: refetchSchool } = useGetMySchool();
   const updateSchool = useUpdateSchool();
 
-  const [form, setForm] = useState({ name: "", logoUrl: "", description: "", website: "", country: "" });
+  const [form, setForm] = useState({ name: "", logoUrl: "", description: "", website: "", country: "", timeZone: "" });
   const { user } = useAuth();
   // The school's default language, when the loaded school record carries it ("" = not known).
   const [defaultLocale, setDefaultLocale] = useState<string>("");
@@ -681,6 +684,7 @@ function SchoolSettingsTab() {
         description: (school as any).description || "",
         website: (school as any).website || "",
         country: (school as any).country || "",
+        timeZone: (school as any).timeZone || "",
       }, defaultLocale, copies };
       const loc =
         (school as any).default_locale ??
@@ -735,6 +739,9 @@ function SchoolSettingsTab() {
     }
   };
 
+  // null: not chosen; undefined: school-time-zone.sql hasn't been run, so there is nothing to choose yet.
+  const savedZone = (school as { timeZone?: string | null } | undefined)?.timeZone;
+  const here = browserZone();
   const set = (key: string, value: string) => setForm((f) => ({ ...f, [key]: value }));
 
   const handleSave = () => {
@@ -750,6 +757,7 @@ function SchoolSettingsTab() {
           description: form.description.trim(),
           website: form.website.trim(),
           country: form.country.trim(),
+          ...(savedZone !== undefined && form.timeZone !== (savedZone ?? "") ? { timeZone: form.timeZone || null } : {}),
           ...(defaultLocale ? { defaultLocale: defaultLocale as Locale } : {}),
         } as any,
       },
@@ -757,6 +765,11 @@ function SchoolSettingsTab() {
         onSuccess: () => {
           toast.success(t("admin.settings.saved"));
           queryClient.invalidateQueries({ queryKey: getGetMySchoolQueryKey() });
+          if (form.timeZone !== (savedZone ?? "")) {
+            // Every page's "today", and what it says is overdue.
+            queryClient.invalidateQueries({ queryKey: getGetMeQueryKey() });
+            queryClient.invalidateQueries({ queryKey: ["admin-dashboard"] });
+          }
         },
         onError: (err: any) => toast.error(err.message || t("admin.settings.saveSettingsFailed")),
       }
@@ -865,6 +878,31 @@ function SchoolSettingsTab() {
           <p className="text-xs text-muted-foreground">{t("admin.settings.languageHelp")}</p>
         </CardContent>
       </Card>
+
+      {savedZone !== undefined && (
+        <Card className="border-0 shadow-sm" data-testid="school-time-zone-card">
+          <CardHeader>
+            <CardTitle className="text-base">{t("admin.settings.timeZone")}</CardTitle>
+            <CardDescription>{t("admin.settings.timeZoneDesc")}</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-2">
+            <Label htmlFor="adminsettings-time-zone">{t("admin.settings.timeZoneLabel")}</Label>
+            <TimeZoneSelect id="adminsettings-time-zone" value={form.timeZone} onChange={(v) => set("timeZone", v)} className="sm:max-w-sm" />
+            {form.timeZone ? (
+              <p className="text-xs text-muted-foreground" data-testid="school-time-zone-now">{t("admin.settings.timeZoneNow", { when: nowIn(form.timeZone) })}</p>
+            ) : (
+              <div className="space-y-1" data-testid="school-time-zone-unset">
+                <p className="text-xs text-muted-foreground">{t("admin.settings.timeZoneUnset")}</p>
+                {here && (
+                  <Button type="button" variant="outline" size="sm" className="h-auto min-h-10 whitespace-normal text-left" onClick={() => set("timeZone", here)} data-testid="school-time-zone-suggest">
+                    {t("admin.settings.timeZoneUse", { zone: zoneLabel(here) })}
+                  </Button>
+                )}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      )}
 
       <Button onClick={handleSave} disabled={updateSchool.isPending}>
         {updateSchool.isPending ? (
