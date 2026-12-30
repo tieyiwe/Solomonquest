@@ -760,6 +760,7 @@
         "Los Permisos por rol siguen la política de la escuela."
       ],
       "problems": [
+        { "q": "Recibí un aviso de que alguien abrió los datos de muchas personas.", "a": "Una cuenta abrió o descargó en un día los datos de muchas más personas de lo habitual. No se bloqueó nada. Pregúntale; si no fue esa persona, suspende la cuenta en Usuarios, haz que se cambie la contraseña y revisa el Registro de auditoría." },
         { "q": "Creo que alguien usó una cuenta que no es suya.", "a": "Restablece su contraseña desde Usuarios, revisa el Registro de auditoría y avisa al equipo de la plataforma." },
         { "q": "Dice Demasiadas contraseñas incorrectas.", "a": "Las acciones que piden tu contraseña, como eliminar un programa o un curso, permiten 5 intentos fallidos y luego se bloquean 15 minutos. Espera y vuelve a intentarlo. ¿La olvidaste? Usa ¿Olvidaste tu contraseña? en la página de inicio de sesión." },
         { "q": "El Modo de prueba de un probador dejó de funcionar.", "a": "El Modo de prueba solo funciona para una cuenta que pertenece a una sola escuela. Si el probador se unió a otra escuela, usa una cuenta de prueba que pertenezca solo a la tuya." }

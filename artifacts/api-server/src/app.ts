@@ -7,6 +7,7 @@ import pinoHttp from "pino-http";
 import compression from "compression";
 import { createHash } from "node:crypto";
 import { honestFailures } from "./lib/dbFailures";
+import { watchPeople } from "./lib/peopleWatch";
 import { badInputIsNotAFault } from "./lib/badInput";
 import router from "./routes";
 import stripeWebhookRouter from "./routes/stripe-webhook";
@@ -420,6 +421,9 @@ app.use("/api", (req, res, next) => {
 
 // A database that didn't answer is a 500, never "not found" or "refused" (lib/dbFailures.ts).
 app.use("/api", honestFailures);
+
+// One account opening unusually many people's data: the owner is told, nothing is refused (lib/peopleWatch.ts).
+app.use("/api", watchPeople);
 
 // ...but a value the database can't read is a 400, and a row that isn't there a 404 (lib/badInput.ts).
 app.use("/api", badInputIsNotAFault);

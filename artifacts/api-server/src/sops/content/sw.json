@@ -760,6 +760,7 @@
         "Ruhusa kwa majukumu zinaendana na sera ya shule."
       ],
       "problems": [
+        { "q": "Nilipata taarifa kwamba mtu amefungua taarifa za watu wengi.", "a": "Akaunti moja ilifungua au kupakua kwa siku taarifa za watu wengi zaidi ya kawaida. Hakuna kilichozuiwa. Muulize mhusika; kama si yeye, simamisha akaunti kwenye Watumiaji, nywila ibadilishwe na uangalie Kumbukumbu za ukaguzi." },
         { "q": "Nadhani akaunti ilitumiwa na mtu mwingine.", "a": "Weka upya nenosiri lake kwenye Watumiaji, kagua Kumbukumbu za ukaguzi, na uijulishe timu ya jukwaa." },
         { "q": "Inasema Manenosiri mengi yasiyo sahihi.", "a": "Vitendo vinavyouliza nenosiri lako, kama kufuta programu au kozi, huruhusu majaribio 5 yasiyo sahihi kisha hufungwa kwa dakika 15. Subiri, kisha jaribu tena. Umelisahau? Tumia Umesahau nenosiri? kwenye ukurasa wa kuingia." },
         { "q": "Hali ya majaribio ya mjaribu imeacha kufanya kazi.", "a": "Hali ya majaribio hufanya kazi tu kwa akaunti iliyo katika shule moja. Ikiwa mjaribu amejiunga na shule nyingine, tumia akaunti ya majaribio iliyo katika shule yako pekee." }

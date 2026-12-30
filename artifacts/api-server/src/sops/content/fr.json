@@ -760,6 +760,7 @@
         "Les Autorisations par rôle respectent la politique de l'école."
       ],
       "problems": [
+        { "q": "J'ai reçu une alerte : quelqu'un a ouvert les données de nombreuses personnes.", "a": "Un compte a ouvert ou téléchargé en un jour les données de bien plus de personnes que d'habitude. Rien n'a été bloqué. Interrogez la personne ; si ce n'était pas elle, suspendez le compte dans Utilisateurs, faites changer le mot de passe et parcourez le Journal d'audit." },
         { "q": "Je pense qu'un compte a été utilisé par quelqu'un d'autre.", "a": "Réinitialisez son mot de passe depuis Utilisateurs, consultez le Journal d'audit et prévenez l'équipe de la plateforme." },
         { "q": "Il est indiqué Trop de mots de passe erronés.", "a": "Les actions qui demandent votre mot de passe, comme supprimer un programme ou un cours, autorisent 5 essais erronés puis se bloquent pendant 15 minutes. Patientez, puis réessayez. Oublié ? Utilisez Mot de passe oublié ? sur la page de connexion." },
         { "q": "Le Mode test d'un testeur ne fonctionne plus.", "a": "Le Mode test ne fonctionne que pour un compte qui appartient à une seule école. Si le testeur a rejoint une autre école, utilisez un compte de test qui n'appartient qu'à la vôtre." }

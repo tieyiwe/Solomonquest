@@ -1063,6 +1063,7 @@
         "Role Permissions match your school's policy."
       ],
       "problems": [
+        { "q": "I got a notice that someone opened many people's data.", "a": "One account opened or downloaded far more people than it usually does in a day. Nothing was blocked. Ask the person; if it wasn't them, suspend the account under Users, have the password changed and look through the Audit Log." },
         { "q": "I think an account was used by someone else.", "a": "Reset its password from Users, check the Audit Log, and tell the platform team." },
         { "q": "It says Too many wrong passwords.", "a": "Actions that ask for your password, such as deleting a program or a course, allow 5 wrong tries and then lock for 15 minutes. Wait, then try again. Forgot it? Use Forgot password? on the sign-in page." },
         { "q": "A tester's Test Mode stopped working.", "a": "Test Mode only works for an account that belongs to one school. If the tester joined another school, use a test account that belongs only to yours." }

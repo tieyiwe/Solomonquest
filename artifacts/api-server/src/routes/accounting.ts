@@ -1,4 +1,5 @@
 import { must } from "../lib/must";
+import { peopleExported } from "../lib/peopleWatch";
 import { rowIdFor } from "../lib/namedUuid";
 import { admissionDepositsInRange } from "../lib/admissionPayments";
 import { donationsInRange } from "../lib/donations";
@@ -462,6 +463,7 @@ router.get("/accounting/export/payments", requireAuth, async (req: Authenticated
         e.recorded_by ? names.get(e.recorded_by) ?? "" : "", e.recorded_at, e.source, e.id, e.payment_id ?? "", e.installment_id ?? "",
       ]);
     }
+    peopleExported(res, ids);
     res.setHeader("Content-Type", "text/csv; charset=utf-8");
     res.setHeader("Content-Disposition", `attachment; filename="tuition-ledger-${new Date().toISOString().slice(0, 10)}.csv"`);
     res.send(toCsv(out));
@@ -499,6 +501,7 @@ router.get("/accounting/export/payments", requireAuth, async (req: Authenticated
     ]);
   }
 
+  peopleExported(res, studentIds);
   res.setHeader("Content-Type", "text/csv; charset=utf-8");
   res.setHeader("Content-Disposition", `attachment; filename="tuition-payments-${new Date().toISOString().slice(0, 10)}.csv"`);
   res.send(toCsv(rows));

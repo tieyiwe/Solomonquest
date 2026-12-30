@@ -1,4 +1,5 @@
 import { withoutHiddenCourses } from "../lib/deletedPrograms";
+import { peopleExported } from "../lib/peopleWatch";
 import { must } from "../lib/must";
 import { studentsNow } from "../lib/courseLeavers";
 import { Router, type IRouter } from "express";
@@ -617,6 +618,7 @@ router.get("/courses/:courseId/attendance/export.csv", requireAuth, async (req: 
     );
   }
   const safeTitle = String(course.title ?? "course").replace(/[^\w.-]+/g, "-").slice(0, 60) || "course";
+  peopleExported(res, records.map((r) => r.student_id));
   res.setHeader("Content-Type", "text/csv; charset=utf-8");
   res.setHeader("Content-Disposition", `attachment; filename="attendance-${safeTitle}.csv"`);
   res.send("\uFEFF" + lines.join("\r\n") + "\r\n");

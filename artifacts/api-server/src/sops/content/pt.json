@@ -760,6 +760,7 @@
         "As Permissões por função seguem a política da escola."
       ],
       "problems": [
+        { "q": "Recebi um aviso de que alguém abriu os dados de muitas pessoas.", "a": "Uma conta abriu ou baixou em um dia os dados de muito mais pessoas do que o normal. Nada foi bloqueado. Pergunte à pessoa; se não foi ela, suspenda a conta em Usuários, peça a troca da senha e veja o Registro de auditoria." },
         { "q": "Acho que alguém usou uma conta que não é sua.", "a": "Redefina a senha dela em Usuários, confira o Registro de auditoria e avise a equipe da plataforma." },
         { "q": "Diz Muitas senhas erradas.", "a": "Ações que pedem sua senha, como excluir um programa ou um curso, permitem 5 tentativas erradas e depois bloqueiam por 15 minutos. Aguarde e tente de novo. Esqueceu? Use Esqueceu a senha? na página de entrada." },
         { "q": "O Modo de teste de um testador parou de funcionar.", "a": "O Modo de teste só funciona para uma conta que pertence a uma única escola. Se o testador entrou em outra escola, use uma conta de teste que pertença só à sua." }

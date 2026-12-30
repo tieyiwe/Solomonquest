@@ -437,6 +437,132 @@ await check("a second server: what is set on one is in force on the other, at on
   }
 });
 
+// ── A2. One account opens unusually many people's data (lib/peopleWatch.ts) ─
+const kid = (g) => `00000000-0000-4000-b000-${String(g).padStart(12, "0")}`;
+/** `count` students at Alpha, the first `taught` of them in tA's course cA. */
+const crowd = (count, taught = 0) => sql(`insert into auth.users (id, email) select ('00000000-0000-4000-b000-' || lpad(g::text, 12, '0'))::uuid, 'k' || g || '@x.test' from generate_series(1, ${count}) g on conflict do nothing;
+  insert into profiles (id, role, school_id, first_name, last_name, email) select ('00000000-0000-4000-b000-' || lpad(g::text, 12, '0'))::uuid, 'student', '${u("sA")}', 'Kid', g::text, 'k' || g || '@x.test' from generate_series(1, ${count}) g on conflict (id) do update set role = excluded.role, school_id = excluded.school_id, first_name = excluded.first_name, last_name = excluded.last_name, email = excluded.email;
+  insert into school_memberships (user_id, school_id, role) select ('00000000-0000-4000-b000-' || lpad(g::text, 12, '0'))::uuid, '${u("sA")}', 'student' from generate_series(1, ${count}) g on conflict (user_id, school_id) do update set role = 'student';
+  insert into course_enrollments (course_id, student_id, status) select '${u("cA")}', ('00000000-0000-4000-b000-' || lpad(g::text, 12, '0'))::uuid, 'active' from generate_series(1, ${taught}) g on conflict do nothing;`);
+const alerts = () => JSON.parse(one(`select coalesce(json_agg(json_build_object('to', p.email, 'title', n.title, 'body', n.body, 'link', n.link) order by n.created_at), '[]') from notifications n join profiles p on p.id = n.user_id where n.type = 'many_people_opened'`));
+const quietly = async (some) => { await ctx.quiet(200); return some ?? alerts(); };
+const cards = async (who, from, to, h) => { for (let g = from; g <= to; g++) { const r = await call("GET", `/users/${kid(g)}`, who, undefined, h); expect(r.status === 200, `${who} refused at ${g}: ${show(r)}`); } };
+const anew = () => { globalThis.__forgetPeopleWatch(); emails.length = 0; };
+
+await check("many people opened: an admin's lists raise nothing; their pages one by one do, once a day, to the owner, by e-mail too, in their language; the file with everybody is told once in 30 days", async () => {
+  anew(); crowd(80); // the limit is half of the school: over 40 of the 90 or so people in it
+  sql(`update profiles set locale = 'es' where id = '${u("adminA")}'`);
+  await set("peopleAlertFrom", 20);
+  const members = n(`select count(*) from school_memberships where school_id = '${u("sA")}'`), half = Math.ceil(members / 2);
+  for (let i = 0; i < 3; i++) { ok(await call("GET", "/users?role=student", "mAdm"), "the people list"); ok(await call("GET", "/courses", "mAdm"), "courses"); }
+  await cards("mAdm", 1, 20); await cards("mAdm", 1, 20);
+  expect((await quietly()).length === 0, "an ordinary day raised an alarm: " + JSON.stringify(alerts()));
+  await cards("mAdm", 21, half + 21);
+  let a = await quietly();
+  expect(a.length === 1 && a[0].to === "adminA@x.test" && /Mia Both abrió los datos de muchas personas/.test(a[0].title), JSON.stringify(a));
+  const said = Number(a[0].body.match(/de (\d+) personas distintas/)?.[1]);
+  expect(said >= half && said <= half + 20 && /administración/.test(a[0].body) && /UTC/.test(a[0].body) && /suspéndela/.test(a[0].body) && a[0].link.startsWith("/dashboard/admin/users"), `half is ${half}: ${a[0].body} ${a[0].link}`);
+  expect(emails.filter((e) => /muchas personas/.test(e.subject)).length === 1, "e-mails: " + emails.map((e) => `${e.to} ${e.subject}`).join(" | "));
+  // The rest of the day: nothing more, also after a restart.
+  await cards("mAdm", half + 22, 80);
+  anew(); await cards("mAdm", 1, 80);
+  expect((await quietly()).length === 1, "said again the same day");
+  // The other school of the same person is another matter; its owner heard nothing.
+  expect(!alerts().some((x) => x.to === "adminB@x.test"), "Beta's owner");
+  // The yearly export: once, not each time, and not the reason to miss the pages later.
+  sql(`delete from notifications; insert into tuition_ledger_entries (school_id, student_id, amount_cents, kind, method, receipt_number) select '${u("sA")}', ('00000000-0000-4000-b000-' || lpad(g::text, 12, '0'))::uuid, 100, 'payment', 'cash', 'R-' || g from generate_series(1, 80) g`);
+  anew();
+  const file = await call("GET", "/accounting/export/payments", "adminA2");
+  expect(file.status === 200 && file.text.split("\n").length > 80, "export: " + file.status);
+  a = await quietly();
+  expect(a.length === 1 && /Abe Second/.test(a[0].title), "everybody in a file: " + JSON.stringify(a));
+  sql(`update people_reads set day = day - 1`); anew();
+  await call("GET", "/accounting/export/payments", "adminA2");
+  expect((await quietly()).length === 1, "each export raises it again");
+  await cards("adminA2", 1, half + 20);
+  expect((await quietly()).length === 2, "after an export, reading people one by one isn't said");
+});
+
+await check("many people opened: a teacher's own classes are usual, far more isn't; the owner's own account and platform staff go to the super admins, under their own name in View school", async () => {
+  anew(); crowd(80, 60);
+  await set("peopleAlertFrom", 20);
+  for (let i = 0; i < 3; i++) { const l = ok(await call("GET", "/users?role=student", "tA"), "own students"); expect(JSON.stringify(l).includes(kid(60)), "not the class"); ok(await call("GET", `/courses/${u("cA")}/students`, "tA"), "the class"); }
+  expect((await quietly()).length === 0, "a teacher opening their classes: " + JSON.stringify(alerts()));
+  // A hundred others besides, and twenty more pupils: more than their classes explain.
+  sql(`update people_reads set opened = opened || array(select g::bigint from generate_series(1, 100) g)`);
+  crowd(80, 80); anew();
+  ok(await call("GET", "/users?role=student", "tA"), "own students");
+  let a = await quietly();
+  expect(a.length === 1 && a[0].to === "adminA@x.test" && /\(docente|\(teacher/.test(a[0].body), "a teacher far above their classes: " + JSON.stringify(a) + one("select json_agg(json_build_object('a', account_id, 'o', cardinality(opened), 'e', cardinality(exported))) from people_reads"));
+  // The owner.
+  sql(`delete from notifications`); anew();
+  await cards("adminA", 1, 80);
+  a = await quietly();
+  expect(a.length === 1 && a[0].to === "super@x.test" && /Ada|Alpha/.test(a[0].body) && a[0].link.startsWith("/super_admin"), "the owner: " + JSON.stringify(a));
+  // A supervisor inside a school: their own name, not the school's admin, and not to the school.
+  sql(`delete from notifications; update platform_supervisor_permissions set permissions = array['schools.view_inside','platform_settings.manage'] where user_id = '${u("supS")}'`); anew();
+  globalThis.__clearSupervisorCache?.();
+  const v = await call("POST", `/super-admin/schools/${u("sA")}/view`, "super", {});
+  expect(v.status === 201, "view: " + show(v));
+  await cards("super", 1, 80, { "X-View-Session": v.json.token });
+  a = await quietly();
+  expect(a.length === 1 && a[0].to === "super@x.test" && /^Sue Per/.test(a[0].title) && /Alpha/.test(a[0].body), "View school: " + JSON.stringify(a));
+  // Through somebody else's eyes: the admin who looks, not the teacher they look through.
+  sql(`delete from notifications; delete from people_reads`); anew(); sql(`insert into course_enrollments (course_id, student_id, status) select '${u("cA")}', ('00000000-0000-4000-b000-' || lpad(g::text, 12, '0'))::uuid, 'active' from generate_series(1, 80) g on conflict do nothing`);
+  const token = ok(await call("POST", `/admin/impersonate/${u("tA")}`, "mAdm", {}), "view as").session.access_token;
+  for (let g = 1; g <= 80; g++) expect((await via(token, "GET", `/users/${kid(g)}`)).status === 200, "view as: a page");
+  a = await quietly();
+  expect(a.length === 1 && /^Mia Both/.test(a[0].title), "View as: " + JSON.stringify(a));
+});
+
+await check("many people opened, in the console: a school's page and a search are usual, account after account isn't", async () => {
+  anew(); crowd(150);
+  await set("peopleAlertFrom", 20); // the console's own: 100 on top of the longest list
+  ok(await call("GET", `/super-admin/schools/${u("sA")}`, "super"), "a school's page");
+  ok(await call("GET", "/super-admin/users?search=kid", "super"), "a search");
+  expect((await quietly()).length === 0, "one school's page: " + JSON.stringify(alerts()));
+  sql(`update people_reads set opened = opened || array(select g::bigint from generate_series(1, 150) g)`);
+  sql(`insert into auth.users (id, email) select ('00000000-0000-4000-c000-' || lpad(g::text, 12, '0'))::uuid, 'z' || g || '@x.test' from generate_series(1, 25) g; insert into profiles (id, first_name, last_name, email, role) select ('00000000-0000-4000-c000-' || lpad(g::text, 12, '0'))::uuid, 'Zed', g::text, 'z' || g || '@x.test', 'student' from generate_series(1, 25) g on conflict (id) do update set first_name = 'Zed', last_name = excluded.last_name, role = 'student'`);
+  ok(await call("GET", "/super-admin/users?search=zed", "super"), "more people");
+  const a = await quietly();
+  expect(a.length === 1 && a[0].to === "super@x.test" && /console/.test(a[0].body), JSON.stringify(a) + one("select json_agg(json_build_object('a', account_id, 'o', cardinality(opened))) from people_reads"));
+});
+
+await check("many people opened: two servers count together; without the count or an answer from the database, every page answers as before; 0 turns it off; no name or id is stored", async () => {
+  anew(); crowd(80);
+  await set("peopleAlertFrom", 20);
+  const { pathToFileURL, fileURLToPath } = await import("node:url");
+  const path = await import("node:path");
+  const here = globalThis.__forgetPeopleWatch;
+  const mod2 = await import(pathToFileURL(process.env.APP_OUT || path.join(path.dirname(fileURLToPath(import.meta.url)), "../../out/app.mjs")).href + "?instance=people2");
+  globalThis.__forgetPeopleWatch = here;
+  const server2 = mod2.app.listen(0);
+  await new Promise((r) => server2.once("listening", r));
+  try {
+    const on2 = (g) => fetch(`http://127.0.0.1:${server2.address().port}/api/users/${kid(g)}`, { headers: { Authorization: `Bearer ${tokenFor(u("mAdm"))}` } });
+    await cards("mAdm", 1, 40);
+    expect((await quietly()).length === 0, "too early");
+    for (let g = 41; g <= 80; g++) expect((await on2(g)).status === 200, "the second server refused");
+    expect((await quietly()).length === 1, "two servers didn't count together: " + one("select json_agg(json_build_object('n', cardinality(opened))) from people_reads"));
+  } finally { await new Promise((r) => server2.close(r)); }
+  const stored = one("select row_to_json(p)::text from people_reads p");
+  expect(!stored.includes(kid(1)) && !/Kid|@x\.test/.test(stored), "names somebody: " + stored.slice(0, 200));
+  // The count doesn't answer (or isn't there): nobody notices, nothing is refused, and it is made up for later.
+  {
+    sql(`delete from notifications; delete from people_reads; delete from notification_events where key like 'many_people%'`); anew();
+    gw.failRest = (m, p) => /sq_note_people/.test(p);
+    try { await cards("adminA2", 1, 80); } finally { gw.failRest = null; }
+  }
+  sql(`delete from notifications; delete from people_reads; delete from notification_events where key like 'many_people%'`); anew();
+  gw.failRest = (m, p) => m === "GET" && /^\/schools/.test(p) && /owner_id/.test(p);
+  try { await cards("adminA2", 1, 80); await quietly(); } finally { gw.failRest = null; }
+  expect(alerts().length === 0 && one(`select count(*) from notification_events where key like 'many_people%'`) === "0", "a telling that failed counts as told");
+  sql(`delete from people_reads`); anew(); await set("peopleAlertFrom", 0);
+  await cards("adminA2", 1, 80);
+  expect((await quietly()).length === 0, "turned off");
+  await set("peopleAlertFrom", 100);
+});
+
 // ── B. Announcements ────────────────────────────────────────────────────────
 const LIST = "/super-admin/platform-announcements";
 const say = (o = {}, who = "super") => call("POST", LIST, who, { texts: { en: { title: "New exams", body: "Exams have\nmoved." } }, audience: "admins", requestId: crypto.randomUUID(), ...o });

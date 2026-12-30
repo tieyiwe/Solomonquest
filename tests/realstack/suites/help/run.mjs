@@ -542,4 +542,20 @@ await check("View as: the server knows it (renewed too), and such a session can'
   expect(one("select count(*) from view_as_sessions") >= "4" && !(await call("GET", "/help/sessions", "s1")).json.viewAs, "the person's own session is taken for a view");
 });
 
+await check("whose name stands on what is opened during a help session (lib/peopleWatch.ts): the helper's, not the person's whose account it is", async () => {
+  const s = await start("tA", "adminA");
+  const looked = [];
+  globalThis.__peopleWatched = (w) => looked.push(w);
+  try {
+    for (const p of ["/users?role=student", `/courses/${u("cA")}/students`]) {
+      let r = await as(s.token, "GET", p, "adminA");
+      if (r.json?.area) { await permit(s, "adminA", "tA", r.json.area); r = await as(s.token, "GET", p, "adminA"); }
+      expect(r.status === 200, `${p}: ${show(r)}`);
+    }
+    ok(await call("GET", "/users?role=student", "tA"), "the teacher themself");
+    await ctx.settle(100);
+  } finally { globalThis.__peopleWatched = undefined; }
+  expect(looked.length >= 2 && looked.at(-1).account === u("tA") && looked.slice(0, -1).every((w) => w.account === u("adminA")), JSON.stringify(looked));
+});
+
 process.exit(ctx.finish() ? 1 : 0);

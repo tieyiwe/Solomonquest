@@ -649,6 +649,22 @@
       "wrong_codes_title": "Transfert de l'école annulé : codes erronés",
       "wrong_codes_body": "{{name}} a saisi un code de transfert erroné {{count}} fois, le transfert de {{school}} a donc été annulé. Si vous ne lui avez pas donné le code, créez un nouveau code dans Paramètres."
     },
+    "many_people": {
+      "title": "{{name}} a ouvert les données de nombreuses personnes",
+      "body_school": "{{name}} ({{role}}) a ouvert ou téléchargé les données de {{count}} personnes différentes à {{school}} aujourd'hui ({{time}}). C'est plus que d'habitude pour ce compte.",
+      "body_console": "{{name}} ({{role}}) a ouvert ou téléchargé les données de {{count}} personnes différentes depuis la console de la plateforme aujourd'hui ({{time}}). C'est plus que d'habitude pour ce compte.",
+      "todo_owner": "Si cela fait partie de son travail, il n'y a rien à faire. Sinon, posez-lui la question. Si cette personne n'en sait rien, quelqu'un utilise peut-être son compte : suspendez-le dans Utilisateurs, faites changer le mot de passe et consultez le Journal d'audit. Rien n'a été bloqué.",
+      "todo_platform": "Si cela fait partie de son travail, il n'y a rien à faire. Sinon, posez-lui la question. Si cette personne n'en sait rien, quelqu'un utilise peut-être son compte : suspendez-le, faites changer le mot de passe et consultez le Journal d'audit. Rien n'a été bloqué.",
+      "role": {
+        "admin": "administration",
+        "teacher": "enseignant",
+        "staff": "personnel",
+        "student": "élève",
+        "parent": "parent",
+        "super_admin": "super-administration",
+        "platform_supervisor": "supervision de la plateforme"
+      }
+    },
     "payout_changed": {
       "title": "Coordonnées de paiement modifiées pour {{school}}",
       "body_zelle": "{{name}} a modifié le destinataire des paiements Zelle de {{school}}. Ils sont maintenant envoyés à : {{recipient}}. Si vous ne vous y attendiez pas, ouvrez Comptabilité, Paramètres et vérifiez tout de suite.",

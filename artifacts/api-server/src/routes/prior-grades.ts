@@ -17,6 +17,7 @@
  */
 import { Router, type IRouter, type Response } from "express";
 import { supabaseAdmin } from "../lib/supabase";
+import { peopleExported } from "../lib/peopleWatch";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { logPlatformAction } from "../lib/auditLog";
 import { toCsvCell } from "../lib/tuitionLedgerCore";
@@ -278,6 +279,7 @@ router.get("/prior-grades/export", requireAuth, async (req: AuthenticatedRequest
     ].map((c) => toCsvCell(c as string | number)).join(","));
   }
   logPlatformAction({ action: "prior_grades.exported", performedBy: req.userId, targetType: "school", targetId: schoolId, metadata: { rows: grades.length } });
+  peopleExported(res, grades.map((g) => g.studentId ?? g.pendingEmail));
   res.setHeader("Content-Type", "text/csv; charset=utf-8");
   res.setHeader("Content-Disposition", 'attachment; filename="past-grades.csv"');
   res.send("\uFEFF" + lines.join("\r\n") + "\r\n");
