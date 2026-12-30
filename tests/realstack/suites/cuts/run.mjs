@@ -3,7 +3,7 @@
 // see lab.mjs. actions.mjs says how each action is done; what is checked of it is here.
 //   node suites/cuts/run.mjs [filter]      EXPLORE="<action>" node suites/cuts/run.mjs: looks only
 process.env.DIGEST_EMAIL_DELAY_MS = "0";
-const { ctx, everyCut, justWritten, u, one, lab } = await import("./lab.mjs");
+const { ctx, everyCut, stoppedAt, u, one, lab } = await import("./lab.mjs");
 const { ALL } = await import("./actions.mjs");
 const { check, expect, sql } = ctx;
 const n = (q) => Number(one(q));
@@ -100,10 +100,8 @@ await check("zelle: a course that was paid for is enrolled in and in the books o
 }));
 
 // ── receipts and refund letters (owner's decision, 2026-12-30) ──────────────
-// Money that is written down is written about, once, though nobody does it again. A letter may be
-// missing only when the server stopped while handing it to the mail server: the write that takes it
-// is then among its last ones (the rest of an admission or a Zelle course is written alongside, so
-// more than one cut can fall in that moment).
+// Money that is written down is written about, once, though nobody does it again. One letter may be
+// missing: when the server stopped at the very write that takes it, on its way to the mail server.
 const LETTERS = {
   "paid in cash": ["tuition_ledger_entries", "receipt_mail", "s3"],
   "card tuition": ["tuition_ledger_entries", "receipt_mail", "s3"],
@@ -127,7 +125,7 @@ for (const [name, [table, column, who]] of Object.entries(LETTERS)) {
         const row = JSON.parse(one(`select coalesce((select to_jsonb(x) from ${table} x ${table === "admission_payments" ? "" : "where kind = 'payment'"} limit 1), 'null')`));
         const happened = row && (column === "receipt_mail" || (column === "received_mail" ? row.status === "paid" && !(row.accepted_at && !row.applied_at) : ["refunded", "refund_owed", "kept"].includes(row.status)));
         if (!happened) return got() > 0 && "a letter about money that isn't in the books";
-        if (got() === 0 && String(row[column] ?? "").startsWith("sent:") && justWritten().includes(`PATCH /${table}`) && ++missing <= 4) return null;
+        if (got() === 0 && String(row[column] ?? "").startsWith("sent:") && stoppedAt() === `PATCH /${table}` && ++missing <= 1) return null;
         return got() !== 1 && `${got()} letters (${row[column]}): ${ctx.emails.map((m) => `${m.to} ${m.subject}`).join(", ")}`;
       },
     });

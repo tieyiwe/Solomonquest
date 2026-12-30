@@ -200,15 +200,13 @@ let first = await noCatchUp(await start()), next = await start(), used = 0;
 /** Runs `act` on `server`, which is gone after its k-th write. True when it was over before that. */
 async function cutAfter(k, act, before) {
   let writes = 0, dead = false;
-  lastWrites = [];
   const never = { hold: new Promise(() => {}) };
   let died;
   const gone = new Promise((r) => (died = r));
   gw.fault = (service, m, p) => {
-    if (dead) return never;
+    if (dead) return "never"; // a server that is gone asks for nothing more
     if (service === "storage" || !["POST", "PATCH", "DELETE", "PUT"].includes(m)) return null;
     if (/platform_audit_log|user_activity|usage_events|platform_health|school_change_log|course_audit_log|sq_touch|activity|sq_note_health/.test(p)) return null;
-    lastWrites = [...lastWrites.slice(-3), `${m} ${p.split("?")[0]}`];
     if (++writes !== k) return null;
     dead = true;
     cutAt = `${m} ${p.split("?")[0]}`;
@@ -221,9 +219,9 @@ async function cutAfter(k, act, before) {
   if (dead) await settle(60);
   return { over, answer: r };
 }
-let cutAt = "", lastWrites = [];
-/** The last four writes of the server that was cut off, the one it stopped at last: several go side by side. */
-export const justWritten = () => lastWrites;
+let cutAt = "";
+/** The write the server stopped at. */
+export const stoppedAt = () => cutAt;
 
 /**
  * `setup`: what is there before. `act(server)`: the action. `again(server, k)`: what the
