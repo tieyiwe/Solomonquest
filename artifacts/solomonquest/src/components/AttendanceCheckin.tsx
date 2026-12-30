@@ -105,7 +105,7 @@ export default function AttendanceCheckin({ courses }: AttendanceCheckinProps) {
                     {/* courses.class_date is a DATE column — only show a time when one is present. */}
                     {course.class_date.includes("T") ? ` ${t("course.checkin.atTime", { time: formatTime(course.class_date) })}` : ""}
                   </p>
-                  {error && <p className="text-xs text-destructive mt-1">{error}</p>}
+                  {error && <p role="alert" className="text-xs text-destructive mt-1">{error}</p>}
                 </div>
               </div>
 

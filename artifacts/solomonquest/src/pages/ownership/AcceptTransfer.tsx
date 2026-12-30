@@ -111,7 +111,7 @@ export default function AcceptTransfer() {
                 <div className="space-y-4">
                   <h1 className="font-serif text-[1.75rem] leading-tight text-ink">{t("ownership.accept.docTitle")}</h1>
                   {loadError instanceof ApiError && loadError.status < 500 && loadError.status !== 429
-                    ? <p className="text-sm text-destructive" data-testid="accept-transfer-missing">{ownershipError(loadError)}</p>
+                    ? <p role="alert" className="text-sm text-destructive" data-testid="accept-transfer-missing">{ownershipError(loadError)}</p>
                     : <LoadFailed onRetry={() => void refetch()} />}
                 </div>
               ) : (

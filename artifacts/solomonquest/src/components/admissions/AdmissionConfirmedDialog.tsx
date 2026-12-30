@@ -321,7 +321,7 @@ export function AdmissionConfirmedDialog({
               >
                 {emailStatus === "failed" && (
                   <div className="space-y-2">
-                    {emailError && <p className="text-destructive/90">{emailError}</p>}
+                    {emailError && <p role="alert" className="text-destructive/90">{emailError}</p>}
                     <p>{t("admin.admissions.confirm.emailFailedHint")}</p>
                     <Button size="sm" variant="outline" className="h-9 rounded-full" onClick={resend} disabled={busy !== null}>
                       {busy === "resend" ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="mr-1.5 h-3.5 w-3.5" />}

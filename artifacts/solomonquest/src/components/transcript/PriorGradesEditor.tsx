@@ -168,7 +168,7 @@ export function PriorGradesEditor({ studentId }: { studentId: string }) {
         {isLoading ? (
           <Skeleton className="h-16 w-full" />
         ) : isError && !data ? (
-          <p className="text-sm text-destructive">{t("onboard.editor.loadFailed")}</p>
+          <p role="alert" className="text-sm text-destructive">{t("onboard.editor.loadFailed")}</p>
         ) : rows.length === 0 ? (
           <p className="text-sm text-muted-foreground">
             {t("onboard.editor.empty")}{" "}

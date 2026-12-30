@@ -56,6 +56,34 @@ export async function round5Journeys(env) {
     expect(issues.length === 0, issues.join("\n     "));
   });
 
+  // The card is only there on a day with class: the button sweep met it once, when midnight came by.
+  await check("r5: a class today, on any day of the week: a check-in that is refused or gets no answer is said aloud, and can be tried again", async () => {
+    const issues = [];
+    const { c, page } = await open("s1", null, { dev: "iPhone SE" });
+    const today = new Date().toISOString().slice(0, 10);
+    await page.route("**/api/attendance/my-today", (r) => r.fulfill({ json: { courses: [{ id: u("cA1"), title: "QX class", today, startsAt: null, status: null, checkedInAt: null }] } }));
+    let answer = (r) => r.fulfill({ status: 503, json: { error: "Service temporarily unavailable. Please try again." } });
+    await page.route("**/api/attendance/checkin", (r) => answer(r));
+    await page.goto(`${BASE}/dashboard/student`, { waitUntil: "load" });
+    const button = page.getByRole("button", { name: "Check In" });
+    await button.waitFor();
+    for (const [what, how] of [["refused", answer], ["no answer", (r) => r.abort()]]) {
+      answer = how;
+      await button.click();
+      await settle(page, 600);
+      const said = (await page.locator("main [role=alert]").allInnerTexts()).join(" ").trim();
+      if (!said) issues.push(`${what}: nothing is announced`);
+      if (!(await button.isEnabled())) issues.push(`${what}: it can't be tried again`);
+    }
+    answer = (r) => r.fulfill({ json: { success: true, checked_in_at: new Date().toISOString() } });
+    await button.click();
+    await settle(page, 600);
+    if (await button.count()) issues.push("checked in, and the button is still there");
+    if (await page.locator("main [role=alert]").count()) issues.push("checked in, and the old error is still there");
+    await c.close();
+    expect(issues.length === 0, issues.join("\n     "));
+  });
+
   await check("r5: a mark whose answer got lost: typing it again, or another, is not \"someone else marked it\"; in the lists and in the gradebook", async () => {
     const issues = [];
     for (const [label, at] of [["course page", `/dashboard/teacher/courses/${u("cA")}`], ["Assignments", `/dashboard/teacher/assignments?assignment=${u("essay")}`], ["gradebook", "/dashboard/teacher/gradebook"]]) for (const again of ["61", "62"]) {

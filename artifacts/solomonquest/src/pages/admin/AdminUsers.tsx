@@ -1506,7 +1506,7 @@ function InvitationsTab({
   if (fetchError) {
     return (
       <div className="text-center py-12 text-muted-foreground">
-        <p className="text-sm text-destructive">{fetchError}</p>
+        <p role="alert" className="text-sm text-destructive">{fetchError}</p>
       </div>
     );
   }

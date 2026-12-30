@@ -444,7 +444,7 @@ function PendingTab({ ready }: { ready: boolean }) {
 
   if (!ready) return <SetupPrompt compact />;
   if (isLoading) return <LoadingRows rows={4} />;
-  if (error) return <p className="text-sm text-destructive">{(error as Error).message}</p>;
+  if (error) return <p role="alert" className="text-sm text-destructive">{(error as Error).message}</p>;
   const rows = data?.pending ?? [];
   if (rows.length === 0) {
     return <EmptyState icon={CheckCircle2} title={t("admin.certificates.nothingPending")} description={t("admin.certificates.nothingPendingDesc")} />;
@@ -688,7 +688,7 @@ function IssuedTab({ ready }: { ready: boolean }) {
       {isLoading ? (
         <LoadingRows rows={4} />
       ) : error ? (
-        <p className="text-sm text-destructive">{(error as Error).message}</p>
+        <p role="alert" className="text-sm text-destructive">{(error as Error).message}</p>
       ) : rows.length === 0 ? (
         <EmptyState icon={Award} title={data?.length ? t("admin.certificates.noMatch") : t("admin.certificates.noneIssued")} compact />
       ) : (

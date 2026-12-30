@@ -407,7 +407,7 @@ export function TranscriptDocument({ studentId: studentIdProp, bare }: StudentTr
           <Card className="border-destructive/30">
             <CardContent className="text-center py-12">
               <AlertCircle className="h-10 w-10 mx-auto text-destructive/60 mb-3" />
-              <p className="font-semibold text-destructive">{t("student.transcript.loadFailed")}</p>
+              <p role="alert" className="font-semibold text-destructive">{t("student.transcript.loadFailed")}</p>
               <p className="text-sm text-muted-foreground mt-1">
                 {error?.message || t("student.transcript.unexpected")}
               </p>

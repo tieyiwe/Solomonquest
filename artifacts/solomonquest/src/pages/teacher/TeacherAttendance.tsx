@@ -406,7 +406,7 @@ function SummaryPanel({ courseId, title, onOpenDate }: { courseId: string; title
       cancelled = true;
     };
   }, [courseId]);
-  if (error) return <p className="text-sm text-destructive">{error}</p>;
+  if (error) return <p role="alert" className="text-sm text-destructive">{error}</p>;
   if (!data) return <LoadingRows rows={4} />;
   return (
     <div className="space-y-4">

@@ -98,7 +98,7 @@ export function StudentDetailDialog({
         )}
 
         {!loading && error && (
-          <p className="text-sm text-destructive py-6 text-center">{error}</p>
+          <p role="alert" className="text-sm text-destructive py-6 text-center">{error}</p>
         )}
 
         {!loading && !error && detail && (
