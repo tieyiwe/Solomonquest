@@ -114,6 +114,16 @@ async function runApiCleanupIfDue(): Promise<void> {
   if (leavers) logger.warn({ err: leavers.message }, "[retention] course_leavers cleanup skipped");
   await pruneHealthLog();
   await pruneAnnouncements();
+  await pruneDailyCounts();
+}
+
+/** What was used and opened per day (daily-limits.sql): only today's counts. A missing table is fine. */
+async function pruneDailyCounts(): Promise<void> {
+  const old = new Date(Date.now() - 3 * 86_400_000).toISOString().slice(0, 10);
+  for (const table of ["daily_use", "people_reads"]) {
+    const { error } = await supabaseAdmin.from(table).delete().lt("day", old);
+    if (error) logger.warn({ err: error.message }, `[retention] ${table} cleanup skipped`);
+  }
 }
 
 /** platform_health_log and platform_announcements (platform-controls.sql); missing tables are fine. */

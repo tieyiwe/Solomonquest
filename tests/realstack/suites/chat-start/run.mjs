@@ -23,6 +23,7 @@ import path from "node:path";
 import { makeCtx } from "../../realctx.mjs";
 import { alias, tokenFor } from "../../harness.mjs";
 import { seedObject as coreSeed } from "../seed-core.mjs";
+import { gw } from "../../gateway.mjs";
 
 const HERE = path.dirname(new URL(import.meta.url).pathname);
 const MIGRATION = fs.readFileSync(path.join(HERE, "../../../../chat-direct-channels.sql"), "utf8");
@@ -62,7 +63,10 @@ const ctx = await makeCtx({
                ('${q("eA")}', '${q("sA")}', 'teacher'),
                ('${q("two1")}', '${q("sA")}', 'teacher'),
                ('${q("two2")}', '${q("sA")}', 'student')
-             on conflict (user_id, school_id) do update set role = excluded.role;`);
+             on conflict (user_id, school_id) do update set role = excluded.role;
+             delete from platform_settings where key like 'live:%';
+             -- One person may use the whole of the school's day here (25 % otherwise): the school's limit is what most checks are about.
+             insert into platform_settings (key, value) values ('live:aiPersonSharePercent', '100'::jsonb);`);
   },
 });
 const { call, check, expect, ok, show, sql, A } = ctx;
@@ -516,6 +520,34 @@ await check("translation: requests sent at the same moment share the day's limit
     expect(rs.some((x) => x.json.notice === "daily_limit"), "nobody was told about the limit");
   });
   sql("delete from chat_message_translations");
+});
+
+await check("translation: one person uses at most their share of the school's day; what fits is translated, the rest is said, the others go on", async () => {
+  await withModel((items) => inPortuguese(items), async (sent) => {
+    sql("delete from chat_message_translations");
+    const r = ok(await start("adminA", "s1"), "start");
+    ok(await call("PUT", "/super-admin/advanced-settings", "super", { key: "aiPersonSharePercent", value: 5 }), "5 % of 300,000 is 15,000");
+    const ids = written(r.id, Array.from({ length: 8 }, (_, i) => longText(500 + i, 3500)));
+    const size = Number(one(`select length(content) from chat_messages where id = '${ids[0]}'`));
+    const ask = async (who, some) => ok(await call("POST", "/chat/translate", who, { messageIds: some, target: "pt" }), "translate");
+    // Two requests at the same moment share it.
+    const both = await Promise.all([ask("adminA", ids.slice(0, 3)), ask("adminA", ids.slice(3, 6))]);
+    const done = both.flatMap((t) => Object.values(t.results)).filter((x) => x.status === "translated").length;
+    expect(done === Math.floor(15_000 / size) && charsSent(sent) <= 15_000, `${done} of 6 translated, ${charsSent(sent)} characters sent, the share is 15,000`);
+    expect(both.some((t) => t.notice === "person_limit"), "nobody was told: " + JSON.stringify(both.map((t) => t.notice)));
+    const again = await ask("adminA", ids);
+    expect(Object.values(again.results).filter((x) => x.status === "translated").length === done && again.notice === "person_limit", "what is translated already is still shown: " + JSON.stringify(again).slice(0, 200));
+    // A short one still fits in what is left; the other person has a share of their own.
+    const [short] = written(r.id, ["Good morning, how are you today?"]);
+    expect((await ask("adminA", [short])).results[short].status === "translated", "a short one that fits");
+    const other = await ask("s1", ids.slice(6));
+    expect(Object.values(other.results).every((x) => x.status === "translated") && !other.notice, "somebody else: " + JSON.stringify(other).slice(0, 200));
+    expect(one(`select used from daily_use where user_id = '${u("s1")}' and kind = 'translation'`) === String(size * 2), `their count (${size} each, ${u("s1")}): ` + one("select json_agg(d) from daily_use d"));
+    // Without the count (the SQL file not run, no answer): as before, nothing is held back.
+    gw.failRest = (m, p) => /sq_take_daily/.test(p);
+    try { expect(Object.values((await ask("adminA", ids)).results).every((x) => x.status === "translated"), "held back without a count"); } finally { gw.failRest = null; }
+  });
+  ok(await call("PUT", "/super-admin/advanced-settings", "super", { key: "aiPersonSharePercent", value: 100 }), "back");
 });
 
 await check("translation: a message's own language is remembered, so its readers cost nothing; an edit forgets it", async () => {

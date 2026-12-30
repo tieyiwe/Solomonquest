@@ -31,6 +31,7 @@ import { PresenceHeartbeat } from "@/components/PresenceHeartbeat";
 import { SkipLink } from "@/components/layout/SkipLink";
 import { DocumentTitle } from "@/components/layout/DocumentTitle";
 import { OtherSchoolNotice, SchoolChangeWatcher, SchoolFromLink, SchoolSwitchCover } from "@/components/schools/SchoolChangeWatcher";
+import { KeptForms } from "@/components/schools/KeptForms";
 
 /** HTTP status carried by a failed query's error, if any (ApiError from the
  *  generated client, or the ad-hoc `{ status }` errors some pages throw). */
@@ -198,6 +199,7 @@ function App() {
                   {!helping && <LanguageWelcome />}
                   {!helping && <TestModeSwitcher />}
                   <SchoolChangeWatcher />
+                  {!helping && <KeptForms />}
                   {!helping && <SchoolFromLink />}
                   {!helping && <OtherSchoolNotice />}
                   <SchoolSwitchCover />

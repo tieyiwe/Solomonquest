@@ -7,6 +7,7 @@ import { supabaseAdmin } from "../lib/supabase";
 import { memberIdsWithRole } from "../lib/memberships";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { createInvitation, linkOrInviteParents } from "./invitations";
+import { invitationsLeft } from "../lib/platformLimits";
 import { courseLimit } from "../lib/platformLimits";
 import { schoolRolesOf } from "../lib/tenant";
 import { memberNumberKey, usersByMemberNumbers } from "../lib/memberNumbers";
@@ -38,7 +39,9 @@ import {
 //              POST /bulk/invitations/send emails them later. Re-importing
 //              is safe: a row matching a pending invitation (by email) or a
 //              student of the school (by email or student ID) updates it
-//              instead of adding a second one.
+//              instead of adding a second one. `parentNames` (optional) is only
+//              compared with the accounts the parent addresses already have:
+//              a different name is a warning, nothing of it is stored.
 //   courses  → course rows, like POST /courses.
 //   prior-grades → past grades (prior-grades.sql) for students of the
 //              school or people with a pending invitation; same student +
@@ -99,6 +102,15 @@ class RowIssues {
 /** "a; b | c" → ["a","b","c"] */
 function splitList(v: string): string[] {
   return v.split(/[;|]/).map((x) => x.trim()).filter(Boolean);
+}
+
+/** A row's parents as written: each address with the name in the same place ("a@x; b@x" and "Ana; João"). */
+function parentPairs(r: Record<string, unknown>): { email: string; name: string }[] {
+  const names = s(r.parentNames ?? r.parent_names, 2000).split(/[;|]/).map((x) => x.trim());
+  const emails = s(r.parentEmails ?? r.parent_emails, 2000).replace(/,/g, ";").split(/[;|]/).map((x) => x.trim());
+  // Addresses between commas, names too: "Ana Silva, João Silva" (one address: "Silva, Ana" is one name).
+  const list = names.length === 1 && emails.length > 1 && names[0].split(",").length === emails.length ? names[0].split(",").map((x) => x.trim()) : names;
+  return emails.map((email, i) => ({ email, name: list[i] ?? "" }));
 }
 
 // Every lookup of an import must be answered (must): "not known" read as "not
@@ -239,6 +251,14 @@ async function validateStudents(schoolId: string, rows: Record<string, unknown>[
     byEmailList.filter((m) => m.email && rolesHere.has(m.id)).map((m) => [key(m.email as string), String(rolesHere.get(m.id) ?? "member")])
   );
 
+  // Whose account a parent's address opens, when the file names the parent: they
+  // see the child the moment the address is linked. Someone who isn't in this
+  // school stays unnamed (another school's list is not ours to read out).
+  const named = Array.from(new Set(rows.flatMap((r) => parentPairs(r).filter((p) => p.name).map((p) => key(p.email))).filter((e) => EMAIL_RX.test(e))));
+  const parentAccounts = await profilesBy("email", named);
+  const parentRoles = await schoolRolesOf(parentAccounts.map((p) => p.id), schoolId);
+  const parentByEmail = new Map(parentAccounts.filter((p) => p.email).map((p) => [key(p.email as string), { name: fullName(p), here: parentRoles.has(p.id) }]));
+
   const seen = new Map<string, number>();
   return rows.map((r, i) => {
     const iss = new RowIssues();
@@ -319,11 +339,21 @@ async function validateStudents(schoolId: string, rows: Record<string, unknown>[
     }
 
     const parents: string[] = [];
-    for (const pe of splitList(parentEmails.replace(/,/g, ";"))) {
+    const pairs = parentPairs(r);
+    for (const { email: pe, name: parentName } of pairs) {
+      if (!pe) continue;
       const e = key(pe);
       if (!EMAIL_RX.test(e)) iss.error("bad_parent_email", `"${pe}" is not a valid parent email`, { email: pe });
       else if (e === email) iss.error("parent_is_student", "A parent email can't be the student's own email");
-      else if (!parents.includes(e)) parents.push(e);
+      else if (!parents.includes(e)) {
+        parents.push(e);
+        // Two parents written in the other order are still these two.
+        const account = parentName ? parentByEmail.get(e) : undefined;
+        if (account && pairs.every((p) => !p.name || namesDiffer(p.name, account.name))) {
+          if (account.here) iss.warn("parent_other_name", `The file says ${parentName}, but ${e} is ${account.name}'s account. Check the address: that person will see this student`, { file: parentName, email: e, name: account.name });
+          else iss.warn("parent_other_account", `The file says ${parentName}, but ${e} already has an account in another name. Check the address: that person will be asked to join as a parent`, { file: parentName, email: e });
+        }
+      }
     }
     if (parents.length > 4) iss.error("too_many_parents", "At most 4 parent emails per student", { max: 4 });
 
@@ -424,7 +454,9 @@ async function commitStudents(req: AuthenticatedRequest, schoolId: string, rows:
         ? await linkOrInviteParents({ studentId: v.profileId, schoolId, emails: v.parents, invitedBy, sendEmail })
         : [];
       // Said, and importing the file again puts it right (it was reported as "unchanged").
-      if (notAdded || parents.some((p) => p.outcome === "failed")) { results.push({ row: v.row, label, success: false, error: "Could not be saved", id: v.profileId }); continue; }
+      const over = parents.find((p) => p.code === "invitation_limit");
+      if (notAdded || parents.some((p) => p.outcome === "failed" && p !== over && p.code !== "invitation_limit")) { results.push({ row: v.row, label, success: false, error: "Could not be saved", id: v.profileId }); continue; }
+      if (over) { results.push({ row: v.row, label, success: false, code: over.code, error: over.error, id: v.profileId }); continue; }
       const changed = added > 0 || parents.some((p) => p.outcome === "linked" || p.outcome === "invited");
       results.push({ row: v.row, label, success: true, id: v.profileId, action: changed ? "student_updated" : "unchanged" });
     }
@@ -628,7 +660,7 @@ router.post("/bulk-import/:kind/validate", requireAuth, async (req: Authenticate
   if (!rows) return;
   try {
     const kind = one(req.params.kind);
-    if (kind === "students") { res.json({ rows: await validateStudents(schoolId, rows) }); return; }
+    if (kind === "students") { res.json({ rows: await validateStudents(schoolId, rows), invitations: await invitationsLeft(schoolId) }); return; }
     if (kind === "courses") { res.json({ rows: await validateCourses(schoolId, rows) }); return; }
     if (kind === "prior-grades") {
       // `values` is internal (what the commit writes).

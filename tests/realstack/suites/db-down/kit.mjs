@@ -6,7 +6,7 @@ import { gw } from "../../gateway.mjs";
 import { reset } from "../../harness.mjs";
 
 // Side effects nobody loses anything by (logs, notices, presence, counters): not compared.
-const NOISE = new Set(["activity_log", "platform_health_log", "platform_audit_log", "platform_audit_logs", "audit_logs", "notifications", "notification_outbox", "user_activity", "chat_message_edits", "user_sessions", "keepalive", "scheduled_job_runs", "platform_usage_daily", "feature_usage_daily", "tuition_reminders", "notification_events", "attendance_audit"]);
+const NOISE = new Set(["activity_log", "platform_health_log", "platform_audit_log", "platform_audit_logs", "audit_logs", "notifications", "notification_outbox", "user_activity", "chat_message_edits", "user_sessions", "keepalive", "scheduled_job_runs", "platform_usage_daily", "feature_usage_daily", "tuition_reminders", "notification_events", "attendance_audit", /* counts of the day: one that can't be made refuses nobody */ "daily_use", "people_reads"]);
 // The General channel is joined on the side: opening the chat adds whoever is missing (routes/chat.ts).
 // The marks are what counts; the day's session row and the alerts are worked out again at the next save.
 const HEALS = new Set(["chat_channels", "chat_channel_members", "attendance_sessions", "attendance_alerts"]);

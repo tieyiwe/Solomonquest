@@ -36,11 +36,17 @@ export interface Controls {
   maxSchoolsPerAdmin: number;
   maxStudentsPerSchool: number;
   maxCoursesPerSchool: number;
+  /** Invitation e-mails one school sends in a day (UTC); 0 = no limit. */
+  maxInvitationsPerDay: number;
   passwordMinLength: number;
   maxUploadSizeMb: number;
   aiMessagesPer10Min: number;
+  /** The most of a school's daily assistant and translation allowance one person may use, in percent; 100 = all of it. */
+  aiPersonSharePercent: number;
   defaultEnabledFeatures: Record<string, boolean>;
   supportEmail: string;
+  /** From how many different people's data one account opens in a day somebody is told (lib/peopleWatch.ts); 0 = never. */
+  peopleAlertFrom: number;
 }
 export type ControlKey = keyof Controls;
 
@@ -50,11 +56,14 @@ export const CONTROL_DEFAULTS: Controls = {
   maxSchoolsPerAdmin: 0,
   maxStudentsPerSchool: 0,
   maxCoursesPerSchool: 0,
+  maxInvitationsPerDay: 3000,
   passwordMinLength: PASSWORD_MIN,
   maxUploadSizeMb: 10,
   aiMessagesPer10Min: 15,
+  aiPersonSharePercent: 25,
   defaultEnabledFeatures: Object.fromEntries(FEATURE_KEYS.map((k) => [k, true])),
   supportEmail: "",
+  peopleAlertFrom: 100,
 };
 
 /** Lowest and highest value of each number; 0 is allowed too where it means "no limit". */
@@ -62,10 +71,13 @@ export const CONTROL_RANGES = {
   maxSchoolsPerAdmin: { min: 1, max: 100, zero: true },
   maxStudentsPerSchool: { min: 1, max: 1_000_000, zero: true },
   maxCoursesPerSchool: { min: 1, max: 100_000, zero: true },
+  maxInvitationsPerDay: { min: 1, max: 100_000, zero: true },
   passwordMinLength: { min: PASSWORD_MIN, max: 32, zero: false },
   // Files pass through the server's memory: 10 MB is the most it takes (lib/uploadLimits.ts).
   maxUploadSizeMb: { min: 1, max: 10, zero: false },
   aiMessagesPer10Min: { min: 1, max: 100, zero: false },
+  aiPersonSharePercent: { min: 5, max: 100, zero: false },
+  peopleAlertFrom: { min: 20, max: 10_000, zero: true },
 } as const;
 
 const isNumberKey = (k: ControlKey): k is keyof typeof CONTROL_RANGES => k in CONTROL_RANGES;

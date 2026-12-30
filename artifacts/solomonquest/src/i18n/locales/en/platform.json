@@ -2,6 +2,7 @@
   "refused": {
     "maintenance": "SolomonQuest is closed for maintenance. Please try again in a little while.",
     "studentLimit": "This school has reached the most students it can have on the platform. The platform team can raise the limit.",
+    "invitationLimit": "Your school has sent all the invitations it can send in one day. There are none left today; the next ones can go out from {{time}} your time. The platform team can raise the limit.",
     "courseLimit": "This school has reached the most courses it can have on the platform. The platform team can raise the limit.",
     "schoolLimit": "You already own as many schools as one person can have on the platform. The platform team can raise the limit.",
     "registrationClosed": "New schools can't sign up right now. Please try again later.",

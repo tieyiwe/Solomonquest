@@ -1228,7 +1228,7 @@ export default function StudentQuizTake() {
 
   return (
     <StudentLayout focus>
-      <div className="max-w-3xl mx-auto space-y-4 pb-24 sm:pb-0">
+      <div data-not-kept="" className="max-w-3xl mx-auto space-y-4 pb-24 sm:pb-0">
         {/* Status bar: stays under the top bar (as high as in StudentLayout, notch included) while scrolling a long question. */}
         <div className="sticky top-[calc(3.5rem+env(safe-area-inset-top,0px))] z-10 -mx-4 px-4 py-2 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/85 border-b sm:static sm:mx-0 sm:px-0 sm:border-0 sm:bg-transparent sm:backdrop-blur-none">
           <div className="flex items-center justify-between gap-3">

@@ -651,6 +651,22 @@
       "wrong_codes_title": "Transferência da escola cancelada: códigos errados",
       "wrong_codes_body": "{{name}} digitou um código de transferência errado {{count}} vezes, então a transferência de {{school}} foi cancelada. Se você não compartilhou o código com essa pessoa, gere um novo código em Configurações."
     },
+    "many_people": {
+      "title": "{{name}} abriu os dados de muitas pessoas",
+      "body_school": "{{name}} ({{role}}) abriu ou baixou os dados de {{count}} pessoas diferentes em {{school}} hoje ({{time}}). É mais do que o normal para esta conta.",
+      "body_console": "{{name}} ({{role}}) abriu ou baixou os dados de {{count}} pessoas diferentes pelo console da plataforma hoje ({{time}}). É mais do que o normal para esta conta.",
+      "todo_owner": "Se faz parte do trabalho dessa pessoa, não há nada a fazer. Se não, pergunte a ela. Se ela não souber de nada, alguém pode estar usando a conta: suspenda-a em Usuários, peça a troca da senha e veja o Registro de auditoria. Nada foi bloqueado.",
+      "todo_platform": "Se faz parte do trabalho dessa pessoa, não há nada a fazer. Se não, pergunte a ela. Se ela não souber de nada, alguém pode estar usando a conta: suspenda-a, peça a troca da senha e veja o Registro de auditoria. Nada foi bloqueado.",
+      "role": {
+        "admin": "administração",
+        "teacher": "docente",
+        "staff": "equipe",
+        "student": "estudante",
+        "parent": "responsável",
+        "super_admin": "superadministração",
+        "platform_supervisor": "supervisão da plataforma"
+      }
+    },
     "payout_changed": {
       "title": "Dados de pagamento alterados em {{school}}",
       "body_zelle": "{{name}} alterou o destino dos pagamentos por Zelle de {{school}}. Agora vão para: {{recipient}}. Se não esperava esta alteração, abra Contabilidade, Definições e verifique de imediato.",

@@ -651,6 +651,22 @@
       "wrong_codes_title": "Transferencia de la escuela cancelada: códigos incorrectos",
       "wrong_codes_body": "{{name}} escribió un código de transferencia incorrecto {{count}} veces, así que se canceló la transferencia de {{school}}. Si no le diste el código, crea un código nuevo en Configuración."
     },
+    "many_people": {
+      "title": "{{name}} abrió los datos de muchas personas",
+      "body_school": "{{name}} ({{role}}) abrió o descargó los datos de {{count}} personas distintas en {{school}} hoy ({{time}}). Es más de lo habitual para esta cuenta.",
+      "body_console": "{{name}} ({{role}}) abrió o descargó los datos de {{count}} personas distintas desde la consola de la plataforma hoy ({{time}}). Es más de lo habitual para esta cuenta.",
+      "todo_owner": "Si es parte de su trabajo, no hay nada que hacer. Si no, pregúntale. Si no sabe nada, puede que alguien esté usando su cuenta: suspéndela en Usuarios, haz que se cambie la contraseña y revisa el Registro de auditoría. No se bloqueó nada.",
+      "todo_platform": "Si es parte de su trabajo, no hay nada que hacer. Si no, pregúntale. Si no sabe nada, puede que alguien esté usando su cuenta: suspéndela, haz que se cambie la contraseña y revisa el Registro de auditoría. No se bloqueó nada.",
+      "role": {
+        "admin": "administración",
+        "teacher": "docente",
+        "staff": "personal",
+        "student": "estudiante",
+        "parent": "padre o madre",
+        "super_admin": "superadministración",
+        "platform_supervisor": "supervisión de la plataforma"
+      }
+    },
     "payout_changed": {
       "title": "Datos de pago modificados en {{school}}",
       "body_zelle": "{{name}} cambió el destino de los pagos por Zelle de {{school}}. Ahora se envían a: {{recipient}}. Si no lo esperaba, abra Contabilidad, Configuración y revíselo de inmediato.",

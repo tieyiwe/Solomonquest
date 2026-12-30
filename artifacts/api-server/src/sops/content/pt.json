@@ -154,6 +154,7 @@
         "A pessoa aparece na aba certa de Usuários."
       ],
       "problems": [
+        { "q": "Aparece que os convites de hoje acabaram.", "a": "Uma escola pode enviar uma certa quantidade de e-mails de convite por dia. Os demais podem sair quando o novo dia começar (meia-noite UTC); se a escola for muito grande, peça à equipe da plataforma para aumentar o limite." },
         { "q": "A pessoa não recebeu o e-mail.", "a": "Peça que confira a caixa de spam. Se aparecer Expirado, exclua o convite e envie outro." },
         { "q": "Convidei alguém com a função errada.", "a": "Exclua o convite pendente na aba Convites e convide de novo. Depois que a pessoa entrar, use Alterar função." },
         { "q": "Alguém diz que Entre na sua escola não o tornou membro.", "a": "Agora a entrada é por inscrição: Entrar na sua escola abre o formulário de inscrição, e a conta é criada quando você aprova. Se as inscrições estiverem fechadas, a página oferece a sua lista de espera; para admitir alguém já, envie um convite aqui." }
@@ -168,7 +169,7 @@
       ],
       "steps": [
         { "action": "Abra Importação em massa e escolha Alunos ou Cursos.", "where": "Importação em massa" },
-        { "action": "Faça a primeira linha do arquivo coincidir com os nomes de coluna mostrados em Formato do CSV." },
+        { "action": "Faça a primeira linha do arquivo coincidir com os nomes de coluna mostrados em Formato do CSV.", "tip": "Opcional: adicione parent_names ao lado de parent_emails (mesma ordem, separados por ;). Se um e-mail já tiver uma conta em outro nome, a verificação avisa antes de importar." },
         { "action": "Toque na área de envio (ou arraste o arquivo para ela)." },
         { "action": "Leia a verificação. Nada foi salvo ainda. Mude para Problemas para ver só as linhas com erro.", "tip": "Corrija os erros na planilha e toque em Recomeçar, ou importe agora as linhas corretas." },
         { "action": "Toque em Convidar (alunos) ou Criar (cursos). As linhas válidas entram; as com erro são puladas." },
@@ -690,6 +691,7 @@
         "Você consegue abrir o painel de cada escola."
       ],
       "problems": [
+        { "q": "Eu estava preenchendo um formulário quando a escola mudou em outra aba.", "a": "Ele fica guardado no seu dispositivo para a escola em que você escrevia. Volte a essa escola e abra o mesmo formulário: o que você escreveu reaparece. Nada é enviado sozinho. Senhas e arquivos não são guardados, e sair da conta apaga tudo." },
         { "q": "Não vejo Todas as minhas escolas.", "a": "Aparece quando você é administrador de duas ou mais escolas." },
         { "q": "Um aluno estuda em duas escolas. Quais notas eu vejo?", "a": "Só as da escola em que você está trabalhando: históricos, códigos de compartilhamento, relatórios de progresso e a visão dos responsáveis mostram os cursos e notas dessa escola. O aluno continua vendo todas as suas." },
         { "q": "Não consigo usar Ver como nem o Modo de teste com alguém que está em duas escolas.", "a": "É de propósito: uma sessão como essa pessoa poderia ser usada na outra escola dela. Só um administrador da plataforma pode visualizar como ela." },
@@ -762,6 +764,7 @@
         "As Permissões por função seguem a política da escola."
       ],
       "problems": [
+        { "q": "Recebi um aviso de que alguém abriu os dados de muitas pessoas.", "a": "Uma conta abriu ou baixou em um dia os dados de muito mais pessoas do que o normal. Nada foi bloqueado. Pergunte à pessoa; se não foi ela, suspenda a conta em Usuários, peça a troca da senha e veja o Registro de auditoria." },
         { "q": "Acho que alguém usou uma conta que não é sua.", "a": "Redefina a senha dela em Usuários, confira o Registro de auditoria e avise a equipe da plataforma." },
         { "q": "Diz Muitas senhas erradas.", "a": "Ações que pedem sua senha, como excluir um programa ou um curso, permitem 5 tentativas erradas e depois bloqueiam por 15 minutos. Aguarde e tente de novo. Esqueceu? Use Esqueceu a senha? na página de entrada." },
         { "q": "O Modo de teste de um testador parou de funcionar.", "a": "O Modo de teste só funciona para uma conta que pertence a uma única escola. Se o testador entrou em outra escola, use uma conta de teste que pertença só à sua." }
@@ -1446,9 +1449,9 @@
       "summary": "Limites das escolas, novas escolas, senhas, tamanho de arquivos, assistente de IA e e-mail de suporte.",
       "before": [],
       "steps": [
-        { "action": "Defina quantas escolas uma pessoa pode ter, e quantos alunos e cursos uma escola pode ter. 0 quer dizer sem limite.", "where": "Admin da plataforma > Configurações da plataforma", "tip": "Ninguém que já está lá é removido. O limite só impede novos." },
+        { "action": "Defina quantas escolas uma pessoa pode ter, quantos alunos e cursos uma escola pode ter, e quantos convites ela pode enviar por dia. 0 quer dizer sem limite.", "where": "Admin da plataforma > Configurações da plataforma", "tip": "Ninguém que já está lá é removido. O limite só impede novos." },
         { "action": "Desligue o cadastro de escolas enquanto não puder receber novas. Os pedidos já feitos ainda podem ser decididos." },
-        { "action": "Defina o e-mail de suporte, quanto tempo o app pode ficar parado antes de bloquear, o tamanho mínimo da senha, o maior arquivo e as mensagens de IA.", "where": "Admin da plataforma > Configurações avançadas", "warning": "Aumente o tamanho da senha no Supabase também: Authentication > Sign In / Providers > Email. A confirmação de e-mail também é definida lá." },
+        { "action": "Defina o e-mail de suporte, quanto tempo o app pode ficar parado antes de bloquear, o tamanho mínimo da senha, o maior arquivo, os limites de IA e a partir de quantas pessoas abertas em um dia um aviso é enviado.", "where": "Admin da plataforma > Configurações avançadas", "warning": "Aumente o tamanho da senha no Supabase também: Authentication > Sign In / Providers > Email. A confirmação de e-mail também é definida lá." },
         { "action": "Escolha com quais recursos as novas escolas começam. As que já existem ficam como estão." }
       ],
       "done": [

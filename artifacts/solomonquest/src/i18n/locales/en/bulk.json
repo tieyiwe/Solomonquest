@@ -60,6 +60,7 @@
     "changed": "Changed by someone else meanwhile. Refresh and try again.",
     "busy": "This action is already running. Wait for it to finish.",
     "rate_limited": "Too many bulk actions. Wait a few minutes and try again.",
+    "invitation_limit": "Not sent: the school has used today's invitations. It can be sent once the new day starts (midnight UTC).",
     "stopped": "Stopped before this one",
     "program_deleted": "This program is in Deleted programs. Restore it first.",
     "program_gone": "The program this person applied for was deleted for good, so approving would enroll them in nothing. Reject the application, or invite them to another program.",

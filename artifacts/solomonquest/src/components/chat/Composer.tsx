@@ -308,6 +308,7 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
           {placeholder}
         </label>
         <textarea
+          data-not-kept=""
           id={`composer-${channelKey}`}
           ref={taRef}
           rows={1}

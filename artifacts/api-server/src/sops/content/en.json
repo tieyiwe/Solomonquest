@@ -189,6 +189,7 @@
         "The person appears on the right tab of Users."
       ],
       "problems": [
+        { "q": "It says today's invitations are used up.", "a": "A school can send a set number of invitation emails a day. The rest can go out when the new day starts (midnight UTC); for a very large school, ask the platform team to raise it." },
         { "q": "They never got the email.", "a": "Ask them to check spam. If it shows Expired, delete the invitation and send a new one." },
         { "q": "I invited someone with the wrong role.", "a": "Delete the pending invitation on the Invitations tab and invite them again. After they join, use Change Role instead." },
         { "q": "Someone says Join your school didn't make them a member.", "a": "Joining is by application now: Join your school opens your application form, and the account is created when you approve it. If applications are closed, the page offers your waiting list instead; to let someone in right away, send an invitation here." }
@@ -209,7 +210,7 @@
       ],
       "steps": [
         { "action": "Open Bulk Import and choose Students or Courses.", "where": "Bulk Import", "link": "/dashboard/admin/bulk-import" },
-        { "action": "Make the first row of your file match the column names shown under CSV format." },
+        { "action": "Make the first row of your file match the column names shown under CSV format.", "tip": "Optional: add parent_names next to parent_emails (same order, separated by ;). If an address already has an account in another name, the check says so before anything is imported." },
         { "action": "Tap the upload box (or drag your file onto it)." },
         { "action": "Read the check. Nothing is saved yet. Switch to Problems to see only rows with errors.", "tip": "Fix errors in your spreadsheet and tap Start over, or import the good rows now." },
         { "action": "Tap Invite (students) or Create (courses). Valid rows go in; rows with errors are skipped." },
@@ -945,6 +946,7 @@
         "You can open each school's dashboard."
       ],
       "problems": [
+        { "q": "I was filling in a form when the school changed in another tab.", "a": "It's kept on your device for the school you were writing it in. Go back to that school and open the same form: what you wrote goes back in. It's never sent by itself. Passwords and files aren't kept, and signing out removes it." },
         { "q": "I don't see All my schools.", "a": "It appears once you are an admin of two or more schools." },
         { "q": "A student studies at two schools. Which grades do I see?", "a": "Only those of the school you're working in: its transcripts, share codes, progress reports and parent overview show that school's courses and grades. The student still sees all of theirs." },
         { "q": "I can't use View As or Test Mode with someone who is in two schools.", "a": "That's on purpose: a session as them could be used in their other school. Only a platform administrator can view as them." },
@@ -1065,6 +1067,7 @@
         "Role Permissions match your school's policy."
       ],
       "problems": [
+        { "q": "I got a notice that someone opened many people's data.", "a": "One account opened or downloaded far more people than it usually does in a day. Nothing was blocked. Ask the person; if it wasn't them, suspend the account under Users, have the password changed and look through the Audit Log." },
         { "q": "I think an account was used by someone else.", "a": "Reset its password from Users, check the Audit Log, and tell the platform team." },
         { "q": "It says Too many wrong passwords.", "a": "Actions that ask for your password, such as deleting a program or a course, allow 5 wrong tries and then lock for 15 minutes. Wait, then try again. Forgot it? Use Forgot password? on the sign-in page." },
         { "q": "A tester's Test Mode stopped working.", "a": "Test Mode only works for an account that belongs to one school. If the tester joined another school, use a test account that belongs only to yours." }
@@ -1823,9 +1826,9 @@
       "summary": "School limits, new schools, passwords, file size, the AI assistant and the support address.",
       "before": [],
       "steps": [
-        { "action": "Set how many schools one person may own, and how many students and courses a school may have. 0 means no limit.", "where": "Platform Admin > Platform Settings", "link": "/super_admin?section=platform-settings", "tip": "Nobody who is already there is removed. A limit only stops new ones." },
+        { "action": "Set how many schools one person may own, how many students and courses a school may have, and how many invitations it may send in a day. 0 means no limit.", "where": "Platform Admin > Platform Settings", "link": "/super_admin?section=platform-settings", "tip": "Nobody who is already there is removed. A limit only stops new ones." },
         { "action": "Switch school registration off while you can't take new schools. Requests already made can still be decided." },
-        { "action": "Set the support e-mail, how long the app may stay unused before it locks, the shortest password, the biggest file, and AI messages.", "where": "Platform Admin > Advanced Settings", "link": "/super_admin?section=advanced-settings", "warning": "Raise the password length in Supabase too: Authentication > Sign In / Providers > Email. Whether an e-mail must be confirmed is also set there." },
+        { "action": "Set the support e-mail, how long the app may stay unused before it locks, the shortest password, the biggest file, the AI limits, and from how many people opened in a day an alert is sent.", "where": "Platform Admin > Advanced Settings", "link": "/super_admin?section=advanced-settings", "warning": "Raise the password length in Supabase too: Authentication > Sign In / Providers > Email. Whether an e-mail must be confirmed is also set there." },
         { "action": "Choose which features new schools start with. Schools that exist keep theirs." }
       ],
       "done": [

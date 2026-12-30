@@ -1,5 +1,6 @@
 import { addDays, dayIn, dayNoon, latestPaidOn, schoolToday, schoolZone } from "../lib/schoolDay";
 import { nothingToPayFor } from "../lib/closedPrograms";
+import { peopleExported } from "../lib/peopleWatch";
 import { Router, type IRouter, type Response } from "express";
 import rateLimit from "express-rate-limit";
 import { supabaseAdmin } from "../lib/supabase";
@@ -1149,6 +1150,7 @@ router.get("/accounting/export/zelle", requireAuth, async (req: AuthenticatedReq
         r.reviewed_by ? names.get(r.reviewed_by as string) ?? "" : "", (r.reviewed_at as string) ?? "", (r.review_note as string) ?? "", (r.note as string) ?? "", r.id,
       ]);
     }
+    peopleExported(res, rows.flatMap((r) => [r.payer_id, r.student_id]));
     res.setHeader("Content-Type", "text/csv; charset=utf-8");
     res.setHeader("Content-Disposition", `attachment; filename="zelle-payments-${await schoolToday(req.schoolId)}.csv"`);
     // The mark at the start: without it Excel garbles the accents in names.

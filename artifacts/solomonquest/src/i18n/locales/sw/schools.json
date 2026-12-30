@@ -24,6 +24,20 @@
     "movedFromClosed": "{{closed}} haipatikani kwa sasa, kwa hiyo unafanya kazi katika {{school}}.",
     "movedFromClosedNoName": "Shule uliyokuwa ukifanyia kazi haipatikani kwa sasa, kwa hiyo unafanya kazi katika {{school}}."
   },
+  "keptForm": {
+    "left": "Ulichokuwa unaandika kimehifadhiwa kwenye kifaa hiki. Kitarudi ukirejea {{school}}.",
+    "leftNoName": "Ulichokuwa unaandika kimehifadhiwa kwenye kifaa hiki. Kitarudi ukirejea shule hiyo.",
+    "title": "Kuna fomu iliyojazwa nusu: {{page}}",
+    "titleNoPage": "Kuna fomu iliyojazwa nusu",
+    "waiting": "Shule ilibadilishwa ulipokuwa unaandika. Fungua tena fomu hiyo hiyo na yote yatarudi. Hakuna kilichotumwa.",
+    "leftOver": "Hiki hakikuweza kurudishwa kwa sababu fomu imebadilika. Nakili unachohitaji.",
+    "show": "Onyesha nilichoandika",
+    "open": "Fungua ukurasa",
+    "discard": "Ondoa",
+    "done": "Sihitaji",
+    "back": "Ulichokuwa unaandika kimerudi kwenye fomu.",
+    "check": "Kagua kabla ya kutuma. Nywila na faili hazihifadhiwi kamwe: ziongeze tena."
+  },
   "overview": {
     "title": "Shule zangu zote",
     "acrossSchools": "Katika shule zako zote {{count}}",

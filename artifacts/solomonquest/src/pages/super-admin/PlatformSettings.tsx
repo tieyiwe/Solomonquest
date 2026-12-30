@@ -22,6 +22,7 @@ interface Settings extends SettingsMeta {
   maxSchoolsPerAdmin: number;
   maxStudentsPerSchool: number;
   maxCoursesPerSchool: number;
+  maxInvitationsPerDay: number;
   allowSchoolRegistration: boolean;
   maintenanceMode: { mode: boolean; message: string };
 }
@@ -30,6 +31,7 @@ const LIMITS = [
   ["maxSchoolsPerAdmin", "superAdmin.maxSchoolsPerAdmin", "superAdmin.controls.maxSchoolsHint", 100],
   ["maxStudentsPerSchool", "superAdmin.maxStudentsPerSchool", "superAdmin.controls.maxStudentsHint", 1_000_000],
   ["maxCoursesPerSchool", "superAdmin.maxCoursesPerSchool", "superAdmin.controls.maxCoursesHint", 100_000],
+  ["maxInvitationsPerDay", "superAdmin.maxInvitationsPerDay", "superAdmin.controls.maxInvitationsHint", 100_000],
 ] as const;
 export const onOff = (v: unknown): string => t(v ? "superAdmin.controls.on" : "superAdmin.controls.off");
 const MESSAGE_MAX = 500;

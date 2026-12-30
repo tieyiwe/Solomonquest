@@ -649,6 +649,22 @@
       "wrong_codes_title": "School transfer cancelled: wrong codes",
       "wrong_codes_body": "{{name}} typed a wrong transfer code {{count}} times, so the transfer of {{school}} was cancelled. If you didn't share the code with them, make a new code in Settings."
     },
+    "many_people": {
+      "title": "{{name}} opened many people's data",
+      "body_school": "{{name}} ({{role}}) opened or downloaded the data of {{count}} different people at {{school}} today ({{time}}). That is more than usual for this account.",
+      "body_console": "{{name}} ({{role}}) opened or downloaded the data of {{count}} different people from the platform console today ({{time}}). That is more than usual for this account.",
+      "todo_owner": "If this is their work, there is nothing to do. If not, ask them about it. If they know nothing of it, someone may be using their account: suspend it under Users, have the password changed, and check the Audit Log. Nothing was blocked.",
+      "todo_platform": "If this is their work, there is nothing to do. If not, ask them about it. If they know nothing of it, someone may be using their account: suspend it, have the password changed, and check the Audit Log. Nothing was blocked.",
+      "role": {
+        "admin": "admin",
+        "teacher": "teacher",
+        "staff": "staff",
+        "student": "student",
+        "parent": "parent",
+        "super_admin": "super admin",
+        "platform_supervisor": "platform supervisor"
+      }
+    },
     "payout_changed": {
       "title": "Payment details changed at {{school}}",
       "body_zelle": "{{name}} changed where Zelle payments to {{school}} are sent. They now go to: {{recipient}}. If you did not expect this, open Accounting, Settings and check it right away.",

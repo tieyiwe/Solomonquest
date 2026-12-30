@@ -1,5 +1,6 @@
 import { Router, type IRouter, type Response } from "express";
 import { supabaseAdmin } from "../lib/supabase";
+import { peopleExported } from "../lib/peopleWatch";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { logger } from "../lib/logger";
 import { DELETED_WORK_DAYS, deletedWorkOver } from "../lib/deletedWork";
@@ -144,6 +145,7 @@ router.get("/deleted-work/:id/export", requireAuth, async (req: AuthenticatedReq
       if (x.answers.length) for (const a of x.answers) rows.push([...head, a.question, a.answer, a.right, c(a.score), c(a.outOf), ""]);
       else rows.push([...head, "", c(x.content), "", "", "", c(x.fileName)]);
     }
+    peopleExported(res, w.students.map((s) => s.studentName));
     res.setHeader("Content-Type", "text/csv; charset=utf-8");
     res.setHeader("Content-Disposition", `attachment; filename="deleted-${String(w.work.kind)}-${String(w.work.deleted_at).slice(0, 10)}.csv"`);
     res.send("\ufeff" + rows.map((r) => r.map(toCsvCell).join(",")).join("\r\n"));

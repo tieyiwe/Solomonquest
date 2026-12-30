@@ -60,6 +60,7 @@
     "changed": "Alterado por outra pessoa enquanto isso. Atualize e tente novamente.",
     "busy": "Esta ação já está em andamento. Aguarde terminar.",
     "rate_limited": "Muitas ações em massa. Aguarde alguns minutos e tente novamente.",
+    "invitation_limit": "Não enviado: a escola já usou os convites de hoje. Pode ser enviado quando o novo dia começar (meia-noite UTC).",
     "stopped": "Interrompido antes deste",
     "program_deleted": "Este programa está em Programas excluídos. Restaure-o primeiro.",
     "program_gone": "O programa para o qual esta pessoa se candidatou foi excluído definitivamente, então aprovar não a matricularia em nada. Rejeite a candidatura ou convide-a para outro programa.",

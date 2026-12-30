@@ -12,7 +12,7 @@ import { claimNotificationEvent, notifyUsers } from "../lib/notifications";
 import { has, localeForEmail, msg, recipientLocale, t } from "../i18n";
 import { logPlatformAction } from "../lib/auditLog";
 import { endOldRole, ensureMembership, getMembership, isMembershipRole, removeMembership, setActiveSchool, setMemberRole, upsertMembership, type MembershipRole } from "../lib/memberships";
-import { studentLimit } from "../lib/platformLimits";
+import { studentLimit, takeInvitation } from "../lib/platformLimits";
 import { schoolRoleOf } from "../lib/tenant";
 import { isSuspendedIn, MEMBER_SUSPENDED } from "../lib/memberSuspensions";
 import { must } from "../lib/must";
@@ -69,7 +69,7 @@ const OWN_PARENT = { code: "own_parent", error: "This is the student's own email
 
 export type CreateInviteResult =
   | { ok: true; invitation: Record<string, unknown>; emailed: boolean | null }
-  | { ok: false; email: string; error: string; code?: string };
+  | { ok: false; email: string; error: string; code?: string; limit?: number; left?: number; resetAt?: string };
 
 /**
  * Shared by the single-invite route and the CSV bulk-import route — same
@@ -156,6 +156,10 @@ export async function createInvitation(params: CreateInviteParams): Promise<Crea
     if (full) return { ok: false, email, error: full.body.error, code: full.body.code };
   }
 
+  // One that isn't e-mailed yet counts on the day it is sent.
+  const place = sendEmail ? await takeInvitation(schoolId) : null;
+  if (place?.refused) return { ok: false, email, ...place.refused };
+
   const expiresAt = new Date(Date.now() + (sendEmail ? INVITE_DAYS : HELD_DAYS) * 24 * 60 * 60 * 1000).toISOString();
 
   const { data: invitation, error: insertError } = await supabaseAdmin
@@ -183,6 +187,7 @@ export async function createInvitation(params: CreateInviteParams): Promise<Crea
 
   if (insertError || !invitation) {
     console.error("[invitations] insert failed:", insertError?.message);
+    if (place) await place.giveBack();
     return { ok: false, email, error: "Failed to create invitation" };
   }
 
@@ -190,6 +195,7 @@ export async function createInvitation(params: CreateInviteParams): Promise<Crea
   // with its Send button). It was listed as sent, and the person never heard.
   const emailed = sendEmail ? await sendInvitationEmail(invitation, invitedBy) : null;
   if (emailed === false) {
+    if (place) await place.giveBack();
     const { error } = await supabaseAdmin.from("invitations").update({ email_status: "held", expires_at: new Date(Date.now() + HELD_DAYS * 86_400_000).toISOString() }).eq("id", invitation.id as string);
     if (error) console.error("[invitations] could not mark as not sent:", error.message);
   }
@@ -245,8 +251,8 @@ export async function sendInvitationEmail(invitation: Record<string, unknown>, i
   }
 }
 
-/** failed: a look-up went wrong, so nothing was done (importing the file again does it). */
-export interface ParentOutcome { email: string; outcome: "linked" | "invited" | "already" | "skipped" | "failed"; error?: string }
+/** failed: a look-up went wrong or today's invitations are used up, so nothing was done (importing the file again does it). */
+export interface ParentOutcome { email: string; outcome: "linked" | "invited" | "already" | "skipped" | "failed"; error?: string; code?: string }
 
 /**
  * A read that decides whether a parent is written to, asked a second time when
@@ -323,7 +329,7 @@ export async function linkOrInviteParents(opts: {
         invitedBy: opts.invitedBy,
         sendEmail: opts.sendEmail,
       });
-      out.push(r.ok ? { email, outcome: "invited" } : { email, outcome: "skipped", error: r.error });
+      out.push(r.ok ? { email, outcome: "invited" } : { email, outcome: r.code === "invitation_limit" ? "failed" : "skipped", error: r.error, code: r.code });
     } catch (err) {
       console.warn("[invitations] parent not linked or invited, a look-up failed:", (err as Error).message);
       out.push({ email, outcome: "failed", error: "Could not be saved" });
@@ -430,6 +436,10 @@ router.post(
         }
         if (result.code === PROGRAM_CLOSED.enroll.code) {
           res.status(409).json(PROGRAM_CLOSED.enroll);
+          return;
+        }
+        if (result.code === "invitation_limit") {
+          res.status(409).json({ error: result.error, code: result.code, limit: result.limit, left: result.left, resetAt: result.resetAt });
           return;
         }
         const status = result.code === "student_limit" ? 409 : result.error === "Program not found" || result.error === "Student not found" ? 404 : 400;
@@ -605,6 +615,11 @@ router.post(
         res.status(409).json(PROGRAM_CLOSED.enroll);
         return;
       }
+      const place = await takeInvitation(schoolId);
+      if (place.refused) {
+        res.status(409).json(place.refused);
+        return;
+      }
       const expiresAt = new Date(Date.now() + INVITE_DAYS * 24 * 60 * 60 * 1000).toISOString();
       const wasHeld = (invitation as Record<string, unknown>).email_status === "held";
       const { error: upError } = await supabaseAdmin
@@ -614,6 +629,7 @@ router.post(
         .eq("school_id", schoolId)
         .neq("status", "accepted");
       if (upError) {
+        await place.giveBack();
         res.status(500).json({ error: "Failed to update the invitation" });
         return;
       }
@@ -628,6 +644,7 @@ router.post(
         metadata: { role: invitation.role, held: wasHeld, emailed: sent },
       });
       if (!sent) {
+        await place.giveBack();
         res.status(502).json({ error: "The email could not be sent. Try again later.", code: "email_failed" });
         return;
       }

@@ -38,6 +38,8 @@ const ATTENDANCE = "sq_att_pending:";
 // How far someone got in a video that must be watched to the end (RequiredVideoPlayer).
 const VIDEO_POSITION = "sq_video_pos:";
 export const videoPositionKey = (userId: string | null, video: string) => `${VIDEO_POSITION}${userId ?? "nobody"}:${video}`;
+// A form left half-filled when the school was changed in another tab, per account and school (lib/formKeeper.ts).
+export const KEPT_FORMS = "sq_kept_forms:";
 /** `sq_att_pending:<course>:<date>`: the old key, owned by nobody. */
 const isUnownedAttendance = (k: string) => k.startsWith(ATTENDANCE) && k.slice(ATTENDANCE.length).split(":").length < 3;
 
@@ -47,7 +49,7 @@ const isUnownedAttendance = (k: string) => k.startsWith(ATTENDANCE) && k.slice(A
  * another tab, a session that could not be renewed, or opening the app
  * with no session. Nothing of the last person stays on a shared computer
  * (their own drafts included: the owner chose that over keeping them):
- * assignment answers, a quiz's answers and how far a video was watched. Unsent attendance marks stay, each
+ * assignment answers, a quiz's answers, how far a video was watched and half-filled forms. Unsent attendance marks stay, each
  * under the teacher who made them (they are a class's record, and are sent
  * the next time that teacher opens the roll).
  */
@@ -56,7 +58,7 @@ export function removeAllDrafts(): void {
     const keys: string[] = [];
     for (let i = 0; i < localStorage.length; i++) {
       const k = localStorage.key(i);
-      if (k && (k.startsWith(PREFIX) || k.startsWith(QUIZ_ANSWERS) || k.startsWith(VIDEO_POSITION) || isUnownedAttendance(k))) keys.push(k);
+      if (k && (k.startsWith(PREFIX) || k.startsWith(QUIZ_ANSWERS) || k.startsWith(VIDEO_POSITION) || k.startsWith(KEPT_FORMS) || isUnownedAttendance(k))) keys.push(k);
     }
     for (const k of keys) localStorage.removeItem(k);
   } catch {

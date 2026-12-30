@@ -28,7 +28,8 @@ import { msg } from "../i18n";
  *    wider powers.
  *  - viewOnlyGuard (app.ts, before every router) refuses any request carrying
  *    the header that could change something: every method but GET/HEAD/
- *    OPTIONS, and the GET routes in VIEW_REFUSED_GETS (exports that are
+ *    OPTIONS (but the e-mail previews in VIEW_PREVIEWS, which write
+ *    nothing), and the GET routes in VIEW_REFUSED_GETS (exports that are
  *    audit-logged). GETs whose side effect is incidental (mark as read,
  *    refresh a cached Stripe status) skip it when isViewOnly(req). Only
  *    POST /super-admin/view/end (leaving the view) is let through.
@@ -67,7 +68,7 @@ export const VIEW_HEADER = "x-view-session";
 export const ASSIST_HEADER = "x-assist-session";
 export const VIEW_TTL_MS = 2 * 60 * 60 * 1000;
 export const VIEW_PERMISSION = "schools.view_inside";
-/** The one write a viewing tab may send: leaving the view. */
+/** The one change a viewing tab may make: leaving the view. */
 export const VIEW_END_PATH = "/super-admin/view/end";
 
 const TOKEN_RE = /^[A-Za-z0-9_-]{43}$/;
@@ -77,6 +78,14 @@ const TOKEN_RE = /^[A-Za-z0-9_-]{43}$/;
  * written to the audit log in the school's name). Paths are relative to /api.
  */
 const VIEW_REFUSED_GETS: RegExp[] = [/^\/prior-grades\/export$/];
+
+/**
+ * The POSTs a viewing tab may send: they show what an e-mail would look like,
+ * and are POSTs only because the page sends the text being edited along. Each
+ * of them writes nothing and sends nothing (suites/viewonly compares the
+ * whole database before and after): keep it so, or take it off this list.
+ */
+export const VIEW_PREVIEWS = new Set(["/admissions/settings/preview", "/admissions/waitlist/preview", "/parent-digest/preview", "/accounting/reminders/preview"]);
 
 export interface ViewSession {
   id: string;
@@ -158,7 +167,7 @@ export function viewOnlyGuard(req: Request, res: Response, next: NextFunction): 
     next();
     return;
   }
-  if (method === "POST" && path === VIEW_END_PATH) {
+  if (method === "POST" && (path === VIEW_END_PATH || VIEW_PREVIEWS.has(path))) {
     next();
     return;
   }

@@ -1,5 +1,6 @@
 import { dayIn, latestPaidOn, schoolToday, schoolZone } from "../lib/schoolDay";
 import { must } from "../lib/must";
+import { peopleExported } from "../lib/peopleWatch";
 import { isSupportedCurrency } from "../lib/admissions";
 import { Router, type IRouter, type Response } from "express";
 import { supabaseAdmin } from "../lib/supabase";
@@ -728,6 +729,7 @@ router.get("/accounting/export/balances", requireAuth, async (req: Authenticated
         ]);
       }
     }
+    peopleExported(res, rows.map((r) => r.studentId));
     res.setHeader("Content-Type", "text/csv; charset=utf-8");
     res.setHeader("Content-Disposition", `attachment; filename="student-balances-${await schoolToday(req.schoolId)}.csv"`);
     // The mark at the start: without it Excel garbles the accents in names.

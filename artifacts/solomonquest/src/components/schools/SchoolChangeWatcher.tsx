@@ -5,7 +5,8 @@ import { toast } from "sonner";
 import { Loader2 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { followActiveSchool, switchActiveSchool, useMySchools } from "@/lib/memberships";
-import { SCHOOL_CHANGED_EVENT, SCHOOL_SWITCHING_EVENT } from "@/lib/activeSchool";
+import { getExpectedSchool, SCHOOL_CHANGED_EVENT, SCHOOL_SWITCHING_EVENT } from "@/lib/activeSchool";
+import { formsKeptIn } from "@/lib/formKeeper";
 import { apiJson } from "@/lib/apiClient";
 import { dashboardPathForRole } from "@/lib/roleHome";
 import { t } from "@/i18n";
@@ -23,15 +24,24 @@ export function SchoolChangeWatcher(): null {
   const busy = useRef(false);
   const userRef = useRef(user);
   userRef.current = user;
+  const { data: mine } = useMySchools();
+  const mineRef = useRef(mine);
+  mineRef.current = mine;
 
   useEffect(() => {
     const onChanged = async () => {
       if (busy.current || !userRef.current) return;
       busy.current = true;
+      const from = getExpectedSchool();
+      const fromName = mineRef.current?.schools.find((s) => s.schoolId === from?.schoolId)?.name;
       try {
         await followActiveSchool(queryClient, setLocation);
+        const kept = !!from?.schoolId && formsKeptIn(from.userId, from.schoolId).some((f) => Date.now() - f.at < 60_000);
         const name = await apiJson<{ name?: string }>("/api/schools/my").then((s) => s?.name ?? "").catch(() => "");
-        toast.info(name ? t("schools.switcher.followed", { school: name }) : t("schools.switcher.followedNoName"), { duration: 6000 });
+        toast.info(name ? t("schools.switcher.followed", { school: name }) : t("schools.switcher.followedNoName"), {
+          duration: kept ? 12000 : 6000,
+          description: kept ? (fromName ? t("schools.keptForm.left", { school: fromName }) : t("schools.keptForm.leftNoName")) : undefined,
+        });
       } catch {
         window.location.reload();
       } finally {

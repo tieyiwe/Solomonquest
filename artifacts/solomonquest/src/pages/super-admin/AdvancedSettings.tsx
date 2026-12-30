@@ -16,6 +16,8 @@ interface Settings extends SettingsMeta {
   passwordMinLength: number;
   maxUploadSizeMb: number;
   aiMessagesPer10Min: number;
+  aiPersonSharePercent: number;
+  peopleAlertFrom: number;
   defaultEnabledFeatures: Record<string, boolean>;
   supportEmail: string;
   integrations: { smtpConfigured: boolean; stripeConfigured: boolean };
@@ -55,6 +57,7 @@ export default function AdvancedSettings({ refreshKey }: { refreshKey: number })
       <Group icon={Lock} title={t("superAdmin.security")}>
         <NumberSetting name="sessionTimeoutMinutes" title={t("superAdmin.sessionTimeoutMinutes0None")} hint={t("superAdmin.idleLockHint")} range={{ min: 5, max: 480, zero: true }} rangeHint={t("superAdmin.idleLockRange")} value={s.sessionTimeoutMinutes} onSave={(v) => save("sessionTimeoutMinutes", v)} />
         <NumberSetting name="passwordMinLength" title={t("superAdmin.minimumPasswordLength")} hint={t("superAdmin.controls.passwordHint")} range={{ min: 8, max: 32 }} value={s.passwordMinLength} info={s} onSave={(v) => save("passwordMinLength", v)} />
+        <NumberSetting name="peopleAlertFrom" title={t("superAdmin.peopleAlertFrom")} hint={t("superAdmin.controls.peopleAlertHint")} range={{ min: 20, max: 10_000, zero: true }} rangeHint={t("superAdmin.controls.peopleAlertRange")} value={s.peopleAlertFrom} info={s} onSave={(v) => save("peopleAlertFrom", v)} />
         <p className="flex items-start gap-2 rounded-lg border border-border p-4 text-xs text-muted-foreground" data-testid="email-verification-note">
           <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
           <span>{t("superAdmin.controls.verificationNote")}</span>
@@ -64,6 +67,7 @@ export default function AdvancedSettings({ refreshKey }: { refreshKey: number })
       <Group icon={UploadCloud} title={t("superAdmin.limits")}>
         <NumberSetting name="maxUploadSizeMb" title={t("superAdmin.maxFileUploadSizeMb")} hint={t("superAdmin.controls.uploadHint")} range={{ min: 1, max: 10 }} value={s.maxUploadSizeMb} info={s} onSave={(v) => save("maxUploadSizeMb", v)} />
         <NumberSetting name="aiMessagesPer10Min" title={t("superAdmin.aiAssistantMessagesPer10Minutes")} hint={t("superAdmin.controls.aiHint")} range={{ min: 1, max: 100 }} value={s.aiMessagesPer10Min} info={s} onSave={(v) => save("aiMessagesPer10Min", v)} />
+        <NumberSetting name="aiPersonSharePercent" title={t("superAdmin.aiPersonShare")} hint={t("superAdmin.controls.aiShareHint")} range={{ min: 5, max: 100 }} value={s.aiPersonSharePercent} info={s} onSave={(v) => save("aiPersonSharePercent", v)} />
       </Group>
 
       <Group icon={ToggleLeft} title={t("superAdmin.defaultFeatures")}>

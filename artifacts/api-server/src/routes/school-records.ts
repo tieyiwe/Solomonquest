@@ -1,5 +1,6 @@
 import { Router, type IRouter, type Response } from "express";
 import { supabaseAdmin } from "../lib/supabase";
+import { peopleExported } from "../lib/peopleWatch";
 import { requireAuth, requireAuthAnySchool, type AuthenticatedRequest } from "../middlewares/auth";
 import { logger } from "../lib/logger";
 import { requireSuperAdmin } from "../lib/platformPermissions";
@@ -62,6 +63,7 @@ function sectionOf(req: AuthenticatedRequest, res: Response): BookSection | null
 function sendCsv(res: Response, section: BookSection, rows: Record<string, unknown>[]): void {
   res.setHeader("Content-Type", "text/csv; charset=utf-8");
   res.setHeader("Content-Disposition", `attachment; filename="school-${section}-${new Date().toISOString().slice(0, 10)}.csv"`);
+  peopleExported(res, section === "expenses" ? [] : rows.map((r) => r.name));
   res.send(booksCsv(section, rows));
 }
 

@@ -94,6 +94,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { EmptyState, LoadFailed } from "@/components/common/States";
 import { Rich } from "@/components/accounting/Rich";
 import { t } from "@/i18n";
+import { platformRefusal } from "@/lib/platformStatus";
 import { apiJson, ApiError } from "@/lib/apiClient";
 import { formatDate } from "@/i18n/format";
 import { isEnglish, roleText } from "./i18nHelpers";
@@ -1339,7 +1340,7 @@ function BulkImportButton({ onImported }: { onImported: () => void }) {
                 <div key={r.email} className="flex items-start justify-between text-xs gap-2" data-testid="invite-row-result">
                   <span className="min-w-0 break-words">
                     {r.email}
-                    {!r.success && <span className="block text-muted-foreground">{programRefusal(r.code) ?? r.error}</span>}
+                    {!r.success && <span className="block text-muted-foreground">{programRefusal(r.code) ?? platformRefusal(r.code) ?? r.error}</span>}
                   </span>
                   {r.success ? (
                     <Badge variant="outline" className="text-success border-success/30 bg-success/10 shrink-0">{t("admin.users.invited")}</Badge>

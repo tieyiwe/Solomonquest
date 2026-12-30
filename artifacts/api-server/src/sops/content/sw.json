@@ -154,6 +154,7 @@
         "Mtu huyo anaonekana kwenye kichupo sahihi cha Watumiaji."
       ],
       "problems": [
+        { "q": "Inasema mialiko ya leo imekwisha.", "a": "Shule inaweza kutuma idadi fulani ya barua pepe za mialiko kwa siku. Iliyobaki inaweza kutumwa siku mpya inapoanza (saa sita usiku UTC); kwa shule kubwa sana, omba timu ya jukwaa iongeze kikomo." },
         { "q": "Hakupokea barua pepe.", "a": "Mwombe aangalie barua taka. Ikiwa inaonyesha Imeisha muda, futa mwaliko na utume mpya." },
         { "q": "Nimemwalika mtu kwa jukumu lisilo sahihi.", "a": "Futa mwaliko unaosubiri kwenye kichupo cha Mialiko na umwalike tena. Akishajiunga, tumia Badilisha jukumu." },
         { "q": "Mtu anasema Jiunge na shule yako haikumfanya kuwa mwanachama.", "a": "Sasa kujiunga ni kwa maombi: Jiunge na shule yako hufungua fomu yako ya maombi, na akaunti huundwa unapoidhinisha. Maombi yakiwa yamefungwa, ukurasa unatoa orodha yako ya kusubiri; kumwingiza mtu mara moja, tuma mwaliko hapa." }
@@ -168,7 +169,7 @@
       ],
       "steps": [
         { "action": "Fungua Uingizaji wa wingi na uchague Wanafunzi au Kozi.", "where": "Uingizaji wa wingi" },
-        { "action": "Hakikisha safu ya kwanza ya faili yako inalingana na majina ya safu wima yaliyo chini ya Muundo wa CSV." },
+        { "action": "Hakikisha safu ya kwanza ya faili yako inalingana na majina ya safu wima yaliyo chini ya Muundo wa CSV.", "tip": "Si lazima: ongeza parent_names karibu na parent_emails (mpangilio uleule, ukitenganisha kwa ;). Ikiwa anwani tayari ina akaunti kwa jina lingine, ukaguzi hukuambia kabla ya kuingiza." },
         { "action": "Gusa kisanduku cha kupakia (au buruta faili yako juu yake)." },
         { "action": "Soma ukaguzi. Bado hakuna kilichohifadhiwa. Badili kwenda Matatizo kuona safu zenye hitilafu tu.", "tip": "Rekebisha hitilafu kwenye jedwali lako na ugusa Anza upya, au ingiza sasa safu zilizo sahihi." },
         { "action": "Gusa Alika (wanafunzi) au Unda (kozi). Safu halali zinaingia; zenye hitilafu zinarukwa." },
@@ -690,6 +691,7 @@
         "Unaweza kufungua dashibodi ya kila shule."
       ],
       "problems": [
+        { "q": "Nilikuwa najaza fomu shule ilipobadilishwa kwenye kichupo kingine.", "a": "Inahifadhiwa kwenye kifaa chako kwa shule uliyokuwa ukiiandikia. Rudi kwenye shule hiyo na ufungue fomu hiyo hiyo: ulichoandika kitarudi. Haitumwi yenyewe kamwe. Nywila na faili hazihifadhiwi, na ukitoka kwenye akaunti inafutwa." },
         { "q": "Sioni Shule zangu zote.", "a": "Huonekana ukiwa msimamizi wa shule mbili au zaidi." },
         { "q": "Mwanafunzi anasoma katika shule mbili. Ninaona alama zipi?", "a": "Zile za shule unayofanyia kazi tu: nakala za alama, misimbo ya kushiriki, ripoti za maendeleo na muhtasari wa mzazi huonyesha kozi na alama za shule hiyo. Mwanafunzi bado anaona alama zake zote." },
         { "q": "Siwezi kutumia Ona kama wala Hali ya majaribio kwa mtu aliye katika shule mbili.", "a": "Ni makusudi: kipindi kama yeye kingeweza kutumiwa katika shule yake nyingine. Ni msimamizi wa jukwaa pekee anayeweza kutazama kama yeye." },
@@ -762,6 +764,7 @@
         "Ruhusa kwa majukumu zinaendana na sera ya shule."
       ],
       "problems": [
+        { "q": "Nilipata taarifa kwamba mtu amefungua taarifa za watu wengi.", "a": "Akaunti moja ilifungua au kupakua kwa siku taarifa za watu wengi zaidi ya kawaida. Hakuna kilichozuiwa. Muulize mhusika; kama si yeye, simamisha akaunti kwenye Watumiaji, nywila ibadilishwe na uangalie Kumbukumbu za ukaguzi." },
         { "q": "Nadhani akaunti ilitumiwa na mtu mwingine.", "a": "Weka upya nenosiri lake kwenye Watumiaji, kagua Kumbukumbu za ukaguzi, na uijulishe timu ya jukwaa." },
         { "q": "Inasema Manenosiri mengi yasiyo sahihi.", "a": "Vitendo vinavyouliza nenosiri lako, kama kufuta programu au kozi, huruhusu majaribio 5 yasiyo sahihi kisha hufungwa kwa dakika 15. Subiri, kisha jaribu tena. Umelisahau? Tumia Umesahau nenosiri? kwenye ukurasa wa kuingia." },
         { "q": "Hali ya majaribio ya mjaribu imeacha kufanya kazi.", "a": "Hali ya majaribio hufanya kazi tu kwa akaunti iliyo katika shule moja. Ikiwa mjaribu amejiunga na shule nyingine, tumia akaunti ya majaribio iliyo katika shule yako pekee." }
@@ -1446,9 +1449,9 @@
       "summary": "Mipaka ya shule, shule mpya, nywila, ukubwa wa faili, msaidizi wa AI na anwani ya usaidizi.",
       "before": [],
       "steps": [
-        { "action": "Weka mtu anaweza kumiliki shule ngapi, na shule inaweza kuwa na wanafunzi na kozi ngapi. 0 maana yake bila kikomo.", "where": "Msimamizi wa jukwaa > Mipangilio ya jukwaa", "tip": "Hakuna aliyepo anayeondolewa. Kikomo huzuia wapya tu." },
+        { "action": "Weka mtu anaweza kumiliki shule ngapi, shule inaweza kuwa na wanafunzi na kozi ngapi, na inaweza kutuma mialiko mingapi kwa siku. 0 maana yake bila kikomo.", "where": "Msimamizi wa jukwaa > Mipangilio ya jukwaa", "tip": "Hakuna aliyepo anayeondolewa. Kikomo huzuia wapya tu." },
         { "action": "Zima usajili wa shule wakati huwezi kupokea shule mpya. Maombi yaliyokwishatumwa bado yanaweza kuamuliwa." },
-        { "action": "Weka barua pepe ya usaidizi, muda programu inaweza kukaa bila kutumika kabla ya kujifunga, nywila fupi zaidi, faili kubwa zaidi, na ujumbe wa AI.", "where": "Msimamizi wa jukwaa > Mipangilio ya kina", "warning": "Ongeza urefu wa nywila kwenye Supabase pia: Authentication > Sign In / Providers > Email. Uthibitisho wa barua pepe pia huwekwa hapo." },
+        { "action": "Weka barua pepe ya usaidizi, muda programu inaweza kukaa bila kutumika kabla ya kujifunga, nywila fupi zaidi, faili kubwa zaidi, vikomo vya AI, na idadi ya watu wanaofunguliwa kwa siku inayoleta tahadhari.", "where": "Msimamizi wa jukwaa > Mipangilio ya kina", "warning": "Ongeza urefu wa nywila kwenye Supabase pia: Authentication > Sign In / Providers > Email. Uthibitisho wa barua pepe pia huwekwa hapo." },
         { "action": "Chagua vipengele ambavyo shule mpya huanza navyo. Shule zilizopo zinabaki na vyao." }
       ],
       "done": [

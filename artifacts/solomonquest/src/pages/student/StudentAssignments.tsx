@@ -672,6 +672,7 @@ export function SubmitDialog({
             </Label>
             <Textarea
               id="comment"
+              data-not-kept=""
               placeholder={t("student.assignments.notePlaceholder")}
               className="min-h-[96px] resize-y"
               value={comment}

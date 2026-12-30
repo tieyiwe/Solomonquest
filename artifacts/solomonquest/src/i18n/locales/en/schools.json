@@ -24,6 +24,20 @@
     "movedFromClosed": "{{closed}} isn't available right now, so you're working in {{school}}.",
     "movedFromClosedNoName": "The school you were working in isn't available right now, so you're working in {{school}}."
   },
+  "keptForm": {
+    "left": "What you were writing is kept on this device. It comes back when you return to {{school}}.",
+    "leftNoName": "What you were writing is kept on this device. It comes back when you return to that school.",
+    "title": "A half-filled form is waiting: {{page}}",
+    "titleNoPage": "A half-filled form is waiting",
+    "waiting": "The school was changed while you were writing it. Open the same form again and it goes back in. Nothing was sent.",
+    "leftOver": "This couldn't be put back, because the form has changed. Copy what you need.",
+    "show": "Show what I wrote",
+    "open": "Open the page",
+    "discard": "Discard",
+    "done": "I don't need it",
+    "back": "What you were writing is back in the form.",
+    "check": "Check it before you send it. Passwords and files are never kept: add those again."
+  },
   "overview": {
     "title": "All my schools",
     "acrossSchools": "Across your {{count}} schools",

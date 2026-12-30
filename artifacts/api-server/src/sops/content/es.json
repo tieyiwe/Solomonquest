@@ -154,6 +154,7 @@
         "La persona aparece en la pestaña correcta de Usuarios."
       ],
       "problems": [
+        { "q": "Dice que ya se usaron las invitaciones de hoy.", "a": "Una escuela puede enviar cierta cantidad de correos de invitación al día. El resto puede salir cuando empiece el nuevo día (medianoche UTC); si la escuela es muy grande, pide al equipo de la plataforma que suba el límite." },
         { "q": "No le llegó el correo.", "a": "Pídele que revise el correo no deseado. Si dice Vencido, elimina la invitación y envía una nueva." },
         { "q": "Invité a alguien con el rol equivocado.", "a": "Elimina la invitación pendiente en la pestaña Invitaciones e invítalo de nuevo. Si ya entró, usa Cambiar rol." },
         { "q": "Alguien dice que Unirse a una escuela no lo hizo miembro.", "a": "Ahora se entra por solicitud: Unirte a tu escuela abre tu formulario, y la cuenta se crea cuando la apruebas. Si las solicitudes están cerradas, la página ofrece tu lista de espera; para admitir a alguien enseguida, envía una invitación aquí." }
@@ -168,7 +169,7 @@
       ],
       "steps": [
         { "action": "Abre Importación masiva y elige Estudiantes o Cursos.", "where": "Importación masiva" },
-        { "action": "Haz que la primera fila de tu archivo coincida con los nombres de columna de Formato CSV." },
+        { "action": "Haz que la primera fila de tu archivo coincida con los nombres de columna de Formato CSV.", "tip": "Opcional: agrega parent_names junto a parent_emails (mismo orden, separados por ;). Si un correo ya tiene una cuenta a otro nombre, la revisión te lo dice antes de importar." },
         { "action": "Toca el recuadro de carga (o arrastra el archivo hasta él)." },
         { "action": "Lee la revisión. Todavía no se guardó nada. Cambia a Problemas para ver solo las filas con errores.", "tip": "Corrige los errores en tu hoja y toca Empezar de nuevo, o importa ahora las filas correctas." },
         { "action": "Toca Invitar (estudiantes) o Crear (cursos). Las filas válidas entran; las que tienen errores se omiten." },
@@ -690,6 +691,7 @@
         "Puedes abrir el panel de cada una."
       ],
       "problems": [
+        { "q": "Estaba llenando un formulario cuando la escuela cambió en otra pestaña.", "a": "Se guarda en tu dispositivo para la escuela en la que lo escribías. Regresa a esa escuela y abre el mismo formulario: lo que escribiste vuelve a aparecer. Nunca se envía solo. Las contraseñas y los archivos no se guardan, y al cerrar sesión se borra." },
         { "q": "No veo Todas mis escuelas.", "a": "Aparece cuando eres administrador de dos o más escuelas." },
         { "q": "Un estudiante estudia en dos escuelas. ¿Qué calificaciones veo?", "a": "Solo las de la escuela en la que estás trabajando: sus expedientes, códigos para compartir, informes de progreso y el resumen para padres muestran los cursos y calificaciones de esa escuela. El estudiante sigue viendo todas las suyas." },
         { "q": "No puedo usar Ver como ni el Modo de prueba con alguien que está en dos escuelas.", "a": "Es a propósito: una sesión como esa persona podría usarse en su otra escuela. Solo un administrador de la plataforma puede ver como ella." },
@@ -762,6 +764,7 @@
         "Los Permisos por rol siguen la política de la escuela."
       ],
       "problems": [
+        { "q": "Recibí un aviso de que alguien abrió los datos de muchas personas.", "a": "Una cuenta abrió o descargó en un día los datos de muchas más personas de lo habitual. No se bloqueó nada. Pregúntale; si no fue esa persona, suspende la cuenta en Usuarios, haz que se cambie la contraseña y revisa el Registro de auditoría." },
         { "q": "Creo que alguien usó una cuenta que no es suya.", "a": "Restablece su contraseña desde Usuarios, revisa el Registro de auditoría y avisa al equipo de la plataforma." },
         { "q": "Dice Demasiadas contraseñas incorrectas.", "a": "Las acciones que piden tu contraseña, como eliminar un programa o un curso, permiten 5 intentos fallidos y luego se bloquean 15 minutos. Espera y vuelve a intentarlo. ¿La olvidaste? Usa ¿Olvidaste tu contraseña? en la página de inicio de sesión." },
         { "q": "El Modo de prueba de un probador dejó de funcionar.", "a": "El Modo de prueba solo funciona para una cuenta que pertenece a una sola escuela. Si el probador se unió a otra escuela, usa una cuenta de prueba que pertenezca solo a la tuya." }
@@ -1446,9 +1449,9 @@
       "summary": "Límites de las escuelas, escuelas nuevas, contraseñas, tamaño de archivos, asistente de IA y correo de soporte.",
       "before": [],
       "steps": [
-        { "action": "Define cuántas escuelas puede tener una persona, y cuántos estudiantes y cursos una escuela. 0 significa sin límite.", "where": "Admin de plataforma > Configuración de la plataforma", "tip": "No se quita a nadie que ya esté. Un límite solo frena a los nuevos." },
+        { "action": "Define cuántas escuelas puede tener una persona, cuántos estudiantes y cursos una escuela, y cuántas invitaciones puede enviar al día. 0 significa sin límite.", "where": "Admin de plataforma > Configuración de la plataforma", "tip": "No se quita a nadie que ya esté. Un límite solo frena a los nuevos." },
         { "action": "Desactiva el registro de escuelas mientras no puedas recibir nuevas. Las solicitudes ya hechas se pueden decidir." },
-        { "action": "Define el correo de soporte, cuánto tiempo puede estar la app sin uso antes de bloquearse, la contraseña más corta, el archivo más grande y los mensajes de IA.", "where": "Admin de plataforma > Configuración avanzada", "warning": "Sube también la longitud de la contraseña en Supabase: Authentication > Sign In / Providers > Email. La confirmación del correo también se define ahí." },
+        { "action": "Define el correo de soporte, cuánto tiempo puede estar la app sin uso antes de bloquearse, la contraseña más corta, el archivo más grande, los límites de IA y desde cuántas personas abiertas en un día se envía un aviso.", "where": "Admin de plataforma > Configuración avanzada", "warning": "Sube también la longitud de la contraseña en Supabase: Authentication > Sign In / Providers > Email. La confirmación del correo también se define ahí." },
         { "action": "Elige con qué funciones empiezan las escuelas nuevas. Las que existen conservan las suyas." }
       ],
       "done": [

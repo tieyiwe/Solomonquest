@@ -10,6 +10,9 @@
 import crypto from "node:crypto";
 import Anthropic from "@anthropic-ai/sdk";
 import { getAnthropicClient } from "./anthropic";
+import { giveBackDaily, takeDaily } from "./dailyUse";
+import { controls } from "./platformControls";
+import { personShare } from "./platformLimits";
 import { supabaseAdmin } from "./supabase";
 import { logger } from "./logger";
 
@@ -210,7 +213,7 @@ function inBatches(todo: MessageRow[], alone: Set<string>): MessageRow[][] {
 export type TranslateOutcome = {
   results: Record<string, TranslationResult>;
   /** Why some messages weren't translated, if any: shown as a quiet note in the UI. */
-  notice?: "not_configured" | "daily_limit" | "unavailable";
+  notice?: "not_configured" | "daily_limit" | "person_limit" | "unavailable";
 };
 
 /**
@@ -220,6 +223,8 @@ export async function translateMessages(
   messages: MessageRow[],
   target: ChatLang,
   schoolId: string | null,
+  /** Who asked: one person may use only a part of the school's day (Advanced Settings). */
+  readerId: string | null = null,
 ): Promise<TranslateOutcome> {
   const results: Record<string, TranslationResult> = {};
   const candidates: MessageRow[] = [];
@@ -243,7 +248,7 @@ export async function translateMessages(
   const usedToday = (hit: { chars?: unknown; created_at?: unknown } | undefined): number =>
     hit && typeof hit.created_at === "string" && Date.parse(hit.created_at) >= today && typeof hit.chars === "number" ? hit.chars : 0;
 
-  const todo: MessageRow[] = [];
+  let todo: MessageRow[] = [];
   const alone = new Set<string>();
   for (const m of candidates) {
     const hit = byId.get(m.id);
@@ -266,6 +271,29 @@ export async function translateMessages(
     return { results, notice: "not_configured" };
   }
 
+  let notice: TranslateOutcome["notice"];
+  const share = schoolId && readerId ? (await controls()).aiPersonSharePercent : 100;
+  const own = schoolId && readerId && share < 100 ? { schoolId, userId: readerId, kind: "translation" as const } : null;
+  let taken = 0;
+  if (own) {
+    const wanted = todo.reduce((s, m) => s + sentChars(m), 0);
+    const given = await takeDaily(own, wanted, personShare(DAILY_CHAR_LIMIT, share));
+    taken = given ?? 0;
+    if (given !== null && given < wanted) {
+      // What fits is translated; the rest shows as it was written.
+      const fits: MessageRow[] = [];
+      let room = given;
+      for (const m of todo) {
+        if (sentChars(m) <= room) { fits.push(m); room -= sentChars(m); }
+        else results[m.id] = { status: "skipped" };
+      }
+      if (room) { await giveBackDaily(own, room); taken -= room; }
+      notice = "person_limit";
+      todo = fits;
+      if (!todo.length) return { results, notice };
+    }
+  }
+
   const needed = todo.reduce((s, m) => s + sentChars(m), 0);
   if (schoolId) {
     // What was on its way before the read and is no longer after it may be missing from the read.
@@ -274,12 +302,12 @@ export async function translateMessages(
     const now = onTheWay.get(schoolId) ?? 0;
     if (used + Math.max(before, now) + needed > DAILY_CHAR_LIMIT) {
       for (const m of todo) results[m.id] = { status: "skipped" };
+      if (own) await giveBackDaily(own, taken);
       return { results, notice: "daily_limit" };
     }
     onTheWay.set(schoolId, now + needed);
   }
 
-  let notice: TranslateOutcome["notice"];
   const translateBatch = async (batch: MessageRow[]): Promise<void> => {
     let translated: Map<number, { sourceLang: string; text: string }>;
     try {
@@ -287,6 +315,7 @@ export async function translateMessages(
     } catch (err) {
       logger.warn({ err: err instanceof Error ? err.message : err }, "chat translation failed");
       for (const m of batch) results[m.id] = { status: "skipped" };
+      if (own && taken) await giveBackDaily(own, batch.reduce((s, m) => s + sentChars(m), 0));
       notice = "unavailable";
       return;
     }

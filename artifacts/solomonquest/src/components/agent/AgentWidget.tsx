@@ -355,6 +355,7 @@ export function AgentWidget({ variant = "header" }: { variant?: "header" | "dock
 
           <div className="p-3 border-t border-black/5 flex items-center gap-2 shrink-0 bg-card">
             <Input
+              data-not-kept=""
               value={input}
               onChange={(e) => setInput(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && handleSend()}

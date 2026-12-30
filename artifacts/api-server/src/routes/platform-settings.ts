@@ -18,8 +18,8 @@ import { CONTROL_DEFAULTS, CONTROL_RANGES, forgetControls, LIVE, parseControl, t
  */
 const router: IRouter = Router();
 
-const PLATFORM_KEYS: ControlKey[] = ["maxSchoolsPerAdmin", "maxStudentsPerSchool", "maxCoursesPerSchool", "allowSchoolRegistration", "maintenanceMode"];
-const ADVANCED_KEYS: ControlKey[] = ["passwordMinLength", "maxUploadSizeMb", "aiMessagesPer10Min", "defaultEnabledFeatures", "supportEmail"];
+const PLATFORM_KEYS: ControlKey[] = ["maxSchoolsPerAdmin", "maxStudentsPerSchool", "maxCoursesPerSchool", "maxInvitationsPerDay", "allowSchoolRegistration", "maintenanceMode"];
+const ADVANCED_KEYS: ControlKey[] = ["passwordMinLength", "maxUploadSizeMb", "aiMessagesPer10Min", "aiPersonSharePercent", "peopleAlertFrom", "defaultEnabledFeatures", "supportEmail"];
 const IDLE = "sessionTimeoutMinutes";
 
 type Row = { key: string; value: unknown; updated_by: string | null; updated_at: string | null };

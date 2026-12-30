@@ -16,7 +16,7 @@ import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { apiJson } from "@/lib/apiClient";
-import { platformRefusal } from "@/lib/platformStatus";
+import { nextDayTime, platformRefusal } from "@/lib/platformStatus";
 import { supabase } from "@/lib/supabase";
 import { downloadCsv, parseCsv, readTextFile } from "@/lib/csv";
 import { HelpLink } from "@/help/components/HelpLink";
@@ -41,6 +41,7 @@ const COLUMNS: Record<Kind, ColumnSpec[]> = {
     { key: "program", label: "program", aliases: ["program", "programme", "programname", "programcode"], hint: "admin.bulk.hintStudentProgram" },
     { key: "courses", label: "courses", aliases: ["courses", "course", "coursecodes", "coursecode", "coursetitles"], hint: "admin.bulk.hintCourses" },
     { key: "parentEmails", label: "parent_emails", aliases: ["parentemails", "parentemail", "parents", "parent", "guardianemail", "guardianemails", "guardian"], hint: "onboard.import.hintParentEmails" },
+    { key: "parentNames", label: "parent_names", aliases: ["parentnames", "parentname", "parentfullname", "parentfullnames", "guardiannames", "guardianname"], hint: "onboard.import.hintParentNames", preview: false },
   ],
   courses: [
     { key: "title", label: "title", required: true, aliases: ["title", "name", "coursetitle", "coursename", "course"], hint: "admin.bulk.hintTitle" },
@@ -70,9 +71,9 @@ const COLUMNS: Record<Kind, ColumnSpec[]> = {
 
 const TEMPLATES: Record<Kind, string[][]> = {
   students: [
-    ["name", "email", "student_id", "program", "courses", "parent_emails"],
-    ["Amara Okafor", "amara.okafor@example.com", "", "High School Diploma", "", "ngozi.okafor@example.com"],
-    ["Priya Shah", "priya.shah@example.com", "", "", "MATH-201; HIST-110", ""],
+    ["name", "email", "student_id", "program", "courses", "parent_emails", "parent_names"],
+    ["Amara Okafor", "amara.okafor@example.com", "", "High School Diploma", "", "ngozi.okafor@example.com", "Ngozi Okafor"],
+    ["Priya Shah", "priya.shah@example.com", "", "", "MATH-201; HIST-110", "", ""],
   ],
   courses: [
     ["title", "code", "description", "teacher_email", "program", "term"],
@@ -193,6 +194,8 @@ export default function AdminBulkImport() {
   const [result, setResult] = useState<CommitResult | null>(null);
   const [showOnly, setShowOnly] = useState<"all" | "problems">("all");
   const [sendNow, setSendNow] = useState(true);
+  /** What the school may still e-mail today (null: no limit). */
+  const [daily, setDaily] = useState<{ limit: number; left: number } | null>(null);
   const [sentCount, setSentCount] = useState<number | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   // Half an import: the browser asks before leaving.
@@ -213,8 +216,8 @@ export default function AdminBulkImport() {
     const stillWanted = latest();
     setBusy("validate");
     try {
-      const r = await apiJson<{ rows: PreviewRow[] }>(`/api/bulk-import/${kind}/validate`, { method: "POST", json: { rows } });
-      if (stillWanted()) setPreview(r.rows);
+      const r = await apiJson<{ rows: PreviewRow[]; invitations?: { limit: number; left: number } | null }>(`/api/bulk-import/${kind}/validate`, { method: "POST", json: { rows } });
+      if (stillWanted()) { setPreview(r.rows); setDaily(r.invitations ?? null); }
     } catch (e) {
       if (stillWanted()) toast.error((e as Error).message);
     } finally {
@@ -250,6 +253,7 @@ export default function AdminBulkImport() {
   const valid = (preview ?? []).filter((r) => r.errors.length === 0);
   const withErrors = (preview ?? []).filter((r) => r.errors.length > 0);
   const withWarnings = (preview ?? []).filter((r) => r.errors.length === 0 && r.warnings.length > 0);
+  const toSend = valid.filter((r) => r.action === "invite").length;
   const updates = valid.filter((r) => r.action && r.action !== "invite" && r.action !== "create").length;
 
   const commit = async () => {
@@ -443,6 +447,9 @@ export default function AdminBulkImport() {
                     <div className="min-w-0">
                       <Label htmlFor="send-now" className="font-medium">{t("onboard.import.sendNow")}</Label>
                       <p className="text-xs text-muted-foreground">{sendNow ? t("onboard.import.sendNowOn") : t("onboard.import.sendNowOff")}</p>
+                      {sendNow && daily && toSend > daily.left && (
+                        <p className="mt-1 text-sm text-warning" role="status" data-testid="over-daily-limit">{t("onboard.import.overDailyLimit", { left: daily.left, limit: daily.limit, count: toSend, time: nextDayTime() })}</p>
+                      )}
                     </div>
                   </div>
                 )}

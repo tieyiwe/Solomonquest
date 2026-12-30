@@ -181,10 +181,10 @@ export const superAdminGuides: Guide[] = [
       ]),
     },
     steps: [
-      { title: "Limits", text: "Say how many schools one person may own, and how many students and courses a school may have. 0 means no limit. Nobody already there is removed.", target: "st" },
+      { title: "Limits", text: "Say how many schools one person may own, how many students and courses a school may have, and how many invitations it may send in a day. 0 means no limit. Nobody already there is removed.", target: "st" },
       { title: "New schools", text: "Switch Allow School Registration off to stop new requests. Those already made can still be approved.", target: "reg" },
       { title: "Maintenance Mode", text: "Closes the platform for everyone except super admins. People see a notice, keep what they typed, and it opens again by itself when you switch it off. Quizzes in progress can be finished.", target: "close" },
-      { title: "Advanced Settings", text: "Set the support email, when the app locks after no use (0 = never), the shortest password, the biggest file and the AI message limit.", screen: "a", target: "pw" },
+      { title: "Advanced Settings", text: "Set the support email, when the app locks after no use (0 = never), the shortest password, the biggest file, the AI limits, and when to be told that one account opens many people's data.", screen: "a", target: "pw" },
       { title: "Set in Supabase", text: "Raise the password length in Supabase too; confirming the email of new accounts is set only there. Both are under Authentication → Sign In / Providers → Email." },
       { title: "Defaults for new schools", text: "Choose which features new schools start with. Schools that exist keep theirs.", target: "dai" },
       { title: "Check email", text: "Send Test Email confirms SMTP works without digging through logs.", target: "test" },
