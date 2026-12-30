@@ -257,7 +257,7 @@ function ProgramTuitionTab({ programId, onSaved }: { programId: string; onSaved?
       toast.error(regProblem);
       return;
     }
-    const regFee = reg && (reg.mode === "custom" || regHasOwn) ? { amountCents: ownFeeCents(reg) ?? null, currency: reg.currency } : null;
+    const regFee = reg && (reg.mode === "custom" || regHasOwn) ? { amountCents: ownFeeCents(reg), currency: reg.currency } : null;
     setSaving(true);
     try {
       if (!paid) {

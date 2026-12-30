@@ -23,6 +23,10 @@ import { syncStudentStatuses } from "./tuitionLedger";
  * adds a second charge.
  */
 
+/** An own registration fee left empty (owner's decision, 2026-12-30): free is a 0 somebody typed. */
+export const FEE_EMPTY = { code: "fee_empty", error: "Type an amount for the registration fee: 0 means no fee, and an empty box is not saved." } as const;
+export const isNothingTyped = (amount: unknown): boolean => amount === undefined || (typeof amount === "string" && amount.trim() === "");
+
 export interface RegistrationFeeRow {
   id: string;
   school_id: string;

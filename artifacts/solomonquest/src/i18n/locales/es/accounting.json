@@ -87,6 +87,7 @@
     "applicationFeeOn": "No es la tarifa de solicitud ({{amount}}), que los aspirantes pagan para postular.",
     "appliesToNew": "Se aplica a los estudiantes admitidos o inscritos desde ahora. Los ya inscritos conservan sus cargos actuales; ajústelos en Contabilidad si hace falta.",
     "badAmount": "Hace falta un importe válido (por ejemplo 150 o 150.50).",
+    "feeEmpty": "No se puede guardar vacío: escriba el importe, o 0 si no hay cuota de inscripción. Para cobrar la cuota de la escuela, elija esa opción arriba.",
     "feeMinimum": "Una cuota debe ser 0 (sin cuota) o al menos 0,50: los pagos con tarjeta no pueden ser menores.",
     "badInstallmentCount": "Como máximo {{max}} cuotas.",
     "cancel": "Cancelar",

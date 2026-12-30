@@ -3,7 +3,7 @@ import { supabaseAdmin } from "../lib/supabase";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { requireSchoolFeature } from "../lib/featureFlags";
 import { isSupportedCurrency } from "../lib/admissions";
-import { fixedSplit, includedFeeProblem, loadRegistrationFees, resolveRegistrationFee, saveRegistrationFee, type RegistrationFeeRow } from "../lib/enrollmentCharges";
+import { FEE_EMPTY, fixedSplit, includedFeeProblem, isNothingTyped, loadRegistrationFees, resolveRegistrationFee, saveRegistrationFee, type RegistrationFeeRow } from "../lib/enrollmentCharges";
 import { loadProgramPlan } from "../lib/admissionApproval";
 import { hasChargeKind } from "../lib/tuitionLedger";
 import { logger } from "../lib/logger";
@@ -168,6 +168,11 @@ router.put("/tuition/registration-fee", requireAuth, requireSchoolFeature("tuiti
     return;
   }
   const amount = body.amountCents;
+  // Nothing typed is neither free nor the school's fee (null says that).
+  if (isNothingTyped(amount)) {
+    res.status(400).json(FEE_EMPTY);
+    return;
+  }
   if (amount !== null && (typeof amount !== "number" || !Number.isInteger(amount) || amount < 0 || amount > MAX_FEE_CENTS)) {
     res.status(400).json({ error: "amountCents must be a whole number of cents (0 or more)" });
     return;

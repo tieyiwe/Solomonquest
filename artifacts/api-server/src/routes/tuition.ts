@@ -12,7 +12,7 @@ import { EntryExistsError, hasChargeKind, hasFlexibleInstallments, loadStudentLe
 import { must } from "../lib/must";
 import { namedUuid } from "../lib/namedUuid";
 import { formatMoney, MAX_MONEY_CENTS } from "../lib/tuitionLedgerCore";
-import { includedFeeProblem, loadRegistrationFees, MIN_FEE_CENTS, resolveRegistrationFee, saveRegistrationFee } from "../lib/enrollmentCharges";
+import { FEE_EMPTY, includedFeeProblem, isNothingTyped, loadRegistrationFees, MIN_FEE_CENTS, resolveRegistrationFee, saveRegistrationFee } from "../lib/enrollmentCharges";
 import { supabaseTuitionRepo } from "../lib/admissionApproval";
 import { logger } from "../lib/logger";
 import { inTurn, withSingleCheckout } from "../lib/checkoutGuard";
@@ -283,6 +283,10 @@ router.post("/tuition-plans", requireAuth, requireSchoolFeature("tuition"), asyn
     const ownCurrency = String(registrationFee?.currency ?? currency ?? "usd").toLowerCase();
     if (!programId || (registrationIncluded !== undefined && typeof registrationIncluded !== "boolean") || (registrationFee !== undefined && (registrationFee === null || typeof registrationFee !== "object"))) {
       res.status(400).json({ error: "registrationIncluded and registrationFee are for programs" });
+      return;
+    }
+    if (registrationFee !== undefined && isNothingTyped(own)) {
+      res.status(400).json(FEE_EMPTY);
       return;
     }
     if (registrationFee !== undefined && own !== null && (typeof own !== "number" || !Number.isInteger(own) || own < 0 || own > MAX_MONEY_CENTS || !isSupportedCurrency(ownCurrency))) {

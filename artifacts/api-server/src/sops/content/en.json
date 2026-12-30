@@ -530,7 +530,7 @@
         { "action": "Under Registration fee (one-time), enter the amount and currency and tap Save. Leave it empty or 0 for none. Any other amount must be at least 0.50, the smallest card payment.", "tip": "This is not the application fee. Applicants pay the application fee to apply (Admissions > Admission settings); the registration fee is charged once, when a student is admitted or first enrolled." },
         { "action": "On a program or course row, tap Set price (or Edit). Choose Paid, enter the amount and currency, and allow full payment, installments or both." },
         { "action": "If you allow installments, choose how they work: A fixed number of installments (equal monthly payments) or Flexible: as many as the family wants. Flexible bills the whole amount once; the family pays any amount, any time (card, Zelle or money you record) until the balance is 0. You can set Whole balance due by.", "tip": "Leave that date empty for no deadline: a flexible balance with no date is never overdue. Families can always pay the whole balance at once." },
-        { "action": "If this program or course needs a different registration fee, choose A different amount (0 = none here). Tap Save." },
+        { "action": "If this program or course needs a different registration fee, choose A different amount and type it: 0 means no fee here, and an empty box isn't saved. Tap Save." },
         { "action": "Check the Student charges list below: new students get their charges as soon as they are admitted or enrolled.", "warning": "Students already enrolled are not billed when you set or change a price. Add or adjust their charges from Accounting if needed." }
       ],
       "done": [
