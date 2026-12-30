@@ -1,3 +1,4 @@
+import { useMyFeatures } from "@/lib/roleFeatures";
 import { useRef, useState } from "react";
 import { isVideoOrAudio, videoUploadHint } from "@/lib/uploadPolicy";
 import { shrinkImage, EXT_FOR_IMAGE_TYPE } from "@/lib/imageShrink";
@@ -77,6 +78,7 @@ function swap<T>(list: T[], i: number, j: number): T[] {
 
 /** Teacher / admin editor for a course's modules, lessons and module items. */
 export function CourseModulesManager({ courseId }: { courseId: string }) {
+  const { course_content: mayEdit } = useMyFeatures();
   const qc = useQueryClient();
   const { data, isLoading, error } = useQuery<ModulesResponse>({
     queryKey: modulesKey(courseId),
@@ -149,9 +151,11 @@ export function CourseModulesManager({ courseId }: { courseId: string }) {
             {t("course.modules.managerIntro")}
           </p>
         </div>
-        <Button size="sm" onClick={() => setModuleDialog({ open: true, module: null })} className="shrink-0">
-          <Plus className="mr-2 h-4 w-4" /> {t("course.modules.newModule")}
-        </Button>
+        {mayEdit && (
+          <Button size="sm" onClick={() => setModuleDialog({ open: true, module: null })} className="shrink-0">
+            <Plus className="mr-2 h-4 w-4" /> {t("course.modules.newModule")}
+          </Button>
+        )}
       </div>
 
       {modules.length === 0 ? (
@@ -159,7 +163,7 @@ export function CourseModulesManager({ courseId }: { courseId: string }) {
           icon={Layers}
           title={t("course.modules.emptyTitle")}
           description={t("course.modules.emptyManager")}
-          action={
+          action={mayEdit &&
             <Button size="sm" onClick={() => setModuleDialog({ open: true, module: null })}>
               <Plus className="mr-2 h-4 w-4" /> {t("course.modules.createModule")}
             </Button>
@@ -196,43 +200,45 @@ export function CourseModulesManager({ courseId }: { courseId: string }) {
                     <h4 className="mt-1 font-serif text-lg font-semibold leading-tight break-words">{mod.title}</h4>
                     {mod.description && <p className="text-sm text-muted-foreground mt-0.5">{mod.description}</p>}
                   </div>
-                  <div className="flex flex-wrap items-center gap-1 shrink-0">
-                    <div className="flex items-center gap-2 mr-2">
-                      <Switch
-                        id={`pub-${mod.id}`}
-                        checked={mod.isPublished}
-                        disabled={busy}
-                        onCheckedChange={(v) =>
-                          run(() => modulesApi(`/modules/${mod.id}`, { method: "PATCH", body: { isPublished: v } }), v ? t("course.modules.toastModulePublished") : t("course.modules.toastModuleUnpublished"))
+                  {mayEdit && (
+                    <div className="flex flex-wrap items-center gap-1 shrink-0">
+                      <div className="flex items-center gap-2 mr-2">
+                        <Switch
+                          id={`pub-${mod.id}`}
+                          checked={mod.isPublished}
+                          disabled={busy}
+                          onCheckedChange={(v) =>
+                            run(() => modulesApi(`/modules/${mod.id}`, { method: "PATCH", body: { isPublished: v } }), v ? t("course.modules.toastModulePublished") : t("course.modules.toastModuleUnpublished"))
+                          }
+                        />
+                        <Label htmlFor={`pub-${mod.id}`} className="text-xs">{t("course.modules.published")}</Label>
+                      </div>
+                      <Button variant="ghost" size="icon" className="h-10 w-10 sm:h-8 sm:w-8" aria-label={t("course.modules.moveModuleUp")} disabled={busy || mIdx === 0} onClick={() => moveModule(mIdx, -1)}>
+                        <ArrowUp className="h-4 w-4" />
+                      </Button>
+                      <Button variant="ghost" size="icon" className="h-10 w-10 sm:h-8 sm:w-8" aria-label={t("course.modules.moveModuleDown")} disabled={busy || mIdx === modules.length - 1} onClick={() => moveModule(mIdx, 1)}>
+                        <ArrowDown className="h-4 w-4" />
+                      </Button>
+                      <Button variant="ghost" size="icon" className="h-10 w-10 sm:h-8 sm:w-8" aria-label={t("course.modules.editModule")} onClick={() => setModuleDialog({ open: true, module: mod })}>
+                        <Pencil className="h-4 w-4" />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="h-10 w-10 sm:h-8 sm:w-8 text-destructive hover:text-destructive"
+                        aria-label={t("course.modules.deleteModule")}
+                        onClick={() =>
+                          setConfirm({
+                            title: t("course.modules.confirmDeleteModule", { title: mod.title }),
+                            description: t("course.modules.confirmDeleteModuleBody"),
+                            run: () => run(() => modulesApi(`/modules/${mod.id}`, { method: "DELETE" }), t("course.modules.toastModuleDeleted")),
+                          })
                         }
-                      />
-                      <Label htmlFor={`pub-${mod.id}`} className="text-xs">{t("course.modules.published")}</Label>
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
                     </div>
-                    <Button variant="ghost" size="icon" className="h-10 w-10 sm:h-8 sm:w-8" aria-label={t("course.modules.moveModuleUp")} disabled={busy || mIdx === 0} onClick={() => moveModule(mIdx, -1)}>
-                      <ArrowUp className="h-4 w-4" />
-                    </Button>
-                    <Button variant="ghost" size="icon" className="h-10 w-10 sm:h-8 sm:w-8" aria-label={t("course.modules.moveModuleDown")} disabled={busy || mIdx === modules.length - 1} onClick={() => moveModule(mIdx, 1)}>
-                      <ArrowDown className="h-4 w-4" />
-                    </Button>
-                    <Button variant="ghost" size="icon" className="h-10 w-10 sm:h-8 sm:w-8" aria-label={t("course.modules.editModule")} onClick={() => setModuleDialog({ open: true, module: mod })}>
-                      <Pencil className="h-4 w-4" />
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      className="h-10 w-10 sm:h-8 sm:w-8 text-destructive hover:text-destructive"
-                      aria-label={t("course.modules.deleteModule")}
-                      onClick={() =>
-                        setConfirm({
-                          title: t("course.modules.confirmDeleteModule", { title: mod.title }),
-                          description: t("course.modules.confirmDeleteModuleBody"),
-                          run: () => run(() => modulesApi(`/modules/${mod.id}`, { method: "DELETE" }), t("course.modules.toastModuleDeleted")),
-                        })
-                      }
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </Button>
-                  </div>
+                  )}
                 </div>
               </CardHeader>
               <CardContent className="space-y-2">
@@ -249,6 +255,7 @@ export function CourseModulesManager({ courseId }: { courseId: string }) {
                         index={iIdx}
                         count={mod.items.length}
                         busy={busy}
+                        readOnly={!mayEdit}
                         onMove={(dir) => moveItem(mod, iIdx, dir)}
                         onEdit={() => setLessonDialog({ open: true, moduleId: mod.id, lessonId: item.lessonId })}
                         onToggleSequential={(v) =>
@@ -271,14 +278,16 @@ export function CourseModulesManager({ courseId }: { courseId: string }) {
                     ))}
                   </ol>
                 )}
-                <div className="flex flex-wrap gap-2 pt-1">
-                  <Button size="sm" variant="outline" onClick={() => setLessonDialog({ open: true, moduleId: mod.id, lessonId: null })}>
-                    <Plus className="mr-1.5 h-3.5 w-3.5" /> {t("course.modules.addLesson")}
-                  </Button>
-                  <Button size="sm" variant="outline" onClick={() => setAttachDialog({ open: true, moduleId: mod.id })}>
-                    <Link2 className="mr-1.5 h-3.5 w-3.5" /> {t("course.modules.addAssignmentQuiz")}
-                  </Button>
-                </div>
+                {mayEdit && (
+                  <div className="flex flex-wrap gap-2 pt-1">
+                    <Button size="sm" variant="outline" onClick={() => setLessonDialog({ open: true, moduleId: mod.id, lessonId: null })}>
+                      <Plus className="mr-1.5 h-3.5 w-3.5" /> {t("course.modules.addLesson")}
+                    </Button>
+                    <Button size="sm" variant="outline" onClick={() => setAttachDialog({ open: true, moduleId: mod.id })}>
+                      <Link2 className="mr-1.5 h-3.5 w-3.5" /> {t("course.modules.addAssignmentQuiz")}
+                    </Button>
+                  </div>
+                )}
               </CardContent>
             </Card>
           );
@@ -342,6 +351,7 @@ function ManagerItemRow({
   index,
   count,
   busy,
+  readOnly,
   onMove,
   onEdit,
   onToggleSequential,
@@ -352,6 +362,7 @@ function ManagerItemRow({
   index: number;
   count: number;
   busy: boolean;
+  readOnly: boolean;
   onMove: (dir: -1 | 1) => void;
   onEdit: () => void;
   onToggleSequential: (v: boolean) => void;
@@ -385,32 +396,34 @@ function ManagerItemRow({
             </div>
           </div>
         </div>
-        <div className="flex flex-wrap items-center gap-1 sm:justify-end">
-          {item.itemType === "lesson" && (
-            <label className="mr-1 flex items-center gap-1.5 text-xs">
-              <Switch checked={item.isPublished} disabled={busy} onCheckedChange={onTogglePublish} aria-label={t("course.modules.lessonPublished")} />
-              {t("course.modules.published")}
+        {!readOnly && (
+          <div className="flex flex-wrap items-center gap-1 sm:justify-end">
+            {item.itemType === "lesson" && (
+              <label className="mr-1 flex items-center gap-1.5 text-xs">
+                <Switch checked={item.isPublished} disabled={busy} onCheckedChange={onTogglePublish} aria-label={t("course.modules.lessonPublished")} />
+                {t("course.modules.published")}
+              </label>
+            )}
+            <label className="mr-1 flex items-center gap-1.5 text-xs" title={t("course.modules.sequentialHint")}>
+              <Switch checked={item.isSequential} disabled={busy || index === 0} onCheckedChange={onToggleSequential} aria-label={t("course.modules.sequential")} />
+              {t("course.modules.sequential")}
             </label>
-          )}
-          <label className="mr-1 flex items-center gap-1.5 text-xs" title={t("course.modules.sequentialHint")}>
-            <Switch checked={item.isSequential} disabled={busy || index === 0} onCheckedChange={onToggleSequential} aria-label={t("course.modules.sequential")} />
-            {t("course.modules.sequential")}
-          </label>
-          <Button variant="ghost" size="icon" className="h-9 w-9 sm:h-7 sm:w-7" aria-label={t("course.modules.moveUp")} disabled={busy || index === 0} onClick={() => onMove(-1)}>
-            <ArrowUp className="h-3.5 w-3.5" />
-          </Button>
-          <Button variant="ghost" size="icon" className="h-9 w-9 sm:h-7 sm:w-7" aria-label={t("course.modules.moveDown")} disabled={busy || index === count - 1} onClick={() => onMove(1)}>
-            <ArrowDown className="h-3.5 w-3.5" />
-          </Button>
-          {item.itemType === "lesson" && (
-            <Button variant="ghost" size="icon" className="h-9 w-9 sm:h-7 sm:w-7" aria-label={t("course.modules.editLesson")} onClick={onEdit}>
-              <Pencil className="h-3.5 w-3.5" />
+            <Button variant="ghost" size="icon" className="h-9 w-9 sm:h-7 sm:w-7" aria-label={t("course.modules.moveUp")} disabled={busy || index === 0} onClick={() => onMove(-1)}>
+              <ArrowUp className="h-3.5 w-3.5" />
             </Button>
-          )}
-          <Button variant="ghost" size="icon" className="h-9 w-9 sm:h-7 sm:w-7 text-destructive hover:text-destructive" aria-label={t("common.remove")} onClick={onRemove}>
-            <Trash2 className="h-3.5 w-3.5" />
-          </Button>
-        </div>
+            <Button variant="ghost" size="icon" className="h-9 w-9 sm:h-7 sm:w-7" aria-label={t("course.modules.moveDown")} disabled={busy || index === count - 1} onClick={() => onMove(1)}>
+              <ArrowDown className="h-3.5 w-3.5" />
+            </Button>
+            {item.itemType === "lesson" && (
+              <Button variant="ghost" size="icon" className="h-9 w-9 sm:h-7 sm:w-7" aria-label={t("course.modules.editLesson")} onClick={onEdit}>
+                <Pencil className="h-3.5 w-3.5" />
+              </Button>
+            )}
+            <Button variant="ghost" size="icon" className="h-9 w-9 sm:h-7 sm:w-7 text-destructive hover:text-destructive" aria-label={t("common.remove")} onClick={onRemove}>
+              <Trash2 className="h-3.5 w-3.5" />
+            </Button>
+          </div>
+        )}
       </div>
     </li>
   );

@@ -553,6 +553,23 @@ await check("a term's dates stay in order when one of them is edited, and an edi
   ok(await call("PATCH", `/terms/${t.id}`, "adminA", { startDate: "2027-02-01", endDate: "2027-06-30", name: "Spring 2027" }), "a real edit");
 });
 
+await check("a term is renamed or moved: its classes say the new name and dates; one that says something of its own keeps it", async () => {
+  sql("delete from terms");
+  const t = ok(await call("POST", "/terms", "adminA", { name: "Quarter 1", startDate: "2027-01-10", endDate: "2027-03-30" }), "term", 201);
+  const other = ok(await call("POST", "/terms", "adminA", { name: "Quarter 2", startDate: "2027-04-01", endDate: "2027-06-30" }), "term", 201);
+  const make = async (title, term, start, end, termId) => ok(await call("POST", "/courses", "adminA", { title, term, termStartDate: start, termEndDate: end, termId }), title, 201).id;
+  const follows = await make("Follows", "Quarter 1", "2027-01-10", "2027-03-30", t.id);
+  const own = await make("Own words", "Winter", "2027-01-15", "2027-03-01", t.id);
+  const elsewhere = await make("Elsewhere", "Quarter 1", "2027-01-10", "2027-03-30", other.id);
+  const says = (id) => one(`select coalesce(term, '') || '|' || coalesce(term_start_date::text, '') || '|' || coalesce(term_end_date::text, '') from courses where id = '${id}'`);
+  expect(says(follows) === "Quarter 1|2027-01-10|2027-03-30", "made as: " + says(follows));
+  ok(await call("PATCH", `/terms/${t.id}`, "adminA", { name: "First quarter" }), "renamed");
+  ok(await call("PATCH", `/terms/${t.id}`, "adminA", { startDate: "2027-01-12", endDate: "2027-04-02" }), "moved");
+  expect(says(follows) === "First quarter|2027-01-12|2027-04-02", "its class says: " + says(follows));
+  expect(says(own) === "Winter|2027-01-15|2027-03-01", "a class with its own words lost them: " + says(own));
+  expect(says(elsewhere) === "Quarter 1|2027-01-10|2027-03-30", "a class of another term changed: " + says(elsewhere));
+});
+
 // ── owner's decisions 13 and 14 (2026-12-30) ─────────────────────────────────
 const pid = (k) => `00000000-0000-4000-8000-00000000e0${k}`;
 /** An account at Alpha (and at Beta, when asked) with nothing else to it. */

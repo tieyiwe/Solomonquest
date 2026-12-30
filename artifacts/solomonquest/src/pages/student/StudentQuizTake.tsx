@@ -1,3 +1,4 @@
+import { useMyFeatures } from "@/lib/roleFeatures";
 import { useState, useEffect, useCallback, useRef } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { refreshAfterOwnWork } from "@/lib/gradesChanged";
@@ -820,6 +821,7 @@ export default function StudentQuizTake() {
     };
   }, [timeUp, submitted, submitQuiz]);
 
+  const { quizzes_take: mayTake } = useMyFeatures();
   const startQuiz = async () => {
     if (!quizId || !userId || startingQuiz) return;
     setStartingQuiz(true);
@@ -1158,6 +1160,8 @@ export default function StudentQuizTake() {
                     <Link href="/dashboard/student">{t("student.backToDashboard")}</Link>
                   </Button>
                 </div>
+              ) : !mayTake && !resumable ? (
+                <p className="text-center text-sm text-muted-foreground" data-testid="quiz-view-only">{t("permissions.viewOnly")}</p>
               ) : (
                 <Button
                   onClick={startQuiz}

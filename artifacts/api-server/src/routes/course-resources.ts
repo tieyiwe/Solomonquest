@@ -304,7 +304,7 @@ async function notifyStudentsOfResource(courseId: string | string[], courseTitle
   if (studentIds.length === 0) return;
 
   dispatchNotifications({
-    recipients: studentIds.map((userId) => ({ userId, link: `/dashboard/student/courses/${cid}` })),
+    recipients: studentIds.map((userId) => ({ userId, link: `/dashboard/student/courses/${cid}?tab=resources` })),
     type: "resource_published",
     category: "resources",
     title: msg("notifications.resource.title", { course: courseTitle }),

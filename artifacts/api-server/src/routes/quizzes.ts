@@ -15,6 +15,7 @@ import { invalidatePendingCertificates, maybeIssueCertificate } from "../lib/cer
 import { dispatchNotifications, studentAndParentRecipients, parentsToTell, parentLinkForChild } from "../lib/notifyAudience";
 import { formatNumberL, formatPercentL, msg, t } from "../i18n";
 import { logger } from "../lib/logger";
+import { callerMayUse, featureOffBody } from "../lib/roleFeatures";
 import { logPlatformAction } from "../lib/auditLog";
 
 /**
@@ -1276,6 +1277,12 @@ router.post(
         }
         // Time ran out while away: hand in what was saved.
         await finalizeAttempt(id, open, (open.answers as Record<string, unknown> | null) ?? {});
+      }
+
+      // Role Permissions "Take quizzes": no new attempt; the one under way (above) can be finished.
+      if (!(await callerMayUse(req, "quizzes_take"))) {
+        res.status(403).json(featureOffBody("quizzes_take"));
+        return;
       }
 
       // Attempt limit (every attempt counts, including an expired one).

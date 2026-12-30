@@ -1,3 +1,4 @@
+import { useMyFeatures } from "@/lib/roleFeatures";
 import { useCameBack } from "@/lib/cameBack";
 import { useLatest } from "@/lib/latest";
 import { LoadFailed } from "@/components/common/States";
@@ -172,6 +173,7 @@ export default function MessagesPage() {
   const isMobile = useIsMobile();
 
   const [, navigate] = useLocation();
+  const { messages_send: maySend } = useMyFeatures();
   const openAsked = useRef(0);
   const [folder, setFolder] = useState<Folder>("inbox");
   // Which read failed ("" = none): the list then says so, not "No messages yet".
@@ -570,29 +572,31 @@ export default function MessagesPage() {
           <Home size={16} aria-hidden="true" />
           {!isMobile && <span>{t("chat.chrome.goToDashboard")}</span>}
         </Link>
-        <Button
-          onClick={() => openCompose()}
-          aria-label={t("messages.composeAria")}
-          style={{
-            width: isMobile ? 40 : "100%",
-            minHeight: isMobile ? 40 : undefined,
-            padding: isMobile ? 0 : undefined,
-            flexShrink: 0,
-            marginBottom: isMobile ? 0 : 12,
-            marginRight: isMobile ? 4 : 0,
-            background: "hsl(var(--primary))",
-            color: "hsl(var(--primary-foreground))",
-            fontWeight: 600,
-            borderRadius: 8,
-            display: "flex",
-            alignItems: "center",
-            gap: 6,
-            justifyContent: "center",
-          }}
-        >
-          <Edit size={16} />
-          {!isMobile && t("messages.compose")}
-        </Button>
+        {maySend && (
+          <Button
+            onClick={() => openCompose()}
+            aria-label={t("messages.composeAria")}
+            style={{
+              width: isMobile ? 40 : "100%",
+              minHeight: isMobile ? 40 : undefined,
+              padding: isMobile ? 0 : undefined,
+              flexShrink: 0,
+              marginBottom: isMobile ? 0 : 12,
+              marginRight: isMobile ? 4 : 0,
+              background: "hsl(var(--primary))",
+              color: "hsl(var(--primary-foreground))",
+              fontWeight: 600,
+              borderRadius: 8,
+              display: "flex",
+              alignItems: "center",
+              gap: 6,
+              justifyContent: "center",
+            }}
+          >
+            <Edit size={16} />
+            {!isMobile && t("messages.compose")}
+          </Button>
+        )}
 
         {/* Folder: Inbox */}
         <button
@@ -703,7 +707,7 @@ export default function MessagesPage() {
         </button>
 
         {/* Recent contacts */}
-        {!isMobile && recentContacts.length > 0 && (
+        {maySend && !isMobile && recentContacts.length > 0 && (
           <div style={{ marginTop: 16 }}>
             <p
               style={{
@@ -983,26 +987,28 @@ export default function MessagesPage() {
             <p style={{ fontSize: 16, fontWeight: 500 }}>
               {t("messages.selectToRead")}
             </p>
-            <p style={{ fontSize: 13 }}>
-              {tRich("messages.orCompose", {
-                link: (
-                <button
-                  onClick={() => openCompose()}
-                  style={{
-                    color: "hsl(var(--primary))",
-                    background: "none",
-                    border: "none",
-                    cursor: "pointer",
-                    fontWeight: 600,
-                    fontSize: 13,
-                    padding: 0,
-                  }}
-                >
-                  {t("messages.composeNew")}
-                </button>
-                ),
-              })}
-            </p>
+            {maySend && (
+              <p style={{ fontSize: 13 }}>
+                {tRich("messages.orCompose", {
+                  link: (
+                  <button
+                    onClick={() => openCompose()}
+                    style={{
+                      color: "hsl(var(--primary))",
+                      background: "none",
+                      border: "none",
+                      cursor: "pointer",
+                      fontWeight: 600,
+                      fontSize: 13,
+                      padding: 0,
+                    }}
+                  >
+                    {t("messages.composeNew")}
+                  </button>
+                  ),
+                })}
+              </p>
+            )}
           </div>
         )}
 
@@ -1028,14 +1034,16 @@ export default function MessagesPage() {
                   <ArrowLeft size={18} />
                   {folder === "sent" ? t("messages.sentFolder") : folder === "search" ? t("messages.results") : t("messages.inbox")}
                 </Button>
-                <Button
-                  variant="outline"
-                  onClick={() => openCompose(selectedMessage)}
-                  style={{ minHeight: 40, display: "flex", alignItems: "center", gap: 6 }}
-                >
-                  <Reply size={16} />
-                  {t("messages.reply")}
-                </Button>
+                {maySend && (
+                  <Button
+                    variant="outline"
+                    onClick={() => openCompose(selectedMessage)}
+                    style={{ minHeight: 40, display: "flex", alignItems: "center", gap: 6 }}
+                  >
+                    <Reply size={16} />
+                    {t("messages.reply")}
+                  </Button>
+                )}
               </div>
             )}
             <div
@@ -1060,15 +1068,17 @@ export default function MessagesPage() {
                 {selectedMessage.subject}
               </h2>
               <div style={{ display: isMobile ? "none" : "flex", gap: 8 }}>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => openCompose(selectedMessage)}
-                  style={{ display: "flex", alignItems: "center", gap: 6 }}
-                >
-                  <Reply size={14} />
-                  {t("messages.reply")}
-                </Button>
+                {maySend && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => openCompose(selectedMessage)}
+                    style={{ display: "flex", alignItems: "center", gap: 6 }}
+                  >
+                    <Reply size={14} />
+                    {t("messages.reply")}
+                  </Button>
+                )}
                 <Button
                   variant="ghost"
                   size="sm"

@@ -22,7 +22,6 @@
     "uploadFailedStatus": "Upakiaji umeshindwa ({{status}})",
     "networkFileNotSent": "Hitilafu ya mtandao — faili halijatumwa",
     "uploadFailed": "Upakiaji umeshindwa",
-    "sendReplyFailed": "Imeshindwa kutuma jibu",
     "reactFailed": "Imeshindwa kuitikia",
     "editFailed": "Imeshindwa kuhariri ujumbe",
     "loadChannels": "Imeshindwa kupakia vituo",
@@ -61,11 +60,13 @@
     "react": "Itikia",
     "reactWith": "Itikia {{emoji}}",
     "moreReactions": "Maoni zaidi",
-    "replyInThread": "Jibu kwenye mfululizo",
+    "reply": "Jibu",
     "copyText": "Nakili maandishi",
     "editHistory": "Historia ya mabadiliko"
   },
   "row": {
+    "quoteGone": "Ujumbe wa awali haupatikani",
+    "quoteLabel": "Jibu kwa {{who}}: {{text}}. Nenda kwenye ujumbe huo.",
     "noHistory": "Hakuna historia inayopatikana.",
     "before": "Kabla ya {{time}}",
     "currentVersion": "Toleo la sasa",
@@ -76,8 +77,6 @@
     "reactionsMine_one": "{{emoji}} maoni {{count}}, pamoja na yako",
     "reactionsMine_other": "{{emoji}} maoni {{count}}, pamoja na yako",
     "addReaction": "Ongeza maoni",
-    "replies_one": "jibu {{count}}",
-    "replies_other": "majibu {{count}}",
     "notSent": "Haujatumwa",
     "retry": "Jaribu tena",
     "discard": "Tupa ujumbe usiotumwa",
@@ -136,14 +135,8 @@
     "noConversations": "Bado hakuna mazungumzo",
     "noConversationsHint": "Anzisha ujumbe wa moja kwa moja na mwanafunzi mwenzako au mwalimu."
   },
-  "thread": {
-    "title": "Mfululizo",
-    "back": "Rudi kwenye mazungumzo",
-    "close": "Funga mfululizo",
-    "loadingReplies": "Inapakia majibu…",
-    "placeholder": "Jibu kwenye mfululizo…"
-  },
   "composer": {
+    "cancelReply": "Ghairi jibu",
     "tooLarge": "{{name}} ni kubwa kuliko {{max}}. Shiriki kiungo badala yake.",
     "tooMany_one": "Unaweza kuambatisha hadi faili {{count}} kwa wakati mmoja",
     "tooMany_other": "Unaweza kuambatisha hadi faili {{count}} kwa wakati mmoja",

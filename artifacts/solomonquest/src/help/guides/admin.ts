@@ -241,7 +241,7 @@ export const adminGuides: Guide[] = [
         dialog("d", "Create Course", [
           row([field("title", "Course Title *", undefined, "Introduction to Mathematics"), field("code", "Course Code", undefined, "MATH101")]),
           row([select("teacher", "Assign Teacher", undefined, "Select a teacher..."), select("prog", "Program", "No program — standalone course")]),
-          select("term", "Scheduling Term", "Not scheduled to a term"),
+          select("term", "Semester / Term", "Select a semester..."),
           toggle("pub", "Published", false, "Students can only see published courses"),
           row([btn("cx", "Cancel", "outline"), btn("create", "Create Course")], "end"),
         ]),
@@ -253,7 +253,7 @@ export const adminGuides: Guide[] = [
       { title: "Create Course", text: "Tap Create Course.", target: "new" },
       { title: "Title and code", text: "Give it a title and an optional code.", target: "title", set: { d: { open: true }, title: { value: "Old Testament Survey" }, code: { value: "OT101" } } },
       { title: "Teacher and program", text: "Assign the teacher, then say whether the course is part of a program or a standalone course.", target: "teacher", set: { teacher: { value: "Grace Lin" }, prog: { value: "Ministry Diploma" } } },
-      { title: "Term", text: "Pick the scheduling term (set these up under Terms & Scheduling).", target: "term", set: { term: { value: "Fall 2026" } } },
+      { title: "Term", text: "Pick the term. The custom terms are the ones you create under Terms & Scheduling; the standard semesters are there too.", target: "term", set: { term: { value: "Fall 2026" } } },
       { title: "Publish", text: "Turn on Published when students should see it.", target: "pub", set: { pub: { on: true } }, tip: "Also here: Live Class times and an Attendance Weight in Final Grade (%). Deleting a course always asks for your login password." },
       { title: "Create", text: "Tap Create Course. Open it later for Modules & progress or Tuition.", target: "create", set: { d: { open: false }, ok: { open: true } } },
     ],
@@ -273,7 +273,7 @@ export const adminGuides: Guide[] = [
       { title: "Open Terms & Scheduling", text: "Tap Terms & Scheduling in the sidebar. Staff find it at the bottom of their sidebar." },
       { title: "New Term", text: "Tap New Term. Give it a name (e.g. Fall 2025, Quarter 1) and a start and end date." },
       { title: "Set the status", text: "Upcoming, Active, Completed or Archived. Only one term is usually Active." },
-      { title: "Schedule classes", text: "Tap View schedule on a term to see every class in it. Admins put a course in a term with Scheduling Term when they create or edit the course." },
+      { title: "Schedule classes", text: "Tap View schedule on a term to see every class in it. Admins put a course in a term with Semester / Term when they create or edit the course." },
     ],
   },
   {
@@ -626,7 +626,7 @@ export const adminGuides: Guide[] = [
   {
     slug: "admin-roles-permissions",
     title: "Choose what each role can use",
-    summary: "Turn features on or off for teachers, students and staff: chat, messages, assignments, grades, live classes, notes, the assistant and more.",
+    summary: "Turn features on or off for teachers, students, staff and parents, and choose where they may only read: chat, messages, assignments, grades, live classes, notes, the assistant and more.",
     roles: AS,
     category: "school-setup",
     format: "animated",
@@ -637,7 +637,7 @@ export const adminGuides: Guide[] = [
       p: screen("admin", "Settings", "Settings", [
         tabs("st", ["Role Permissions", "Application Form", "School Settings", "Reminders", "AI Assistant"], 0),
         text("Changes take effect immediately.", false),
-        tabs("role", ["Teacher", "Student", "Staff"], 0),
+        tabs("role", ["Teacher", "Student", "Staff", "Parent"], 0),
         card("perm", "Teacher Permissions", [
           toggle("chat", "Chat", true),
           toggle("forum", "Forum", true),
@@ -649,9 +649,9 @@ export const adminGuides: Guide[] = [
     },
     steps: [
       { title: "Open Settings", text: "Tap Settings in the sidebar. Role Permissions is the first tab.", target: "nav:Settings" },
-      { title: "Pick a role", text: "Choose Teacher, Student or Staff.", target: "role:0" },
-      { title: "Flip a switch", text: "For example, let teachers see student contact info.", target: "contact", set: { contact: { on: true }, ok: { open: true } } },
-      { title: "Students too", text: "On Student you can turn off Chat or Forum, for example for younger learners.", target: "role:1", set: { role: { active: 1 }, perm: { title: "Student Permissions" } }, tip: "Changes save at once, with no Save button. A feature you switch off disappears from that role's menu, and its pages say your school turned it off. Admins are never affected." },
+      { title: "Pick a role", text: "Choose Teacher, Student, Staff or Parent. Each starts with what that role normally does.", target: "role:0" },
+      { title: "Flip a switch", text: "Each area has what they may do in it underneath. With all of that off it says View only: they read, nothing more. Extras, such as student contact info for teachers, stay off until you turn them on.", target: "contact", set: { contact: { on: true }, ok: { open: true } } },
+      { title: "Students too", text: "On Student you can turn off Chat or Forum, for example for younger learners.", target: "role:1", set: { role: { active: 1 }, perm: { title: "Student Permissions" } }, tip: "Changes save at once, with no Save button. A feature you switch off disappears from that role's menu, and its pages say your school turned it off. Admins are never affected. Back to normal undoes your changes for the role." },
     ],
   },
   {
@@ -669,6 +669,22 @@ export const adminGuides: Guide[] = [
       { title: "Tick their roles", text: "Tick everything they are in your school. Each role opens what it may use, starting from your Role Permissions: change it for this person only.", tip: "Only the school's owner can allow an admin the owner's own powers: payment details, the web address and deletion." },
       { title: "Review, then confirm", text: "Tap Review to read what they will be able to do. Nothing changes until you tap Confirm. They are told in the app and by email." },
       { title: "Find them again", text: "They appear under each of their roles in Users. Activity and the Audit Log say which role each action was done in." },
+    ],
+  },
+  {
+    slug: "admin-share-resource",
+    title: "Share a file or link with your school",
+    summary: "Choose who a resource is for: they are told, and can open it from the notification.",
+    roles: AS,
+    category: "communication",
+    format: "steps",
+    path: "/dashboard/admin/resources",
+    where: "Sidebar → Resources",
+    keywords: ["resources", "share", "file", "link", "notify", "audience", "everyone", "students", "teachers", "parents"],
+    steps: [
+      { title: "Add Resource", text: "Open Resources and tap Add Resource. Give it a title and paste its web address." },
+      { title: "Choose who it is for", text: "Under Visible to, pick Everyone (staff and parents too), Teachers only, Students only or Admin only." },
+      { title: "They are told", text: "They get a notification, and an email unless they switched those off. It opens the resource." },
     ],
   },
   {

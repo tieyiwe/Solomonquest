@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Copy, History, MessageSquare, Pencil, Plus, Trash2 } from "lucide-react";
+import { Copy, History, Reply, Pencil, Plus, Trash2 } from "lucide-react";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { EmojiGrid, QUICK_REACTIONS } from "./EmojiPicker";
 import { EditHistoryList, canEditMessage, type MessageHandlers } from "./MessageRow";
@@ -13,13 +13,11 @@ export function MessageActionsSheet({
   currentUserId,
   handlers,
   onClose,
-  inThread = false,
 }: {
   msg: ChatMessage | null;
   currentUserId: string;
   handlers: MessageHandlers;
   onClose: () => void;
-  inThread?: boolean;
 }) {
   const [view, setView] = useState<"main" | "emoji" | "history">("main");
   useEffect(() => setView("main"), [msg?.id]);
@@ -48,34 +46,36 @@ export function MessageActionsSheet({
         </SheetHeader>
         {msg && view === "main" && (
           <>
-            <div className="flex items-center justify-between gap-1 my-3 px-1" role="group" aria-label={t("chat.actions.react")}>
-              {QUICK_REACTIONS.map((e) => (
+            {handlers.onReact && (
+              <div className="flex items-center justify-between gap-1 my-3 px-1" role="group" aria-label={t("chat.actions.react")}>
+                {QUICK_REACTIONS.map((e) => (
+                  <button
+                    key={e}
+                    type="button"
+                    onClick={() => act(() => handlers.onReact?.(msg.id, e))}
+                    aria-label={t("chat.actions.reactWith", { emoji: e })}
+                    aria-pressed={mineReacted.has(e)}
+                    className={`h-11 w-11 rounded-full text-2xl flex items-center justify-center ${
+                      mineReacted.has(e) ? "bg-gold/20 ring-1 ring-gold" : "bg-muted"
+                    }`}
+                  >
+                    {e}
+                  </button>
+                ))}
                 <button
-                  key={e}
                   type="button"
-                  onClick={() => act(() => handlers.onReact(msg.id, e))}
-                  aria-label={t("chat.actions.reactWith", { emoji: e })}
-                  aria-pressed={mineReacted.has(e)}
-                  className={`h-11 w-11 rounded-full text-2xl flex items-center justify-center ${
-                    mineReacted.has(e) ? "bg-gold/20 ring-1 ring-gold" : "bg-muted"
-                  }`}
+                  onClick={() => setView("emoji")}
+                  aria-label={t("chat.actions.moreReactions")}
+                  className="h-11 w-11 rounded-full bg-muted flex items-center justify-center"
                 >
-                  {e}
+                  <Plus className="w-5 h-5" />
                 </button>
-              ))}
-              <button
-                type="button"
-                onClick={() => setView("emoji")}
-                aria-label={t("chat.actions.moreReactions")}
-                className="h-11 w-11 rounded-full bg-muted flex items-center justify-center"
-              >
-                <Plus className="w-5 h-5" />
-              </button>
-            </div>
+              </div>
+            )}
             <div className="space-y-0.5 pb-1">
-              {!inThread && handlers.onOpenThread && (
-                <button type="button" className={item} onClick={() => act(() => handlers.onOpenThread!(msg))}>
-                  <MessageSquare className="w-5 h-5 text-muted-foreground" aria-hidden="true" /> {t("chat.actions.replyInThread")}
+              {handlers.onReply && (
+                <button type="button" className={item} onClick={() => act(() => handlers.onReply!(msg))}>
+                  <Reply className="w-5 h-5 text-muted-foreground" aria-hidden="true" /> {t("chat.actions.reply")}
                 </button>
               )}
               {canEdit && handlers.onStartEdit && (
@@ -103,7 +103,7 @@ export function MessageActionsSheet({
         )}
         {msg && view === "emoji" && (
           <div className="my-3 flex justify-center">
-            <EmojiGrid onPick={(e) => act(() => handlers.onReact(msg.id, e))} />
+            <EmojiGrid onPick={(e) => act(() => handlers.onReact?.(msg.id, e))} />
           </div>
         )}
         {msg && view === "history" && (

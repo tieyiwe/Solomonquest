@@ -1,4 +1,5 @@
 {
+  "schoolResources": "Recursos de la escuela",
   "overview": "Resumen",
   "home": "Inicio",
   "calendar": "Calendario",
@@ -8,6 +9,7 @@
   "tuition": "Colegiaturas",
   "accounting": "Contabilidad",
   "programs": "Programas",
+  "terms": "Periodos",
   "termsScheduling": "Periodos y horarios",
   "admissions": "Admisiones",
   "resources": "Recursos",

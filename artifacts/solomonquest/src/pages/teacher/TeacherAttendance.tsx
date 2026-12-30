@@ -1,3 +1,4 @@
+import { useMyFeatures } from "@/lib/roleFeatures";
 import { schoolZone } from "@/lib/schoolDay";
 import { loadFailed } from "@/lib/okJson";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -230,11 +231,13 @@ function ScheduleDialog({
 function StudentRow({
   s,
   pending,
+  readOnly,
   onStatus,
   onNote,
 }: {
   s: RollStudent;
   pending: boolean;
+  readOnly: boolean;
   onStatus: (status: AttendanceStatus | null) => void;
   onNote: (note: string) => void;
 }) {
@@ -284,7 +287,7 @@ function StudentRow({
           </div>
           <MessagePersonButton iconOnly variant="ghost" className="ml-auto text-muted-foreground" target={{ id: s.studentId, name: s.name, role: "student" }} />
         </div>
-        <div className="flex items-center gap-2">
+        <fieldset disabled={readOnly} className="flex min-w-0 items-center gap-2">
           <div className="@container min-w-0 flex-1 md:w-[22rem] md:flex-none">
           {/* Four in a row when the words fit, else two by two ("Justificada" on a 320px phone, or large text). */}
           <div role="radiogroup" aria-labelledby={`${groupId}-name`} className={cn("grid grid-cols-1 gap-1.5 @[8.25rem]:grid-cols-2", STATUSES.some((st) => statusLabel(st).length > 9) ? "@[17.75rem]:grid-cols-4" : "@[13.5rem]:grid-cols-4")}>
@@ -321,7 +324,7 @@ function StudentRow({
           >
             <StickyNote className="h-4 w-4" />
           </Button>
-        </div>
+        </fieldset>
       </div>
       {noteOpen && (
         <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center">
@@ -543,6 +546,7 @@ function ChangesPanel({ courseId, date, refreshKey }: { courseId: string; date: 
 // ─── Page ────────────────────────────────────────────────────────────────────
 
 export default function TeacherAttendance() {
+  const { attendance_take: mayTake } = useMyFeatures();
   const search = useSearch();
   const params = useMemo(() => new URLSearchParams(search), [search]);
   const [courses, setCourses] = useState<TodayCourse[] | null>(null);
@@ -1015,16 +1019,18 @@ export default function TeacherAttendance() {
                         </p>
                       </div>
                       <div className="flex flex-wrap gap-2">
-                        {roll.isToday && !roll.session && (
+                        {mayTake && roll.isToday && !roll.session && (
                           <Button size="sm" className="min-h-10" onClick={startSession} disabled={starting} data-testid="start-session">
                             {starting ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : <PlayCircle className="mr-1.5 h-4 w-4" />}
                             {t("attendance.session.start")}
                           </Button>
                         )}
-                        <Button size="sm" variant="outline" className="min-h-10" onClick={() => setScheduleOpen(true)}>
-                          <CalendarClock className="mr-1.5 h-4 w-4" />
-                          {t("attendance.schedule.button")}
-                        </Button>
+                        {mayTake && (
+                          <Button size="sm" variant="outline" className="min-h-10" onClick={() => setScheduleOpen(true)}>
+                            <CalendarClock className="mr-1.5 h-4 w-4" />
+                            {t("attendance.schedule.button")}
+                          </Button>
+                        )}
                       </div>
                     </div>
 
@@ -1041,15 +1047,17 @@ export default function TeacherAttendance() {
                         </Badge>
                       </div>
                       <div className="flex flex-col gap-2 sm:items-end">
-                        <Button
-                          onClick={markAllPresent}
-                          disabled={counts.unmarked === 0}
-                          className="min-h-11 bg-success text-success-foreground hover:bg-success/90"
-                          data-testid="mark-all-present"
-                        >
-                          <CheckCheck className="mr-2 h-4 w-4" />
-                          {counts.unmarked === roll.students.length || counts.unmarked === 0 ? t("attendance.markAll") : t("attendance.markRest", { count: counts.unmarked })}
-                        </Button>
+                        {mayTake && (
+                          <Button
+                            onClick={markAllPresent}
+                            disabled={counts.unmarked === 0}
+                            className="min-h-11 bg-success text-success-foreground hover:bg-success/90"
+                            data-testid="mark-all-present"
+                          >
+                            <CheckCheck className="mr-2 h-4 w-4" />
+                            {counts.unmarked === roll.students.length || counts.unmarked === 0 ? t("attendance.markAll") : t("attendance.markRest", { count: counts.unmarked })}
+                          </Button>
+                        )}
                         {saveIndicator}
                       </div>
                     </div>
@@ -1062,6 +1070,7 @@ export default function TeacherAttendance() {
                           <StudentRow
                             key={s.studentId}
                             s={s}
+                            readOnly={!mayTake}
                             pending={!!pending.current[s.studentId]}
                             onStatus={(status) => {
                               if (status === s.status) return;

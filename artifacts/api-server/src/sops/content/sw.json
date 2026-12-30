@@ -13,7 +13,7 @@
         { "action": "Pakia nembo yako na uchague rangi, kisha gusa Hifadhi utambulisho.", "where": "Utambulisho" },
         { "action": "Chini ya Lugha ya shule, chagua Lugha ya chaguo-msingi na uhifadhi. Akaunti mpya na barua pepe zitaitumia.", "where": "Mipangilio > Mipangilio ya shule" },
         { "action": "Unda muhula wako wa kwanza (kwa mfano Muhula wa 1 2026) wenye tarehe ya kuanza na ya kumalizika.", "where": "Mihula na ratiba > Muhula mpya" },
-        { "action": "Unda programu zako, kisha kozi. Ipe kila kozi mwalimu, programu na Muhula wa ratiba.", "where": "Programu > Unda programu", "tip": "Unda programu kwanza: kozi inaweza kuunganishwa tu na programu iliyopo na iliyowekwa Inatumika." },
+        { "action": "Unda programu zako, kisha kozi. Ipe kila kozi mwalimu, programu na Muhula.", "where": "Programu > Unda programu", "tip": "Unda programu kwanza: kozi inaweza kuunganishwa tu na programu iliyopo na iliyowekwa Inatumika." },
         { "action": "Eleza familia jinsi ya kulipa: andika maelekezo ya malipo, na unganisha Stripe au washa Zelle ukiyatumia.", "where": "Uhasibu > Mipangilio ya malipo" },
         { "action": "Fungua udahili ili familia ziweze kuomba kupitia ukurasa wa shule.", "where": "Udahili > Chapisha sasa" },
         { "action": "Alika walimu na wafanyakazi kwanza, kisha wanafunzi na wazazi, mmoja mmoja au kwa faili ya CSV.", "where": "Watumiaji, au Uingizaji wa wingi", "warning": "Alika walimu kabla ya wanafunzi, ili kila kozi iwe tayari na mwalimu wanafunzi wanapofika." }
@@ -90,10 +90,10 @@
         { "action": "Gusa Muhula mpya. Andika Jina (kwa mfano Muhula wa 1 2026), Tarehe ya kuanza na Tarehe ya kumalizika, chagua hali na uhifadhi.", "where": "Mihula na ratiba > Muhula mpya", "tip": "Kwa kawaida muhula mmoja tu ndio Unaendelea kwa wakati mmoja." },
         { "action": "Fungua Kozi na ugusa Unda kozi.", "where": "Kozi > Unda kozi" },
         { "action": "Andika Jina la kozi na, ukipenda, Msimbo wa kozi." },
-        { "action": "Chagua Mteue mwalimu, Programu (au iache kama kozi huru) na Muhula wa ratiba." },
+        { "action": "Chagua Mteue mwalimu, Programu (au iache kama kozi huru) na Muhula." },
         { "action": "Si lazima: washa Darasa la moja kwa moja kupanga vipindi, na weka Uzito wa mahudhurio katika alama ya mwisho (%).", "tip": "0 inamaanisha mahudhurio hayaathiri alama." },
         { "action": "Washa Imechapishwa wanafunzi wanapopaswa kuiona kozi, kisha gusa Unda kozi.", "warning": "Wanafunzi hawaoni kozi ambazo hazijachapishwa, hata kama wamesajiliwa." },
-        { "action": "Kagua muhula: gusa Tazama ratiba kuona madarasa yote yaliyomo.", "where": "Mihula na ratiba > Tazama ratiba" }
+        { "action": "Kagua muhula: gusa Tazama ratiba kuona madarasa yote yaliyomo.", "tip": "Wanafunzi na walimu wanaona kila muhula, mwanzo na mwisho wake na kozi zilizochapishwa chini ya Mihula kwenye menyu yao.", "where": "Mihula na ratiba > Tazama ratiba" }
       ],
       "done": [
         "Kozi inaonekana kwenye Kozi pamoja na mwalimu wake.",
@@ -102,7 +102,7 @@
       ],
       "problems": [
         { "q": "Mwalimu haioni kozi.", "a": "Kagua Mteue mwalimu kwenye kozi. Mwalimu lazima awe amekubali mwaliko wake kwanza." },
-        { "q": "Nimefuta muhula kwa makosa.", "a": "Kozi zake hazifutwi, zinatenganishwa tu. Unda muhula tena na uweke Muhula wa ratiba kwenye kila kozi." },
+        { "q": "Nimefuta muhula kwa makosa.", "a": "Kozi zake hazifutwi, zinatenganishwa tu. Unda muhula tena na uweke Muhula kwenye kila kozi." },
         { "q": "Siwezi kufuta kozi.", "a": "Kufuta kozi huomba nenosiri lako kila mara baada ya kuthibitisha, ili kubofya kwa makosa kusifute chochote. Ikiwa bado ina wanafunzi, kazi au mahudhurio, kwanza utaona kilichomo, na ni msimamizi wa shule pekee anayeweza kuifuta; ili kuificha tu, acha kuichapisha. Haiwezi kutenduliwa: maudhui, matangazo na vikumbusho vyake hufutwa pamoja nayo. Alama za mwisho za wanafunzi hubaki kwenye nakala zao za alama, na ufutaji huandikwa kwenye Kumbukumbu za ukaguzi." },
         { "q": "Jaribio au kazi yenye alama imefutwa. Bado naweza kuiona?", "a": "Ndiyo, kwa mwaka mmoja. Fungua Kazi zilizofutwa kwenye menyu: utaona majibu, alama na maoni ya kila mwanafunzi, nani aliifuta na lini, na unaweza kuzipakua. Wasimamizi wa shule pekee ndio wanaoona ukurasa huu. Haiwezi kurudishwa kwenye kozi." },
         { "q": "Je, kozi inaweza kuhitaji nyingine kwanza?", "a": "Ndiyo, kwa kozi ya kujitegemea: weka alama \"Kuna sharti la awali\" na uchague kozi ya kukamilisha kwanza. \"Idhini inawezekana\" huruhusu shule yako kumpokea mtu ambaye hajaikamilisha; bila hiyo, hakuna anayeingia. Kozi iliyo ndani ya programu hufuata sharti la awali la programu." }
@@ -252,7 +252,7 @@
         { "action": "Kumwondoa mtu, fungua menyu ya vitendo ya safu, chagua Futa mtumiaji, andika jina lake kama linavyoonekana, kisha gusa Futa kabisa.", "warning": "Kazi alizowasilisha, alama, jumbe na usajili wake hufutwa kabisa. Haiwezi kutenduliwa.", "tip": "Aliye pia katika shule nyingine huondolewa kwenye shule yako tu: akaunti yake na shule yake nyingine hubaki." },
         { "action": "Ikiwa mwanafunzi ana malipo yaliyorekodiwa katika Uhasibu, onyo jekundu linaonyesha ni mangapi. Kumfuta mwanafunzi kunafuta pia malipo hayo kwenye hesabu zako (mapato, risiti na uhamishaji). Ili kuyabakiza, mwondoe mwanafunzi kwenye kozi zake badala yake; kuendelea, gusa Futa mwanafunzi na malipo." },
         { "action": "Kufuta watu kadhaa, weka tiki kwao, gusa Futa kwenye upau unaotokea na uandike idadi ya watu kuthibitisha.", "tip": "Wasimamizi, wamiliki wa shule na wanafunzi wenye malipo katika Uhasibu huachwa, kila mmoja na sababu yake kwenye muhtasari. Mfute mwanafunzi wa aina hiyo peke yake ili kuthibitisha malipo." },
-        { "action": "Amua kila nafasi inaweza kutumia nini kwenye Ruhusa za nafasi: mazungumzo, ujumbe, kazi, alama, madarasa ya moja kwa moja, madokezo, msaidizi na zaidi, vimepangwa kwa maeneo. Kipengele kilichozimwa kinatoweka kwenye menyu ya nafasi hiyo na seva inakikataa; wasimamizi hawaathiriki kamwe. Mabadiliko yanatumika mara moja.", "where": "Mipangilio > Ruhusa kwa majukumu" }
+        { "action": "Amua kila nafasi inaweza kutumia nini kwenye Ruhusa za nafasi: mazungumzo, ujumbe, kazi, alama, madarasa ya moja kwa moja, madokezo, msaidizi na zaidi, vimepangwa kwa maeneo. Kila eneo lina swichi ya kuliona na, chini yake, swichi za kinachoweza kufanywa humo; hizo zikizimwa wanasoma tu. Matangazo kwa shule nzima ya walimu au wafanyakazi, na taarifa za wanafunzi kwa walimu, ni vya ziada: vimezimwa hadi uviwashe. Rudisha kawaida huondoa mabadiliko yako kwa jukumu. Kipengele kilichozimwa kinatoweka kwenye menyu ya nafasi hiyo na seva inakikataa; wasimamizi hawaathiriki kamwe. Mabadiliko yanatumika mara moja.", "where": "Mipangilio > Ruhusa kwa majukumu" }
       ],
       "done": [
         "Jukumu jipya la mtu linaonekana kwenye Watumiaji.",
@@ -616,6 +616,7 @@
       ],
       "steps": [
         { "action": "Chapisha tangazo la shule nzima kutoka Matangazo ya shule kwenye Muhtasari wako.", "where": "Muhtasari > Matangazo ya shule" },
+        { "action": "Shiriki faili au kiungo: fungua Rasilimali, chagua Ongeza rasilimali, bandika anwani yake na uchague inayowahusu kwenye Inaonekana kwa. Watu hao hupata arifa inayoifungua.", "where": "Rasilimali", "tip": "\"Kila mtu\" ni pamoja na wafanyakazi na wazazi. Kila mtu huona alichoshirikiwa kwenye Rasilimali za shule katika menyu yake." },
         { "action": "Kuwakumbusha walimu, fungua Vikumbusho, chagua Walimu wote au mwalimu mmoja, andika ujumbe, chagua muda na upange.", "where": "Mipangilio > Vikumbusho" },
         { "action": "Fungua Muhtasari kwa wazazi na uchague ratiba (Kila wiki, Kila wiki mbili, Kila mwezi au Kwa mkono tu), siku, saa na saa za eneo.", "where": "Muhtasari kwa wazazi" },
         { "action": "Chagua sehemu (alama, mahudhurio, kazi zinazokosekana, zinazotakiwa wiki ijayo, matangazo), andika ujumbe mfupi na uchague wazazi watakaoupokea." },
@@ -780,7 +781,7 @@
         "Msimamizi wako amekupangia kozi hiyo."
       ],
       "steps": [
-        { "action": "Fungua kozi kutoka Kozi zangu kwenye utepe wa pembeni (au kwenye Muhtasari wako).", "where": "Kozi zangu > kozi yako" },
+        { "action": "Fungua kozi kutoka Kozi zangu kwenye utepe wa pembeni (au kwenye Muhtasari wako).", "tip": "Muhula wa kozi, na mwanzo na mwisho wake, uko kwenye kadi yake na juu ya kozi. Mihula kwenye menyu inaorodhesha mihula yote na kozi zako.", "where": "Kozi zangu > kozi yako" },
         { "action": "Kwenye Muhtasari, gusa Hariri kuandika maelezo ya kozi na wasifu wako wa ualimu." },
         { "action": "Fungua Moduli na ugusa Moduli mpya. Ipe jina (fikiria wiki au kipengele) na uweke alama Imechapishwa wanafunzi wanapoweza kuiona.", "where": "Kozi > Moduli" },
         { "action": "Ndani ya moduli, gusa Ongeza somo. Liandike, ongeza kiungo cha video au viambatisho, hakiki na uhifadhi." },
@@ -970,7 +971,7 @@
         { "action": "Fungua Gumzo. Kila kozi ina chaneli yake; jumbe za moja kwa moja ni kati ya watu wawili.", "where": "Gumzo" },
         { "action": "Kuanza mazungumzo ya ana kwa ana, gusa Ujumbe mpya wa moja kwa moja na uchague mtu." },
         { "action": "Au yaanzishe pale unapomwona mtu: gusa Ujumbe kando ya mwanafunzi kwenye kichupo cha Wanafunzi cha kozi, daftari la alama au mahudhurio, au kwenye kadi yake. Unafika kwenye mazungumzo yako naye, yale yale kila mara.", "tip": "Unaweza kumtumia ujumbe mtu yeyote wa shule unayofanyia kazi: wanafunzi, wazazi, wenzako na wasimamizi." },
-        { "action": "Andika chini na ubonyeze Enter kutuma (Shift+Enter kwa mstari mpya). Unaweza kuambatisha faili, kuitikia au kujibu ndani ya uzi." },
+        { "action": "Andika chini na ubonyeze Enter kutuma (Shift+Enter kwa mstari mpya). Unaweza kuambatisha faili, kuitikia au kugusa Jibu kwenye ujumbe: jibu lako linaonyesha ujumbe unaojibiwa." },
         { "action": "Ndani ya mazungumzo, gusa kitufe cha tafsiri (Tafsiri ujumbe kwa lugha yangu). Jumbe za wengine zitaonekana kwa lugha yako.", "tip": "Gusa Ona asili kusoma maneno halisi aliyoandika mtu." },
         { "action": "Kwa ujumbe binafsi mrefu wenye kichwa, tumia Jumbe na ugusa Andika.", "where": "Jumbe" }
       ],
@@ -1015,7 +1016,7 @@
         { "action": "Weka hali: Ujao, Unaendelea, Umekamilika au Umehifadhiwa, kisha uunde.", "tip": "Kwa kawaida muhula mmoja tu ndio Unaendelea." },
         { "action": "Gusa Tazama ratiba kwenye muhula kuona kila darasa lililomo na mwalimu wake." },
         { "action": "Muhula ukiisha, uhariri na uweke Umekamilika." },
-        { "action": "Kama darasa liko kwenye muhula usio sahihi au halina mwalimu, mjulishe msimamizi wako: yeye huweka Muhula wa ratiba na mwalimu kwenye kozi.", "warning": "Kufuta muhula hakufuti madarasa yake, lakini hayataunganishwa tena na muhula wowote." }
+        { "action": "Kama darasa liko kwenye muhula usio sahihi au halina mwalimu, mjulishe msimamizi wako: yeye huweka Muhula na mwalimu kwenye kozi.", "warning": "Kufuta muhula hakufuti madarasa yake, lakini hayataunganishwa tena na muhula wowote." }
       ],
       "done": [
         "Muhula wa sasa Unaendelea na ratiba yake inaorodhesha kila darasa."

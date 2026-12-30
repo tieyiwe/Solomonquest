@@ -109,8 +109,10 @@ export function getTeacherLinks(): NavLink[] {
     { href: "/calendar", label: t("nav.calendar"), icon: CalendarDays, exact: false },
     { href: "/dashboard/teacher/assignments", label: t("nav.assignments"), icon: FileText, exact: false },
     { href: "/dashboard/teacher/gradebook", label: t("nav.gradebook"), icon: ClipboardList, exact: false },
+    { href: "/dashboard/teacher/terms", label: t("nav.terms"), icon: CalendarRange, exact: false },
     { href: "/dashboard/teacher/attendance", label: t("nav.attendance"), icon: CalendarCheck, exact: false },
     { href: "/dashboard/teacher/resources", label: t("nav.resources"), icon: FolderOpen, exact: false },
+    { href: "/resources", label: t("nav.schoolResources"), icon: FolderOpen, exact: false },
     { href: "/dashboard/teacher/analytics", label: t("nav.analytics"), icon: BarChart2, exact: false },
     { href: "/dashboard/teacher/at-risk", label: t("nav.atRisk"), shortLabel: t("nav.short.atRisk"), icon: AlertTriangle, exact: false },
     { href: "/dashboard/teacher/reminders", label: t("nav.reminders"), icon: AlarmClock, exact: false },
@@ -140,13 +142,14 @@ export function getStudentLinks(role?: string | null, studies = true): NavLink[]
   const forum = { href: "/forum", label: t("nav.forum"), icon: MessageSquare, exact: false };
   const chat = { href: "/chat", label: t("nav.chat"), icon: MessageSquare, exact: false };
   const messages = { href: "/messages", label: t("nav.messages"), icon: Mail, exact: false };
+  const resources = { href: "/resources", label: t("nav.schoolResources"), icon: FolderOpen, exact: false };
   const help = [
     { href: "/help-sessions", label: t("nav.helpSessions"), icon: Handshake, exact: false },
     { href: "/help", label: t("nav.helpCenter"), icon: HelpCircle, exact: false },
   ];
   if (role === "staff") {
     return [
-      overview, calendar, chat, messages, forum,
+      overview, calendar, chat, messages, forum, resources,
       { href: "/dashboard/admin/terms", label: t("nav.termsScheduling"), icon: CalendarRange, exact: false },
       { href: "/sops", label: t("nav.sops"), icon: BookOpenCheck, exact: false },
       ...(studies ? studyLinks() : []),
@@ -155,7 +158,9 @@ export function getStudentLinks(role?: string | null, studies = true): NavLink[]
   }
   const [assignments, quizzes, transcript, tuition, certificates] = studyLinks();
   return [
-    overview, calendar, assignments, quizzes, forum, transcript,
+    overview, calendar,
+    { href: "/dashboard/student/terms", label: t("nav.terms"), icon: CalendarRange, exact: false },
+    assignments, quizzes, resources, forum, transcript,
     { href: "/reports/students/me", label: t("nav.progressReport"), icon: FileBarChart, exact: false },
     chat, messages, tuition, certificates, ...help,
   ];
@@ -177,6 +182,7 @@ export function getParentLinks(): NavLink[] {
 export function getParentMoreLinks(): NavLink[] {
   return [
     { href: "/messages", label: t("nav.messages"), icon: Mail },
+    { href: "/resources", label: t("nav.schoolResources"), icon: FolderOpen },
     { href: "/help-sessions", label: t("nav.helpSessions"), icon: Handshake },
     { href: "/profile", label: t("nav.profile"), icon: Users },
   ];

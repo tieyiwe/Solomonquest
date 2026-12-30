@@ -22,7 +22,6 @@
     "uploadFailedStatus": "Error al subir ({{status}})",
     "networkFileNotSent": "Error de red: archivo no enviado",
     "uploadFailed": "Error al subir",
-    "sendReplyFailed": "No se pudo enviar la respuesta",
     "reactFailed": "No se pudo reaccionar",
     "editFailed": "No se pudo editar el mensaje",
     "loadChannels": "No se pudieron cargar los canales",
@@ -61,11 +60,13 @@
     "react": "Reaccionar",
     "reactWith": "Reaccionar con {{emoji}}",
     "moreReactions": "Más reacciones",
-    "replyInThread": "Responder en el hilo",
+    "reply": "Responder",
     "copyText": "Copiar texto",
     "editHistory": "Historial de ediciones"
   },
   "row": {
+    "quoteGone": "Mensaje original no disponible",
+    "quoteLabel": "Respuesta a {{who}}: {{text}}. Ir a ese mensaje.",
     "noHistory": "No hay historial disponible.",
     "before": "Antes del {{time}}",
     "currentVersion": "Versión actual",
@@ -76,8 +77,6 @@
     "reactionsMine_one": "{{emoji}} {{count}} reacción, incluida la tuya",
     "reactionsMine_other": "{{emoji}} {{count}} reacciones, incluida la tuya",
     "addReaction": "Agregar reacción",
-    "replies_one": "{{count}} respuesta",
-    "replies_other": "{{count}} respuestas",
     "notSent": "No enviado",
     "retry": "Reintentar",
     "discard": "Descartar mensaje no enviado",
@@ -136,14 +135,8 @@
     "noConversations": "Aún no hay conversaciones",
     "noConversationsHint": "Inicia un mensaje directo con un compañero o docente."
   },
-  "thread": {
-    "title": "Hilo",
-    "back": "Volver a la conversación",
-    "close": "Cerrar hilo",
-    "loadingReplies": "Cargando respuestas…",
-    "placeholder": "Responder en el hilo…"
-  },
   "composer": {
+    "cancelReply": "Cancelar respuesta",
     "tooLarge": "{{name}} supera {{max}}. Comparte un enlace en su lugar.",
     "tooMany_one": "Puedes adjuntar hasta {{count}} archivo a la vez",
     "tooMany_other": "Puedes adjuntar hasta {{count}} archivos a la vez",

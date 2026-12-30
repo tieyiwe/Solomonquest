@@ -1,3 +1,4 @@
+import { useMyFeatures } from "@/lib/roleFeatures";
 import { isHelping } from "@/lib/helpSession";
 import { useState, type MouseEvent } from "react";
 import { useLocation } from "wouter";
@@ -35,6 +36,8 @@ export interface MessageTarget {
 /** True when this viewer gets a Message button for this person. */
 export function useCanMessage(target: MessageTarget | null | undefined): boolean {
   const { user } = useAuth();
+  const { chat_start: mayStart } = useMyFeatures();
+  if (!mayStart) return false;
   if (!target?.id || !user?.id) return false;
   if (!MESSAGING_ROLES.has(String(user.role ?? ""))) return false;
   if (target.id === user.id) return false;

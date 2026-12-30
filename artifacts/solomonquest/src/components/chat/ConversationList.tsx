@@ -1,3 +1,4 @@
+import { useMyFeatures } from "@/lib/roleFeatures";
 import { LoadFailed } from "@/components/common/States";
 import { memo, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Link } from "wouter";
@@ -469,6 +470,7 @@ export function ConversationList({
   onRetry?: () => void;
 }) {
   const [query, setQuery] = useState("");
+  const { chat_start: mayStart } = useMyFeatures();
   const [dialog, setDialog] = useState<null | "direct" | "private">(null);
   const navRef = useRef<HTMLDivElement>(null);
   const q = query.trim().toLowerCase();
@@ -529,15 +531,17 @@ export function ConversationList({
           <h1 className="font-bold text-lg md:text-base leading-tight text-sidebar-accent-foreground">{t("nav.chat")}</h1>
           <p className="hidden md:block text-xs text-sidebar-foreground/60 truncate">{t("chat.list.learningCommunity")}</p>
         </div>
-        <button
-          type="button"
-          onClick={() => setDialog("direct")}
-          className="h-10 w-10 inline-flex items-center justify-center rounded-full bg-sidebar-primary text-sidebar-primary-foreground hover:opacity-90 shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring focus-visible:ring-offset-2 focus-visible:ring-offset-sidebar"
-          aria-label={t("chat.newConv.newMessage")}
-          title={t("chat.newConv.newMessage")}
-        >
-          <SquarePen className="w-[18px] h-[18px]" />
-        </button>
+        {mayStart && (
+          <button
+            type="button"
+            onClick={() => setDialog("direct")}
+            className="h-10 w-10 inline-flex items-center justify-center rounded-full bg-sidebar-primary text-sidebar-primary-foreground hover:opacity-90 shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring focus-visible:ring-offset-2 focus-visible:ring-offset-sidebar"
+            aria-label={t("chat.newConv.newMessage")}
+            title={t("chat.newConv.newMessage")}
+          >
+            <SquarePen className="w-[18px] h-[18px]" />
+          </button>
+        )}
       </header>
 
       <div className="px-3 pt-3 pb-2 shrink-0">
@@ -602,7 +606,7 @@ export function ConversationList({
                 id="direct"
                 label={t("chat.list.directMessages")}
                 count={groups.direct.length}
-                action={
+                action={mayStart &&
                   <button type="button" className={newBtn} onClick={() => setDialog("direct")} aria-label={t("chat.list.newDirect")} title={t("chat.list.newDirect")}>
                     <MessageSquarePlus className="w-4 h-4" />
                   </button>
@@ -613,7 +617,7 @@ export function ConversationList({
                     <ConversationRow key={ch.id} ch={ch} active={ch.id === activeId} {...rowProps} onArchive={mayManage(ch) ? onArchive : undefined} onDelete={mayManage(ch) ? onDelete : undefined} />
                   ))}
                 </ul>
-                {groups.direct.length === 0 && (
+                {mayStart && groups.direct.length === 0 && (
                   <button
                     type="button"
                     onClick={() => setDialog("direct")}
@@ -629,7 +633,7 @@ export function ConversationList({
                 id="private"
                 label={t("chat.list.privateChannels")}
                 count={groups.private.length}
-                action={
+                action={mayStart &&
                   <button type="button" className={newBtn} onClick={() => setDialog("private")} aria-label={t("chat.newConv.newPrivateChannel")} title={t("chat.newConv.newPrivateChannel")}>
                     <MessageSquarePlus className="w-4 h-4" />
                   </button>
@@ -653,7 +657,7 @@ export function ConversationList({
               </Section>
             )}
 
-            {q && (
+            {q && mayStart && (
               <Section id="people" label={t("chat.list.people")} count={peopleMatches.length}>
                 {people.loading && peopleMatches.length === 0 && <p className="px-3 py-2 text-sm text-sidebar-foreground/55">{t("chat.list.searching")}</p>}
                 <ul className="space-y-0.5">
@@ -693,9 +697,11 @@ export function ConversationList({
               <div className="text-center px-6 py-10">
                 <p className="font-semibold text-sidebar-accent-foreground">{t("chat.list.noConversations")}</p>
                 <p className="text-sm text-sidebar-foreground/60 mt-1">{t("chat.list.noConversationsHint")}</p>
-                <Button className="mt-4" onClick={() => setDialog("direct")}>
-                  {t("chat.newConv.newMessage")}
-                </Button>
+                {mayStart && (
+                  <Button className="mt-4" onClick={() => setDialog("direct")}>
+                    {t("chat.newConv.newMessage")}
+                  </Button>
+                )}
               </div>
             )}
           </>

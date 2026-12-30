@@ -131,6 +131,19 @@ both, or a parent linked by one school to a child at another.
       too: the Role Permissions switches are (`role_feature_on`,
       role-permission-rls.sql). A new switch or lock: check both doors.
 
+### Several roles in one school (several-roles.sql)
+
+- [ ] The caller's rights come only from the role they are USING
+      (`req.userRole`), never from the ones they hold. Questions about another
+      person ("is this one of our students?") use the roles that person HOLDS.
+- [ ] A new table that hangs on a role (privileges, powers, codes) ends when
+      that role is taken away, and only then.
+- [ ] Nobody gives themselves a role or a privilege, grades, marks, pays or
+      certifies themselves in their other role (the owner may).
+- [ ] A new permission is in `lib/roleFeatures.ts` (area or action, for which
+      roles, on or extra), in the web copy `lib/featureGroups.ts`, and tried on
+      and off by `suites/role-permissions`; `suites/several-roles` stays green.
+
 ## 6. SECURITY DEFINER functions
 
 - [ ] `set search_path = public, pg_temp`.

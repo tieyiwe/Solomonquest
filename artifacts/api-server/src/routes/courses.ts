@@ -314,7 +314,8 @@ function classTime(v: unknown): string | null {
 const orNull = (v: unknown) => (v === "" || v === undefined ? null : v);
 
 router.post("/courses", requireAuth, async (req: AuthenticatedRequest, res): Promise<void> => {
-  if (!canManageCourses(req.userRole)) {
+  // The school's admins do this; a teacher runs the courses they are given.
+  if (!canManageCourses(req.userRole) || req.userRole === "teacher") {
     res.status(403).json({ error: "Forbidden" });
     return;
   }
@@ -594,7 +595,8 @@ router.patch("/courses/:id", requireAuth, async (req: AuthenticatedRequest, res)
 
 // Delete course
 router.delete("/courses/:id", requireAuth, async (req: AuthenticatedRequest, res): Promise<void> => {
-  if (!canManageCourses(req.userRole)) {
+  // The school's admins do this; a teacher runs the courses they are given.
+  if (!canManageCourses(req.userRole) || req.userRole === "teacher") {
     res.status(403).json({ error: "Forbidden" });
     return;
   }

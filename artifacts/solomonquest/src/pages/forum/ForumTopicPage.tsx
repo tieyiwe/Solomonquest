@@ -1,3 +1,5 @@
+import { useMyFeatures } from "@/lib/roleFeatures";
+import { ReadOnlyNote } from "@/components/layout/FeatureOff";
 import { LoadFailed } from "@/components/common/States";
 import { loadFailed, okJson } from "@/lib/okJson";
 import { useState, useEffect, useRef, useCallback } from "react";
@@ -274,6 +276,7 @@ function CommentCard({
   onDelete: (id: string) => void;
   onReact: (commentId: string, type: ReactionType) => void;
 }) {
+  const { forum_post: mayPost } = useMyFeatures();
   const [reacting, setReacting] = useState(false);
   const isOwn = currentUserId && comment.author_id === currentUserId;
 
@@ -331,7 +334,7 @@ function CommentCard({
             counts={comment.reaction_counts ?? defaultReactions()}
             myReaction={comment.my_reaction}
             onReact={handleReact}
-            disabled={reacting}
+            disabled={!mayPost || reacting}
           />
         </div>
       </div>
@@ -351,6 +354,7 @@ export default function ForumTopicPage() {
 }
 
 function ForumTopicPageContent() {
+  const { forum_post: mayPost } = useMyFeatures();
   const { user } = useAuth();
   // Router registers this page as /forum/topics/:id — reading `topicId`
   // here was always undefined, so the topic never loaded.
@@ -716,7 +720,7 @@ function ForumTopicPageContent() {
               counts={topic.reaction_counts ?? defaultReactions()}
               myReaction={topic.my_reaction}
               onReact={handleTopicReact}
-              disabled={topicReacting}
+              disabled={!mayPost || topicReacting}
             />
           </div>
         </div>
@@ -772,7 +776,7 @@ function ForumTopicPageContent() {
       </div>
 
       {/* ── Add comment ── */}
-      {user ? (
+      {!mayPost ? <ReadOnlyNote /> : user ? (
         <div className="rounded-xl border bg-card overflow-hidden">
           <div className="px-5 py-4 border-b bg-muted/20">
             <div className="flex items-center gap-3">

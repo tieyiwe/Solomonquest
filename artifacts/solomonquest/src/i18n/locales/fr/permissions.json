@@ -98,7 +98,7 @@
     },
     "forum_post": {
       "label": "Publier sur le forum",
-      "desc": "Créer des sujets, commenter et réagir."
+      "desc": "Commenter et réagir. Les enseignants créent aussi des sujets."
     },
     "messages_send": {
       "label": "Envoyer des messages",
@@ -111,10 +111,6 @@
     "announcements_school": {
       "label": "Publier à toute l'école",
       "desc": "Publier des annonces que toute l'école voit."
-    },
-    "courses_manage": {
-      "label": "Créer et supprimer des cours",
-      "desc": "Ajouter des cours qu'ils donnent, et les supprimer."
     },
     "course_content": {
       "label": "Modifier leurs cours",

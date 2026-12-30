@@ -22,8 +22,9 @@ router.get("/permissions/my", requireAuth, async (req: AuthenticatedRequest, res
     if (!role || !(GATED_ROLES as readonly string[]).includes(role) || !req.schoolId) {
       return res.json({ role, unrestricted: true, features: {} });
     }
-    // Staff see the student pages in their menu only when they study (or studied) here themselves.
-    const [all, studies] = await Promise.all([featuresFor(req.schoolId, role, req.userId), role === "staff" && req.userId && !req.heldRoles?.includes("student") ? hasStudiedIn(req.userId, req.schoolId) : undefined]);
+    // Staff see the student pages in their menu only when they study (or studied) here
+    // themselves; someone who is a student here too studies in that profile, and those pages send them there.
+    const [all, studies] = await Promise.all([featuresFor(req.schoolId, role, req.userId), role === "staff" && req.userId ? (req.heldRoles?.includes("student") ? false : hasStudiedIn(req.userId, req.schoolId)) : undefined]);
     const features = Object.fromEntries(
       ROLE_FEATURES.filter((f) => featureAppliesTo(f, role) && all[f]).map((f) => [f, true]),
     );

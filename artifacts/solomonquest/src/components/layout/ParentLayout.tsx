@@ -1,3 +1,4 @@
+import { useMyFeatures, withFeatures } from "@/lib/roleFeatures";
 import { useState } from "react";
 import { EmailVerifyBanner } from "@/components/account/EmailVerification";
 import { HeaderBack } from "@/components/layout/HeaderBack";
@@ -31,7 +32,8 @@ export function ParentLayout({ children }: ParentLayoutProps) {
   const { data: school } = useGetMySchool({ query: { queryKey: getGetMySchoolQueryKey(), enabled: !!user?.schoolId } });
 
   // Phones: a tab bar like the other roles, with the rest in "More".
-  const tabs = getParentLinks();
+  const features = useMyFeatures();
+  const tabs = withFeatures(getParentLinks(), features);
   const schoolsSection = useSchoolsMoreSection();
   const rolesSection = useRolesMoreSection();
   const moreSections: MoreSection[] = [
@@ -39,7 +41,7 @@ export function ParentLayout({ children }: ParentLayoutProps) {
     ...(schoolsSection ? [schoolsSection] : []),
     {
       items: [
-        ...getParentMoreLinks().map((l) => ({ href: l.href, label: l.label, icon: l.icon })),
+        ...withFeatures(getParentMoreLinks(), features).map((l) => ({ href: l.href, label: l.label, icon: l.icon })),
         { onSelect: () => setHelpOpen(true), label: t("nav.helpCenter"), icon: HelpCircle, testId: "more-help" },
       ],
     },

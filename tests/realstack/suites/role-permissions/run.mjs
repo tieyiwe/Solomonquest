@@ -48,26 +48,39 @@ const { call, check, expect, ok, sql, A } = ctx;
 const u = (a) => A.toU.get(a) ?? alias(a);
 ctx.alias = (a) => u(a);
 
-const ALL = ["teacher", "student", "staff"];
-/** Every switch and the roles it is offered for (api-server lib/roleFeatures.ts FEATURE_ROLES). */
+const ALL = ["teacher", "student", "staff"], EVERYONE = [...ALL, "parent"];
+/** Every area and the roles it is offered for (api-server lib/roleFeatures.ts AREAS). */
 const FEATURE_ROLES = {
-  chat: ALL, forum: ALL, messages: ALL, announcements: ALL,
-  assignments: ALL, quizzes: ALL, question_banks: ["teacher"], resources: ALL, video: ALL, attendance: ALL, classmates: ["student", "staff"],
-  grades: ALL, certificates: ["student", "staff"], reports: ["teacher"],
-  calendar: ALL, notes: ALL, reminders: ["teacher"], ai_assistant: ["teacher", "staff"], sops: ["teacher", "staff"], terms: ["staff"],
+  chat: ALL, forum: ALL, messages: EVERYONE, announcements: EVERYONE,
+  assignments: ALL, quizzes: ALL, question_banks: ["teacher"], resources: EVERYONE, video: ALL, attendance: EVERYONE, classmates: ["student", "staff"],
+  grades: EVERYONE, certificates: ["student", "staff", "parent"], reports: ["teacher"],
+  calendar: EVERYONE, notes: ALL, reminders: ["teacher"], ai_assistant: ["teacher", "staff"], sops: ["teacher", "staff"], terms: ["staff"],
   applications: ALL,
 };
 const FEATURES = Object.keys(FEATURE_ROLES);
-const ROLES = { teacher: "tA", student: "s1", staff: "stA" };
+/** What may be done in an area: normally on, except the extras. */
+const LEARNERS = ["student", "staff"], T = ["teacher"], WORKERS = ["teacher", "staff"];
+const ACTIONS = {
+  chat_send: ["chat", ALL], chat_start: ["chat", ALL], forum_post: ["forum", ALL], messages_send: ["messages", EVERYONE],
+  announcements_post: ["announcements", T], announcements_school: ["announcements", WORKERS, "extra"], course_content: [null, T],
+  assignments_submit: ["assignments", LEARNERS], assignments_manage: ["assignments", T], assignments_grade: ["assignments", T],
+  quizzes_take: ["quizzes", LEARNERS], quizzes_manage: ["quizzes", T], quizzes_grade: ["quizzes", T], resources_share: ["resources", WORKERS],
+  video_start: ["video", T], attendance_checkin: ["attendance", LEARNERS], attendance_take: ["attendance", T], grades_share: ["grades", LEARNERS],
+  notes_share: ["notes", ALL], ai_assistant_actions: ["ai_assistant", WORKERS], terms_manage: ["terms", ["staff"]],
+  student_contact_info: [null, T, "extra"], student_program_info: [null, T, "extra"], student_attendance: [null, T, "extra"],
+};
+/** What a role has when its school never changed anything. */
+const normal = (role) => [...FEATURES.filter((f) => FEATURE_ROLES[f].includes(role)), ...Object.keys(ACTIONS).filter((a) => ACTIONS[a][1].includes(role) && !ACTIONS[a][2])];
+const ROLES = { teacher: "tA", student: "s1", staff: "stA", parent: "p1" };
 /** One route per feature and role that the role normally reaches. */
 const probe = (feature, role) => ({
   messages: "/messages/inbox",
   calendar: "/calendar",
   notes: "/notes",
   question_banks: "/question-banks",
-  attendance: role === "teacher" ? `/courses/${u("cA")}/attendance/roll` : "/attendance/my-today",
+  attendance: role === "parent" ? `/students/${u("s1")}/attendance` : role === "teacher" ? `/courses/${u("cA")}/attendance/roll` : "/attendance/my-today",
   classmates: `/courses/${u("cA")}/students`,
-  certificates: "/certificates/mine",
+  certificates: role === "parent" ? `/certificates/${u("nope")}` : "/certificates/mine",
   reports: "/at-risk",
   reminders: "/reminders",
   ai_assistant: "/agent/settings",
@@ -76,11 +89,11 @@ const probe = (feature, role) => ({
   chat: "/chat/channels",
   forum: "/forum/topics",
   quizzes: `/quizzes?course_id=${u("cA")}`,
-  resources: `/courses/${u("cA")}/resources`,
+  resources: role === "parent" ? "/school-resources" : `/courses/${u("cA")}/resources`,
   video: `/video/sessions?course_id=${u("cA")}`,
   assignments: `/courses/${u("cA")}/assignments`,
   announcements: "/announcements",
-  grades: role === "teacher" ? `/gradebook?course_id=${u("cA")}` : "/grades/recent",
+  grades: role === "parent" ? `/students/${u("s1")}/progress-report` : role === "teacher" ? `/gradebook?course_id=${u("cA")}` : "/grades/recent",
   applications: "/applications",
 })[feature];
 const setSwitch = async (role, feature, enabled, school = "sA", admin = "adminA") =>
@@ -94,7 +107,7 @@ await check("defaults: nothing switched off, nobody refused; /permissions/my say
       expect(!isOff(r), `${role} ${f}: ${r.status} ${r.text.slice(0, 100)}`);
     }
     const my = ok(await call("GET", "/permissions/my", who), `${role} my`);
-    const mineAll = FEATURES.filter((f) => FEATURE_ROLES[f].includes(role));
+    const mineAll = normal(role);
     expect(Object.keys(my.features).sort().join() === [...mineAll].sort().join() && mineAll.every((f) => my.features[f] === true), `${role} defaults: ${JSON.stringify(my.features)}`);
   }
 });
@@ -129,7 +142,9 @@ for (const f of FEATURES) {
       expect(isOff(r), `${role} with ${f} off: ${r.status} ${r.text.slice(0, 120)}`);
       expect(r.json.feature === f, `names the feature: ${r.text}`);
       const my = ok(await call("GET", "/permissions/my", who), "my");
-      expect(!(f in my.features) && FEATURES.filter((x) => x !== f && FEATURE_ROLES[x].includes(role)).every((x) => my.features[x] === true), `${role} my: ${JSON.stringify(my.features)}`);
+      // With an area goes everything done in it, and nothing else.
+      const left = normal(role).filter((x) => x !== f && ACTIONS[x]?.[0] !== f);
+      expect(Object.keys(my.features).sort().join() === left.sort().join(), `${role} my: ${JSON.stringify(my.features)}`);
       // The other roles and the admin are untouched.
       for (const [other, ow] of Object.entries(ROLES).filter(([r]) => FEATURE_ROLES[f].includes(r))) {
         if (other === role) continue;
@@ -165,9 +180,9 @@ await check("writes too: a student can't hand in with assignments off, a teacher
   expect(!isOff(apply), `applying: ${apply.status}`);
 });
 
-await check("never blocked: admins, parents, platform staff and an account with no school, with every switch off", async () => {
+await check("never blocked: admins, platform staff and an account with no school, with every switch off", async () => {
   for (const role of Object.keys(ROLES)) for (const f of FEATURES.filter((x) => FEATURE_ROLES[x].includes(role))) await setSwitch(role, f, false);
-  for (const who of ["adminA", "p1", "super", "sup", "orph"]) {
+  for (const who of ["adminA", "super", "sup", "orph"]) {
     for (const f of FEATURES) {
       const r = await call("GET", probe(f, "student"), who);
       expect(!isOff(r), `${who} ${f}: ${r.status}`);
@@ -178,13 +193,124 @@ await check("never blocked: admins, parents, platform staff and an account with 
 });
 
 await check("a switch exists only for the roles it is offered to", async () => {
-  for (const [role, f] of [["student", "question_banks"], ["teacher", "classmates"], ["student", "terms"], ["teacher", "certificates"], ["student", "ai_assistant"], ["student", "student_contact_info"]]) {
+  for (const [role, f] of [["student", "question_banks"], ["teacher", "classmates"], ["student", "terms"], ["teacher", "certificates"], ["student", "ai_assistant"], ["student", "student_contact_info"], ["student", "announcements_post"], ["student", "announcements_school"], ["parent", "chat"], ["parent", "grades_share"], ["admin", "chat"]]) {
     const r = await call("PUT", "/permissions", "adminA", { school_id: u("sA"), role, feature: f, enabled: false });
     expect(r.status === 400, `${role}:${f} accepted: ${r.status}`);
   }
   // A teacher keeps the course roster with students' classmates switch off.
   await setSwitch("student", "classmates", false);
   expect(!isOff(await call("GET", `/courses/${u("cA")}/students`, "tA")), "teacher's roster refused");
+});
+
+const actionOff = (r, a) => r.status === 403 && r.json?.code === "action_off" && r.json.feature === a;
+const post = (body, who, courseId) => call("POST", "/announcements", who, { title: "T", content: body, ...(courseId ? { courseId } : {}) });
+
+await check("announcements are read only for students, staff and parents; a teacher posts to a course, and to the whole school only once the school allows it (so may staff)", async () => {
+  for (const who of ["s1", "p1", "stA"]) for (const c of [undefined, u("cA")]) {
+    const r = await post(`by ${who}`, who, c); expect(r.status === 403, `${who} posted: ${r.status}`);
+  }
+  expect(sql("select count(*) from announcements where content like 'by %'").trim() === "0", "stored anyway");
+  ok(await post("to my course", "tA", u("cA")), "a teacher's course");
+  for (const [role, who] of [["teacher", "tA"], ["staff", "stA"]]) {
+    expect(actionOff(await post("early", who), "announcements_school"), `${who} posted to everybody`);
+    await setSwitch(role, "announcements_school", true);
+    ok(await post(`school by ${who}`, who), `${who}, allowed`);
+    expect((await post("x", who, u("cB"))).status >= 400, `${who} posted to another school's course`);
+    await setSwitch(role, "announcements_school", false);
+    expect(actionOff(await post("late", who), "announcements_school"), `${who} still posts`);
+  }
+  expect((await post("x", "stA", u("cA"))).status === 403, "staff posted to a course");
+  // The course switch is its own; reading stays.
+  await setSwitch("teacher", "announcements_post", false);
+  expect(actionOff(await post("no", "tA", u("cA")), "announcements_post"), "still posts to the course");
+  ok(await call("GET", "/announcements", "tA"), "reads");
+});
+
+/** A request per action, as the role; what it says besides "not allowed" doesn't matter. */
+const deeds = {
+  chat_send: (r) => ["POST", `/chat/channels/${u("nope")}/messages`, { content: "x" }], chat_start: () => ["POST", "/chat/channels", {}],
+  forum_post: () => ["POST", `/forum/topics/${u("nope")}/comments`, { content: "x" }], messages_send: () => ["POST", "/messages", {}],
+  course_content: () => ["PATCH", `/courses/${u("cA")}`, {}],
+  assignments_submit: () => ["POST", `/assignments/${u("nope")}/submissions`, { content: "x" }], assignments_manage: () => ["POST", `/courses/${u("cA")}/assignments`, {}],
+  assignments_grade: () => ["PATCH", `/submissions/${u("nope")}/grade`, { grade: 1 }], quizzes_manage: () => ["POST", "/quizzes", {}],
+  quizzes_grade: () => ["PATCH", `/quizzes/${u("nope")}/attempts/${u("nope2")}/grade`, {}],
+  resources_share: (r) => (r === "teacher" ? ["POST", `/courses/${u("cA")}/resources`, {}] : null), video_start: () => ["POST", "/video/sessions", {}],
+  attendance_checkin: () => ["POST", "/attendance/checkin", {}], attendance_take: () => ["PUT", `/courses/${u("cA")}/attendance/roll`, {}],
+  grades_share: () => ["POST", "/transcripts/shares", {}], notes_share: () => ["POST", `/notes/${u("nope")}/share`, {}],
+  ai_assistant_actions: () => ["POST", "/agent/execute-action", {}], terms_manage: () => ["POST", "/terms", {}],
+};
+await check("what may be done is its own switch: off, exactly that is refused, for that role alone, and the area can still be read; on again, it works", async () => {
+  for (const [a, make] of Object.entries(deeds)) for (const role of ACTIONS[a][1]) {
+    const d = make(role); if (!d) continue;
+    const who = ROLES[role], [m, path, body] = d;
+    const before = await call(m, path, who, body);
+    expect(!["action_off", "feature_off"].includes(before.json?.code), `${role} ${a}, never changed: ${before.status} ${before.text.slice(0, 90)}`);
+    await setSwitch(role, a, false);
+    const r = await call(m, path, who, body);
+    expect(actionOff(r, a), `${role} ${a} off: ${r.status} ${r.text.slice(0, 120)}`);
+    const area = ACTIONS[a][0];
+    if (area) { const see = await call("GET", probe(area, role), who); expect(!["feature_off", "action_off"].includes(see.json?.code), `${role} can't read ${area}: ${see.status}`); }
+    expect(!(a in ok(await call("GET", "/permissions/my", who), "my").features), `${role} is told ${a} is on`);
+    for (const other of ACTIONS[a][1].filter((x) => x !== role)) { const od = make(other); if (od) expect((await call(od[0], od[1], ROLES[other], od[2])).json?.code !== "action_off", `${other} refused ${a} too`); }
+    expect((await call(m, path, "adminA", body)).json?.code !== "action_off", `an admin refused ${a}`);
+    await setSwitch(role, a, true);
+    expect((await call(m, path, who, body)).status === before.status, `${role} ${a} on again`);
+  }
+});
+
+await check("quizzes: with taking them off none can be started; the one under way is opened again and handed in", async () => {
+  const q = u("qz"), start = () => call("POST", `/quizzes/${q}/attempts`, "s1", {});
+  sql(`insert into quizzes (id, course_id, title, is_published, created_by) values ('${q}', '${u("cA")}', 'Q', true, '${u("tA")}');
+       insert into quiz_questions (quiz_id, question, type, options, correct_answer, points) values ('${q}', '2+2?', 'short_answer', '[]', '4', 1)`);
+  await setSwitch("student", "quizzes_take", false);
+  expect(actionOff(await start(), "quizzes_take"), "started");
+  await setSwitch("student", "quizzes_take", true);
+  const a = ok(await start(), "start");
+  await setSwitch("student", "quizzes_take", false);
+  expect(ok(await start(), "open again").resumed === true, "a new one");
+  ok(await call("PUT", `/quizzes/${q}/attempts/${a.id}`, "s1", { answers: {} }), "hand in");
+  expect(actionOff(await start(), "quizzes_take"), "another try");
+});
+
+await check("parents: marks and attendance leave their page and their weekly e-mail when switched off, one by one; the child keeps them", async () => {
+  const see = async () => ok(await call("GET", `/parents/children/${u("s1")}/overview`, "p1"), "overview");
+  const before = await see(); expect(before.recentGrades.length === 1 && before.closed && !before.closed.grades, `before: ${JSON.stringify(before.recentGrades)}`);
+  await setSwitch("parent", "grades", false);
+  let now = await see(); expect(now.recentGrades.length === 0 && now.closed.grades === true && now.closed.attendance === false, `grades off: ${JSON.stringify(now)}`);
+  expect(!isOff(await call("GET", "/grades/recent", "s1")), "the student lost theirs");
+  await setSwitch("parent", "attendance", false);
+  now = await see(); expect(now.closed.attendance === true && now.attendanceSummary.total === 0, `attendance off: ${JSON.stringify(now)}`);
+});
+
+await check("back to normal: one button puts a role's switches back, for that role and school alone; only its admins; the change is in the audit log", async () => {
+  await setSwitch("teacher", "chat", false); await setSwitch("teacher", "announcements_school", true); await setSwitch("student", "chat", false); await setSwitch("teacher", "chat", false, "sB", "adminB");
+  for (const who of ["tA", "s1", "p1", "adminB"]) expect((await call("PUT", "/permissions", who, { school_id: u("sA"), role: "teacher", reset: true })).status === 403, `${who} did it`);
+  ok(await call("PUT", "/permissions", "adminA", { school_id: u("sA"), role: "teacher", reset: true }), "reset");
+  expect(Object.keys(ok(await call("GET", "/permissions/my", "tA"), "my").features).sort().join() === normal("teacher").sort().join(), "not back to normal");
+  expect(isOff(await call("GET", "/chat/channels", "s1")), "students' too");
+  expect(sql(`select count(*) from role_permissions where school_id = '${u("sB")}' and role = 'teacher' and not is_enabled`).trim() === "1", "Beta's too");
+  const list = ok(await call("GET", `/permissions?school_id=${u("sA")}`, "adminA"), "the page").list;
+  for (const role of Object.keys(ROLES)) {
+    const mine = Object.fromEntries(list[role].map((x) => [x.feature, x]));
+    const all = [...FEATURES.filter((f) => FEATURE_ROLES[f].includes(role)), ...Object.keys(ACTIONS).filter((a) => ACTIONS[a][1].includes(role))];
+    expect(Object.keys(mine).sort().join() === all.sort().join(), `${role}: ${Object.keys(mine)}`);
+    expect(all.every((f) => mine[f].normal === normal(role).includes(f) && (mine[f].of ?? null) === (ACTIONS[f]?.[0] ?? null)), `${role} normal settings`);
+  }
+  await new Promise((r) => setTimeout(r, 300));
+  const logged = sql(`select string_agg(distinct coalesce(metadata->>'feature', 'reset'), ',') from platform_audit_log where action = 'permissions.changed' and metadata->>'forRole' = 'teacher'`).trim();
+  expect(/announcements_school/.test(logged) && /chat/.test(logged) && /reset/.test(logged), `logged: ${logged}`);
+});
+
+await check("the web app's list of switches is the server's", async () => {
+  const src = (await import("node:fs")).readFileSync(new URL("../../../../artifacts/solomonquest/src/lib/featureGroups.ts", import.meta.url), "utf8").replace(/import .*\n/, "const t = (x) => x;\n");
+  const { transformSync } = (await import("node:module")).createRequire(new URL("../../../../artifacts/api-server/package.json", import.meta.url))("esbuild");
+  const web = await import(`data:text/javascript;base64,${Buffer.from(transformSync(src, { loader: "ts", format: "esm" }).code).toString("base64")}`);
+  const list = ok(await call("GET", `/permissions?school_id=${u("sA")}`, "adminA"), "the page").list;
+  for (const role of Object.keys(ROLES)) {
+    const shown = web.switchesOf(role).flatMap((g) => g.items.flatMap((i) => [i.key, ...i.actions])).sort().join();
+    expect(shown === list[role].map((x) => x.feature).sort().join(), `${role} on screen: ${shown}`);
+    for (const x of list[role]) expect(web.normally(x.feature, role) === x.normal && (web.areaOf(x.feature) ?? null) === x.of, `${role} ${x.feature} differs`);
+  }
 });
 
 await check("same role in two schools: a teacher at Alpha (switched off) and at Beta (on)", async () => {
@@ -249,14 +375,14 @@ await check("feature list: each role gets only its own enabled features, names o
   await setSwitch("student", "forum", false);
   const mine = ok(await call("GET", "/permissions/my", "s1"), "student");
   const keys = Object.keys(mine.features).sort();
-  const want = FEATURES.filter((f) => FEATURE_ROLES[f].includes("student") && f !== "forum").sort();
+  const want = normal("student").filter((f) => f !== "forum" && f !== "forum_post").sort();
   expect(keys.join() === want.join(), `student's list: ${keys}`);
   expect(Object.values(mine.features).every((v) => v === true), "lists a switched-off feature");
   expect(!/student_contact_info|question_banks|terms|reports|ai_assistant|teacher|staff"/.test(JSON.stringify(mine.features)), `another role's or a settings key: ${JSON.stringify(mine)}`);
   const t = ok(await call("GET", "/permissions/my", "tA"), "teacher");
   expect(!("classmates" in t.features) && !("student_contact_info" in t.features) && !("terms" in t.features), `teacher's list: ${Object.keys(t.features)}`);
-  // Admins, parents, platform staff, an orphan: no switch list at all.
-  for (const who of ["adminA", "p1", "super", "sup", "orph"]) {
+  // Admins, platform staff, an orphan: no switch list at all.
+  for (const who of ["adminA", "super", "sup", "orph"]) {
     const r = ok(await call("GET", "/permissions/my", who), who);
     expect(r.unrestricted === true && Object.keys(r.features).length === 0, `${who}: ${JSON.stringify(r)}`);
   }
@@ -328,6 +454,13 @@ await check("side door: the AI assistant's actions follow the switch of what the
     expect(count() === n0, `${body.tool} stored a row with ${feature} off`);
     // The admin is never bound by a teacher's switch; and back on, the teacher's action works.
     await setSwitch("teacher", feature, true);
+    // And of the one deed, with the area itself still open.
+    const deed = { announcements: "announcements_post", forum: "forum_post" }[feature];
+    if (deed) {
+      await setSwitch("teacher", deed, false);
+      expect(actionOff(await call("POST", "/agent/execute-action", "tA", body), deed) && count() === n0, `${body.tool} with ${deed} off`);
+      await setSwitch("teacher", deed, true);
+    }
     const back = await call("POST", "/agent/execute-action", "tA", body);
     expect(back.status < 300 && count() === n0 + 1, `${body.tool} with ${feature} on: ${back.status} ${back.text.slice(0, 160)}`);
   }
@@ -373,7 +506,7 @@ await check("side door: direct database reads (the live-update tables) follow th
     return Array.isArray(j) ? j.length : -1;
   };
   const DOORS = { chat: ["chat_messages", "chat_channel_members"], messages: ["internal_messages"], forum: ["forum_comments"] };
-  for (const [role, who] of Object.entries(ROLES)) {
+  for (const [role, who] of Object.entries(ROLES).filter(([r]) => r !== "parent")) {
     for (const [feature, tables] of Object.entries(DOORS)) {
       for (const t of tables) expect((await rows(who, t)) > 0, `${role} reads ${t} while ${feature} is on: ${await rows(who, t)}`);
       await setSwitch(role, feature, false);
@@ -437,7 +570,7 @@ await check("side door: the platform's own switch for the school, a school that 
 
 await check("the people picker (chat, messages, notes) closes for a role when all three are switched off for it, and only then", async () => {
   const search = (who) => call("GET", "/users/search?query=", who);
-  for (const [role, who] of Object.entries(ROLES)) {
+  for (const [role, who] of Object.entries(ROLES).filter(([r]) => r !== "parent")) {
     expect((await search(who)).status === 200, `${role} to begin with`);
     await setSwitch(role, "chat", false); await setSwitch(role, "messages", false);
     const one = await search(who);

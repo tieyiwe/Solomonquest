@@ -1,4 +1,5 @@
 {
+  "schoolResources": "Ressources de l'école",
   "overview": "Aperçu",
   "home": "Accueil",
   "calendar": "Calendrier",
@@ -8,6 +9,7 @@
   "tuition": "Frais de scolarité",
   "accounting": "Comptabilité",
   "programs": "Programmes",
+  "terms": "Périodes",
   "termsScheduling": "Périodes et horaires",
   "admissions": "Admissions",
   "resources": "Ressources",

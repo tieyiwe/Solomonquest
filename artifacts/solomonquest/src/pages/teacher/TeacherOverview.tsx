@@ -1,3 +1,5 @@
+import { AnnouncementsPanel } from "@/components/AnnouncementsPanel";
+import { TermLine } from "@/components/courses/TermLine";
 import { LoadFailed } from "@/components/common/States";
 import { useState, useEffect, useRef } from "react";
 import { useMyFeatures } from "@/lib/roleFeatures";
@@ -87,7 +89,9 @@ interface Course {
   id: string;
   title: string;
   code?: string;
-  term?: string;
+  term?: string | null;
+  termStartDate?: string | null;
+  termEndDate?: string | null;
   isPublished?: boolean;
   is_published?: boolean;
   is_live?: boolean;
@@ -331,6 +335,7 @@ export default function TeacherOverview() {
 
             {/* Session day: take attendance */}
             {features.attendance && <TakeAttendanceCard showEmpty />}
+            {features.announcements && features.announcements_school && <AnnouncementsPanel canPost collapsibleComposer title={t("admin.overview.schoolAnnouncements")} limit={5} />}
 
             {/* Stats */}
             <div className={`grid grid-cols-2 gap-4 ${features.assignments ? "lg:grid-cols-4" : ""}`}>
@@ -436,6 +441,7 @@ export default function TeacherOverview() {
                               <Users className="h-3 w-3" />
                               {t("teacher.overview.studentsEnrolled", { count: studentCount })}
                             </div>
+                            <TermLine course={course} />
                             {nextClass && (
                               <div className="flex items-center gap-1 text-xs text-muted-foreground">
                                 <Clock className="h-3 w-3" />
@@ -443,19 +449,21 @@ export default function TeacherOverview() {
                               </div>
                             )}
                             <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t">
-                              <Button
-                                size="sm"
-                                className="h-7 text-xs gap-1 bg-success hover:bg-success/90"
-                                onClick={() => startLiveClass(course.id)}
-                                disabled={isStarting}
-                              >
-                                {isStarting ? (
-                                  <Loader2 className="h-3 w-3 animate-spin" />
-                                ) : (
-                                  <Video className="h-3 w-3" />
-                                )}
-                                {t("teacher.overview.startLive")}
-                              </Button>
+                              {features.video_start && (
+                                <Button
+                                  size="sm"
+                                  className="h-7 text-xs gap-1 bg-success hover:bg-success/90"
+                                  onClick={() => startLiveClass(course.id)}
+                                  disabled={isStarting}
+                                >
+                                  {isStarting ? (
+                                    <Loader2 className="h-3 w-3 animate-spin" />
+                                  ) : (
+                                    <Video className="h-3 w-3" />
+                                  )}
+                                  {t("teacher.overview.startLive")}
+                                </Button>
+                              )}
                               <Button
                                 variant="ghost"
                                 size="sm"

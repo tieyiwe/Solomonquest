@@ -1,3 +1,4 @@
+import { useMyFeatures } from "@/lib/roleFeatures";
 import { LoadFailed } from "@/components/common/States";
 import { useEffect, useState } from "react";
 import { Link, useParams } from "wouter";
@@ -226,6 +227,7 @@ function SubmissionsPanel({
   const { data: submissions, isLoading, isError, refetch } = useListSubmissions(assignmentId, {
     query: { enabled: !!assignmentId },
   });
+  const { assignments_grade: mayGrade } = useMyFeatures();
   const { saveMark, saving } = useSaveMark();
   const queryClient = useQueryClient();
   const selection = useBulkSelection((submissions ?? []).map((sub) => sub.id));
@@ -363,7 +365,7 @@ function SubmissionsPanel({
                           if (box.value === "") back();
                           else if (Number(box.value) !== (current == null ? null : Number(current))) handleGrade(sub.id, Number(box.value), (sub as any).gradedAt ?? null, back);
                         }}
-                        disabled={saving.includes(sub.id)}
+                        disabled={!mayGrade || saving.includes(sub.id)}
                       />
                       <span className="text-xs text-muted-foreground">
                         /{pointsPossible ?? "?"}
@@ -379,7 +381,7 @@ function SubmissionsPanel({
           </Table>
           </div>
         ) : null}
-        {submissions && submissions.length > 0 ? (
+        {!mayGrade && submissions?.length ? null : submissions && submissions.length > 0 ? (
           <GradeBulkActions
             submissions={submissions.map((sub) => ({ id: sub.id, studentName: sub.studentName || sub.studentId, hasRubricScores: Object.keys((sub as any).rubricScores ?? {}).length > 0 }))}
             pointsPossible={pointsPossible ?? null}
@@ -395,9 +397,11 @@ function SubmissionsPanel({
             <p className="text-xs text-muted-foreground">{t("assignment.noSubmissions")}</p>
           </div>
         ) : null}
-        <div className="mt-4">
-          <ExtensionsPanel assignmentId={assignmentId} dueDate={dueDate} onChanged={() => refetch()} />
-        </div>
+        {mayGrade && (
+          <div className="mt-4">
+            <ExtensionsPanel assignmentId={assignmentId} dueDate={dueDate} onChanged={() => refetch()} />
+          </div>
+        )}
       </CardContent>
     </Card>
   );
@@ -934,6 +938,7 @@ export function CourseAssignmentsPanel({
   onEdit?: (assignment: Assignment) => void;
   onDelete?: (assignment: Assignment) => void;
 }) {
+  const { assignments_manage: mayManage } = useMyFeatures();
   // A "new submission" notice links here with ?assignment=<id>: open its submissions.
   const [viewSubmissionsFor, setViewSubmissionsFor] = useState<string | null>(() => {
     try {
@@ -1016,7 +1021,7 @@ export function CourseAssignmentsPanel({
                     </div>
                   </div>
                   <div className="flex items-center gap-2 shrink-0 flex-wrap">
-                    {onEdit && (
+                    {mayManage && onEdit && (
                       <Button
                         size="sm"
                         variant="ghost"
@@ -1027,7 +1032,7 @@ export function CourseAssignmentsPanel({
                         <Pencil className="h-3.5 w-3.5" />
                       </Button>
                     )}
-                    {onDelete && (
+                    {mayManage && onDelete && (
                       <Button
                         size="sm"
                         variant="ghost"
@@ -1076,6 +1081,7 @@ export function CourseAssignmentsPanel({
 }
 
 export default function TeacherAssignments() {
+  const { assignments_manage: mayManage } = useMyFeatures();
   const queryClient = useQueryClient();
   // Also mounted at /dashboard/teacher/courses/:id/assignments (the course
   // page's "Assignments" link) — start filtered to that course instead of
@@ -1144,10 +1150,12 @@ export default function TeacherAssignments() {
               {t("assignment.list.description")}
             </p>
           </div>
-          <Button onClick={handleCreate} disabled={!courses?.length} data-sq-action="new-assignment">
-            <Plus className="mr-2 h-4 w-4" />
-            {t("assignment.list.new")}
-          </Button>
+          {mayManage && (
+            <Button onClick={handleCreate} disabled={!courses?.length} data-sq-action="new-assignment">
+              <Plus className="mr-2 h-4 w-4" />
+              {t("assignment.list.new")}
+            </Button>
+          )}
         </div>
 
         {/* Course Selector */}

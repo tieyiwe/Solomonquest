@@ -1,3 +1,4 @@
+import { useMyFeatures } from "@/lib/roleFeatures";
 import { useAuth } from "@/contexts/AuthContext";
 import { SafeImage } from "@/components/common/SafeImage";
 import { supabase } from "@/lib/supabase";
@@ -294,6 +295,7 @@ interface StudentTranscriptProps {
 }
 
 export function TranscriptDocument({ studentId: studentIdProp, bare }: StudentTranscriptProps) {
+  const features = useMyFeatures();
   const { user } = useAuth();
   const studentId = studentIdProp ?? user?.id;
   const { data: school } = useGetMySchool({ query: { enabled: !!user?.schoolId } });
@@ -507,7 +509,7 @@ export function TranscriptDocument({ studentId: studentIdProp, bare }: StudentTr
       {/* Share codes for a university/employer — only on the student's own
           page, after the grades (on a phone the form used to push the
           transcript itself a full screen down). */}
-      {!studentIdProp && !bare && <TranscriptSharePanel />}
+      {!studentIdProp && !bare && features.grades_share && <TranscriptSharePanel />}
     </div>
   );
 

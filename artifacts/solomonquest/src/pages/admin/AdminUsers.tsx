@@ -3,7 +3,8 @@ import { roleLabel } from "@/lib/roleHome";
 import { useLatest } from "@/lib/latest";
 import { PrerequisiteAsk, prerequisiteMissing, type PrerequisiteMissing } from "@/components/admin/PrerequisiteFields";
 import { liftSuspension } from "@/components/accounting/DisputesTab";
-import { Fragment, useState, useEffect } from "react";
+import { Fragment, useState, useEffect, useRef } from "react";
+import { useCameBack } from "@/lib/cameBack";
 import { OwnerPowersCard } from "@/components/ownerPowers/ownerPowers";
 import { Link } from "wouter";
 import { AdminLayout } from "@/components/layout/AdminLayout";
@@ -702,6 +703,9 @@ function UserBulkActions({ role, users, selection }: { role?: string; users: Use
   );
 }
 
+/** How often an open list of people or invitations is read again. */
+const LIST_REFRESH_MS = 30_000;
+
 function UserTable({
   role,
   search,
@@ -710,7 +714,10 @@ function UserTable({
   search: string;
 }) {
   const queryClient = useQueryClient();
-  const { data: users, isLoading, refetch } = useListUsers(role ? { role } : undefined);
+  const { data: users, isLoading, refetch } = useListUsers(role ? { role } : undefined, {
+    // Someone accepting an invitation appears while the page is open.
+    query: { refetchInterval: LIST_REFRESH_MS } as never,
+  });
   const [viewStudentId, setViewStudentId] = useState<string | null>(null);
   const [viewTeacherId, setViewTeacherId] = useState<string | null>(null);
   const [testModeOverrides, setTestModeOverrides] = useState<
@@ -1389,13 +1396,19 @@ function InvitationsTab({
   const [fetchError, setFetchError] = useState("");
   const [showArchived, setShowArchived] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const busy = useRef(false);
+  busy.current = busyId !== null;
 
   // `quiet`: refresh in place (after a bulk action) without the loading
   // skeleton, which would unmount the open result dialog.
+  const queryClient = useQueryClient();
+  const waiting = useRef<string | null>(null);
   const load = (quiet = false) => {
     let cancelled = false;
-    if (!quiet) setLoading(true);
-    setFetchError("");
+    if (!quiet) {
+      setLoading(true);
+      setFetchError("");
+    }
     supabase.auth.getSession().then(({ data: { session } }) => {
       fetch("/api/invitations", {
         headers: { Authorization: `Bearer ${session?.access_token}` },
@@ -1403,17 +1416,35 @@ function InvitationsTab({
         .then((r) => r.json())
         .then((data) => {
           if (!cancelled) {
-            if (data.error) setFetchError(data.error);
-            else setInvitations(data.invitations ?? []);
+            if (data.error) {
+              if (!quiet) setFetchError(data.error);
+              return;
+            }
+            const list: Invitation[] = data.invitations ?? [];
+            // One was accepted since: that person is on the lists now.
+            const pending = list.filter((i) => i.status === "pending").map((i) => i.id).join();
+            if (waiting.current !== null && waiting.current !== pending) void queryClient.invalidateQueries({ queryKey: getListUsersQueryKey() });
+            waiting.current = pending;
+            setFetchError("");
+            setInvitations(list);
           }
         })
-        .catch(() => { if (!cancelled) setFetchError(t("admin.users.loadInvitationsFailed")); })
+        .catch(() => { if (!cancelled && !quiet) setFetchError(t("admin.users.loadInvitationsFailed")); })
         .finally(() => { if (!cancelled) setLoading(false); });
     });
     return () => { cancelled = true; };
   };
 
   useEffect(() => load(), [refreshKey]);
+  // Kept up to date while it is open, and when the person comes back to it.
+  useCameBack(() => load(true));
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === "visible" && !busy.current) load(true);
+    }, LIST_REFRESH_MS);
+    return () => window.clearInterval(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const handleArchive = async (inv: Invitation) => {
     setBusyId(inv.id);

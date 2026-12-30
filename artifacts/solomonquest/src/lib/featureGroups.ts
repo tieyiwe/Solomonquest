@@ -34,7 +34,6 @@ export const ACTIONS = {
   messages_send: { of: "messages", roles: EVERYONE },
   announcements_post: { of: "announcements", roles: T },
   announcements_school: { of: "announcements", roles: WORKERS, extra: WORKERS },
-  courses_manage: { roles: T },
   course_content: { roles: T },
   assignments_submit: { of: "assignments", roles: LEARNERS },
   assignments_manage: { of: "assignments", roles: T },
@@ -70,7 +69,7 @@ export const isExtra = (f: string, role: string): boolean => offeredTo(f, role) 
 
 const GROUPS: { key: string; items: RoleFeature[] }[] = [
   { key: "communication", items: ["announcements", "messages", "chat", "forum"] },
-  { key: "courses", items: ["courses_manage", "course_content"] },
+  { key: "courses", items: ["course_content"] },
   { key: "learning", items: ["assignments", "quizzes", "question_banks", "resources", "video", "attendance", "classmates"] },
   { key: "records", items: ["grades", "certificates", "reports"] },
   { key: "tools", items: ["calendar", "notes", "reminders", "ai_assistant", "sops", "terms"] },

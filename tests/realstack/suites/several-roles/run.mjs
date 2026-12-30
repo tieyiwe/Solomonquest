@@ -46,7 +46,6 @@ const ctx = await makeCtx({
     ctx.sql(`delete from school_owner_power_grants; delete from school_member_privileges;
              update schools set owner_id = '${q("adminA")}' where id = '${q("sA")}'; update schools set owner_id = '${q("adminB")}' where id = '${q("sB")}';
              update courses c set created_at = now() - n.i * interval '1 minute' from (select id, row_number() over (order by title, id) i from courses) n where n.id = c.id; -- never two at once: their order would be anything
-             update programs c set created_at = now() - n.i * interval '1 minute' from (select id, row_number() over (order by name, id) i from programs) n where n.id = c.id;
              update profiles p set email_verified_at = now(), email_verified_address = lower(au.email) from auth.users au where au.id = p.id;
              insert into school_memberships (user_id, school_id, role) values ('${q("sTwo")}', '${q("sB")}', 'student') on conflict do nothing;
              insert into platform_supervisor_permissions (user_id, permissions) values ('${q("sup")}', array['schools.toggle_active']) on conflict (user_id) do update set permissions = excluded.permissions;`);
@@ -98,6 +97,7 @@ async function readAll(who, paths) {
 for (const [who, role, extra] of COMBOS) {
   await check(`nothing carries over: ${role} who is also ${extra.join(", ")}: every GET route answers exactly what it answers someone who is only ${role}`, async () => {
     const paths = PATHS(role);
+    await quiet(15_500); // which programs are deleted is remembered for 15 s (lib/deletedPrograms.ts); the writes before this changed it
     const before = await readAll(who, paths);
     const again = await readAll(who, paths); // what changes by itself
     give(who, extra);
@@ -393,6 +393,14 @@ await check("the teacher of a course is not one of its students, whichever comes
 
 // ── lists, figures, records ─────────────────────────────────────────────────
 
+await check("staff who are also students study in their student profile: the staff menu has no study pages, and has them again for a former student", async () => {
+  give("sOther", ["staff"]);
+  ok(await switchTo("sOther", "staff"), "to staff");
+  expect(ok(await call("GET", "/permissions/my", "sOther"), "mine").studies === false, "the staff menu shows the study pages, which only send them to the other profile");
+  ok(await switchTo("sOther", "student"), "back");
+  expect(ok(await call("GET", "/permissions/my", "sOther"), "mine").studies === undefined, "a student is asked whether they study");
+});
+
 await check("lists: someone with two roles shows under both, once each, with every role named; filters and counts agree", async () => {
   give("sOther", ["staff"]);
   give("tS2", ["staff"]);
@@ -412,6 +420,8 @@ await check("figures and records say which role: activity per role with each per
   ok(await switchTo("sOther", "admin"), "to admin");
   ok(await call("GET", "/users", "sOther"), "as an admin");
   ok(await call("POST", "/announcements", "sOther", { title: "From the admin", content: "x" }), "announce", 201);
+  await quiet(400);
+  ok(await call("GET", "/users", "adminA"), "the reader is counted too: before reading, not during");
   await quiet(400);
   const day = ok(await call("GET", "/admin/activity?range=day", "adminA"), "activity");
   const mine = day.active.people.filter((p) => p.id === "sOther" || p.id === u("sOther"));

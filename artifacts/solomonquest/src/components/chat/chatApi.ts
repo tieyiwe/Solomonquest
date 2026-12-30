@@ -1,5 +1,5 @@
 import { supabase } from "@/lib/supabase";
-import type { Channel, ChatMessage } from "./types";
+import type { Channel, ChatMessage, RepliedTo } from "./types";
 import { t } from "@/i18n";
 
 export async function getToken(): Promise<string> {
@@ -26,7 +26,7 @@ export async function errorMessage(res: Response, fallback: string): Promise<str
 
 /**
  * The REST chat API returns camelCase fields (createdAt, threadParentId,
- * channelId, replyCount, isEdited, editedAt), while realtime INSERT payloads
+ * channelId, isEdited, editedAt), while realtime INSERT payloads
  * are raw snake_case chat_messages rows. Every message — REST or realtime —
  * goes through this so the UI reads one shape.
  */
@@ -38,8 +38,7 @@ export function normalizeMessage(raw: any): ChatMessage {
     channel_id: raw.channel_id ?? raw.channelId,
     content: raw.content ?? "",
     thread_parent_id: raw.thread_parent_id ?? raw.threadParentId ?? null,
-    // Deleted placeholders carry `threadReplyCount` instead of `replyCount`.
-    thread_count: raw.thread_count ?? raw.replyCount ?? raw.threadReplyCount ?? 0,
+    replyTo: raw.replyTo ?? null,
     created_at: raw.created_at ?? raw.createdAt,
     attachmentUrl: raw.attachmentUrl ?? raw.attachment_url ?? null,
     attachmentName: raw.attachmentName ?? raw.attachment_name ?? null,
@@ -60,8 +59,15 @@ export function normalizeMessage(raw: any): ChatMessage {
   return msg.deleted ? markDeleted(msg, deletedAt) : msg;
 }
 
+/** What a reply to this message shows of it. */
+export function quoteOf(msg: ChatMessage): RepliedTo {
+  return msg.deleted
+    ? { id: msg.id, content: "", gone: true }
+    : { id: msg.id, senderId: msg.sender?.id ?? null, senderName: msg.sender?.name || null, content: msg.content.slice(0, 200), attachmentName: msg.attachmentName ?? null };
+}
+
 /** The local "Message deleted" placeholder for a message: content,
- * attachment, reactions and edit state dropped; thread count kept. */
+ * attachment, reactions and edit state dropped. */
 export function markDeleted(msg: ChatMessage, deletedAt?: string | null): ChatMessage {
   return {
     ...msg,

@@ -98,7 +98,7 @@
     },
     "forum_post": {
       "label": "Publicar no fórum",
-      "desc": "Criar tópicos, comentar e reagir."
+      "desc": "Comentar e reagir. Professores também criam tópicos."
     },
     "messages_send": {
       "label": "Enviar mensagens",
@@ -111,10 +111,6 @@
     "announcements_school": {
       "label": "Publicar para toda a escola",
       "desc": "Publicar avisos que todos na escola veem."
-    },
-    "courses_manage": {
-      "label": "Criar e excluir cursos",
-      "desc": "Adicionar cursos que ensinam e excluí-los."
     },
     "course_content": {
       "label": "Editar seus cursos",

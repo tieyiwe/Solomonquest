@@ -36,6 +36,7 @@ export function auditRoles(action: string, metadata: Record<string, unknown> | n
 
 /** Audit log actions with a translated name (admin.audit.actions.*). */
 const AUDIT_ACTIONS = new Set([
+  "permissions_changed",
   "user_role_changed",
   "user_password_reset_sent",
   "user_password_set_by_admin",

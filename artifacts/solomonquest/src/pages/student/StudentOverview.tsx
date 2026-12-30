@@ -1,3 +1,4 @@
+import { TermLine } from "@/components/courses/TermLine";
 import { LoadFailed } from "@/components/common/States";
 import { useState, useEffect, useRef } from "react";
 import { featureOfHref, useMyFeatures, useStudiesHere } from "@/lib/roleFeatures";
@@ -90,6 +91,9 @@ interface Course {
   teacher_name?: string;
   // GET /courses/my is camelCase (isLive / classDate / classEndTime); the
   // snake_case names were never sent, so live classes never showed here.
+  term?: string | null;
+  termStartDate?: string | null;
+  termEndDate?: string | null;
   isLive?: boolean;
   classDate?: string | null;
   classStartTime?: string | null;
@@ -608,6 +612,7 @@ export default function StudentOverview() {
                               {classDisplay}
                             </p>
                           )}
+                          <TermLine course={course} />
                           <MyCourseProgressBar courseId={course.id} />
                           <div className="flex items-center gap-2 pt-1">
                             {activeRoom ? (

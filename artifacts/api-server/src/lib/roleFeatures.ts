@@ -92,7 +92,6 @@ const ACTIONS = {
   messages_send: { of: "messages", roles: EVERYONE },
   announcements_post: { of: "announcements", roles: T },
   announcements_school: { of: "announcements", roles: ["teacher", "staff"], extra: ["teacher", "staff"] },
-  courses_manage: { roles: T },
   course_content: { roles: T },
   assignments_submit: { of: "assignments", roles: LEARNERS },
   assignments_manage: { of: "assignments", roles: T },
@@ -121,6 +120,9 @@ const SWITCHES = {
   ...ACTIONS,
 } as unknown as Record<RoleFeature, Switch>;
 export const ROLE_FEATURES = Object.keys(SWITCHES) as RoleFeature[];
+
+/** The area something is done in; none for an area itself. */
+export const areaOf = (feature: RoleFeature): RoleFeature | undefined => SWITCHES[feature].of;
 
 export function featureAppliesTo(feature: string, role: string): boolean {
   return Object.hasOwn(SWITCHES, feature) && (SWITCHES[feature as RoleFeature].roles as readonly string[]).includes(role);
@@ -195,8 +197,6 @@ const FEATURE_ROUTES: Rule[] = [
   { feature: "forum_post", path: /^\/forum\//, methods: ["POST"] },
   { feature: "messages_send", path: /^\/messages$/, methods: ["POST"] },
   // POST /announcements: which of the two depends on the body (routes/announcements.ts).
-  { feature: "courses_manage", path: /^\/courses$/, methods: ["POST"] },
-  { feature: "courses_manage", path: /^\/courses\/[^/]+$/, methods: ["DELETE"] },
   { feature: "course_content", path: /^\/courses\/[^/]+$/, methods: ["PATCH"] },
   { feature: "course_content", path: /^\/courses\/[^/]+\/modules(\/|$)/, methods: ["POST", "PUT"] },
   { feature: "course_content", path: /^\/(modules|module-items|lessons)\/(?!.*\/complete$)/, methods: ["POST", "PUT", "PATCH", "DELETE"] },
@@ -206,8 +206,7 @@ const FEATURE_ROUTES: Rule[] = [
   { feature: "assignments_grade", path: /^\/submissions\/[^/]+\/grade$/ },
   { feature: "assignments_grade", path: /^\/assignments\/[^/]+\/extensions\/[^/]+$/, methods: ["PUT", "DELETE"] },
   { feature: "assignments_grade", path: /^\/bulk\/(submissions\/grade|assignments\/[^/]+\/extensions)$/ },
-  // Starting one: a quiz under way can be finished.
-  { feature: "quizzes_take", path: /^\/quizzes\/[^/]+\/attempts$/, methods: ["POST"] },
+  // Starting a quiz (quizzes_take) is asked in routes/quizzes.ts: one under way can still be opened and finished.
   { feature: "quizzes_manage", path: /^\/quizzes$/, methods: ["POST"] },
   { feature: "quizzes_manage", path: /^\/quizzes\/[^/]+(\/(questions|publish|bank-questions|draws)(\/.*)?)?$/, methods: ["POST", "PUT", "PATCH", "DELETE"] },
   { feature: "quizzes_grade", path: /^\/quizzes\/[^/]+\/attempts\/[^/]+\/grade$/ },

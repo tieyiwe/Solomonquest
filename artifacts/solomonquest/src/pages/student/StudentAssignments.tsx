@@ -1,3 +1,4 @@
+import { useMyFeatures } from "@/lib/roleFeatures";
 import { refreshAfterOwnWork } from "@/lib/gradesChanged";
 import { useEffect, useRef, useState } from "react";
 import { attachmentMaxBytes, attachmentMaxLabel } from "@/lib/uploadPolicy";
@@ -734,6 +735,7 @@ function AssignmentRow({
   assignment: EnrichedAssignment;
   onSubmit: () => void;
 }) {
+  const { assignments_submit: maySubmit } = useMyFeatures();
   const submitted = assignment.hasSubmitted || assignment.submissionStatus;
   const priority = submitted ? "future" : getDuePriority(assignment.dueDate);
 
@@ -834,15 +836,19 @@ function AssignmentRow({
                 </Badge>
                 {/* Work can be replaced until the teacher grades it. */}
                 {!graded && !submissionClosedReason(assignment, assignment) && (
-                  <Button size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={onSubmit}>
-                    {t("student.assignments.resubmit")}
-                  </Button>
+                  maySubmit && (
+                    <Button size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={onSubmit}>
+                      {t("student.assignments.resubmit")}
+                    </Button>
+                  )
                 )}
               </div>
             ) : assignment.notOpenYet || assignment.locked ? (
               <LockedLabel opensAt={assignment.opensAt} lockTitle={assignment.lockTitle} />
             ) : closedReason ? (
               <span className="text-xs font-medium text-destructive">{closedReason}</span>
+            ) : !maySubmit ? (
+              <span className="text-xs text-muted-foreground">{t("permissions.viewOnly")}</span>
             ) : (
               <Button
                 size="sm"

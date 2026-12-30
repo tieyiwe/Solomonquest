@@ -1,0 +1,12 @@
+{
+  "title": "Ressources de l'école",
+  "intro": "Les fichiers et liens que l'école partage avec vous.",
+  "search": "Rechercher une ressource",
+  "none": "Rien n'a encore été partagé",
+  "noneDesc": "Ce que l'école partage avec vous apparaît ici, et vous recevez une notification.",
+  "noMatch": "Aucune ressource ne correspond à votre recherche",
+  "open": "Ouvrir",
+  "by": "Partagé par {{name}}",
+  "gone": "Cette ressource n'est plus ici, ou n'est pas partagée avec vous dans le profil que vous utilisez en ce moment.",
+  "new": "De votre notification"
+}

@@ -43,18 +43,17 @@ function errorStatus(error: unknown): number | undefined {
 /**
  * Defaults tuned for cost: the API runs on a usage-billed autoscale
  * deployment, so every refetch is paid compute + a request.
- * - staleTime 60s: data fetched in the last minute is reused on remount and
- *   on tab focus instead of being refetched (focus refetch still happens for
- *   stale data, so returning to a tab after a while shows fresh data).
- * - Mutations invalidate the keys they change, and chat/notifications use
- *   Supabase realtime, so a minute of staleness elsewhere is safe.
+ * - staleTime 3s: a page, menu or tab that is opened again shows what it had
+ *   at once and reads it again behind it. (It was 60s: someone who accepted
+ *   an invitation didn't show under Students until a minute had passed.) The
+ *   3s only keep the parts of one page from asking for the same thing twice.
  * - retry once, and never for 4xx (auth/validation/not-found won't succeed
  *   on a retry, it would only cost more requests).
  */
 export const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
-      staleTime: 60_000,
+      staleTime: 3_000,
       gcTime: 10 * 60_000,
       refetchOnWindowFocus: true,
       refetchOnReconnect: true,

@@ -1,3 +1,4 @@
+import { useMyFeatures } from "@/lib/roleFeatures";
 import { useState, useEffect, useCallback, useRef } from "react";
 import { RoleLayout } from "@/components/layout/RoleLayout";
 import { LoadFailed } from "@/components/common/States";
@@ -598,10 +599,11 @@ function ForumPageContent() {
   const [searchQuery, setSearchQuery] = useState("");
   const [modalOpen, setModalOpen] = useState(false);
 
-  const isTeacherOrAdmin =
+  const { forum_post: mayPost } = useMyFeatures();
+  const isTeacherOrAdmin = mayPost && (
     user?.role === "teacher" ||
     user?.role === "admin" ||
-    user?.role === "super_admin";
+    user?.role === "super_admin");
   const schoolId = (user?.schoolId ?? (user as any)?.school_id) as string | undefined;
 
   const fetchCourses = useCallback(async () => {

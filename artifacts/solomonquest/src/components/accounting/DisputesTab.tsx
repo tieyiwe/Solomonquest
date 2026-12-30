@@ -36,7 +36,6 @@ export function useDisputes() {
   return useQuery<{ disputes: Dispute[]; openCount: number }>({
     queryKey: ["payment-disputes"],
     queryFn: () => apiJson("/api/accounting/disputes"),
-    staleTime: 30_000,
   });
 }
 

@@ -1,5 +1,5 @@
 import { Link } from "wouter";
-import { Ban } from "lucide-react";
+import { Ban, Eye } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { t } from "@/i18n";
 import { useAuth } from "@/contexts/AuthContext";
@@ -11,7 +11,7 @@ export function FeatureGate({ feature, children }: { feature: RoleFeature; child
   const features = useMyFeatures();
   const { user } = useAuth();
   if (features[feature]) return <>{children}</>;
-  const home = user?.role === "teacher" ? "/dashboard/teacher" : "/dashboard/student";
+  const home = user?.role === "teacher" ? "/dashboard/teacher" : user?.role === "parent" ? "/dashboard/parent" : "/dashboard/student";
   // The page still says which school it speaks for (someone in two schools may
   // have it on in the other one), with the switcher and the account menu.
   return (
@@ -28,5 +28,14 @@ export function FeatureGate({ feature, children }: { feature: RoleFeature; child
         </div>
       </div>
     </div>
+  );
+}
+
+/** Where the box to write in would be, for someone who may only read here. */
+export function ReadOnlyNote() {
+  return (
+    <p className="flex items-center justify-center gap-2 border-t bg-muted/40 px-4 py-4 pb-[calc(1rem+env(safe-area-inset-bottom,0px))] text-center text-sm text-muted-foreground" data-testid="read-only-note">
+      <Eye className="h-4 w-4 shrink-0" aria-hidden="true" />{t("permissions.readOnlyHere")}
+    </p>
   );
 }

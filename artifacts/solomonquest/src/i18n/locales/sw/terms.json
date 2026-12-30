@@ -1,0 +1,19 @@
+{
+  "title": "Mihula",
+  "subtitle": "Mihula ya shule yako, inapoanza na kuisha, na kozi zilizomo.",
+  "subtitleTeacher": "Mihula ya shule yako, inapoanza na kuisha, na kozi unazofundisha ndani yake.",
+  "start": "Unaanza",
+  "finish": "Unaisha",
+  "startsOn": "Unaanza {{date}}",
+  "endsOn": "Unaisha {{date}}",
+  "now": "Unaendelea",
+  "upcoming": "Unakuja",
+  "finished": "Umeisha",
+  "yourCourses": "Kozi zako",
+  "otherCourses": "Kozi nyingine za muhula huu",
+  "courses": "Kozi za muhula huu",
+  "noCourses": "Bado hakuna kozi katika muhula huu.",
+  "noTerm": "Kozi zisizo na muhula",
+  "emptyTitle": "Bado hakuna mihula",
+  "emptyBody": "Shule yako ikiweka mihula, itaonekana hapa pamoja na tarehe na kozi zake."
+}

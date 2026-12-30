@@ -135,7 +135,7 @@ const RULE_LABEL: Record<RiskRule, string> = {
   inactive: "reports.atRisk.ruleInactive",
 };
 
-const opts = { retry: false, staleTime: 60_000 } as const;
+const opts = { retry: false } as const;
 
 // ─── Small pieces ───────────────────────────────────────────────────────────
 

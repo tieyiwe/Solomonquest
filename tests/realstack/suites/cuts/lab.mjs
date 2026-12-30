@@ -209,7 +209,7 @@ async function cutAfter(k, act, before) {
     if (/platform_audit_log|user_activity|usage_events|platform_health|school_change_log|course_audit_log|sq_touch|activity|sq_note_health/.test(p)) return null;
     if (++writes !== k) return null;
     dead = true;
-    cutAt = `${m} ${p.split("?")[0]}`;
+    cutAt = `${m} ${p.split("?")[0]}`; cutQuery = p.split("?")[1] ?? "";
     setTimeout(died, before ? 50 : 350);
     return never;
   };
@@ -219,9 +219,9 @@ async function cutAfter(k, act, before) {
   if (dead) await settle(60);
   return { over, answer: r };
 }
-let cutAt = "";
-/** The write the server stopped at. */
-export const stoppedAt = () => cutAt;
+let cutAt = "", cutQuery = "";
+/** The server stopped at the very write that takes this letter (lib/moneyLetters.ts takeLetter). */
+export const stoppedTaking = (table, column) => cutAt === `PATCH /${table}` && new URLSearchParams(cutQuery).get(column) === "eq.due";
 
 /**
  * `setup`: what is there before. `act(server)`: the action. `again(server, k)`: what the

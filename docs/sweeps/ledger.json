@@ -3787,7 +3787,16 @@
   "A stricter rule let in through another action": null,
   "A suite that runs into its time limit once": null,
   "Saving something at the moment a page falls apart": null,
-  "SQL that is right for the database and wrong for the editor it is pasted into": null
+  "SQL that is right for the database and wrong for the editor it is pasted into": null,
+  "Something people make in one place that the place they use it doesn't know": null,
+  "Something shared with people who have no page for it": null,
+  "A page file that is gone after a deploy": null,
+  "A hook called only sometimes": "artifacts/solomonquest/scripts/hooks-check.mjs",
+  "Answers kept too long": null,
+  "Content behind a count": null,
+  "A switch for a whole area where seeing and doing are different things": null,
+  "A switch that strands someone in the middle": null,
+  "Menus built for a role, shown to someone who does that under their other role": null
  },
  "runs": [
   {

@@ -5,7 +5,13 @@
     "blue": "Blue note",
     "pink": "Pink note",
     "orange": "Orange note",
-    "purple": "Purple note"
+    "purple": "Purple note",
+    "black": "Black note",
+    "navy": "Navy note",
+    "darkGreen": "Dark green note",
+    "burgundy": "Burgundy note",
+    "brown": "Brown note",
+    "darkPurple": "Dark purple note"
   },
   "title": "Notes",
   "new": "New",

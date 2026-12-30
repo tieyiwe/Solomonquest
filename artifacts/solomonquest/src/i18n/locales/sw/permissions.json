@@ -98,7 +98,7 @@
     },
     "forum_post": {
       "label": "Kuchapisha kwenye jukwaa",
-      "desc": "Kuanzisha mada, kutoa maoni na hisia."
+      "desc": "Kutoa maoni na hisia. Walimu pia huanzisha mada."
     },
     "messages_send": {
       "label": "Kutuma ujumbe",
@@ -111,10 +111,6 @@
     "announcements_school": {
       "label": "Kuchapisha kwa shule nzima",
       "desc": "Kuchapisha matangazo yanayoonwa na kila mtu shuleni."
-    },
-    "courses_manage": {
-      "label": "Kuunda na kufuta kozi",
-      "desc": "Kuongeza kozi wanazofundisha, na kuzifuta."
     },
     "course_content": {
       "label": "Kuhariri kozi zao",

@@ -13,7 +13,7 @@
         { "action": "Importez votre logo et choisissez vos couleurs, puis touchez Enregistrer.", "where": "Image de marque" },
         { "action": "Sous Langue de l'école, choisissez la Langue par défaut et enregistrez. Les nouveaux comptes et les e-mails l'utilisent.", "where": "Paramètres > Paramètres de l'école" },
         { "action": "Créez votre première période (par exemple Automne 2026) avec une date de début et de fin.", "where": "Périodes et horaires > Nouvelle période" },
-        { "action": "Créez vos programmes, puis vos cours. Donnez à chaque cours un enseignant, un programme et sa Période de planification.", "where": "Programmes > Créer le programme", "tip": "Créez d'abord les programmes : un cours ne peut être lié qu'à un programme qui existe déjà et qui est Actif." },
+        { "action": "Créez vos programmes, puis vos cours. Donnez à chaque cours un enseignant, un programme et sa Semestre / période.", "where": "Programmes > Créer le programme", "tip": "Créez d'abord les programmes : un cours ne peut être lié qu'à un programme qui existe déjà et qui est Actif." },
         { "action": "Expliquez aux familles comment payer : rédigez vos instructions de paiement et connectez Stripe ou activez Zelle si vous les utilisez.", "where": "Comptabilité > Paramètres de paiement" },
         { "action": "Ouvrez les admissions pour que les familles puissent postuler depuis la page de l'école.", "where": "Admissions > Publier maintenant" },
         { "action": "Invitez d'abord les enseignants et le personnel, puis les élèves et les parents, un par un ou avec un fichier CSV.", "where": "Utilisateurs, ou Import groupé", "warning": "Invitez les enseignants avant les élèves, pour que chaque cours ait déjà son enseignant à l'arrivée des élèves." }
@@ -90,10 +90,10 @@
         { "action": "Touchez Nouvelle période. Saisissez le Nom (par exemple Automne 2026), la Date de début et la Date de fin, choisissez le statut et enregistrez.", "where": "Périodes et horaires > Nouvelle période", "tip": "En général, une seule période est En cours à la fois." },
         { "action": "Ouvrez Cours et touchez Créer le cours.", "where": "Cours > Créer le cours" },
         { "action": "Saisissez le Titre du cours et, si vous voulez, le Code du cours." },
-        { "action": "Choisissez Attribuer un enseignant, le Programme (ou laissez le cours indépendant) et la Période de planification." },
+        { "action": "Choisissez Attribuer un enseignant, le Programme (ou laissez le cours indépendant) et la Semestre / période." },
         { "action": "Facultatif : activez Cours en direct pour planifier des séances, et réglez le Poids de l'assiduité dans la note finale (%).", "tip": "0 signifie que l'assiduité ne compte pas dans la note." },
         { "action": "Activez Publié quand les élèves doivent voir le cours, puis touchez Créer le cours.", "warning": "Les élèves ne voient pas les cours non publiés, même s'ils y sont inscrits." },
-        { "action": "Vérifiez la période : touchez Voir le planning pour voir toutes ses classes.", "where": "Périodes et horaires > Voir le planning" }
+        { "action": "Vérifiez la période : touchez Voir le planning pour voir toutes ses classes.", "tip": "Les élèves et les enseignants voient chaque période, son début, sa fin et ses cours publiés sous Périodes, dans leur menu.", "where": "Périodes et horaires > Voir le planning" }
       ],
       "done": [
         "Le cours apparaît dans Cours avec son enseignant.",
@@ -102,7 +102,7 @@
       ],
       "problems": [
         { "q": "L'enseignant ne voit pas le cours.", "a": "Vérifiez Attribuer un enseignant sur le cours. L'enseignant doit avoir accepté son invitation." },
-        { "q": "J'ai supprimé une période par erreur.", "a": "Ses cours ne sont pas supprimés, seulement détachés. Recréez la période et réglez la Période de planification de chaque cours." },
+        { "q": "J'ai supprimé une période par erreur.", "a": "Ses cours ne sont pas supprimés, seulement détachés. Recréez la période et réglez la Semestre / période de chaque cours." },
         { "q": "Je n'arrive pas à supprimer un cours.", "a": "Supprimer un cours demande toujours votre mot de passe après la confirmation, pour qu'un clic par erreur ne supprime rien. S'il a encore des élèves, des devoirs ou des présences, vous voyez d'abord ce qu'il contient, et seul un administrateur de l'école peut le supprimer ; pour simplement le masquer, dépubliez-le. C'est irréversible : son contenu, ses annonces et ses rappels sont supprimés avec lui. Les notes finales des élèves restent sur leurs relevés, et la suppression est consignée dans le Journal d'audit." },
         { "q": "Un quiz ou un devoir avec des notes a été supprimé. Puis-je encore le voir ?", "a": "Oui, pendant un an. Ouvrez Travaux supprimés dans le menu : vous y trouvez les réponses, la note et les commentaires de chaque élève, qui l’a supprimé et quand, et vous pouvez les télécharger. Seuls les administrateurs de l’école voient cette page. On ne peut pas le remettre dans le cours." },
         { "q": "Un cours peut-il en exiger un autre d'abord ?", "a": "Oui, pour un cours indépendant : cochez « Un prérequis est exigé » et choisissez le cours à terminer d'abord. « Approbation possible » permet à votre établissement d'accepter une personne qui ne l'a pas terminé ; sans cela, personne n'entre. Un cours d'un programme suit le prérequis du programme." }
@@ -252,7 +252,7 @@
         { "action": "Pour retirer quelqu'un, ouvrez le menu d'actions de la ligne, choisissez Supprimer l'utilisateur, tapez son nom exactement comme affiché, puis touchez Supprimer définitivement.", "warning": "Ses rendus, notes, messages et inscriptions sont supprimés pour toujours. C'est irréversible.", "tip": "Une personne qui appartient aussi à une autre école est seulement retirée de la vôtre : son compte et son autre école restent." },
         { "action": "Si l'élève a des paiements enregistrés dans la Comptabilité, un avertissement rouge indique combien. Supprimer l'élève supprime aussi ces paiements de vos comptes (recettes, reçus et exports). Pour les garder, retirez plutôt l'élève de ses cours ; pour continuer, touchez Supprimer l'élève et les paiements." },
         { "action": "Pour supprimer plusieurs personnes, cochez-les, touchez Supprimer dans la barre qui apparaît et tapez le nombre de personnes pour confirmer.", "tip": "Les administrateurs, les propriétaires d'école et les élèves ayant des paiements dans la Comptabilité sont ignorés, chacun avec sa raison dans le récapitulatif. Supprimez un tel élève individuellement pour confirmer les paiements." },
-        { "action": "Choisissez ce que chaque rôle peut utiliser dans Autorisations par rôle : discussion, messages, devoirs, notes, cours en direct, notes personnelles, l'assistant, etc., regroupés par domaine. Une fonctionnalité désactivée disparaît du menu de ce rôle et le serveur la refuse ; les administrateurs ne sont jamais concernés. Les changements s'appliquent immédiatement.", "where": "Paramètres > Autorisations par rôle" }
+        { "action": "Choisissez ce que chaque rôle peut utiliser dans Autorisations par rôle : discussion, messages, devoirs, notes, cours en direct, notes personnelles, l'assistant, etc., regroupés par domaine. Chaque domaine a un interrupteur pour le voir et, en dessous, des interrupteurs pour ce que l'on peut y faire ; ceux-ci désactivés, on ne fait que lire. Les annonces à toute l'école par les enseignants ou le personnel et les informations des élèves pour les enseignants sont des suppléments : désactivés tant que vous ne les activez pas. Revenir à la normale annule vos changements pour un rôle. Une fonctionnalité désactivée disparaît du menu de ce rôle et le serveur la refuse ; les administrateurs ne sont jamais concernés. Les changements s'appliquent immédiatement.", "where": "Paramètres > Autorisations par rôle" }
       ],
       "done": [
         "Le nouveau rôle de la personne apparaît dans Utilisateurs.",
@@ -616,6 +616,7 @@
       ],
       "steps": [
         { "action": "Publiez une annonce pour toute l'école depuis Annonces de l'école, sur votre Aperçu.", "where": "Aperçu > Annonces de l'école" },
+        { "action": "Partagez un fichier ou un lien : ouvrez Ressources, choisissez Ajouter une ressource, collez son adresse et choisissez pour qui dans Visible par. Ces personnes reçoivent une notification qui l'ouvre.", "where": "Ressources", "tip": "« Tout le monde » comprend le personnel et les parents. Chacun retrouve ce qui est partagé avec lui dans Ressources de l'école, dans son menu." },
         { "action": "Pour relancer les enseignants, ouvrez Rappels, choisissez Tous les enseignants ou un enseignant, écrivez le message, choisissez l'heure et programmez.", "where": "Paramètres > Rappels" },
         { "action": "Ouvrez Résumé parents et choisissez la fréquence (Hebdomadaire, Toutes les deux semaines, Mensuel ou Manuel uniquement), le jour, l'heure et le fuseau horaire.", "where": "Résumé parents" },
         { "action": "Choisissez les rubriques (notes, assiduité, travaux manquants, échéances de la semaine, annonces), ajoutez un court message et choisissez les parents destinataires." },
@@ -780,7 +781,7 @@
         "Votre administrateur vous a attribué le cours."
       ],
       "steps": [
-        { "action": "Ouvrez le cours depuis Mes cours dans le menu latéral (ou depuis votre Aperçu).", "where": "Mes cours > votre cours" },
+        { "action": "Ouvrez le cours depuis Mes cours dans le menu latéral (ou depuis votre Aperçu).", "tip": "La période du cours, avec son début et sa fin, figure sur sa carte et en haut du cours. Périodes, dans le menu, liste toutes les périodes avec vos cours.", "where": "Mes cours > votre cours" },
         { "action": "Dans Aperçu, touchez Modifier pour rédiger la description du cours et votre présentation." },
         { "action": "Ouvrez Modules et touchez Nouveau module. Nommez-le (pensez à une semaine ou une unité) et cochez Publié quand les élèves peuvent le voir.", "where": "Cours > Modules" },
         { "action": "Dans le module, touchez Ajouter une leçon. Rédigez-la, ajoutez un lien vidéo ou des pièces jointes, prévisualisez et enregistrez." },
@@ -970,7 +971,7 @@
         { "action": "Ouvrez Discussion. Chaque cours a son canal ; les messages directs concernent deux personnes.", "where": "Discussion" },
         { "action": "Pour une conversation à deux, touchez Nouveau message direct et choisissez la personne." },
         { "action": "Ou démarrez-la là où vous voyez la personne : touchez Écrire à côté d'un élève dans l'onglet Élèves d'un cours, le carnet de notes ou les présences, ou sur sa fiche élève. Vous arrivez dans votre conversation avec elle, toujours la même.", "tip": "Vous pouvez écrire à toute personne de l'école où vous travaillez : élèves, parents, collègues et administrateurs." },
-        { "action": "Écrivez en bas et appuyez sur Entrée pour envoyer (Maj+Entrée pour aller à la ligne). Vous pouvez joindre un fichier, réagir ou répondre dans un fil." },
+        { "action": "Écrivez en bas et appuyez sur Entrée pour envoyer (Maj+Entrée pour aller à la ligne). Vous pouvez joindre un fichier, réagir ou toucher Répondre sur un message : votre réponse montre le message auquel elle répond." },
         { "action": "Dans une conversation, touchez le bouton de traduction (Traduire les messages dans ma langue). Les messages des autres s'affichent alors dans votre langue.", "tip": "Touchez Voir l'original pour lire les mots exacts de l'auteur." },
         { "action": "Pour un message privé plus long, avec un objet, utilisez Messages et touchez Rédiger.", "where": "Messages" }
       ],
@@ -1015,7 +1016,7 @@
         { "action": "Choisissez le statut : À venir, En cours, Terminé ou Archivé, puis créez la période.", "tip": "En général, une seule période est En cours." },
         { "action": "Touchez Voir le planning sur une période pour voir toutes ses classes et leurs enseignants." },
         { "action": "Quand une période se termine, modifiez-la et passez-la à Terminé." },
-        { "action": "Si une classe est dans la mauvaise période ou sans enseignant, prévenez votre administrateur : c'est lui qui règle la Période de planification et l'enseignant du cours.", "warning": "Supprimer une période ne supprime pas ses classes, mais elles ne sont plus liées à aucune période." }
+        { "action": "Si une classe est dans la mauvaise période ou sans enseignant, prévenez votre administrateur : c'est lui qui règle la Semestre / période et l'enseignant du cours.", "warning": "Supprimer une période ne supprime pas ses classes, mais elles ne sont plus liées à aucune période." }
       ],
       "done": [
         "La période actuelle est En cours et son planning liste toutes les classes."

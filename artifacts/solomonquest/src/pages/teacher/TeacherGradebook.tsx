@@ -1,3 +1,4 @@
+import { useMyFeatures } from "@/lib/roleFeatures";
 import { StudentsWhoLeft } from "@/components/gradebook/StudentsWhoLeft";
 import { pressable } from "@/lib/pressable";
 import { downloadCsv } from "@/lib/csv";
@@ -154,6 +155,7 @@ function GradingPanel({
   onClose: () => void;
   onSaved: (saved?: unknown) => void;
 }) {
+  const { assignments_grade: mayGrade } = useMyFeatures();
   const [grade, setGrade] = useState<string>("");
   const [feedback, setFeedback] = useState<string>("");
   const [rubricInputs, setRubricInputs] = useState<Record<string, string>>({});
@@ -443,13 +445,15 @@ function GradingPanel({
         </div>
 
         <div className="border-t px-6 py-4 flex gap-3">
-          <Button
-            onClick={handleSave}
-            disabled={!selection?.submissionId || (!hasRubric && grade === "") || gradeSubmission.isPending}
-            className="flex-1"
-          >
-            {gradeSubmission.isPending ? t("common.saving") : t("teacher.gradebook.saveGrade")}
-          </Button>
+          {mayGrade && (
+            <Button
+              onClick={handleSave}
+              disabled={!selection?.submissionId || (!hasRubric && grade === "") || gradeSubmission.isPending}
+              className="flex-1"
+            >
+              {gradeSubmission.isPending ? t("common.saving") : t("teacher.gradebook.saveGrade")}
+            </Button>
+          )}
           <Button variant="outline" onClick={onClose}>
             {t("common.cancel")}
           </Button>

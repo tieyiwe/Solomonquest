@@ -13,6 +13,7 @@ const KNOWN = {
   "components/accounting/BulkRemindDialog.tsx": 1,
   "components/bulk/BulkRunDialog.tsx": 1,
   "components/chat/EmojiPicker.tsx": 1,
+  "components/notes/NotesWidget.tsx": 1, // the 12 small background circles; measured at 320px (tests/ui/forms.mjs)
   "pages/admin/AdminAdmissions.tsx": 1,
   "pages/admin/AdminBulkImport.tsx": 1,
   "pages/admin/AdminResources.tsx": 1,

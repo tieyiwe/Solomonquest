@@ -205,7 +205,7 @@ export function StaffWork() {
           <Help />
         </div>
         <div className="min-w-0 space-y-6 sm:space-y-8">
-          {on.announcements && <AnnouncementsPanel title={t("student.overview.announcements")} limit={5} />}
+          {on.announcements && <AnnouncementsPanel canPost={on.announcements_school} collapsibleComposer title={t("student.overview.announcements")} limit={5} />}
           {on.sops && <Procedures />}
         </div>
       </div>

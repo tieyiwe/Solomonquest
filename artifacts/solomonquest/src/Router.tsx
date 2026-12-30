@@ -1,100 +1,103 @@
 import { reportLiveSessionJoin } from "@/lib/attendance";
 import { t } from "@/i18n";
-import { lazy, Suspense, useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
+import { lazyPage } from "@/lib/lazyPage";
 import { supabase } from "@/lib/supabase";
 import { Link, Switch, Route, useParams, useLocation } from "wouter";
 import { ProtectedRoute } from "@/components/layout/ProtectedRoute";
 import { FeatureGate } from "@/components/layout/FeatureOff";
 import { LoadFailed } from "@/components/common/States";
 import { Button } from "@/components/ui/button";
-const NotFound = lazy(() => import("@/pages/not-found"));
+const NotFound = lazyPage(() => import("@/pages/not-found"));
 
-const Home = lazy(() => import("@/pages/Home"));
-const Login = lazy(() => import("@/pages/auth/Login"));
-const Register = lazy(() => import("@/pages/auth/Register"));
-const OnboardingSetup = lazy(() => import("@/pages/onboarding/OnboardingSetup"));
-const VerifyEmail = lazy(() => import("@/pages/auth/VerifyEmail"));
-const AcceptTransfer = lazy(() => import("@/pages/ownership/AcceptTransfer"));
-const OnboardingJoin = lazy(() => import("@/pages/onboarding/OnboardingJoin"));
-const SchoolPublicPage = lazy(() => import("@/pages/school/SchoolPublicPage"));
-const SchoolApply = lazy(() => import("@/pages/school/SchoolApply"));
-const SchoolDonate = lazy(() => import("@/pages/school/SchoolDonate"));
-const AdminGiving = lazy(() => import("@/pages/admin/AdminGiving"));
-const SchoolEnroll = lazy(() => import("@/pages/school/SchoolEnroll"));
+const Home = lazyPage(() => import("@/pages/Home"));
+const Login = lazyPage(() => import("@/pages/auth/Login"));
+const Register = lazyPage(() => import("@/pages/auth/Register"));
+const OnboardingSetup = lazyPage(() => import("@/pages/onboarding/OnboardingSetup"));
+const VerifyEmail = lazyPage(() => import("@/pages/auth/VerifyEmail"));
+const AcceptTransfer = lazyPage(() => import("@/pages/ownership/AcceptTransfer"));
+const OnboardingJoin = lazyPage(() => import("@/pages/onboarding/OnboardingJoin"));
+const SchoolPublicPage = lazyPage(() => import("@/pages/school/SchoolPublicPage"));
+const SchoolApply = lazyPage(() => import("@/pages/school/SchoolApply"));
+const SchoolDonate = lazyPage(() => import("@/pages/school/SchoolDonate"));
+const AdminGiving = lazyPage(() => import("@/pages/admin/AdminGiving"));
+const SchoolEnroll = lazyPage(() => import("@/pages/school/SchoolEnroll"));
 
-const AdminOverview = lazy(() => import("@/pages/admin/AdminOverview"));
-const AdminUsers = lazy(() => import("@/pages/admin/AdminUsers"));
-const AdminCourses = lazy(() => import("@/pages/admin/AdminCourses"));
-const AdminCourseModules = lazy(() => import("@/pages/admin/AdminCourseModules"));
-const AdminTuition = lazy(() => import("@/pages/admin/AdminTuition"));
-const AdminAccounting = lazy(() => import("@/pages/admin/AdminAccounting"));
-const AdminPrograms = lazy(() => import("@/pages/admin/AdminPrograms"));
-const AdminTerms = lazy(() => import("@/pages/admin/AdminTerms"));
-const AdminAdmissions = lazy(() => import("@/pages/admin/AdminAdmissions"));
-const AdminWaitlist = lazy(() => import("@/pages/admin/AdminWaitlist"));
-const AdminAdmissionSettings = lazy(() => import("@/pages/admin/AdminAdmissionSettings"));
-const ApplicationStatus = lazy(() => import("@/pages/school/ApplicationStatus"));
-const GuestApplicationStatus = lazy(() => import("@/pages/school/GuestApplicationStatus"));
-const AdminSettings = lazy(() => import("@/pages/admin/AdminSettings"));
-const AdminAnalytics = lazy(() => import("@/pages/admin/AdminAnalytics"));
-const AdminActivity = lazy(() => import("@/pages/admin/AdminActivity"));
-const AdminResources = lazy(() => import("@/pages/admin/AdminResources"));
-const AdminReminders = lazy(() => import("@/pages/admin/AdminReminders"));
-const AdminSchoolBranding = lazy(() => import("@/pages/admin/AdminSchoolBranding"));
-const AdminMySchools = lazy(() => import("@/pages/admin/AdminMySchools"));
+const AdminOverview = lazyPage(() => import("@/pages/admin/AdminOverview"));
+const AdminUsers = lazyPage(() => import("@/pages/admin/AdminUsers"));
+const AdminCourses = lazyPage(() => import("@/pages/admin/AdminCourses"));
+const AdminCourseModules = lazyPage(() => import("@/pages/admin/AdminCourseModules"));
+const AdminTuition = lazyPage(() => import("@/pages/admin/AdminTuition"));
+const AdminAccounting = lazyPage(() => import("@/pages/admin/AdminAccounting"));
+const AdminPrograms = lazyPage(() => import("@/pages/admin/AdminPrograms"));
+const AdminTerms = lazyPage(() => import("@/pages/admin/AdminTerms"));
+const AdminAdmissions = lazyPage(() => import("@/pages/admin/AdminAdmissions"));
+const AdminWaitlist = lazyPage(() => import("@/pages/admin/AdminWaitlist"));
+const AdminAdmissionSettings = lazyPage(() => import("@/pages/admin/AdminAdmissionSettings"));
+const ApplicationStatus = lazyPage(() => import("@/pages/school/ApplicationStatus"));
+const GuestApplicationStatus = lazyPage(() => import("@/pages/school/GuestApplicationStatus"));
+const AdminSettings = lazyPage(() => import("@/pages/admin/AdminSettings"));
+const AdminAnalytics = lazyPage(() => import("@/pages/admin/AdminAnalytics"));
+const AdminActivity = lazyPage(() => import("@/pages/admin/AdminActivity"));
+const AdminResources = lazyPage(() => import("@/pages/admin/AdminResources"));
+const AdminReminders = lazyPage(() => import("@/pages/admin/AdminReminders"));
+const AdminSchoolBranding = lazyPage(() => import("@/pages/admin/AdminSchoolBranding"));
+const AdminMySchools = lazyPage(() => import("@/pages/admin/AdminMySchools"));
 
-const TeacherOverview = lazy(() => import("@/pages/teacher/TeacherOverview"));
-const TeacherCourseDetail = lazy(() => import("@/pages/teacher/TeacherCourseDetail"));
-const TeacherAssignments = lazy(() => import("@/pages/teacher/TeacherAssignments"));
-const TeacherGradebook = lazy(() => import("@/pages/teacher/TeacherGradebook"));
-const TeacherQuizBuilder = lazy(() => import("@/pages/teacher/TeacherQuizBuilder"));
-const TeacherAnalytics = lazy(() => import("@/pages/teacher/TeacherAnalytics"));
-const TeacherAttendance = lazy(() => import("@/pages/teacher/TeacherAttendance"));
-const TeacherReminders = lazy(() => import("@/pages/teacher/TeacherReminders"));
-const CalendarPage = lazy(() => import("@/pages/calendar/CalendarPage"));
-const TeacherResources = lazy(() => import("@/pages/teacher/TeacherResources"));
+const TeacherOverview = lazyPage(() => import("@/pages/teacher/TeacherOverview"));
+const TeacherCourseDetail = lazyPage(() => import("@/pages/teacher/TeacherCourseDetail"));
+const TeacherAssignments = lazyPage(() => import("@/pages/teacher/TeacherAssignments"));
+const TeacherGradebook = lazyPage(() => import("@/pages/teacher/TeacherGradebook"));
+const TeacherQuizBuilder = lazyPage(() => import("@/pages/teacher/TeacherQuizBuilder"));
+const TeacherAnalytics = lazyPage(() => import("@/pages/teacher/TeacherAnalytics"));
+const TeacherAttendance = lazyPage(() => import("@/pages/teacher/TeacherAttendance"));
+const TeacherReminders = lazyPage(() => import("@/pages/teacher/TeacherReminders"));
+const CalendarPage = lazyPage(() => import("@/pages/calendar/CalendarPage"));
+const SchoolResources = lazyPage(() => import("@/pages/resources/SchoolResources"));
+const MyTerms = lazyPage(() => import("@/pages/terms/MyTerms"));
+const TeacherResources = lazyPage(() => import("@/pages/teacher/TeacherResources"));
 
-const ParentOverview = lazy(() => import("@/pages/parent/ParentOverview"));
-const ParentTuition = lazy(() => import("@/pages/parent/ParentTuition"));
-const ReceiptPage = lazy(() => import("@/pages/receipts/ReceiptPage"));
+const ParentOverview = lazyPage(() => import("@/pages/parent/ParentOverview"));
+const ParentTuition = lazyPage(() => import("@/pages/parent/ParentTuition"));
+const ReceiptPage = lazyPage(() => import("@/pages/receipts/ReceiptPage"));
 
-const StudentOverview = lazy(() => import("@/pages/student/StudentOverview"));
-const StudentCourseDetail = lazy(() => import("@/pages/student/StudentCourseDetail"));
-const StudentAssignments = lazy(() => import("@/pages/student/StudentAssignments"));
-const StudentQuizTake = lazy(() => import("@/pages/student/StudentQuizTake"));
-const StudentTranscript = lazy(() => import("@/pages/student/StudentTranscript"));
-const StudentQuizzes = lazy(() => import("@/pages/student/StudentQuizzes"));
-const StudentTuition = lazy(() => import("@/pages/student/StudentTuition"));
-const TranscriptVerifyPage = lazy(() => import("@/pages/transcripts/TranscriptVerifyPage"));
-const StudentProfilePage = lazy(() => import("@/pages/dashboard/StudentProfilePage"));
-const MyProfilePage = lazy(() => import("@/pages/profile/MyProfilePage"));
+const StudentOverview = lazyPage(() => import("@/pages/student/StudentOverview"));
+const StudentCourseDetail = lazyPage(() => import("@/pages/student/StudentCourseDetail"));
+const StudentAssignments = lazyPage(() => import("@/pages/student/StudentAssignments"));
+const StudentQuizTake = lazyPage(() => import("@/pages/student/StudentQuizTake"));
+const StudentTranscript = lazyPage(() => import("@/pages/student/StudentTranscript"));
+const StudentQuizzes = lazyPage(() => import("@/pages/student/StudentQuizzes"));
+const StudentTuition = lazyPage(() => import("@/pages/student/StudentTuition"));
+const TranscriptVerifyPage = lazyPage(() => import("@/pages/transcripts/TranscriptVerifyPage"));
+const StudentProfilePage = lazyPage(() => import("@/pages/dashboard/StudentProfilePage"));
+const MyProfilePage = lazyPage(() => import("@/pages/profile/MyProfilePage"));
 
-const ChatPage = lazy(() => import("@/pages/chat/ChatPage"));
-const ForumPage = lazy(() => import("@/pages/forum/ForumPage"));
-const ForumTopicPage = lazy(() => import("@/pages/forum/ForumTopicPage"));
-const NotificationPreferences = lazy(() => import("@/pages/settings/NotificationPreferences"));
-const NotificationsPage = lazy(() => import("@/pages/notifications/NotificationsPage"));
-const MessagesPage = lazy(() => import("@/pages/messages/MessagesPage"));
-const SuperAdminDashboard = lazy(() => import("@/pages/super-admin/SuperAdminDashboard"));
-const AdminDangerZone = lazy(() => import("@/pages/admin/AdminDangerZone"));
-const AdminDeletedWork = lazy(() => import("@/pages/admin/AdminDeletedWork"));
-const SchoolRecordsPage = lazy(() => import("@/pages/records/SchoolRecordsPage"));
-const AdminAuditLog = lazy(() => import("@/pages/admin/AdminAuditLog"));
-const AdminStudentTranscript = lazy(() => import("@/pages/admin/AdminStudentTranscript"));
-const AcceptInvitePage = lazy(() => import("@/pages/auth/AcceptInvitePage"));
-const ResetPassword = lazy(() => import("@/pages/auth/ResetPassword"));
-const HelpPage = lazy(() => import("@/pages/HelpPage"));
-const AtRiskStudents = lazy(() => import("@/pages/reports/AtRiskStudents"));
-const StudentProgressReport = lazy(() => import("@/pages/reports/StudentProgressReport"));
-const AdminCertificates = lazy(() => import("@/pages/admin/AdminCertificates"));
-const AdminBulkImport = lazy(() => import("@/pages/admin/AdminBulkImport"));
-const AdminParentDigest = lazy(() => import("@/pages/admin/AdminParentDigest"));
-const QuestionBanksPage = lazy(() => import("@/pages/question-banks/QuestionBanksPage"));
-const StudentCertificates = lazy(() => import("@/pages/student/StudentCertificates"));
-const CertificatePage = lazy(() => import("@/pages/certificates/CertificatePage"));
-const VerifyCertificatePage = lazy(() => import("@/pages/certificates/VerifyCertificatePage"));
-const HelpSessionsPage = lazy(() => import("@/pages/help-sessions/HelpSessionsPage"));
-const SopHubPage = lazy(() => import("@/pages/sops/SopHubPage"));
+const ChatPage = lazyPage(() => import("@/pages/chat/ChatPage"));
+const ForumPage = lazyPage(() => import("@/pages/forum/ForumPage"));
+const ForumTopicPage = lazyPage(() => import("@/pages/forum/ForumTopicPage"));
+const NotificationPreferences = lazyPage(() => import("@/pages/settings/NotificationPreferences"));
+const NotificationsPage = lazyPage(() => import("@/pages/notifications/NotificationsPage"));
+const MessagesPage = lazyPage(() => import("@/pages/messages/MessagesPage"));
+const SuperAdminDashboard = lazyPage(() => import("@/pages/super-admin/SuperAdminDashboard"));
+const AdminDangerZone = lazyPage(() => import("@/pages/admin/AdminDangerZone"));
+const AdminDeletedWork = lazyPage(() => import("@/pages/admin/AdminDeletedWork"));
+const SchoolRecordsPage = lazyPage(() => import("@/pages/records/SchoolRecordsPage"));
+const AdminAuditLog = lazyPage(() => import("@/pages/admin/AdminAuditLog"));
+const AdminStudentTranscript = lazyPage(() => import("@/pages/admin/AdminStudentTranscript"));
+const AcceptInvitePage = lazyPage(() => import("@/pages/auth/AcceptInvitePage"));
+const ResetPassword = lazyPage(() => import("@/pages/auth/ResetPassword"));
+const HelpPage = lazyPage(() => import("@/pages/HelpPage"));
+const AtRiskStudents = lazyPage(() => import("@/pages/reports/AtRiskStudents"));
+const StudentProgressReport = lazyPage(() => import("@/pages/reports/StudentProgressReport"));
+const AdminCertificates = lazyPage(() => import("@/pages/admin/AdminCertificates"));
+const AdminBulkImport = lazyPage(() => import("@/pages/admin/AdminBulkImport"));
+const AdminParentDigest = lazyPage(() => import("@/pages/admin/AdminParentDigest"));
+const QuestionBanksPage = lazyPage(() => import("@/pages/question-banks/QuestionBanksPage"));
+const StudentCertificates = lazyPage(() => import("@/pages/student/StudentCertificates"));
+const CertificatePage = lazyPage(() => import("@/pages/certificates/CertificatePage"));
+const VerifyCertificatePage = lazyPage(() => import("@/pages/certificates/VerifyCertificatePage"));
+const HelpSessionsPage = lazyPage(() => import("@/pages/help-sessions/HelpSessionsPage"));
+const SopHubPage = lazyPage(() => import("@/pages/sops/SopHubPage"));
 
 
 function StudentVideoSession() {
@@ -306,6 +309,12 @@ export function Router() {
         <Route path="/dashboard/teacher/reminders">
           <ProtectedRoute allowedRoles={["teacher"]}><FeatureGate feature="reminders"><TeacherReminders /></FeatureGate></ProtectedRoute>
         </Route>
+        <Route path="/dashboard/teacher/terms">
+          <ProtectedRoute allowedRoles={["teacher"]}><MyTerms /></ProtectedRoute>
+        </Route>
+        <Route path="/dashboard/student/terms">
+          <ProtectedRoute allowedRoles={["student"]}><MyTerms /></ProtectedRoute>
+        </Route>
         <Route path="/dashboard/teacher/resources">
           <ProtectedRoute allowedRoles={["teacher"]}><FeatureGate feature="resources"><TeacherResources /></FeatureGate></ProtectedRoute>
         </Route>
@@ -382,6 +391,11 @@ export function Router() {
 
         <Route path="/help-sessions">
           <ProtectedRoute allowedRoles={["admin", "teacher", "staff", "student", "parent"]}><HelpSessionsPage /></ProtectedRoute>
+        </Route>
+
+        {/* What the school shares with everyone, teachers or students; a notice opens one of them here. */}
+        <Route path="/resources">
+          <ProtectedRoute><FeatureGate feature="resources"><SchoolResources /></FeatureGate></ProtectedRoute>
         </Route>
 
         {/* Calendar Route — assignment due dates, live sessions, reminders in one feed */}

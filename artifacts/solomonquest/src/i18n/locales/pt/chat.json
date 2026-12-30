@@ -22,7 +22,6 @@
     "uploadFailedStatus": "Falha no envio ({{status}})",
     "networkFileNotSent": "Erro de rede — arquivo não enviado",
     "uploadFailed": "Falha no envio",
-    "sendReplyFailed": "Não foi possível enviar a resposta",
     "reactFailed": "Não foi possível reagir",
     "editFailed": "Não foi possível editar a mensagem",
     "loadChannels": "Não foi possível carregar os canais",
@@ -61,11 +60,13 @@
     "react": "Reagir",
     "reactWith": "Reagir com {{emoji}}",
     "moreReactions": "Mais reações",
-    "replyInThread": "Responder na conversa",
+    "reply": "Responder",
     "copyText": "Copiar texto",
     "editHistory": "Histórico de edições"
   },
   "row": {
+    "quoteGone": "Mensagem original indisponível",
+    "quoteLabel": "Resposta a {{who}}: {{text}}. Ir para essa mensagem.",
     "noHistory": "Nenhum histórico disponível.",
     "before": "Antes de {{time}}",
     "currentVersion": "Versão atual",
@@ -76,8 +77,6 @@
     "reactionsMine_one": "{{emoji}} {{count}} reação, incluindo a sua",
     "reactionsMine_other": "{{emoji}} {{count}} reações, incluindo a sua",
     "addReaction": "Adicionar reação",
-    "replies_one": "{{count}} resposta",
-    "replies_other": "{{count}} respostas",
     "notSent": "Não enviada",
     "retry": "Tentar de novo",
     "discard": "Descartar mensagem não enviada",
@@ -136,14 +135,8 @@
     "noConversations": "Nenhuma conversa ainda",
     "noConversationsHint": "Comece uma conversa direta com um colega ou professor."
   },
-  "thread": {
-    "title": "Conversa",
-    "back": "Voltar para a conversa",
-    "close": "Fechar conversa",
-    "loadingReplies": "Carregando respostas…",
-    "placeholder": "Responder na conversa…"
-  },
   "composer": {
+    "cancelReply": "Cancelar resposta",
     "tooLarge": "{{name}} tem mais de {{max}}. Compartilhe um link para o arquivo.",
     "tooMany_one": "Você pode anexar até {{count}} arquivo por vez",
     "tooMany_other": "Você pode anexar até {{count}} arquivos por vez",

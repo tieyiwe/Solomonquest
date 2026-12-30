@@ -1,0 +1,19 @@
+{
+  "title": "Terms",
+  "subtitle": "Your school's terms, when each one starts and finishes, and the courses in it.",
+  "subtitleTeacher": "Your school's terms, when each one starts and finishes, and the courses you teach in it.",
+  "start": "Starts",
+  "finish": "Finishes",
+  "startsOn": "Starts {{date}}",
+  "endsOn": "Finishes {{date}}",
+  "now": "In progress",
+  "upcoming": "Coming up",
+  "finished": "Finished",
+  "yourCourses": "Your courses",
+  "otherCourses": "Other courses in this term",
+  "courses": "Courses in this term",
+  "noCourses": "No courses in this term yet.",
+  "noTerm": "Courses without a term",
+  "emptyTitle": "No terms yet",
+  "emptyBody": "When your school sets up its terms, they appear here with their dates and courses."
+}

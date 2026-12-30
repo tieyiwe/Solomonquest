@@ -42,7 +42,9 @@ router.get("/terms", requireAuth, async (req: AuthenticatedRequest, res): Promis
     return;
   }
 
-  res.json((data ?? []).map(mapTerm));
+  // Students and teachers read them on their Terms page: who set one up is for those who manage them.
+  const manages = canManageTerms(req.userRole);
+  res.json((data ?? []).map((x) => ({ ...mapTerm(x), ...(manages ? {} : { createdBy: undefined }) })));
 });
 
 router.post("/terms", requireAuth, async (req: AuthenticatedRequest, res): Promise<void> => {
@@ -157,6 +159,8 @@ router.patch("/terms/:id", requireAuth, async (req: AuthenticatedRequest, res): 
     }
   }
 
+  const before = must(await supabaseAdmin.from("terms").select("name, start_date, end_date").eq("id", id).maybeSingle());
+
   const updates: Record<string, unknown> = {};
   if (name !== undefined) updates.name = name;
   if (startDate !== undefined) updates.start_date = startDate;
@@ -168,6 +172,20 @@ router.patch("/terms/:id", requireAuth, async (req: AuthenticatedRequest, res): 
   if (error || !data) {
     res.status(404).json({ error: "Term not found" });
     return;
+  }
+
+  // Its classes carry the term's name and dates (what students, transcripts
+  // and the public page show): they follow, except where a course says
+  // something of its own.
+  if (before && (before.name !== data.name || before.start_date !== data.start_date || before.end_date !== data.end_date)) {
+    const { error: followErr } = await supabaseAdmin
+      .from("courses")
+      .update({ term: data.name, term_start_date: data.start_date, term_end_date: data.end_date })
+      .eq("term_id", id)
+      .eq("term", before.name)
+      .eq("term_start_date", before.start_date)
+      .eq("term_end_date", before.end_date);
+    if (followErr) req.log?.error?.({ err: followErr.message, termId: id }, "a term's classes didn't take its new name or dates");
   }
 
   res.json(mapTerm(data));

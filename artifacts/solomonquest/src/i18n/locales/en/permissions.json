@@ -98,7 +98,7 @@
     },
     "forum_post": {
       "label": "Post in the forum",
-      "desc": "Create topics, comment and react."
+      "desc": "Comment and react. Teachers also start topics."
     },
     "messages_send": {
       "label": "Send messages",
@@ -111,10 +111,6 @@
     "announcements_school": {
       "label": "Post to the whole school",
       "desc": "Publish announcements everyone in the school sees."
-    },
-    "courses_manage": {
-      "label": "Create and delete courses",
-      "desc": "Add courses they teach, and delete them."
     },
     "course_content": {
       "label": "Edit their courses",

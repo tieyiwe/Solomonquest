@@ -1,3 +1,4 @@
+import { useMyFeatures } from "@/lib/roleFeatures";
 import { pressable } from "@/lib/pressable";
 import { LoadFailed } from "@/components/common/States";
 import { useState, useRef, useEffect, useCallback } from "react";
@@ -75,6 +76,7 @@ function mapResource(r: RawResource, courseId: string, courseName: string): Reso
 }
 
 export default function TeacherResources() {
+  const features = useMyFeatures();
   const { session } = useAuth();
   const { data: courses, isLoading: isCoursesLoading, isError: coursesFailed, refetch: refetchCourses } = useGetMyCourses();
   const queryClient = useQueryClient();
@@ -279,183 +281,185 @@ export default function TeacherResources() {
 
         <div className="grid grid-cols-1 lg:grid-cols-5 gap-6">
           {/* Add Resource Panel */}
-          <div className="lg:col-span-2 space-y-4">
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-base">{t("teacher.resources.addResource")}</CardTitle>
-                <CardDescription>{t("teacher.resources.addResourceHint")}</CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <div className="space-y-1.5">
-                  <Label htmlFor="teacherresources-course">{t("teacher.attendance.course")}</Label>
-                  <Select value={resourceCourseId} onValueChange={setResourceCourseId}>
-                    <SelectTrigger id="teacherresources-course">
-                      <SelectValue placeholder={t("teacher.resources.selectCourse")} />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {courses?.map((course) => (
-                        <SelectItem key={course.id} value={course.id}>
-                          {course.title}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-
-                <div className="space-y-1.5">
-                  <Label htmlFor="teacherresources-resource-title">{t("teacher.resources.resourceTitle")}</Label>
-                  <Input id="teacherresources-resource-title"
-                    placeholder={t("teacher.resources.titlePlaceholder")}
-                    value={resourceTitle}
-                    onChange={(e) => setResourceTitle(e.target.value)}
-                  />
-                </div>
-
-                <div className="space-y-1.5">
-                  <Label htmlFor="teacherresources-section-optional">{t("teacher.resources.section")}</Label>
-                  <Input id="teacherresources-section-optional"
-                    placeholder={t("teacher.resources.sectionPlaceholder")}
-                    value={resourceSection}
-                    onChange={(e) => setResourceSection(e.target.value)}
-                  />
-                </div>
-
-                <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,8rem),1fr))] gap-2">
-                  <Button aria-pressed={addType === "link"}
-                    variant={addType === "link" ? "default" : "outline"}
-                    size="sm"
-                    onClick={() => setAddType("link")}
-                    className="flex-1"
-                  >
-                    <Link2 className="h-3.5 w-3.5 mr-1.5" />
-                    {t("teacher.resources.link")}
-                  </Button>
-                  <Button aria-pressed={addType === "file"}
-                    variant={addType === "file" ? "default" : "outline"}
-                    size="sm"
-                    onClick={() => setAddType("file")}
-                    className="flex-1"
-                  >
-                    <Upload className="h-3.5 w-3.5 mr-1.5" />
-                    {t("teacher.resources.fileUpload")}
-                  </Button>
-                </div>
-
-                {addType === "link" ? (
-                  <>
-                    <div className="space-y-1.5">
-                      <Label htmlFor="teacherresources-url">URL</Label>
-                      <Input id="teacherresources-url"
-                        placeholder="https://..."
-                        value={resourceUrl}
-                        onChange={(e) => setResourceUrl(e.target.value)}
-                        type="url"
-                      />
-                    </div>
-                    <Button onClick={handleAddLink} disabled={isUploading} className="w-full">
-                      {isUploading ? (
-                        <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                      ) : (
-                        <Plus className="h-4 w-4 mr-2" />
-                      )}
-                      {t("teacher.resources.addLink")}
-                    </Button>
-                  </>
-                ) : (
-                  <div
-                    className={cn(
-                      "border-2 border-dashed rounded-lg p-6 text-center cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                      isDragging
-                        ? "border-primary bg-primary/5"
-                        : "border-border hover:border-primary/50 hover:bg-muted/30"
-                    )}
-                    onClick={() => fileInputRef.current?.click()}
-                    {...pressable(() => fileInputRef.current?.click())}
-                    onDragOver={(e) => { e.preventDefault(); setIsDragging(true); }}
-                    onDragLeave={() => setIsDragging(false)}
-                    onDrop={handleDrop}
-                  >
-                    {isUploading ? (
-                      <div className="flex flex-col items-center gap-2">
-                        <Loader2 className="h-8 w-8 text-primary animate-spin" />
-                        <p className="text-sm text-muted-foreground">{t("teacher.resources.uploading")}</p>
-                      </div>
-                    ) : (
-                      <>
-                        <Upload className="h-8 w-8 mx-auto text-muted-foreground mb-2" />
-                        <p className="text-sm font-medium">
-                          {isDragging ? t("teacher.resources.dropHere") : t("teacher.resources.clickOrDrag")}
-                        </p>
-                        <p className="text-xs text-muted-foreground mt-1">
-                          {t("teacher.resources.fileHint")}
-                        </p>
-                      </>
-                    )}
-                    <input
-                      ref={fileInputRef}
-                      type="file"
-                      className="hidden"
-                      onClick={(e) => e.stopPropagation()}
-                      accept={COURSE_RESOURCE_ACCEPT}
-                      onChange={(e) => {
-                        const file = e.target.files?.[0];
-                        if (file) handleFileUpload(file);
-                      }}
+          {features.resources_share && (
+            <div className="lg:col-span-2 space-y-4">
+              <Card>
+                <CardHeader>
+                  <CardTitle className="text-base">{t("teacher.resources.addResource")}</CardTitle>
+                  <CardDescription>{t("teacher.resources.addResourceHint")}</CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  <div className="space-y-1.5">
+                    <Label htmlFor="teacherresources-course">{t("teacher.attendance.course")}</Label>
+                    <Select value={resourceCourseId} onValueChange={setResourceCourseId}>
+                      <SelectTrigger id="teacherresources-course">
+                        <SelectValue placeholder={t("teacher.resources.selectCourse")} />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {courses?.map((course) => (
+                          <SelectItem key={course.id} value={course.id}>
+                            {course.title}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+  
+                  <div className="space-y-1.5">
+                    <Label htmlFor="teacherresources-resource-title">{t("teacher.resources.resourceTitle")}</Label>
+                    <Input id="teacherresources-resource-title"
+                      placeholder={t("teacher.resources.titlePlaceholder")}
+                      value={resourceTitle}
+                      onChange={(e) => setResourceTitle(e.target.value)}
                     />
                   </div>
-                )}
-              </CardContent>
-            </Card>
-
-            {/* Course Filter */}
-            {!isCoursesLoading && courses && courses.length > 0 && (
-              <Card>
-                <CardHeader className="pb-3">
-                  <CardTitle className="text-sm">{t("teacher.resources.filterByCourse")}</CardTitle>
-                </CardHeader>
-                <CardContent className="p-0">
-                  <button aria-pressed={selectedCourseId === "all"}
-                    onClick={() => setSelectedCourseId("all")}
-                    className={cn(
-                      "w-full text-left flex items-center gap-3 px-4 py-3 border-b hover:bg-muted/50 transition-colors",
-                      selectedCourseId === "all" && "bg-primary/5 font-medium"
-                    )}
-                  >
-                    <div className="h-7 w-7 rounded bg-muted flex items-center justify-center shrink-0">
-                      <FolderOpen className="h-3.5 w-3.5 text-muted-foreground" />
-                    </div>
-                    <span className="text-sm">{t("teacher.resources.allCourses")}</span>
-                    <Badge variant="secondary" className="text-xs ml-auto">{resources.length}</Badge>
-                  </button>
-                  {courses.map((course) => {
-                    const count = resources.filter((r) => r.courseId === course.id).length;
-                    return (
-                      <button aria-pressed={selectedCourseId === course.id}
-                        key={course.id}
-                        onClick={() => setSelectedCourseId(selectedCourseId === course.id ? "all" : course.id)}
-                        className={cn(
-                          "w-full text-left flex items-center gap-3 px-4 py-3 border-b last:border-0 hover:bg-muted/50 transition-colors",
-                          selectedCourseId === course.id && "bg-primary/5"
+  
+                  <div className="space-y-1.5">
+                    <Label htmlFor="teacherresources-section-optional">{t("teacher.resources.section")}</Label>
+                    <Input id="teacherresources-section-optional"
+                      placeholder={t("teacher.resources.sectionPlaceholder")}
+                      value={resourceSection}
+                      onChange={(e) => setResourceSection(e.target.value)}
+                    />
+                  </div>
+  
+                  <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,8rem),1fr))] gap-2">
+                    <Button aria-pressed={addType === "link"}
+                      variant={addType === "link" ? "default" : "outline"}
+                      size="sm"
+                      onClick={() => setAddType("link")}
+                      className="flex-1"
+                    >
+                      <Link2 className="h-3.5 w-3.5 mr-1.5" />
+                      {t("teacher.resources.link")}
+                    </Button>
+                    <Button aria-pressed={addType === "file"}
+                      variant={addType === "file" ? "default" : "outline"}
+                      size="sm"
+                      onClick={() => setAddType("file")}
+                      className="flex-1"
+                    >
+                      <Upload className="h-3.5 w-3.5 mr-1.5" />
+                      {t("teacher.resources.fileUpload")}
+                    </Button>
+                  </div>
+  
+                  {addType === "link" ? (
+                    <>
+                      <div className="space-y-1.5">
+                        <Label htmlFor="teacherresources-url">URL</Label>
+                        <Input id="teacherresources-url"
+                          placeholder="https://..."
+                          value={resourceUrl}
+                          onChange={(e) => setResourceUrl(e.target.value)}
+                          type="url"
+                        />
+                      </div>
+                      <Button onClick={handleAddLink} disabled={isUploading} className="w-full">
+                        {isUploading ? (
+                          <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                        ) : (
+                          <Plus className="h-4 w-4 mr-2" />
                         )}
-                      >
-                        <div className="h-7 w-7 rounded bg-primary/10 flex items-center justify-center shrink-0">
-                          <BookOpen className="h-3.5 w-3.5 text-primary" />
+                        {t("teacher.resources.addLink")}
+                      </Button>
+                    </>
+                  ) : (
+                    <div
+                      className={cn(
+                        "border-2 border-dashed rounded-lg p-6 text-center cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                        isDragging
+                          ? "border-primary bg-primary/5"
+                          : "border-border hover:border-primary/50 hover:bg-muted/30"
+                      )}
+                      onClick={() => fileInputRef.current?.click()}
+                      {...pressable(() => fileInputRef.current?.click())}
+                      onDragOver={(e) => { e.preventDefault(); setIsDragging(true); }}
+                      onDragLeave={() => setIsDragging(false)}
+                      onDrop={handleDrop}
+                    >
+                      {isUploading ? (
+                        <div className="flex flex-col items-center gap-2">
+                          <Loader2 className="h-8 w-8 text-primary animate-spin" />
+                          <p className="text-sm text-muted-foreground">{t("teacher.resources.uploading")}</p>
                         </div>
-                        <div className="flex-1 min-w-0">
-                          <div className="text-sm font-medium truncate">{course.title}</div>
-                          {course.code && <div className="text-xs text-muted-foreground">{course.code}</div>}
-                        </div>
-                        <Badge variant="secondary" className="text-xs shrink-0">{count}</Badge>
-                      </button>
-                    );
-                  })}
+                      ) : (
+                        <>
+                          <Upload className="h-8 w-8 mx-auto text-muted-foreground mb-2" />
+                          <p className="text-sm font-medium">
+                            {isDragging ? t("teacher.resources.dropHere") : t("teacher.resources.clickOrDrag")}
+                          </p>
+                          <p className="text-xs text-muted-foreground mt-1">
+                            {t("teacher.resources.fileHint")}
+                          </p>
+                        </>
+                      )}
+                      <input
+                        ref={fileInputRef}
+                        type="file"
+                        className="hidden"
+                        onClick={(e) => e.stopPropagation()}
+                        accept={COURSE_RESOURCE_ACCEPT}
+                        onChange={(e) => {
+                          const file = e.target.files?.[0];
+                          if (file) handleFileUpload(file);
+                        }}
+                      />
+                    </div>
+                  )}
                 </CardContent>
               </Card>
-            )}
-          </div>
+  
+              {/* Course Filter */}
+              {!isCoursesLoading && courses && courses.length > 0 && (
+                <Card>
+                  <CardHeader className="pb-3">
+                    <CardTitle className="text-sm">{t("teacher.resources.filterByCourse")}</CardTitle>
+                  </CardHeader>
+                  <CardContent className="p-0">
+                    <button aria-pressed={selectedCourseId === "all"}
+                      onClick={() => setSelectedCourseId("all")}
+                      className={cn(
+                        "w-full text-left flex items-center gap-3 px-4 py-3 border-b hover:bg-muted/50 transition-colors",
+                        selectedCourseId === "all" && "bg-primary/5 font-medium"
+                      )}
+                    >
+                      <div className="h-7 w-7 rounded bg-muted flex items-center justify-center shrink-0">
+                        <FolderOpen className="h-3.5 w-3.5 text-muted-foreground" />
+                      </div>
+                      <span className="text-sm">{t("teacher.resources.allCourses")}</span>
+                      <Badge variant="secondary" className="text-xs ml-auto">{resources.length}</Badge>
+                    </button>
+                    {courses.map((course) => {
+                      const count = resources.filter((r) => r.courseId === course.id).length;
+                      return (
+                        <button aria-pressed={selectedCourseId === course.id}
+                          key={course.id}
+                          onClick={() => setSelectedCourseId(selectedCourseId === course.id ? "all" : course.id)}
+                          className={cn(
+                            "w-full text-left flex items-center gap-3 px-4 py-3 border-b last:border-0 hover:bg-muted/50 transition-colors",
+                            selectedCourseId === course.id && "bg-primary/5"
+                          )}
+                        >
+                          <div className="h-7 w-7 rounded bg-primary/10 flex items-center justify-center shrink-0">
+                            <BookOpen className="h-3.5 w-3.5 text-primary" />
+                          </div>
+                          <div className="flex-1 min-w-0">
+                            <div className="text-sm font-medium truncate">{course.title}</div>
+                            {course.code && <div className="text-xs text-muted-foreground">{course.code}</div>}
+                          </div>
+                          <Badge variant="secondary" className="text-xs shrink-0">{count}</Badge>
+                        </button>
+                      );
+                    })}
+                  </CardContent>
+                </Card>
+              )}
+            </div>
+          )}
 
           {/* Resources List */}
-          <div className="lg:col-span-3 space-y-4">
+          <div className={features.resources_share ? "space-y-4 lg:col-span-3" : "space-y-4 lg:col-span-5"}>
             <div className="flex items-center justify-between">
               <h2 className="text-base font-semibold">
                 {selectedCourseId === "all"
@@ -527,14 +531,16 @@ export default function TeacherResources() {
                               >
                                 <ExternalLink className="h-3.5 w-3.5" />
                               </Button>
-                              <Button aria-label={t("common.delete")}
-                                variant="ghost"
-                                size="icon"
-                                className="h-9 w-9 sm:h-7 sm:w-7 text-muted-foreground hover:text-destructive"
-                                onClick={() => removeResource(resource)}
-                              >
-                                <Trash2 className="h-3.5 w-3.5" />
-                              </Button>
+                              {features.resources_share && (
+                                <Button aria-label={t("common.delete")}
+                                  variant="ghost"
+                                  size="icon"
+                                  className="h-9 w-9 sm:h-7 sm:w-7 text-muted-foreground hover:text-destructive"
+                                  onClick={() => removeResource(resource)}
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                </Button>
+                              )}
                             </div>
                           </div>
                         ))}

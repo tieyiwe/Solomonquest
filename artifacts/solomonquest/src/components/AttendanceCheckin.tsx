@@ -1,3 +1,4 @@
+import { useMyFeatures } from "@/lib/roleFeatures";
 import { useState } from "react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -29,6 +30,7 @@ interface CheckinState {
 }
 
 export default function AttendanceCheckin({ courses }: AttendanceCheckinProps) {
+  const { attendance_checkin: mayCheckIn } = useMyFeatures();
   const [states, setStates] = useState<CheckinState>({});
 
   if (!courses || courses.length === 0) return null;
@@ -120,13 +122,15 @@ export default function AttendanceCheckin({ courses }: AttendanceCheckinProps) {
                       : t("course.checkin.alreadyRecorded")}
                   </span>
                 ) : (
-                  <Button
-                    onClick={() => handleCheckin(course.id)}
-                    disabled={loading}
-                    className="bg-warning hover:bg-warning/90 text-warning-foreground"
-                  >
-                    {loading ? t("course.checkin.checkingIn") : t("course.checkin.checkIn")}
-                  </Button>
+                  mayCheckIn && (
+                    <Button
+                      onClick={() => handleCheckin(course.id)}
+                      disabled={loading}
+                      className="bg-warning hover:bg-warning/90 text-warning-foreground"
+                    >
+                      {loading ? t("course.checkin.checkingIn") : t("course.checkin.checkIn")}
+                    </Button>
+                  )
                 )}
               </div>
             </CardContent>

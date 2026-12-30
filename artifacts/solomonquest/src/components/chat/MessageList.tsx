@@ -2,7 +2,8 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { ArrowDown, Loader2 } from "lucide-react";
 import { MessageRow, type MessageHandlers } from "./MessageRow";
 import { GROUP_GAP_MS, dayKey, dayLabel } from "./format";
-import type { ChatMessage } from "./types";
+import type { ChatMessage, RepliedTo } from "./types";
+import { quoteOf } from "./chatApi";
 import { t } from "@/i18n";
 
 export function prefersReducedMotion(): boolean {
@@ -103,6 +104,20 @@ export function MessageList({
   const prevEdges = useRef<{ first?: string; last?: string; len: number }>({ len: 0 });
 
   const days = useMemo(() => buildDays(messages, unreadAnchorId), [messages, unreadAnchorId]);
+
+  // What each reply answers: the message as it stands now when it is on the
+  // page (it may have been edited or deleted), else as the server sent it.
+  const quotes = useMemo(() => {
+    const byId = new Map(messages.map((m) => [m.id, m]));
+    const out = new Map<string, RepliedTo>();
+    for (const m of messages) {
+      if (!m.thread_parent_id) continue;
+      const answered = byId.get(m.thread_parent_id);
+      const quote = answered ? quoteOf(answered) : m.replyTo;
+      if (quote) out.set(m.id, quote);
+    }
+    return out;
+  }, [messages]);
 
   const scrollToBottom = useCallback((smooth: boolean) => {
     const el = scrollRef.current;
@@ -216,6 +231,25 @@ export function MessageList({
     }
   }, [hasMore, onLoadOlder]);
 
+  // Tapping what a reply answers goes there, reading older pages on the way.
+  const latest = useRef({ hasMore, loadOlder });
+  latest.current = { hasMore, loadOlder };
+  const openQuote = useCallback(async (id: string) => {
+    for (let page = 0; page < 20; page++) {
+      const row = scrollRef.current?.querySelector<HTMLElement>(`[data-message-id="${CSS.escape(id)}"]`);
+      if (row) {
+        atBottomRef.current = false;
+        row.scrollIntoView({ block: "center", behavior: prefersReducedMotion() ? "auto" : "smooth" });
+        row.classList.add("bg-gold/20");
+        setTimeout(() => row.classList.remove("bg-gold/20"), 1800);
+        return;
+      }
+      if (!latest.current.hasMore) return;
+      await latest.current.loadOlder();
+      await new Promise((r) => setTimeout(r, 50));
+    }
+  }, []);
+
   const onScroll = useCallback(() => {
     const el = scrollRef.current;
     if (!el) return;
@@ -292,7 +326,7 @@ export function MessageList({
                           <span className="h-px flex-1 bg-gold" />
                         </li>
                       ) : (
-                        <li key={it.key} data-message-id={it.msg.id}>
+                        <li key={it.key} data-message-id={it.msg.id} className="transition-colors duration-700 motion-reduce:transition-none">
                           <MessageRow
                             msg={it.msg}
                             currentUserId={currentUserId}
@@ -306,6 +340,8 @@ export function MessageList({
                                 : undefined
                             }
                             handlers={handlers}
+                            quote={quotes.get(it.msg.id)}
+                            onOpenQuote={openQuote}
                           />
                         </li>
                       )

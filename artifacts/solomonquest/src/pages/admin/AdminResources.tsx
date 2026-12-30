@@ -54,6 +54,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { t } from "@/i18n";
+import { categoryLabel } from "@/lib/resourceCategories";
 import { formatDate } from "@/i18n/format";
 import { BackLink } from "@/components/layout/BackLink";
 
@@ -69,7 +70,7 @@ interface SchoolResource {
   file_url: string;
   download_count: number;
   visibility: Visibility;
-  uploaded_by: string;
+  uploaded_by: string | null;
   created_at: string;
 }
 
@@ -126,19 +127,6 @@ const defaultForm: AddResourceForm = {
   category: "General",
   visibility: "all",
 };
-
-const CATEGORY_KEYS: Record<string, string> = {
-  General: "admin.resources.categories.General",
-  Curriculum: "admin.resources.categories.Curriculum",
-  "Forms & Documents": "admin.resources.categories.Forms",
-  Policies: "admin.resources.categories.Policies",
-  Media: "admin.resources.categories.Media",
-  References: "admin.resources.categories.References",
-};
-
-function categoryLabel(cat: string): string {
-  return CATEGORY_KEYS[cat] ? t(CATEGORY_KEYS[cat]) : cat;
-}
 
 function visibilityText(v: string): string {
   if (v === "all") return t("admin.resources.everyone");
@@ -218,9 +206,11 @@ function ResourceCard({
                   {visibilityText(resource.visibility)}
                 </span>
               </div>
-              <span className="text-xs text-muted-foreground">
-                {t("admin.resources.by", { name: resource.uploaded_by })}
-              </span>
+              {resource.uploaded_by && (
+                <span className="text-xs text-muted-foreground">
+                  {t("admin.resources.by", { name: resource.uploaded_by })}
+                </span>
+              )}
               <span className="text-xs text-muted-foreground">
                 {formatDate(resource.created_at)}
               </span>
@@ -626,6 +616,7 @@ export default function AdminResources() {
                 </Select>
               </div>
             </div>
+            <p className="text-xs text-muted-foreground">{t("admin.resources.told")}</p>
 
             <Button className="w-full" onClick={handleAdd} disabled={saving}>
               {saving ? (

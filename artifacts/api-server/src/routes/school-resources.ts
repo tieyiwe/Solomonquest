@@ -2,6 +2,12 @@ import { Router, type IRouter } from "express";
 import { supabaseAdmin } from "../lib/supabase";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { optionalLink } from "../lib/safeUrl";
+import { dispatchNotifications } from "../lib/notifyAudience";
+import { schoolMemberIds } from "../lib/notifications";
+import type { SchoolRole } from "../lib/tenant";
+import { msg } from "../i18n";
+import { logger } from "../lib/logger";
+import { must } from "../lib/must";
 
 const router: IRouter = Router();
 
@@ -13,6 +19,14 @@ const VISIBILITY_ROLES: Record<string, string[]> = {
   all: ALL_ROLES,
   teachers: ["admin", "teacher"],
   students: ["admin", "student"],
+  admin: ["admin"],
+};
+
+/** Who is told of a new one: the people it was chosen for ("all" is everyone in the school, parents too). */
+const TOLD: Record<string, SchoolRole[]> = {
+  all: ["admin", "teacher", "student", "staff", "parent"],
+  teachers: ["teacher"],
+  students: ["student"],
   admin: ["admin"],
 };
 
@@ -35,21 +49,55 @@ function visibilityOf(roles: unknown): string {
   return "admin";
 }
 
-/** Admins and staff manage resources and see every one; others only those shared with their role. */
+/** Admins see every one; others only those shared with their role ("Admin only" is not for staff). */
 function canSee(role: string | undefined, roles: unknown): boolean {
-  if (role === "admin" || role === "super_admin" || role === "staff") return true;
+  if (role === "admin" || role === "super_admin") return true;
   if (!Array.isArray(roles)) return true;
   if (role === "parent") return visibilityOf(roles) === "all";
   return !!role && (roles as string[]).includes(role);
 }
 
-/** Row as stored, plus the names the Resources page reads. */
-function present(row: Record<string, unknown>) {
+/** Row as stored, plus the names the Resources pages read. `uploaded_by` is the person's name: the page printed their account id. */
+function present(row: Record<string, unknown>, names: Map<string, string>) {
   return {
     ...row,
+    uploaded_by: names.get(row.uploaded_by as string) ?? null,
+    file_url: row.file_url ?? row.external_url ?? null,
     file_type: row.resource_type ?? null,
     visibility: visibilityOf(row.visible_to),
   };
+}
+
+async function uploaderNames(rows: Record<string, unknown>[]): Promise<Map<string, string>> {
+  const ids = [...new Set(rows.map((r) => r.uploaded_by as string | null).filter((x): x is string => !!x))];
+  const names = new Map<string, string>();
+  for (let i = 0; i < ids.length; i += 200) {
+    const people = must(await supabaseAdmin.from("profiles").select("id, first_name, last_name").in("id", ids.slice(i, i + 200))) ?? [];
+    for (const p of people) names.set(p.id as string, [p.first_name, p.last_name].filter(Boolean).join(" "));
+  }
+  return names;
+}
+
+/**
+ * "New school resource" for the people it was shared with, through the shared
+ * delivery (their switches, language, current members only). The link opens
+ * the resource itself, on a page every role has.
+ */
+async function tellAudience(schoolId: string, resource: { id: string; title: string; visible_to: unknown }, by: string | undefined): Promise<void> {
+  const ids = await schoolMemberIds(schoolId, TOLD[visibilityOf(resource.visible_to)]);
+  if (!ids.length) return;
+  dispatchNotifications({
+    recipients: ids.map((userId) => ({ userId, link: `/resources?open=${resource.id}` })),
+    type: "resource_published",
+    category: "resources",
+    title: msg("notifications.schoolResource.title"),
+    body: msg("notifications.schoolResource.body", { resource: resource.title }),
+    metadata: { schoolResourceId: resource.id },
+    schoolId,
+    membersOnly: TOLD[visibilityOf(resource.visible_to)],
+    excludeUserId: by,
+    dedupeKey: `school-resource:${resource.id}`,
+  });
 }
 
 /** Accepts both the camelCase API names and the snake_case names the Resources page sends. */
@@ -102,7 +150,9 @@ router.get(
       return;
     }
 
-    res.json((data ?? []).filter((r) => canSee(req.userRole, r.visible_to)).map(present));
+    const rows = (data ?? []).filter((r) => canSee(req.userRole, r.visible_to));
+    const names = await uploaderNames(rows);
+    res.json(rows.map((r) => present(r, names)));
   }
 );
 
@@ -165,7 +215,8 @@ router.post(
       return;
     }
 
-    res.status(201).json(present(data));
+    void tellAudience(req.schoolId, data as { id: string; title: string; visible_to: unknown }, req.userId).catch((err) => logger.error({ err }, "[school-resources] could not tell its audience"));
+    res.status(201).json(present(data, await uploaderNames([data]).catch(() => new Map<string, string>())));
   }
 );
 
@@ -225,11 +276,14 @@ router.delete(
 
     const { id } = req.params;
 
-    const { error } = await supabaseAdmin
+    let gone = supabaseAdmin
       .from("school_resources")
       .delete()
       .eq("id", id)
       .eq("school_id", req.schoolId ?? "");
+    // Staff take down what they shared themselves, not what an admin did.
+    if (role === "staff") gone = gone.eq("uploaded_by", req.userId ?? "");
+    const { error } = await gone;
 
     if (error) {
       res.status(404).json({ error: "Resource not found" });

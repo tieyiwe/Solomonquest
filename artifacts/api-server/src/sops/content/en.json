@@ -18,7 +18,7 @@
         { "action": "Upload your logo and pick your colours, then tap Save Branding.", "where": "Branding", "link": "/dashboard/admin/branding" },
         { "action": "Choose the school's Default language under School language and save. New accounts and emails use it.", "where": "Settings > School Settings", "link": "/dashboard/admin/settings" },
         { "action": "Create your first term (for example Fall 2026) with a start and end date.", "where": "Terms & Scheduling > New Term", "link": "/dashboard/admin/terms" },
-        { "action": "Create your programs, then your courses. Give each course a teacher, a program and its Scheduling Term.", "where": "Programs > Create Program", "link": "/dashboard/admin/programs", "tip": "Create programs first: a course can only be linked to a program that already exists and is Active." },
+        { "action": "Create your programs, then your courses. Give each course a teacher, a program and its Semester / Term.", "where": "Programs > Create Program", "link": "/dashboard/admin/programs", "tip": "Create programs first: a course can only be linked to a program that already exists and is Active." },
         { "action": "Explain how families pay: write your payment instructions, and connect Stripe or turn on Zelle if you use them.", "where": "Accounting > Payment settings", "link": "/dashboard/admin/accounting?tab=settings" },
         { "action": "Open admissions so families can apply from your school page.", "where": "Admissions > Publish Now", "link": "/dashboard/admin/admissions" },
         { "action": "Invite your teachers and staff first, then students and parents, one by one or with a CSV file.", "where": "Users, or Bulk Import", "link": "/dashboard/admin/users", "warning": "Invite teachers before students, so every course already has its teacher when students arrive." }
@@ -113,10 +113,10 @@
         { "action": "Tap New Term. Enter a Name (for example Fall 2026), a Start Date and an End Date, choose the status and save.", "where": "Terms & Scheduling > New Term", "link": "/dashboard/admin/terms", "tip": "Usually only one term is Active at a time." },
         { "action": "Open Courses and tap Create Course.", "where": "Courses > Create Course", "link": "/dashboard/admin/courses" },
         { "action": "Enter the Course Title and an optional Course Code." },
-        { "action": "Choose Assign Teacher, the Program (or leave it standalone) and the Scheduling Term." },
+        { "action": "Choose Assign Teacher, the Program (or leave it standalone) and the Semester / Term." },
         { "action": "Optional: turn on Live Class to schedule live sessions, and set Attendance Weight in Final Grade (%).", "tip": "0 means attendance doesn't affect the grade." },
         { "action": "Turn on Published when students should see the course, then tap Create Course.", "warning": "Students can't see unpublished courses, even if they are enrolled." },
-        { "action": "Check the term: tap View schedule on it to see every class it holds.", "where": "Terms & Scheduling > View schedule", "link": "/dashboard/admin/terms" }
+        { "action": "Check the term: tap View schedule on it to see every class it holds.", "tip": "Students and teachers see each term, its start and finish and its published courses under Terms in their menu.", "where": "Terms & Scheduling > View schedule", "link": "/dashboard/admin/terms" }
       ],
       "done": [
         "The course appears in Courses with its teacher.",
@@ -125,7 +125,7 @@
       ],
       "problems": [
         { "q": "The teacher can't see the course.", "a": "Check Assign Teacher on the course. The teacher must have accepted their invitation first." },
-        { "q": "I deleted a term by mistake.", "a": "Its courses are not deleted, only unlinked. Create the term again and set Scheduling Term on each course." },
+        { "q": "I deleted a term by mistake.", "a": "Its courses are not deleted, only unlinked. Create the term again and set Semester / Term on each course." },
         { "q": "I can't delete a course.", "a": "Deleting a course always asks for your password after you confirm, so a wrong click can't delete anything. If it still has students, assignments or attendance, you first see what is in it, and only a school admin can delete it; unpublish it instead to just hide it. There is no undo: its content, announcements and reminders are deleted with it. Students' final grades stay on their transcripts, and the deletion is recorded in the Audit Log." },
         { "q": "A quiz or assignment with grades was deleted. Can I still see it?", "a": "Yes, for one year. Open Deleted work in the menu: each student's answers, grade and feedback are there, with who deleted it and when, and you can download them. Only the school's admins see this page. It can't be put back into the course." },
         { "q": "Can a course require another one first?", "a": "Yes, for a stand-alone course: tick \"A prerequisite is required\" and choose the course to complete first. \"Approval possible\" lets your school admit someone who hasn't completed it; without it, nobody gets in. A course inside a program follows the program's prerequisite." }
@@ -311,7 +311,7 @@
         { "action": "To remove someone, open the row's actions menu, choose Delete user, type their name exactly as shown, then tap Delete permanently.", "warning": "This permanently removes their submissions, grades, messages and enrolments. It can't be undone.", "tip": "Someone who also belongs to another school is only removed from yours: their account and their other school stay." },
         { "action": "If the student has payments recorded in Accounting, a red warning says how many. Deleting the student also deletes those payments from your books (revenue, receipts and exports). To keep them, remove the student from their courses instead; to go ahead, tap Delete student and payments." },
         { "action": "To delete several people, tick them, tap Delete in the bar that appears and type the number of people to confirm.", "tip": "Admins, school owners and students with payments in Accounting are skipped, each with the reason in the summary. Delete such a student on their own to confirm the payments." },
-        { "action": "Decide what each role may use on Role Permissions: chat, messages, assignments, grades, live classes, notes, the assistant and more, grouped by area. A switched-off feature disappears from that role's menu and the server refuses it; admins are never affected. Changes apply at once.", "where": "Settings > Role Permissions", "link": "/dashboard/admin/settings" }
+        { "action": "Decide what each role may use on Role Permissions: chat, messages, assignments, grades, live classes, notes, the assistant and more, grouped by area. Each area is a switch for seeing it, with switches under it for what may be done there; with those off they only read. School-wide announcements by teachers or staff, and student details for teachers, are extras: off until you turn them on. Back to normal undoes your changes for a role. A switched-off feature disappears from that role's menu and the server refuses it; admins are never affected. Changes apply at once.", "where": "Settings > Role Permissions", "link": "/dashboard/admin/settings" }
       ],
       "done": [
         "The person's new role shows in Users.",
@@ -845,7 +845,7 @@
       "category": "communication",
       "audience": "admin",
       "minutes": 15,
-      "updated": "2026-12-27",
+      "updated": "2026-12-30",
       "title": "Announcements, teacher reminders and the parent digest",
       "summary": "Reach everyone at the right time: school announcements, reminders to teachers and a regular progress email to parents.",
       "before": [
@@ -853,6 +853,7 @@
       ],
       "steps": [
         { "action": "Post a school-wide announcement from School announcements on your Overview.", "where": "Overview > School announcements", "link": "/dashboard/admin" },
+        { "action": "Share a file or link: open Resources, choose Add Resource, paste its web address and pick who it is for under Visible to. They get a notification that opens it.", "where": "Resources", "link": "/dashboard/admin/resources", "tip": "\"Everyone\" includes staff and parents. People see everything shared with them under School resources in their menu." },
         { "action": "To remind teachers, open Reminders, choose All Teachers or a specific teacher, write the message, pick the time and schedule it.", "where": "Settings > Reminders", "link": "/dashboard/admin/reminders" },
         { "action": "Open Parent digest and pick a schedule (Weekly, Every two weeks, Monthly or Manual only), the day, time and time zone.", "where": "Parent digest", "link": "/dashboard/admin/parent-digest" },
         { "action": "Choose the sections (grades, attendance, missing work, due next week, announcements), add a short message and choose which parents get it." },
@@ -1120,7 +1121,7 @@
         "Your admin has assigned you to the course."
       ],
       "steps": [
-        { "action": "Open the course from My Courses in the sidebar (or your Overview).", "where": "My Courses > your course", "link": "/dashboard/teacher" },
+        { "action": "Open the course from My Courses in the sidebar (or your Overview).", "tip": "The course's term, with its start and finish, is on the course card and at the top of the course. Terms in the menu lists all the terms with your courses.", "where": "My Courses > your course", "link": "/dashboard/teacher" },
         { "action": "On Overview, tap Edit to write the course description and your teacher bio." },
         { "action": "Open Modules and tap New module. Name it (think of a week or a unit) and tick Published when students may see it.", "where": "Course > Modules" },
         { "action": "Inside the module, tap Add lesson. Write it, add a video link or attachments, preview and save." },
@@ -1358,7 +1359,7 @@
         { "action": "Open Chat. Each course has its own channel; Direct messages are between two people.", "where": "Chat", "link": "/chat" },
         { "action": "To start a one-to-one conversation, tap New direct message and choose the person." },
         { "action": "Or start it where you see the person: tap Message beside a student in a course's Students tab, the gradebook or attendance, or on their student card. You land in your conversation with them, the same one every time.", "tip": "You can message anyone in the school you're working in: students, parents, colleagues and admins." },
-        { "action": "Type at the bottom and press Enter to send (Shift+Enter for a new line). You can attach a file, react or reply in a thread." },
+        { "action": "Type at the bottom and press Enter to send (Shift+Enter for a new line). You can attach a file, react, or tap Reply on a message: your reply shows the message it answers." },
         { "action": "In a conversation, tap the translate button (Translate messages into my language). Messages from others then show in your language.", "tip": "Tap See original to read the exact words someone wrote." },
         { "action": "For a longer private note with a subject, use Messages and tap Compose.", "where": "Messages", "link": "/messages" }
       ],
@@ -1446,7 +1447,7 @@
         { "action": "Set the status: Upcoming, Active, Completed or Archived, then create it.", "tip": "Usually only one term is Active." },
         { "action": "Tap View schedule on a term to see every class in it and its teacher." },
         { "action": "When a term ends, edit it and set it to Completed." },
-        { "action": "If a class is in the wrong term or has no teacher, tell your admin: they set the Scheduling Term and teacher on the course.", "warning": "Deleting a term doesn't delete its classes, but they are no longer linked to any term." }
+        { "action": "If a class is in the wrong term or has no teacher, tell your admin: they set the Semester / Term and teacher on the course.", "warning": "Deleting a term doesn't delete its classes, but they are no longer linked to any term." }
       ],
       "done": [
         "The current term is Active and its schedule lists every class."

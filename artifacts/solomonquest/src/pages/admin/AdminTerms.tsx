@@ -1,3 +1,4 @@
+import { useMyFeatures } from "@/lib/roleFeatures";
 import { LoadFailed } from "@/components/common/States";
 import { okJson } from "@/lib/okJson";
 import { useEffect, useState } from "react";
@@ -114,8 +115,7 @@ function CourseFormNote({ go = false }: { go?: boolean }) {
     <div role="note" data-testid="terms-course-note" className="rounded-lg border border-primary/30 bg-primary/5 p-3 text-sm flex gap-2.5">
       <Info className="h-4 w-4 mt-0.5 shrink-0 text-primary" aria-hidden="true" />
       <div className="min-w-0 space-y-1">
-        <p>{t("admin.terms.linkNote", { courses, field: t("admin.courses.schedulingTerm") })}{isStaff && ` ${t("admin.terms.linkAdmin")}`}</p>
-        <p className="text-muted-foreground">{t("admin.terms.linkOther", { other: t("admin.courses.semesterTerm") })}</p>
+        <p>{t("admin.terms.linkNote", { courses, field: t("admin.courses.semesterTerm") })}{isStaff && ` ${t("admin.terms.linkAdmin")}`}</p>
         {go && !isStaff && (
           <Link href="/dashboard/admin/courses" className="inline-flex min-h-6 items-center font-medium text-primary underline">
             {t("admin.terms.linkGo", { courses })}
@@ -299,6 +299,7 @@ function TermScheduleDialog({ term }: { term: Term }) {
 }
 
 export default function AdminTerms() {
+  const { terms_manage: mayManage } = useMyFeatures();
   // Staff can manage terms too (Router allows admin/super_admin/staff); they
   // get their own (student/staff) layout and back-link — the admin sidebar
   // was all links ProtectedRoute bounces a staff user away from.
@@ -345,15 +346,17 @@ export default function AdminTerms() {
               {t("admin.terms.subtitle")}
             </p>
           </div>
-          <Button
-            onClick={() => {
-              setEditTerm(null);
-              setFormOpen(true);
-            }}
-          >
-            <Plus className="mr-2 h-4 w-4" />
-            {t("admin.terms.newTerm")}
-          </Button>
+          {mayManage && (
+            <Button
+              onClick={() => {
+                setEditTerm(null);
+                setFormOpen(true);
+              }}
+            >
+              <Plus className="mr-2 h-4 w-4" />
+              {t("admin.terms.newTerm")}
+            </Button>
+          )}
         </div>
 
         <CourseFormNote go />
@@ -397,37 +400,41 @@ export default function AdminTerms() {
                       <TableCell className="text-right">
                         <div className="flex items-center justify-end gap-1">
                           <TermScheduleDialog term={term} />
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            className="h-8 w-8 p-0"
-                            aria-label={t("admin.terms.editLabel", { name: term.name })}
-                            onClick={() => {
-                              setEditTerm(term);
-                              setFormOpen(true);
-                            }}
-                          >
-                            <Pencil className="h-3.5 w-3.5" />
-                          </Button>
-                          <AlertDialog>
-                            <AlertDialogTrigger asChild>
-                              <Button variant="ghost" size="sm" aria-label={t("admin.terms.deleteLabel", { name: term.name })} className="h-8 w-8 p-0 text-destructive hover:text-destructive hover:bg-destructive/20">
-                                <Trash2 className="h-3.5 w-3.5" />
-                              </Button>
-                            </AlertDialogTrigger>
-                            <AlertDialogContent>
-                              <AlertDialogHeader>
-                                <AlertDialogTitle>{t("admin.terms.deleteTitle", { name: term.name })}</AlertDialogTitle>
-                                <AlertDialogDescription>
-                                  {t("admin.terms.deleteDesc")}
-                                </AlertDialogDescription>
-                              </AlertDialogHeader>
-                              <AlertDialogFooter>
-                                <AlertDialogCancel>{t("common.cancel")}</AlertDialogCancel>
-                                <AlertDialogAction onClick={() => handleDelete(term.id)}>{t("common.delete")}</AlertDialogAction>
-                              </AlertDialogFooter>
-                            </AlertDialogContent>
-                          </AlertDialog>
+                          {mayManage && (
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              className="h-8 w-8 p-0"
+                              aria-label={t("admin.terms.editLabel", { name: term.name })}
+                              onClick={() => {
+                                setEditTerm(term);
+                                setFormOpen(true);
+                              }}
+                            >
+                              <Pencil className="h-3.5 w-3.5" />
+                            </Button>
+                          )}
+                          {mayManage && (
+                            <AlertDialog>
+                              <AlertDialogTrigger asChild>
+                                <Button variant="ghost" size="sm" aria-label={t("admin.terms.deleteLabel", { name: term.name })} className="h-8 w-8 p-0 text-destructive hover:text-destructive hover:bg-destructive/20">
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                </Button>
+                              </AlertDialogTrigger>
+                              <AlertDialogContent>
+                                <AlertDialogHeader>
+                                  <AlertDialogTitle>{t("admin.terms.deleteTitle", { name: term.name })}</AlertDialogTitle>
+                                  <AlertDialogDescription>
+                                    {t("admin.terms.deleteDesc")}
+                                  </AlertDialogDescription>
+                                </AlertDialogHeader>
+                                <AlertDialogFooter>
+                                  <AlertDialogCancel>{t("common.cancel")}</AlertDialogCancel>
+                                  <AlertDialogAction onClick={() => handleDelete(term.id)}>{t("common.delete")}</AlertDialogAction>
+                                </AlertDialogFooter>
+                              </AlertDialogContent>
+                            </AlertDialog>
+                          )}
                         </div>
                       </TableCell>
                     </TableRow>

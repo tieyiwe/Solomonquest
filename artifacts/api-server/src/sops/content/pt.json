@@ -13,7 +13,7 @@
         { "action": "Envie o logotipo e escolha as cores; depois toque em Salvar identidade visual.", "where": "Identidade visual" },
         { "action": "Em Idioma da escola, escolha o Idioma padrão e salve. Novas contas e e-mails passam a usá-lo.", "where": "Configurações > Configurações da escola" },
         { "action": "Crie o primeiro período letivo (por exemplo, 1º semestre 2026) com data de início e de término.", "where": "Períodos e horários > Novo período letivo" },
-        { "action": "Crie os programas e depois os cursos. Dê a cada curso um professor, um programa e o Período de programação.", "where": "Programas > Criar programa", "tip": "Crie os programas primeiro: um curso só pode ser vinculado a um programa que já existe e está Ativo." },
+        { "action": "Crie os programas e depois os cursos. Dê a cada curso um professor, um programa e o Semestre / período.", "where": "Programas > Criar programa", "tip": "Crie os programas primeiro: um curso só pode ser vinculado a um programa que já existe e está Ativo." },
         { "action": "Explique como as famílias pagam: escreva as instruções de pagamento e conecte o Stripe ou ative o Zelle, se usar.", "where": "Contabilidade > Configurações de pagamento" },
         { "action": "Abra as admissões para que as famílias se candidatem pela página da escola.", "where": "Admissões > Publicar agora" },
         { "action": "Convide primeiro professores e funcionários, depois alunos e responsáveis, um a um ou com um arquivo CSV.", "where": "Usuários, ou Importação em massa", "warning": "Convide os professores antes dos alunos, para que cada curso já tenha professor quando os alunos chegarem." }
@@ -90,10 +90,10 @@
         { "action": "Toque em Novo período letivo. Informe o Nome (por exemplo, 1º semestre 2026), a Data de início e a Data de término, escolha a situação e salve.", "where": "Períodos e horários > Novo período letivo", "tip": "Normalmente só um período fica Ativo por vez." },
         { "action": "Abra Cursos e toque em Criar curso.", "where": "Cursos > Criar curso" },
         { "action": "Informe o Título do curso e, se quiser, o Código do curso." },
-        { "action": "Escolha Designar professor, o Programa (ou deixe como curso avulso) e o Período de programação." },
+        { "action": "Escolha Designar professor, o Programa (ou deixe como curso avulso) e o Semestre / período." },
         { "action": "Opcional: ative Aula ao vivo para agendar aulas online e defina o Peso da frequência na nota final (%).", "tip": "0 significa que a frequência não afeta a nota." },
         { "action": "Ative Publicado quando os alunos puderem ver o curso e toque em Criar curso.", "warning": "Alunos não veem cursos não publicados, mesmo estando matriculados." },
-        { "action": "Confira o período: toque em Ver programação para ver todas as turmas dele.", "where": "Períodos e horários > Ver programação" }
+        { "action": "Confira o período: toque em Ver programação para ver todas as turmas dele.", "tip": "Alunos e professores veem cada período, seu início e término e os cursos publicados em Períodos, no menu deles.", "where": "Períodos e horários > Ver programação" }
       ],
       "done": [
         "O curso aparece em Cursos com o seu professor.",
@@ -102,7 +102,7 @@
       ],
       "problems": [
         { "q": "O professor não vê o curso.", "a": "Confira Designar professor no curso. O professor precisa ter aceitado o convite antes." },
-        { "q": "Excluí um período letivo por engano.", "a": "Os cursos dele não são excluídos, só desvinculados. Crie o período de novo e defina o Período de programação em cada curso." },
+        { "q": "Excluí um período letivo por engano.", "a": "Os cursos dele não são excluídos, só desvinculados. Crie o período de novo e defina o Semestre / período em cada curso." },
         { "q": "Não consigo excluir um curso.", "a": "Excluir um curso sempre pede sua senha depois de confirmar, para que um clique errado não exclua nada. Se ainda tiver alunos, tarefas ou frequência, você vê antes o que há nele, e só um administrador da escola pode excluí-lo; para apenas ocultá-lo, despublique-o. Não dá para desfazer: o conteúdo, os avisos e os lembretes são excluídos com ele. As notas finais dos alunos ficam nos históricos, e a exclusão fica no Registro de auditoria." },
         { "q": "Um questionário ou tarefa com notas foi excluído. Ainda posso ver?", "a": "Sim, por um ano. Abra Trabalhos excluídos no menu: lá estão as respostas, a nota e os comentários de cada aluno, quem excluiu e quando, e você pode baixar tudo. Só os administradores da escola veem essa página. Não dá para colocar de volta no curso." },
         { "q": "Um curso pode exigir outro antes?", "a": "Sim, no caso de um curso independente: marque \"Há um pré-requisito\" e escolha o curso a concluir antes. \"Aprovação possível\" permite que a sua escola aceite quem não concluiu; sem isso, ninguém entra. Um curso dentro de um programa segue o pré-requisito do programa." }
@@ -252,7 +252,7 @@
         { "action": "Para remover alguém, abra o menu de ações da linha, escolha Excluir usuário, digite o nome exatamente como aparece e toque em Excluir definitivamente.", "warning": "Isso apaga para sempre as entregas, notas, mensagens e matrículas da pessoa. Não dá para desfazer.", "tip": "Quem também pertence a outra escola é removido só da sua: a conta e a outra escola continuam." },
         { "action": "Se o aluno tiver pagamentos registrados na Contabilidade, um aviso vermelho mostra quantos. Excluir o aluno também exclui esses pagamentos dos seus registros (receita, recibos e exportações). Para mantê-los, remova o aluno dos cursos; para continuar, toque em Excluir aluno e pagamentos." },
         { "action": "Para excluir várias pessoas, marque-as, toque em Excluir na barra que aparece e digite o número de pessoas para confirmar.", "tip": "Administradores, donos de escola e alunos com pagamentos na Contabilidade são ignorados, cada um com o motivo no resumo. Exclua um aluno assim individualmente para confirmar os pagamentos." },
-        { "action": "Decida o que cada função pode usar em Permissões por função: chat, mensagens, tarefas, notas, aulas ao vivo, anotações, o assistente e mais, agrupados por área. Um recurso desligado some do menu dessa função e o servidor o recusa; os administradores nunca são afetados. As alterações valem na hora.", "where": "Configurações > Permissões por função" }
+        { "action": "Decida o que cada função pode usar em Permissões por função: chat, mensagens, tarefas, notas, aulas ao vivo, anotações, o assistente e mais, agrupados por área. Cada área tem uma chave para ver e, embaixo, chaves para o que se pode fazer nela; com essas desligadas, só se lê. Avisos para toda a escola feitos por professores ou funcionários e dados dos alunos para professores são extras: ficam desligados até você ligar. Voltar ao normal desfaz as mudanças de uma função. Um recurso desligado some do menu dessa função e o servidor o recusa; os administradores nunca são afetados. As alterações valem na hora.", "where": "Configurações > Permissões por função" }
       ],
       "done": [
         "A nova função da pessoa aparece em Usuários.",
@@ -616,6 +616,7 @@
       ],
       "steps": [
         { "action": "Publique um aviso para toda a escola em Avisos da escola, na Visão geral.", "where": "Visão geral > Avisos da escola" },
+        { "action": "Compartilhe um arquivo ou link: abra Recursos, escolha Adicionar recurso, cole o endereço e escolha para quem é em Visível para. As pessoas recebem uma notificação que o abre.", "where": "Recursos", "tip": "\"Todos\" inclui funcionários e responsáveis. Cada pessoa vê o que foi compartilhado com ela em Recursos da escola, no menu." },
         { "action": "Para lembrar os professores, abra Lembretes, escolha Todos os professores ou um professor, escreva a mensagem, escolha o horário e agende.", "where": "Configurações > Lembretes" },
         { "action": "Abra Resumo para pais e escolha a frequência (Semanal, A cada duas semanas, Mensal ou Somente manual), o dia, o horário e o fuso.", "where": "Resumo para pais" },
         { "action": "Escolha as seções (notas, frequência, tarefas pendentes, o que vence na semana, avisos), escreva uma mensagem curta e escolha quais responsáveis recebem." },
@@ -780,7 +781,7 @@
         "O administrador designou você para o curso."
       ],
       "steps": [
-        { "action": "Abra o curso em Meus cursos, no menu lateral (ou na sua Visão geral).", "where": "Meus cursos > seu curso" },
+        { "action": "Abra o curso em Meus cursos, no menu lateral (ou na sua Visão geral).", "tip": "O período do curso, com início e término, aparece no cartão e no topo do curso. Períodos, no menu, lista todos os períodos com seus cursos.", "where": "Meus cursos > seu curso" },
         { "action": "Na Visão geral, toque em Editar para escrever a descrição do curso e sua biografia." },
         { "action": "Abra Módulos e toque em Novo módulo. Dê um nome (pense numa semana ou unidade) e marque Publicado quando os alunos puderem vê-lo.", "where": "Curso > Módulos" },
         { "action": "Dentro do módulo, toque em Adicionar lição. Escreva, inclua um link de vídeo ou anexos, veja a prévia e salve." },
@@ -970,7 +971,7 @@
         { "action": "Abra o Chat. Cada curso tem o seu canal; as conversas diretas são entre duas pessoas.", "where": "Chat" },
         { "action": "Para começar uma conversa individual, toque em Nova conversa direta e escolha a pessoa." },
         { "action": "Ou inicie onde você vê a pessoa: toque em Mensagem ao lado de um aluno na aba Alunos de um curso, no diário de notas ou na frequência, ou na ficha do aluno. Você chega à sua conversa com ele, sempre a mesma.", "tip": "Você pode enviar mensagens a qualquer pessoa da escola em que está trabalhando: alunos, responsáveis, colegas e administradores." },
-        { "action": "Escreva embaixo e pressione Enter para enviar (Shift+Enter para nova linha). Você pode anexar arquivos, reagir ou responder em uma conversa encadeada." },
+        { "action": "Escreva embaixo e pressione Enter para enviar (Shift+Enter para nova linha). Você pode anexar arquivos, reagir ou tocar em Responder em uma mensagem: sua resposta mostra a mensagem que ela responde." },
         { "action": "Numa conversa, toque no botão de tradução (Traduzir mensagens para o meu idioma). As mensagens dos outros passam a aparecer no seu idioma.", "tip": "Toque em Ver original para ler exatamente o que a pessoa escreveu." },
         { "action": "Para uma mensagem privada mais longa, com assunto, use Mensagens e toque em Escrever.", "where": "Mensagens" }
       ],
@@ -1015,7 +1016,7 @@
         { "action": "Defina a situação: Próximo, Ativo, Concluído ou Arquivado, e crie o período.", "tip": "Normalmente só um período fica Ativo." },
         { "action": "Toque em Ver programação num período para ver todas as turmas dele e seus professores." },
         { "action": "Quando um período terminar, edite-o e mude para Concluído." },
-        { "action": "Se uma turma estiver no período errado ou sem professor, avise o administrador: ele define o Período de programação e o professor no curso.", "warning": "Excluir um período não exclui as turmas, mas elas deixam de estar vinculadas a qualquer período." }
+        { "action": "Se uma turma estiver no período errado ou sem professor, avise o administrador: ele define o Semestre / período e o professor no curso.", "warning": "Excluir um período não exclui as turmas, mas elas deixam de estar vinculadas a qualquer período." }
       ],
       "done": [
         "O período atual está Ativo e a programação mostra todas as turmas."

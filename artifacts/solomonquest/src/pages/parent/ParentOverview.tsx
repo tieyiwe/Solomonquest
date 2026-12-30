@@ -1,3 +1,4 @@
+import { useMyFeatures } from "@/lib/roleFeatures";
 import { useEffect, useState } from "react";
 import { AnnouncementsPanel } from "@/components/AnnouncementsPanel";
 import { ParentLayout } from "@/components/layout/ParentLayout";
@@ -53,6 +54,7 @@ async function authedFetch(path: string) {
 }
 
 export default function ParentOverview() {
+  const features = useMyFeatures();
   const [children, setChildren] = useState<Child[] | null>(null);
   const [overviews, setOverviews] = useState<Record<string, ChildOverview>>({});
   const [isLoading, setIsLoading] = useState(true);
@@ -131,63 +133,69 @@ export default function ParentOverview() {
                       <p className="text-xs text-muted-foreground">{t("parent.overview.id", { id: child.uniqueStudentId })}</p>
                     )}
                   </div>
-                  <Button asChild size="sm" variant="outline" className="ml-auto">
-                    <Link href={`/reports/students/${child.id}`}>
-                      <FileBarChart className="h-4 w-4 sm:mr-1.5" />
-                      <span className="hidden sm:inline">{t("parent.overview.progressReport")}</span>
-                      <span className="sr-only sm:hidden">{t("parent.overview.progressReport")}</span>
-                    </Link>
-                  </Button>
+                  {features.grades && (
+                    <Button asChild size="sm" variant="outline" className="ml-auto">
+                      <Link href={`/reports/students/${child.id}`}>
+                        <FileBarChart className="h-4 w-4 sm:mr-1.5" />
+                        <span className="hidden sm:inline">{t("parent.overview.progressReport")}</span>
+                        <span className="sr-only sm:hidden">{t("parent.overview.progressReport")}</span>
+                      </Link>
+                    </Button>
+                  )}
                 </CardHeader>
                 {!overview ? <CardContent><LoadFailed onRetry={retry} /></CardContent> : (
                 <CardContent className="grid grid-cols-1 gap-6 sm:grid-cols-3">
-                  <div>
-                    <div className="flex items-center gap-1.5 text-sm font-medium mb-2">
-                      <GraduationCap className="h-4 w-4" /> {t("parent.overview.recentGrades")}
-                    </div>
-                    {overview && overview.recentGrades.length > 0 ? (
-                      <ul className="space-y-1.5">
-                        {overview.recentGrades.slice(0, 5).map((g) => (
-                          <li key={g.submissionId} className="text-sm">
-                            <span className="text-muted-foreground">{g.assignmentTitle}</span>
-                            {": "}
-                            <span className="font-medium">
-                              {g.grade ?? "—"}
-                              {g.pointsPossible ? ` / ${g.pointsPossible}` : ""}
-                            </span>
-                            {g.feedback && (
-                              <p className="text-xs text-muted-foreground mt-0.5 line-clamp-3 whitespace-pre-wrap" data-testid="parent-grade-feedback">
-                                <span className="font-medium">{t("parent.overview.teacherFeedback")}</span> {g.feedback}
-                              </p>
-                            )}
-                          </li>
-                        ))}
-                      </ul>
-                    ) : (
-                      <p className="text-sm text-muted-foreground">{t("parent.overview.noGrades")}</p>
-                    )}
-                  </div>
-
-                  <div>
-                    <div className="flex items-center gap-1.5 text-sm font-medium mb-2">
-                      <CalendarCheck className="h-4 w-4" /> {t("parent.overview.attendance30")}
-                    </div>
-                    {overview ? (
-                      <div className="flex flex-wrap gap-1.5">
-                        <Badge variant="outline">{t("parent.overview.present", { n: overview.attendanceSummary.present })}</Badge>
-                        <Badge variant="outline">{t("parent.overview.absent", { n: overview.attendanceSummary.absent })}</Badge>
-                        <Badge variant="outline">{t("parent.overview.late", { n: overview.attendanceSummary.late })}</Badge>
-                        {!!overview.attendanceSummary.excused && (
-                          <Badge variant="outline">{t("attendance.status.excused")} {overview.attendanceSummary.excused}</Badge>
-                        )}
-                        {overview.attendanceSummary.percent != null && (
-                          <Badge variant="outline" className="font-semibold">{t("attendance.parent.rate", { percent: overview.attendanceSummary.percent })}</Badge>
-                        )}
+                  {features.grades && (
+                    <div>
+                      <div className="flex items-center gap-1.5 text-sm font-medium mb-2">
+                        <GraduationCap className="h-4 w-4" /> {t("parent.overview.recentGrades")}
                       </div>
-                    ) : (
-                      <p className="text-sm text-muted-foreground">{t("parent.overview.noData")}</p>
-                    )}
-                  </div>
+                      {overview && overview.recentGrades.length > 0 ? (
+                        <ul className="space-y-1.5">
+                          {overview.recentGrades.slice(0, 5).map((g) => (
+                            <li key={g.submissionId} className="text-sm">
+                              <span className="text-muted-foreground">{g.assignmentTitle}</span>
+                              {": "}
+                              <span className="font-medium">
+                                {g.grade ?? "—"}
+                                {g.pointsPossible ? ` / ${g.pointsPossible}` : ""}
+                              </span>
+                              {g.feedback && (
+                                <p className="text-xs text-muted-foreground mt-0.5 line-clamp-3 whitespace-pre-wrap" data-testid="parent-grade-feedback">
+                                  <span className="font-medium">{t("parent.overview.teacherFeedback")}</span> {g.feedback}
+                                </p>
+                              )}
+                            </li>
+                          ))}
+                        </ul>
+                      ) : (
+                        <p className="text-sm text-muted-foreground">{t("parent.overview.noGrades")}</p>
+                      )}
+                    </div>
+                  )}
+
+                  {features.attendance && (
+                    <div>
+                      <div className="flex items-center gap-1.5 text-sm font-medium mb-2">
+                        <CalendarCheck className="h-4 w-4" /> {t("parent.overview.attendance30")}
+                      </div>
+                      {overview ? (
+                        <div className="flex flex-wrap gap-1.5">
+                          <Badge variant="outline">{t("parent.overview.present", { n: overview.attendanceSummary.present })}</Badge>
+                          <Badge variant="outline">{t("parent.overview.absent", { n: overview.attendanceSummary.absent })}</Badge>
+                          <Badge variant="outline">{t("parent.overview.late", { n: overview.attendanceSummary.late })}</Badge>
+                          {!!overview.attendanceSummary.excused && (
+                            <Badge variant="outline">{t("attendance.status.excused")} {overview.attendanceSummary.excused}</Badge>
+                          )}
+                          {overview.attendanceSummary.percent != null && (
+                            <Badge variant="outline" className="font-semibold">{t("attendance.parent.rate", { percent: overview.attendanceSummary.percent })}</Badge>
+                          )}
+                        </div>
+                      ) : (
+                        <p className="text-sm text-muted-foreground">{t("parent.overview.noData")}</p>
+                      )}
+                    </div>
+                  )}
 
                   <div>
                     <div className="flex items-center gap-1.5 text-sm font-medium mb-2">
@@ -220,7 +228,7 @@ export default function ParentOverview() {
           })
         )}
 
-        <AnnouncementsPanel title={t("parent.overview.announcements")} limit={5} />
+        {features.announcements && <AnnouncementsPanel title={t("parent.overview.announcements")} limit={5} />}
       </div>
     </ParentLayout>
   );

@@ -197,7 +197,7 @@ export const everyoneGuides: Guide[] = [
       { title: "Open Chat", text: "Tap Chat in the sidebar (on phones, open the menu first).", target: "nav:Chat" },
       { title: "Pick a channel", text: "Every course has its own channel. Direct Messages are just between two people.", target: "ch-alg" },
       { title: "Write your message", text: "Type in the box at the bottom. Press Enter to send, or Shift+Enter for a new line.", target: "msg", set: { msg: { value: "See you all Friday!" } } },
-      { title: "Send", text: "Tap Send. You can also react with emoji, attach a file, or reply in a thread.", target: "send", set: { thread: { messages: [
+      { title: "Send", text: "Tap Send. You can also react with emoji, attach a file, or reply to a message: your reply shows what it answers.", target: "send", set: { thread: { messages: [
         { from: "Daniel Reyes", text: "Quiz moved to Friday!" },
         { from: "Kofi", text: "Thanks for the heads up 🙏" },
         { from: "You", text: "See you all Friday!", me: true },
@@ -393,6 +393,7 @@ export const everyoneGuides: Guide[] = [
     steps: [
       { title: "Open Notes", text: "Tap Notes (the gold note icon) in the top bar. On a phone, tap the small gold tab at the bottom right, then Notes." },
       { title: "New note", text: "Tap New, give it a title and write. Notes save as you type." },
+      { title: "Choose a background", text: "Tap one of the circles under a note to change its background: six light colors, or six dark ones with white writing." },
       { title: "Pin it", text: "Tap the pin (Pin to screen) to keep it on screen as a sticky note while you work. Sticky notes need a tablet or computer." },
       { title: "Share", text: "Use Share to give a colleague access. They'll see it in their own Notes." },
     ],
@@ -411,6 +412,22 @@ export const everyoneGuides: Guide[] = [
       { title: "Open Your profiles", text: "Tap your school's name at the top. If your school gave you several roles, they are listed under Your profiles. On a phone they are also under More." },
       { title: "Choose one", text: "Tap the role you need. The menu and pages change to that role's.", tip: "What one role allows never works in another. For example, your classes and grades are in your Student profile only." },
       { title: "From a link", text: "If a link opens a page of another of your roles, the app says so and offers to change profile." },
+    ],
+  },
+  {
+    slug: "school-resources",
+    title: "Open what your school shares with you",
+    summary: "Files and links from your school, and the notification when a new one is added.",
+    roles: ["teacher", "staff", "student", "parent"],
+    category: "communication",
+    format: "steps",
+    path: "/resources",
+    where: "Menu → School resources",
+    keywords: ["resources", "files", "links", "documents", "shared", "notification"],
+    steps: [
+      { title: "Watch the bell", text: "When your school shares something with you, New school resource shows under the bell. Tap it to go straight to that resource." },
+      { title: "Open it", text: "Tap Open: the file or link opens in a new tab." },
+      { title: "Find it again later", text: "School resources in your menu keeps everything shared with you." },
     ],
   },
   {

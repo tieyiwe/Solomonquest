@@ -5,7 +5,7 @@ import path from "node:path";
 export async function severalRolesJourneys(env) {
   const { check, expect, u, sql, ctx, BASE, SHOTS, newContext, newPage, signInScript, settle, audit } = env;
   const held = (a) => sql(`select coalesce(string_agg(role::text, ',' order by role::text), '') from school_member_roles where user_id = '${u(a)}' and school_id = '${u("sA")}'`).trim();
-  const give = async (a, roles) => { const r = await ctx.call("PUT", `/users/${u(a)}/roles`, "adminA", { roles, expected: held(a).split(",") }); expect(r.status === 200, `roles of ${a}: ${r.status} ${JSON.stringify(r.json)}`); };
+  const give = async (a, roles, privileges) => { const r = await ctx.call("PUT", `/users/${u(a)}/roles`, "adminA", { roles, privileges, expected: held(a).split(",") }); expect(r.status === 200, `roles of ${a}: ${r.status} ${JSON.stringify(r.json)}`); };
   const using = (a) => sql(`select role from profiles where id = '${u(a)}'`).trim();
   const open = async (alias, p, dev, lang = "en") => {
     const c = await newContext(dev, { lang });
@@ -34,7 +34,7 @@ export async function severalRolesJourneys(env) {
         expect(await dialog.getByTestId("roles-review-go").isDisabled(), "nothing chosen, yet it can be confirmed");
         await dialog.getByTestId("roles-check-staff").click();
         await dialog.getByTestId("roles-privileges-staff").waitFor({ timeout: 4000 }); // opens by itself
-        const chat = dialog.getByTestId("roles-staff-chat");
+        const chat = dialog.getByTestId("roles-chat");
         expect((await chat.getAttribute("aria-checked")) === "true", "the school's setting is not where it starts");
         await chat.click();
         await audit(page, c, "choosing", { phone: dev !== "Desktop" });
@@ -80,11 +80,11 @@ export async function severalRolesJourneys(env) {
 
   for (const [dev, lang] of [["iPhone SE", "pt"], ["Desktop", "en"]]) {
     await check(`several roles: they change profile, each with its own pages, and a page of the other one says so (${dev}, ${lang})`, async () => {
-      if (held("s2") !== "staff,student") await give("s2", ["student", "staff"]);
+      await give("s2", ["student", "staff"], { staff: { chat: false } });
       await ctx.call("POST", "/me/active-role", "s2", { schoolId: u("sA"), role: "student" });
       const { c, page } = await open("s2", "/dashboard/student", dev, lang);
       await watched(c, page, "switch", async () => {
-        await page.getByTestId("school-switcher").first().click({ timeout: 8000 });
+        await page.getByTestId("school-switcher").filter({ visible: true }).first().click({ timeout: 8000 });
         await page.getByTestId("switch-role-staff").waitFor({ timeout: 5000 });
         await page.screenshot({ path: path.join(SHOTS, `several-roles-switcher-${dev.replace(/ /g, "")}.png`) });
         await page.getByTestId("switch-role-staff").click();
@@ -92,6 +92,7 @@ export async function severalRolesJourneys(env) {
         await settle(page, 1500); // the same address, the other profile's home
         expect(using("s2") === "staff", `using ${using("s2")}`);
         await audit(page, c, "as staff", { phone: dev !== "Desktop" });
+        expect((await page.locator('a[href="/dashboard/student/quizzes"]').filter({ visible: true }).count()) === 0, "they study in their other profile, yet the study pages are in the staff menu");
         expect((await page.locator('a[href="/chat"]').filter({ visible: true }).count()) === 0, "chat is off for them as staff, yet it is in the menu");
         await page.goto(`${BASE}/dashboard/student/assignments`, { waitUntil: "load" });
         await settle(page, 1000);

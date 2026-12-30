@@ -11,7 +11,7 @@ import { announcementProblem, mayPost, notifyAnnouncementAudience } from "./anno
 import { isFeatureEnabled } from "../lib/featureFlags";
 import { isHiddenCourse, withoutHiddenCourses } from "../lib/deletedPrograms";
 import { suspendedInSchool } from "../lib/memberSuspensions";
-import { featureOffBody, roleFeatureAllowed, type RoleFeature } from "../lib/roleFeatures";
+import { areaOf, featureOffBody, roleFeatureAllowed, type RoleFeature } from "../lib/roleFeatures";
 import { controls } from "../lib/platformControls";
 import { personShare } from "../lib/platformLimits";
 import { outsideRequest } from "../lib/dbFailures";
@@ -683,16 +683,17 @@ router.post(
       // announcements (or reminders, or the forum) off for teachers could
       // still post one by asking the assistant.
       const toolFeature = TOOL_FEATURES[tool];
-      if (toolFeature) {
+      for (const feature of toolFeature ? [areaOf(toolFeature), toolFeature] : []) {
+        if (!feature) continue;
         let allowed: boolean;
         try {
-          allowed = await roleFeatureAllowed(schoolId, userRole, toolFeature, userId);
+          allowed = await roleFeatureAllowed(schoolId, userRole, feature, userId);
         } catch {
           res.status(503).json({ error: "Service temporarily unavailable. Please try again." });
           return;
         }
         if (!allowed) {
-          res.status(403).json(featureOffBody(toolFeature));
+          res.status(403).json(featureOffBody(feature));
           return;
         }
       }

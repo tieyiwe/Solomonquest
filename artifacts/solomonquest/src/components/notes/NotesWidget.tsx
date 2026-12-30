@@ -1,3 +1,4 @@
+import { useMyFeatures } from "@/lib/roleFeatures";
 import { LoadFailed } from "@/components/common/States";
 import { useCallback, useState } from "react";
 import { createPortal } from "react-dom";
@@ -10,15 +11,18 @@ import { StickyNote as StickyNoteIcon, X, Plus, Trash2, Share2, Pin, PinOff, Use
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useNotes } from "./NotesContext";
 import { ShareNoteDialog } from "./ShareNoteDialog";
-import { NOTE_COLOR_NAMES, NOTE_COLORS, type Note } from "./types";
+import { NOTE_COLOR_NAMES, NOTE_COLORS, isDarkNote, type Note } from "./types";
 import { t } from "@/i18n";
 
 function NoteCard({ note }: { note: Note }) {
   const { updateNote, deleteNote } = useNotes();
   const isMobile = useIsMobile();
+  const { notes_share: mayShare } = useMyFeatures();
   const [shareOpen, setShareOpen] = useState(false);
   const canEdit = note.permission === "owner" || note.permission === "edit";
   const canManage = note.permission === "owner";
+  // A light colour tints the card; a dark one is shown as chosen, with white writing.
+  const dark = isDarkNote(note.color);
 
   const handleToggleSticky = () => {
     if (isMobile) {
@@ -29,17 +33,17 @@ function NoteCard({ note }: { note: Note }) {
   };
 
   return (
-    <div className="rounded-lg border p-3 space-y-2" style={{ background: `${note.color}33` }}>
+    <div className={`rounded-lg border p-3 space-y-2 ${dark ? "text-white" : ""}`} style={{ background: dark ? note.color : `${note.color}33` }} data-testid="note-card">
       <div className="flex items-center justify-between gap-2">
         <Input
           value={note.title ?? ""}
           onChange={(e) => canEdit && updateNote(note.id, { title: e.target.value })}
           readOnly={!canEdit}
           placeholder={t("notes.untitled")}
-          className="h-7 border-none bg-transparent px-0 text-sm font-medium shadow-none focus-visible:ring-0"
+          className={`h-7 border-none bg-transparent px-0 text-sm font-medium shadow-none focus-visible:ring-0 ${dark ? "text-white placeholder:text-white/70" : ""}`}
         />
         {note.shared && (
-          <Badge variant="outline" className="text-[10px] capitalize shrink-0">
+          <Badge variant="outline" className={`text-[10px] capitalize shrink-0 ${dark ? "border-white/50 text-white" : ""}`}>
             {t(`notes.permission.${note.permission}`)}
           </Badge>
         )}
@@ -50,10 +54,10 @@ function NoteCard({ note }: { note: Note }) {
         readOnly={!canEdit}
         rows={3}
         placeholder={t("notes.writeSomething")}
-        className="w-full resize-none bg-transparent text-sm outline-none placeholder:text-muted-foreground"
+        className={`w-full resize-none bg-transparent text-sm outline-none ${dark ? "text-white placeholder:text-white/70" : "placeholder:text-muted-foreground"}`}
       />
-      <div className="flex items-center justify-between pt-1">
-        <div className="flex items-center gap-1">
+      <div className="flex items-end justify-between gap-2 pt-1">
+        <div className="grid grid-cols-6" data-testid="note-colors">
           {canManage &&
             NOTE_COLORS.map((c, i) => (
               <button
@@ -62,24 +66,27 @@ function NoteCard({ note }: { note: Note }) {
                 aria-label={t(`notes.colors.${NOTE_COLOR_NAMES[i]}`)}
                 aria-pressed={note.color === c}
                 onClick={() => updateNote(note.id, { color: c })}
-                className={`h-4 w-4 rounded-full border ${note.color === c ? "ring-2 ring-offset-1 ring-primary" : ""}`}
-                style={{ background: c }}
-              />
+                className="flex h-6 w-6 items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <span className={`h-4 w-4 rounded-full border ${dark ? "border-white/60" : "border-black/20"} ${note.color === c ? (dark ? "ring-2 ring-white" : "ring-2 ring-primary") : ""}`} style={{ background: c }} />
+              </button>
             ))}
         </div>
-        <div className="flex items-center gap-0.5">
+        <div className={`flex items-center gap-0.5 ${dark ? "[&_button]:text-white [&_button:hover]:bg-white/15 [&_span]:text-white" : ""}`}>
           {canManage && (
             <Button variant="ghost" size="icon" className="h-7 w-7" onClick={handleToggleSticky} title={note.is_sticky ? t("notes.unpin") : t("notes.pin")}>
               {note.is_sticky ? <PinOff className="h-3.5 w-3.5" /> : <Pin className="h-3.5 w-3.5" />}
             </Button>
           )}
           {canManage && (
-            <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => setShareOpen(true)} title={t("common.share")}>
-              <Share2 className="h-3.5 w-3.5" />
-              {(note.shareCount ?? 0) > 0 && (
-                <span className="ml-0.5 text-[9px] text-muted-foreground">{note.shareCount}</span>
-              )}
-            </Button>
+            mayShare && (
+              <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => setShareOpen(true)} title={t("common.share")}>
+                <Share2 className="h-3.5 w-3.5" />
+                {(note.shareCount ?? 0) > 0 && (
+                  <span className="ml-0.5 text-[9px] text-muted-foreground">{note.shareCount}</span>
+                )}
+              </Button>
+            )
           )}
           {canManage && (
             <Button

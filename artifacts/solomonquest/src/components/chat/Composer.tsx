@@ -3,6 +3,8 @@ import { chatDrafts as drafts } from "@/lib/chatDrafts";
 import { FileText, Loader2, Paperclip, Pencil, SendHorizontal, Smile, X } from "lucide-react";
 import { toast } from "sonner";
 import { EmojiPopover } from "./EmojiPicker";
+import { Quote } from "./MessageRow";
+import type { RepliedTo } from "./types";
 import { fileExtension, formatFileSize } from "./format";
 import { attachmentMaxBytes, attachmentMaxLabel } from "@/lib/uploadPolicy";
 import { usePlatformStatus } from "@/lib/platformStatus";
@@ -35,12 +37,14 @@ export interface ComposerProps {
   placeholder: string;
   onSend: (text: string, files: File[]) => void;
   disabled?: boolean;
-  /** Smaller variant for the thread panel. */
-  compact?: boolean;
   allowAttachments?: boolean;
   editing?: { id: string; content: string } | null;
   onSaveEdit?: (id: string, content: string) => Promise<boolean>;
   onCancelEdit?: () => void;
+  /** The message being answered, shown above the box until sent or cancelled. */
+  replying?: RepliedTo | null;
+  currentUserId?: string;
+  onCancelReply?: () => void;
   /** Desktop: ArrowUp in an empty composer edits your last message. */
   onEditLast?: () => void;
   autoFocus?: boolean;
@@ -56,11 +60,13 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
     placeholder,
     onSend,
     disabled,
-    compact = false,
     allowAttachments = true,
     editing,
     onSaveEdit,
     onCancelEdit,
+    replying,
+    currentUserId = "",
+    onCancelReply,
     onEditLast,
     autoFocus,
     onTyping,
@@ -112,10 +118,10 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
     const ta = taRef.current;
     if (!ta) return;
     ta.style.height = "auto";
-    const max = compact ? 120 : Math.min(200, Math.round(window.innerHeight * 0.35));
+    const max = Math.min(200, Math.round(window.innerHeight * 0.35));
     ta.style.height = Math.min(ta.scrollHeight, max) + "px";
     ta.style.overflowY = ta.scrollHeight > max ? "auto" : "hidden";
-  }, [text, compact]);
+  }, [text]);
 
   const addFiles = useCallback(
     (files: File[]) => {
@@ -183,6 +189,11 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
       onCancelEdit?.();
       return;
     }
+    if (e.key === "Escape" && replying) {
+      e.preventDefault();
+      onCancelReply?.();
+      return;
+    }
     if (e.key === "ArrowUp" && !text && !editing && pending.length === 0 && onEditLast) {
       e.preventDefault();
       onEditLast();
@@ -210,9 +221,7 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
   return (
     <div
       className={
-        compact
-          ? "flex-shrink-0 border-t bg-background px-3 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]"
-          : "flex-shrink-0 border-t bg-background px-3 md:px-5 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] md:pb-3"
+        "flex-shrink-0 border-t bg-background px-3 md:px-5 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] md:pb-3"
       }
       onDragOver={(e) => {
         if (!allowAttachments || editing) return;
@@ -239,6 +248,22 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
             onClick={onCancelEdit}
             className="ml-auto h-8 w-8 inline-flex items-center justify-center rounded-full hover:bg-muted"
             aria-label={t("chat.composer.cancelEditing")}
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
+
+      {replying && !editing && (
+        <div className="mb-2 flex items-center gap-1" data-testid="chat-replying">
+          <div className="min-w-0 flex-1">
+            <Quote quote={replying} currentUserId={currentUserId} />
+          </div>
+          <button
+            type="button"
+            onClick={onCancelReply}
+            className="h-10 w-10 shrink-0 inline-flex items-center justify-center rounded-full hover:bg-muted"
+            aria-label={t("chat.composer.cancelReply")}
           >
             <X className="w-4 h-4" />
           </button>
@@ -329,7 +354,7 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
           disabled={disabled}
           autoFocus={autoFocus}
           enterKeyHint={isTouchFirst() ? "enter" : "send"}
-          aria-describedby={compact ? undefined : `composer-hint-${channelKey}`}
+          aria-describedby={`composer-hint-${channelKey}`}
         />
         <EmojiPopover
           onPick={(emoji) => {
@@ -362,15 +387,13 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
           {saving ? <Loader2 className="w-4 h-4 animate-spin motion-reduce:animate-none" /> : <SendHorizontal className="w-[18px] h-[18px]" />}
         </button>
       </div>
-      {!compact && (
-        <p id={`composer-hint-${channelKey}`} className="hidden md:block truncate text-[11px] text-muted-foreground mt-1.5 pl-3">
-          {tRich("chat.composer.hint", {
-            enter: <kbd className="font-sans font-semibold">Enter</kbd>,
-            shiftEnter: <kbd className="font-sans font-semibold">Shift+Enter</kbd>,
-          })}
-          {onEditLast ? t("chat.composer.hintEditLast") : ""}
-        </p>
-      )}
+      <p id={`composer-hint-${channelKey}`} className="hidden md:block truncate text-[11px] text-muted-foreground mt-1.5 pl-3">
+        {tRich("chat.composer.hint", {
+          enter: <kbd className="font-sans font-semibold">Enter</kbd>,
+          shiftEnter: <kbd className="font-sans font-semibold">Shift+Enter</kbd>,
+        })}
+        {onEditLast ? t("chat.composer.hintEditLast") : ""}
+      </p>
     </div>
   );
 });
