@@ -290,7 +290,7 @@ await check("chat: it comes back with only what is new, whoever writes, and can 
   const answers = async (who) => ok(await call("GET", `/chat/channels/${ch}/messages`, who), "messages").find((m) => m.content === "late reply").replyTo;
   const mine = await answers("s1"), theirs = await answers("s2");
   expect(mine.gone === true && !mine.content && !mine.senderId && !mine.senderName, `what they deleted came along: ${JSON.stringify(mine)}`);
-  expect(theirs.content === "old" && theirs.senderId === u("s1") && !theirs.gone, `the other's quote: ${JSON.stringify(theirs)}`);
+  expect(theirs.content === "old" && theirs.senderId === "s1" && !theirs.gone, `the other's quote: ${JSON.stringify(theirs)}`);
   // Opened with "Message": listed again, empty; writing in it works; both may delete; the other's deletion is their own.
   await hide("s1", ch); expect((await dm("s1", "s2")) === ch, "another conversation"); c = await listed("s1", ch);
   expect(c && c.lastMessage === null && c.unreadCount === 0 && same(await reads("s1", ch), []), `opened again: ${JSON.stringify(c)}`);
