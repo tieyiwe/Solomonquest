@@ -1071,7 +1071,9 @@ export async function sendDepositLetters(p: AdmissionPaymentRow): Promise<number
   if (p.returned_mail === DUE && ["refund_owed", "refunded", "kept"].includes(p.status) && (await emailReturned(p))) sent++;
   if (p.received_mail === DUE && p.status === "paid") {
     const app = p.application_id ? must(await supabaseAdmin.from("student_applications").select("status").eq("id", p.application_id).maybeSingle()) : null;
-    if (app?.status !== "rejected" && (await emailReceived(p, app?.status === "approved"))) sent++;
+    // Accepted, and about to be admitted by this very payment (Stripe tells us again): one letter then, not two. A day at most.
+    const admittedSoon = !!p.accepted_at && app?.status !== "approved" && Date.now() - Date.parse(p.paid_at ?? "") < 86_400_000;
+    if (app?.status !== "rejected" && !admittedSoon && (await emailReceived(p, app?.status === "approved"))) sent++;
   }
   return sent;
 }

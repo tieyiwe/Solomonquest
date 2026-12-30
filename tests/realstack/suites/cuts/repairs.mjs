@@ -187,6 +187,9 @@ await check("letters: a deposit's say what is so now: none for a refund called o
   await run("declined, by hand", "declined, paid by hand", () => { sql(rejected); set("status = 'refund_owed', refund_cents = 12500, returned_mail = 'due', received_mail = 'due'"); }, "gil", 1);
   await run("declined, and asked for at Stripe", "declined, paid by card", () => { sql(rejected); set("status = 'refunding', refund_cents = 12500, returned_mail = 'due'"); stripe.refunds.set("pi_1", [{ id: "re_9", object: "refund", amount: 12500, currency: "usd", status: "succeeded", payment_intent: "pi_1" }]); }, "gil", 1);
   await run("from before: no mark", "declined, paid by hand", () => { sql(rejected); set("status = 'refund_owed', refund_cents = 12500"); }, "gil", 0);
+  // Accepted, and Stripe hasn't told us again yet: the admission and its receipt say it all. Not for ever.
+  await run("paid, about to be admitted", "card admission payment", () => set("status = 'paid', received_mail = 'due'"), "gil", 0);
+  await run("paid, never admitted", "card admission payment", () => { set("status = 'paid', received_mail = 'due'"); sql("update admission_payments set paid_at = now() - interval '25 hours'"); }, "gil", 1);
   await run("paid, waiting", "declined, paid by hand", () => set("received_mail = 'due'"), "gil", 1);
   expect(!wrong.length, wrong.join("\n    "));
 });

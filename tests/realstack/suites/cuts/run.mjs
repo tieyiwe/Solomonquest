@@ -114,6 +114,7 @@ const LETTERS = {
   "declined, paid by card": ["admission_payments", "returned_mail", "gil"],
   "declined, paid by hand": ["admission_payments", "returned_mail", "gil"],
 };
+// Accepted and not admitted yet, with Stripe not telling us again here: it waits for the admission (suite repairs).
 const about = { receipt_mail: /payment received/, received_mail: /received your payment/, returned_mail: /About your payment/ };
 for (const [name, [table, column, who]] of Object.entries(LETTERS)) {
   await check(`letters: ${name}: the ${column === "returned_mail" ? "refund letter" : "receipt"} goes out once, however it was cut off`, async () => {
@@ -123,7 +124,7 @@ for (const [name, [table, column, who]] of Object.entries(LETTERS)) {
       again: null, atLeast: 2,
       check: () => {
         const row = JSON.parse(one(`select coalesce((select to_jsonb(x) from ${table} x ${table === "admission_payments" ? "" : "where kind = 'payment'"} limit 1), 'null')`));
-        const happened = row && (column === "receipt_mail" || (column === "received_mail" ? row.status === "paid" : ["refunded", "refund_owed", "kept"].includes(row.status)));
+        const happened = row && (column === "receipt_mail" || (column === "received_mail" ? row.status === "paid" && !(row.accepted_at && !row.applied_at) : ["refunded", "refund_owed", "kept"].includes(row.status)));
         if (!happened) return got() > 0 && "a letter about money that isn't in the books";
         if (got() === 0 && String(row[column] ?? "").startsWith("sent:") && ++missing <= (name === "zelle course confirmed" ? 2 : 1)) return null;
         return got() !== 1 && `${got()} letters (${row[column]}): ${ctx.emails.map((m) => `${m.to} ${m.subject}`).join(", ")}`;
