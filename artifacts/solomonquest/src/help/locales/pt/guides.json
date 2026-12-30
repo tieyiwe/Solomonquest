@@ -1,4 +1,11 @@
 {
+  "Their courses": "Seus cursos",
+  "Tick the courses a new teacher will teach. They get them the moment they accept, so you don't have to come back.": "Marque os cursos que o novo professor vai lecionar. Ele os recebe no momento em que aceita, então você não precisa voltar.",
+  "You can change them later under Invitations, or pick the invited teacher in the course itself.": "Você pode mudá-los depois em Convites, ou escolher o professor convidado no próprio curso.",
+  "Courses they will teach (optional)": "Cursos que vai lecionar (opcional)",
+  "Algebra I": "Álgebra I",
+  "Algebra I, Geometry": "Álgebra I, Geometria",
+  "assign courses": "atribuir cursos",
   "student": "aluno",
   "admin": "administrador",
   "Give someone more than one role": "Dar mais de uma função a alguém",

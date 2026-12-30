@@ -90,7 +90,7 @@
         { "action": "Gusa Muhula mpya. Andika Jina (kwa mfano Muhula wa 1 2026), Tarehe ya kuanza na Tarehe ya kumalizika, chagua hali na uhifadhi.", "where": "Mihula na ratiba > Muhula mpya", "tip": "Kwa kawaida muhula mmoja tu ndio Unaendelea kwa wakati mmoja." },
         { "action": "Fungua Kozi na ugusa Unda kozi.", "where": "Kozi > Unda kozi" },
         { "action": "Andika Jina la kozi na, ukipenda, Msimbo wa kozi." },
-        { "action": "Chagua Mteue mwalimu, Programu (au iache kama kozi huru) na Muhula." },
+        { "action": "Chagua Mteue mwalimu, Programu (au iache kama kozi huru) na Muhula. Ambaye bado hajakubali anaonekana kama \"Amealikwa: barua pepe\" na anapata kozi akikubali." },
         { "action": "Si lazima: washa Darasa la moja kwa moja kupanga vipindi, na weka Uzito wa mahudhurio katika alama ya mwisho (%).", "tip": "0 inamaanisha mahudhurio hayaathiri alama." },
         { "action": "Washa Imechapishwa wanafunzi wanapopaswa kuiona kozi, kisha gusa Unda kozi.", "warning": "Wanafunzi hawaoni kozi ambazo hazijachapishwa, hata kama wamesajiliwa." },
         { "action": "Kagua muhula: gusa Tazama ratiba kuona madarasa yote yaliyomo.", "tip": "Wanafunzi na walimu wanaona kila muhula, mwanzo na mwisho wake na kozi zilizochapishwa chini ya Mihula kwenye menyu yao.", "where": "Mihula na ratiba > Tazama ratiba" }
@@ -101,7 +101,7 @@
         "Mwalimu anaiona kozi chini ya Kozi zangu."
       ],
       "problems": [
-        { "q": "Mwalimu haioni kozi.", "a": "Kagua Mteue mwalimu kwenye kozi. Mwalimu lazima awe amekubali mwaliko wake kwanza." },
+        { "q": "Mwalimu haioni kozi.", "a": "Angalia Mteue mwalimu kwenye kozi. Ikisema \"Amealikwa\", atapata kozi mara tu atakapokubali mwaliko wake." },
         { "q": "Nimefuta muhula kwa makosa.", "a": "Kozi zake hazifutwi, zinatenganishwa tu. Unda muhula tena na uweke Muhula kwenye kila kozi." },
         { "q": "Siwezi kufuta kozi.", "a": "Kufuta kozi huomba nenosiri lako kila mara baada ya kuthibitisha, ili kubofya kwa makosa kusifute chochote. Ikiwa bado ina wanafunzi, kazi au mahudhurio, kwanza utaona kilichomo, na ni msimamizi wa shule pekee anayeweza kuifuta; ili kuificha tu, acha kuichapisha. Haiwezi kutenduliwa: maudhui, matangazo na vikumbusho vyake hufutwa pamoja nayo. Alama za mwisho za wanafunzi hubaki kwenye nakala zao za alama, na ufutaji huandikwa kwenye Kumbukumbu za ukaguzi." },
         { "q": "Jaribio au kazi yenye alama imefutwa. Bado naweza kuiona?", "a": "Ndiyo, kwa mwaka mmoja. Fungua Kazi zilizofutwa kwenye menyu: utaona majibu, alama na maoni ya kila mwanafunzi, nani aliifuta na lini, na unaweza kuzipakua. Wasimamizi wa shule pekee ndio wanaoona ukurasa huu. Haiwezi kurudishwa kwenye kozi." },
@@ -145,7 +145,7 @@
       "steps": [
         { "action": "Fungua Watumiaji na uchague kichupo: Walimu, Wanafunzi au Wafanyakazi. Kitufe cha kualika hufuata kichupo.", "where": "Watumiaji" },
         { "action": "Gusa Alika mwalimu, Alika mwanafunzi au Alika mfanyakazi." },
-        { "action": "Andika barua pepe yake. Kwa mwanafunzi, chagua pia Programu; atasajiliwa kwenye kozi zake." },
+        { "action": "Andika barua pepe yake. Kwa mwanafunzi, chagua pia Programu; atasajiliwa kwenye kozi zake. Kwa mwalimu, unaweza pia kuweka alama kwenye kozi atakazofundisha.", "tip": "Mwalimu anapata kozi hizo mara tu anapokubali, si kabla, na anaziona anapoingia kwa mara ya kwanza. Huhitaji kurudi kwenye kozi. Kozi yenye mwalimu haiwezi kuwekwa alama: mwondoe mwalimu huyo kwanza." },
         { "action": "Gusa Tuma mwaliko. Atapokea barua pepe yenye kiungo cha kuunda akaunti." },
         { "action": "Fuatilia kwenye kichupo cha Mialiko: kila mmoja unaonyesha Inasubiri, Imekubaliwa au Imeisha muda.", "where": "Watumiaji > Mialiko", "tip": "Wanafunzi wapya huomba kupitia Udahili: huthibitisha barua pepe zao kwa nambari maalum na hupata akaunti unapoidhinisha. Alika mwanafunzi ni kwa wanafunzi wasiohitaji kuomba, kama wanaohamia." }
       ],
@@ -154,6 +154,8 @@
         "Mtu huyo anaonekana kwenye kichupo sahihi cha Watumiaji."
       ],
       "problems": [
+        { "q": "Ninachaguaje au kubadilisha kozi baada ya kutuma mwaliko?", "a": "Kwenye kichupo cha Mialiko, gusa \"Chagua kozi zake\" (au \"Atafundisha: ...\") chini ya barua pepe ya mwalimu. Unaweza pia kufungua kozi na kuchagua \"Amealikwa: barua pepe\" kwenye Mteue mwalimu. Njia zote mbili hufanya kazi hadi akubali." },
+        { "q": "Amekubali, lakini kozi moja haina mwalimu au ina mwingine.", "a": "Ulipata arifa inayoitaja: mtu mwingine alipewa kozi hiyo kabla hajakubali, au anasoma humo. Mwaliko haumnyang'anyi mtu yeyote kozi yake. Fungua kozi na uchague mwalimu." },
         { "q": "Inasema mialiko ya leo imekwisha.", "a": "Shule inaweza kutuma idadi fulani ya barua pepe za mialiko kwa siku. Iliyobaki inaweza kutumwa siku mpya inapoanza (saa sita usiku UTC); kwa shule kubwa sana, omba timu ya jukwaa iongeze kikomo." },
         { "q": "Hakupokea barua pepe.", "a": "Mwombe aangalie barua taka. Ikiwa inaonyesha Imeisha muda, futa mwaliko na utume mpya." },
         { "q": "Nimemwalika mtu kwa jukumu lisilo sahihi.", "a": "Futa mwaliko unaosubiri kwenye kichupo cha Mialiko na umwalike tena. Akishajiunga, tumia Majukumu na ruhusa kwenye safu yake." },

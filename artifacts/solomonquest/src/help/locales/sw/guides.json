@@ -1,4 +1,11 @@
 {
+  "Their courses": "Kozi zake",
+  "Tick the courses a new teacher will teach. They get them the moment they accept, so you don't have to come back.": "Weka alama kwenye kozi ambazo mwalimu mpya atafundisha. Anazipata mara tu anapokubali, kwa hiyo huhitaji kurudi.",
+  "You can change them later under Invitations, or pick the invited teacher in the course itself.": "Unaweza kuzibadilisha baadaye kwenye Mialiko, au kumchagua mwalimu aliyealikwa kwenye kozi yenyewe.",
+  "Courses they will teach (optional)": "Kozi atakazofundisha (si lazima)",
+  "Algebra I": "Aljebra I",
+  "Algebra I, Geometry": "Aljebra I, Jiometri",
+  "assign courses": "kupanga kozi",
   "student": "mwanafunzi",
   "admin": "msimamizi",
   "Give someone more than one role": "Mpe mtu zaidi ya jukumu moja",

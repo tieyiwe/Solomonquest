@@ -86,7 +86,10 @@ export function TourOverlay({ role, onClose, courses }: TourOverlayProps) {
       className="fixed inset-0 z-[9999] flex overflow-y-auto outline-none p-4 pb-[max(1rem,env(safe-area-inset-bottom))]"
       aria-hidden={closing || undefined}
       style={{
-        pointerEvents: closing ? "none" : undefined,
+        // Never undefined: an open dialog switches taps off for the whole page and
+        // back on for itself with this very property, so leaving it empty made
+        // every button of the tour dead to a finger or a mouse.
+        pointerEvents: closing ? "none" : "auto",
         background: "rgba(0,0,0,0.75)",
         backdropFilter: "blur(4px)",
         opacity: visible ? 1 : 0,
@@ -149,19 +152,21 @@ export function TourOverlay({ role, onClose, courses }: TourOverlayProps) {
         </div>
 
         {/* Progress dots */}
-        <div className="flex justify-center gap-1.5 py-4">
+        <div className="flex justify-center py-2">
           {steps.map((_, i) => (
             <button
               key={i}
               onClick={() => goTo(i, i > currentStep ? "forward" : "back")}
-              className={`rounded-full transition-all duration-200 ${
-                i === currentStep
-                  ? "w-5 h-2 bg-primary"
-                  : "w-2 h-2 bg-muted hover:bg-muted-foreground/30"
-              }`}
+              className="group flex h-9 min-w-6 items-center justify-center"
               aria-label={t("tour.goToStep", { n: i + 1 })}
               aria-current={i === currentStep ? "step" : undefined}
-            />
+            >
+              <span
+                className={`block h-2 rounded-full transition-all duration-200 ${
+                  i === currentStep ? "w-5 bg-primary" : "w-2 bg-muted-foreground/30 group-hover:bg-muted-foreground/50"
+                }`}
+              />
+            </button>
           ))}
         </div>
 

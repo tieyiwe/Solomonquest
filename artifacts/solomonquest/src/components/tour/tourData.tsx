@@ -293,8 +293,9 @@ export function teacherTourSteps(courses?: string[]): TourStep[] {
     tip: t(`tour.teacher.${mine}.tip`),
     illustration: (
       <div className="flex h-full gap-2">
-        <MiniSidebar links={teacherLinks()} active={1} />
-        <div className="flex-1 bg-muted/50 rounded-r-lg p-3 flex flex-col gap-2">
+        {/* A phone has no room for both, and no sidebar either: the classes are what matters. */}
+        <div className="hidden sm:block"><MiniSidebar links={teacherLinks()} active={1} /></div>
+        <div className="min-w-0 flex-1 bg-muted/50 rounded-lg sm:rounded-l-none p-3 flex flex-col gap-2">
           <p className="text-[10px] font-semibold text-foreground/80">{t("nav.myCourses")}</p>
           {mine === "noClasses" ? (
             <p className="rounded-lg border border-dashed border-border bg-card p-3 text-center text-[10px] text-muted-foreground">{t("teacher.overview.noCourses")}</p>

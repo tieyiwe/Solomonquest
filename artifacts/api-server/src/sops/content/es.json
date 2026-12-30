@@ -90,7 +90,7 @@
         { "action": "Toca Nuevo periodo. Escribe el Nombre (por ejemplo, Otoño 2026), la Fecha de inicio y la Fecha de fin, elige el estado y guarda.", "where": "Periodos y horarios > Nuevo periodo", "tip": "Por lo general, solo un periodo está Activo a la vez." },
         { "action": "Abre Cursos y toca Crear curso.", "where": "Cursos > Crear curso" },
         { "action": "Escribe el Título del curso y, si quieres, el Código del curso." },
-        { "action": "Elige Asignar docente, el Programa (o déjalo como curso independiente) y el Semestre / periodo." },
+        { "action": "Elige Asignar docente, el Programa (o déjalo como curso independiente) y el Semestre / periodo. Quien aún no ha aceptado aparece como \"Invitado: correo\" y recibe el curso cuando acepta." },
         { "action": "Opcional: activa Clase en vivo para programar sesiones y define el Peso de la asistencia en la calificación final (%).", "tip": "0 significa que la asistencia no afecta la calificación." },
         { "action": "Activa Publicado cuando los estudiantes deban ver el curso y toca Crear curso.", "warning": "Los estudiantes no ven los cursos sin publicar, aunque estén inscritos." },
         { "action": "Revisa el periodo: toca Ver horario para ver todas sus clases.", "tip": "Los estudiantes y profesores ven cada periodo, su inicio, su fin y sus cursos publicados en Periodos, en su menú.", "where": "Periodos y horarios > Ver horario" }
@@ -101,7 +101,7 @@
         "El docente ve el curso en Mis cursos."
       ],
       "problems": [
-        { "q": "El docente no ve el curso.", "a": "Revisa Asignar docente en el curso. El docente debe haber aceptado su invitación." },
+        { "q": "El docente no ve el curso.", "a": "Revisa Asignar docente en el curso. Si dice \"Invitado\", recibirá el curso en cuanto acepte su invitación." },
         { "q": "Eliminé un periodo por error.", "a": "Sus cursos no se eliminan, solo se desvinculan. Crea el periodo de nuevo y define el Semestre / periodo en cada curso." },
         { "q": "No puedo eliminar un curso.", "a": "Eliminar un curso siempre pide tu contraseña después de confirmar, para que un clic por error no elimine nada. Si todavía tiene estudiantes, tareas o asistencia, primero verás lo que contiene, y solo un administrador de la escuela puede eliminarlo; para solo ocultarlo, despublícalo. No se puede deshacer: su contenido, anuncios y recordatorios se eliminan con él. Las calificaciones finales de los estudiantes se quedan en sus expedientes, y la eliminación queda en el Registro de auditoría." },
         { "q": "Se eliminó un cuestionario o una tarea con notas. ¿Todavía puedo verlo?", "a": "Sí, durante un año. Abre Trabajos eliminados en el menú: ahí están las respuestas, la nota y los comentarios de cada estudiante, quién lo eliminó y cuándo, y puedes descargarlos. Solo los administradores de la escuela ven esta página. No se puede devolver al curso." },
@@ -145,7 +145,7 @@
       "steps": [
         { "action": "Abre Usuarios y elige la pestaña: Docentes, Estudiantes o Personal. El botón de invitación cambia según la pestaña.", "where": "Usuarios" },
         { "action": "Toca Invitar docente, Invitar estudiante o Invitar a personal." },
-        { "action": "Escribe su correo. Para un estudiante, elige también el Programa; quedará inscrito en sus cursos." },
+        { "action": "Escribe su correo. Para un estudiante, elige también el Programa; quedará inscrito en sus cursos. Para un docente, también puedes marcar los cursos que va a impartir.", "tip": "El docente recibe esos cursos en el momento en que acepta, no antes, y los ve la primera vez que entra. No tienes que volver al curso. Un curso que ya tiene docente no se puede marcar: quítale primero el docente." },
         { "action": "Toca Enviar invitación. Recibirá un correo con un enlace para crear su cuenta." },
         { "action": "Síguela en la pestaña Invitaciones: cada una aparece como Pendiente, Aceptado o Vencido.", "where": "Usuarios > Invitaciones", "tip": "Los nuevos estudiantes se postulan por Admisiones: confirman su correo con un código y reciben su cuenta cuando apruebas. Invitar estudiante es para quien no necesita postularse, como los traslados." }
       ],
@@ -154,6 +154,8 @@
         "La persona aparece en la pestaña correcta de Usuarios."
       ],
       "problems": [
+        { "q": "¿Cómo elijo o cambio los cursos después de enviar la invitación?", "a": "En la pestaña Invitaciones, toca \"Elegir sus cursos\" (o \"Impartirá: ...\") debajo del correo del docente. También puedes abrir el curso y elegir \"Invitado: correo\" en Asignar docente. Las dos formas sirven hasta que acepte." },
+        { "q": "Aceptó, pero uno de los cursos no tiene docente o tiene otro.", "a": "Recibiste una notificación con el nombre del curso: otra persona lo obtuvo antes de que aceptara, o el docente estudia en él. Una invitación nunca le quita un curso a nadie. Abre el curso y elige al docente." },
         { "q": "Dice que ya se usaron las invitaciones de hoy.", "a": "Una escuela puede enviar cierta cantidad de correos de invitación al día. El resto puede salir cuando empiece el nuevo día (medianoche UTC); si la escuela es muy grande, pide al equipo de la plataforma que suba el límite." },
         { "q": "No le llegó el correo.", "a": "Pídele que revise el correo no deseado. Si dice Vencido, elimina la invitación y envía una nueva." },
         { "q": "Invité a alguien con el rol equivocado.", "a": "Elimina la invitación pendiente en la pestaña Invitaciones e invítalo de nuevo. Si ya entró, usa Roles y permisos en su fila." },

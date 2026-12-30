@@ -90,7 +90,7 @@
         { "action": "Toque em Novo período letivo. Informe o Nome (por exemplo, 1º semestre 2026), a Data de início e a Data de término, escolha a situação e salve.", "where": "Períodos e horários > Novo período letivo", "tip": "Normalmente só um período fica Ativo por vez." },
         { "action": "Abra Cursos e toque em Criar curso.", "where": "Cursos > Criar curso" },
         { "action": "Informe o Título do curso e, se quiser, o Código do curso." },
-        { "action": "Escolha Designar professor, o Programa (ou deixe como curso avulso) e o Semestre / período." },
+        { "action": "Escolha Designar professor, o Programa (ou deixe como curso avulso) e o Semestre / período. Quem ainda não aceitou aparece como \"Convidado: e-mail\" e recebe o curso quando aceitar." },
         { "action": "Opcional: ative Aula ao vivo para agendar aulas online e defina o Peso da frequência na nota final (%).", "tip": "0 significa que a frequência não afeta a nota." },
         { "action": "Ative Publicado quando os alunos puderem ver o curso e toque em Criar curso.", "warning": "Alunos não veem cursos não publicados, mesmo estando matriculados." },
         { "action": "Confira o período: toque em Ver programação para ver todas as turmas dele.", "tip": "Alunos e professores veem cada período, seu início e término e os cursos publicados em Períodos, no menu deles.", "where": "Períodos e horários > Ver programação" }
@@ -101,7 +101,7 @@
         "O professor vê o curso em Meus cursos."
       ],
       "problems": [
-        { "q": "O professor não vê o curso.", "a": "Confira Designar professor no curso. O professor precisa ter aceitado o convite antes." },
+        { "q": "O professor não vê o curso.", "a": "Confira Designar professor no curso. Se aparecer \"Convidado\", a pessoa recebe o curso assim que aceitar o convite." },
         { "q": "Excluí um período letivo por engano.", "a": "Os cursos dele não são excluídos, só desvinculados. Crie o período de novo e defina o Semestre / período em cada curso." },
         { "q": "Não consigo excluir um curso.", "a": "Excluir um curso sempre pede sua senha depois de confirmar, para que um clique errado não exclua nada. Se ainda tiver alunos, tarefas ou frequência, você vê antes o que há nele, e só um administrador da escola pode excluí-lo; para apenas ocultá-lo, despublique-o. Não dá para desfazer: o conteúdo, os avisos e os lembretes são excluídos com ele. As notas finais dos alunos ficam nos históricos, e a exclusão fica no Registro de auditoria." },
         { "q": "Um questionário ou tarefa com notas foi excluído. Ainda posso ver?", "a": "Sim, por um ano. Abra Trabalhos excluídos no menu: lá estão as respostas, a nota e os comentários de cada aluno, quem excluiu e quando, e você pode baixar tudo. Só os administradores da escola veem essa página. Não dá para colocar de volta no curso." },
@@ -145,7 +145,7 @@
       "steps": [
         { "action": "Abra Usuários e escolha a aba: Professores, Alunos ou Funcionários. O botão de convite acompanha a aba.", "where": "Usuários" },
         { "action": "Toque em Convidar professor, Convidar aluno ou Convidar funcionário." },
-        { "action": "Digite o e-mail. Para um aluno, escolha também o Programa; ele será matriculado nos cursos desse programa." },
+        { "action": "Digite o e-mail. Para um aluno, escolha também o Programa; ele será matriculado nos cursos desse programa. Para um professor, você também pode marcar os cursos que ele vai lecionar.", "tip": "O professor recebe esses cursos no momento em que aceita, não antes, e os vê já no primeiro acesso. Você não precisa voltar ao curso. Um curso que já tem professor não pode ser marcado: retire primeiro o professor dele." },
         { "action": "Toque em Enviar convite. A pessoa recebe um e-mail com o link para criar a conta." },
         { "action": "Acompanhe na aba Convites: cada um aparece como Pendente, Aceito ou Expirado.", "where": "Usuários > Convites", "tip": "Novos alunos se candidatam por Admissões: confirmam o e-mail com um código e recebem a conta quando você aprova. Convidar aluno serve para quem não precisa se candidatar, como transferências." }
       ],
@@ -154,6 +154,8 @@
         "A pessoa aparece na aba certa de Usuários."
       ],
       "problems": [
+        { "q": "Como escolho ou mudo os cursos depois de enviar o convite?", "a": "Na aba Convites, toque em \"Escolher os cursos\" (ou \"Vai lecionar: ...\") abaixo do e-mail do professor. Você também pode abrir o curso e escolher \"Convidado: e-mail\" em Designar professor. As duas formas valem até a pessoa aceitar." },
+        { "q": "A pessoa aceitou, mas um dos cursos está sem professor ou com outro.", "a": "Você recebeu uma notificação com o nome do curso: outra pessoa ficou com ele antes do aceite, ou o professor estuda nele. Um convite nunca tira o curso de ninguém. Abra o curso e escolha o professor." },
         { "q": "Aparece que os convites de hoje acabaram.", "a": "Uma escola pode enviar uma certa quantidade de e-mails de convite por dia. Os demais podem sair quando o novo dia começar (meia-noite UTC); se a escola for muito grande, peça à equipe da plataforma para aumentar o limite." },
         { "q": "A pessoa não recebeu o e-mail.", "a": "Peça que confira a caixa de spam. Se aparecer Expirado, exclua o convite e envie outro." },
         { "q": "Convidei alguém com a função errada.", "a": "Exclua o convite pendente na aba Convites e convide de novo. Depois que a pessoa entrar, use Funções e permissões na linha dela." },

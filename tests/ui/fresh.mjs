@@ -81,7 +81,7 @@ export async function freshJourneys(env) {
     try {
       const row = page.locator("text=Qxfresh Newcomer >> visible=true").first();
       expect((await row.count()) === 0, "already there");
-      await page.getByRole("tab").nth(4).click();
+      await page.getByRole("tab").last().click();
       await page.locator(`text=${mail} >> visible=true`).first().waitFor();
       // They accept while the admin looks at the invitations.
       sql(`insert into auth.users (id, email) values ('${who}', '${mail}') on conflict do nothing;

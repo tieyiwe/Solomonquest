@@ -389,6 +389,11 @@ export async function stepJourneys(env) {
         const r = await b.boundingBox();
         say(r && r.y >= 0 && r.y + r.height <= 320, `${who}: sideways, "${(await b.innerText()) || (await b.getAttribute("aria-label"))}" can't be reached (${r && Math.round(r.y)}px)`);
       }
+      // With a finger, not only with the keyboard: Next, then the last dot.
+      const said = await card.locator("h2").innerText();
+      await card.locator("button").last().tap({ timeout: 4000 }).catch((e) => issues.push(`${who}: Next can't be tapped (${e.message.split("\n")[0]})`));
+      await page.waitForTimeout(700);
+      say((await card.locator("h2").innerText()) !== said, `${who}: a tap on Next does nothing`);
       await page.keyboard.press("Escape");
       await card.waitFor({ state: "detached", timeout: 2500 }).catch(() => issues.push(`${who}: Escape doesn't skip it`));
       c.__problems.length = 0;
