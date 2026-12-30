@@ -223,7 +223,7 @@ async function candidates(schoolId: string, ownerId: string | null) {
 }
 
 /** E-mail + in-app notice to the school's owner (whatever their settings: a security notice). */
-function tellOwner(school: SchoolRow, type: string, title: ReturnType<typeof msg>, body: ReturnType<typeof msg>, link = "/dashboard/admin/settings?tab=school"): void {
+function tellOwner(school: SchoolRow, type: string, title: ReturnType<typeof msg>, body: ReturnType<typeof msg>, about: string | null | undefined, link = "/dashboard/admin/settings?tab=school"): void {
   if (!school.owner_id) return;
   deliver({
     recipients: [{ userId: school.owner_id }],
@@ -234,6 +234,7 @@ function tellOwner(school: SchoolRow, type: string, title: ReturnType<typeof msg
     body,
     link,
     schoolId: school.id,
+    about: [about],
   }).catch((err) => logger.error({ err }, `[ownership] ${type} notice failed`));
 }
 
@@ -294,7 +295,7 @@ router.post("/schools/:id/transfer-code/reveal", requireAuth, async (req: Authen
       targetName: school.name,
       metadata: { as: access.as, version, firstUse: created },
     });
-    tellOwner(school, "transfer_code_viewed", msg("notifications.ownership.code_viewed_title"), msg("notifications.ownership.code_viewed_body", { school: school.name, name: viewer }));
+    tellOwner(school, "transfer_code_viewed", msg("notifications.ownership.code_viewed_title"), msg("notifications.ownership.code_viewed_body", { school: school.name, name: viewer }), req.userId);
     res.setHeader("Cache-Control", "no-store");
     res.json({ code, hideAfterSeconds: REVEAL_SECONDS });
   } catch (err) {
@@ -320,7 +321,7 @@ router.post("/schools/:id/transfer-code/regenerate", requireAuth, async (req: Au
       targetName: school.name,
       metadata: { as: access.as, version },
     });
-    tellOwner(school, "transfer_code_changed", msg("notifications.ownership.code_changed_title"), msg("notifications.ownership.code_changed_body", { school: school.name, name: actor }));
+    tellOwner(school, "transfer_code_changed", msg("notifications.ownership.code_changed_title"), msg("notifications.ownership.code_changed_body", { school: school.name, name: actor }), req.userId);
     res.setHeader("Cache-Control", "no-store");
     res.json({ code, hideAfterSeconds: REVEAL_SECONDS });
   } catch (err) {
@@ -411,6 +412,7 @@ router.post("/schools/:id/ownership-transfer", requireAuth, async (req: Authenti
       body: msg("notifications.ownership.request_body", { school: school.name, name: ownerName, hours: TRANSFER_TTL_HOURS }),
       link: `/ownership-transfer/${t.id}`,
       schoolId: school.id,
+      about: [req.userId],
     }).catch((err) => logger.error({ err }, "[ownership] request notice failed"));
     res.status(201).json({ pending: await transferView(t) });
   } catch (err) {
@@ -535,7 +537,7 @@ router.post("/ownership-transfers/:id/accept", requireAuth, async (req: Authenti
             targetName: school.name,
             metadata: { transferId: t.id, reason: "too_many_wrong_codes", attempts: r.attempts },
           });
-          tellOwner(school, "ownership_transfer_wrong_codes", msg("notifications.ownership.wrong_codes_title"), msg("notifications.ownership.wrong_codes_body", { school: school.name, name, count: MAX_WRONG_CODES }), "/dashboard/admin/danger-zone");
+          tellOwner(school, "ownership_transfer_wrong_codes", msg("notifications.ownership.wrong_codes_title"), msg("notifications.ownership.wrong_codes_body", { school: school.name, name, count: MAX_WRONG_CODES }), req.userId, "/dashboard/admin/danger-zone");
         }
         res.status(403).json({ code: "too_many_wrong_codes", error: "Too many wrong codes: this transfer was cancelled. The owner has been told." });
         return;
@@ -602,6 +604,7 @@ async function announceDone(school: SchoolRow, newOwner: string, oldOwner: strin
     deliver({
       ...common,
       recipients: [{ userId: oldOwner }],
+      about: [newOwner],
       title: msg("notifications.ownership.title"),
       body: msg(how === "accepted" ? "notifications.ownership.body_old" : "notifications.ownership.body_old_support", { school: school.name, name: newName }),
     }).catch((err) => logger.error({ err }, "[ownership] previous owner notice failed"));

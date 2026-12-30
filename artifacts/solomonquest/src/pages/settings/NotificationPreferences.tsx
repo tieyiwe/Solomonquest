@@ -47,6 +47,7 @@ interface NotificationPrefs {
   inApp: boolean;
   email: boolean;
   chatMessages: boolean;
+  chatEmails: boolean;
   forumActivity: boolean;
   assignmentUpdates: boolean;
   gradeNotifications: boolean;
@@ -63,6 +64,8 @@ const defaultPrefs: NotificationPrefs = {
   inApp: true,
   email: true,
   chatMessages: true,
+  // The one that is off until it is switched on, as on the server (chatEmailOn, lib/notifications.ts).
+  chatEmails: false,
   forumActivity: true,
   assignmentUpdates: true,
   gradeNotifications: true,
@@ -84,6 +87,7 @@ const API_KEY: Record<keyof NotificationPrefs, string> = {
   inApp: "in_app",
   email: "email",
   chatMessages: "chat",
+  chatEmails: "chat_email",
   forumActivity: "forum",
   assignmentUpdates: "assignments",
   gradeNotifications: "grades",
@@ -257,12 +261,21 @@ function NotificationPreferencesContent() {
     label: string;
     description: string;
     icon: React.ReactNode;
+    disabled?: boolean;
   }[] = [
     {
       id: "chatMessages",
       label: t("settings.items.chatMessages.label"),
       description: t("settings.items.chatMessages.description"),
       icon: <MessageSquare className="h-4 w-4" />,
+    },
+    {
+      id: "chatEmails",
+      label: t("settings.items.chatEmails.label"),
+      description: t("settings.items.chatEmails.description"),
+      icon: <Mail className="h-4 w-4" />,
+      // Nothing to choose while e-mail or chat is off altogether.
+      disabled: !prefs.email || !prefs.chatMessages,
     },
     {
       id: "forumActivity",
@@ -414,7 +427,7 @@ function NotificationPreferencesContent() {
                     description={item.description}
                     icon={item.icon}
                     checked={prefs[item.id]}
-                    disabled={saving}
+                    disabled={saving || item.disabled}
                     onToggle={() => toggle(item.id)}
                   />
                 </div>

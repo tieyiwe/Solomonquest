@@ -1102,7 +1102,8 @@
         "Sabes quién puede ver qué y cómo informar de un problema."
       ],
       "problems": [
-        { "q": "Un padre pregunta por un estudiante con el que no está vinculado.", "a": "No compartas nada. Pídele que contacte con la secretaría de la escuela, que vincula a los padres con sus hijos." }
+        { "q": "Un padre pregunta por un estudiante con el que no está vinculado.", "a": "No compartas nada. Pídele que contacte con la secretaría de la escuela, que vincula a los padres con sus hijos." },
+        { "q": "¿Cuánto tiempo guarda SolomonQuest los datos de las personas?", "a": "Las conversaciones con el asistente de IA se borran después de un año. Las direcciones de correo se quitan del Registro de auditoría después de un año; lo que pasó se queda. Las calificaciones anteriores importadas de alguien que nunca se unió se quedan, pero su correo se vuelve ilegible después de un año. Cuando una cuenta se elimina para siempre, también se borran las notificaciones que otras personas tienen sobre ella. Las notificaciones antiguas que no registran de quién tratan no se pueden encontrar así: se borran a los 90 días si se leyeron, y después de un año si no." }
       ]
     },
     "owner-allow-admins": {

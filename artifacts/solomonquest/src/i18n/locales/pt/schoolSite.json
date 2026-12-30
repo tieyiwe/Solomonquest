@@ -230,7 +230,12 @@
     "contactToPay": "Fale com {{school}} para pagar a taxa de inscrição.",
     "privateLink": "O link desta página é pessoal: quem o tiver pode ver a situação da sua inscrição. Não o compartilhe.",
     "unreachableTitle": "Não foi possível carregar a sua candidatura",
-    "unreachableBody": "A página não pôde ser carregada agora. Verifique a sua ligação e tente novamente daqui a pouco. O seu link não mudou."
+    "unreachableBody": "A página não pôde ser carregada agora. Verifique a sua ligação e tente novamente daqui a pouco. O seu link não mudou.",
+    "expiredTitle": "Fechada para proteger os seus dados",
+    "expiredBody": "Esta página ficou 30 minutos sem uso, por isso os seus dados foram apagados deste aparelho. Para ver a sua inscrição de novo, abra o link pessoal do e-mail de \"inscrição recebida\" ou cole-o aqui.",
+    "linkLabel": "Link pessoal do seu e-mail",
+    "linkOpen": "Abrir a minha inscrição",
+    "linkWrong": "Este não é o link pessoal. Copie o link inteiro do e-mail."
   },
   "standalone": {
     "eyebrow": "Faça um curso",

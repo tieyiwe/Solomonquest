@@ -112,6 +112,7 @@ export const visitorGuides: Guide[] = [
       { problem: "I'm asked to pay to complete the application", fix: "Some schools ask for the registration fee, or a share of the tuition from a sponsor, with the application or after approval. Your application's page shows the amount, how to pay it and whether it is refundable. It is taken off the tuition bill." },
       { problem: "The code didn't arrive", fix: "Check your spam folder. You can ask for a new code after a minute, up to five times an hour." },
       { problem: "Where do I see what happened to my application?", fix: "Open the private link in your \"Application received\" email. It shows the status and, if there's a fee, how to pay it." },
+      { problem: "My application's page says it was closed", fix: "After 30 minutes without use it clears your details from the device, in case someone else uses it. Open the private link in your email again, or paste it on that page." },
       { problem: "I can't see any courses", fix: "The school hasn't published courses for applicants yet. Contact the school directly." },
     ],
     related: ["find-a-school", "accept-an-invite"],

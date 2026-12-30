@@ -30,6 +30,31 @@ export async function bellJourneys(env) {
   const dialog = (page) => page.getByTestId("notification-detail");
   const LONG = `${"All of the news in one long paragraph. ".repeat(12)}QXN-THE-END`;
 
+  for (const [dev, lang] of [["iPhone SE", "sw"], ["Desktop", "en"]]) {
+    await check(`e-mails about group chats are off on the settings page until switched on, stay on after a reload, and other switches don't touch them (${dev}, ${lang})`, async () => {
+      sql(`update profiles set notification_prefs = null where id = '${u("adminA")}'`);
+      const saved = () => one(`select coalesce(notification_prefs->>'chat_email', 'none') || '/' || coalesce(notification_prefs->>'forum', 'none') from profiles where id = '${u("adminA")}'`);
+      await visit(dev, lang, "adminA", "/settings/notifications", async (page) => {
+        const on = async (id) => (await page.locator(`#${id}`).getAttribute("aria-checked")) === "true";
+        const flip = async (id) => { const done = page.waitForResponse((r) => /notification-prefs/.test(r.url()) && r.request().method() === "PUT"); await page.locator(`#${id}`).click(); await done; await settle(page, 300); };
+        await page.locator("#chatEmails").waitFor();
+        expect(!(await on("chatEmails")) && (await on("chatMessages")) && (await on("email")), "the switches of someone who never chose");
+        await flip("forumActivity");
+        expect(saved() === "false/false", `another switch: ${saved()}`);
+        await flip("chatEmails");
+        expect(saved() === "true/false", `switched on: ${saved()}`);
+        await page.reload({ waitUntil: "load" }); await page.locator("#chatEmails").waitFor(); await settle(page, 500);
+        expect(await on("chatEmails"), "forgotten after a reload");
+        await flip("email");
+        expect(await page.locator("#chatEmails").isDisabled(), "a choice that does nothing while e-mail is off");
+        const w = await page.evaluate(() => [document.documentElement.scrollWidth, innerWidth]);
+        expect(w[0] <= w[1] + 1, `sideways ${w}`);
+        await page.screenshot({ path: path.join(SHOTS, `chat-emails-${lang}.png`), fullPage: true });
+      });
+      sql(`update profiles set notification_prefs = null where id = '${u("adminA")}'`);
+    });
+  }
+
   for (const [dev, lang] of [["iPhone SE", "fr"], ["Desktop", "en"]]) {
     await check(`an announcement tapped on the page it links to opens with all of its words (${dev}, ${lang})`, async () => {
       note("adminA", "QXN Snow day", `${LONG.slice(0, 297)}...`, `/dashboard/admin?school=${u("sA")}`, { fullText: LONG });

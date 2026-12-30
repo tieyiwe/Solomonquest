@@ -335,7 +335,8 @@ await check("forum: people who left the course or the school hear nothing; new c
 await check("chat: one unread notification and one e-mail per channel until it is read", async () => {
   sql(`insert into chat_channels (id, school_id, name, type, created_by) values ('${u("ch1")}', '${u("sA")}', 'Biology chat', 'public', '${u("tA")}');
        insert into chat_channel_members (channel_id, user_id) values ('${u("ch1")}', '${u("tA")}'), ('${u("ch1")}', '${u("s1")}'), ('${u("ch1")}', '${u("s2")}')`);
-  setPrefs("s2", { in_app: false });
+  setPrefs("s1", { chat_email: true });
+  setPrefs("s2", { in_app: false, chat_email: true });
   for (const c of ["one", "two", "three"]) ok(await call("POST", "/chat/channels/ch1/messages", "tA", { content: `msg ${c}` }), "send");
   await quiet();
   const s1 = rowsOfType("chat_message").filter((r) => r.user === "s1");
@@ -357,9 +358,69 @@ await check("chat: one unread notification and one e-mail per channel until it i
   schoolNamedEverywhere();
 });
 
+await check("chat: a message in a group chat is e-mailed only to people who switched that on; the settings page says what the server does; one-to-one messages and mentions are e-mailed as before", async () => {
+  sql(`insert into chat_channels (id, school_id, name, type, created_by) values ('${u("chG")}', '${u("sA")}', 'Everyone', 'public', '${u("tA")}'), ('${u("chP")}', '${u("sA")}', 'Direct', 'direct', '${u("tA")}');
+       insert into chat_channel_members (channel_id, user_id) values ${["tA", "s1", "s2", "sMul", "p1", "mAdm"].map((x) => `('${u("chG")}', '${u(x)}')`).join(", ")}, ('${u("chP")}', '${u("tA")}'), ('${u("chP")}', '${u("s1")}')`);
+  const prefsOf = async (who) => ok(await call("GET", "/users/me/notification-prefs", who), "prefs").notification_prefs;
+  setPrefs("s1", {}); // never chose
+  setPrefs("s2", { email: true, chat: true, forum: false }); // saved the page before the switch existed, chat on
+  setPrefs("sMul", { chat_email: true, chat: true }); // switched it on; works in another school right now
+  setPrefs("p1", { chat: false, chat_email: true }); // chat off altogether
+  setPrefs("mAdm", { chat: true, chat_email: false });
+  expect((await prefsOf("s1")).chat_email === false && (await prefsOf("s2")).chat_email === true && (await prefsOf("mAdm")).chat_email === false, "the page's default isn't the server's: " + JSON.stringify([await prefsOf("s1"), await prefsOf("s2")]));
+  ok(await call("POST", "/chat/channels/chG/messages", "tA", { content: "to everyone" }), "send");
+  await until(() => rowsOfType("chat_message").length >= 4, "the notices");
+  await quiet();
+  sameSet(rowsOfType("chat_message").map((r) => r.user), ["s1", "s2", "sMul", "mAdm"], "in-app, as before");
+  sameSet(emails.map((m) => m.to), ["s2@x.test", "smul@x.test"], "e-mails about a group chat");
+  // A page from before the switch sends everything it knows, chat on: nobody is switched on by that.
+  ok(await call("PUT", "/users/me/notification-prefs", "s1", { in_app: true, email: true, chat: true, forum: true }), "an old page saves");
+  expect((await prefsOf("s1")).chat_email === false, "an old page switched it on");
+  ok(await call("PUT", "/users/me/notification-prefs", "s2", { chat: true, forum: true }), "an old page saves");
+  expect((await prefsOf("s2")).chat_email === true, "a choice made earlier was lost");
+  // One to one, and a mention in the forum: nothing changed for someone who never chose.
+  setPrefs("s1", {});
+  ok(await call("POST", "/chat/channels/chP/messages", "tA", { content: "just you" }), "direct");
+  await until(() => mailsTo("s1@x.test").length === 1, "the e-mail about a direct message");
+  ok(await call("POST", "/messages", "tA", { to_user_id: u("s1"), subject: "Hello", body: "A message" }), "message");
+  await until(() => mailsTo("s1@x.test").length === 2, "the e-mail about a message");
+  // Switched on and off on the page.
+  ok(await call("PUT", "/users/me/notification-prefs", "s1", { chat_email: true }), "on");
+  sql(`delete from notifications`); emails.length = 0;
+  sql(`update profiles set notification_prefs = '{"chat_email": false, "chat": true}' where id = '${u("s2")}'`);
+  ok(await call("POST", "/chat/channels/chG/messages", "tA", { content: "again" }), "send");
+  await until(() => mailsTo("s1@x.test").length === 1, "the e-mail asked for");
+  await quiet();
+  expect(mailsTo("s2@x.test").length === 0, "switched off, still e-mailed");
+});
+
+await check("a notice says by id whom it is about, for the day that account is deleted: a parent's child, who wrote, who handed in, who applied", async () => {
+  const about = (type, who) => rows(`type = '${type}'`).filter((r) => r.user === who).map((r) => (r.meta?.about ?? []).map(al).join("+")).join(",");
+  sql(`insert into chat_channels (id, school_id, name, type, created_by) values ('${u("chW")}', '${u("sA")}', 'Who', 'public', '${u("tA")}');
+       insert into chat_channel_members (channel_id, user_id) values ('${u("chW")}', '${u("s1")}'), ('${u("chW")}', '${u("s2")}'), ('${u("chW")}', '${u("tA")}')`);
+  ok(await call("POST", "/chat/channels/chW/messages", "s2", { content: "hi" }), "send");
+  await until(() => about("chat_message", "s1"), "the notice");
+  expect(about("chat_message", "s1") === "s2", "chat: " + about("chat_message", "s1"));
+  // Another person writes before it is read: the one notice is about them now.
+  ok(await call("POST", "/chat/channels/chW/messages", "tA", { content: "me too" }), "send");
+  await until(() => about("chat_message", "s1") === "tA", "the notice about the last writer");
+  ok(await call("POST", "/messages", "s2", { to_user_id: u("tA"), subject: "Hello", body: "A message" }), "message");
+  await until(() => about("new_message", "tA") === "s2", "new_message: " + about("new_message", "tA"));
+  sql(`insert into assignments (id, course_id, title, points_possible, is_published) values ('${u("asgW")}', '${u("cA")}', 'Who quiz', 10, true);
+       insert into submissions (id, assignment_id, student_id, status, content, submitted_at) values ('${u("subW")}', '${u("asgW")}', '${u("s1")}', 'submitted', 'x', now())`);
+  ok(await call("PATCH", "/submissions/subW/grade", "tA", { grade: 9 }), "grade");
+  await until(() => rowsOfType("grade").length >= 2, "the parent's and the student's");
+  expect(about("grade", "p1") === "s1" && about("grade", "s1") === "", `grade: parent [${about("grade", "p1")}], the student themself [${about("grade", "s1")}]`);
+  // An announcement reaches a parent through a child, and isn't about the child.
+  ok(await call("POST", "/announcements", "adminA", { title: "Snow", content: "Closed" }), "announcement");
+  await until(() => rowsOfType("announcement").some((r) => r.user === "p1"), "the announcement");
+  expect(about("announcement", "p1") === "", "an announcement would go with one child's account: " + about("announcement", "p1"));
+});
+
 await check("chat: a conversation both are reading doesn't send an e-mail for every message; ten sent at once make one", async () => {
   sql(`insert into chat_channels (id, school_id, name, type, created_by) values ('${u("chB")}', '${u("sA")}', 'Burst', 'public', '${u("tA")}'), ('${u("chL")}', '${u("sA")}', 'Live', 'public', '${u("tA")}');
        insert into chat_channel_members (channel_id, user_id) values ('${u("chB")}', '${u("tA")}'), ('${u("chB")}', '${u("s1")}'), ('${u("chL")}', '${u("tA")}'), ('${u("chL")}', '${u("s1")}')`);
+  setPrefs("s1", { chat_email: true });
   await Promise.all(Array.from({ length: 10 }, (_, i) => call("POST", "/chat/channels/chB/messages", "tA", { content: `at once ${i}` })));
   await quiet();
   expect(rowsOfType("chat_message").filter((r) => r.user === "s1").length === 1, `ten at once made ${rowsOfType("chat_message").filter((r) => r.user === "s1").length} notices`);

@@ -177,7 +177,7 @@ router.patch("/prior-grades/:id", requireAuth, async (req: AuthenticatedRequest,
   const { data, error } = await supabaseAdmin
     .from("prior_course_grades")
     .update({
-      ...priorRowValues(fields, { studentId: before.studentId, pendingEmail: before.pendingEmail }),
+      ...priorRowValues(fields, { studentId: before.studentId, pendingEmail: (row.pending_email as string | null) ?? null }),
       updated_by: req.userId ?? null,
       updated_at: new Date().toISOString(),
     })

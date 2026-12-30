@@ -312,6 +312,7 @@ router.post(
               category: "tuition",
               transactional: true,
               dedupeKey: `tuition_overpaid:${reference}`,
+              about: [studentId],
               metadata: { studentId, paymentId, ledgerEntryId: entry.id },
             });
             logger.warn({ paymentId, installmentId, extra }, "Stripe tuition payment beyond the balance: kept as credit");

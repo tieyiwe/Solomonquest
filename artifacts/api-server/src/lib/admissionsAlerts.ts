@@ -68,12 +68,17 @@ export async function alertAdmissions(opts: {
   /** Defaults to the application in Admissions. */
   link?: string;
   metadata?: Record<string, unknown>;
+  /** Who it names, besides the applicant (looked up from the application). */
+  about?: readonly (string | null | undefined)[];
   /** Throws when nobody could be told. */
   orThrow?: boolean;
 }): Promise<void> {
   try {
     const userIds = await admissionsRecipients(opts.schoolId);
     if (!userIds.length) return;
+    const applicant = opts.applicationId
+      ? (await supabaseAdmin.from("student_applications").select("applicant_id").eq("id", opts.applicationId).maybeSingle()).data?.applicant_id as string | null | undefined
+      : null;
     await deliver({
       recipients: userIds.map((userId) => ({ userId })),
       type: opts.type,
@@ -86,6 +91,7 @@ export async function alertAdmissions(opts: {
       membersOnly: true,
       orThrow: opts.orThrow,
       dedupeKey: opts.dedupeKey ?? (opts.applicationId ? `admissions:${opts.type}:${opts.applicationId}` : undefined),
+      about: [applicant, ...(opts.about ?? [])],
       metadata: { ...(opts.applicationId ? { applicationId: opts.applicationId } : {}), ...(opts.metadata ?? {}) },
     });
   } catch (err) {

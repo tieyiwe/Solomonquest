@@ -291,6 +291,7 @@ router.post("/schools/create", requireAuth, async (req: AuthenticatedRequest, re
     notifyUsers({
       userIds: superAdminIds,
       type: "school_created",
+      about: [req.userId],
       category: "platform",
       title: msg("notifications.school_created.title"),
       body: creatorName && creator?.email

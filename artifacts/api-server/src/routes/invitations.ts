@@ -1136,6 +1136,7 @@ function notifyInviterOfAcceptance(invitation: Record<string, unknown>, joinedUs
       link: "/dashboard/admin/users",
       schoolId,
       membersOnly: ["admin"],
+      about: [joinedUserId],
       metadata: { invitationId: invitation.id, userId: joinedUserId },
       dedupeKey: `invitation_accepted:${String(invitation.id)}`,
     });

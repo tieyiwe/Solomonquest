@@ -252,7 +252,7 @@ router.post("/parent-digest/test", requireAuth, async (req: AuthenticatedRequest
     title: `[Test] ${inApp.title}`,
     body: inApp.body,
     link: inApp.link,
-    metadata: { digestTest: true, schoolId },
+    metadata: { digestTest: true, schoolId, about: [studentId] },
     is_read: false,
   });
   let email: "sent" | "not_configured" | "no_address" | "failed" = "not_configured";

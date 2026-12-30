@@ -230,7 +230,12 @@
     "contactToPay": "Comuníquese con {{school}} para pagar la cuota de solicitud.",
     "privateLink": "El enlace de esta página es personal: cualquiera que lo tenga puede ver el estado de su solicitud. No lo comparta.",
     "unreachableTitle": "No pudimos cargar su solicitud",
-    "unreachableBody": "La página no se pudo cargar en este momento. Revise su conexión e inténtelo de nuevo en un momento. Su enlace no ha cambiado."
+    "unreachableBody": "La página no se pudo cargar en este momento. Revise su conexión e inténtelo de nuevo en un momento. Su enlace no ha cambiado.",
+    "expiredTitle": "Página cerrada para proteger sus datos",
+    "expiredBody": "Esta página estuvo 30 minutos sin uso, por eso sus datos se borraron de este dispositivo. Para volver a ver su solicitud, abra el enlace personal del correo de \"solicitud recibida\" o péguelo aquí.",
+    "linkLabel": "Enlace personal de su correo",
+    "linkOpen": "Abrir mi solicitud",
+    "linkWrong": "Ese no es el enlace personal. Copie el enlace completo del correo."
   },
   "standalone": {
     "eyebrow": "Inscríbase en un curso",

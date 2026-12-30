@@ -723,7 +723,7 @@ export async function executeRun(runId: string, schoolId: string, settings: Dige
         title: n.title,
         body: n.body,
         link: n.link,
-        metadata: { digestRunId: runId, schoolId, studentIds: d.children.map((c) => c.studentId) },
+        metadata: { digestRunId: runId, schoolId, studentIds: d.children.map((c) => c.studentId), about: d.children.map((c) => c.studentId) },
         is_read: false,
       };
     });

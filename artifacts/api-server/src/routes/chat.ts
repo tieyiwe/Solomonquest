@@ -2,7 +2,7 @@ import { Router, type IRouter } from "express";
 import { ATTACHMENT_MAX_BYTES, singleAttachment } from "../lib/uploadLimits";
 import { randomUUID } from "node:crypto";
 import { supabaseAdmin } from "../lib/supabase";
-import { must, mustIfThere } from "../lib/must";
+import { again, must, mustIfThere } from "../lib/must";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { isViewOnly } from "../lib/viewSession";
 import { isFeatureEnabled, requireSchoolFeature } from "../lib/featureFlags";
@@ -1201,10 +1201,13 @@ async function notifyOtherChannelMembers(
   senderName: string,
   content: string | Localized
 ): Promise<void> {
-  const [{ data: members }, { data: channel }] = await Promise.all([
-    supabaseAdmin.from("chat_channel_members").select("user_id").eq("channel_id", channelId),
-    supabaseAdmin.from("chat_channels").select("school_id, type, program_id").eq("id", channelId).maybeSingle(),
-  ]);
+  // Asked again when there is no answer: without its channel, a message went out
+  // unchecked (to people who have left the school) and as if it were a private one.
+  const [members, channel] = await again(() => Promise.all([
+    supabaseAdmin.from("chat_channel_members").select("user_id").eq("channel_id", channelId).then(must),
+    supabaseAdmin.from("chat_channels").select("school_id, type, program_id").eq("id", channelId).maybeSingle().then(must),
+  ]));
+  if (!channel) return;
 
   let recipientIds = (members ?? [])
     .map((m: Record<string, unknown>) => m.user_id as string)
@@ -1219,10 +1222,10 @@ async function notifyOtherChannelMembers(
   if (channelSchoolId && recipientIds.length > 0) {
     let open: Set<string>;
     try {
-      const [{ data: profiles }, roles] = await Promise.all([
-        supabaseAdmin.from("profiles").select("id, role").in("id", recipientIds),
+      const [profiles, roles] = await again(() => Promise.all([
+        supabaseAdmin.from("profiles").select("id, role").in("id", recipientIds).then(must),
         schoolRolesOf(recipientIds, channelSchoolId),
-      ]);
+      ]));
       const supers = new Set((profiles ?? []).filter((p) => p.role === "super_admin").map((p) => p.id as string));
       open = new Set(recipientIds.filter((id) => roles.has(id) || supers.has(id)));
     } catch {
@@ -1232,9 +1235,10 @@ async function notifyOtherChannelMembers(
     // ...and nor do students (or parents) who no longer take the channel's program.
     if (channel?.type === "program" && typeof channel.program_id === "string" && recipientIds.length > 0) {
       try {
-        const roles = await schoolRolesOf(recipientIds, channelSchoolId);
+        const programId = channel.program_id;
+        const roles = await again(() => schoolRolesOf(recipientIds, channelSchoolId));
         const learners = new Set(recipientIds.filter((id) => roles.get(id) === "student" || roles.get(id) === "parent"));
-        const taking = await whoTakesProgram(channel.program_id, [...learners]);
+        const taking = await again(() => whoTakesProgram(programId, [...learners]));
         recipientIds = recipientIds.filter((id) => !learners.has(id) || taking.has(id));
       } catch {
         recipientIds = []; // a failed lookup notifies nobody rather than someone who left
@@ -1254,11 +1258,14 @@ async function notifyOtherChannelMembers(
     body: preview,
     link: `/chat?channel=${channelId}`,
     schoolId: channelSchoolId,
+    about: [senderId],
     metadata: { channelId },
     // A busy channel: one unread notification per person, updated with the
     // latest message, and one e-mail until they've read it (it used to be a
     // row and an e-mail to every member for every single message).
     collapseKey: `chat:${channelId}`,
+    // By e-mail only to those who asked for it; a one-to-one message always.
+    groupChat: channel.type !== "direct",
   });
 }
 

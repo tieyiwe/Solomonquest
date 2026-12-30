@@ -24,6 +24,8 @@ import { rolesWithout, type RoleFeature } from "./roleFeatures";
  *    "on"): `in_app` and `email` switch each channel off, `<category>` switches
  *    one kind of notification off. `transactional` notices (security and
  *    account changes) go out whatever the choices, like payment receipts.
+ *    One key is off when missing: `chat_email`, e-mails about messages in
+ *    group chats (chatEmailOn). A one-to-one message is e-mailed as before.
  *  - The school (lib/notificationSchool.ts): rows carry `school_id`
  *    (notifications-delivery.sql) and `metadata.schoolId`, and their link
  *    `?school=<id>`, so the bell says which school each one is from and the
@@ -85,6 +87,13 @@ export interface DeliveryOptions {
   schoolId?: string | null;
   courseId?: string | null;
   metadata?: Record<string, unknown>;
+  /**
+   * Who it names or is about (a pupil, a payer, who did it), kept in the row's
+   * metadata: when their account is deleted for good, other people's notices
+   * about them go too (sq_forget_notices, privacy-year.sql). The child in
+   * `forStudentId` is added by itself; the reader never needs naming.
+   */
+  about?: readonly (string | null | undefined)[];
   /** Never notify this user (the author / actor). */
   excludeUserId?: string | null;
   /** Only current members of the school (any role, or one of these roles there). */
@@ -99,6 +108,8 @@ export interface DeliveryOptions {
    * notices still come). A collapseKey has its own: COLLAPSED_EMAILS_AN_HOUR.
    */
   emailCap?: { key: string; anHour: number };
+  /** A message in a group chat: e-mailed only to people who asked for that (chatEmailOn). */
+  groupChat?: boolean;
   /** Security / account notices: sent whatever the person's notification choices. */
   transactional?: boolean;
   /** Set false for in-app only, or (inApp false) for e-mail only. */
@@ -165,6 +176,17 @@ export function prefAllows(prefs: unknown, channel: "in_app" | "email", category
   const p = (prefs ?? {}) as Record<string, unknown>;
   if (p[channel] === false) return false;
   return category === null || p[category] !== false;
+}
+
+/**
+ * E-mails about messages in group chats: only for people who switched them on.
+ * Before the switch had a name of its own, `chat: true` in saved choices meant
+ * they wanted them by e-mail too: that choice is kept (PUT
+ * /users/me/notification-prefs writes it down as chat_email).
+ */
+export function chatEmailOn(prefs: unknown): boolean {
+  const p = (prefs ?? {}) as Record<string, unknown>;
+  return typeof p.chat_email === "boolean" ? p.chat_email : p.chat === true;
 }
 
 function missingColumn(err: { code?: string; message?: string } | null | undefined, column: string): boolean {
@@ -449,6 +471,12 @@ async function deliverOnce(n: DeliveryOptions, progress: { claimed: boolean }): 
   const linkFor = (userId: string) => linkWithSchool(byId.get(userId)?.link ?? n.link ?? null, schoolId);
   const category = n.transactional ? null : n.category;
   const metadata = { ...meta, ...(schoolId ? { schoolId } : {}), ...(n.collapseKey ? { collapseKey: n.collapseKey } : {}) };
+  const metadataFor = (userId: string) => {
+    // An announcement reaches a parent through their child; it isn't about the child.
+    const child = n.category === "announcements" ? null : byId.get(userId)?.forStudentId;
+    const about = [...new Set([...(n.about ?? []), child])].filter((id): id is string => !!id && id !== userId);
+    return about.length ? { ...metadata, about } : metadata;
+  };
 
   // ── in-app ──────────────────────────────────────────────────────────────
   // Transactional notices go out whatever the person's choices (like payment receipts).
@@ -467,22 +495,22 @@ async function deliverOnce(n: DeliveryOptions, progress: { claimed: boolean }): 
           .in("user_id", part)
           .eq("is_read", false)
           .eq("metadata->>collapseKey", n.collapseKey);
-        const sameText = new Map<string, { locale: Locale; link: string | null; rowIds: string[] }>();
+        const sameText = new Map<string, { locale: Locale; link: string | null; userId: string; rowIds: string[] }>();
         for (const row of (data ?? []) as { id: string; user_id: string }[]) {
           collapsed.add(row.user_id);
           const locale = locales.get(row.user_id) ?? "en";
           const link = linkFor(row.user_id);
-          const key = `${locale} ${link ?? ""}`;
-          const group = sameText.get(key) ?? { locale, link, rowIds: [] };
+          const key = `${locale} ${link ?? ""} ${JSON.stringify(metadataFor(row.user_id))}`;
+          const group = sameText.get(key) ?? { locale, link, userId: row.user_id, rowIds: [] };
           group.rowIds.push(row.id);
           sameText.set(key, group);
         }
-        for (const { locale, link, rowIds } of sameText.values()) {
+        for (const { locale, link, userId, rowIds } of sameText.values()) {
           const text = textIn(locale);
           // The link too: it named the newest message and opened the first.
           await supabaseAdmin
             .from("notifications")
-            .update({ title: text.title, body: text.body, link, metadata, created_at: new Date().toISOString() })
+            .update({ title: text.title, body: text.body, link, metadata: metadataFor(userId), created_at: new Date().toISOString() })
             .in("id", rowIds);
         }
       }
@@ -496,7 +524,7 @@ async function deliverOnce(n: DeliveryOptions, progress: { claimed: boolean }): 
         title: textFor(p.id).title,
         body: textFor(p.id).body,
         link: linkFor(p.id),
-        metadata,
+        metadata: metadataFor(p.id),
         is_read: false,
         school_id: schoolId,
       })));
@@ -507,7 +535,7 @@ async function deliverOnce(n: DeliveryOptions, progress: { claimed: boolean }): 
   let emailed = 0;
   if (n.email !== false && isSmtpConfigured()) {
     const inAppIds = new Set(inAppTargets.map((p) => p.id));
-    const targets = profiles.filter((p) => p.email && !collapsed.has(p.id) && allows(p, "email"));
+    const targets = profiles.filter((p) => p.email && !collapsed.has(p.id) && allows(p, "email") && (!n.groupChat || chatEmailOn(p.notification_prefs)));
     for (const part of chunk(targets, EMAIL_CONCURRENCY)) {
       await Promise.all(
         part.map(async (p) => {
@@ -550,10 +578,13 @@ interface NotifyOptions {
   schoolId?: string | null;
   courseId?: string | null;
   metadata?: Record<string, unknown>;
+  /** See DeliveryOptions.about. */
+  about?: readonly (string | null | undefined)[];
   membersOnly?: boolean | readonly SchoolRole[];
   dedupeKey?: string;
   dedupeWindowSeconds?: number;
   collapseKey?: string;
+  groupChat?: boolean;
   transactional?: boolean;
   email?: boolean;
   inApp?: boolean;

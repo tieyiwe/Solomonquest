@@ -21,6 +21,8 @@
 --         ended chat calls older than 180 days and finished parent-digest
 --         run records older than 13 months (added by storage-cleanup.sql;
 --         this file has the same function, so re-running either keeps it);
+--       - what is kept for one year (assistant messages, addresses in the
+--         audit log and with past grades), when privacy-year.sql has run;
 --     and returns the counts as jsonb.
 --     Typing indicators are Realtime broadcasts and presence is a single
 --     profiles.online_at column, so there is no typing/presence table to
@@ -84,6 +86,7 @@ declare
   v_reminders bigint := 0;
   v_calls bigint := 0;
   v_digest_runs bigint := 0;
+  v_year jsonb;
   v_result jsonb;
 begin
   -- Notifications: read ones after 90 days, unread ones after a year.
@@ -175,6 +178,11 @@ begin
     'chat_calls_deleted', v_calls,
     'digest_runs_deleted', v_digest_runs
   );
+  -- What is kept for one year only (privacy-year.sql; without it, as before).
+  if to_regprocedure('public.sq_privacy_year()') is not null then
+    execute 'select public.sq_privacy_year()' into v_year;
+    v_result := v_result || coalesce(v_year, '{}'::jsonb);
+  end if;
   update public.scheduled_job_runs set last_result = v_result where job = 'retention';
   return v_result;
 end;

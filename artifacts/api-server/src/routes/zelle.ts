@@ -464,6 +464,7 @@ router.post("/zelle/reports", reportLimiter, requireAuth, async (req: Authentica
       bodyKey: tg.purpose === "application_fee" ? "zelle.admin_reported.body_fee" : tg.forChild ? "zelle.admin_reported.body_parent" : "zelle.admin_reported.body",
       params: (locale) => ({ payer: payerName, student: studentName, amount: moneyFor(locale, amountCents, ZELLE_CURRENCY), memo }),
       link: "/dashboard/admin/accounting?tab=zelle",
+      about: [payerId, tg.studentId],
       metadata: { reportId: report.id },
     });
 
@@ -826,6 +827,7 @@ router.post("/accounting/zelle/reports/:id/confirm", requireAuth, async (req: Au
           bodyKey: "zelle.payer_confirmed.body_child",
           params: (locale) => ({ amount: moneyFor(locale, received, report.currency), student: names.get(report.student_id) ?? "", memo: report.memo_code }),
           link: `/receipts/${entry.id}`,
+          about: [report.student_id],
           metadata: { reportId: report.id, ledgerEntryId: entry.id },
         });
       }

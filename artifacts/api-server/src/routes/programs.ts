@@ -694,6 +694,7 @@ async function notifyOtherAdmins(
       body: (locale) => t(locale, `notifications.${kind}.body`, { actor: actorName, program: programName, date: day ? formatLongDateL(day, locale) : "" }),
       link: "/dashboard/admin/programs",
       schoolId,
+      about: [req.userId],
     });
   } catch (err) {
     logger.error({ err: (err as { message?: string })?.message ?? String(err) }, "[programs] admin notice failed");

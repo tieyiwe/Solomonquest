@@ -22,6 +22,10 @@
       "label": "Mensajes de chat",
       "description": "Notificaciones de nuevos mensajes directos y de canales."
     },
+    "chatEmails": {
+      "label": "Mensajes del chat por correo",
+      "description": "Recibe también por correo los mensajes de los chats de grupo. Está desactivado hasta que lo actives. Los mensajes directos siempre llegan por correo mientras el correo y los mensajes del chat estén activados."
+    },
     "forumActivity": {
       "label": "Actividad del foro",
       "description": "Comentarios y reacciones en publicaciones del foro."

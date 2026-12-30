@@ -1102,7 +1102,8 @@
         "Unajua nani anaweza kuona nini, na jinsi ya kuripoti tatizo."
       ],
       "problems": [
-        { "q": "Mzazi anauliza kuhusu mtoto ambaye hajaunganishwa naye.", "a": "Usishiriki chochote. Mwombe awasiliane na ofisi ya shule, ambayo huwaunganisha wazazi na watoto." }
+        { "q": "Mzazi anauliza kuhusu mtoto ambaye hajaunganishwa naye.", "a": "Usishiriki chochote. Mwombe awasiliane na ofisi ya shule, ambayo huwaunganisha wazazi na watoto." },
+        { "q": "SolomonQuest huhifadhi data za watu kwa muda gani?", "a": "Mazungumzo na msaidizi wa AI hufutwa baada ya mwaka mmoja. Anwani za barua pepe huondolewa kwenye Kumbukumbu za ukaguzi baada ya mwaka mmoja; kilichotokea hubaki. Alama za awali zilizoingizwa kwa mtu ambaye hakuwahi kujiunga hubaki, lakini barua pepe yake haisomeki tena baada ya mwaka mmoja. Akaunti inapofutwa kabisa, arifa ambazo watu wengine wanazo kuhusu mtu huyo hufutwa pia. Arifa za zamani zisizoonyesha zinamhusu nani haziwezi kupatikana hivyo: hufutwa baada ya siku 90 zikisomwa, na baada ya mwaka mmoja zisiposomwa." }
       ]
     },
     "owner-allow-admins": {

@@ -66,7 +66,8 @@
 --      - reminders already sent more than 90 days ago;
 --      - ended chat calls older than 180 days (attendance taken during a call
 --        is stored separately and is kept);
---      - finished parent-digest run records older than 13 months.
+--      - finished parent-digest run records older than 13 months;
+--      - what is kept for one year, when privacy-year.sql has run.
 --    Never deleted: grades, submissions, quiz attempts, payments, ledger
 --    entries, receipts, attendance, applications, certificates, transcripts
 --    or audit logs.
@@ -237,6 +238,7 @@ declare
   v_reminders bigint := 0;
   v_calls bigint := 0;
   v_digest_runs bigint := 0;
+  v_year jsonb;
   v_result jsonb;
 begin
   -- Notifications: read ones after 90 days, unread ones after a year.
@@ -328,6 +330,11 @@ begin
     'chat_calls_deleted', v_calls,
     'digest_runs_deleted', v_digest_runs
   );
+  -- What is kept for one year only (privacy-year.sql; without it, as before).
+  if to_regprocedure('public.sq_privacy_year()') is not null then
+    execute 'select public.sq_privacy_year()' into v_year;
+    v_result := v_result || coalesce(v_year, '{}'::jsonb);
+  end if;
   update public.scheduled_job_runs set last_result = v_result where job = 'retention';
   return v_result;
 end;

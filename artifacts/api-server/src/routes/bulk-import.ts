@@ -14,6 +14,8 @@ import { logPlatformAction } from "../lib/auditLog";
 import { enrollStudentInCourse } from "../lib/enrollment";
 import { closedAmong } from "../lib/closedPrograms";
 import {
+  addressPrint,
+  readdressPending,
   checkPriorFields,
   courseKey,
   isMissingPriorTable,
@@ -487,7 +489,9 @@ async function validatePriorGrades(schoolId: string, rows: Record<string, unknow
   }
 
   // Rows already saved for these students: same course + term = update.
-  const keys = Array.from(new Set([...ids, ...Array.from(pending.keys()).map((e) => studentKey(null, e))]));
+  // (Grades that waited more than a year carry a fingerprint of the address.)
+  const printed = new Map(Array.from(pending.keys()).map((e) => [studentKey(null, addressPrint(schoolId, e)), studentKey(null, e)]));
+  const keys = Array.from(new Set([...ids, ...printed.values(), ...printed.keys()]));
   const existing = new Set<string>();
   let tableMissing = false;
   for (let i = 0; i < keys.length && !tableMissing; i += 100) {
@@ -498,7 +502,7 @@ async function validatePriorGrades(schoolId: string, rows: Record<string, unknow
       .in("student_key", keys.slice(i, i + 100))
       .limit(20000);
     if (error) { tableMissing = isMissingPriorTable(error); if (!tableMissing) throw new Error(error.message); break; }
-    for (const r of data ?? []) existing.add(`${r.student_key}\u0001${r.course_key}\u0001${r.term_key}`);
+    for (const r of data ?? []) existing.add(`${printed.get(r.student_key as string) ?? r.student_key}\u0001${r.course_key}\u0001${r.term_key}`);
   }
 
   const seen = new Map<string, number>();
@@ -578,6 +582,8 @@ async function commitPriorGrades(req: AuthenticatedRequest, schoolId: string, ro
   for (const v of validated) {
     if (!v.values || !v.action) results.push({ row: v.row, label: v.student, success: false, skipped: true, error: v.errors.join("; ") });
   }
+  const waiting = Array.from(new Set(good.map((v) => v.pendingEmail).filter((e): e is string => !!e)));
+  if (waiting.length) await readdressPending(schoolId, waiting);
   const userId = req.userId ?? null;
   // New rows and updates go separately so an update never overwrites who
   // first created the row. Upsert on the unique key either way: a row that

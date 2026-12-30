@@ -255,6 +255,7 @@ async function tell(d: DisputeRow): Promise<void> {
     category: "tuition",
     transactional: true,
     dedupeKey: `payment_dispute:${d.stripe_dispute_id}:${step}`,
+    about: [d.student_id],
     metadata: { disputeId: d.id, ...(d.student_id ? { studentId: d.student_id } : {}) },
   });
 }

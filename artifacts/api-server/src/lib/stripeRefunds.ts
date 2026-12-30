@@ -150,6 +150,7 @@ async function tell(paid: LedgerRow, refund: RefundLike, currency: string, what:
     category: "tuition",
     transactional: true,
     dedupeKey: `tuition_${what}:${refund.id}`,
+    about: [paid.student_id],
     metadata: { studentId: paid.student_id, refundId: refund.id },
   });
   logger.info({ refundId: refund.id, studentId: paid.student_id, what }, "[stripe] tuition refund");

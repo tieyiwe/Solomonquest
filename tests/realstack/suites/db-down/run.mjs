@@ -149,6 +149,8 @@ const TOLD = {
   "a grade": ["tA", "PATCH", "/submissions/sub1/grade", { grade: 90 }, () => sql(`insert into submissions (id, assignment_id, student_id, content, status, submitted_at) values ('${alias("sub1")}', '${u("as1")}', '${u("s1")}', 'x', 'submitted', now())`)],
   "work handed in": ["s1", "POST", "/assignments/as1/submissions", { content: "My essay" }],
   "scores released": ["tA", "PUT", "/quizzes/qz", { release_scores_immediately: true }, () => sql(`update quizzes set release_scores_immediately=false where id='${u("qz")}'; insert into quiz_attempts (quiz_id, student_id, status, submitted_at, score) values ('${u("qz")}', '${u("s1")}', 'graded', now(), 100)`)],
+  // And nobody is e-mailed who didn't ask for it: without its channel, a group message looks like a private one.
+  "a message in a group chat": ["tA", "POST", "/chat/channels/chD/messages", { content: "hello" }, () => sql(`insert into chat_channels (id, school_id, name, type, created_by) values ('${alias("chD")}', '${u("sA")}', 'Group', 'public', '${u("tA")}'); insert into chat_channel_members (channel_id, user_id) values ('${alias("chD")}', '${u("tA")}'), ('${alias("chD")}', '${u("s1")}'), ('${alias("chD")}', '${u("s2")}'); update profiles set notification_prefs = null`), () => ctx.emails.map((m) => m.to).join(", ")],
   "how families pay, changed by an admin": ["adminTwo", "PUT", "/accounting/payment-instructions", { paymentInstructions: "To my own account" }, () => sql(`update profiles set email_verified_at=now(), email_verified_address=email where id='${u("adminTwo")}'`)],
   "a school's deletion asked for by an admin": ["adminTwo", "POST", "/schools/sA/request-deletion", { reason: "x" }, () => sql(`insert into school_owner_power_grants (school_id, user_id, power) values ('${u("sA")}', '${u("adminTwo")}', 'deletion') on conflict do nothing; delete from student_applications; delete from tuition_plans; delete from course_enrollments; update courses set school_id='${u("sB")}', program_id=null; update school_memberships set role='admin' where school_id='${u("sA")}'; update profiles set role='admin' where school_id='${u("sA")}'`)],
 };
@@ -260,6 +262,8 @@ for (const [label, sc] of Object.entries(TOLD)) {
       sc[4]?.();
       const { r, hit } = await run(k);
       if (r.status < 300 && heard() !== want) wrong.push(`#${k} ${hit}: ${heard() || "nobody"} | expected ${want}`);
+      const mailed = sc[5]?.();
+      if (mailed) wrong.push(`#${k} ${hit}: e-mailed ${mailed}`);
     }
     expect(!wrong.length, `${wrong.length} of ${good.n}:\n    ` + wrong.join("\n    "));
   });

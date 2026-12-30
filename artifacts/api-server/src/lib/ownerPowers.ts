@@ -124,6 +124,7 @@ export function tellOwnerPowerUsed(opts: { schoolId: string; actorId: string | n
       body: msg(`notifications.owner_power_used.body_${opts.kind}`, { name, school: schoolName, detail: opts.detail ?? "" }),
       link: opts.kind === "deletion" ? "/dashboard/admin/danger-zone" : opts.kind === "admission_payments" ? "/dashboard/admin/tuition" : "/dashboard/admin/branding",
       schoolId: opts.schoolId,
+      about: [opts.actorId],
       metadata: { kind: opts.kind, changedBy: opts.actorId ?? null },
     });
   })().catch((err) => logger.error({ err: (err as Error)?.message }, "[owner-powers] owner notice failed"));

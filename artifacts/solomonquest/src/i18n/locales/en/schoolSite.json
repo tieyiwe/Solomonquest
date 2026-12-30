@@ -230,7 +230,12 @@
     "contactToPay": "Contact {{school}} to pay the application fee.",
     "privateLink": "This page's link is private: anyone who has it can see your application's status. Keep it to yourself.",
     "unreachableTitle": "We couldn't load your application",
-    "unreachableBody": "The page couldn't be reached just now. Check your connection and try again in a moment. Your link hasn't changed."
+    "unreachableBody": "The page couldn't be reached just now. Check your connection and try again in a moment. Your link hasn't changed.",
+    "expiredTitle": "Closed to protect your details",
+    "expiredBody": "This page wasn't used for 30 minutes, so your details were cleared from this device. To see your application again, open the private link from your \"application received\" email, or paste it here.",
+    "linkLabel": "Private link from your email",
+    "linkOpen": "Open my application",
+    "linkWrong": "That isn't the private link. Copy the whole link from the email."
   },
   "standalone": {
     "eyebrow": "Join a course",

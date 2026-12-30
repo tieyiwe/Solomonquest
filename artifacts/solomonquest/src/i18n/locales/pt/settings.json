@@ -22,6 +22,10 @@
       "label": "Mensagens do chat",
       "description": "Notificações de novas mensagens diretas e de canais."
     },
+    "chatEmails": {
+      "label": "Mensagens do chat por e-mail",
+      "description": "Receber também por e-mail as mensagens dos chats em grupo. Fica desligado até você ligar. Mensagens diretas chegam sempre por e-mail enquanto os e-mails e as mensagens do chat estiverem ligados."
+    },
     "forumActivity": {
       "label": "Atividade no fórum",
       "description": "Comentários e reações em publicações do fórum."

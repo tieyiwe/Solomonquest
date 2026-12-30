@@ -9,12 +9,14 @@ import { SchoolShell } from "@/components/public/SchoolTheme";
 import { getGetSchoolBySlugQueryKey, useGetSchoolBySlug } from "@workspace/api-client-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "sonner";
 import { AlertCircle, CheckCircle2, Clock, CreditCard, Landmark, Layers, Loader2, Mail, ShieldCheck, XCircle } from "lucide-react";
 import type { ApplicationSummary } from "@/lib/admissions";
 import { installmentText, priceText } from "@/components/admissions/pricingText";
-import { recalledStatusToken, rememberStatusToken } from "@/components/admissions/GuestDetailsStep";
+import { codeIn, forgetStatusLink, openStatusLink, rememberStatusToken, useLeftUnused } from "@/lib/statusLink";
 import { RecipientBlock } from "@/components/payments/zelle/ZellePayPanel";
 import type { ZelleRecipient } from "@/components/payments/zelle/zelleApi";
 import { AdmissionPaymentPanel } from "@/components/admissions/AdmissionPaymentPanel";
@@ -40,16 +42,6 @@ const STATUS_TEXT: Record<string, { tone: string; icon: React.ElementType }> = {
   rejected: { tone: "text-destructive", icon: XCircle },
 };
 
-/** The token from the link (#token), else the one kept in this tab (back from Stripe). */
-function readToken(): string | null {
-  const hash = typeof window !== "undefined" ? window.location.hash.replace(/^#/, "").replace(/^t=/, "") : "";
-  if (/^[A-Za-z0-9_-]{32,128}$/.test(hash)) {
-    rememberStatusToken(hash);
-    return hash;
-  }
-  return recalledStatusToken();
-}
-
 async function postToken<T>(path: string, token: string): Promise<{ ok: boolean; status: number; body: T & { error?: string; code?: string } }> {
   const res = await fetch(`/api${path}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token }) });
   const body = (await res.json().catch(() => ({}))) as T & { error?: string; code?: string };
@@ -60,13 +52,15 @@ async function postToken<T>(path: string, token: string): Promise<{ ok: boolean;
  * The private status page of an application made without an account
  * (/applications/status#<token>, linked from the "application received"
  * email): where it stands, the school, and how to pay an application fee.
- * Stripe Checkout returns here (?checkout=success|cancelled).
+ * Stripe Checkout returns here (?checkout=success|cancelled). Left 30 minutes
+ * without use, it is cleared and asks for the link again (lib/statusLink.ts).
  */
 export default function GuestApplicationStatus() {
-  const [token] = useState(readToken);
+  const [{ token, expired }, setLink] = useState(openStatusLink);
   const search = useSearch();
   const queryClient = useQueryClient();
   const [paying, setPaying] = useState(false);
+  const [panelBusy, setPanelBusy] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [unconfirmed, setUnconfirmed] = useState(false);
   const handledReturn = useRef(false);
@@ -100,6 +94,21 @@ export default function GuestApplicationStatus() {
     await queryClient.cancelQueries({ queryKey: ["guest-application-status", token] });
     await queryClient.invalidateQueries({ queryKey: ["guest-application-status", token] });
   }, [queryClient, token]);
+
+  useLeftUnused(token, paying || confirming || panelBusy, () => {
+    forgetStatusLink();
+    setLink({ token: null, expired: true });
+    // What was read stays in memory otherwise.
+    void queryClient.cancelQueries({ queryKey: ["guest-application-status"] });
+    queryClient.removeQueries({ queryKey: ["guest-application-status"] });
+  });
+  // The link opened again in this same tab: only its last part changes, so nothing reloads.
+  useEffect(() => {
+    const onHash = () => { if (codeIn(window.location.hash)) setLink(openStatusLink()); };
+    window.addEventListener("hashchange", onHash);
+    return () => window.removeEventListener("hashchange", onHash);
+  }, []);
+  const leaving = useCallback(() => { if (token) rememberStatusToken(token, true); }, [token]);
 
   const schoolSlug = app?.schoolSlug ?? "";
   const { data: schoolData } = useGetSchoolBySlug(schoolSlug, {
@@ -153,6 +162,7 @@ export default function GuestApplicationStatus() {
     try {
       const r = await postToken<{ url?: string | null }>("/guest-applications/fee-checkout", token);
       if (r.ok && r.body.url) {
+        leaving();
         window.location.href = r.body.url;
         return;
       }
@@ -163,6 +173,8 @@ export default function GuestApplicationStatus() {
       setPaying(false);
     }
   };
+
+  if (expired) return <PublicLayout><LinkAgain onCode={(code) => { rememberStatusToken(code); setLink({ token: code, expired: false }); }} /></PublicLayout>;
 
   if (token && isLoading) {
     return (
@@ -277,7 +289,7 @@ export default function GuestApplicationStatus() {
         )}
 
         {app.admissionPayment && token && !(app.programClosed && app.admissionPayment.status === "due" && !app.admissionPayment.payable) && (
-          <AdmissionPaymentPanel payment={app.admissionPayment} applicationStatus={app.status} school={school} student={name} call={payCall} refresh={refresh} />
+          <AdmissionPaymentPanel payment={app.admissionPayment} applicationStatus={app.status} school={school} student={name} call={payCall} refresh={refresh} onBusy={setPanelBusy} onLeave={leaving} />
         )}
 
         <Card>
@@ -410,5 +422,32 @@ export default function GuestApplicationStatus() {
         )}
       </div>
     </SchoolShell>
+  );
+}
+
+/** Cleared after 30 minutes without use: why, and the link asked for again. */
+function LinkAgain({ onCode }: { onCode: (code: string) => void }) {
+  const [text, setText] = useState("");
+  const [wrong, setWrong] = useState(false);
+  return (
+    <div className="container mx-auto px-4 py-24 text-center max-w-md" data-testid="guest-status-expired">
+      <Clock className="h-10 w-10 text-muted-foreground mx-auto mb-3" aria-hidden="true" />
+      <h1 className="text-xl font-bold mb-2">{t("schoolSite.guestStatus.expiredTitle")}</h1>
+      <p className="text-muted-foreground mb-6" role="status">{t("schoolSite.guestStatus.expiredBody")}</p>
+      <form
+        className="space-y-2 text-left"
+        onSubmit={(e) => {
+          e.preventDefault();
+          const code = codeIn(text);
+          if (code) onCode(code);
+          else setWrong(true);
+        }}
+      >
+        <Label htmlFor="status-link">{t("schoolSite.guestStatus.linkLabel")}</Label>
+        <Input id="status-link" value={text} onChange={(e) => { setText(e.target.value); setWrong(false); }} autoComplete="off" autoCapitalize="none" spellCheck={false} aria-invalid={wrong} aria-describedby={wrong ? "status-link-wrong" : undefined} />
+        {wrong && <p id="status-link-wrong" role="alert" className="text-sm text-destructive">{t("schoolSite.guestStatus.linkWrong")}</p>}
+        <Button type="submit" className="w-full" disabled={!text.trim()}>{t("schoolSite.guestStatus.linkOpen")}</Button>
+      </form>
+    </div>
   );
 }

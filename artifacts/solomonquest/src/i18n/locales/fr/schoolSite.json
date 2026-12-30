@@ -230,7 +230,12 @@
     "contactToPay": "Contactez {{school}} pour payer les frais de candidature.",
     "privateLink": "Le lien de cette page est personnel : toute personne qui l'a peut voir l'état de votre candidature. Gardez-le pour vous.",
     "unreachableTitle": "Impossible de charger votre candidature",
-    "unreachableBody": "La page n'a pas pu être chargée pour l'instant. Vérifiez votre connexion et réessayez dans un instant. Votre lien n'a pas changé."
+    "unreachableBody": "La page n'a pas pu être chargée pour l'instant. Vérifiez votre connexion et réessayez dans un instant. Votre lien n'a pas changé.",
+    "expiredTitle": "Page fermée pour protéger vos informations",
+    "expiredBody": "Cette page est restée 30 minutes sans être utilisée : vos informations ont donc été effacées de cet appareil. Pour revoir votre candidature, ouvrez le lien personnel de l'e-mail « candidature reçue » ou collez-le ici.",
+    "linkLabel": "Lien personnel reçu par e-mail",
+    "linkOpen": "Ouvrir ma candidature",
+    "linkWrong": "Ce n'est pas le lien personnel. Copiez le lien entier depuis l'e-mail."
   },
   "standalone": {
     "eyebrow": "Suivre un cours",

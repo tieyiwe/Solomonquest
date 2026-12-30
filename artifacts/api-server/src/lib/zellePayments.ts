@@ -158,6 +158,8 @@ export async function notifyPeople(opts: {
   params: (locale: Locale) => Record<string, string | number | null | undefined>;
   link: string;
   metadata?: Record<string, unknown>;
+  /** Who it names or is about: who paid, for which student. */
+  about?: readonly (string | null | undefined)[];
 }): Promise<void> {
   const ids = Array.from(new Set(opts.userIds.filter(Boolean)));
   if (!ids.length) return;
@@ -171,6 +173,7 @@ export async function notifyPeople(opts: {
       link: opts.link,
       schoolId: opts.schoolId,
       metadata: opts.metadata ?? {},
+      about: opts.about,
       transactional: true,
     });
   } catch (err) {
@@ -237,6 +240,7 @@ export async function repairConfirmedWithoutEntry(): Promise<number> {
         bodyKey: "zelle.confirm_again.body",
         params: (locale) => ({ amount: moneyFor(locale, r.amount_cents as number, r.currency as string), memo: r.memo_code as string }),
         link: "/dashboard/admin/accounting?tab=zelle",
+        about: [r.student_id as string],
         metadata: { reportId: r.id },
       });
     }

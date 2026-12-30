@@ -1548,7 +1548,7 @@
       "category": "security",
       "audience": "all_staff",
       "minutes": 5,
-      "updated": "2026-12-18",
+      "updated": "2026-12-30",
       "title": "Protect student data",
       "summary": "Handle grades, contact details and family information as the private data they are.",
       "before": [],
@@ -1563,7 +1563,8 @@
         "You know who may see what, and how to report a problem."
       ],
       "problems": [
-        { "q": "A parent asks about a child they aren't linked to.", "a": "Don't share anything. Ask them to contact the school office, which links parents to children." }
+        { "q": "A parent asks about a child they aren't linked to.", "a": "Don't share anything. Ask them to contact the school office, which links parents to children." },
+        { "q": "How long does SolomonQuest keep people's data?", "a": "Conversations with the AI assistant are deleted after one year. E-mail addresses are taken out of the Audit Log after one year; what happened stays. Past grades imported for someone who never joined stay, but their e-mail address is made unreadable after one year. When an account is deleted for good, the notifications other people have about that person go too. Older notifications that don't record who they are about can't be found that way: they go after 90 days if read, and after one year if not." }
       ],
       "related": ["all-account-profile", "all-help-support"]
     },
