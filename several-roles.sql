@@ -56,8 +56,8 @@ begin
     end if;
     delete from public.school_member_roles r where r.user_id = new.user_id and r.school_id = new.school_id and r.role = old.role;
   end if;
-  insert into public.school_member_roles (user_id, school_id, role)
-  values (new.user_id, new.school_id, new.role)
+  insert into public.school_member_roles (user_id, school_id, role, created_at)
+  values (new.user_id, new.school_id, new.role, case when tg_op = 'INSERT' then coalesce(new.created_at, now()) else now() end)
   on conflict do nothing;
   return null;
 end;
@@ -68,9 +68,10 @@ create trigger sq_member_roles_follow
   for each row execute function public.sq_member_roles_follow();
 revoke execute on function public.sq_member_roles_follow() from public, anon, authenticated;
 
--- Everyone who has a role today holds it.
-insert into public.school_member_roles (user_id, school_id, role)
-select m.user_id, m.school_id, m.role from public.school_memberships m
+-- Everyone who has a role today holds it, since they joined: a school that
+-- comes back without its owner is given to its longest-standing admin.
+insert into public.school_member_roles (user_id, school_id, role, created_at)
+select m.user_id, m.school_id, m.role, m.created_at from public.school_memberships m
 on conflict do nothing;
 
 -- ─── 2. Privileges chosen for one person, per role ──────────────────────────

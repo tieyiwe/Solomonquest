@@ -3801,7 +3801,8 @@
   "A rule on the form and not on the file": null,
   "A refusal test that a wrong address passes": null,
   "A right tightened to one role that another role had too": null,
-  "A check on the request, and work the server does without one": null
+  "A check on the request, and work the server does without one": null,
+  "A new table filled from an old one without its dates": null
  },
  "runs": [
   {
