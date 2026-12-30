@@ -938,6 +938,7 @@
       "approvals_repair": "Approvals check",
       "statuses_repair": "Payment status check",
       "refunds_repair": "Refunds check",
+      "letters_repair": "Letters about payments",
       "digests_repair": "Unfinished digests",
       "import_parents": "Parents from an import",
       "deleted_programs": "Deleted programs",

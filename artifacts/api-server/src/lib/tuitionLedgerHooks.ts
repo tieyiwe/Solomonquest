@@ -70,6 +70,7 @@ export async function recordInstallmentPayment(input: {
       note: input.note ?? null,
       source: input.source,
       recordedBy: input.recordedBy ?? null,
+      receipt: true,
     });
     // Stripe / test payments get the same email + in-app receipt as manual ones.
     void sendPaymentConfirmation(entry);

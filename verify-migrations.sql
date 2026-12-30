@@ -982,5 +982,9 @@ select * from (values
   , ('courses-door.sql: a suspended or deleted school''s courses can''t be read straight from the database',
     exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'courses' and policyname = 'lockdown_courses_select_staff' and qual like '%role_feature_on%')
     and (select count(*) = 1 from pg_policies where schemaname = 'public' and tablename = 'courses' and permissive = 'PERMISSIVE'))
+  , ('receipt-emails.sql: which receipts and refund letters are still to be sent after a restart',
+    (select count(*) = 3 from information_schema.columns where table_schema = 'public'
+      and (table_name, column_name) in (('tuition_ledger_entries', 'receipt_mail'), ('admission_payments', 'received_mail'), ('admission_payments', 'returned_mail')))
+    and to_regclass('public.tuition_ledger_entries_mail_due_idx') is not null and to_regclass('public.admission_payments_mail_due_idx') is not null)
 ) as checks(migration, ok)
 order by ok asc, migration;

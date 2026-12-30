@@ -99,6 +99,39 @@ await check("zelle: a course that was paid for is enrolled in and in the books o
   ],
 }));
 
+// ── receipts and refund letters (owner's decision, 2026-12-30) ──────────────
+// Money that is written down is written about, once, though nobody does it again. One letter at
+// most may be missing in each: the one being handed to the mail server when this one stopped
+// (two cuts of a Zelle course can fall in that moment: the rest of the confirmation is written alongside).
+const LETTERS = {
+  "paid in cash": ["tuition_ledger_entries", "receipt_mail", "s3"],
+  "card tuition": ["tuition_ledger_entries", "receipt_mail", "s3"],
+  "zelle tuition confirmed": ["tuition_ledger_entries", "receipt_mail", "s3"],
+  "zelle course confirmed": ["tuition_ledger_entries", "receipt_mail", "gil"],
+  "card admission payment": ["tuition_ledger_entries", "receipt_mail", "gil"],
+  "card admission payment, by a sponsor": ["admission_payments", "received_mail", "grace"],
+  "card admission payment, not accepted yet": ["admission_payments", "received_mail", "gil"],
+  "declined, paid by card": ["admission_payments", "returned_mail", "gil"],
+  "declined, paid by hand": ["admission_payments", "returned_mail", "gil"],
+};
+const about = { receipt_mail: /payment received/, received_mail: /received your payment/, returned_mail: /About your payment/ };
+for (const [name, [table, column, who]] of Object.entries(LETTERS)) {
+  await check(`letters: ${name}: the ${column === "returned_mail" ? "refund letter" : "receipt"} goes out once, however it was cut off`, async () => {
+    let missing = 0;
+    const got = () => ctx.emails.filter((m) => m.to.toLowerCase() === `${who}@x.test` && about[column].test(m.subject)).length;
+    await whole(name, {
+      again: null, atLeast: 2,
+      check: () => {
+        const row = JSON.parse(one(`select coalesce((select to_jsonb(x) from ${table} x ${table === "admission_payments" ? "" : "where kind = 'payment'"} limit 1), 'null')`));
+        const happened = row && (column === "receipt_mail" || (column === "received_mail" ? row.status === "paid" : ["refunded", "refund_owed", "kept"].includes(row.status)));
+        if (!happened) return got() > 0 && "a letter about money that isn't in the books";
+        if (got() === 0 && String(row[column] ?? "").startsWith("sent:") && ++missing <= (name === "zelle course confirmed" ? 2 : 1)) return null;
+        return got() !== 1 && `${got()} letters (${row[column]}): ${ctx.emails.map((m) => `${m.to} ${m.subject}`).join(", ")}`;
+      },
+    });
+  });
+}
+
 // ── the hourly work itself ──────────────────────────────────────────────────
 const digestSetup = (due) => async () => {
   sql(`insert into school_digest_settings (school_id, enabled, frequency, next_run_at) values ('${u("sA")}', true, 'weekly', ${due});

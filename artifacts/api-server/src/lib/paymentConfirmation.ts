@@ -5,6 +5,7 @@ import { getSchoolPaymentInfo, type LedgerRow } from "./tuitionLedger";
 import { buildReceipt } from "./tuitionBalances";
 import { receiptEmailHtml } from "./tuitionEmails";
 import { linkWithSchool } from "./notificationSchool";
+import { DUE, noLetter, takeLetter } from "./moneyLetters";
 import { formatMoneyL, recipientLocale, t } from "../i18n";
 
 /**
@@ -19,10 +20,13 @@ import { formatMoneyL, recipientLocale, t } from "../i18n";
  *   to the receipt.
  *
  * Fire-and-forget: never throws, so a failed email can't undo or block the
- * payment itself. The admin can still resend from the receipt.
+ * payment itself. The admin can still resend from the receipt. Once: whoever
+ * takes the letter sends it (lib/moneyLetters.ts), now or, after a restart, in
+ * the hourly work. True when the e-mail went out.
  */
-export async function sendPaymentConfirmation(entry: LedgerRow): Promise<void> {
-  if (entry.kind !== "payment" || entry.voided_at) return;
+export async function sendPaymentConfirmation(entry: LedgerRow): Promise<boolean> {
+  if (entry.kind !== "payment" || entry.voided_at || (entry.receipt_mail && entry.receipt_mail !== DUE)) return false;
+  const letter = { table: "tuition_ledger_entries", column: "receipt_mail", id: entry.id } as const;
   try {
     const school = await getSchoolPaymentInfo(entry.school_id);
     const receipt = await buildReceipt(entry, school.name);
@@ -48,20 +52,22 @@ export async function sendPaymentConfirmation(entry: LedgerRow): Promise<void> {
       metadata: { ledgerEntryId: entry.id, receiptNumber: entry.receipt_number },
       transactional: true,
       email: false,
+      ...(entry.receipt_mail ? { dedupeKey: `receipt:${entry.id}` } : {}),
     }).catch((err) => logger.error({ err }, "payment confirmation: notification failed"));
 
+    if (!receipt.studentEmail && entry.receipt_mail) await noLetter(letter);
     if (receipt.studentEmail && isSmtpConfigured()) {
       const subject = receipt.receiptNumber
         ? t(locale, "tuition.receipt.subject_received_numbered", { school: school.name, amount: paid, number: receipt.receiptNumber })
         : t(locale, "tuition.receipt.subject_received", { school: school.name, amount: paid });
-      await sendEmailStrict(
-        receipt.studentEmail,
-        subject,
-        // Opens in the school that issued it (?school=), like the bell's link.
-        receiptEmailHtml(receipt, { name: school.name, logoUrl: school.logoUrl }, linkWithSchool(path, entry.school_id) ?? path, locale)
-      );
+      // Opens in the school that issued it (?school=), like the bell's link.
+      const html = receiptEmailHtml(receipt, { name: school.name, logoUrl: school.logoUrl }, linkWithSchool(path, entry.school_id) ?? path, locale);
+      if (!(await takeLetter(letter, entry.receipt_mail))) return false;
+      await sendEmailStrict(receipt.studentEmail, subject, html);
+      return true;
     }
   } catch (err) {
     logger.error({ err, entryId: entry.id }, "payment confirmation failed");
   }
+  return false;
 }

@@ -938,6 +938,7 @@
       "approvals_repair": "Conferência de aprovações",
       "statuses_repair": "Conferência da situação dos pagamentos",
       "refunds_repair": "Conferência de reembolsos",
+      "letters_repair": "Cartas sobre pagamentos",
       "digests_repair": "Resumos inacabados",
       "import_parents": "Responsáveis de uma importação",
       "deleted_programs": "Programas excluídos",

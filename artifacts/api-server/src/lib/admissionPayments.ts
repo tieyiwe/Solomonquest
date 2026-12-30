@@ -17,6 +17,7 @@ import { loadZelleSettings, publicZelle } from "./zellePayments";
 import { deliver } from "./notifications";
 import { linkWithSchool } from "./notificationSchool";
 import { sendPaymentConfirmation } from "./paymentConfirmation";
+import { DUE, noLetter, noMailColumn, takeLetter } from "./moneyLetters";
 import { sendAdmissionPaymentDue, sendAdmissionPaymentReceived, sendAdmissionPaymentReturned } from "./admissionPaymentEmails";
 import { formatMoneyL, isLocale, recipientLocale, schoolLocale, t, toLocale, type Locale } from "../i18n";
 import { translateError } from "../i18n/errors";
@@ -94,6 +95,9 @@ export interface AdmissionPaymentRow {
   reminded_at: string | null;
   created_at: string;
   updated_at: string;
+  /** Their letters: lib/moneyLetters.ts (absent before receipt-emails.sql). */
+  received_mail?: string | null;
+  returned_mail?: string | null;
 }
 
 export const PAYMENTS_SETUP_ERROR = { code: "admission_payments_unavailable", error: "Admission payments aren't set up on this platform yet." };
@@ -339,9 +343,13 @@ const stamp = () => new Date().toISOString();
 
 /** Updates the row only while it is in one of `from`; null when it had moved on. */
 async function move(id: string, from: AdmissionPaymentRow["status"][], values: Record<string, unknown>, opts: { unapplied?: boolean } = {}): Promise<AdmissionPaymentRow | null> {
-  let q = supabaseAdmin.from("admission_payments").update({ ...values, updated_at: stamp() }).eq("id", id).in("status", from);
-  if (opts.unapplied) q = q.is("applied_at", null);
-  const { data, error } = await q.select().maybeSingle();
+  const write = (v: Record<string, unknown>) => {
+    let q = supabaseAdmin.from("admission_payments").update({ ...v, updated_at: stamp() }).eq("id", id).in("status", from);
+    if (opts.unapplied) q = q.is("applied_at", null);
+    return q.select().maybeSingle();
+  };
+  let { data, error } = await write(values);
+  if (noMailColumn(error)) ({ data, error } = await write(Object.fromEntries(Object.entries(values).filter(([k]) => !k.endsWith("_mail")))));
   if (error) throw new Error(error.message);
   return (data as AdmissionPaymentRow | null) ?? null;
 }
@@ -445,6 +453,7 @@ export async function markPaymentReceived(
   const paid = await move(p.id, opts.method === "stripe" ? ["due", "waived"] : ["due"], {
     status: "paid",
     paid_at: stamp(),
+    received_mail: DUE,
     method: opts.method,
     reference: opts.reference ?? null,
     received_by: opts.actorId ?? null,
@@ -480,6 +489,7 @@ export function afterPaymentReceived(paymentId: string, opts: { first?: boolean;
       const credited = await creditAdmissionPayment(app as Record<string, unknown>);
       // Stripe is told "not yet" and sends the event again.
       if (!credited && !opts.byAdmin) throw new Error("the deposit is not on the tuition account yet");
+      if (p.received_mail === DUE) await emailReceived(p, true);
       return "credited";
     }
     if (p.accepted_at) {
@@ -491,7 +501,8 @@ export function afterPaymentReceived(paymentId: string, opts: { first?: boolean;
         ? { ok: false as const, code: "school_closed", error: SCHOOL_NOT_OPEN, again: false }
         : await finishAcceptedApplication(app as Record<string, unknown>, p);
       if (done.ok) {
-        if (opts.first && p.payer_kind === "sponsor") await emailReceived(p, true);
+        // A try before this one may have stopped before the letter.
+        if (opts.first || p.received_mail === DUE) await emailReceived(p, true);
         return "enrolled";
       }
       logger.error({ applicationId: app.id, code: done.code }, "[admission-payments] paid, but the student could not be enrolled");
@@ -508,9 +519,10 @@ export function afterPaymentReceived(paymentId: string, opts: { first?: boolean;
         ...(done.again ? { dedupeKey: `admissions:admission_payment_stuck:${p.id}` } : {}),
       });
       if (done.again && !opts.byAdmin) throw new Error("paid, but the student could not be enrolled yet");
-      if (opts.first) await emailReceived(p, false);
+      if (opts.first || p.received_mail === DUE) await emailReceived(p, false);
       return "blocked";
     }
+    if (!opts.first && p.received_mail === DUE) await emailReceived(p, false);
     if (opts.first) {
       await emailReceived(p, false);
       if (!opts.byAdmin) {
@@ -644,6 +656,7 @@ export async function creditAdmissionPayment(app: Record<string, unknown>): Prom
       note: p.payer_kind === "sponsor" ? `Paid by the sponsor, ${p.payer_name}` : "Paid to complete the admission",
       paidOn: (p.paid_at ?? "").slice(0, 10) || null,
       source: byCard ? "stripe" : "manual",
+      receipt: p.payer_kind === "applicant",
     });
     // A sponsor gets their own receipt; the student hears of it in their letter.
     if (p.payer_kind === "applicant") void sendPaymentConfirmation(entry);
@@ -727,12 +740,12 @@ async function returnPayment(p: AdmissionPaymentRow, opts: { late?: boolean } = 
   const target = Math.max(p.refunded_cents, totalOf(p) - keep);
   const back = target - p.refunded_cents;
   if (back <= 0) {
-    const kept = await move(p.id, ["paid"], { status: "kept", refund_cents: target }, { unapplied: true });
+    const kept = await move(p.id, ["paid"], { status: "kept", refund_cents: target, returned_mail: DUE }, { unapplied: true });
     if (kept) await emailReturned(kept);
     return kept;
   }
   const byCard = p.method === "stripe" && !!p.stripe_payment_intent_id;
-  const claimed = await move(p.id, ["paid"], { status: byCard ? "refunding" : "refund_owed", refund_cents: target, refund_error: null }, { unapplied: true });
+  const claimed = await move(p.id, ["paid"], { status: byCard ? "refunding" : "refund_owed", refund_cents: target, refund_error: null, returned_mail: DUE }, { unapplied: true });
   if (!claimed) return null;
   if (byCard) {
     const after = await sendCardRefund(claimed);
@@ -896,8 +909,10 @@ export async function finishCutRefunds(now = Date.now()): Promise<number> {
       const account = await schoolAccount(p.school_id);
       // One the bank is still working on is in Stripe already: only looked up.
       const asked = account ? ((await getStripe().refunds.list({ payment_intent: p.stripe_payment_intent_id as string, limit: 100 }, { stripeAccount: account })).data ?? []).length > 0 : false;
-      if (asked) await syncCardRefund(p, account as string);
-      else await emailReturned(await sendCardRefund(p));
+      if (!asked) await emailReturned(await sendCardRefund(p));
+      // Asked for, and the server stopped before the letter.
+      else if (p.returned_mail) await emailReturned(await syncCardRefund(p, account as string));
+      else await syncCardRefund(p, account as string);
       finished++;
     } catch (err) {
       logger.warn({ err: String((err as Error)?.message ?? err), paymentId: p.id }, "[admission-payments] a refund under way could not be finished");
@@ -953,11 +968,12 @@ interface Payer { to: string; locale: Locale; url: string; schoolName: string; p
 /** Who pays, their language and the page where they do. */
 async function payerOf(p: AdmissionPaymentRow): Promise<Payer | null> {
   if (!p.application_id) return null;
-  const { data: app } = await supabaseAdmin.from("student_applications").select("*").eq("id", p.application_id).maybeSingle();
+  // Not read isn't "nobody to write to".
+  const app = must(await supabaseAdmin.from("student_applications").select("*").eq("id", p.application_id).maybeSingle());
   if (!app) return null;
-  const [{ data: school }, { data: program }] = await Promise.all([
-    supabaseAdmin.from("schools").select("name").eq("id", p.school_id).maybeSingle(),
-    app.program_id ? supabaseAdmin.from("programs").select("name").eq("id", app.program_id as string).maybeSingle() : Promise.resolve({ data: null }),
+  const [school, program] = await Promise.all([
+    supabaseAdmin.from("schools").select("name").eq("id", p.school_id).maybeSingle().then(must),
+    app.program_id ? supabaseAdmin.from("programs").select("name").eq("id", app.program_id as string).maybeSingle().then(must) : null,
   ]);
   const base = { schoolName: (school?.name as string | undefined) ?? "", programName: (program?.name as string | undefined) ?? null };
   if (p.payer_kind === "sponsor") {
@@ -974,7 +990,7 @@ async function payerOf(p: AdmissionPaymentRow): Promise<Payer | null> {
     };
   }
   const userId = app.applicant_id as string;
-  const { data: profile } = await supabaseAdmin.from("profiles").select("email").eq("id", userId).maybeSingle();
+  const profile = must(await supabaseAdmin.from("profiles").select("email").eq("id", userId).maybeSingle());
   const to = ((profile?.email as string | null) ?? p.payer_email ?? "").trim();
   const { APP_URL } = await import("./admissionApproval");
   return { ...base, to, locale: await recipientLocale(userId), url: `${APP_URL}${linkWithSchool(`/applications/${p.application_id}`, p.school_id)}`, userId };
@@ -1009,22 +1025,55 @@ export async function askForPayment(p: AdmissionPaymentRow): Promise<boolean> {
   }
 }
 
-async function emailReceived(p: AdmissionPaymentRow, enrolled: boolean): Promise<void> {
+/** True when it went out: once (lib/moneyLetters.ts). `enrolled` applicants get the receipt of their tuition account instead. */
+async function emailReceived(p: AdmissionPaymentRow, enrolled: boolean): Promise<boolean> {
+  const letter = { table: "admission_payments", column: "received_mail", id: p.id } as const;
   try {
-    const who = await payerOf(p);
-    if (who?.to) await sendAdmissionPaymentReceived({ ...who, payment: p, amountCents: totalOf(p), enrolled });
+    const who = enrolled && p.payer_kind === "applicant" ? null : await payerOf(p);
+    if (!who?.to) {
+      if (p.received_mail) await noLetter(letter);
+      return false;
+    }
+    if (!(await takeLetter(letter, p.received_mail))) return false;
+    await sendAdmissionPaymentReceived({ ...who, payment: p, amountCents: totalOf(p), enrolled });
+    return true;
   } catch (err) {
     logger.error({ err: String((err as Error)?.message ?? err), paymentId: p.id }, "[admission-payments] receipt not sent");
+    return false;
   }
 }
 
-async function emailReturned(p: AdmissionPaymentRow): Promise<void> {
+async function emailReturned(p: AdmissionPaymentRow): Promise<boolean> {
+  const letter = { table: "admission_payments", column: "returned_mail", id: p.id } as const;
   try {
     const who = await payerOf(p);
-    if (who?.to) await sendAdmissionPaymentReturned({ ...who, payment: p, backCents: p.refund_cents, keptCents: totalOf(p) - p.refund_cents, byCard: p.method === "stripe" && p.status !== "refund_owed" });
+    if (!who?.to) {
+      if (p.returned_mail) await noLetter(letter);
+      return false;
+    }
+    if (!(await takeLetter(letter, p.returned_mail))) return false;
+    await sendAdmissionPaymentReturned({ ...who, payment: p, backCents: p.refund_cents, keptCents: totalOf(p) - p.refund_cents, byCard: p.method === "stripe" && p.status !== "refund_owed" });
+    return true;
   } catch (err) {
     logger.error({ err: String((err as Error)?.message ?? err), paymentId: p.id }, "[admission-payments] refund notice not sent");
+    return false;
   }
+}
+
+/**
+ * The letters of a deposit that a restart cut off (lib/moneyLetters.ts), as
+ * things stand now: nobody is thanked for money that is on its way back, or
+ * told of a refund that was called off. One still being sent by card is
+ * finished, and told, by finishCutRefunds.
+ */
+export async function sendDepositLetters(p: AdmissionPaymentRow): Promise<number> {
+  let sent = 0;
+  if (p.returned_mail === DUE && ["refund_owed", "refunded", "kept"].includes(p.status) && (await emailReturned(p))) sent++;
+  if (p.received_mail === DUE && p.status === "paid") {
+    const app = p.application_id ? must(await supabaseAdmin.from("student_applications").select("status").eq("id", p.application_id).maybeSingle()) : null;
+    if (app?.status !== "rejected" && (await emailReceived(p, app?.status === "approved"))) sent++;
+  }
+  return sent;
 }
 
 /** Deposits received in a period that are not on a tuition account, less what was given back, for the accounting summary. */

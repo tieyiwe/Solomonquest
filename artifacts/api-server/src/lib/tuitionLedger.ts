@@ -1,4 +1,5 @@
 import { appendAll } from "./appendAll";
+import { DUE, noMailColumn } from "./moneyLetters";
 import { randomUUID } from "node:crypto";
 import { supabaseAdmin } from "./supabase";
 import { logger } from "./logger";
@@ -74,6 +75,8 @@ export interface LedgerRow {
   voided_at: string | null;
   voided_by: string | null;
   void_reason: string | null;
+  /** Its receipt: lib/moneyLetters.ts (absent before receipt-emails.sql). */
+  receipt_mail?: string | null;
 }
 
 export function toLite(r: LedgerRow): LedgerEntryLite {
@@ -361,6 +364,8 @@ export interface RecordLedgerInput {
   paidOn?: string | null;
   source?: "manual" | "stripe" | "simulated" | "backfill";
   recordedBy?: string | null;
+  /** A payment whose receipt the caller sends (lib/moneyLetters.ts): sent later if the server stops first. */
+  receipt?: boolean;
   /** Throw StatusesBehindError when the statuses can't follow: for callers that are asked again (Stripe). */
   statusesToo?: boolean;
 }
@@ -412,7 +417,9 @@ export async function recordLedgerEntry(input: RecordLedgerInput): Promise<Ledge
     recorded_by: input.recordedBy ?? null,
   };
 
-  let { data, error } = await supabaseAdmin.from("tuition_ledger_entries").insert(row).select().single();
+  const insert = (more: Record<string, unknown>) => supabaseAdmin.from("tuition_ledger_entries").insert({ ...row, ...more }).select().single();
+  let { data, error } = await insert(input.receipt ? { receipt_mail: DUE } : {});
+  if (noMailColumn(error)) ({ data, error } = await insert({}));
   if (error || !data) {
     if (isMissingRelation(error)) throw new LedgerUnavailableError();
     if (error?.code === "23505" && input.id) throw new EntryExistsError();

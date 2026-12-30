@@ -901,6 +901,7 @@ async function recordEnrollmentPayment(schoolId: string, studentId: string, pay:
       paidOn: pay.paidOn ?? null,
       source: pay.method === "stripe" ? "stripe" : "manual",
       recordedBy: pay.recordedBy ?? null,
+      receipt: true,
     });
     void sendPaymentConfirmation(entry);
     return entry.id;

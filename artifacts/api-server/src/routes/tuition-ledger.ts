@@ -383,6 +383,7 @@ router.post(
         paidOn,
         source: "manual",
         recordedBy: req.userId ?? null,
+        receipt: kind === "payment",
       });
       // The entry is in the books from here on: a balance that can't be read
       // again is worked out from what was read before. Answering "failed" had
