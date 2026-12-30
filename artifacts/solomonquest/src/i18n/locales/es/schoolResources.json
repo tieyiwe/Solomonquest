@@ -1,0 +1,12 @@
+{
+  "title": "Recursos de la escuela",
+  "intro": "Archivos y enlaces que tu escuela comparte contigo.",
+  "search": "Buscar recursos",
+  "none": "Todavía no se ha compartido nada",
+  "noneDesc": "Lo que tu escuela comparta contigo aparece aquí, y recibes una notificación.",
+  "noMatch": "Ningún recurso coincide con tu búsqueda",
+  "open": "Abrir",
+  "by": "Compartido por {{name}}",
+  "gone": "Este recurso ya no está aquí, o no se comparte contigo en el perfil que usas ahora.",
+  "new": "De tu notificación"
+}

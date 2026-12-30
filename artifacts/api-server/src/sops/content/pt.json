@@ -613,6 +613,7 @@
       ],
       "steps": [
         { "action": "Publique um aviso para toda a escola em Avisos da escola, na Visão geral.", "where": "Visão geral > Avisos da escola" },
+        { "action": "Compartilhe um arquivo ou link: abra Recursos, escolha Adicionar recurso, cole o endereço e escolha para quem é em Visível para. As pessoas recebem uma notificação que o abre.", "where": "Recursos", "tip": "\"Todos\" inclui funcionários e responsáveis. Cada pessoa vê o que foi compartilhado com ela em Recursos da escola, no menu." },
         { "action": "Para lembrar os professores, abra Lembretes, escolha Todos os professores ou um professor, escreva a mensagem, escolha o horário e agende.", "where": "Configurações > Lembretes" },
         { "action": "Abra Resumo para pais e escolha a frequência (Semanal, A cada duas semanas, Mensal ou Somente manual), o dia, o horário e o fuso.", "where": "Resumo para pais" },
         { "action": "Escolha as seções (notas, frequência, tarefas pendentes, o que vence na semana, avisos), escreva uma mensagem curta e escolha quais responsáveis recebem." },

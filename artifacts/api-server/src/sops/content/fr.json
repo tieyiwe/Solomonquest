@@ -613,6 +613,7 @@
       ],
       "steps": [
         { "action": "Publiez une annonce pour toute l'école depuis Annonces de l'école, sur votre Aperçu.", "where": "Aperçu > Annonces de l'école" },
+        { "action": "Partagez un fichier ou un lien : ouvrez Ressources, choisissez Ajouter une ressource, collez son adresse et choisissez pour qui dans Visible par. Ces personnes reçoivent une notification qui l'ouvre.", "where": "Ressources", "tip": "« Tout le monde » comprend le personnel et les parents. Chacun retrouve ce qui est partagé avec lui dans Ressources de l'école, dans son menu." },
         { "action": "Pour relancer les enseignants, ouvrez Rappels, choisissez Tous les enseignants ou un enseignant, écrivez le message, choisissez l'heure et programmez.", "where": "Paramètres > Rappels" },
         { "action": "Ouvrez Résumé parents et choisissez la fréquence (Hebdomadaire, Toutes les deux semaines, Mensuel ou Manuel uniquement), le jour, l'heure et le fuseau horaire.", "where": "Résumé parents" },
         { "action": "Choisissez les rubriques (notes, assiduité, travaux manquants, échéances de la semaine, annonces), ajoutez un court message et choisissez les parents destinataires." },

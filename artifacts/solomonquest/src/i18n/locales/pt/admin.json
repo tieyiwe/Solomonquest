@@ -1535,6 +1535,7 @@
     "unknown": "Desconhecido"
   },
   "resources": {
+    "told": "As pessoas escolhidas recebem uma notificação que abre este recurso. \"Todos\" inclui funcionários e responsáveis.",
     "addFirst": "Adicione seu primeiro recurso para começar.",
     "addResource": "Adicionar recurso",
     "added": "Recurso adicionado",

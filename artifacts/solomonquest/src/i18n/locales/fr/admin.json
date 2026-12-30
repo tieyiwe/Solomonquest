@@ -1535,6 +1535,7 @@
     "unknown": "Inconnu"
   },
   "resources": {
+    "told": "Les personnes choisies reçoivent une notification qui ouvre cette ressource. « Tout le monde » comprend le personnel et les parents.",
     "addFirst": "Ajoutez votre première ressource pour commencer.",
     "addResource": "Ajouter une ressource",
     "added": "Ressource ajoutée",

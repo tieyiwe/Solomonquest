@@ -52,6 +52,7 @@ const TeacherAnalytics = lazy(() => import("@/pages/teacher/TeacherAnalytics"));
 const TeacherAttendance = lazy(() => import("@/pages/teacher/TeacherAttendance"));
 const TeacherReminders = lazy(() => import("@/pages/teacher/TeacherReminders"));
 const CalendarPage = lazy(() => import("@/pages/calendar/CalendarPage"));
+const SchoolResources = lazy(() => import("@/pages/resources/SchoolResources"));
 const MyTerms = lazy(() => import("@/pages/terms/MyTerms"));
 const TeacherResources = lazy(() => import("@/pages/teacher/TeacherResources"));
 
@@ -389,6 +390,11 @@ export function Router() {
 
         <Route path="/help-sessions">
           <ProtectedRoute allowedRoles={["admin", "teacher", "staff", "student", "parent"]}><HelpSessionsPage /></ProtectedRoute>
+        </Route>
+
+        {/* What the school shares with everyone, teachers or students; a notice opens one of them here. */}
+        <Route path="/resources">
+          <ProtectedRoute><FeatureGate feature="resources"><SchoolResources /></FeatureGate></ProtectedRoute>
         </Route>
 
         {/* Calendar Route — assignment due dates, live sessions, reminders in one feed */}

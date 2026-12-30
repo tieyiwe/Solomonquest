@@ -655,6 +655,22 @@ export const adminGuides: Guide[] = [
     ],
   },
   {
+    slug: "admin-share-resource",
+    title: "Share a file or link with your school",
+    summary: "Choose who a resource is for: they are told, and can open it from the notification.",
+    roles: AS,
+    category: "communication",
+    format: "steps",
+    path: "/dashboard/admin/resources",
+    where: "Sidebar → Resources",
+    keywords: ["resources", "share", "file", "link", "notify", "audience", "everyone", "students", "teachers", "parents"],
+    steps: [
+      { title: "Add Resource", text: "Open Resources and tap Add Resource. Give it a title and paste its web address." },
+      { title: "Choose who it is for", text: "Under Visible to, pick Everyone (staff and parents too), Teachers only, Students only or Admin only." },
+      { title: "They are told", text: "They get a notification, and an email unless they switched those off. It opens the resource." },
+    ],
+  },
+  {
     slug: "admin-reminders",
     title: "Schedule reminders to teachers",
     summary: "Send a reminder to all teachers or one teacher at a set time.",

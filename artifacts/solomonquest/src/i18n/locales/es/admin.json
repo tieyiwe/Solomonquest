@@ -1535,6 +1535,7 @@
     "unknown": "Desconocido"
   },
   "resources": {
+    "told": "Las personas que elijas reciben una notificación que abre este recurso. \"Todos\" incluye al personal y a los padres.",
     "addFirst": "Agrega tu primer recurso para empezar.",
     "addResource": "Agregar recurso",
     "added": "Recurso agregado",

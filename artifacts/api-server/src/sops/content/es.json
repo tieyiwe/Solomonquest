@@ -613,6 +613,7 @@
       ],
       "steps": [
         { "action": "Publica un anuncio para toda la escuela desde Anuncios de la escuela, en tu Resumen.", "where": "Resumen > Anuncios de la escuela" },
+        { "action": "Comparte un archivo o un enlace: abre Recursos, elige Agregar recurso, pega su dirección y elige para quién es en Visible para. Esas personas reciben una notificación que lo abre.", "where": "Recursos", "tip": "\"Todos\" incluye al personal y a los padres. Cada persona ve lo que se comparte con ella en Recursos de la escuela, en el menú." },
         { "action": "Para recordar algo a los docentes, abre Recordatorios, elige Todos los docentes o uno en concreto, escribe el mensaje, elige la hora y prográmalo.", "where": "Configuración > Recordatorios" },
         { "action": "Abre Resumen para padres y elige la frecuencia (Semanal, Cada dos semanas, Mensual o Solo manual), el día, la hora y la zona horaria.", "where": "Resumen para padres" },
         { "action": "Elige las secciones (calificaciones, asistencia, trabajos faltantes, entregas de la semana, anuncios), escribe un mensaje breve y elige qué padres lo reciben." },

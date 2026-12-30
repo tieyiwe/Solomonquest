@@ -3788,7 +3788,8 @@
   "A suite that runs into its time limit once": null,
   "Saving something at the moment a page falls apart": null,
   "SQL that is right for the database and wrong for the editor it is pasted into": null,
-  "Something people make in one place that the place they use it doesn't know": null
+  "Something people make in one place that the place they use it doesn't know": null,
+  "Something shared with people who have no page for it": null
  },
  "runs": [
   {

@@ -1,0 +1,12 @@
+{
+  "title": "School resources",
+  "intro": "Files and links your school shares with you.",
+  "search": "Search resources",
+  "none": "Nothing has been shared yet",
+  "noneDesc": "What your school shares with you shows here, and you get a notification.",
+  "noMatch": "No resource matches your search",
+  "open": "Open",
+  "by": "Shared by {{name}}",
+  "gone": "This resource isn't here any more, or isn't shared with you in the profile you're using now.",
+  "new": "From your notification"
+}

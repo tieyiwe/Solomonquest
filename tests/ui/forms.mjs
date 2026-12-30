@@ -348,6 +348,39 @@ export async function formsJourneys(env) {
     }
   });
 
+  await fcheck("a school resource: added by the admin, shows under the student's bell, and a tap opens it on their Resources page (phone)", async () => {
+    sql(`delete from school_resources where title like 'QX %'; delete from notifications where type = 'resource_published'`);
+    try {
+      const a = await open("own", "/dashboard/admin/resources");
+      await a.page.getByRole("button", { name: /add resource/i }).first().click();
+      const dlg = a.page.getByRole("dialog");
+      await dlg.locator("#adminresources-title").fill("QX student handbook");
+      await dlg.locator('input[type="url"]').fill("https://example.com/handbook");
+      expect(/notification/i.test(await dlg.innerText()), "the form doesn't say who is told");
+      await dlg.getByRole("button", { name: /add resource/i }).click();
+      await dlg.waitFor({ state: "hidden", timeout: 10000 });
+      await a.c.close();
+      const n = await until({ waitForTimeout: (ms) => new Promise((r) => setTimeout(r, ms)) }, `select count(*) > 0 from notifications where user_id = '${u("ss")}' and type = 'resource_published'`, "t");
+      expect(n === "t", "the student was not told");
+      for (const [dev, lang] of [["iPhone SE", "en"], ["Desktop", "fr"]]) {
+        const { c, page } = await open("ss", "/notifications", dev, lang);
+        await page.getByText("QX student handbook").first().click();
+        const card = page.getByTestId("resource-wanted");
+        await card.waitFor({ timeout: 10000 });
+        expect(new URL(page.url()).pathname === "/resources", page.url());
+        expect(await card.getByRole("link").getAttribute("href") === "https://example.com/handbook", "Open doesn't lead to it");
+        const wide = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+        expect(wide <= 0, `the page is ${wide}px too wide`);
+        await page.screenshot({ path: path.join(SHOTS, `school-resource-${dev.replace(/ /g, "")}.png`) });
+        await page.goto(`${BASE}/resources?open=00000000-0000-4000-b000-0000000000ff`, { waitUntil: "load" });
+        await page.getByTestId("resource-gone").waitFor({ timeout: 10000 });
+        await c.close();
+      }
+    } finally {
+      sql(`delete from school_resources where title like 'QX %'; delete from notifications where type = 'resource_published'`);
+    }
+  });
+
   for (const [dev, lang] of [["iPhone SE", "en"], ["Desktop", "fr"]]) await fcheck(`a note's background can be dark: chosen, kept, and its writing stays readable, pinned too (${dev}, ${lang})`, async () => {
     const id = one(`insert into notes (school_id, owner_id, title, content, is_sticky, color) values ('${u("sA")}', '${u("tA")}', 'QX dark note', 'QX written', false, '#fef08a') returning id`).split(/\s/)[0];
     // WCAG contrast of an element's own colour on the first solid background behind it.

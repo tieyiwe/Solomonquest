@@ -399,6 +399,22 @@ export const everyoneGuides: Guide[] = [
     ],
   },
   {
+    slug: "school-resources",
+    title: "Open what your school shares with you",
+    summary: "Files and links from your school, and the notification when a new one is added.",
+    roles: ["teacher", "staff", "student", "parent"],
+    category: "communication",
+    format: "steps",
+    path: "/resources",
+    where: "Menu → School resources",
+    keywords: ["resources", "files", "links", "documents", "shared", "notification"],
+    steps: [
+      { title: "Watch the bell", text: "When your school shares something with you, New school resource shows under the bell. Tap it to go straight to that resource." },
+      { title: "Open it", text: "Tap Open: the file or link opens in a new tab." },
+      { title: "Find it again later", text: "School resources in your menu keeps everything shared with you." },
+    ],
+  },
+  {
     slug: "replay-the-tour",
     title: "Replay the guided tour",
     summary: "Run the short welcome tour of your dashboard again.",

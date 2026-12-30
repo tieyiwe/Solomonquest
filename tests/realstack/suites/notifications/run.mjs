@@ -152,6 +152,59 @@ const cron = () => call("POST", "/internal/run-scheduled", null, {}, { "X-Cron-S
 
 // ── course content ──────────────────────────────────────────────────────────
 
+await check("school resource: exactly the audience chosen is told, in the app and by e-mail, with a link that opens it; not the person who added it, not another school", async () => {
+  setPrefs("s2", { resources: false });
+  const people = {
+    all: ["mAdm", "tA", "tA2", "mT", "s1", "s3", "sDrop", "sMul", "stA", "p1", "p2", "pX"],
+    teachers: ["mT", "tA", "tA2"],
+    students: ["s1", "s3", "sDrop", "sMul"],
+    admin: ["mAdm"],
+  };
+  for (const [visibility, who] of Object.entries(people)) {
+    sql("delete from notifications");
+    emails.length = 0;
+    const r = ok(await call("POST", "/school-resources", "adminA", { title: `Handbook ${visibility}`, file_url: "https://example.org/h.pdf", file_type: "link", category: "General", visibility }), visibility, 201);
+    expect(r.uploaded_by === "Ada Admin", `uploaded_by is ${r.uploaded_by}, not a name`);
+    await until(() => rowsOfType("resource_published").length >= who.length && emails.length >= who.length, `the notices of ${visibility}`);
+    await quiet();
+    const got = rowsOfType("resource_published");
+    sameSet(got.map((x) => x.user), who, `told of "${visibility}"`);
+    sameSet(emails.map((m) => String(m.to).toLowerCase()), who.map((w) => one(`select lower(email) from profiles where id = '${u(w)}'`)), `e-mailed of "${visibility}"`);
+    for (const x of got) {
+      expect(x.link === `/resources?open=${r.id}` && x.school === "sA", `${x.user}: ${x.link} ${x.school}`);
+      expect(x.body.includes(`Handbook ${visibility}`), `${x.user}: ${x.body}`);
+    }
+    // Whoever is told finds it on the page the link opens (sent as the school the link names).
+    for (const w of who) {
+      if (one(`select school_id = '${u("sA")}' from profiles where id = '${u(w)}'`) !== "t") continue;
+      const list = ok(await call("GET", "/school-resources", w), `${w}'s list`);
+      expect(list.some((x) => x.title === `Handbook ${visibility}`), `${w} was told of "${visibility}" and can't see it`);
+    }
+    for (const w of ["s1", "tA", "stA", "p1", "adminB", "sB1"].filter((w) => !who.includes(w))) {
+      const list = await call("GET", "/school-resources", w);
+      expect(!list.text.includes(`Handbook ${visibility}`), `${w} was not chosen for "${visibility}" and sees it`);
+    }
+  }
+  if (rowsOfType("resource_published").length) noCrossSchoolRows();
+  linksAreRealPages();
+  schoolNamedEverywhere();
+});
+
+await check("school resource: nobody is told by a refused request, or when the role's Resources switch is off; staff take down only their own", async () => {
+  for (const w of ["tA", "s1", "p1", "adminB", "orph"]) await call("POST", "/school-resources", w, { title: "QX refused", file_url: "https://example.org/x", file_type: "link", visibility: "all", school_id: u("sA") });
+  ok(await call("PUT", "/permissions", "adminA", { school_id: u("sA"), role: "student", feature: "resources", enabled: false }), "off for students");
+  const r = ok(await call("POST", "/school-resources", "adminA", { title: "Rules", file_url: "https://example.org/r", file_type: "link", visibility: "all" }), "add", 201);
+  await until(() => rowsOfType("resource_published").some((x) => x.user === "tA"), "the teachers' notice");
+  await quiet();
+  const told = rowsOfType("resource_published").filter((x) => x.school === "sA").map((x) => x.user);
+  expect(!told.some((x) => ["s1", "s2", "s3", "sDrop", "sMul"].includes(x)), `students without Resources were told: ${told}`);
+  expect(!rows("true").some((x) => /QX refused/.test(x.body) && x.school === "sA"), "a refused request told people of Alpha");
+  await call("DELETE", `/school-resources/${r.id}`, "stA");
+  expect(one(`select count(*) from school_resources where id = '${r.id}'`) === "1", "staff deleted an admin's resource");
+  const own = ok(await call("POST", "/school-resources", "stA", { title: "From staff", file_url: "https://example.org/s", file_type: "link", visibility: "all" }), "staff add", 201);
+  ok(await call("DELETE", `/school-resources/${own.id}`, "stA"), "staff take down their own", 204);
+});
+
 await check("resource published: enrolled members only, their preferences, language, school and link, once", async () => {
   setPrefs("s2", { resources: false });
   const r = ok(await call("POST", "/courses/cA/resources", "tA", { title: "Cell diagram", resourceType: "link", externalUrl: "https://example.org/cells.pdf", isPublished: true }), "publish");
@@ -164,12 +217,12 @@ await check("resource published: enrolled members only, their preferences, langu
   sameSet([...new Set(emails.map((m) => m.to))], ["s1@x.test", "smul@x.test"], "e-mail recipients");
   const s1 = resourceRows().find((x) => x.user === "s1");
   expect(s1.type === "resource_published" && s1.school === "sA", `row type/school ${s1.type} ${s1.school}`);
-  expect(s1.link === `/dashboard/student/courses/${u("cA")}`, `row link ${s1.link}`);
+  expect(s1.link === `/dashboard/student/courses/${u("cA")}?tab=resources`, `row link ${s1.link}`);
   expect(/Biology/.test(s1.title) && /Nouvelle|nouvelle|Nouveau|nouveau/.test(s1.title), `French title: ${s1.title}`);
   const mail = mailsTo("s1@x.test")[0];
   expect(/Alpha/.test(mail.subject), `subject names the school: ${mail.subject}`);
   expect(mail.html.includes('lang="fr"'), "e-mail in s1's language");
-  expect(mail.html.includes(`https://app.test/dashboard/student/courses/${u("cA")}?school=${u("sA")}`), "link opens the course in Alpha");
+  expect(mail.html.includes(`https://app.test/dashboard/student/courses/${u("cA")}?tab=resources&amp;school=${u("sA")}`) || mail.html.includes(`https://app.test/dashboard/student/courses/${u("cA")}?tab=resources&school=${u("sA")}`), "link opens the course's resources in Alpha");
   expect(mail.html.includes("https://app.test/settings/notifications"), "link to notification settings");
   expect(mail.html.includes("https://cdn.test/alpha.png"), "school logo");
   // Unpublish and publish again, and publish from two tabs at once: no second notice.

@@ -1535,6 +1535,7 @@
     "unknown": "Unknown"
   },
   "resources": {
+    "told": "The people you choose get a notification that opens this resource. \"Everyone\" includes staff and parents.",
     "addFirst": "Add your first resource to get started.",
     "addResource": "Add Resource",
     "added": "Resource added",

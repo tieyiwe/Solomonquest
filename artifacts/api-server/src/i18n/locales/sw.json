@@ -736,6 +736,10 @@
       "title": "Programu imerejeshwa",
       "body": "{{actor}} amerejesha programu ya {{program}}. Wanafunzi na walimu wake wamepata tena ufikiaji."
     },
+    "schoolResource": {
+      "title": "Rasilimali mpya ya shule",
+      "body": "{{resource}} imeshirikiwa nawe"
+    },
     "resource": {
       "title": "Nyenzo mpya katika {{course}}",
       "body": "{{resource}} imeongezwa"

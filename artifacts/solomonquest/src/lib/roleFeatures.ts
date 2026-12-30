@@ -84,7 +84,7 @@ const FEATURE_OF_HREF: [RegExp, RoleFeature][] = [
   [/^\/sops(\/|$)/, "sops"],
   [/^\/dashboard\/teacher\/question-banks/, "question_banks"],
   [/^\/dashboard\/(student|teacher)\/quiz/, "quizzes"],
-  [/^\/dashboard\/teacher\/resources/, "resources"],
+  [/^\/(dashboard\/teacher\/)?resources/, "resources"],
   [/^\/dashboard\/(student|teacher)\/assignments/, "assignments"],
   [/^\/dashboard\/teacher\/attendance/, "attendance"],
   [/^\/dashboard\/teacher\/(analytics|at-risk)/, "reports"],

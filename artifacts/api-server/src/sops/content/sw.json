@@ -613,6 +613,7 @@
       ],
       "steps": [
         { "action": "Chapisha tangazo la shule nzima kutoka Matangazo ya shule kwenye Muhtasari wako.", "where": "Muhtasari > Matangazo ya shule" },
+        { "action": "Shiriki faili au kiungo: fungua Rasilimali, chagua Ongeza rasilimali, bandika anwani yake na uchague inayowahusu kwenye Inaonekana kwa. Watu hao hupata arifa inayoifungua.", "where": "Rasilimali", "tip": "\"Kila mtu\" ni pamoja na wafanyakazi na wazazi. Kila mtu huona alichoshirikiwa kwenye Rasilimali za shule katika menyu yake." },
         { "action": "Kuwakumbusha walimu, fungua Vikumbusho, chagua Walimu wote au mwalimu mmoja, andika ujumbe, chagua muda na upange.", "where": "Mipangilio > Vikumbusho" },
         { "action": "Fungua Muhtasari kwa wazazi na uchague ratiba (Kila wiki, Kila wiki mbili, Kila mwezi au Kwa mkono tu), siku, saa na saa za eneo.", "where": "Muhtasari kwa wazazi" },
         { "action": "Chagua sehemu (alama, mahudhurio, kazi zinazokosekana, zinazotakiwa wiki ijayo, matangazo), andika ujumbe mfupi na uchague wazazi watakaoupokea." },

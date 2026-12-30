@@ -842,7 +842,7 @@
       "category": "communication",
       "audience": "admin",
       "minutes": 15,
-      "updated": "2026-12-27",
+      "updated": "2026-12-30",
       "title": "Announcements, teacher reminders and the parent digest",
       "summary": "Reach everyone at the right time: school announcements, reminders to teachers and a regular progress email to parents.",
       "before": [
@@ -850,6 +850,7 @@
       ],
       "steps": [
         { "action": "Post a school-wide announcement from School announcements on your Overview.", "where": "Overview > School announcements", "link": "/dashboard/admin" },
+        { "action": "Share a file or link: open Resources, choose Add Resource, paste its web address and pick who it is for under Visible to. They get a notification that opens it.", "where": "Resources", "link": "/dashboard/admin/resources", "tip": "\"Everyone\" includes staff and parents. People see everything shared with them under School resources in their menu." },
         { "action": "To remind teachers, open Reminders, choose All Teachers or a specific teacher, write the message, pick the time and schedule it.", "where": "Settings > Reminders", "link": "/dashboard/admin/reminders" },
         { "action": "Open Parent digest and pick a schedule (Weekly, Every two weeks, Monthly or Manual only), the day, time and time zone.", "where": "Parent digest", "link": "/dashboard/admin/parent-digest" },
         { "action": "Choose the sections (grades, attendance, missing work, due next week, announcements), add a short message and choose which parents get it." },

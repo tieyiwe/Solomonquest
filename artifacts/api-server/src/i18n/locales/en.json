@@ -736,6 +736,10 @@
       "title": "A program was restored",
       "body": "{{actor}} restored the {{program}} program. Its students and teachers have their access back."
     },
+    "schoolResource": {
+      "title": "New school resource",
+      "body": "{{resource}} has been shared with you"
+    },
     "resource": {
       "title": "New resource in {{course}}",
       "body": "{{resource}} has been added"

@@ -738,6 +738,10 @@
       "title": "Se restauró un programa",
       "body": "{{actor}} restauró el programa {{program}}. Sus estudiantes y docentes vuelven a tener acceso."
     },
+    "schoolResource": {
+      "title": "Nuevo recurso de la escuela",
+      "body": "Se compartió {{resource}} contigo"
+    },
     "resource": {
       "title": "Nuevo recurso en {{course}}",
       "body": "Se agregó {{resource}}"
