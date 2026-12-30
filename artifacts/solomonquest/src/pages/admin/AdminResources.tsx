@@ -221,7 +221,7 @@ function ResourceCard({
             </div>
           </div>
         </div>
-        <div className="mt-3 pt-3 border-t flex items-center justify-between">
+        <div className="mt-3 pt-3 border-t flex flex-wrap items-center justify-between gap-2">
           {resource.file_url && (
             <a
               href={resource.file_url}
