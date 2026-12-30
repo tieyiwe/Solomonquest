@@ -1334,6 +1334,13 @@ export async function journeys(env) {
       await page.locator("#adminprograms-tuition-amount").fill("1000");
       const reg = page.getByTestId("registration-fields");
       await reg.getByRole("radio").nth(1).click();
+      // Empty is neither free nor the school's fee: said under the box, not saved. A typed 0 is free.
+      const empty = page.getByTestId("registration-empty"), keep = form.locator("button").last();
+      expect((await page.locator("#adminprograms-reg-own").inputValue()) === "" && /\b0\b/.test(await empty.innerText()), `${dev}: what an empty box means isn't said`);
+      await keep.click(); await settle(page, 600);
+      expect(saved() === "", `${dev}: saved with the box empty: ${saved()}`);
+      await page.locator("#adminprograms-reg-own").fill("0");
+      expect((await empty.count()) === 0, `${dev}: still said to be empty with 0 typed`);
       await page.locator("#adminprograms-reg-own").fill("100");
       await page.locator("#adminprograms-reg-own-currency").selectOption("usd");
       const total = page.getByTestId("registration-total"), part = page.getByTestId("registration-included");
@@ -1362,9 +1369,21 @@ export async function journeys(env) {
       await page.getByTestId("price-dialog").waitFor({ timeout: 5000 });
       expect((await part.getAttribute("aria-checked")) === "true", `${dev}: Tuition doesn't show the choice`);
       await part.click();
+      await page.locator("#fees-reg-own").fill("");
+      await page.getByTestId("registration-empty").waitFor({ timeout: 5000 });
+      await page.getByTestId("price-save").click(); await settle(page, 600);
+      expect(saved() === "100000 true 10000", `${dev}: an emptied box was saved on the Tuition page: ${saved()}`);
+      await page.locator("#fees-reg-own").fill("100");
       await page.getByTestId("price-save").click();
       await page.getByTestId("price-dialog").waitFor({ state: "detached", timeout: 10000 });
       expect(saved() === "100000 false 10000", `${dev}: off: ${saved()}`);
+      // A typed 0 is kept as a fee of its own: free here.
+      await row.getByRole("button").click();
+      await page.getByTestId("price-dialog").waitFor({ timeout: 5000 });
+      await page.locator("#fees-reg-own").fill("0");
+      await page.getByTestId("price-save").click();
+      await page.getByTestId("price-dialog").waitFor({ state: "detached", timeout: 10000 });
+      expect(saved() === "100000 false 0", `${dev}: a typed 0: ${saved()}`);
       await c.close();
     }
   });

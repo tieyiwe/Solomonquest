@@ -21,14 +21,18 @@ interface Fee {
   currency: string;
 }
 
-/** The own fee typed here in cents: null = the school's, undefined = not an amount. */
+/** Nothing typed for an own fee: neither free nor the school's, so it isn't saved. */
+const isEmpty = (v: RegistrationFeeValue) => v.mode === "custom" && v.amount.trim() === "";
+
+/** The own fee typed here in cents: null = the school's, undefined = not an amount (empty too: free is a typed 0). */
 export function ownFeeCents(v: RegistrationFeeValue): number | null | undefined {
   if (v.mode === "default") return null;
-  return v.amount.trim() === "" ? 0 : toCents(v.amount) ?? undefined;
+  return isEmpty(v) ? undefined : toCents(v.amount) ?? undefined;
 }
 
 /** What to tell the admin before saving, or null. */
 export function registrationFeeProblem(v: RegistrationFeeValue, schoolFee: Fee | null, price: Fee | null): string | null {
+  if (isEmpty(v)) return t("accounting.fees.feeEmpty");
   const own = ownFeeCents(v);
   if (own === undefined) return t("accounting.fees.badAmount");
   if (own !== null && own > 0 && own < MIN_FEE_CENTS) return t("accounting.fees.feeMinimum");
@@ -92,7 +96,7 @@ export function RegistrationFeeFields({
         <div className="grid grid-cols-[1fr_100px] gap-2">
           <div className="space-y-1.5">
             <Label htmlFor={`${idPrefix}-own`}>{t("accounting.fees.amount")}</Label>
-            <Input id={`${idPrefix}-own`} type="number" inputMode="decimal" min="0" step="0.01" placeholder="0.00" value={value.amount} onChange={(e) => set({ amount: e.target.value })} />
+            <Input id={`${idPrefix}-own`} type="number" inputMode="decimal" min="0" step="0.01" value={value.amount} onChange={(e) => set({ amount: e.target.value })} aria-describedby={isEmpty(value) ? `${idPrefix}-own-empty` : undefined} />
           </div>
           <div className="space-y-1.5">
             <Label htmlFor={`${idPrefix}-own-currency`}>{t("accounting.fees.currency")}</Label>
@@ -107,6 +111,7 @@ export function RegistrationFeeFields({
               ))}
             </select>
           </div>
+          {isEmpty(value) && <p id={`${idPrefix}-own-empty`} className="col-span-2 text-xs text-muted-foreground" data-testid="registration-empty">{t("accounting.fees.feeEmpty")}</p>}
         </div>
       )}
       {priced && (

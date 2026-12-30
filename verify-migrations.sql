@@ -1023,5 +1023,9 @@ select * from (values
     and coalesce(not has_function_privilege('anon', to_regprocedure('public.sq_note_people(uuid, uuid, bigint[], boolean)'), 'execute'), false)
     and coalesce(not has_function_privilege('authenticated', to_regprocedure('public.sq_note_people(uuid, uuid, bigint[], boolean)'), 'execute'), false)
     and (select count(*) = 2 from pg_indexes where schemaname = 'public' and indexname in ('daily_use_one_idx', 'people_reads_one_idx')))
+  , ('receipt-emails.sql: which receipts and refund letters are still to be sent after a restart',
+    (select count(*) = 3 from information_schema.columns where table_schema = 'public'
+      and (table_name, column_name) in (('tuition_ledger_entries', 'receipt_mail'), ('admission_payments', 'received_mail'), ('admission_payments', 'returned_mail')))
+    and to_regclass('public.tuition_ledger_entries_mail_due_idx') is not null and to_regclass('public.admission_payments_mail_due_idx') is not null)
 ) as checks(migration, ok)
 order by ok asc, migration;

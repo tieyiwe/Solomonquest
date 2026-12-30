@@ -241,6 +241,34 @@ await check("registration fee as part of a program's tuition: a new student is b
   expect(!all(k5).registration && all(k5).tuition === 100000, "raised fee " + JSON.stringify(all(k5)));
 });
 
+await check("an own registration fee left empty is neither free nor the school's fee: it isn't saved; a typed 0 is free", async () => {
+  sql(`insert into registration_fees (school_id, amount_cents, currency) values ('${u("sA")}', 10000, 'usd')`);
+  const own = (col, id) => one(`select coalesce((select amount_cents::text from registration_fees where ${col} = '${u(id)}'), 'none')`);
+  const put = (scope, id, body, who = "adminA") => call("PUT", "/tuition/registration-fee", who, { scope, id, currency: "usd", ...body });
+  const wrong = [];
+  for (const [scope, id] of [["program", "pF"], ["course", "cS"]]) {
+    ok(await put(scope, id, { amountCents: 2500 }), "an own fee");
+    for (const body of [{}, { amountCents: "" }, { amountCents: "  " }]) {
+      const r = await put(scope, id, body);
+      if (r.status !== 400 || r.json?.code !== "fee_empty" || own(`${scope}_id`, id) !== "2500") wrong.push(`${scope} ${JSON.stringify(body)}: ${show(r)}, now ${own(`${scope}_id`, id)}`);
+    }
+    ok(await put(scope, id, { amountCents: 0 }), "a typed 0");
+    if (own(`${scope}_id`, id) !== "0") wrong.push(`${scope}: a typed 0 is ${own(`${scope}_id`, id)}`);
+    ok(await put(scope, id, { amountCents: null }), "the school's, chosen");
+    if (own(`${scope}_id`, id) !== "none") wrong.push(`${scope}: the school's fee chosen, and it has ${own(`${scope}_id`, id)}`);
+  }
+  // With the price, on the same form: nothing of it is saved.
+  const plan = (registrationFee) => setPlan({ programId: "pF", amountCents: 77700, currency: "usd", allowFullPayment: true, allowInstallments: false, registrationFee });
+  for (const fee of [{ currency: "usd" }, { amountCents: "", currency: "usd" }]) {
+    const r = await plan(fee);
+    if (r.status !== 400 || r.json?.code !== "fee_empty" || one(`select count(*) from tuition_plans where program_id = '${u("pF")}' and amount_cents = 77700`) !== "0") wrong.push(`with the price ${JSON.stringify(fee)}: ${show(r)}`);
+  }
+  const said = await call("PUT", "/tuition/registration-fee", "adminA", { scope: "program", id: "pF", currency: "usd" }, { "X-SQ-Lang": "es" });
+  if (!/0 significa sin cuota/.test(said.json?.error ?? "")) wrong.push(`in Spanish: ${show(said)}`);
+  for (const who of [...AWKWARD, "adminB"]) { const r = await put("program", "pF", {}, who); if (![401, 403, 404].includes(r.status) && r.json?.code !== "fee_empty") wrong.push(`${who}: ${show(r)}`); }
+  expect(!wrong.length, wrong.join("\n    "));
+});
+
 await check("a card checkout paid by bank debit (settles later) is recorded once when Stripe says it succeeded, never when it failed", async () => {
   const c = await fixedBilled("s1");
   const inst = c.inst[0];

@@ -20,6 +20,7 @@ export const ALL = {
     const [p, i] = one(`select p.id || ' ' || i.id from tuition_payments p join tuition_installments i on i.payment_id = p.id where p.student_id = '${u("s3")}' and p.charge_kind = 'tuition'`).split(" ");
     return { p, i };
   }, act: (s, g) => s.stripe("checkout.session.completed", session(130000, { tuition_payment_id: g.p, tuition_installment_id: g.i })) },
+  "paid in cash": { setup: async (h) => { ok(await h.call("POST", "/courses/cP1/enroll", "adminA", { studentId: "s3" }), "enrol"); }, act: (s) => s.call("POST", `/accounting/students/${u("s3")}/ledger`, "adminA", { kind: "payment", amountCents: 10000, currency: "usd", method: "cash" }) },
   "card admission payment": { setup: async () => application({ pay: "due", accepted: true, tuition: 10000 }), act: (s) => s.stripe("checkout.session.completed", session(12500, { type: "admission_payment", admissionPaymentId: PAY })) },
   "card admission payment, by a sponsor": { setup: async () => { application({ pay: "due", accepted: true, tuition: 10000, sponsor: true }); }, act: (s) => s.stripe("checkout.session.completed", session(12500, { type: "admission_payment", admissionPaymentId: PAY })) },
   "card admission payment, not accepted yet": { setup: async () => application({ pay: "due", tuition: 10000 }), act: (s) => s.stripe("checkout.session.completed", session(12500, { type: "admission_payment", admissionPaymentId: PAY })) },

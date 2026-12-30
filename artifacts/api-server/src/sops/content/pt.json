@@ -408,7 +408,7 @@
         { "action": "Em Taxa de matrícula (única), informe o valor e a moeda e toque em Salvar. Deixe vazio ou 0 para não cobrar. Qualquer outro valor deve ser de pelo menos 0,50, o menor pagamento com cartão.", "tip": "Não é a taxa do processo seletivo. Os candidatos pagam essa taxa para se candidatar (Admissões > Configurações de admissão); a taxa de matrícula é cobrada uma vez, quando o aluno é admitido ou se matricula pela primeira vez." },
         { "action": "Na linha de um programa ou curso, toque em Definir preço (ou Editar). Escolha Pago, informe o valor e a moeda e permita pagamento integral, parcelado ou ambos." },
         { "action": "Se permitir parcelas, escolha como funcionam: Um número fixo de parcelas (parcelas mensais iguais) ou Flexível: quantas a família quiser. No flexível, o valor total é cobrado uma vez; a família paga qualquer valor, a qualquer momento (cartão, Zelle ou pagamentos que você registra) até o saldo chegar a 0. Você pode definir Saldo total vence em.", "tip": "Deixe essa data em branco para não ter prazo: um saldo flexível sem data nunca fica em atraso. As famílias sempre podem pagar o saldo inteiro de uma vez." },
-        { "action": "Se esse programa ou curso precisar de outra taxa de matrícula, escolha Um valor diferente (0 = nenhuma aqui). Toque em Salvar." },
+        { "action": "Se esse programa ou curso precisar de outra taxa de matrícula, escolha Um valor diferente e digite-o: 0 significa sem taxa aqui, e a caixa vazia não é salva. Toque em Salvar." },
         { "action": "Confira a lista Cobranças dos alunos logo abaixo: os novos alunos recebem as cobranças assim que são admitidos ou matriculados.", "warning": "Alunos já matriculados não são cobrados quando você define ou muda um preço. Adicione ou ajuste as cobranças deles em Contabilidade, se precisar." }
       ],
       "done": [
@@ -536,7 +536,7 @@
       ],
       "problems": [
         { "q": "Aparece que o Zelle ainda não está configurado na plataforma.", "a": "O responsável pela plataforma precisa concluir a configuração do Zelle antes. Fale com a equipe da plataforma." },
-        { "q": "Aparece que só o proprietário da escola, ou um administrador autorizado por ele, pode alterar isto.", "a": "O destinatário do Zelle decide para onde vai o dinheiro da escola, por isso pertence ao proprietário. Peça ao proprietário que libere os dados de pagamento para você." }
+        { "q": "Aparece que só o proprietário da escola, ou um administrador autorizado por ele, pode alterar isto.", "a": "O destinatário do Zelle decide para onde vai o dinheiro da escola, por isso pertence ao proprietário. Peça ao proprietário que libere os dados de pagamento para você. O proprietário é avisado quando outra pessoa muda o destinatário, o QR code ou a observação." }
       ]
     },
     "admin-zelle-confirm": {
@@ -815,7 +815,8 @@
         "A lista mostra sua regra de atraso (por exemplo, Atraso: −10%/dia)."
       ],
       "problems": [
-        { "q": "Um aluno diz que não consegue entregar.", "a": "Confira o prazo e a Data-limite final. Se atrasos não são aceitos, dê uma prorrogação." }
+        { "q": "Um aluno diz que não consegue entregar.", "a": "Confira o prazo e a Data-limite final. Se atrasos não são aceitos, dê uma prorrogação." },
+        { "q": "Mudei o prazo ou a penalidade depois de receber entregas.", "a": "As penalidades por atraso já aplicadas são recalculadas, só a favor do aluno: podem diminuir ou desaparecer, nunca aumentar. A nota e o histórico escolar se atualizam sozinhos." }
       ]
     },
     "teacher-video-assignment": {

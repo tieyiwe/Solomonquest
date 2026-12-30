@@ -433,7 +433,7 @@ function PriceDialog({ row, data, onClose, onSaved }: { row: Row; data: PricingR
     }
     // A program's fee is saved with its price, in one go; a course's (or a free program with no plan) on its own.
     const saveFee = data.registrationAvailable && (reg.mode === "custom" || !!own);
-    const fee = { amountCents: ownFeeCents(reg) ?? null, currency: reg.currency };
+    const fee = { amountCents: ownFeeCents(reg), currency: reg.currency };
     const withPlan = isProgram && (paid || !!plan);
     const feeFields = withPlan && data.registrationAvailable ? { ...(paid ? { registrationIncluded: reg.included } : {}), ...(saveFee ? { registrationFee: fee } : {}) } : {};
     setSaving(true);

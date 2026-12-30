@@ -1,7 +1,7 @@
 import { Router, type IRouter, type Response } from "express";
 import { supabaseAdmin } from "../lib/supabase";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
-import { mapExtension, recomputeSubmissionLateness } from "../lib/lateWork";
+import { type Extension, getExtension, mapExtension, recomputeSubmissionLateness } from "../lib/lateWork";
 import { dispatchNotifications } from "../lib/notifyAudience";
 import { formatDateTimeUtcL, msg, t } from "../i18n";
 import { logger } from "../lib/logger";
@@ -107,6 +107,16 @@ router.put("/assignments/:id/extensions/:studentId", requireAuth, async (req: Au
     return;
   }
 
+  // Less time than an extension they had is time taken back; anything else is time given.
+  let had: Extension | null;
+  try {
+    had = await getExtension(assignment.id, studentId);
+  } catch {
+    res.status(500).json({ error: "Service temporarily unavailable. Please try again." });
+    return;
+  }
+  const takenBack = !!had && (Date.parse(extendedDueAt) < Date.parse(had.extendedDueAt) || (had.waivePenalty && waivePenalty !== true));
+
   const { data, error } = await supabaseAdmin
     .from("assignment_extensions")
     .upsert(
@@ -129,7 +139,7 @@ router.put("/assignments/:id/extensions/:studentId", requireAuth, async (req: Au
     return;
   }
 
-  if (!(await remarked(res, assignment.id, studentId))) return;
+  if (!(await remarked(res, assignment.id, studentId, takenBack))) return;
 
   const dueAt = data.extended_due_at as string;
   dispatchNotifications({
@@ -151,9 +161,9 @@ router.put("/assignments/:id/extensions/:studentId", requireAuth, async (req: Au
 });
 
 /** The penalty of work already handed in follows the extension; if it can't, that is said (doing the same again puts it right). */
-async function remarked(res: Response, assignmentId: string, studentId: string): Promise<boolean> {
+async function remarked(res: Response, assignmentId: string, studentId: string, takenBack: boolean): Promise<boolean> {
   try {
-    await recomputeSubmissionLateness(assignmentId, studentId);
+    await recomputeSubmissionLateness(assignmentId, studentId, takenBack);
     return true;
   } catch (err) {
     logger.error({ err: (err as Error)?.message, assignmentId, studentId }, "recompute lateness after an extension change failed");
@@ -178,7 +188,7 @@ router.delete("/assignments/:id/extensions/:studentId", requireAuth, async (req:
     res.status(400).json({ error: error.message });
     return;
   }
-  if (!(await remarked(res, access.assignment.id, studentId))) return;
+  if (!(await remarked(res, access.assignment.id, studentId, true))) return;
   res.sendStatus(204);
 });
 

@@ -4,6 +4,7 @@ import { must } from "./must";
 import { attendancePercentOf, tallyAttendance } from "./attendanceStats";
 import {
   hasLateColumns,
+  inTheirFavour,
   getExtension,
   effectiveDueDate,
   minutesLate,
@@ -160,8 +161,9 @@ export async function gradeSubmission(params: GradeSubmissionParams): Promise<Gr
       return { ok: false, status: 500, error: "The grade could not be saved. Please try again." };
     }
     const due = effectiveDueDate(assignment.due_date as string | null, ext);
-    const mins = minutesLate(existing.submitted_at as string | null, due);
-    const pct = penaltyPercent(latePolicyOf(assignment), mins, ext?.waivePenalty === true);
+    const lateNow = minutesLate(existing.submitted_at as string | null, due);
+    // A date moved back or a rule made stricter since they handed in doesn't count against them.
+    const { mins, pct } = inTheirFavour(existing, lateNow, penaltyPercent(latePolicyOf(assignment), Math.min(lateNow, Number(existing.minutes_late) || 0), ext?.waivePenalty === true));
     updates.raw_grade = finalGrade;
     updates.late_penalty_percent = pct;
     updates.submitted_late = mins > 0;

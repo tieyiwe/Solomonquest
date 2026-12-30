@@ -672,6 +672,8 @@
       "body_zelle": "{{name}} cambió el destino de los pagos por Zelle de {{school}}. Ahora se envían a: {{recipient}}. Si no lo esperaba, abra Contabilidad, Configuración y revíselo de inmediato.",
       "body_zelle_off": "{{name}} desactivó los pagos por Zelle en {{school}}. Si no lo esperaba, abra Contabilidad, Configuración y revíselo.",
       "body_zelle_details": "{{name}} cambió el código QR de Zelle que las familias escanean para pagar a {{school}}. Si no lo esperaba, abra Contabilidad, Configuración y revíselo de inmediato.",
+      "body_zelle_note": "{{name}} cambió la nota que las familias leen junto a los datos de Zelle de {{school}}. Una nota puede pedirles que paguen a otra persona. Si no lo esperaba, abra Contabilidad, Configuración y revíselo de inmediato.",
+      "note_too": "También se cambió la nota que las familias leen al lado.",
       "body_stripe": "{{name}} empezó a conectar una cuenta de Stripe que recibirá los pagos con tarjeta de {{school}}. Si no lo esperaba, abra Contabilidad, Configuración y revíselo de inmediato.",
       "body_instructions": "{{name}} cambió las instrucciones de pago que ven las familias de {{school}}. Si no lo esperaba, abra Contabilidad, Configuración y revíselas de inmediato.",
       "body_donations": "{{name}} cambió las instrucciones para quienes donan a {{school}}. Si no lo esperaba, abra Apoyo, Configuración y revíselas de inmediato."

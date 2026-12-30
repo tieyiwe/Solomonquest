@@ -945,6 +945,7 @@
       "approvals_repair": "Contrôle des admissions",
       "statuses_repair": "Contrôle du statut des paiements",
       "refunds_repair": "Contrôle des remboursements",
+      "letters_repair": "Lettres sur les paiements",
       "digests_repair": "Récapitulatifs inachevés",
       "import_parents": "Parents d'un import",
       "deleted_programs": "Programmes supprimés",

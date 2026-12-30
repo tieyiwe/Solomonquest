@@ -1,4 +1,5 @@
 import { supabaseAdmin } from "./supabase";
+import { must } from "./must";
 import { TtlCache } from "./ttlCache";
 import {
   allocationDiff,
@@ -155,7 +156,8 @@ export async function buildReceipt(entry: LedgerRow, schoolName: string): Promis
         })
     : [];
   const names = await profileNames([entry.student_id, entry.recorded_by ?? ""]);
-  const { data: student } = await supabaseAdmin.from("profiles").select("email").eq("id", entry.student_id).maybeSingle();
+  // Not read isn't "no address": the receipt would be crossed off as having nobody to go to.
+  const student = must(await supabaseAdmin.from("profiles").select("email").eq("id", entry.student_id).maybeSingle());
   const plan = entry.payment_id ? l.items.find((i) => i.paymentId === entry.payment_id)?.planLabel ?? null : null;
   return {
     entryId: entry.id,

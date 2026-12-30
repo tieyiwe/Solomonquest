@@ -140,4 +140,73 @@ await check("a role change that is refused takes nothing: the owner keeps their 
   expect(r.status >= 400 && one(`select teacher_id from courses where id = '${u("cP1")}'`) === u("adminA"), show(r));
 });
 
+// ── receipts and refund letters sent later ──────────────────────────────────
+const letters = (to) => emails.filter((m) => m.to.toLowerCase() === `${to}@x.test` && /payment received|received your payment|About your payment/.test(m.subject)).length;
+const cash = (mark, ago, more = "") => sql(`insert into tuition_ledger_entries (school_id, student_id, amount_cents, currency, kind, method, paid_on, source, receipt_number, receipt_mail, recorded_at${more ? ", voided_at, void_reason" : ""}) values ('${u("sA")}', '${u("s3")}', 5000, 'usd', 'payment', 'cash', current_date, 'manual', 'R-20260101-' || upper(substr(md5(random()::text), 1, 8)), ${mark ? `'${mark}'` : "null"}, now() - interval '${ago}'${more ? `, ${more}` : ""})`);
+await check("letters: only what is due and recent: nothing from before the first deploy, older than three days, a minute old, taken by somebody, or voided", async () => {
+  ctx.seed();
+  for (const [mark, ago, more] of [[null, "1 hour"], [null, "2 days"], [null, "60 days"], ["due", "4 days"], ["due", "1 minute"], ["sent:x", "1 hour"], ["none", "1 hour"], ["due", "1 hour", "now(), 'a mistake'"]]) cash(mark, ago, more);
+  emails.length = 0;
+  await jobs(await another());
+  expect(!emails.length, emails.map((m) => `${m.to} ${m.subject}`).join(", "));
+  cash("due", "1 hour");
+  await jobs(); await jobs();
+  expect(letters("s3") === 1 && emails.length === 1 && n(`select count(*) from notifications where type = 'tuition_payment_received'`) === 1, `${letters("s3")} letters, ${emails.length} in all, ${n(`select count(*) from notifications where type = 'tuition_payment_received'`)} in the app`);
+});
+await check("letters: two servers at the same moment send one; one whose answer is lost is sent once, now or the next hour", async () => {
+  const [a, b] = [await another(), await another()], wrong = [];
+  ctx.seed(); cash("due", "1 hour"); emails.length = 0;
+  let seen = 0, go; const both = new Promise((r) => { go = r; setTimeout(r, 4000); });
+  gw.fault = (s, m, p) => (m === "GET" && /tuition_ledger_entries\?.*receipt_mail=eq.due/.test(p) ? (++seen === 2 && setTimeout(go, 20), { hold: both }) : null);
+  await Promise.all([jobs(a), jobs(b)]); gw.fault = null;
+  if (seen !== 2 || letters("s3") !== 1) wrong.push(`two servers: read ${seen}, sent ${letters("s3")}`);
+  for (const dark of [false, true]) {
+    ctx.seed(); cash("due", "1 hour"); emails.length = 0;
+    let lost = false;
+    gw.fault = (_s, m, p) => (m === "PATCH" && /tuition_ledger_entries\?.*receipt_mail/.test(p) ? ((lost = true), "lose") : dark && lost && m === "GET" && /tuition_ledger_entries/.test(p) ? "fail" : null);
+    await jobs(a); gw.fault = null;
+    const first = letters("s3");
+    await jobs(a);
+    if (!lost || first !== (dark ? 0 : 1) || letters("s3") !== 1) wrong.push(`answer lost${dark ? ", nothing readable after" : ""}: ${first} at first, ${letters("s3")} after an hour, ${one("select receipt_mail from tuition_ledger_entries")}`);
+  }
+  // Nothing can be read about them: not taken for "nobody to write to".
+  for (const table of ["schools", "profiles", "tuition_payments", "tuition_ledger_entries"]) {
+    ctx.seed(); cash("due", "1 hour"); emails.length = 0; let asked = 0;
+    gw.fault = (_s, m, p) => (m === "GET" && p.startsWith(`/${table}?`) && !/receipt_mail=eq.due/.test(p) ? (asked++, "fail") : null);
+    await lab().jobs(); await still(); gw.fault = null;
+    await jobs(await another());
+    if (letters("s3") !== 1) wrong.push(`${table} not readable (${asked}): ${letters("s3")} letters, ${one("select receipt_mail from tuition_ledger_entries")}`);
+  }
+  expect(!wrong.length, wrong.join("\n    "));
+});
+await check("letters: a deposit's say what is so now: none for a refund called off, none thanked whose money goes back, a sponsor's own", async () => {
+  const wrong = [], set = (q) => sql(`update admission_payments set updated_at = now() - interval '1 hour', paid_at = now() - interval '1 hour', ${q}`);
+  const run = async (what, name, prepare, to, want) => { await begin(name); prepare(); emails.length = 0; await jobs(await another()); await jobs(); if (letters(to) !== want) wrong.push(`${what}: ${letters(to)}, not ${want} (${emails.map((m) => `${m.to} ${m.subject}`).join(", ")})`); };
+  const rejected = "update student_applications set status = 'rejected', updated_at = now() - interval '1 hour'";
+  await run("reopened since", "declined, paid by hand", () => set("status = 'paid', returned_mail = 'due'"), "gil", 0);
+  await run("declined, by hand", "declined, paid by hand", () => { sql(rejected); set("status = 'refund_owed', refund_cents = 12500, returned_mail = 'due', received_mail = 'due'"); }, "gil", 1);
+  await run("declined, and asked for at Stripe", "declined, paid by card", () => { sql(rejected); set("status = 'refunding', refund_cents = 12500, returned_mail = 'due'"); stripe.refunds.set("pi_1", [{ id: "re_9", object: "refund", amount: 12500, currency: "usd", status: "succeeded", payment_intent: "pi_1" }]); }, "gil", 1);
+  await run("from before: no mark", "declined, paid by hand", () => { sql(rejected); set("status = 'refund_owed', refund_cents = 12500"); }, "gil", 0);
+  // Accepted, and Stripe hasn't told us again yet: the admission and its receipt say it all. Not for ever.
+  await run("paid, about to be admitted", "card admission payment", () => set("status = 'paid', received_mail = 'due'"), "gil", 0);
+  await run("paid, never admitted", "card admission payment", () => { set("status = 'paid', received_mail = 'due'"); sql("update admission_payments set paid_at = now() - interval '25 hours'"); }, "gil", 1);
+  await run("paid, waiting", "declined, paid by hand", () => set("received_mail = 'due'"), "gil", 1);
+  expect(!wrong.length, wrong.join("\n    "));
+});
+await check("letters: before receipt-emails.sql has run, payments, receipts and refunds go as they always did", async () => {
+  const cols = [["tuition_ledger_entries", "receipt_mail"], ["admission_payments", "received_mail"], ["admission_payments", "returned_mail"]];
+  const reload = async () => { sql("notify pgrst, 'reload schema'"); await ctx.settle(1500); };
+  const wrong = [];
+  try {
+    sql(cols.map(([t, c]) => `alter table ${t} rename column ${c} to old_${c}`).join(";")); await reload();
+    for (const [name, to] of [["paid in cash", "s3"], ["zelle tuition confirmed", "s3"], ["card admission payment, not accepted yet", "gil"], ["declined, paid by hand", "gil"], ["declined, paid by card", "gil"]]) {
+      const g = await begin(name);
+      const r = await ALL[name].act(lab(), g); await still();
+      const sent = letters(to); anHour(); await jobs(await another());
+      if (r.status >= 300 || sent !== 1 || letters(to) !== 1) wrong.push(`${name}: ${show(r).slice(0, 200)}, ${sent} letters, ${letters(to)} an hour later`);
+    }
+  } finally { sql(cols.map(([t, c]) => `alter table ${t} rename column old_${c} to ${c}`).join(";")); await reload(); }
+  expect(!wrong.length, wrong.join("\n    "));
+});
+
 process.exit(ctx.finish() ? 1 : 0);

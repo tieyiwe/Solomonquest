@@ -5,12 +5,16 @@ import { checkNewVideoLink } from "../lib/videoLinks";
 import { applyVideoDuration, lengthMissing, lengthRefusal, parseVideoDurationInput } from "../lib/videoLength";
 import { optionalLink } from "../lib/safeUrl";
 import { logPlatformAction } from "../lib/auditLog";
+import { logger } from "../lib/logger";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { activeCourseIdsOf, courseHere } from "../lib/courseAccess";
 import { roleFeatureAllowed } from "../lib/roleFeatures";
 import { gradeSubmission } from "../lib/gradingEngine";
 import { helperMaySee } from "../lib/helpSessions";
 import {
+  LATE_RULE_COLUMNS,
+  type LoweredPenalty,
+  lowerLatePenalties,
   parseLatePolicyInput,
   latePolicyFields,
   getStudentExtensions,
@@ -456,10 +460,39 @@ async function pointsBelowMarks(id: string, points: unknown, before: unknown): P
   return { status: 409, code: "points_below_grades", error: `A student already has ${highest} points on this assignment. Change that grade first, or make it worth at least ${highest} points.` };
 }
 
+/** Late penalties already given follow the new date or rules, in the student's favour only; logged. False: not all of them could. */
+async function penaltiesFollow(before: Record<string, unknown>, now: Record<string, unknown>, actor: { userId?: string }): Promise<boolean> {
+  let lowered: LoweredPenalty[] = [], ok = true;
+  try {
+    lowered = await lowerLatePenalties(before, now);
+  } catch (err) {
+    lowered = (err as { lowered?: LoweredPenalty[] }).lowered ?? [];
+    ok = false;
+    logger.error({ err: (err as Error)?.message, assignmentId: now.id }, "late penalties could not all be worked out again");
+  }
+  if (lowered.length) {
+    const rules = (a: Record<string, unknown>) => Object.fromEntries(LATE_RULE_COLUMNS.map((c) => [c, a[c] ?? null]));
+    void logPlatformAction({
+      action: "late_penalties_lowered",
+      performedBy: actor.userId,
+      targetType: "assignment",
+      targetId: now.id as string,
+      targetName: (now.title as string | undefined) ?? undefined,
+      metadata: { courseId: now.course_id, students: lowered.length, before: rules(before), after: rules(now), marks: lowered.slice(0, 500) },
+    });
+    // A better mark may finish the course, as when it is given (lib/gradingEngine.ts).
+    void import("../lib/certificates").then(async (m) => {
+      for (const l of lowered) await m.maybeIssueCertificate(l.studentId, now.course_id as string);
+    }).catch((err) => logger.warn({ err: String(err?.message ?? err) }, "certificate check after a lower penalty failed"));
+  }
+  return ok;
+}
+
 async function updateAssignmentRow(
   id: string,
   existing: Record<string, unknown>,
-  body: Record<string, unknown>
+  body: Record<string, unknown>,
+  actor: { userId?: string }
 ): Promise<{ assignment: Record<string, unknown> } | { status: number; error: string; code?: string }> {
   const input = parseAssignmentInput(body, "update");
   if (input.error) return { status: 400, error: input.error };
@@ -494,6 +527,10 @@ async function updateAssignmentRow(
   if (error || !data) return { status: 400, error: error?.message ?? "Failed to update assignment", ...(code ? { code } : {}) };
 
   await announceIfOpen("assignment", data, { justPublished: data.is_published === true && !wasPublished });
+  // Whenever they were sent, changed or not: saving again finishes what a save before this one couldn't.
+  if (LATE_RULE_COLUMNS.some((c) => c in updates) && !(await penaltiesFollow(existing, data, actor))) {
+    return { status: 500, code: "marks_not_updated", error: "The assignment was changed, but some late penalties couldn't be worked out again. Save it again in a moment." };
+  }
   return { assignment: await enrichAssignment(data) };
 }
 
@@ -932,7 +969,7 @@ router.patch("/assignments/:id", requireAuth, async (req: AuthenticatedRequest, 
     return;
   }
 
-  const result = await updateAssignmentRow(id, existing, req.body ?? {});
+  const result = await updateAssignmentRow(id, existing, req.body ?? {}, { userId: req.userId });
   if ("error" in result) {
     res.status(result.status).json({ error: result.error, ...(result.code ? { code: result.code } : {}) });
     return;

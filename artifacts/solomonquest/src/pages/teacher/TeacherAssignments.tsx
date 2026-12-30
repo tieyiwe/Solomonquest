@@ -550,7 +550,7 @@ function AssignmentFormDialog({
             onOpenChange(false);
             onSuccess();
           },
-          onError: (err: any) => toast.error(err?.data?.code === "unsupported_video_link" ? t("video.link.unsupported") : err?.data?.code === "video_length_required" ? t("video.link.lengthRequired") : scheduleApiError(err?.data) ?? (err?.data?.code === "points_below_grades" ? String(err.data.error) : t("assignment.form.updateError"))),
+          onError: (err: any) => toast.error(err?.data?.code === "unsupported_video_link" ? t("video.link.unsupported") : err?.data?.code === "video_length_required" ? t("video.link.lengthRequired") : scheduleApiError(err?.data) ?? (["points_below_grades", "marks_not_updated"].includes(err?.data?.code) ? String(err.data.error) : t("assignment.form.updateError"))),
         }
       );
     } else {

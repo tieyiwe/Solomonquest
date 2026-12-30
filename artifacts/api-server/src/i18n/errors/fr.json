@@ -101,6 +101,8 @@
  "A digest was sent in the last 10 minutes. You can send again in {{1}} minute.": "Un récapitulatif a été envoyé dans les 10 dernières minutes. Vous pourrez en renvoyer un dans {{1}} minute.",
  "A digest was sent in the last 10 minutes. You can send again in {{1}} minutes.": "Un récapitulatif a été envoyé dans les 10 dernières minutes. Vous pourrez en renvoyer un dans {{1}} minutes.",
  "A direct message channel must have exactly one other member": "Un message direct doit avoir exactement une autre personne",
+ "Type an amount for the registration fee: 0 means no fee, and an empty box is not saved.": "Saisissez un montant pour les frais d'inscription : 0 signifie qu'il n'y en a pas, et une case vide n'est pas enregistrée.",
+ "The assignment was changed, but some late penalties couldn't be worked out again. Save it again in a moment.": "Le devoir a été modifié, mais certaines pénalités de retard n'ont pas pu être recalculées. Enregistrez-le de nouveau dans un instant.",
  "A fee must be 0 (no fee) or at least 0.50: card payments can't be smaller.": "Les frais doivent être de 0 (aucuns frais) ou d'au moins 0,50 : les paiements par carte ne peuvent pas être inférieurs.",
  "A group you make can have at most {{1}} people, you included. For a larger one, ask a teacher or the school.": "Un groupe que vous créez peut compter au maximum {{1}} personnes, vous compris. Pour un groupe plus grand, demandez à un enseignant ou à l'école.",
  "A module cannot require itself": "Un module ne peut pas dépendre de lui-même",

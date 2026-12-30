@@ -100,4 +100,5 @@ export const SQL_OBJECTS: Record<string, string> = {
   "school-time-zone.sql": "c:schools.time_zone c:school_creation_requests.time_zone",
   "waiting-quizzes-and-video-length.sql": "c:course_lessons.video_duration_seconds",
   "daily-limits.sql": "t:daily_use t:people_reads f:sq_take_daily f:sq_note_people",
+  "receipt-emails.sql": "c:tuition_ledger_entries.receipt_mail c:admission_payments.received_mail c:admission_payments.returned_mail",
 };

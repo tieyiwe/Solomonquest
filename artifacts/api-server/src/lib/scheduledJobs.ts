@@ -251,6 +251,8 @@ async function runOnce(): Promise<ScheduledRunResult> {
   await healthJob("refunds_repair", async () => (await import("./admissionPayments")).finishCutRefunds(), 0);
   // An approval or enrolment a restart cut off half-way (routes/applications.ts).
   await healthJob("approvals_repair", async () => (await (await import("./standaloneEnrollment")).finishPaidEnrollments()) + (await (await import("../routes/applications")).finishCutApprovals()), 0);
+  // Receipts and refund letters a restart cut off, once the repairs above have settled what they say (lib/moneyLetters.ts).
+  await healthJob("letters_repair", async () => (await import("./moneyLetters")).sendDueLetters(), 0);
   // Parents named in an import, whose child joined just as the server stopped (routes/invitations.ts).
   await healthJob("import_parents", async () => (await import("../routes/invitations")).finishImportedParents(), 0);
   await healthJob("deleted_programs", purgeDeletedProgramsIfDue, 0);

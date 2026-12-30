@@ -104,7 +104,8 @@ await check("one figure: a grade that rounds up to 90, 80, 70 or 60 has that let
 
 // ── what is said when the database doesn't answer ───────────────────────────
 const work = (n, { due = "now() - interval '3 days'", points = 100, extra = "" } = {}) => sql(`insert into assignments (id, course_id, title, is_published, points_possible, due_date${extra ? ", late_penalty_per_day, late_penalty_max" : ""}) values ('${id(n)}', '${u("cA")}', 'Work ${n}', true, ${points}, ${due}${extra})`);
-const handed = (n, who = "s1", grade = null, at = "now() - interval '4 days'") => sql(`insert into submissions (id, assignment_id, student_id, status, grade, submitted_at, graded_at) values ('${id(100 + n)}', '${id(n)}', '${u(who)}', '${grade === null ? "submitted" : "graded"}', ${grade}, ${at}, ${grade === null ? "null" : "now()"})`);
+const handed = (n, who = "s1", grade = null, at = "now() - interval '4 days'") => sql(`insert into submissions (id, assignment_id, student_id, status, grade, submitted_at, graded_at) values ('${id(100 + n)}', '${id(n)}', '${u(who)}', '${grade === null ? "submitted" : "graded"}', ${grade}, ${at}, ${grade === null ? "null" : "now()"});
+  update submissions s set submitted_late = s.submitted_at > a.due_date, minutes_late = ceil(extract(epoch from s.submitted_at - a.due_date) / 60) from assignments a where a.id = s.assignment_id and s.id = '${id(100 + n)}' and s.submitted_at > a.due_date`); // as handing in writes it
 const until = async (fn, what, ms = 8000) => { for (let t = 0; t < ms; t += 50) { if (fn()) return; await settle(50); } throw new Error(`timed out: ${what}`); };
 async function digest() {
   sql(`delete from digest_runs; update school_digest_settings set last_manual_send_at = null; delete from notifications where type = 'digest'`);
@@ -490,6 +491,93 @@ await check("certificate: the admin's approval list leaves out a student whose w
   ok(await call("PATCH", `/quizzes/${id(300)}/attempts/${a.id}/grade`, "tA", { scores: { [id(302)]: 50 } }), "the essay marked"); await settle(400);
   const after = await listed();
   expect(after === "s1:100", `once everything is marked: ${after || "nobody"}`);
+});
+
+// ── a late penalty after the date or the rule was changed ───────────────────
+/** Sam 2 days late, Sue 5 days late, Sid on time: marked 80 under "10% a day, 60% at most", each with his transcript. */
+async function late() {
+  work(1, { due: "now() - interval '10 days'", extra: ", 10, 60" });
+  sql(`insert into course_enrollments (course_id, student_id, status) values ('${u("cA")}', '${u("s2")}', 'active'), ('${u("cA")}', '${u("s3")}', 'active') on conflict do nothing;
+    insert into submissions (id, assignment_id, student_id, status, submitted_at, submitted_late, minutes_late) values
+      ('${id(101)}', '${id(1)}', '${u("s1")}', 'submitted', now() - interval '8 days 1 hour', true, 2820),
+      ('${id(102)}', '${id(1)}', '${u("s2")}', 'submitted', now() - interval '5 days 1 hour', true, 7140),
+      ('${id(103)}', '${id(1)}', '${u("s3")}', 'submitted', now() - interval '11 days', false, 0)`);
+  for (const n of [101, 102, 103]) ok(await call("PATCH", `/submissions/${id(n)}/grade`, "tA", { grade: 80 }), "mark");
+  await settle(150);
+}
+const penalties = () => one(`select string_agg(concat_ws('/', s.grade::numeric::float, s.late_penalty_percent::float, s.raw_grade::float, t.grade::numeric::float), ' ' order by s.id) from submissions s left join transcripts t on t.submission_id = s.id where s.assignment_id = '${id(1)}'`);
+const days = (n) => new Date(Date.now() + n * 86400000).toISOString();
+const change = (b, who = "tA", n = 1) => call("PATCH", `/assignments/${id(n)}`, who, b);
+
+await check("late penalty: a later date or a milder rule lowers it, on the mark and the transcript; a stricter one raises nothing; and it is logged", async () => {
+  await late();
+  const start = "64/20/80/64 40/50/80/40 80/0/80/80";
+  expect(penalties() === start, `to start with: ${penalties()}`);
+  const wrong = [];
+  const step = async (what, body, want, who) => { ok(await change(body, who), what); if (penalties() !== want) wrong.push(`${what}: ${penalties()}, not ${want}`); };
+  await step("an earlier date", { due_date: days(-20) }, start);
+  await step("20% a day", { due_date: days(-10), late_penalty_per_day: 20, late_penalty_max: 100 }, start);
+  await step("a new title", { title: "Essay" }, start);
+  await step("two days more (10% a day)", { due_date: days(-8), late_penalty_per_day: 10, late_penalty_max: 60 }, "80/0/80/80 56/30/80/56 80/0/80/80");
+  // Late work isn't accepted any more: that forgives nobody who was late, whatever else the form sends.
+  const now = penalties();
+  await step("no late work from now on", { allow_late_submissions: false, late_penalty_per_day: 0 }, now);
+  await step("the page saved again", { allow_late_submissions: false, late_penalty_per_day: 0, due_date: days(-8) }, now);
+  await step("at most 15%, by an admin", { allow_late_submissions: true, late_penalty_per_day: 10, late_penalty_max: 15 }, "80/0/80/80 68/15/80/68 80/0/80/80", "adminA");
+  await step("no deadline at all", { due_date: null }, "80/0/80/80 80/0/80/80 80/0/80/80");
+  expect(!wrong.length, wrong.join("\n    "));
+  await settle(200);
+  const log = JSON.parse(one(`select coalesce(json_agg(json_build_object('by', performed_by, 'm', metadata) order by created_at), '[]') from platform_audit_log where action = 'late_penalties_lowered'`));
+  expect(log.length === 3 && log[0].by === u("tA") && log[1].by === u("adminA") && log.every((l) => l.m.marks?.length >= 1 && l.m.marks.every((m) => m.to < m.from)), `the log: ${JSON.stringify(log)}`);
+});
+
+await check("late penalty: marking again, more time for one, and work not marked yet are never the way a stricter rule gets in", async () => {
+  await late();
+  ok(await change({ due_date: days(-30), late_penalty_per_day: 20, late_penalty_max: 100 }), "stricter");
+  ok(await call("PATCH", `/submissions/${id(101)}/grade`, "tA", { grade: 90 }), "marked again");
+  ok(await call("PATCH", `/submissions/${id(103)}/grade`, "tA", { grade: 90 }), "marked again");
+  const got = [];
+  const row = (n) => one(`select grade::float || '/' || late_penalty_percent::float from submissions where id = '${id(n)}'`);
+  if (row(101) !== "72/20") got.push(`Sam, marked again: ${row(101)}`);
+  if (row(103) !== "90/0") got.push(`Sid, on time, marked again: ${row(103)}`);
+  // A day more for Sue can't cost her anything.
+  ok(await call("PUT", `/assignments/${id(1)}/extensions/${u("s2")}`, "tA", { extendedDueAt: days(-9) }), "more time");
+  if (row(102) !== "40/50") got.push(`Sue, given more time: ${row(102)}`);
+  // Handed in on time, not marked when the date was moved back.
+  sql(`update submissions set status = 'submitted', grade = null, raw_grade = null, late_penalty_percent = 0, graded_at = null, submitted_late = false, minutes_late = 0 where id = '${id(103)}'`);
+  ok(await change({ due_date: days(-31) }), "earlier still");
+  ok(await call("PATCH", `/submissions/${id(103)}/grade`, "tA", { grade: 100 }), "marked for the first time");
+  if (row(103) !== "100/0") got.push(`Sid, on time, marked after the date was moved back: ${row(103)}`);
+  expect(!got.length, got.join(" | "));
+});
+
+await check("late penalty: 1,200 students are all done; a mark given in that moment is kept; and a database that doesn't answer is said, and put right by saving again", async () => {
+  await late();
+  sql(`insert into auth.users (id, email) select ('00000000-0000-4000-c000-' || lpad(n::text, 12, '0'))::uuid, 'many' || n || '@x.test' from generate_series(1, 1200) n on conflict do nothing;
+    insert into profiles (id, role, school_id, first_name, email) select ('00000000-0000-4000-c000-' || lpad(n::text, 12, '0'))::uuid, 'student', '${u("sA")}', 'Many', 'many' || n || '@x.test' from generate_series(1, 1200) n on conflict (id) do update set role = 'student';
+    insert into submissions (assignment_id, student_id, status, submitted_at, submitted_late, minutes_late, raw_grade, grade, late_penalty_percent, graded_at)
+      select '${id(1)}', ('00000000-0000-4000-c000-' || lpad(n::text, 12, '0'))::uuid, 'graded', now() - interval '9 days', true, 1440, 50, 45, 10, now() from generate_series(1, 1200) n`);
+  ok(await change({ due_date: days(-1) }), "everybody has more time");
+  const left = one(`select count(*) from submissions where assignment_id = '${id(1)}' and (late_penalty_percent > 0 or grade <> raw_grade)`);
+  expect(left === "0", `${left} still pay the old penalty`);
+
+  const wrong = [];
+  for (const [what, m, table] of [["the submissions can't be read", "GET", "submissions"], ["the extensions can't be read", "GET", "assignment_extensions"], ["the marks can't be written", "PATCH", "submissions"], ["the transcript can't be written", "PATCH", "transcripts"]]) {
+    ctx.seed(); await late(); ctx.allow500();
+    gw.failRest = (method, p) => method === m && new RegExp(`/${table}\\?`).test(p) && !/raw_grade.*not/.test(p);
+    const r = await change({ due_date: days(-1) }).finally(() => { gw.failRest = null; });
+    if (r.status !== 500 || r.json?.code !== "marks_not_updated") wrong.push(`${what}: ${show(r)}`);
+    ok(await change({ due_date: days(-1) }), "saved again");
+    if (penalties() !== "80/0/80/80 80/0/80/80 80/0/80/80") wrong.push(`${what}, saved again: ${penalties()}`);
+  }
+  // Marked by somebody else between the read and the write: theirs stays.
+  ctx.seed(); await late();
+  let once = false;
+  gw.failRest = (method, p) => { if (method === "PATCH" && /\/submissions\?/.test(p) && p.includes(id(102)) && !once) { once = true; sql(`update submissions set raw_grade = 100, grade = 50, graded_at = now() where id = '${id(102)}'`); } return false; };
+  ok(await change({ due_date: days(-1) }).finally(() => { gw.failRest = null; }), "at the same moment");
+  const sue = one(`select grade::float || '/' || raw_grade::float from submissions where id = '${id(102)}'`);
+  if (!once || sue !== "100/100") wrong.push(`marked at the same moment: ${sue}`);
+  expect(!wrong.length, wrong.join("\n    "));
 });
 
 process.exit(ctx.finish() ? 1 : 0);

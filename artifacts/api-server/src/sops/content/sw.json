@@ -408,7 +408,7 @@
         { "action": "Chini ya Ada ya usajili (mara moja), weka kiasi na sarafu kisha gusa Hifadhi. Acha tupu au 0 kama hakuna. Kiasi kingine chochote lazima kiwe angalau 0.50, malipo madogo zaidi ya kadi.", "tip": "Hii si ada ya maombi. Waombaji hulipa ada ya maombi ili kuomba (Udahili > Mipangilio ya udahili); ada ya usajili hutozwa mara moja, mwanafunzi anapokubaliwa au kusajiliwa kwa mara ya kwanza." },
         { "action": "Kwenye safu ya programu au kozi, gusa Weka bei (au Hariri). Chagua Ya kulipia, weka kiasi na sarafu, na uruhusu malipo kamili, kwa awamu au yote mawili." },
         { "action": "Ukiruhusu awamu, chagua jinsi zinavyofanya kazi: Idadi maalum ya awamu (malipo sawa ya kila mwezi) au Huru: mara nyingi kadri familia itakavyo. Kwa huru, kiasi chote kinatozwa mara moja; familia hulipa kiasi chochote, wakati wowote (kadi, Zelle au malipo unayorekodi) hadi salio liwe 0. Unaweza kuweka Salio lote lilipwe kabla ya.", "tip": "Acha tarehe hiyo wazi kama hakuna tarehe ya mwisho: salio huru lisilo na tarehe halichelewi kamwe. Familia zinaweza kulipa salio lote mara moja wakati wowote." },
-        { "action": "Kama programu au kozi hii inahitaji ada ya usajili tofauti, chagua Kiasi tofauti (0 = hakuna hapa). Gusa Hifadhi." },
+        { "action": "Kama programu au kozi hii inahitaji ada ya usajili tofauti, chagua Kiasi tofauti na ukiandike: 0 maana yake hakuna ada hapa, na kisanduku kitupu hakihifadhiwi. Gusa Hifadhi." },
         { "action": "Angalia orodha ya Madeni ya wanafunzi hapa chini: wanafunzi wapya hupata madeni yao mara tu wanapokubaliwa au kusajiliwa.", "warning": "Wanafunzi waliokwisha sajiliwa hawatozwi unapoweka au kubadilisha bei. Ongeza au rekebisha madeni yao kwenye Uhasibu ikihitajika." }
       ],
       "done": [
@@ -536,7 +536,7 @@
       ],
       "problems": [
         { "q": "Inasema Zelle bado haijawekwa kwenye jukwaa hili.", "a": "Mmiliki wa jukwaa lazima amalize kuweka Zelle kwanza. Uliza timu ya jukwaa." },
-        { "q": "Inasema ni mmiliki wa shule tu, au msimamizi aliyemruhusu, anayeweza kubadilisha hili.", "a": "Mpokeaji wa Zelle huamua pesa za shule zinakoenda, kwa hivyo ni wa mmiliki wa shule. Mwombe mmiliki akuruhusu maelezo ya malipo." }
+        { "q": "Inasema ni mmiliki wa shule tu, au msimamizi aliyemruhusu, anayeweza kubadilisha hili.", "a": "Mpokeaji wa Zelle huamua pesa za shule zinakoenda, kwa hivyo ni wa mmiliki wa shule. Mwombe mmiliki akuruhusu maelezo ya malipo. Mmiliki huarifiwa mtu mwingine anapobadilisha mpokeaji, msimbo wa QR au ujumbe." }
       ]
     },
     "admin-zelle-confirm": {
@@ -815,7 +815,8 @@
         "Orodha inaonyesha sera yako ya kuchelewa (kwa mfano Kuchelewa: −10%/siku)."
       ],
       "problems": [
-        { "q": "Mwanafunzi anasema hawezi kuwasilisha.", "a": "Kagua tarehe ya mwisho na Tarehe ya kufunga. Kama kazi za kuchelewa hazipokelewi, mpe nyongeza ya muda." }
+        { "q": "Mwanafunzi anasema hawezi kuwasilisha.", "a": "Kagua tarehe ya mwisho na Tarehe ya kufunga. Kama kazi za kuchelewa hazipokelewi, mpe nyongeza ya muda." },
+        { "q": "Nilibadilisha tarehe ya mwisho au adhabu baada ya kazi kupokelewa.", "a": "Adhabu za kuchelewa zilizokwisha kutolewa zinahesabiwa upya, kwa faida ya mwanafunzi tu: zinaweza kupungua au kuondoka, kamwe haziongezeki. Alama na rekodi ya masomo hubadilika zenyewe." }
       ]
     },
     "teacher-video-assignment": {
