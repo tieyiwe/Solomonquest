@@ -151,7 +151,9 @@ const digestLeft = () => {
 const digest = (o) => { ALL["the digest"] = o; return whole("the digest", o); };
 await check("the parents' digest: a send stopped half-way is finished, and nobody gets it twice", async () => {
   await digest({ setup: digestSetup("null"), act: (s) => s.call("POST", "/parent-digest/send-now", "adminA", {}), again: null, check: digestLeft });
-  await digest({ setup: digestSetup("now() - interval '5 minutes'"), act: (s) => s.jobs(), again: null, ownServer: true, check: () => digestLeft() || "no digest at all this week" });
+  // Due only now: due during the set-up, the other server's own work could send it before the cut.
+  const due = () => sql(`update school_digest_settings set next_run_at = now() - interval '5 minutes' where school_id = '${u("sA")}'`);
+  await digest({ setup: digestSetup("null"), act: (s) => { due(); return s.jobs(); }, again: null, ownServer: true, check: () => digestLeft() || "no digest at all this week" });
 });
 
 process.exit(ctx.finish() ? 1 : 0);
