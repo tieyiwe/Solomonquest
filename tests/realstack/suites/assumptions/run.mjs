@@ -325,9 +325,9 @@ await check("restart: a course paid by Zelle is enrolled and its money booked on
     over = await cutAfter(k, () => call("POST", `/applications/${id}/fee-received`, "adminA", { reference: `Z${k}` }));
     await hourLater(id);
     // Not started yet: the admin sees "paid" and enrols them.
-    if (one(`select status from student_applications where id = '${id}'`) !== "approved") ok(await onNext("GET", `/applications/${id}/summary`, "adminA"), "seen").feeStatus === "awaiting_payment"
+    if (one(`select status from student_applications where id = '${id}'`) !== "approved") ok(await onNext("GET", `/applications/${id}/summary`, "adminA"), "seen").fee.status === "awaiting_payment"
       ? ok(await onNext("POST", `/applications/${id}/fee-received`, "adminA", { reference: `Z${k}` }), "received again")
-      : ok(await onNext("PATCH", `/applications/${id}/status`, "adminA", { status: "approved" }), "approved again");
+      : ok(await onNext("PATCH", `/applications/${id}/status`, "adminA", { status: "approved" }), `approved again after write ${k} (${one(`select fee_status || ' ' || status || ' ' || coalesce(fee_paid_at::text,'-') from student_applications where id = '${id}'`)})`);
     const s = accountOf(email);
     const got = [
       s && n(`select count(*) from course_enrollments where student_id = '${s}' and status = 'active'`),

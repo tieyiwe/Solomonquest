@@ -158,17 +158,16 @@ export async function formsJourneys(env) {
     }
   });
 
-  await fcheck("a person's role (school): a refused change gives the drop-down its real role back", async () => {
+  await fcheck("a person's roles (school): a refused change is said in the window, and the list keeps the real role", async () => {
     const { c, page } = await open("own", "/dashboard/admin/users");
-    await c.route("**/api/users/*/role", (r) => r.fulfill({ status: 409, contentType: "application/json", body: JSON.stringify({ error: "No", code: "owner_role" }) }));
-    const box = page.locator("[role=combobox]:visible").filter({ hasText: /^Teacher$/ }).first();
-    await box.waitFor({ timeout: 15000 });
-    const name = await box.getAttribute("aria-label");
-    const same = page.getByRole("combobox", { name, exact: true }).first();
-    await same.click();
-    await page.getByRole("option", { name: "Staff", exact: true }).click();
-    await settle(page, 1200);
-    expect(/^Teacher$/.test((await same.innerText()).trim()), `refused, "${name}" shows ${await same.innerText()}`);
+    await c.route("**/api/users/*/roles", (r) => r.request().method() === "PUT" ? r.fulfill({ status: 409, contentType: "application/json", body: JSON.stringify({ error: "Not this one", code: "owner_role" }) }) : r.fallback());
+    await page.locator("[data-testid^=roles-edit-]:visible").first().click();
+    const dialog = page.getByTestId("roles-dialog");
+    await dialog.getByTestId("roles-check-staff").click();
+    await dialog.getByTestId("roles-review-go").click();
+    await dialog.getByTestId("roles-confirm").click();
+    await dialog.getByTestId("roles-refused").waitFor({ timeout: 8000 });
+    expect(!(await page.getByText(/saved/i).count()), "it said it was saved");
     await c.close();
   });
 

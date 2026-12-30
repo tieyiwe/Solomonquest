@@ -34,9 +34,11 @@ const expect = (c, m) => { if (!c) throw new Error(m); };
 const one = (q) => sql(q).trim();
 const exists = (c) => one(`select count(*) from public.courses where id='${u(c)}'`) === "1";
 
+const ok403 = (r, what) => expect(r.status === 403 && !r.json?.impact, `${what}: ${r.status} ${JSON.stringify(r.json)}`);
 await check("an empty course asks for the password too: without it, with a wrong one or another person's, nothing is deleted; the right one deletes it", async () => {
   sql(`update auth.users set encrypted_password = encode(sha256('steph-pw'::bytea), 'hex') where id = '${u("teachSteph")}'`);
-  for (const who of ["adminA", "teachSteph"]) for (let i = 0; i < 6; i++) {
+  ok403(await call("DELETE", "/courses/cEmpty", "teachSteph"), "its teacher"); // creating and deleting courses is the admins'
+  for (const who of ["adminA"]) for (let i = 0; i < 6; i++) {
     const n = await call("DELETE", "/courses/cEmpty", who, i % 2 ? {} : undefined);
     expect(n.status === 409 && n.json.code === "confirm_required" && n.json.canForce === true && n.json.confirmWith === "password" && n.json.impact.students === 0, `${who}, nothing typed: ${n.status} ${JSON.stringify(n.json)}`);
   }
@@ -93,7 +95,7 @@ await check("when what's in a course can't be counted, it is not taken for empty
 });
 await check("the course's teacher can't force it; a wrong password changes nothing", async () => {
   const t = await call("DELETE", "/courses/cReal", "teachSteph", { password: "admin-pw" });
-  expect(t.status === 409 && t.json.canForce === false, `teacher: ${t.status} ${JSON.stringify(t.json)}`);
+  ok403(t, "teacher");
   const w = await call("DELETE", "/courses/cReal", "adminA", { password: "wrong" });
   expect(w.status === 403 && w.json.code === "password_incorrect", `wrong pw: ${w.status} ${JSON.stringify(w.json)}`);
   expect(exists("cReal"), "deleted");
