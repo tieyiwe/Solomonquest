@@ -174,6 +174,29 @@ await check("due soon: handed in, or a later date for the whole class, ends the 
   expect(told("s2", "assignment_due_soon").length === 0, "the class has longer than the extension: not due tomorrow");
 });
 
+await check("due soon: a date of one's own on work the class has no deadline for is reminded, once, and not to who switched it off, handed it in, left, or has no date", async () => {
+  dueIn("Open essay", "cA", 1); dueIn("Beta open essay", "cB", 1); dueIn("Draft open essay", "cA", 1);
+  sql(`update assignments set due_date = null where title like '%pen essay'; update assignments set is_published = false where title = 'Draft open essay';
+       update profiles set notification_prefs = '{"assignments": false}' where id = '${u("s2")}';
+       insert into assignment_extensions (assignment_id, student_id, extended_due_at)
+         select a.id, p.id, now() + interval '10 hours' from assignments a, profiles p where (a.title in ('Open essay', 'Draft open essay') and p.id in ('${u("s1")}', '${u("s2")}', '${u("sDrop")}')) or (a.title = 'Beta open essay' and p.id = '${u("sB1")}')`);
+  // The dates can't be read: nobody is told, and the next run tells them.
+  gw.failRest = (m, p) => p.startsWith("/assignment_extensions");
+  try { await cron(); } finally { gw.failRest = null; }
+  expect(toldOf("pen essay") === "", `told without the dates: ${toldOf("pen essay")}`);
+  await cron(); await cron();
+  expect(toldOf("Open essay") === "s1", `told of the open essay: ${toldOf("Open essay")}`);
+  expect(toldOf("Beta open essay") === "sB1" && toldOf("Draft open essay") === "", `Beta: ${toldOf("Beta open essay")}; the draft: ${toldOf("Draft open essay")}`);
+  // Two more days for it: told again when that date comes, not before; handed in: not at all.
+  sql(`update assignment_extensions set extended_due_at = now() + interval '50 hours' where student_id = '${u("s1")}'`);
+  await cron();
+  expect(toldOf("Open essay") === "s1", `the new date is far off: ${toldOf("Open essay")}`);
+  sql(`update assignment_extensions set extended_due_at = now() + interval '11 hours' where student_id = '${u("s1")}';
+       insert into submissions (assignment_id, student_id, status, content, submitted_at) select id, '${u("s1")}', 'submitted', 'x', now() from assignments where title = 'Open essay'`);
+  await cron();
+  expect(toldOf("Open essay") === "s1", `handed in already: ${toldOf("Open essay")}`);
+});
+
 await check("a teacher's planned reminder: not to someone who dropped the course, and not once the teacher no longer teaches it", async () => {
   const plan = async (who, body) => ok(await call("POST", "/reminders", who, { send_at: new Date(Date.now() + 60_000).toISOString(), ...body }), "planned");
   await plan("tA", { target_role: "student", target_user_id: u("s1"), course_id: u("cA"), message: "One stays" });
