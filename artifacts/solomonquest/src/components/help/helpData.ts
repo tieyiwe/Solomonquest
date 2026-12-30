@@ -295,7 +295,7 @@ export const teacherHelp: HelpCategory[] = [
           { text: "Go to Assignments → New Assignment." },
           { text: "Select Video Watch as the assignment type." },
           { text: "Paste a YouTube (Unlisted) or Google Drive link.", detail: "YouTube: Upload → Visibility: Unlisted → Share → copy link. Google Drive: Upload → Share → General access: Anyone with the link (Viewer) → Copy link. A preview shows what students will see." },
-          { text: "Enable the Require full watch toggle — this prevents skipping.", detail: "With YouTube, students cannot skip ahead and the video counts as watched near the end. Google Drive can't report watching: students confirm they watched it once the video's length has passed, so use YouTube for required videos." },
+          { text: "Enable the Require full watch toggle — this prevents skipping.", detail: "With YouTube, students cannot skip ahead and the video counts as watched near the end. Google Drive can't report watching: students confirm they watched it once the video's length has passed, so use YouTube for required videos. Enter the video length too: it is filled in from YouTube when possible, and typed in for Google Drive. Older ones without a length still work and are marked No video length." },
           { text: "Optionally add a follow-up quiz or submission that unlocks after the video." },
           { text: "Click Publish." },
         ],

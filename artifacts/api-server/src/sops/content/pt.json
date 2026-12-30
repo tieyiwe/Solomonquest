@@ -802,7 +802,7 @@
         { "action": "Atrasos: deixe Aceitar entregas atrasadas ativado e defina a Penalidade por dia de atraso (%) e a Penalidade máxima (%), ou desative para não aceitar atrasos.", "tip": "A Data-limite final (opcional) recusa tudo depois daquele horário, exceto alunos com prorrogação além dela." },
         { "action": "Rubrica opcional: toque em Adicionar critério para cada critério (por exemplo, Tese) com seus pontos. Os pontos somam o total." },
         { "action": "Ative Publicada e toque em Criar tarefa. Os alunos são avisados e a tarefa aparece no calendário deles." },
-        { "action": "Para dar mais tempo a um aluno, abra Entregas na tarefa e adicione uma prorrogação com novo prazo (marque Dispensar penalidade por atraso se precisar).", "where": "Tarefas > Entregas > Prorrogações" }
+        { "action": "Para dar mais tempo a um aluno, abra Entregas na tarefa e adicione uma prorrogação com novo prazo (marque Dispensar penalidade por atraso se precisar). O aluno recebe um lembrete antes da nova data, mesmo quando a turma não tem prazo.", "where": "Tarefas > Entregas > Prorrogações" }
       ],
       "done": [
         "Os alunos veem a tarefa com o prazo.",
@@ -822,7 +822,7 @@
         { "action": "Abra Tarefas, toque em Nova tarefa e escolha o curso.", "where": "Tarefas > Nova tarefa" },
         { "action": "Em Tipo de tarefa, escolha Assistir a vídeo." },
         { "action": "Cole o link do YouTube ou do Google Drive. Aparece uma pré-visualização e, no YouTube, a duração do vídeo é preenchida para você." },
-        { "action": "Ative Exigir que assista ao vídeo inteiro. No YouTube, os alunos não conseguem avançar e Entregar fica bloqueado até assistirem. O Google Drive não informa o que foi assistido: os alunos confirmam depois que a duração do vídeo passar." },
+        { "action": "Ative Exigir que assista ao vídeo inteiro. No YouTube, os alunos não conseguem avançar e Entregar fica bloqueado até assistirem. O Google Drive não informa o que foi assistido: os alunos confirmam depois que a duração do vídeo passar. Informe também a duração do vídeo: ela é preenchida a partir do YouTube quando possível e digitada no caso do Google Drive. Os mais antigos sem duração continuam funcionando e aparecem como Sem duração do vídeo." },
         { "action": "Adicione título, prazo e pontos, ative Publicada e toque em Criar tarefa.", "tip": "Prefira vídeos curtos. Quem assiste pelo celular agradece." }
       ],
       "done": [
@@ -842,7 +842,7 @@
       "steps": [
         { "action": "Abra Bancos de questões, toque em Novo banco, dê um nome e escolha o curso. Marque Compartilhado com toda a escola para que colegas também usem.", "where": "Bancos de questões > Novo banco" },
         { "action": "Adicione questões com Adicionar questão ou use Importar de questionário para copiar as de um questionário existente. Marque-as com etiquetas (por exemplo, \"fatoração\")." },
-        { "action": "Abra o Criador de questionários, escolha o curso e toque em Criar questionário. Dê um nome, defina o limite de tempo e as tentativas.", "where": "Criador de questionários" },
+        { "action": "Abra o Criador de questionários, escolha o curso e toque em Criar questionário. Dê um nome, defina o limite de tempo e as tentativas. Os alunos veem as respostas corretas depois da última tentativa; com tentativas ilimitadas, nunca.", "where": "Criador de questionários" },
         { "action": "Decida sobre as notas: deixe Liberar notas imediatamente ativado ou desative para liberar depois.", "tip": "Questões dissertativas sempre precisam da sua correção." },
         { "action": "No painel de bancos de questões, use Sorteio aleatório (banco, quantidade e etiqueta opcional) para dar a cada aluno um conjunto diferente, ou Adicionar do banco para questões fixas." },
         { "action": "Coloque as perguntas em ordem com as setas Mover para cima e Mover para baixo. A ordem é salva na hora e é a que os alunos veem; uma pergunta nova entra no final." },
@@ -856,7 +856,7 @@
       ],
       "problems": [
         { "q": "Os alunos dizem que não veem a nota.", "a": "As notas estão retidas. Abra Tentativas e correção e toque em Liberar notas." },
-        { "q": "A média do aluno ou do responsável ainda não inclui o questionário.", "a": "Notas seguradas não contam nas notas do aluno e do responsável até você tocar em Liberar notas. O questionário continua aparecendo como feito." },
+        { "q": "A média do aluno ou do responsável ainda não inclui o questionário.", "a": "Notas seguradas não contam nas notas do aluno e do responsável até você tocar em Liberar notas. O questionário continua aparecendo como feito. Um questionário com uma resposta escrita ainda não corrigida não conta em lugar nenhum: aparece como aguardando correção até você corrigi-la." },
         { "q": "Diz que não foi possível salvar a nova ordem das perguntas.", "a": "As perguntas voltaram à ordem salva. Verifique sua conexão e mova a pergunta de novo." },
         { "q": "O que acontece com as notas quando despublico um questionário?", "a": "Ele deixa de contar em todas as notas e médias até você publicá-lo de novo. Antes, você vê quantos alunos têm um resultado." }
       ]
@@ -871,7 +871,7 @@
         { "action": "Abra o Boletim de notas e escolha o curso. Os alunos são as linhas e as tarefas, as colunas.", "where": "Boletim de notas" },
         { "action": "Toque numa célula pendente para abrir o painel de correção." },
         { "action": "Abra o trabalho (Ver PDF, ou abra o arquivo entregue). O selo Entregue com atraso significa que a penalidade de atraso se aplica.", "tip": "Digite a nota antes da penalidade; ela é aplicada ao salvar." },
-        { "action": "Pontue cada critério da rubrica, ou digite uma única nota. O total é somado para você." },
+        { "action": "Pontue cada critério da rubrica, ou digite uma única nota. O total é somado para você. Se você digitar pontos simples por cima de uma nota dada com a rubrica, o sistema pergunta antes, porque a pontuação da rubrica é apagada." },
         { "action": "Escreva um comentário: algo bem feito e algo a melhorar." },
         { "action": "Toque em Salvar nota. O aluno é avisado e a média é atualizada." },
         { "action": "Toque em Exportar CSV quando precisar de uma cópia do boletim inteiro." }

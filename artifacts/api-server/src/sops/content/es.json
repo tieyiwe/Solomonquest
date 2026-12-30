@@ -802,7 +802,7 @@
         { "action": "Retrasos: deja activado Aceptar entregas tardías y fija la Penalización por día de retraso (%) y la Penalización máxima (%), o desactívalo para no aceptar retrasos.", "tip": "La Fecha de cierre (opcional) rechaza todo después de esa hora, salvo a quienes tengan una prórroga posterior." },
         { "action": "Rúbrica opcional: toca Agregar criterio para cada criterio (por ejemplo, Tesis) con sus puntos. Los puntos suman el total." },
         { "action": "Activa Publicada y toca Crear tarea. Se avisa a los estudiantes y aparece en su calendario." },
-        { "action": "Para dar más tiempo a un estudiante, abre Entregas en la tarea y agrega una prórroga con nueva fecha (marca Condonar penalización por retraso si hace falta).", "where": "Tareas > Entregas > Prórrogas" }
+        { "action": "Para dar más tiempo a un estudiante, abre Entregas en la tarea y agrega una prórroga con nueva fecha (marca Condonar penalización por retraso si hace falta). El estudiante recibe un recordatorio antes de la nueva fecha, también cuando la clase no tiene fecha límite.", "where": "Tareas > Entregas > Prórrogas" }
       ],
       "done": [
         "Los estudiantes ven la tarea con su fecha de entrega.",
@@ -822,7 +822,7 @@
         { "action": "Abre Tareas, toca Nueva tarea y elige el curso.", "where": "Tareas > Nueva tarea" },
         { "action": "En Tipo de tarea, elige Ver video." },
         { "action": "Pega el enlace de YouTube o Google Drive. Aparece una vista previa y, en YouTube, la duración del video se completa sola." },
-        { "action": "Activa Exigir ver el video completo. En YouTube, los estudiantes no pueden adelantar y Entregar queda bloqueado hasta que lo hayan visto. Google Drive no informa lo visto: los estudiantes confirman cuando pasa la duración del video." },
+        { "action": "Activa Exigir ver el video completo. En YouTube, los estudiantes no pueden adelantar y Entregar queda bloqueado hasta que lo hayan visto. Google Drive no informa lo visto: los estudiantes confirman cuando pasa la duración del video. Escribe también la duración del video: se completa desde YouTube cuando es posible y se escribe a mano para Google Drive. Los más antiguos sin duración siguen funcionando y se marcan con Falta la duración del video." },
         { "action": "Agrega título, fecha de entrega y puntos, activa Publicada y toca Crear tarea.", "tip": "Prefiere videos cortos. Quienes los ven en el teléfono lo agradecerán." }
       ],
       "done": [
@@ -842,7 +842,7 @@
       "steps": [
         { "action": "Abre Bancos de preguntas, toca Nuevo banco, ponle nombre y elige su curso. Marca Compartido con toda la escuela para que tus colegas también lo usen.", "where": "Bancos de preguntas > Nuevo banco" },
         { "action": "Agrega preguntas con Agregar pregunta, o usa Importar de cuestionario para copiar las de un cuestionario existente. Etiquétalas (por ejemplo, \"factorización\")." },
-        { "action": "Abre el Creador de cuestionarios, elige el curso y toca Crear cuestionario. Ponle nombre y define el límite de tiempo y los intentos.", "where": "Creador de cuestionarios" },
+        { "action": "Abre el Creador de cuestionarios, elige el curso y toca Crear cuestionario. Ponle nombre y define el límite de tiempo y los intentos. Los estudiantes ven las respuestas correctas después de su último intento; con intentos ilimitados, nunca.", "where": "Creador de cuestionarios" },
         { "action": "Decide sobre las puntuaciones: deja activado Publicar calificaciones de inmediato, o desactívalo para publicarlas después.", "tip": "Las preguntas de desarrollo siempre las corriges tú." },
         { "action": "En el panel de bancos de preguntas, usa Selección aleatoria (banco, cantidad y etiqueta opcional) para dar a cada estudiante un conjunto distinto, o Agregar del banco para preguntas fijas." },
         { "action": "Ordena las preguntas con las flechas Subir y Bajar. El orden se guarda al momento y es el que ven los estudiantes; una pregunta nueva se añade al final." },
@@ -856,7 +856,7 @@
       ],
       "problems": [
         { "q": "Los estudiantes dicen que no ven su puntuación.", "a": "Las puntuaciones están retenidas. Abre Intentos y corrección y toca Publicar puntuaciones." },
-        { "q": "El promedio del estudiante o del padre todavía no incluye el cuestionario.", "a": "Las puntuaciones retenidas no cuentan en las calificaciones del estudiante y del padre hasta que tocas Publicar puntuaciones. El cuestionario sigue apareciendo como realizado." },
+        { "q": "El promedio del estudiante o del padre todavía no incluye el cuestionario.", "a": "Las puntuaciones retenidas no cuentan en las calificaciones del estudiante y del padre hasta que tocas Publicar puntuaciones. El cuestionario sigue apareciendo como realizado. Un cuestionario con una respuesta escrita sin corregir no cuenta en ningún sitio: aparece como por corregir hasta que la corrijas." },
         { "q": "Dice que no se pudo guardar el nuevo orden de las preguntas.", "a": "Las preguntas volvieron a su orden guardado. Revisa tu conexión y vuelve a mover la pregunta." },
         { "q": "¿Qué pasa con las notas cuando despublico un cuestionario?", "a": "Deja de contar en todas las notas y promedios hasta que lo publiques de nuevo. Antes se te dice cuántos estudiantes tienen un resultado." }
       ]
@@ -871,7 +871,7 @@
         { "action": "Abre el Libro de notas y elige el curso. Los estudiantes son las filas y las tareas, las columnas.", "where": "Libro de notas" },
         { "action": "Toca una celda pendiente para abrir el panel de calificación." },
         { "action": "Abre el trabajo (Ver PDF, o el archivo entregado). La etiqueta Entregada con retraso significa que se aplica la penalización.", "tip": "Escribe la nota antes de la penalización; se aplica al guardar." },
-        { "action": "Puntúa cada criterio de la rúbrica, o escribe una sola nota. El total se suma solo." },
+        { "action": "Puntúa cada criterio de la rúbrica, o escribe una sola nota. El total se suma solo. Si escribes puntos simples sobre una calificación puesta con la rúbrica, se te pregunta antes, porque los puntos de la rúbrica se borran." },
         { "action": "Escribe un comentario: algo bien hecho y algo por mejorar." },
         { "action": "Toca Guardar calificación. Se avisa al estudiante y el promedio se actualiza." },
         { "action": "Toca Exportar CSV cuando necesites una copia de todo el libro de notas." }
