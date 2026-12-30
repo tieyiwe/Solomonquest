@@ -27,9 +27,11 @@ const ctx = await makeCtx({ name: "scale", seedObject });
 const { call, check, expect, ok, sql, A, quiet } = ctx;
 const u = (a) => A.toU.get(a) ?? alias(a);
 const one = (q) => sql(q).trim();
+// Each signs up with a name of their own: without one they all want user@…, and the 2,600th tries 2,600
+// addresses (a quarter of an hour, once, when the database chose not to use the index).
 /** n more students of school sA (ids ending in their number), enrolled in cA. */
 const moreStudents = (n) => sql(`
-  insert into auth.users (id, email, email_confirmed_at) select ('5ca1e000-0000-4000-a000-' || lpad(to_hex(i), 12, '0'))::uuid, 'many' || i || '@x.test', now() from generate_series(1, ${n}) i;
+  insert into auth.users (id, email, email_confirmed_at, raw_user_meta_data) select ('5ca1e000-0000-4000-a000-' || lpad(to_hex(i), 12, '0'))::uuid, 'many' || i || '@x.test', now(), jsonb_build_object('first_name', translate(md5(i::text), '0123456789', 'ghijklmnop')) from generate_series(1, ${n}) i;
   insert into profiles (id, school_id, role, first_name, last_name, email)
     select ('5ca1e000-0000-4000-a000-' || lpad(to_hex(i), 12, '0'))::uuid, '${u("sA")}', 'student', 'Many' || i, 'Student', 'many' || i || '@x.test' from generate_series(1, ${n}) i
     on conflict (id) do update set school_id = excluded.school_id, role = excluded.role, first_name = excluded.first_name, last_name = excluded.last_name, email = excluded.email;
