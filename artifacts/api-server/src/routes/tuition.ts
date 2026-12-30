@@ -1,3 +1,4 @@
+import { schoolToday } from "../lib/schoolDay";
 import { appUrl } from "../lib/appUrl";
 import { Router, type IRouter } from "express";
 import { supabaseAdmin } from "../lib/supabase";
@@ -550,6 +551,7 @@ router.post("/tuition-payments", requireAuth, async (req: AuthenticatedRequest, 
       return { status: 400, body: tooSmallError(amountCents, installmentCount as number) };
     }
 
+    const today = await schoolToday(plan.school_id as string);
     const { data: payment, error: paymentError } = await supabaseAdmin
       .from("tuition_payments")
       .insert({
@@ -578,11 +580,11 @@ router.post("/tuition-payments", requireAuth, async (req: AuthenticatedRequest, 
       return { status: 400, body: { error: "Failed to start payment" } };
     }
 
-    // Even split, remainder on the last one, due monthly from today (UTC,
-    // day-of-month clamped) -- see buildInstallmentRows.
+    // Even split, remainder on the last one, due monthly from today at the
+    // school (day-of-month clamped) -- see buildInstallmentRows.
     const installmentRows = flexible
       ? [buildFlexibleInstallmentRow(payment.id as string, amountCents, plan.balance_due_date as string | null | undefined)]
-      : buildInstallmentRows(payment.id as string, amountCents, installmentCount);
+      : buildInstallmentRows(payment.id as string, amountCents, installmentCount, today);
 
     const { data: installments, error: installmentsError } = await supabaseAdmin
       .from("tuition_installments")

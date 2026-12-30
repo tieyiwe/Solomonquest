@@ -1,3 +1,4 @@
+import { schoolZone } from "../lib/schoolDay";
 import { Router, type IRouter } from "express";
 import { idleLockMinutes } from "../lib/idleLock";
 import { supabaseAdmin } from "../lib/supabase";
@@ -42,6 +43,7 @@ router.get("/auth/me", requireAuth, async (req: AuthenticatedRequest, res): Prom
       testModeEnabled: false,
       locale: p.locale ?? null,
       schoolDefaultLocale: (school as { default_locale?: string | null } | null)?.default_locale ?? null,
+      schoolTimeZone: await schoolZone(v.schoolId).catch(() => null),
       chatAutoTranslate: p.chat_auto_translate ?? true,
       platformPermissions: [],
       idleLockMinutes: await idleLockMinutes(),
@@ -165,6 +167,8 @@ router.get("/auth/me", requireAuth, async (req: AuthenticatedRequest, res): Prom
     // school's default, and their chat auto-translation setting.
     locale: profile.locale ?? null,
     schoolDefaultLocale,
+    // The school's time zone (null: not chosen), so the pages mean its "today".
+    schoolTimeZone: await schoolZone(profile.school_id as string | null).catch(() => null),
     chatAutoTranslate: profile.chat_auto_translate ?? true,
     // Platform console permissions: every id for a super admin, the granted
     // (+implied) ids for a platform supervisor, [] for everyone else.

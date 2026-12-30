@@ -1,3 +1,4 @@
+import { missingTimeZone, readTimeZone } from "../lib/schoolDay";
 import { Router, type IRouter, type Response } from "express";
 import { controls, newSchoolFeatures } from "../lib/platformControls";
 import { schoolLimit } from "../lib/platformLimits";
@@ -158,6 +159,7 @@ router.post("/school-requests", requireAuth, async (req: AuthenticatedRequest, r
       website?: unknown;
       expectedStudents?: unknown;
       defaultLocale?: unknown;
+      timeZone?: unknown;
     };
     const text = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
     const name = text(body.name, 120);
@@ -273,8 +275,10 @@ router.post("/school-requests", requireAuth, async (req: AuthenticatedRequest, r
       website: website || null,
       expected_students: expectedStudents,
       default_locale: defaultLocale,
+      // Shown on the form, filled in with the browser's; one the server doesn't know is left out.
+      time_zone: readTimeZone(body.timeZone),
     };
-    let { data: created, error } = await supabaseAdmin
+    const store = () => supabaseAdmin
       .from("school_creation_requests")
       .insert({
         requester_id: req.userId,
@@ -289,6 +293,12 @@ router.post("/school-requests", requireAuth, async (req: AuthenticatedRequest, r
       })
       .select()
       .single();
+    let { data: created, error } = await store();
+    if (missingTimeZone(error)) {
+      // school-time-zone.sql not run yet: everything else is kept.
+      delete details.time_zone;
+      ({ data: created, error } = await store());
+    }
 
     if (error && /requested_slug|country|website|expected_students|default_locale/.test(error.message ?? "")) {
       for (const k of Object.keys(details)) delete details[k];
@@ -673,6 +683,8 @@ async function carryRequestIntoSchool(request: Record<string, unknown>, schoolId
     const { error } = await supabaseAdmin.from("schools").update(filled).eq("id", schoolId);
     settle(error, "school profile not copied (run school-profile.sql)");
   }
+  const zone = readTimeZone(request.time_zone);
+  if (zone) settle((await supabaseAdmin.from("schools").update({ time_zone: zone }).eq("id", schoolId)).error, "time zone not copied (run school-time-zone.sql)");
   const contact = {
     contact_name: str(request.requester_name, 120),
     contact_email: str(request.requester_email, 200),

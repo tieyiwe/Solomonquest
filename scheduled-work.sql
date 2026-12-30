@@ -6,6 +6,32 @@
 -- Run in the Supabase SQL editor after retention.sql and user-activity.sql.
 -- Safe to run more than once.
 
+-- The time zone a school chose (schools.time_zone, school-time-zone.sql), or
+-- null: not chosen, no such column yet, or a name this database doesn't know.
+-- Defined the same in every file that uses it, so any of them can be run again.
+create or replace function public.sq_school_zone(p_school uuid)
+returns text
+language plpgsql
+stable
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  z text;
+begin
+  select to_jsonb(s) ->> 'time_zone' into z from public.schools s where s.id = p_school;
+  if z is null then
+    return null;
+  end if;
+  perform now() at time zone z;
+  return z;
+exception when others then
+  return null;
+end;
+$$;
+revoke all on function public.sq_school_zone(uuid) from public, anon, authenticated;
+grant execute on function public.sq_school_zone(uuid) to service_role;
+
 -- How many reminders/digests/"now open" notices are due now (0 = nothing for the API to do).
 -- Tables that don't exist yet count as nothing due.
 create or replace function public.scheduled_work_due()
@@ -62,15 +88,20 @@ begin
                where table_schema = 'public' and table_name = 'programs' and column_name = 'closed_at')
        and exists (select 1 from information_schema.columns
                where table_schema = 'public' and table_name = 'programs' and column_name = 'deleted_at') then
-      execute 'with p as (
+      -- "Finished" by the day at the school; without a time zone, from noon UTC the day after.
+      execute 'with q as (
+                 select g.*, case when g.zone is null then ((now() - interval ''12 hours'') at time zone ''UTC'')::date
+                                  else (now() at time zone g.zone)::date end as today
+                 from (select id, end_date, closed_at, is_active, public.sq_school_zone(school_id) as zone
+                         from public.programs
+                        where deleted_at is null and end_date is not null
+                          and end_date <= (now() at time zone ''UTC'')::date
+                          and (is_active is not false or closed_at is not null)) g
+               ), p as (
                  select id, end_date, is_active is not false as open,
-                        case when is_active is not false
-                             then ((now() - interval ''12 hours'') at time zone ''UTC'')::date - end_date
+                        case when is_active is not false then today - end_date
                              else floor(extract(epoch from now() - closed_at) / 86400)::int end as days
-                 from public.programs
-                 where deleted_at is null and end_date is not null
-                   and end_date < ((now() - interval ''12 hours'') at time zone ''UTC'')::date
-                   and (is_active is not false or closed_at is not null)
+                 from q where end_date < today
                ), s as (
                  select id, end_date, open,
                         case when days > 75 then null

@@ -1,3 +1,4 @@
+import { schoolToday } from "./schoolDay";
 import { supabaseAdmin } from "./supabase";
 import { logger } from "./logger";
 import { isFeatureEnabled } from "./featureFlags";
@@ -148,7 +149,6 @@ export async function ensureRegistrationCharge(args: {
   studentId: string;
   programId?: string | null;
   courseId?: string | null;
-  now?: Date;
 }): Promise<RegistrationResult> {
   if (!(await hasChargeKind())) return { outcome: "unavailable" };
   const rows = await loadRegistrationFees(args.schoolId);
@@ -181,6 +181,7 @@ export async function ensureRegistrationCharge(args: {
     if (await supabaseTuitionRepo.findPayment(args.studentId, plan.id, { programId: args.programId })) return { outcome: "free" };
   }
 
+  const today = await schoolToday(args.schoolId);
   const { data: payment, error } = await supabaseAdmin
     .from("tuition_payments")
     .insert({
@@ -217,7 +218,7 @@ export async function ensureRegistrationCharge(args: {
   }
   const { error: instError } = await supabaseAdmin
     .from("tuition_installments")
-    .insert(buildInstallmentRows(payment.id as string, fee.amountCents, 1, args.now));
+    .insert(buildInstallmentRows(payment.id as string, fee.amountCents, 1, today));
   // 23505: another request found the charge without them and wrote them (finishCharge).
   if (instError && instError.code !== "23505") {
     await supabaseAdmin.from("tuition_payments").delete().eq("id", payment.id as string);

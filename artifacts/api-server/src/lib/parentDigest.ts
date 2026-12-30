@@ -1,3 +1,4 @@
+import { schoolZone } from "./schoolDay";
 import { appendAll } from "./appendAll";
 import { must } from "./must";
 import { claimNotificationEvent } from "./notifications";
@@ -395,7 +396,7 @@ export async function buildDigests(opts: {
 }): Promise<Map<string, ParentDigest>> {
   const now = opts.now ?? new Date();
   const { settings } = opts;
-  const tz = settings.timezone ?? "UTC";
+  const tz = settings.timezone ?? (await schoolZone(opts.schoolId)) ?? "UTC";
   const out = new Map<string, ParentDigest>();
   const childIds = Array.from(new Set(Array.from(opts.childrenByParent.values()).flat()));
   const school = await loadSchool(opts.schoolId);

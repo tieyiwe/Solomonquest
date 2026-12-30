@@ -982,5 +982,13 @@ select * from (values
   , ('courses-door.sql: a suspended or deleted school''s courses can''t be read straight from the database',
     exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'courses' and policyname = 'lockdown_courses_select_staff' and qual like '%role_feature_on%')
     and (select count(*) = 1 from pg_policies where schemaname = 'public' and tablename = 'courses' and permissive = 'PERMISSIVE'))
+  , ('school-time-zone.sql: a time zone per school (and on a request for a new one); finished programs and the books follow the day at the school',
+    exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'schools' and column_name = 'time_zone')
+    and exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'school_creation_requests' and column_name = 'time_zone')
+    and coalesce((select prosecdef from pg_proc where oid = to_regprocedure('public.sq_school_zone(uuid)')), false)
+    and coalesce(not has_function_privilege('anon', to_regprocedure('public.sq_school_zone(uuid)'), 'execute'), false)
+    and coalesce(not has_function_privilege('authenticated', to_regprocedure('public.sq_school_zone(uuid)'), 'execute'), false)
+    and coalesce((select prosrc like '%sq_school_zone%' from pg_proc where oid = to_regprocedure('public.scheduled_work_due()')), false)
+    and coalesce((select prosrc like '%sq_school_zone%' from pg_proc where oid = to_regprocedure('public.sq_school_books(uuid, text)')), false))
 ) as checks(migration, ok)
 order by ok asc, migration;

@@ -1,3 +1,4 @@
+import { schoolToday } from "./schoolDay";
 import { appUrl } from "./appUrl";
 import { linkWithSchool } from "./notificationSchool";
 import type Stripe from "stripe";
@@ -106,6 +107,7 @@ const ID_RE = /^[A-Za-z0-9_-]+$/;
 
 export const supabaseTuitionRepo: TuitionRepo = {
   findProgramPlan: loadProgramPlan,
+  today: (schoolId) => schoolToday(schoolId),
   findCoursePlan: loadCoursePlan,
   async findPayment(studentId, planId, scope) {
     // Same plan, or the same program / course under an earlier plan (a

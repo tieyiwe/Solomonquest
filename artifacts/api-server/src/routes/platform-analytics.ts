@@ -101,7 +101,7 @@ router.get(
         const [counts, monthly, tuition, features, atRisk] = await Promise.all([
           loadSchoolCounts(ids, from, to, today),
           loadMonthlyCounts(ids, from, to),
-          loadTuitionFigures(ids, from, to, today),
+          loadTuitionFigures(ids, from, to),
           loadFeatureFigures(ids, from, to),
           // Each school's at-risk report (its own thresholds, 60s cache there).
           mapLimit(ids, 4, (id) =>

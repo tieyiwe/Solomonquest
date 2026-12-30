@@ -1,3 +1,4 @@
+import { missingTimeZone, readTimeZone } from "../lib/schoolDay";
 import { refuseSchoolOwesMoney } from "../lib/moneyOwed";
 import { forgetNextOpening, openAndTellSoon, OPENING_SETUP, OPENING_WHILE_OPEN, readOpening } from "../lib/scheduledOpenings";
 import { appUrl, OWN_ORIGINS } from "../lib/appUrl";
@@ -702,6 +703,13 @@ router.patch("/schools/:id", requireAuth, async (req: AuthenticatedRequest, res)
     res.status(400).json({ error: "Unsupported language" });
     return;
   }
+  // The school's day (lib/schoolDay.ts). null or "" goes back to UTC days.
+  const { timeZone } = req.body as { timeZone?: unknown };
+  const zone = readTimeZone(timeZone);
+  if (timeZone !== undefined && timeZone !== null && timeZone !== "" && !zone) {
+    res.status(400).json({ code: "time_zone_unknown", error: "Choose a time zone from the list.", field: "timeZone" });
+    return;
+  }
   const hex = /^#[0-9a-fA-F]{6}$/;
   if ((primaryColor !== undefined && !hex.test(primaryColor)) || (secondaryColor !== undefined && !hex.test(secondaryColor))) {
     res.status(400).json({ error: "Colours must look like #1a2b3c" });
@@ -747,6 +755,7 @@ router.patch("/schools/:id", requireAuth, async (req: AuthenticatedRequest, res)
   if (applicationsOpen !== undefined) updates.applications_open = applicationsOpen;
   if (assignment_routing !== undefined) updates.assignment_routing = assignment_routing;
   if (defaultLocale !== undefined) updates.default_locale = defaultLocale;
+  if (timeZone !== undefined) updates.time_zone = zone;
   const blankToNull = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : null);
   if (description !== undefined) updates.description = blankToNull(description);
   if (website !== undefined) updates.website = blankToNull(website);
@@ -787,6 +796,10 @@ router.patch("/schools/:id", requireAuth, async (req: AuthenticatedRequest, res)
       res.status(409).json(now.deleted_at ? SCHOOL_DELETED : OPENING_WHILE_OPEN);
       return;
     }
+  }
+  if (missingTimeZone(error)) {
+    res.status(503).json({ error: "The time zone can't be saved until the platform runs school-time-zone.sql.", code: "migration_missing" });
+    return;
   }
   if (error && /description|website|country/.test(error.message ?? "") && /column|schema cache/i.test(error.message ?? "")) {
     // school-profile.sql not run yet: say so instead of "saved" (the text was being thrown away).
@@ -1032,6 +1045,8 @@ function mapSchool(s: Record<string, unknown>) {
     description: s.description ?? null,
     website: s.website ?? null,
     country: s.country ?? null,
+    /** undefined: school-time-zone.sql not run, so there is nothing to choose yet. */
+    timeZone: "time_zone" in s ? (s.time_zone ?? null) : undefined,
     banner_url: s.banner_url,
     banner_slides: s.banner_slides ?? [],
     hero_animation: s.hero_animation,

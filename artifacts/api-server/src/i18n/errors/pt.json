@@ -1,4 +1,6 @@
 {
+ "Choose a time zone from the list.": "Escolha um fuso horário da lista.",
+ "The time zone can't be saved until the platform runs school-time-zone.sql.": "O fuso horário só pode ser salvo depois que a plataforma executar school-time-zone.sql.",
  "This school is deleted. Restore it from the archive first.": "Esta escola foi excluída. Restaure-a primeiro no arquivo.",
  "The domain was changed in the meantime. Reload the page and try again.": "O domínio foi alterado entretanto. Recarregue a página e tente novamente.",
  "You can't change your own Test Mode while viewing as someone else.": "Você não pode alterar o seu próprio Modo de Teste enquanto vê como outra pessoa.",

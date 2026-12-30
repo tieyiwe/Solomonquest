@@ -41,7 +41,7 @@ export const SQL_OBJECTS: Record<string, string> = {
   "user-activity.sql": "t:user_activity_days f:touch_user_activity f:activity_daily_counts f:activity_unique_counts f:activity_people",
   "purge-tools.sql": "f:purge_test_users f:purge_school f:purge_user",
   "admissions-flow.sql": "c:student_applications.congrats_email_to c:student_applications.congrats_email_locale c:student_applications.congrats_email_account_kind c:student_applications.congrats_email_subject c:student_applications.congrats_email_html",
-  "scheduled-work.sql": "f:scheduled_work_due f:run_db_maintenance",
+  "scheduled-work.sql": "f:sq_school_zone f:scheduled_work_due f:run_db_maintenance",
   "rls-lockdown.sql": "f:current_user_role f:current_user_school_id f:is_channel_member f:can_view_chat_message f:can_view_forum_topic f:role_feature_on",
   "chat-typing.sql": "f:chat_typing_channel_id",
   "school-memberships.sql": "t:school_memberships f:school_overview_counts f:school_overview_activity c:school_creation_requests.requested_slug c:school_creation_requests.country c:school_creation_requests.website c:school_creation_requests.expected_students c:school_creation_requests.default_locale",
@@ -96,4 +96,5 @@ export const SQL_OBJECTS: Record<string, string> = {
   "view-as-standing.sql": "f:sq_end_views f:sq_sign_in_open f:sq_view_before f:sq_view_after c:school_change_log.view_as",
   "application-waitlist.sql": "t:application_waitlist f:claim_application_waitlist c:schools.applications_open_at c:programs.opens_at c:school_admission_settings.waitlist_title c:school_admission_settings.waitlist_message c:school_admission_settings.waitlist_email_subject c:school_admission_settings.waitlist_email_message",
   "payment-qr-door.sql": "f:sq_storage_change_allowed",
+  "school-time-zone.sql": "c:schools.time_zone c:school_creation_requests.time_zone",
 };

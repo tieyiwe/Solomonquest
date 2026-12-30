@@ -65,12 +65,14 @@
         { "action": "Fungua Mipangilio na uchague kichupo cha Mipangilio ya shule.", "where": "Mipangilio > Mipangilio ya shule" },
         { "action": "Hakikisha jina la shule, maelezo, nembo, tovuti na nchi chini ya Utambulisho wa Shule, kisha gusa Hifadhi Mabadiliko." },
         { "action": "Chini ya Lugha ya shule, chagua Lugha ya chaguo-msingi na uhifadhi.", "tip": "Watu ambao hawajachagua lugha huona lugha ya shule. Barua pepe hufuata chaguo la kila mtu." },
+        { "action": "Chini ya Ukanda wa saa, chagua ukanda wa saa wa shule yako (wa kifaa chako unapendekezwa) na uhifadhi.", "tip": "Kuanzia hapo malipo huchelewa, mwezi huanza na programu huisha kulingana na siku ya shule yako. Hadi utakapochagua, siku huhesabiwa kwa UTC. Kuubadilisha baadaye hakutumi kikumbusho chochote mara mbili." },
         { "action": "Chini ya Nakala za kazi zilizowasilishwa, chagua nani ataarifiwa kuhusu kila kazi: mwalimu wa kozi, wasimamizi wa shule, na wafanyakazi utakaowachagua.", "warning": "Ongeza wafanyakazi kwanza kwenye Watumiaji ikiwa orodha ni tupu." },
         { "action": "Gusa Hifadhi mipangilio ya nakala." },
         { "action": "Si lazima: kwenye kichupo cha Msaidizi wa AI, mpe msaidizi jina ambalo wafanyakazi wako watalitambua.", "where": "Mipangilio > Msaidizi wa AI" }
       ],
       "done": [
         "Mialiko na barua pepe mpya zinafika kwa lugha ya chaguo-msingi ya shule.",
+        "Malipo huonekana yamechelewa siku inayofuata tarehe ya mwisho katika shule yako.",
         "Watu uliowachagua wanapokea arifa ndani ya programu na barua pepe, pamoja na maelezo, kwa kila kazi mpya."
       ],
       "problems": [
@@ -486,7 +488,8 @@
       ],
       "problems": [
         { "q": "Vikumbusho vilienda ndani ya programu tu.", "a": "Barua pepe bado haijawekwa kwenye jukwaa. Iarifu timu ya jukwaa; vikumbusho vya ndani ya programu bado vinamfikia kila mtu." },
-        { "q": "Kikumbusho kinasema nini kwa mpango huru?", "a": "Salio lililobaki, kwamba familia inaweza kulipa kiasi chochote, wakati wowote, na tarehe ambayo salio lote linapaswa kulipwa kabla yake ikiwa bei ina tarehe. Hakiorodheshi namba za awamu kamwe. Bila tarehe, salio huru halichelewi kamwe." }
+        { "q": "Kikumbusho kinasema nini kwa mpango huru?", "a": "Salio lililobaki, kwamba familia inaweza kulipa kiasi chochote, wakati wowote, na tarehe ambayo salio lote linapaswa kulipwa kabla yake ikiwa bei ina tarehe. Hakiorodheshi namba za awamu kamwe. Bila tarehe, salio huru halichelewi kamwe." },
+        { "q": "Malipo yanaonekana yamechelewa jioni ya siku ya mwisho yenyewe.", "a": "Shule bado haina ukanda wa saa, kwa hiyo siku huhesabiwa kwa UTC. Uchague katika Mipangilio > Mipangilio ya shule > Ukanda wa saa." }
       ]
     },
     "admin-payment-instructions": {

@@ -1,3 +1,4 @@
+import { dayIn, dayStart, monthStart, schoolZone } from "../lib/schoolDay";
 import { firstKept, studentsNow } from "../lib/courseLeavers";
 import { Router, type IRouter } from "express";
 import { withoutHiddenCourses } from "../lib/deletedPrograms";
@@ -35,24 +36,22 @@ router.get("/analytics/admin", requireAuth, async (req: AuthenticatedRequest, re
     // Counted from the 1st of this month: "today minus N months" on the
     // 29th-31st lands in the wrong month (31 March minus one month is "31
     // February" = 3 March), so months went missing from the chart.
-    const today = new Date();
-    const monthStart = (back: number) => new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() - back, 1));
-    const monthKey = (d: Date) => `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
-    const twelveMonthsAgo = monthStart(11);
+    const zone = await schoolZone(schoolId);
+    const today = dayIn(zone);
 
     const { data: enrollmentRows } = await supabaseAdmin
       .from("course_enrollments")
       .select("course_id, enrolled_at, courses!inner(school_id)")
       .eq("courses.school_id", schoolId)
-      .gte("enrolled_at", twelveMonthsAgo.toISOString())
+      .gte("enrolled_at", dayStart(zone, monthStart(today, 11)))
       .eq("status", "active");
 
     // Bucket by YYYY-MM
     const buckets: Record<string, number> = {};
     // Pre-fill all 12 months with 0
-    for (let i = 11; i >= 0; i--) buckets[monthKey(monthStart(i))] = 0;
+    for (let i = 11; i >= 0; i--) buckets[monthStart(today, i).slice(0, 7)] = 0;
     for (const row of await withoutHiddenCourses((enrollmentRows ?? []) as Record<string, unknown>[])) {
-      const key = monthKey(new Date((row as any).enrolled_at));
+      const key = dayIn(zone, (row as any).enrolled_at).slice(0, 7);
       if (key in buckets) buckets[key]++;
     }
     const enrollments_over_time = Object.entries(buckets)

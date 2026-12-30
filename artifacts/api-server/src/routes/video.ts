@@ -14,6 +14,7 @@ import { namedUuid } from "../lib/namedUuid";
 import {
   COURSE_SCHEDULE_COLUMNS,
   courseTimezone,
+  inSchoolZones,
   ensureSession,
   hasClassOn,
   isEnrolledStudent,
@@ -23,7 +24,6 @@ import {
   scheduledOn,
   startedRecently,
   type ArrivalMethod,
-  type CourseScheduleRow,
 } from "../lib/attendance";
 
 // A school id no school has: "no school" matches nothing (an empty string is not a uuid and errors).
@@ -68,7 +68,7 @@ async function captureCallAttendance(
   if (!courseId || req.userRole !== "student" || !req.userId) return null;
   try {
     const { data } = await supabaseAdmin.from("courses").select(COURSE_SCHEDULE_COLUMNS).eq("id", courseId).maybeSingle();
-    const course = data as unknown as CourseScheduleRow | null;
+    const [course] = await inSchoolZones(data ? [data] : []);
     if (!course || course.school_id !== req.schoolId) return null;
     if (!(await isEnrolledStudent(course, req.userId, req.userRole))) return null;
     // Any student can ring the course's chat, any evening: that alone is not a
@@ -87,7 +87,7 @@ async function openCallSession(req: AuthenticatedRequest, courseId: string | nul
   if (!courseId || req.userRole !== "teacher") return;
   try {
     const { data } = await supabaseAdmin.from("courses").select(COURSE_SCHEDULE_COLUMNS).eq("id", courseId).maybeSingle();
-    const course = data as unknown as CourseScheduleRow | null;
+    const [course] = await inSchoolZones(data ? [data] : []);
     if (!course || course.school_id !== req.schoolId || course.teacher_id !== req.userId) return;
     const today = localDate(courseTimezone(course));
     await ensureSession(course, today, { source: "call", startedBy: req.userId, startsAt: scheduledOn(course, today) ? null : new Date().toISOString() });
@@ -168,7 +168,7 @@ router.post("/video/sessions", requireAuth, requireSchoolFeature("video_calls"),
     // "late" is measured from (unless the course has a scheduled time).
     try {
       const { data: full } = await supabaseAdmin.from("courses").select(COURSE_SCHEDULE_COLUMNS).eq("id", course_id).maybeSingle();
-      const c = full as unknown as CourseScheduleRow | null;
+      const [c] = await inSchoolZones(full ? [full] : []);
       if (c) await ensureSession(c, localDate(courseTimezone(c)), { source: "video", startedBy: userId, startsAt: session.started_at as string });
     } catch (err) {
       logger.warn({ err }, "could not open attendance session for live class");

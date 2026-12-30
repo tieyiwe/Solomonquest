@@ -1,3 +1,4 @@
+import { schoolToday } from "../lib/schoolDay";
 import { findAccountByEmail } from "../lib/guestApplications";
 import { comesBack, waitlistText } from "../lib/applicationWaitlist";
 import { prerequisitesOf, publicPrerequisite } from "../lib/prerequisites";
@@ -189,10 +190,11 @@ router.get("/schools/:id/admissions/public", optionalAuth, async (req: Authentic
   // A closed program somebody has the link of (?program=) is named too, so they can ask for it.
   const asked = typeof req.query.program === "string" ? req.query.program : "";
   const words = waitlistText(settings);
+  const today = await schoolToday(schoolId);
   res.json({
     waitlist: { title: words.title, message: words.message },
     opening: (programs ?? [])
-      .filter((p) => comesBack(p) || (p.id === asked && p.is_active === false && !p.deleted_at))
+      .filter((p) => comesBack(p, today) || (p.id === asked && p.is_active === false && !p.deleted_at))
       .map((p) => ({ id: p.id, name: p.name, code: p.code ?? null, level: p.level ?? null, description: p.description ?? null, startDate: p.start_date ?? null, endDate: p.end_date ?? null, opensAt: p.opens_at ?? null })),
     admissionPayments: admissionPaymentsOf(null),
     applicationFee: { required: schoolFee.required, amountCents: schoolFee.amountCents, currency: schoolFee.currency },
