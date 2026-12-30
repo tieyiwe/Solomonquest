@@ -408,4 +408,68 @@ export async function markingJourneys(env) {
     } finally { wipe(); }
     expect(issues.length === 0, issues.join("\n     "));
   });
+
+  await check("marking: a video students must watch to the end is only saved with its length: filled in from YouTube, typed for Drive; one from before is flagged and can still be saved; lessons and assignments, on a phone and a computer", async () => {
+    const issues = [], DRIVE = "https://drive.google.com/file/d/1AbCdEfGhIjKlMnOpQrStUvWx/view", YT = "https://www.youtube.com/watch?v=dQw4w9WgXcQ";
+    const [mod, old, item, film] = [1, 2, 3, 4].map((n) => `00000000-0000-4000-8000-0000000c1b7${n}`);
+    const wipe = () => sql(`delete from course_modules where id = '${mod}'; delete from course_lessons where course_id = '${u("cA")}' and title like 'QX_len%'; delete from assignments where title like 'QX_len%'`);
+    wipe();
+    sql(`insert into course_modules (id, course_id, title, position, is_published) values ('${mod}', '${u("cA")}', 'QX_lengths', 0, true);
+         insert into course_lessons (id, course_id, module_id, title, is_published, video_url, require_video_watch) values ('${old}', '${u("cA")}', '${mod}', 'QX_len_old', true, '${DRIVE}', true);
+         insert into course_module_items (id, course_id, module_id, item_type, lesson_id, position, is_sequential) values ('${item}', '${u("cA")}', '${mod}', 'lesson', '${old}', 0, false);
+         insert into assignments (id, course_id, title, is_published, assignment_type, video_url, require_full_watch) values ('${film}', '${u("cA")}', 'QX_len_film', true, 'video', '${DRIVE}', true)`);
+    const secs = (table, title) => one(`select coalesce(video_duration_seconds::float8::text, 'none') from ${table} where title = '${title}'`);
+    try {
+      for (const [dev, width, lang] of [["Pixel 5", 360, "pt"], ["Desktop", 0, "en"]]) {
+        const { c, page } = await open("tA", { dev, width, lang });
+        // YouTube's player, answering "listening" with a length as the real one does.
+        await c.route(/youtube(-nocookie)?\.com\/embed/, (r) => r.fulfill({ contentType: "text/html", body: `<script>addEventListener("message", (e) => e.source.postMessage(JSON.stringify({ event: "infoDelivery", info: { currentTime: 0, duration: 212, playerState: 5 } }), "*"))</script>` }));
+        const fits = async (where) => { const m = await measure(page); if (m.off.length) issues.push(`${dev}, ${where}: ${JSON.stringify(m.off).slice(0, 300)}`); };
+        const pick = lang === "pt" ? { need: /Informe a duração/, flag: /Sem duração do vídeo/, save: /^(salvar|criar|guardar)/i } : { need: /Enter (how long|the video length)/, flag: /No video length/, save: /^(save|create)/i };
+        const both = [
+          { table: "course_lessons", go: `/dashboard/teacher/courses/${u("cA")}?tab=modules`, old: "QX_len_old", url: "#lesson-video", len: "#lesson-video-length", title: "#lesson-title",
+            row: (t) => page.getByTestId("module-item").filter({ hasText: t }), start: () => page.getByRole("button", { name: /^(add lesson|adicionar lição)$/i }).first().click(), must: (d) => d.locator("label", { hasText: /whole video|assistido inteiro/i }).getByRole("switch").click() },
+          { table: "assignments", go: "/dashboard/teacher/assignments", old: "QX_len_film", url: "#video_url", len: "#video_duration", title: "#title",
+            row: (t) => page.getByRole("heading", { name: t }).locator("xpath=ancestor::div[contains(@class,'justify-between')][1]"),
+            start: async () => { await page.getByRole("button", { name: /(new|create|add) assignment|(nova|criar) tarefa/i }).first().click(); await page.getByRole("dialog").getByRole("button", { name: /video|vídeo/i }).first().click(); }, must: async (d) => { const w = d.getByRole("switch").first(); if ((await w.getAttribute("aria-checked")) !== "true") await w.click(); } },
+        ];
+        for (const k of both) {
+          const where = `${k.table}`, title = `QX_len_${dev.replace(/\W/g, "")}_${k.table}`;
+          await page.goto(BASE + k.go, { waitUntil: "load" });
+          if (k.table === "assignments") {
+            await page.getByRole("main").getByRole("combobox").first().click();
+            await page.getByRole("option", { name: /Biology/ }).first().click();
+          }
+          // The one from before: flagged in the list and in its form, and saved as it is.
+          const row = k.row(k.old).first(); await row.waitFor();
+          if (!pick.flag.test(await row.innerText())) issues.push(`${dev}, ${where}: the old one isn't flagged: ${await row.innerText()}`);
+          await fits(`${where} list`);
+          await row.getByRole("button", { name: /edit|editar/i }).first().click();
+          const form = page.getByRole("dialog"); await form.locator(k.url).waitFor();
+          if (!(await form.getByTestId("video-length-missing").count())) issues.push(`${dev}, ${where}: the form doesn't say the length is missing`);
+          await fits(`${where} form`);
+          await form.getByRole("button", { name: pick.save }).last().click();
+          await form.waitFor({ state: "detached" }).catch(() => issues.push(`${dev}, ${where}: the old one can't be saved as it was`));
+          await page.keyboard.press("Escape").catch(() => {});
+          // A new one: Drive can't tell its length.
+          await k.start();
+          const d = page.getByRole("dialog"); await d.locator(k.title).fill(title);
+          await d.locator(k.url).fill(DRIVE); await k.must(d);
+          await d.getByRole("button", { name: pick.save }).last().click();
+          await page.locator("[data-sonner-toast]").filter({ hasText: pick.need }).first().waitFor({ timeout: 6000 }).catch(() => issues.push(`${dev}, ${where}: not told that the length is needed`));
+          if (secs(k.table, title) !== "") issues.push(`${dev}, ${where}: saved without a length`);
+          await d.locator(k.len).fill("9:09");
+          // Another link: YouTube says how long it is.
+          await d.locator(k.url).fill(YT);
+          await page.waitForFunction((sel) => document.querySelector(sel)?.value === "3:32", k.len, { timeout: 9000 }).catch(async () => issues.push(`${dev}, ${where}: not filled in from YouTube: "${await d.locator(k.len).inputValue()}"`));
+          await fits(`${where} new`);
+          await d.getByRole("button", { name: pick.save }).last().click();
+          await d.waitFor({ state: "detached" }).catch(() => issues.push(`${dev}, ${where}: not saved with a length`));
+          if (secs(k.table, title) !== "212") issues.push(`${dev}, ${where}: stored ${secs(k.table, title)}`);
+        }
+        c.__problems.length = 0; await c.close();
+      }
+    } finally { wipe(); }
+    expect(issues.length === 0, issues.join("\n     "));
+  });
 }

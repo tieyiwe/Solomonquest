@@ -1254,5 +1254,6 @@
  "{{1}} student(s) have work on this. Enter your password to delete it.": "Wanafunzi {{1}} wana kazi hapa. Weka nenosiri lako ili kufuta.",
  "You have made several groups in the last hour. Try again later, or ask a teacher or the school.": "Umeunda vikundi kadhaa katika saa iliyopita. Jaribu tena baadaye, au mwombe mwalimu au shule.",
  "Choose an emoji": "Chagua emoji",
- "You have reacted to this message many times already": "Tayari umeitikia ujumbe huu mara nyingi"
+ "You have reacted to this message many times already": "Tayari umeitikia ujumbe huu mara nyingi",
+ "Students must watch this video to the end, so enter how long it is": "Wanafunzi lazima watazame video hii hadi mwisho, kwa hiyo andika urefu wake"
 }

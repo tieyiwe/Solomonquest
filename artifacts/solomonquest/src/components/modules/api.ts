@@ -29,6 +29,7 @@ export interface ModuleItem {
   dueDate: string | null;
   hasVideo: boolean;
   requireVideoWatch: boolean;
+  videoLengthMissing?: boolean;
   // student view only
   completed?: boolean;
   completedAt?: string | null;
@@ -82,6 +83,8 @@ export interface Lesson {
   body: string;
   videoUrl: string | null;
   requireVideoWatch: boolean;
+  videoDurationSeconds?: number | null;
+  videoLengthMissing?: boolean;
   attachments: LessonAttachment[];
   isPublished: boolean;
   createdAt: string | null;

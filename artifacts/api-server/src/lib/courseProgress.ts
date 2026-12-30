@@ -1,5 +1,6 @@
 import { must, notThere } from "./must";
 import { supabaseAdmin } from "./supabase";
+import { isMissingLengthColumn, lengthMissing } from "./videoLength";
 
 /**
  * Course modules / lessons structure, prerequisite locks and per-student
@@ -52,6 +53,8 @@ export interface StructureItem {
   /** lesson only */
   hasVideo: boolean;
   requireVideoWatch: boolean;
+  /** The teacher should say how long the video is (lib/videoLength.ts). */
+  videoLengthMissing: boolean;
 }
 
 export interface StructureModule {
@@ -133,7 +136,7 @@ export async function loadCourseStructure(
 
   const [lessonsRes, assignmentsRes, quizzesRes] = await Promise.all([
     lessonIds.length
-      ? supabaseAdmin.from("course_lessons").select("id, title, is_published, video_url, require_video_watch").in("id", lessonIds)
+      ? lessonRows(lessonIds)
       : Promise.resolve({ data: [] as Record<string, unknown>[], error: null }),
     assignmentIds.length
       // "*": available_from only exists once assignment-start-dates.sql ran.
@@ -178,6 +181,7 @@ export async function loadCourseStructure(
       availableFrom: type === "lesson" ? null : ((target.available_from as string | null | undefined) ?? null),
       hasVideo: type === "lesson" && !!target.video_url,
       requireVideoWatch: type === "lesson" && target.require_video_watch === true,
+      videoLengthMissing: type !== "quiz" && lengthMissing(type === "lesson" ? "course_lessons" : "assignments", target),
     });
     itemsByModule.set(i.module_id as string, list);
   }
@@ -193,6 +197,13 @@ export async function loadCourseStructure(
     prerequisiteModuleId: (m.prerequisite_module_id as string | null) ?? null,
     items: itemsByModule.get(m.id as string) ?? [],
   }));
+}
+
+/** What the outline says of its lessons. The length's column is there once waiting-quizzes-and-video-length.sql has run. */
+async function lessonRows(ids: string[]): Promise<{ data: Record<string, unknown>[] | null; error: { message: string } | null }> {
+  const columns = "id, title, is_published, video_url, require_video_watch";
+  const withLength = await supabaseAdmin.from("course_lessons").select(`${columns}, video_duration_seconds`).in("id", ids);
+  return isMissingLengthColumn(withLength.error) ? supabaseAdmin.from("course_lessons").select(columns).in("id", ids) : withLength;
 }
 
 /** Completion timestamps for many students over one course's structure. */

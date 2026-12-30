@@ -393,6 +393,7 @@ function LessonReader({
               url={lesson.videoUrl}
               title={lesson.title}
               requireWatch={mustWatch}
+              durationSeconds={lesson.videoDurationSeconds}
               onWatched={
                 mustWatch
                   ? () => {

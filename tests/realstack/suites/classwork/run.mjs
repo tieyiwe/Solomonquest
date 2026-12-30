@@ -9,6 +9,7 @@
 // parent of a child who left Alpha; root a super admin.
 //
 //   node suites/classwork/run.mjs [filter]
+import { readFileSync } from "node:fs";
 import http from "node:http";
 import { makeCtx } from "../../realctx.mjs";
 import { gw } from "../../gateway.mjs";
@@ -487,5 +488,61 @@ await check("the assistant: an announcement it posts is told to its people, once
   }
 });
 model.close();
+
+// ── a video that must be watched to the end ─────────────────────────────────
+
+const YT = "https://www.youtube.com/watch?v=dQw4w9WgXcQ", YT2 = "https://www.youtube.com/watch?v=aqz-KE-bpKQ", DRIVE = "https://drive.google.com/file/d/1AbCdEfGhIjKlMnOpQrStUvWxYz012345/view";
+await check("a must-watch video needs its length: not newly saved without one, as an assignment or a lesson, by a teacher or an admin; one from before goes on, is flagged, and can still be edited", async () => {
+  sql(`insert into course_modules (id, course_id, title, position, is_published) values ('${u("modB")}', '${u("cB")}', 'QX', 0, true)`);
+  for (const [who, course, mod] of [["tA", "cA", "mod"], ["adminA", "cA", "mod"], ["tB", "cB", "modB"]]) {
+    const kinds = [
+      { name: "assignment", table: "assignments", must: "require_full_watch", make: `/courses/${course}/assignments`, at: (id) => `/assignments/${id}`, base: { title: "QX film", assignment_type: "video", video_url: YT }, on: { require_full_watch: true }, off: { require_full_watch: false }, link: (v) => ({ video_url: v }) },
+      { name: "lesson", table: "course_lessons", must: "require_video_watch", make: `/modules/${mod}/lessons`, at: (id) => `/lessons/${id}`, base: { title: "QX film", videoUrl: YT }, on: { requireVideoWatch: true }, off: { requireVideoWatch: false }, link: (v) => ({ videoUrl: v }) },
+    ];
+    for (const k of kinds) {
+      const row = (id) => JSON.parse(one(`select row_to_json(x) from (select ${k.must} as must, video_url, video_duration_seconds as secs, title from ${k.table} where id = '${u(id)}') x`));
+      const no = async (m, p, body, what) => { const before = one(`select md5(string_agg(x::text, '' order by id)) from ${k.table} x`); const r = await call(m, p, who, body); expect(r.status === 400 && r.json.code === "video_length_required" && one(`select md5(string_agg(x::text, '' order by id)) from ${k.table} x`) === before, `${who}, ${k.name}, ${what}: ${r.status} ${r.text.slice(0, 160)}`); };
+      await no("POST", k.make, { ...k.base, ...k.on }, "new without");
+      await no("POST", k.make, { ...k.base, ...k.on, ...k.link(DRIVE), videoDurationSeconds: null }, "new, Drive, emptied");
+      for (const bad of [0, -5, "abc", 43201]) expect((await call("POST", k.make, who, { ...k.base, ...k.on, videoDurationSeconds: bad })).status === 400, `${k.name}: length ${bad} taken`);
+      const made = ok(await call("POST", k.make, who, { ...k.base, ...k.on, videoDurationSeconds: 754.4 }), `${k.name} with a length`, 201);
+      expect(Number(row(made.id).secs) === 754.4 && row(made.id).must === true && made.videoDurationSeconds === 754.4 && made.videoLengthMissing === false, `kept: ${JSON.stringify(row(made.id))}`);
+      await no("PATCH", k.at(made.id), { videoDurationSeconds: null }, "length taken away");
+      await no("PATCH", k.at(made.id), k.link(YT2), "another video without its length");
+      ok(await call("PATCH", k.at(made.id), who, { ...k.link(YT2), videoDurationSeconds: 60 }), "another video with its length");
+      ok(await call("PATCH", k.at(made.id), who, { ...k.off, videoDurationSeconds: null }), "not required: no length needed");
+      await no("PATCH", k.at(made.id), k.on, "turned on without");
+      // Saved before a length was asked for.
+      sql(`update ${k.table} set ${k.must} = true, video_duration_seconds = null, is_published = true where id = '${u(made.id)}'`);
+      const kept = ok(await call("PATCH", k.at(made.id), who, { ...k.base, ...k.on, ...k.link(YT2), title: "QX renamed", videoDurationSeconds: null, isPublished: true }), "the whole form of an old one, still without");
+      expect(kept.videoLengthMissing === true && row(made.id).must === true && row(made.id).title === "QX renamed", `an old one: ${JSON.stringify(row(made.id))}`);
+      ok(await call("PATCH", k.at(made.id), who, { isPublished: false }), "taken back"); ok(await call("PATCH", k.at(made.id), who, { isPublished: true }), "published again");
+      if (k.name === "lesson") {
+        const outline = async () => ok(await call("GET", `/courses/${course}/modules`, who), "outline").modules.flatMap((m) => m.items).find((i) => i.targetId === made.id);
+        expect((await outline()).videoLengthMissing === true, "the outline doesn't say so");
+        const student = course === "cA" ? "s1" : "sB1";
+        ok(await call("POST", `/lessons/${made.id}/complete`, student, { source: "video" }), "a student can still finish an old one");
+        expect(ok(await call("PATCH", k.at(made.id), who, { videoDurationSeconds: 90 }), "length added").videoLengthMissing === false && (await outline()).videoLengthMissing === false && ok(await call("GET", k.at(made.id), student), "the student's page").videoDurationSeconds === 90, "still flagged with a length");
+      } else expect(ok(await call("GET", `/courses/${course}/assignments`, who), "list").find((x) => x.id === made.id).videoLengthMissing === true, "the list doesn't say so");
+    }
+  }
+});
+
+await check("the length of a lesson's video, before its SQL file has run: lessons save, open and list as they did", async () => {
+  sql("alter table course_lessons drop column video_duration_seconds; notify pgrst, 'reload schema'");
+  try {
+    await new Promise((r) => setTimeout(r, 1500));
+    for (const extra of [{}, { videoDurationSeconds: 60 }]) {
+      const made = ok(await call("POST", "/modules/mod/lessons", "tA", { title: "QX early", videoUrl: YT, requireVideoWatch: true, isPublished: true, ...extra }), "new", 201);
+      expect(made.requireVideoWatch === true && made.videoLengthMissing === false, JSON.stringify(made).slice(0, 200));
+      ok(await call("PATCH", `/lessons/${made.id}`, "tA", { title: "QX early 2", videoUrl: YT2, requireVideoWatch: true, ...extra }), "edit");
+      ok(await call("GET", `/lessons/${made.id}`, "s1"), "the student's page");
+    }
+    for (const who of ["tA", "s1"]) expect(ok(await call("GET", "/courses/cA/modules", who), "outline").modules[0].items.length === (who === "tA" ? 6 : 6), "items missing");
+  } finally {
+    sql(readFileSync(new URL("../../../../waiting-quizzes-and-video-length.sql", import.meta.url), "utf8")); sql("notify pgrst, 'reload schema'");
+    await new Promise((r) => setTimeout(r, 1500));
+  }
+});
 
 process.exit(ctx.finish() ? 1 : 0);

@@ -12,12 +12,15 @@ export function LessonVideo({
   url,
   title,
   requireWatch,
+  durationSeconds,
   onWatched,
 }: {
   url: string;
   title?: string;
   requireWatch: boolean;
+  /** The length its teacher saved. */
+  durationSeconds?: number | null;
   onWatched?: () => void;
 }) {
-  return <VideoPlayer url={url} title={title} requireWatch={requireWatch} onComplete={onWatched} />;
+  return <VideoPlayer url={url} title={title} requireWatch={requireWatch} knownDurationSeconds={durationSeconds} onComplete={onWatched} />;
 }

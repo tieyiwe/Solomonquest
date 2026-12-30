@@ -5,6 +5,8 @@ import { fetchSubmissionFileUrl, openFreshLink } from "@/lib/privateFiles";
 import { TeacherLayout } from "@/components/layout/TeacherLayout";
 import { VideoLinkField } from "@/components/video/VideoLinkField";
 import { canSaveVideoLink, parseVideoUrl } from "@/lib/videoUrl";
+import { MAX_VIDEO_SECONDS, badVideoLength, formatVideoDuration, lengthAfterLinkChange, parseVideoDuration } from "@/lib/videoLength";
+import { VideoLengthMissing } from "@/components/video/VideoLengthMissing";
 import {
   useGetMyCourses,
   useListAssignments,
@@ -134,28 +136,6 @@ const emptyForm: AssignmentFormData = {
   late_cutoff_at: "",
   is_published: false,
 };
-
-const MAX_VIDEO_SECONDS = 12 * 60 * 60;
-
-/** 75.4 → "1:15", 3725 → "1:02:05". */
-function formatVideoDuration(totalSeconds: number): string {
-  const t = Math.max(0, Math.round(totalSeconds));
-  const h = Math.floor(t / 3600);
-  const m = Math.floor((t % 3600) / 60);
-  const sec = t % 60;
-  const ss = String(sec).padStart(2, "0");
-  return h > 0 ? `${h}:${String(m).padStart(2, "0")}:${ss}` : `${m}:${ss}`;
-}
-
-/** "1:15" / "1:02:05" / "75" / "75.4" → seconds; "" → null; anything else → NaN. */
-function parseVideoDuration(text: string): number | null {
-  const v = text.trim();
-  if (!v) return null;
-  if (/^\d+(\.\d+)?$/.test(v)) return Number(v);
-  const parts = v.split(":");
-  if (parts.length < 2 || parts.length > 3 || parts.some((p) => !/^\d+(\.\d+)?$/.test(p))) return NaN;
-  return parts.map(Number).reduce((acc, n) => acc * 60 + n, 0);
-}
 
 /**
  * Reads the video's real length in a hidden <video preload="metadata">, so
@@ -480,14 +460,16 @@ function AssignmentFormDialog({
       return;
     }
     const videoDuration = isVideo ? parseVideoDuration(form.video_duration) : null;
-    if (isVideo && videoDuration !== null && (!Number.isFinite(videoDuration) || videoDuration <= 0 || videoDuration > MAX_VIDEO_SECONDS)) {
+    if (isVideo && badVideoLength(videoDuration)) {
       toast.error(t("assignment.form.errVideoLength"));
       return;
     }
-    // Drive can't report watching: students confirm after the video's length
-    // has passed, so a required Drive video needs its length.
-    if (isVideo && parsedVideo?.kind === "drive" && form.require_full_watch && videoDuration === null) {
-      toast.error(t("assignment.form.errDriveLength"));
+    // "Must watch" needs the length: watching is checked against it, and Drive
+    // can't report watching at all (students confirm once that time has
+    // passed). One saved without it before may stay as it is.
+    const savedWithout = (editAssignment as any)?.videoLengthMissing === true && form.video_url.trim() === (savedVideoUrl ?? "").trim();
+    if (isVideo && form.require_full_watch && videoDuration === null && !savedWithout) {
+      toast.error(parsedVideo?.kind === "drive" ? t("assignment.form.errDriveLength") : t("video.link.lengthRequired"));
       return;
     }
 
@@ -568,7 +550,7 @@ function AssignmentFormDialog({
             onOpenChange(false);
             onSuccess();
           },
-          onError: (err: any) => toast.error(err?.data?.code === "unsupported_video_link" ? t("video.link.unsupported") : scheduleApiError(err?.data) ?? (err?.data?.code === "points_below_grades" ? String(err.data.error) : t("assignment.form.updateError"))),
+          onError: (err: any) => toast.error(err?.data?.code === "unsupported_video_link" ? t("video.link.unsupported") : err?.data?.code === "video_length_required" ? t("video.link.lengthRequired") : scheduleApiError(err?.data) ?? (err?.data?.code === "points_below_grades" ? String(err.data.error) : t("assignment.form.updateError"))),
         }
       );
     } else {
@@ -586,7 +568,7 @@ function AssignmentFormDialog({
             onOpenChange(false);
             onSuccess();
           },
-          onError: (err: any) => toast.error(err?.data?.code === "unsupported_video_link" ? t("video.link.unsupported") : scheduleApiError(err?.data) ?? t("assignment.form.createError")),
+          onError: (err: any) => toast.error(err?.data?.code === "unsupported_video_link" ? t("video.link.unsupported") : err?.data?.code === "video_length_required" ? t("video.link.lengthRequired") : scheduleApiError(err?.data) ?? t("assignment.form.createError")),
         }
       );
     }
@@ -658,13 +640,13 @@ function AssignmentFormDialog({
                 id="video_url"
                 label={t("assignment.form.videoUrl")}
                 value={form.video_url}
-                onChange={(v) => setForm((f) => ({ ...f, video_url: v }))}
+                onChange={(v) => setForm((f) => ({ ...f, video_url: v, video_duration: lengthAfterLinkChange(f.video_url, v, f.video_duration) }))}
                 requireWatch={form.require_full_watch}
                 onDuration={onYouTubeDuration}
                 savedValue={savedVideoUrl}
               />
               <div className="space-y-1.5">
-                <Label htmlFor="video_duration">{t("assignment.form.videoLength")}</Label>
+                <Label htmlFor="video_duration">{t("assignment.form.videoLength")}{form.require_full_watch && " *"}</Label>
                 <div className="flex items-center gap-2">
                   <Input
                     id="video_duration"
@@ -674,6 +656,7 @@ function AssignmentFormDialog({
                     value={form.video_duration}
                     onChange={set("video_duration")}
                     aria-describedby="video_duration_help"
+                    aria-required={form.require_full_watch}
                   />
                   {meta.status === "loading" && <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" aria-label={t("assignment.form.readingLength")} />}
                 </div>
@@ -688,6 +671,7 @@ function AssignmentFormDialog({
                     ? t("assignment.form.lengthError")
                     : t("assignment.form.lengthAuto")}
                 </p>
+                {(editAssignment as any)?.videoLengthMissing && form.require_full_watch && !form.video_duration.trim() && <VideoLengthMissing />}
                 {meta.probe}
               </div>
               <div className="flex items-center justify-between">
@@ -1007,6 +991,7 @@ export function CourseAssignmentsPanel({
                           {(assignment as any).requireFullWatch && <Lock className="h-2.5 w-2.5 ml-0.5" />}
                         </Badge>
                       )}
+                      {(assignment as any).videoLengthMissing && <VideoLengthMissing short />}
                       {!assignment.isPublished && (
                         <Badge variant="secondary" className="text-xs">
                           {t("course.modules.draft")}
