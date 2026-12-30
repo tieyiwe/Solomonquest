@@ -48,7 +48,7 @@ export async function keptJourneys(env) {
   const f = (page, id) => page.locator(`#adminprograms-${id}`);
   const until = async (read, want, what) => {
     let now;
-    for (let i = 0; i < 40; i++) { now = await read(); if (now === want) return; await new Promise((r) => setTimeout(r, 200)); }
+    for (let i = 0; i < 100; i++) { now = await read(); if (now === want) return; await new Promise((r) => setTimeout(r, 200)); }
     throw new Error(`${what}: "${now}", not "${want}"`);
   };
   const fill = async (page) => {
@@ -192,7 +192,7 @@ export async function keptJourneys(env) {
     void c;
   });
 
-  await kcheck("a choice from a list and a teacher's form on a phone, in Portuguese and at 320px: kept and put back, the note fits the screen", async (browser) => {
+  for (const slow of [1, 12]) await kcheck(`a choice from a list on a phone${slow > 1 ? `, ${slow} times slower` : ""}, in Portuguese and at 320px: kept and put back, the note fits the screen`, async (browser) => {
     const { tab } = await browser("own", { dev: "iPhone SE", lang: "pt" });
     const a = await tab(PROGRAMS);
     await create(a);
@@ -207,6 +207,8 @@ export async function keptJourneys(env) {
       choice = (await option.innerText()).trim();
       await option.click();
       expect((await picker.innerText()).trim() === choice, "the choice wasn't taken");
+      // What the page sends by itself at that moment (the sign-in's record, a code for the address) saved nothing.
+      await a.evaluate(() => Promise.all([fetch("/api/activity-log", { method: "POST", body: "{}" }), fetch("/api/me/email-verification/send-code", { method: "POST", body: "{}" })]).then(() => {}));
     }
     await ctx.call("POST", "/me/active-school", "own", { schoolId: u("sB") });
     await a.evaluate(() => { const now = Date.now.bind(Date); Date.now = () => now() + 300000; window.dispatchEvent(new Event("visibilitychange")); document.dispatchEvent(new Event("visibilitychange")); window.dispatchEvent(new Event("focus")); });
@@ -220,6 +222,7 @@ export async function keptJourneys(env) {
     const m = await measure(a);
     expect(m.overflow <= 0 && !m.off.length, `the note: ${m.overflow} ${m.off.join("; ")}`);
     await a.screenshot({ path: path.join(SHOTS, "kept-phone.png") });
+    if (slow > 1) await (await a.context().newCDPSession(a)).send("Emulation.setCPUThrottlingRate", { rate: slow });
     await note.getByTestId("kept-form-open").click();
     await settle(a, 800);
     await create(a);

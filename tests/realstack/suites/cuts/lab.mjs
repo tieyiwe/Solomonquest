@@ -204,7 +204,7 @@ async function cutAfter(k, act, before) {
   let died;
   const gone = new Promise((r) => (died = r));
   gw.fault = (service, m, p) => {
-    if (dead) return never;
+    if (dead) return "never"; // a server that is gone asks for nothing more
     if (service === "storage" || !["POST", "PATCH", "DELETE", "PUT"].includes(m)) return null;
     if (/platform_audit_log|user_activity|usage_events|platform_health|school_change_log|course_audit_log|sq_touch|activity|sq_note_health/.test(p)) return null;
     if (++writes !== k) return null;
@@ -220,11 +220,13 @@ async function cutAfter(k, act, before) {
   return { over, answer: r };
 }
 let cutAt = "";
+/** The write the server stopped at. */
+export const stoppedAt = () => cutAt;
 
 /**
  * `setup`: what is there before. `act(server)`: the action. `again(server, k)`: what the
  * person does afterwards (default: the same). `ignore`: lines that may differ.
- * `again: null`: nobody does it again (the screen said it was done). `check(given, k, at)`: says
+ * `again: null`: nobody does it again (the screen said it was done). `check(given)`: says
  * what is wrong instead of comparing. Returns what was left different, per cut.
  */
 export async function everyCut({ setup = async () => null, act, again = act, ignore = null, max = 60, mail = true, ownServer = false, from = 1, step = 1, check = null, verbose = false }) {
@@ -264,7 +266,7 @@ export async function everyCut({ setup = async () => null, act, again = act, ign
     if (over) break;
     const at = cutAt;
     const r = await finish(handle(next), k, given);
-    const diff = check ? [await check(given, k, at)].flat().filter(Boolean) : apart(want, [...picture(ignore), ...(mail ? post() : [])]);
+    const diff = check ? [await check(given, k)].flat().filter(Boolean) : apart(want, [...picture(ignore), ...(mail ? post() : [])]);
     if (verbose) console.error(`  cut ${k} after ${at}; again: ${[r].flat().map((x) => (x ? show(x).slice(0, 140) : "-")).join(" ")}`);
     if (diff.length) wrong.push({ k, at, again: [r].flat().filter(Boolean).map((x) => show(x).slice(0, 160)).join(" "), diff });
   }
