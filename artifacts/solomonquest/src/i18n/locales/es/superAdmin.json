@@ -979,7 +979,7 @@
     },
     "backup": {
       "title": "Copia de seguridad",
-      "elsewhere": "La app no puede verla. Mira en el repositorio de copias en GitHub → Actions: debe haber una ejecución en verde cada día. Supabase → Database → Backups tiene las suyas."
+      "elsewhere": "La app no puede verla. Mira en el repositorio de copias en GitHub → Actions: debe haber una ejecución en verde cada día. Los archivos subidos tienen la suya cada domingo. Supabase → Database → Backups tiene las suyas."
     }
   }
 }

@@ -1799,7 +1799,7 @@
         { "action": "Read the line at the top. If everything works, go to the backup step.", "where": "Platform Admin > Health", "link": "/super_admin?section=health" },
         { "action": "Start with what says Problem. Each card says in one sentence what to do." },
         { "action": "SQL files listed as missing: run them in the order shown.", "where": "Supabase > SQL Editor" },
-        { "action": "Look at the backup yourself: the app can't see it. There must be a green run every day.", "where": "GitHub > Actions" }
+        { "action": "Look at the backup yourself: the app can't see it. There must be a green run every day. And one every Sunday for the uploaded files.", "where": "GitHub > Actions" }
       ],
       "done": [
         "Nothing says Problem, and yesterday's backup is green."

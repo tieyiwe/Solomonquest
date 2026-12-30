@@ -979,7 +979,7 @@
     },
     "backup": {
       "title": "Nakala rudufu",
-      "elsewhere": "Programu haiwezi kuiona. Angalia kwenye hazina ya nakala rudufu kwenye GitHub → Actions: inapaswa kuwa na uendeshaji wa kijani kila siku. Supabase → Database → Backups ina zake."
+      "elsewhere": "Programu haiwezi kuiona. Angalia kwenye hazina ya nakala rudufu kwenye GitHub → Actions: inapaswa kuwa na uendeshaji wa kijani kila siku. Faili zilizopakiwa zina uendeshaji wake kila Jumapili. Supabase → Database → Backups ina zake."
     }
   }
 }

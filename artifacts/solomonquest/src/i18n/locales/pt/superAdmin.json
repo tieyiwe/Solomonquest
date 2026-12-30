@@ -979,7 +979,7 @@
     },
     "backup": {
       "title": "Backup",
-      "elsewhere": "O app não consegue ver. Veja no repositório de backup no GitHub → Actions: o certo é uma execução verde por dia. Supabase → Database → Backups tem os dele."
+      "elsewhere": "O app não consegue ver. Veja no repositório de backup no GitHub → Actions: o certo é uma execução verde por dia. Os arquivos enviados têm a deles todo domingo. Supabase → Database → Backups tem os dele."
     }
   }
 }

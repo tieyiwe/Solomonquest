@@ -1428,7 +1428,7 @@
         { "action": "Lisez la ligne du haut. Si tout fonctionne, passez à l'étape de la sauvegarde.", "where": "Admin plateforme > État de la plateforme" },
         { "action": "Commencez par ce qui indique Problème. Chaque carte dit en une phrase quoi faire." },
         { "action": "Fichiers SQL manquants : exécutez-les dans l'ordre indiqué.", "where": "Supabase > SQL Editor" },
-        { "action": "Vérifiez vous-même la sauvegarde : l'application ne la voit pas. Il faut une exécution verte chaque jour.", "where": "GitHub > Actions" }
+        { "action": "Vérifiez vous-même la sauvegarde : l'application ne la voit pas. Il faut une exécution verte chaque jour. Et une chaque dimanche pour les fichiers envoyés.", "where": "GitHub > Actions" }
       ],
       "done": [
         "Rien n'indique Problème, et la sauvegarde d'hier est verte."

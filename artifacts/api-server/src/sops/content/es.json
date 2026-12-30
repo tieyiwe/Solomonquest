@@ -1428,7 +1428,7 @@
         { "action": "Lee la línea de arriba. Si todo funciona, ve al paso de la copia de seguridad.", "where": "Admin de plataforma > Estado de la plataforma" },
         { "action": "Empieza por lo que dice Problema. Cada tarjeta dice en una frase qué hacer." },
         { "action": "Archivos SQL que faltan: ejecútalos en el orden indicado.", "where": "Supabase > SQL Editor" },
-        { "action": "Mira tú la copia de seguridad: la app no puede verla. Debe haber una ejecución en verde cada día.", "where": "GitHub > Actions" }
+        { "action": "Mira tú la copia de seguridad: la app no puede verla. Debe haber una ejecución en verde cada día. Y otra cada domingo para los archivos subidos.", "where": "GitHub > Actions" }
       ],
       "done": [
         "Nada dice Problema, y la copia de ayer está en verde."

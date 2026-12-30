@@ -979,7 +979,7 @@
     },
     "backup": {
       "title": "Backup",
-      "elsewhere": "The app can't see it. Look in the backup repository on GitHub → Actions: a green run every day is what you want. Supabase → Database → Backups has its own."
+      "elsewhere": "The app can't see it. Look in the backup repository on GitHub → Actions: a green run every day is what you want. The uploaded files have their own run every Sunday. Supabase → Database → Backups has its own."
     }
   }
 }

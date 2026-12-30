@@ -1428,7 +1428,7 @@
         { "action": "Soma mstari wa juu. Kama kila kitu kinafanya kazi, nenda kwenye hatua ya nakala rudufu.", "where": "Msimamizi wa jukwaa > Afya ya jukwaa" },
         { "action": "Anza na kinachosema Tatizo. Kila kadi inasema kwa sentensi moja la kufanya." },
         { "action": "Faili za SQL zilizokosekana: ziendeshe kwa mpangilio ulioonyeshwa.", "where": "Supabase > SQL Editor" },
-        { "action": "Angalia nakala rudufu mwenyewe: programu haiwezi kuiona. Lazima kuwe na uendeshaji wa kijani kila siku.", "where": "GitHub > Actions" }
+        { "action": "Angalia nakala rudufu mwenyewe: programu haiwezi kuiona. Lazima kuwe na uendeshaji wa kijani kila siku. Na mmoja kila Jumapili kwa faili zilizopakiwa.", "where": "GitHub > Actions" }
       ],
       "done": [
         "Hakuna kinachosema Tatizo, na nakala rudufu ya jana ni ya kijani."

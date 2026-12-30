@@ -979,7 +979,7 @@
     },
     "backup": {
       "title": "Sauvegarde",
-      "elsewhere": "L'application ne peut pas la voir. Regardez dans le dépôt de sauvegarde sur GitHub → Actions : il faut une exécution verte chaque jour. Supabase → Database → Backups a les siennes."
+      "elsewhere": "L'application ne peut pas la voir. Regardez dans le dépôt de sauvegarde sur GitHub → Actions : il faut une exécution verte chaque jour. Les fichiers envoyés ont la leur chaque dimanche. Supabase → Database → Backups a les siennes."
     }
   }
 }

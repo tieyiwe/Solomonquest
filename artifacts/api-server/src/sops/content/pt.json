@@ -1428,7 +1428,7 @@
         { "action": "Leia a linha de cima. Se tudo funciona, vá para o passo do backup.", "where": "Admin da plataforma > Saúde da plataforma" },
         { "action": "Comece pelo que diz Problema. Cada cartão diz em uma frase o que fazer." },
         { "action": "Arquivos SQL que faltam: execute na ordem mostrada.", "where": "Supabase > SQL Editor" },
-        { "action": "Veja o backup você mesmo: o app não consegue ver. Tem que haver uma execução verde por dia.", "where": "GitHub > Actions" }
+        { "action": "Veja o backup você mesmo: o app não consegue ver. Tem que haver uma execução verde por dia. E uma todo domingo para os arquivos enviados.", "where": "GitHub > Actions" }
       ],
       "done": [
         "Nada diz Problema, e o backup de ontem está verde."
