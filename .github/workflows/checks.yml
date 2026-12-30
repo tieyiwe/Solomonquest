@@ -153,6 +153,12 @@ jobs:
       - name: A backup restores whole, and closed
         if: matrix.part.name == 'core'
         run: bash tests/realstack/restore-drill.sh
+      - name: The backup jobs never keep less than they had, and their copies open
+        if: matrix.part.name == 'core'
+        run: |
+          node ops/supabase-backups/scripts/files-test.mjs
+          RS_DB=sq_backup bash tests/realstack/setup-db.sh > /dev/null
+          TEST_DB_URL="postgresql://$PGUSER:$PGPASSWORD@$PGHOST:$PGPORT/sq_backup" bash ops/supabase-backups/scripts/backup-test.sh
       - name: Real-stack security suites (${{ matrix.part.name }})
         run: bash tests/realstack/run.sh ${{ matrix.part.suites }}
       - name: Logs
