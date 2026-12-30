@@ -6,7 +6,7 @@ import { LoadFailed } from "@/components/common/States";
 import { t } from "@/i18n";
 import { formatDate } from "@/i18n/format";
 
-interface Work { id: string; title: string; pointsPossible: number | null; grade: number | null; submittedAt: string | null }
+interface Work { id: string; title: string; pointsPossible: number | null; grade: number | null; submittedAt: string | null; waiting?: boolean }
 interface Leaver {
   studentId: string;
   name: string | null;
@@ -82,7 +82,7 @@ export function StudentsWhoLeft({ courseId }: { courseId: string }) {
                             <li key={w.id} className="flex items-baseline justify-between gap-3">
                               <span className="min-w-0 break-words">{w.title}</span>
                               <span className="shrink-0 tabular-nums">
-                                {w.grade != null ? `${w.grade}/${w.pointsPossible ?? "?"}` : w.submittedAt ? t("teacher.gradebook.left.notGraded") : "—"}
+                                {w.grade != null ? `${w.grade}/${w.pointsPossible ?? "?"}` : w.waiting ? t("common.quizWaiting") : w.submittedAt ? t("teacher.gradebook.left.notGraded") : "—"}
                               </span>
                             </li>
                           ))}

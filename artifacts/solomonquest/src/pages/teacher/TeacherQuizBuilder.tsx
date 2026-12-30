@@ -110,6 +110,7 @@ interface Course {
 
 interface Analytics {
   average_score: number | null;
+  waiting_for_marks?: number;
   attempt_count: number;
 }
 
@@ -664,6 +665,9 @@ function AnalyticsPanel({ quizId }: { quizId: string }) {
                 : "—"}
             </div>
             <div className="text-sm text-muted-foreground mt-1">{t("quiz.builder.averageScore")}</div>
+            {!!analytics.waiting_for_marks && (
+              <p className="mt-1 text-xs text-muted-foreground" data-testid="analytics-waiting">{t("quiz.builder.averageWaiting", { count: analytics.waiting_for_marks })}</p>
+            )}
           </CardContent>
         </Card>
         <Card>

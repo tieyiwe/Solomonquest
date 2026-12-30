@@ -90,6 +90,8 @@
     "releaseScoresHint": "Os alunos veem a nota logo após enviar",
     "noAnalytics": "Ainda não há dados de desempenho.",
     "averageScore": "Nota média",
+    "averageWaiting_one": "{{count}} tentativa aguardando correção, fora da média",
+    "averageWaiting_other": "{{count}} tentativas aguardando correção, fora da média",
     "totalAttempts": "Total de tentativas",
     "publishedSuccess": "Questionário publicado com sucesso",
     "published": "Questionário publicado",

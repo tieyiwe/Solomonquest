@@ -23,6 +23,7 @@ import {
 import { Link } from "wouter";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
+import { QuizzesWaiting } from "@/components/quiz/QuizzesWaiting";
 import { t } from "@/i18n";
 import { formatDateLong, formatNumber } from "@/i18n/format";
 import { TranscriptSharePanel } from "@/components/transcript/TranscriptSharePanel";
@@ -50,6 +51,8 @@ interface TranscriptCourse {
   attendancePercent?: number | null;
   attendanceWeightPercent?: number;
   letterGrade?: string | null;
+  /** Quizzes a teacher still has to mark: not in the average yet. */
+  quizzesWaiting?: number;
   /** Permanently deleted course: the grade kept when it was deleted (read-only). */
   archived?: boolean;
   programName?: string | null;
@@ -211,6 +214,7 @@ function CourseTranscriptCard({ course }: { course: TranscriptCourse }) {
             ) : (
               <div className="text-sm text-muted-foreground italic">{t("student.transcript.inProgress")}</div>
             )}
+            <QuizzesWaiting count={course.quizzesWaiting} className="mt-1 max-w-36 text-left" />
           </div>
         </div>
       </CardHeader>

@@ -6,6 +6,7 @@ import { PublicLayout } from "@/components/layout/PublicLayout";
 import { Container, Eyebrow, PaperBackdrop, PaperCard, inlineLink } from "@/components/public/Primitives";
 import { authInput, authLabel, authSubmit } from "@/components/public/AuthShell";
 import { rich } from "@/components/public/RichText";
+import { QuizzesWaiting } from "@/components/quiz/QuizzesWaiting";
 import { t } from "@/i18n";
 import { formatDate, formatDateLong, formatNumber } from "@/i18n/format";
 
@@ -17,6 +18,7 @@ interface SharedCourse {
   termEndDate: string | null;
   credits: number | null;
   finalPercent: number | null;
+  quizzesWaiting?: number;
   letterGrade: string | null;
   completedAt: string | null;
   archived?: boolean;
@@ -239,6 +241,7 @@ export default function TranscriptVerifyPage() {
                               )}
                             </span>
                           </div>
+                          <QuizzesWaiting count={c.quizzesWaiting} className="text-ink-soft" />
                           {meta && <p className="mt-0.5 text-xs text-ink-soft">{meta}</p>}
                           {c.priorRecord && c.note && <p className="mt-0.5 text-xs italic text-ink-soft">{c.note}</p>}
                         </li>

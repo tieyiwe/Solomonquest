@@ -73,7 +73,7 @@ export async function teacherOfFormerStudent(role: string | null | undefined, co
   return row?.status !== "active";
 }
 
-export interface LeaverWork { id: string; title: string; pointsPossible: number | null; grade: number | null; submittedAt: string | null }
+export interface LeaverWork { id: string; title: string; pointsPossible: number | null; grade: number | null; submittedAt: string | null; /** A quiz that waited for a teacher's mark when they left: not in the average. */ waiting?: boolean }
 export interface CourseLeaver {
   studentId: string;
   name: string | null;

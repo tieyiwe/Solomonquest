@@ -137,8 +137,11 @@ begin
       and coalesce(a.points_possible, 0) > 0 and s.grade is not null
     group by a.course_id, s.student_id
   ),
+  -- A quiz whose latest attempt still waits for a teacher's mark is left out
+  -- (owner's decision, 2026-12-30): its written answers would count as 0.
   latest as (
-    select distinct on (qa.quiz_id, qa.student_id) q.course_id, qa.student_id, qa.earned_points, qa.total_points
+    select distinct on (qa.quiz_id, qa.student_id) q.course_id, qa.student_id, qa.earned_points, qa.total_points,
+           qa.status = 'submitted' and coalesce(qa.graded_answers @> '[{"manual": true, "score": null}]'::jsonb, false) as waiting
     from public.quiz_attempts qa
     join public.quizzes q on q.id = qa.quiz_id
     where q.course_id = any (p_courses) and q.is_published is true and qa.status in ('submitted', 'graded')
@@ -146,7 +149,7 @@ begin
   ),
   qz as (
     select course_id, student_id, sum(coalesce(earned_points, 0)) as earned, sum(total_points) as possible
-    from latest where coalesce(total_points, 0) > 0
+    from latest where coalesce(total_points, 0) > 0 and not waiting
     group by course_id, student_id
   ),
   att as (

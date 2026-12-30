@@ -167,6 +167,7 @@
   "gradebook": {
     "email": "Barua pepe",
     "averagePct": "Wastani (%)",
+    "quizzesWaitingCol": "Majaribio yanayosubiri kusahihishwa",
     "fetchPdfError": "Imeshindwa kupata faili la PDF",
     "conversionFailed": "Ubadilishaji umeshindwa",
     "converted": "Imebadilishwa! Upakuaji umeanza.",

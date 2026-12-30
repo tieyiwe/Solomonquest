@@ -90,6 +90,8 @@
     "releaseScoresHint": "Wanafunzi wanaona alama zao mara baada ya kuwasilisha",
     "noAnalytics": "Bado hakuna takwimu.",
     "averageScore": "Wastani wa alama",
+    "averageWaiting_one": "jaribu {{count}} linasubiri kusahihishwa, halimo kwenye wastani",
+    "averageWaiting_other": "majaribu {{count}} yanasubiri kusahihishwa, hayamo kwenye wastani",
     "totalAttempts": "Jumla ya majaribio",
     "publishedSuccess": "Jaribio limechapishwa",
     "published": "Jaribio limechapishwa",

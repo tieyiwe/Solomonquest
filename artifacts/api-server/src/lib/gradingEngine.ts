@@ -1,3 +1,4 @@
+import { waitingAmong } from "./quizMarks";
 import { supabaseAdmin } from "./supabase";
 import { must } from "./must";
 import { attendancePercentOf, tallyAttendance } from "./attendanceStats";
@@ -290,6 +291,8 @@ export interface CourseGradeBreakdown {
   assignmentPointsPossible: number;
   quizPointsEarned: number;
   quizPointsPossible: number;
+  /** Quizzes left out because the latest attempt still waits for a teacher's mark (lib/quizMarks.ts). */
+  quizzesWaiting: number;
 }
 
 /**
@@ -347,7 +350,7 @@ export async function computeCourseGrade(courseId: string, studentId: string, op
   if (quizIds.length > 0) {
     const { data, error } = await supabaseAdmin
       .from("quiz_attempts")
-      .select("quiz_id, earned_points, total_points, submitted_at")
+      .select("id, quiz_id, earned_points, total_points, submitted_at, status")
       .in("quiz_id", quizIds)
       .eq("student_id", studentId)
       // "graded" = every question marked (auto-only quizzes, or essays marked
@@ -357,16 +360,18 @@ export async function computeCourseGrade(courseId: string, studentId: string, op
     if (error) throw new Error(`course grade lookup failed: ${error.message}`);
     attempts = (data ?? []) as AttemptRow[];
   }
+  const waiting = await waitingAmong(attempts);
 
   return breakdownOf(
     assignments,
     attempts,
+    waiting,
     (attendanceRes.data ?? []) as { status?: unknown }[],
     (courseRes.data?.attendance_weight_percent as number | null) ?? 0
   );
 }
 
-interface AttemptRow { quiz_id: string; earned_points: number | null; total_points: number | null; submitted_at?: string | null }
+interface AttemptRow { id: string; status: string | null; quiz_id: string; earned_points: number | null; total_points: number | null; submitted_at?: string | null }
 
 /**
  * The formula itself, from one student's rows: each published assignment's
@@ -378,6 +383,8 @@ interface AttemptRow { quiz_id: string; earned_points: number | null; total_poin
 function breakdownOf(
   assignments: { points_possible: number | null; grade: number | null }[],
   attemptsNewestFirst: AttemptRow[],
+  /** Attempts that wait for a teacher's mark. */
+  waiting: Set<string>,
   attendanceRows: { status?: unknown }[],
   attendanceWeightPercent: number
 ): CourseGradeBreakdown {
@@ -393,12 +400,17 @@ function breakdownOf(
 
   let quizPointsEarned = 0;
   let quizPointsPossible = 0;
+  let quizzesWaiting = 0;
   // Best (most recent, since the rows are newest first) attempt per quiz.
   const seenQuiz = new Set<string>();
   for (const attempt of attemptsNewestFirst) {
     const qid = attempt.quiz_id;
     if (seenQuiz.has(qid)) continue;
     seenQuiz.add(qid);
+    if (waiting.has(attempt.id)) {
+      quizzesWaiting += 1;
+      continue;
+    }
     const earned = attempt.earned_points ?? 0;
     const total = attempt.total_points ?? 0;
     if (total <= 0) continue;
@@ -431,6 +443,7 @@ function breakdownOf(
     assignmentPointsPossible,
     quizPointsEarned,
     quizPointsPossible,
+    quizzesWaiting,
   };
 }
 
@@ -464,7 +477,7 @@ export async function computeCourseGrades(courseId: string, studentIds: string[]
     quizIds.length
       ? supabaseAdmin
           .from("quiz_attempts")
-          .select("quiz_id, student_id, earned_points, total_points, submitted_at")
+          .select("id, quiz_id, student_id, earned_points, total_points, submitted_at, status")
           .in("quiz_id", quizIds)
           .in("status", ["submitted", "graded"])
           .order("submitted_at", { ascending: false })
@@ -475,6 +488,8 @@ export async function computeCourseGrades(courseId: string, studentIds: string[]
   for (const r of [subsRes, attemptsRes, attendanceRes] as { error?: { message: string } | null }[]) {
     if (r.error) throw new Error(`course grades lookup failed: ${r.error.message}`);
   }
+
+  const waiting = await waitingAmong((attemptsRes.data ?? []) as AttemptRow[]);
 
   const gradeBy = new Map<string, number | null>();
   for (const s of (subsRes.data ?? []) as { assignment_id: string; student_id: string; grade: number | null }[]) {
@@ -499,6 +514,7 @@ export async function computeCourseGrades(courseId: string, studentIds: string[]
       breakdownOf(
         assignments.map((a) => ({ points_possible: a.points_possible, grade: gradeBy.has(`${id}:${a.id}`) ? gradeBy.get(`${id}:${a.id}`)! : null })),
         attemptsBy.get(id) ?? [],
+        waiting,
         attendanceBy.get(id) ?? [],
         weight
       )

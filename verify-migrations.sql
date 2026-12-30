@@ -982,5 +982,13 @@ select * from (values
   , ('courses-door.sql: a suspended or deleted school''s courses can''t be read straight from the database',
     exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'courses' and policyname = 'lockdown_courses_select_staff' and qual like '%role_feature_on%')
     and (select count(*) = 1 from pg_policies where schemaname = 'public' and tablename = 'courses' and permissive = 'PERMISSIVE'))
+  , ('waiting-quizzes-and-video-length.sql: a quiz waiting for a teacher''s mark counts in no kept grade (archive_course_grades, sq_course_grades_now)',
+    exists (select 1 from pg_proc where oid = to_regprocedure('public.archive_course_grades(uuid[],text)') and prosrc like '%not waiting%')
+    and exists (select 1 from pg_proc where oid = to_regprocedure('public.sq_course_grades_now(uuid, uuid)') and prosrc like '%not waiting%')
+    and coalesce(not has_function_privilege('authenticated', to_regprocedure('public.archive_course_grades(uuid[],text)'), 'execute'), false)
+    and coalesce(not has_function_privilege('authenticated', to_regprocedure('public.sq_course_grades_now(uuid, uuid)'), 'execute'), false))
+  , ('waiting-quizzes-and-video-length.sql: course_lessons.video_duration_seconds',
+    exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'course_lessons' and column_name = 'video_duration_seconds')
+    and exists (select 1 from pg_constraint where conname = 'course_lessons_video_duration_ok'))
 ) as checks(migration, ok)
 order by ok asc, migration;

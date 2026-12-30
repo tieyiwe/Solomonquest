@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useParams } from "wouter";
+import { QuizzesWaiting } from "@/components/quiz/QuizzesWaiting";
 import { getLocale, t } from "@/i18n";
 import { formatDate, formatDateLong, formatDateTime, formatDistance, formatPattern } from "@/i18n/format";
 import { riskFlagLabel } from "./riskFlags";
@@ -71,6 +72,7 @@ interface ProgressReport {
     missingCount: number;
     lateCount: number;
     quizzesTaken: number;
+    quizzesWaiting?: number;
     completionPercent: number | null;
   }[];
   missingWork: WorkItem[];
@@ -207,7 +209,7 @@ export default function StudentProgressReport() {
       [h("csvLateSubmissions"), r.summary.lateCount],
       [h("csvLastLogin"), r.summary.lastLoginAt],
       [],
-      ["course", "csvTeacher", "csvGrade", "csvLetter", "csvAttendance", "csvSubmitted", "csvPublished", "csvMissing", "csvLate", "csvQuizzes", "csvCompletion"].map(h),
+      ["course", "csvTeacher", "csvGrade", "csvLetter", "csvAttendance", "csvSubmitted", "csvPublished", "csvMissing", "csvLate", "csvQuizzes", "csvQuizzesWaiting", "csvCompletion"].map(h),
       ...r.courses.map((c) => [
         c.courseTitle,
         c.teacherName,
@@ -219,6 +221,7 @@ export default function StudentProgressReport() {
         c.missingCount,
         c.lateCount,
         c.quizzesTaken,
+        c.quizzesWaiting ?? 0,
         c.completionPercent,
       ]),
       [],
@@ -343,6 +346,7 @@ export default function StudentProgressReport() {
                               </TableCell>
                               <TableCell className={cn("text-right font-semibold whitespace-nowrap", gradeTone(c.gradePercent))}>
                                 {pct(c.gradePercent)} {c.letterGrade && <span className="text-xs">({c.letterGrade})</span>}
+                                <QuizzesWaiting count={c.quizzesWaiting} className="flex justify-end whitespace-normal" />
                               </TableCell>
                               <TableCell className="text-right">{pct(c.attendancePercent)}</TableCell>
                               <TableCell className="text-right whitespace-nowrap">

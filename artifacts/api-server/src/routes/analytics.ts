@@ -1,3 +1,4 @@
+import { waitingAmong } from "../lib/quizMarks";
 import { firstKept, studentsNow } from "../lib/courseLeavers";
 import { Router, type IRouter } from "express";
 import { withoutHiddenCourses } from "../lib/deletedPrograms";
@@ -368,15 +369,18 @@ router.get("/analytics/teacher", requireAuth, async (req: AuthenticatedRequest, 
       // Quiz scores
       const { data: quizAttempts } = await supabaseAdmin
         .from("quiz_attempts")
-        .select("quiz_id, student_id, score, quizzes!inner(course_id, is_published)")
+        .select("id, status, quiz_id, student_id, score, quizzes!inner(course_id, is_published)")
         .in("quizzes.course_id", myCourseIds)
         // An unpublished quiz (or assignment) counts in no average.
         .eq("quizzes.is_published", true)
         // Unfinished attempts have no score yet.
         .in("status", ["submitted", "graded"]);
 
+      // Nor one a teacher still has to mark (lib/quizMarks.ts).
+      const waiting = await waitingAmong((quizAttempts ?? []) as { id: string; status: string }[]);
       const quizScoresByCourse: Record<string, number[]> = {};
       for (const qa of quizAttempts ?? []) {
+        if (waiting.has((qa as any).id)) continue;
         const cid = (qa as any).quizzes?.course_id;
         if (cid && now(cid, (qa as any).student_id)) {
           if (!quizScoresByCourse[cid]) quizScoresByCourse[cid] = [];

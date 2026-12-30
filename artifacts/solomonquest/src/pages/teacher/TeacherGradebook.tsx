@@ -65,6 +65,7 @@ import { EmptyState, LoadFailed } from "@/components/common/States";
 import { HelpLink } from "@/help/components/HelpLink";
 import { isScheduled, formatScheduleDate } from "@/components/assignments/Schedule";
 import { KeptRubricScores, markedMeanwhile, refreshGraded, refreshSubmissions, sendMark } from "@/lib/gradesChanged";
+import { QuizzesWaiting } from "@/components/quiz/QuizzesWaiting";
 import { t } from "@/i18n";
 import { MessagePersonButton } from "@/components/chat/MessagePerson";
 
@@ -114,11 +115,14 @@ function exportCSV(
   students: { id: string; firstName?: string | null; lastName?: string | null; email?: string | null }[],
   assignments: { id: string; title: string; pointsPossible?: number | null }[],
   submissionMap: Record<string, Record<string, { grade: number | null }>>,
-  courseAverages: Map<string, number | null>
+  courseAverages: Map<string, number | null>,
+  quizzesWaiting: Map<string, number>
 ) {
   // The school decides whether teachers see students' e-mail addresses: no empty column then.
   const withEmail = students.some((s) => s.email);
-  const headers = [t("common.roles.student"), ...(withEmail ? [t("teacher.gradebook.email")] : []), ...assignments.map((a) => a.title), t("teacher.gradebook.averagePct")];
+  // Not in the average until they are marked.
+  const withWaiting = students.some((s) => quizzesWaiting.get(s.id));
+  const headers = [t("common.roles.student"), ...(withEmail ? [t("teacher.gradebook.email")] : []), ...assignments.map((a) => a.title), t("teacher.gradebook.averagePct"), ...(withWaiting ? [t("teacher.gradebook.quizzesWaitingCol")] : [])];
   const rows = students.map((s) => {
     const grades = assignments.map((a) => submissionMap[s.id]?.[a.id]?.grade ?? null);
     const avg = courseAverages.get(s.id) ?? null;
@@ -132,6 +136,7 @@ function exportCSV(
         return String(g);
       }),
       avg != null ? `${avg}%` : "",
+      ...(withWaiting ? [String(quizzesWaiting.get(s.id) ?? 0)] : []),
     ];
   });
 
@@ -486,7 +491,7 @@ function CourseGradebook({ courseId, courseTitle }: { courseId: string; courseTi
     queryKey: ["gradebook-averages", courseId],
     queryFn: () =>
       authedApi<{
-        students: { student_id: string; course_average: number | null }[];
+        students: { student_id: string; course_average: number | null; quizzes_waiting?: number }[];
         unpublished_quizzes?: { id: string; title: string; students: number }[];
       }>(
         `/gradebook?course_id=${encodeURIComponent(courseId)}`
@@ -494,6 +499,7 @@ function CourseGradebook({ courseId, courseTitle }: { courseId: string; courseTi
     enabled: !!courseId,
   });
   const courseAverages = new Map((serverGradebook?.students ?? []).map((r) => [r.student_id, r.course_average]));
+  const quizzesWaiting = new Map((serverGradebook?.students ?? []).map((r) => [r.student_id, r.quizzes_waiting ?? 0]));
 
   // Fetch submissions for all assignments on mount once assignments load
   // We use useListSubmissions per-assignment by rendering a hidden fetcher component
@@ -571,7 +577,8 @@ function CourseGradebook({ courseId, courseTitle }: { courseId: string; courseTi
           Object.fromEntries(Object.entries(amap).map(([aid, sub]) => [aid, { grade: sub.grade }])),
         ])
       ),
-      courseAverages
+      courseAverages,
+      quizzesWaiting
     );
   };
 
@@ -765,6 +772,7 @@ function CourseGradebook({ courseId, courseTitle }: { courseId: string; courseTi
                         ) : (
                           <span className="text-xs text-muted-foreground">—</span>
                         )}
+                        <QuizzesWaiting count={quizzesWaiting.get(student.id)} className="mt-0.5 flex justify-center" />
                       </TableCell>
                     </TableRow>
                   );

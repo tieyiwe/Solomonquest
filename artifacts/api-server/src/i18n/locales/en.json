@@ -538,6 +538,8 @@
     },
     "inapp": {
       "average_grade": "average grade {{percent}}",
+      "quizzes_waiting_one": "{{count}} quiz waiting for marking",
+      "quizzes_waiting_other": "{{count}} quizzes waiting for marking",
       "attendance": "attendance {{percent}}",
       "missing": "{{count}} missing",
       "upcoming": "{{count}} due in the next 7 days",

@@ -167,6 +167,7 @@
   "gradebook": {
     "email": "Email",
     "averagePct": "Average (%)",
+    "quizzesWaitingCol": "Quizzes waiting for marking",
     "fetchPdfError": "Could not fetch PDF file",
     "conversionFailed": "Conversion failed",
     "converted": "Converted! Download started.",

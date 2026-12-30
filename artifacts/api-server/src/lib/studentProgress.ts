@@ -1,3 +1,4 @@
+import { waitingAmong } from "./quizMarks";
 import { mustIfThere, notThere } from "./must";
 import { appendAll } from "./appendAll";
 import { hiddenIndex } from "./deletedPrograms";
@@ -89,6 +90,8 @@ export interface CourseMetrics {
   missingCount: number;
   lateCount: number;
   quizzesTaken: number;
+  /** Of those, waiting for a teacher's mark: in no average until then (lib/quizMarks.ts). */
+  quizzesWaiting: number;
   // COURSE COMPLETION: course modules/lessons (getCourseProgress) are being
   // built separately. Once lib/getCourseProgress exists, fill this with its
   // completion % per (course, student); the UI already renders it when set.
@@ -220,7 +223,7 @@ export async function computeStudentMetrics(opts: {
       ofFew(supabaseAdmin.from("assignment_extensions").select("*").in("assignment_id", part)).range(from, to)
     ),
     fetchAllIn<Row>(quizIds, (part, from, to) =>
-      ofFew(supabaseAdmin.from("quiz_attempts").select("quiz_id, student_id, earned_points, total_points, submitted_at").in("quiz_id", part))
+      ofFew(supabaseAdmin.from("quiz_attempts").select("id, quiz_id, student_id, earned_points, total_points, submitted_at, status").in("quiz_id", part))
         .in("status", ["submitted", "graded"])
         .order("submitted_at", { ascending: false })
         .order("id")
@@ -254,6 +257,7 @@ export async function computeStudentMetrics(opts: {
     const key = `${at.quiz_id}:${at.student_id}`;
     if (!latestAttempt.has(key)) latestAttempt.set(key, at);
   }
+  const waiting = await waitingAmong([...latestAttempt.values()]);
   // One definition of attendance everywhere (lib/attendance.ts): present +
   // late attended, excused left out, unmarked sessions not counted.
   const attendanceByKey = new Map<string, AttendanceCounts>();
@@ -347,12 +351,17 @@ export async function computeStudentMetrics(opts: {
     let qEarned = 0;
     let qPossible = 0;
     let quizzesTaken = 0;
+    let quizzesWaiting = 0;
     for (const [quizId, qCourse] of quizCourse) {
       if (qCourse !== courseId) continue;
       const at = latestAttempt.get(`${quizId}:${studentId}`);
       if (!at) continue;
       quizzesTaken += 1;
       if (heldQuiz.has(quizId)) continue;
+      if (waiting.has(at.id as string)) {
+        quizzesWaiting += 1;
+        continue;
+      }
       const total = Number(at.total_points ?? 0);
       if (total <= 0) continue;
       qEarned += Number(at.earned_points ?? 0);
@@ -385,6 +394,7 @@ export async function computeStudentMetrics(opts: {
       missingCount,
       lateCount,
       quizzesTaken,
+      quizzesWaiting,
       completionPercent: null,
     });
     metrics.attendance.present += att.present;

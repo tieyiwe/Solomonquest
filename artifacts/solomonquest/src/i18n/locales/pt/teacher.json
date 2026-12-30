@@ -167,6 +167,7 @@
   "gradebook": {
     "email": "E-mail",
     "averagePct": "Média (%)",
+    "quizzesWaitingCol": "Questionários aguardando correção",
     "fetchPdfError": "Não foi possível obter o arquivo PDF",
     "conversionFailed": "A conversão falhou",
     "converted": "Convertido! O download começou.",

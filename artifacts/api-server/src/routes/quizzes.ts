@@ -1,3 +1,4 @@
+import { waitingQuizzesOf, waitsForMark } from "../lib/quizMarks";
 import { deleteWork } from "../lib/deletedWork";
 import { Router, type IRouter } from "express";
 import { supabaseAdmin } from "../lib/supabase";
@@ -507,10 +508,17 @@ router.get("/quizzes", requireAuth, async (req: AuthenticatedRequest, res): Prom
     }
 
     // Students see a quiz that hasn't opened yet, or that waits for an earlier item, by title and dates only.
-    const locks = access.isManager ? new Map() : await lockedItems(req.userId ?? "", "quiz", (data ?? []).map((q) => q.id as string));
-    res.json(access.isManager ? data ?? [] : (data ?? []).map((q) => {
+    if (access.isManager) {
+      res.json(data ?? []);
+      return;
+    }
+    const ids = (data ?? []).map((q) => q.id as string);
+    const [locks, waiting] = await Promise.all([lockedItems(req.userId ?? "", "quiz", ids), waitingQuizzesOf(req.userId ?? "", ids)]);
+    res.json((data ?? []).map((q) => {
       const lock = locks.get(q.id as string);
-      return isNotOpenYet(q) ? lockQuizRow(q) : lock ? lockedQuizRow(q, lock) : q;
+      const row = isNotOpenYet(q) ? lockQuizRow(q) : lock ? lockedQuizRow(q, lock) : q;
+      // Handed in, and a teacher still has to mark it: it is in no average yet, and the list says why.
+      return { ...row, waiting_for_marks: waiting.has(q.id as string) };
     }));
   } catch (err: any) {
     res.status(500).json({ error: err.message });
@@ -1879,13 +1887,15 @@ router.get(
       const attemptList = (attempts ?? []).filter((a) => now(courseId, a.student_id));
       const attemptCount = attemptList.length;
 
+      // An attempt with answers still to be marked has no score yet.
+      const scored = attemptList.filter((a) => !waitsForMark(a));
       const averageScore =
-        attemptCount > 0
-          ? attemptList.reduce(
+        scored.length > 0
+          ? scored.reduce(
               (sum: number, a: Record<string, unknown>) => sum + ((a.score as number) ?? 0),
               0
-            ) / attemptCount
-          : 0;
+            ) / scored.length
+          : null;
 
       // Fetch questions for breakdown
       const { data: questions, error: qError } = await supabaseAdmin
@@ -1936,6 +1946,7 @@ router.get(
         quiz_id: id,
         attempt_count: attemptCount,
         average_score: averageScore,
+        waiting_for_marks: attemptCount - scored.length,
         question_breakdown: Object.entries(questionStats).map(([qid, stats]) => ({
           question_id: qid,
           ...stats,

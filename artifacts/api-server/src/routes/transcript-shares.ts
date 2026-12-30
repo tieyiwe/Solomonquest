@@ -369,6 +369,8 @@ async function buildSharedTranscript(studentId: string, scopeSchoolId: string | 
         credits: typeof credits === "number" ? credits : credits != null && !isNaN(Number(credits)) ? Number(credits) : null,
         finalPercent: pct,
         letterGrade: percentToLetterGrade(pct),
+        /** Quizzes a teacher still has to mark: not in the percent. */
+        quizzesWaiting: breakdown.quizzesWaiting,
         completedAt: lastGradedByCourse.get(c.id as string) ?? null,
         archived: false,
         programName: null as string | null,
@@ -381,7 +383,7 @@ async function buildSharedTranscript(studentId: string, scopeSchoolId: string | 
       };
     })
   ))
-    .filter((c) => !c.quizOnly || c.finalPercent !== null)
+    .filter((c) => !c.quizOnly || c.finalPercent !== null || c.quizzesWaiting > 0)
     .map(({ quizOnly: _q, ...c }) => c);
   // Permanently deleted courses keep the grade saved at that moment.
   for (const a of await loadArchivedCourseGrades(studentId, { schoolId: scopeSchoolId, excludeCourseIds: (allCourseRows ?? []).map((c) => c.id as string) })) {
@@ -395,6 +397,7 @@ async function buildSharedTranscript(studentId: string, scopeSchoolId: string | 
       finalPercent: a.finalPercent,
       letterGrade: a.letterGrade ?? percentToLetterGrade(a.finalPercent),
       completedAt: a.lastGradedAt ?? a.archivedAt,
+      quizzesWaiting: 0,
       archived: true,
       programName: a.programName,
       priorRecord: false,
@@ -422,6 +425,7 @@ async function buildSharedTranscript(studentId: string, scopeSchoolId: string | 
       finalPercent: p.finalPercent,
       letterGrade: p.letterGrade ?? percentToLetterGrade(p.finalPercent),
       completedAt: null,
+      quizzesWaiting: 0,
       archived: false,
       programName: null,
       priorRecord: true,

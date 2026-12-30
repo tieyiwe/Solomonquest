@@ -401,6 +401,7 @@ router.get("/students/:id/progress-report", requireAuth, async (req: Authenticat
       missingCount: c.missingCount,
       lateCount: c.lateCount,
       quizzesTaken: c.quizzesTaken,
+      quizzesWaiting: c.quizzesWaiting,
       completionPercent: c.completionPercent,
     })),
     missingWork: metrics?.missing ?? [],

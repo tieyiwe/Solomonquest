@@ -90,6 +90,8 @@
     "releaseScoresHint": "Los estudiantes ven su calificación justo después de enviar",
     "noAnalytics": "Aún no hay estadísticas disponibles.",
     "averageScore": "Calificación promedio",
+    "averageWaiting_one": "{{count}} intento por corregir, fuera del promedio",
+    "averageWaiting_other": "{{count}} intentos por corregir, fuera del promedio",
     "totalAttempts": "Total de intentos",
     "publishedSuccess": "Cuestionario publicado correctamente",
     "published": "Cuestionario publicado",

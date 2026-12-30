@@ -538,6 +538,8 @@
     },
     "inapp": {
       "average_grade": "wastani wa alama {{percent}}",
+      "quizzes_waiting_one": "jaribio {{count}} linasubiri kusahihishwa",
+      "quizzes_waiting_other": "majaribio {{count}} yanasubiri kusahihishwa",
       "attendance": "mahudhurio {{percent}}",
       "missing": "{{count}} hazijawasilishwa",
       "upcoming": "{{count}} za kuwasilisha ndani ya siku 7 zijazo",

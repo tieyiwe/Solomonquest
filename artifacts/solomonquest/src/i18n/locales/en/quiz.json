@@ -90,6 +90,8 @@
     "releaseScoresHint": "Students see their score right after submission",
     "noAnalytics": "No analytics data available yet.",
     "averageScore": "Average Score",
+    "averageWaiting_one": "{{count}} attempt waiting for marking, not in the average",
+    "averageWaiting_other": "{{count}} attempts waiting for marking, not in the average",
     "totalAttempts": "Total Attempts",
     "publishedSuccess": "Quiz published successfully",
     "published": "Quiz published",
