@@ -64,7 +64,7 @@ import { loadFailed } from "@/lib/okJson";
 import { EmptyState, LoadFailed } from "@/components/common/States";
 import { HelpLink } from "@/help/components/HelpLink";
 import { isScheduled, formatScheduleDate } from "@/components/assignments/Schedule";
-import { markedMeanwhile, refreshGraded, refreshSubmissions, sendMark } from "@/lib/gradesChanged";
+import { KeptRubricScores, markedMeanwhile, refreshGraded, refreshSubmissions, sendMark } from "@/lib/gradesChanged";
 import { t } from "@/i18n";
 import { MessagePersonButton } from "@/components/chat/MessagePerson";
 
@@ -217,6 +217,7 @@ function GradingPanel({
   }, [selection?.submissionId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const onError = (err: unknown) => {
+    if (err instanceof KeptRubricScores) return;
     const theirs = markedMeanwhile(err);
     if (!theirs) {
       toast.error(t("teacher.gradebook.gradeSaveError"));

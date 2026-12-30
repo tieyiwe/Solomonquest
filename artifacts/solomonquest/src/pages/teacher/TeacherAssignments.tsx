@@ -401,7 +401,7 @@ function SubmissionsPanel({
         ) : null}
         {submissions && submissions.length > 0 ? (
           <GradeBulkActions
-            submissions={submissions.map((sub) => ({ id: sub.id, studentName: sub.studentName || sub.studentId }))}
+            submissions={submissions.map((sub) => ({ id: sub.id, studentName: sub.studentName || sub.studentId, hasRubricScores: Object.keys((sub as any).rubricScores ?? {}).length > 0 }))}
             pointsPossible={pointsPossible ?? null}
             selection={selection}
             onFinished={() => {

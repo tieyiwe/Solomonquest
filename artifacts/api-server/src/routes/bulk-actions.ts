@@ -1,4 +1,5 @@
 import { STUDENT_LEFT, studentsNow } from "../lib/courseLeavers";
+import { hasRubricScores, RUBRIC_SCORES_ERASED } from "../lib/gradingEngine";
 import { Router, type IRouter, type Response } from "express";
 import rateLimit from "express-rate-limit";
 import { must } from "../lib/must";
@@ -538,7 +539,7 @@ bulkRoute("/bulk/submissions/grade", {
     if (b.feedback !== undefined && b.feedback !== null && (typeof b.feedback !== "string" || b.feedback.length > 5000)) return "feedback must be text of at most 5,000 characters";
     return null;
   },
-  auditParams: (req) => ({ grade: body(req).grade, withFeedback: typeof body(req).feedback === "string" && !!body(req).feedback }),
+  auditParams: (req) => ({ grade: body(req).grade, withFeedback: typeof body(req).feedback === "string" && !!body(req).feedback, erasesRubricScores: body(req).eraseRubricScores === true }),
   async scope(req, ids) {
     // Plain selects, no embedded relations: submissions → assignments → courses.
     const { data: subs, error } = await supabaseAdmin.from("submissions").select("*").in("id", ids);
@@ -577,6 +578,11 @@ bulkRoute("/bulk/submissions/grade", {
         out.set(id, skip(id, "already", "Already has this grade"));
         continue;
       }
+      // Marked with a rubric: left alone unless the teacher said to erase it.
+      if (hasRubricScores(s) && Number(current) !== b.grade && b.eraseRubricScores !== true) {
+        out.set(id, skip(id, RUBRIC_SCORES_ERASED.code, RUBRIC_SCORES_ERASED.error));
+        continue;
+      }
       out.set(id, null);
     }
     return out;
@@ -584,7 +590,7 @@ bulkRoute("/bulk/submissions/grade", {
   run: async (req, id) => {
     const b = body(req);
     const feedback = typeof b.feedback === "string" && b.feedback.trim() ? b.feedback.trim() : undefined;
-    return fromInvoke(id, await invokeRoute(gradeHandlers(), req, { params: { id }, body: { grade: b.grade, ...(feedback !== undefined ? { feedback } : {}) } }));
+    return fromInvoke(id, await invokeRoute(gradeHandlers(), req, { params: { id }, body: { grade: b.grade, eraseRubricScores: b.eraseRubricScores === true, ...(feedback !== undefined ? { feedback } : {}) } }));
   },
 });
 

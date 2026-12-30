@@ -429,6 +429,7 @@
  "Failed to save edit history": "No se pudo guardar el historial de ediciones",
  "Failed to save extension": "No se pudo guardar la prórroga",
  "Someone else marked this while you had it open. Reload to see their mark, then change it if you need to.": "Otra persona calificó esto mientras lo tenías abierto. Recarga la página para ver su calificación y cámbiala si hace falta.",
+ "This work was marked with a rubric. Saving plain points erases the rubric scores. Confirm that you want this, or mark it with the rubric.": "Este trabajo se calificó con una rúbrica. Guardar solo los puntos borra las notas de la rúbrica. Confirma que es lo que quieres, o califícalo con la rúbrica.",
  "Failed to save program settings": "No se pudo guardar la configuración del programa",
  "Failed to save the application fee": "No se pudo guardar la cuota de solicitud",
  "Failed to save the grade": "No se pudo guardar la calificación",

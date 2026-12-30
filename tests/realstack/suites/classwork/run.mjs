@@ -276,6 +276,42 @@ await check("two people grading one submission at the same moment: one is told, 
   expect(r.filter((x) => x.status === 200).length === 1 && r.filter((x) => x.json?.code === "marked_meanwhile").length === 3, `answers: ${r.map((x) => `${x.status} ${x.json?.code ?? ""}`)}`);
 });
 
+await check("plain points over work marked with a rubric: refused with a code from every door until confirmed; the same points, or the rubric again, keep the scores", async () => {
+  sql(`update assignments set rubric = '[{"id":"c1","name":"Ideas","maxPoints":6},{"id":"c2","name":"Style","maxPoints":4}]' where id = '${u("aFree")}'`);
+  hand("subX", "aFree", "s1"); hand("subY", "aFree", "s2"); hand("subZ", "aFree", "s2s");
+  const grade = (sub, body, who = "tA") => call("PATCH", `/submissions/${sub}/grade`, who, body);
+  const kept = (sub = "subX") => one(`select coalesce(rubric_scores::text, 'none') || ' ' || grade::float from submissions where id = '${u(sub)}'`);
+  const RUBRIC = '{"c1": {"score": 5}, "c2": {"score": 2}} 7';
+  for (const s of ["subX", "subY"]) ok(await grade(s, { rubricScores: { c1: 5, c2: 2 } }), "with the rubric");
+  for (const [who, body] of [["tA", { grade: 9 }], ["adminA", { grade: 0 }], ["tA", { grade: 9, eraseRubricScores: "yes" }]]) {
+    const r = await grade("subX", body, who);
+    expect(r.status === 409 && r.json?.code === "rubric_scores_erased" && kept() === RUBRIC, `${who} ${JSON.stringify(body)}: ${r.status} ${r.text} ${kept()}`);
+  }
+  const old = await grade("subX", { grade: 9, seenGradedAt: null });
+  expect(old.json?.code === "marked_meanwhile", `an old page hears of the mark first: ${old.text}`);
+  // New feedback with the same points.
+  ok(await grade("subX", { grade: 7, feedback: "Clear" }), "same points");
+  expect(kept() === RUBRIC && one(`select feedback from submissions where id = '${u("subX")}'`) === "Clear", `same points: ${kept()}`);
+  // Several at once: the ones marked with a rubric are left and named, the other is graded.
+  const ids = ["subX", "subY", "subZ"].map(u);
+  const some = ok(await call("POST", "/bulk/submissions/grade", "tA", { ids, grade: 10 }), "bulk");
+  expect(some.succeeded === 1 && some.results.filter((x) => x.outcome === "skipped" && x.code === "rubric_scores_erased").length === 2, `bulk: ${JSON.stringify(some)}`);
+  expect(kept() === RUBRIC && kept("subY") === RUBRIC && kept("subZ") === "none 10", `after bulk: ${kept()} | ${kept("subY")} | ${kept("subZ")}`);
+  // Somebody uses the rubric in the moment between the look and the write.
+  hand("subW", "aFree", "sDrop");
+  let slipped = false;
+  gw.failRest = (m, p) => { if (!slipped && m === "PATCH" && p.startsWith("/submissions")) { slipped = true; sql(`update submissions set rubric_scores = '{"c1": {"score": 1}}', grade = 1, status = 'graded' where id = '${u("subW")}'`); } return false; };
+  let r; try { r = await grade("subW", { grade: 9 }, "adminA"); } finally { gw.failRest = null; }
+  expect(slipped && r.json?.code === "rubric_scores_erased" && kept("subW") === '{"c1": {"score": 1}} 1', `in between: ${r.status} ${r.text} ${kept("subW")}`);
+  // Confirmed.
+  ok(await grade("subX", { grade: 9, eraseRubricScores: true }), "confirmed");
+  ok(await call("POST", "/bulk/submissions/grade", "tA", { ids: [u("subY")], grade: 3, eraseRubricScores: true }), "bulk, confirmed");
+  expect(kept() === "none 9" && kept("subY") === "none 3", `confirmed: ${kept()} | ${kept("subY")}`);
+  ok(await grade("subX", { grade: 8 }), "no scores left to ask about");
+  // Confirming opens no other door.
+  for (const who of ["tB", "adminB", "s1", "p1"]) expect((await grade("subZ", { grade: 1, eraseRubricScores: true }, who)).status >= 403, `${who} graded it`);
+});
+
 // ── parents, shares, search, messages ───────────────────────────────────────
 
 await check("parent overview: closed once the child is no longer a student of the school", async () => {

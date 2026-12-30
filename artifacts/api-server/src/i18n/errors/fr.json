@@ -429,6 +429,7 @@
  "Failed to save edit history": "Impossible d'enregistrer l'historique des modifications",
  "Failed to save extension": "Impossible d'enregistrer le délai supplémentaire",
  "Someone else marked this while you had it open. Reload to see their mark, then change it if you need to.": "Quelqu'un d'autre a noté ce travail pendant que vous l'aviez ouvert. Rechargez la page pour voir sa note, puis modifiez-la si nécessaire.",
+ "This work was marked with a rubric. Saving plain points erases the rubric scores. Confirm that you want this, or mark it with the rubric.": "Ce travail a été noté avec une grille. Enregistrer de simples points efface les notes de la grille. Confirmez que c'est ce que vous voulez, ou notez-le avec la grille.",
  "Failed to save program settings": "Impossible d'enregistrer les réglages du programme",
  "Failed to save the application fee": "Impossible d'enregistrer les frais de candidature",
  "Failed to save the grade": "Impossible d'enregistrer la note",

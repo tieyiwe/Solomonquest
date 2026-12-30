@@ -63,6 +63,7 @@ const KNOWN_REASONS = new Set([
   "grade_range",
   "grade_invalid",
   "no_rubric",
+  "rubric_scores_erased",
   "not_enrolled",
   "changed",
   "busy",

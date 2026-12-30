@@ -76,6 +76,62 @@ export async function markingJourneys(env) {
     expect(issues.length === 0, issues.join("\n     "));
   });
 
+  await check("marking: plain points over work marked with a rubric ask first, everywhere: \"cancel\" keeps the mark and shows it again, \"yes\" replaces it; several at once leave it unless ticked", async () => {
+    const issues = [];
+    const RUBRIC = '{"c1": {"score": 5}}';
+    const now = () => one(`select coalesce(rubric_scores::text, 'none') || ' ' || grade::float from submissions where assignment_id = '${u("essay")}' and student_id = '${u("s1")}'`);
+    const again = () => { handedIn(); sql(`update submissions set status = 'graded', grade = 5, graded_at = now(), rubric_scores = '${RUBRIC}' where assignment_id = '${u("essay")}'`); };
+    for (const [label, width, at] of [["course page", 360, `/dashboard/teacher/courses/${u("cA")}`], ["Assignments", 390, `/dashboard/teacher/assignments?assignment=${u("essay")}`], ["gradebook", 360, "/dashboard/teacher/gradebook"], ["gradebook", 0, "/dashboard/teacher/gradebook"]]) {
+      again();
+      const where = `${label} ${width || "computer"}`;
+      const { c, page } = await open("tA", { width });
+      await page.goto(BASE + at, { waitUntil: "load" });
+      let box, save;
+      if (label === "gradebook") {
+        await page.getByRole("main").getByRole("combobox").first().click();
+        await page.getByRole("option", { name: /Biology/ }).click();
+        await page.locator(`[role="button"][aria-label*="QX_essay"]`).filter({ hasNotText: "—" }).first().click();
+        box = page.locator("#grade-input");
+        save = () => page.getByRole("button", { name: /save grade/i }).click();
+      } else {
+        if (label === "course page") { await page.getByRole("tab", { name: /assignments/i }).first().click(); await page.getByRole("button", { name: /submissions/i }).first().click(); }
+        box = page.getByLabel(/^(Score|Mark) for/i).first();
+        save = () => box.press("Enter");
+      }
+      const ask = page.getByTestId("ask-first");
+      await box.fill("9"); await save();
+      await ask.waitFor();
+      if (!/rubric/i.test(await ask.innerText()) || (await measure(page)).off.length) issues.push(`${where}: the question: ${await ask.innerText()} ${JSON.stringify(await measure(page))}`);
+      await ask.getByRole("button", { name: "Cancel" }).click();
+      await settle(page, 600);
+      if (now() !== `${RUBRIC} 5`) issues.push(`${where}: cancelled, and stored ${now()}`);
+      if (label !== "gradebook" && (await box.inputValue()) !== "5") issues.push(`${where}: cancelled, and the box says ${await box.inputValue()}`);
+      if (await page.getByText(/Failed to save|Grade saved/).count()) issues.push(`${where}: cancelled, and a message says it was saved or failed`);
+      await box.fill("9"); await save();
+      await page.getByTestId("ask-first-yes").click();
+      await settle(page, 900);
+      if (now() !== "none 9") issues.push(`${where}: agreed, and stored ${now()}`);
+      if (label === "gradebook" && !(await box.isVisible())) issues.push(`${where}: the panel closed itself`);
+      await c.close();
+    }
+    for (const erase of [false, true]) {
+      again();
+      const { c, page } = await open("tA", { width: 360 });
+      await page.goto(BASE + `/dashboard/teacher/assignments?assignment=${u("essay")}`, { waitUntil: "load" });
+      await page.getByRole("checkbox", { name: /^Select / }).last().click();
+      await page.getByTestId("bulk-grade").click();
+      await page.getByTestId("bulk-score").fill("8");
+      if (!/1 of these was marked with a rubric/.test(await page.getByTestId("bulk-rubric").innerText())) issues.push("several: no warning");
+      if (erase) await page.getByTestId("bulk-rubric-erase").click();
+      await page.getByTestId("bulk-run").click();
+      const summary = await page.getByTestId("bulk-summary").innerText();
+      if (now() !== (erase ? "none 8" : `${RUBRIC} 5`)) issues.push(`several, ${erase ? "ticked" : "not ticked"}: stored ${now()}`);
+      if (!erase && !/left as it is/.test(summary)) issues.push(`several: the reason: ${summary}`);
+      await c.close();
+    }
+    expect(issues.length === 0, issues.join("\n     "));
+  });
+
   await check("marking: marks typed quickly down the list (61, Tab, 75, Tab): the second is not lost while the first is on its way, and when the first can't be saved the teacher is told and the box shows it", async () => {
     const issues = [];
     for (const [label, path] of [["the course page", `/dashboard/teacher/courses/${u("cA")}`], ["the Assignments page", `/dashboard/teacher/assignments?assignment=${u("essay")}`]]) {

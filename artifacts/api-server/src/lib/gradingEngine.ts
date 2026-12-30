@@ -35,6 +35,8 @@ export interface GradeSubmissionParams {
   notify?: boolean;
   /** When the mark the marker's page showed was given (null: none). Left out: not checked. */
   seenGradedAt?: string | null;
+  /** The marker agreed that plain points erase the scores given with the rubric. */
+  eraseRubricScores?: boolean;
 }
 
 export type GradeSubmissionResult =
@@ -43,6 +45,11 @@ export type GradeSubmissionResult =
 
 /** The refusal when someone else marked it since the page that is saving was loaded. */
 export const MARKED_MEANWHILE = { code: "marked_meanwhile", error: "Someone else marked this while you had it open. Reload to see their mark, then change it if you need to." } as const;
+
+/** The refusal when plain points would erase the scores given with a rubric, and nobody said they may. */
+export const RUBRIC_SCORES_ERASED = { code: "rubric_scores_erased", error: "This work was marked with a rubric. Saving plain points erases the rubric scores. Confirm that you want this, or mark it with the rubric." } as const;
+
+export const hasRubricScores = (s: Record<string, unknown>): boolean => !!s.rubric_scores && typeof s.rubric_scores === "object" && Object.keys(s.rubric_scores).length > 0;
 
 const meanwhile = (s: Record<string, unknown>, marker: string | undefined): GradeSubmissionResult => ({
   ok: false, status: 409, ...MARKED_MEANWHILE,
@@ -93,6 +100,7 @@ export async function gradeSubmission(params: GradeSubmissionParams): Promise<Gr
   if (feedback !== undefined) updates.feedback = feedback;
 
   let finalGrade: number;
+  let keepRubric = false;
 
   if (rubricScores) {
     const rubric = assignment?.rubric ?? null;
@@ -129,7 +137,12 @@ export async function gradeSubmission(params: GradeSubmissionParams): Promise<Gr
       return { ok: false, status: 400, error: typeof pointsPossible === "number" ? `Grade must be a number between 0 and ${pointsPossible}` : "Grade must be a number, 0 or more" };
     }
     updates.grade = grade;
-    updates.rubric_scores = null;
+    // The points it already has (new feedback, say) leave the rubric as it is;
+    // others replace it, and only when the marker said so.
+    const before = (existing.raw_grade ?? existing.grade) as number | null | undefined;
+    if (hasRubricScores(existing) && before !== null && before !== undefined && Number(before) === grade) keepRubric = true;
+    else if (hasRubricScores(existing) && params.eraseRubricScores !== true) return { ok: false, status: 409, ...RUBRIC_SCORES_ERASED };
+    else updates.rubric_scores = null;
     finalGrade = grade;
   }
 
@@ -163,6 +176,9 @@ export async function gradeSubmission(params: GradeSubmissionParams): Promise<Gr
   write = existing.submitted_at ? write.eq("submitted_at", existing.submitted_at as string) : write.is("submitted_at", null);
   // Nor over a mark given in that moment, when the page says what it showed.
   if (params.seenGradedAt !== undefined) write = gradedAt ? write.eq("graded_at", gradedAt) : write.is("graded_at", null);
+  // Nor over rubric scores given in that moment.
+  const plain = !rubricScores && !keepRubric && params.eraseRubricScores !== true;
+  if (plain && existing.rubric_scores == null) write = write.is("rubric_scores", null);
   const { data: updated, error: updateError } = await write.select().maybeSingle();
 
   if (updateError) {
@@ -170,9 +186,10 @@ export async function gradeSubmission(params: GradeSubmissionParams): Promise<Gr
     return { ok: false, status: 500, error: "The grade could not be saved. Please try again." };
   }
   if (!updated) {
-    if (params.seenGradedAt !== undefined) {
+    if (params.seenGradedAt !== undefined || plain) {
       const { data: now } = await supabaseAdmin.from("submissions").select("*").eq("id", submissionId).maybeSingle();
-      if (now && instant((now.graded_at as string | null) ?? null) !== instant(gradedAt)) return meanwhile(now, gradedBy);
+      if (now && plain && params.seenGradedAt === undefined && hasRubricScores(now)) return { ok: false, status: 409, ...RUBRIC_SCORES_ERASED };
+      if (now && params.seenGradedAt !== undefined && instant((now.graded_at as string | null) ?? null) !== instant(gradedAt)) return meanwhile(now, gradedBy);
     }
     return { ok: false, status: 409, error: "The student handed in this work again just now. Reload to see it, then grade it." };
   }
