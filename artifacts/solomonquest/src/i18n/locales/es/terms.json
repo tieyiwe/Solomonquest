@@ -1,0 +1,19 @@
+{
+  "title": "Periodos",
+  "subtitle": "Los periodos de tu escuela, cuándo empieza y termina cada uno, y los cursos que incluye.",
+  "subtitleTeacher": "Los periodos de tu escuela, cuándo empieza y termina cada uno, y los cursos que enseñas en él.",
+  "start": "Empieza",
+  "finish": "Termina",
+  "startsOn": "Empieza el {{date}}",
+  "endsOn": "Termina el {{date}}",
+  "now": "En curso",
+  "upcoming": "Próximo",
+  "finished": "Terminado",
+  "yourCourses": "Tus cursos",
+  "otherCourses": "Otros cursos de este periodo",
+  "courses": "Cursos de este periodo",
+  "noCourses": "Todavía no hay cursos en este periodo.",
+  "noTerm": "Cursos sin periodo",
+  "emptyTitle": "Todavía no hay periodos",
+  "emptyBody": "Cuando tu escuela defina sus periodos, aparecerán aquí con sus fechas y sus cursos."
+}

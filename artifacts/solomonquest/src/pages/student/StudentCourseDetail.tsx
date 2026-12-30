@@ -1,3 +1,4 @@
+import { TermLine } from "@/components/courses/TermLine";
 import { LoadFailed } from "@/components/common/States";
 import { loadFailed } from "@/lib/okJson";
 import { reportLiveSessionJoin } from "@/lib/attendance";
@@ -506,9 +507,7 @@ export default function StudentCourseDetail() {
                   {course.code && (
                     <Badge variant="outline" className="text-xs">{course.code}</Badge>
                   )}
-                  {course.term && (
-                    <span className="text-xs text-muted-foreground">{course.term}</span>
-                  )}
+                  <TermLine course={course} />
                 </div>
                 <h1 className="text-2xl font-bold text-foreground">{course.title}</h1>
                 <div className="flex items-center gap-2 mt-1 text-muted-foreground">

@@ -109,6 +109,7 @@ export function getTeacherLinks(): NavLink[] {
     { href: "/calendar", label: t("nav.calendar"), icon: CalendarDays, exact: false },
     { href: "/dashboard/teacher/assignments", label: t("nav.assignments"), icon: FileText, exact: false },
     { href: "/dashboard/teacher/gradebook", label: t("nav.gradebook"), icon: ClipboardList, exact: false },
+    { href: "/dashboard/teacher/terms", label: t("nav.terms"), icon: CalendarRange, exact: false },
     { href: "/dashboard/teacher/attendance", label: t("nav.attendance"), icon: CalendarCheck, exact: false },
     { href: "/dashboard/teacher/resources", label: t("nav.resources"), icon: FolderOpen, exact: false },
     { href: "/dashboard/teacher/analytics", label: t("nav.analytics"), icon: BarChart2, exact: false },
@@ -155,7 +156,9 @@ export function getStudentLinks(role?: string | null, studies = true): NavLink[]
   }
   const [assignments, quizzes, transcript, tuition, certificates] = studyLinks();
   return [
-    overview, calendar, assignments, quizzes, forum, transcript,
+    overview, calendar,
+    { href: "/dashboard/student/terms", label: t("nav.terms"), icon: CalendarRange, exact: false },
+    assignments, quizzes, forum, transcript,
     { href: "/reports/students/me", label: t("nav.progressReport"), icon: FileBarChart, exact: false },
     chat, messages, tuition, certificates, ...help,
   ];

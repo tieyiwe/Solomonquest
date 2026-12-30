@@ -52,6 +52,7 @@ const TeacherAnalytics = lazy(() => import("@/pages/teacher/TeacherAnalytics"));
 const TeacherAttendance = lazy(() => import("@/pages/teacher/TeacherAttendance"));
 const TeacherReminders = lazy(() => import("@/pages/teacher/TeacherReminders"));
 const CalendarPage = lazy(() => import("@/pages/calendar/CalendarPage"));
+const MyTerms = lazy(() => import("@/pages/terms/MyTerms"));
 const TeacherResources = lazy(() => import("@/pages/teacher/TeacherResources"));
 
 const ParentOverview = lazy(() => import("@/pages/parent/ParentOverview"));
@@ -305,6 +306,12 @@ export function Router() {
         </Route>
         <Route path="/dashboard/teacher/reminders">
           <ProtectedRoute allowedRoles={["teacher"]}><FeatureGate feature="reminders"><TeacherReminders /></FeatureGate></ProtectedRoute>
+        </Route>
+        <Route path="/dashboard/teacher/terms">
+          <ProtectedRoute allowedRoles={["teacher"]}><MyTerms /></ProtectedRoute>
+        </Route>
+        <Route path="/dashboard/student/terms">
+          <ProtectedRoute allowedRoles={["student"]}><MyTerms /></ProtectedRoute>
         </Route>
         <Route path="/dashboard/teacher/resources">
           <ProtectedRoute allowedRoles={["teacher"]}><FeatureGate feature="resources"><TeacherResources /></FeatureGate></ProtectedRoute>

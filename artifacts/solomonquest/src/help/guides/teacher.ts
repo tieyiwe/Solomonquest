@@ -541,4 +541,29 @@ export const teacherGuides: Guide[] = [
       { title: "Pick a time", text: "Choose when it should go out. It's sent automatically and shows on calendars." },
     ],
   },
+  {
+    slug: "teacher-terms",
+    title: "See your school's terms",
+    summary: "When each term starts and finishes, and the courses in it.",
+    roles: T,
+    category: "teaching",
+    format: "animated",
+    path: "/dashboard/teacher/terms",
+    where: "Sidebar → Terms",
+    keywords: ["term", "terms", "semester", "quarter", "trimester", "start", "finish", "dates", "schedule", "courses"],
+    screens: {
+      t: screen("teacher", "Terms", "Terms", [
+        text("Your school's terms, when each one starts and finishes, and the courses in it."),
+        card("term", "Quarter 2", [
+          text("Starts Jan 10, 2027 · Finishes Mar 30, 2027"),
+          list("mine", [{ id: "alg", title: "Algebra II", meta: "MATH-201", badge: "In progress", tone: "success" }]),
+        ]),
+      ]),
+    },
+    steps: [
+      { title: "Open Terms", text: "Tap Terms in the sidebar. The term under way is at the top, then the ones coming up.", target: "nav:Terms" },
+      { title: "See the dates", text: "Each term says when it starts and when it finishes.", target: "term" },
+      { title: "Open a course", text: "Your courses in that term come first: tap one to open it. The term's other courses are listed below them.", target: "alg", tip: "Each course also shows its term and dates on your Overview and on its own page." },
+    ],
+  },
 ];

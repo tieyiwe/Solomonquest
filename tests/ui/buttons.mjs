@@ -23,7 +23,9 @@ export async function pressAll({ page, c, url, settle, max = 40, shell = new Set
   page.on("request", (r) => { const x = new URL(r.url()); if (/^\/(api|rest|storage)\//.test(x.pathname) && !/presence|heartbeat|activity\/|\/locate|typing|\/seen|realtime|channels\/[^/]+\/read$|chat\/translate$|video\/sessions\/[^/]+\/join$/.test(x.pathname)) asked.push(`${r.method()} ${x.pathname}`); });
   page.on("dialog", (d) => d.dismiss().catch(() => {}));
   page.on("filechooser", () => {});
-  const start = async () => { await page.goto(url, { waitUntil: "load" }); await settle(page, 700); };
+  // A move the last button started may still be under way and stops this one: asked again.
+  const go = () => page.goto(url, { waitUntil: "load" });
+  const start = async () => { await go().catch((e) => { if (!/ERR_ABORTED|interrupted by another/.test(String(e))) throw e; return go(); }); await settle(page, 700); };
   /** The visible, enabled buttons (with their names), in a box when one is open. */
   const list = () => page.evaluate(() => {
     const box = [...document.querySelectorAll("[role=dialog],[role=alertdialog]")].filter((e) => e.getClientRects().length).at(-1);

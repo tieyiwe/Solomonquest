@@ -1,7 +1,6 @@
 // Standard semester picker for course creation. Most schools run
-// Spring/Summer/Fall terms, but some don't line up with those calendar
-// months, so a "Custom" option is always included alongside the
-// generated list of standard terms for the next few years.
+// Spring/Summer/Fall terms; the ones a school makes itself under Terms &
+// Scheduling are listed first, as its custom terms (AdminCourses.tsx).
 
 export interface SemesterOption {
   value: string;
@@ -10,7 +9,10 @@ export interface SemesterOption {
   endDate: string; // YYYY-MM-DD
 }
 
-export const CUSTOM_SEMESTER_VALUE = "__custom__";
+/** What an older course already says that is in no list: typed by hand, or a semester of past years. */
+export const KEPT_SEMESTER_VALUE = "__kept__";
+/** A term the school made (Terms & Scheduling): this, then its id. */
+export const SCHOOL_TERM_PREFIX = "term:";
 /** "No semester": takes one off a course again. */
 export const NO_SEMESTER_VALUE = "__none__";
 

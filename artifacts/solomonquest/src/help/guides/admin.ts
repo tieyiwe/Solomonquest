@@ -241,7 +241,7 @@ export const adminGuides: Guide[] = [
         dialog("d", "Create Course", [
           row([field("title", "Course Title *", undefined, "Introduction to Mathematics"), field("code", "Course Code", undefined, "MATH101")]),
           row([select("teacher", "Assign Teacher", undefined, "Select a teacher..."), select("prog", "Program", "No program — standalone course")]),
-          select("term", "Scheduling Term", "Not scheduled to a term"),
+          select("term", "Semester / Term", "Select a semester..."),
           toggle("pub", "Published", false, "Students can only see published courses"),
           row([btn("cx", "Cancel", "outline"), btn("create", "Create Course")], "end"),
         ]),
@@ -253,7 +253,7 @@ export const adminGuides: Guide[] = [
       { title: "Create Course", text: "Tap Create Course.", target: "new" },
       { title: "Title and code", text: "Give it a title and an optional code.", target: "title", set: { d: { open: true }, title: { value: "Old Testament Survey" }, code: { value: "OT101" } } },
       { title: "Teacher and program", text: "Assign the teacher, then say whether the course is part of a program or a standalone course.", target: "teacher", set: { teacher: { value: "Grace Lin" }, prog: { value: "Ministry Diploma" } } },
-      { title: "Term", text: "Pick the scheduling term (set these up under Terms & Scheduling).", target: "term", set: { term: { value: "Fall 2026" } } },
+      { title: "Term", text: "Pick the term. The custom terms are the ones you create under Terms & Scheduling; the standard semesters are there too.", target: "term", set: { term: { value: "Fall 2026" } } },
       { title: "Publish", text: "Turn on Published when students should see it.", target: "pub", set: { pub: { on: true } }, tip: "Also here: Live Class times and an Attendance Weight in Final Grade (%). Deleting a course always asks for your login password." },
       { title: "Create", text: "Tap Create Course. Open it later for Modules & progress or Tuition.", target: "create", set: { d: { open: false }, ok: { open: true } } },
     ],
@@ -273,7 +273,7 @@ export const adminGuides: Guide[] = [
       { title: "Open Terms & Scheduling", text: "Tap Terms & Scheduling in the sidebar. Staff find it at the bottom of their sidebar." },
       { title: "New Term", text: "Tap New Term. Give it a name (e.g. Fall 2025, Quarter 1) and a start and end date." },
       { title: "Set the status", text: "Upcoming, Active, Completed or Archived. Only one term is usually Active." },
-      { title: "Schedule classes", text: "Tap View schedule on a term to see every class in it. Admins put a course in a term with Scheduling Term when they create or edit the course." },
+      { title: "Schedule classes", text: "Tap View schedule on a term to see every class in it. Admins put a course in a term with Semester / Term when they create or edit the course." },
     ],
   },
   {

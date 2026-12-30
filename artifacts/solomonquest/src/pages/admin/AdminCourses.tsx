@@ -61,6 +61,8 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
+  SelectGroup,
+  SelectLabel,
 } from "@/components/ui/select";
 import {
   ArrowLeft,
@@ -80,14 +82,14 @@ import {
 import { toast } from "sonner";
 import { useQueryClient } from "@tanstack/react-query";
 import type { Course } from "@workspace/api-client-react";
-import { generateSemesterOptions, CUSTOM_SEMESTER_VALUE, NO_SEMESTER_VALUE } from "@/lib/semesters";
+import { generateSemesterOptions, KEPT_SEMESTER_VALUE, NO_SEMESTER_VALUE, SCHOOL_TERM_PREFIX } from "@/lib/semesters";
 import { LoadingRows } from "@/components/common/States";
 import { Rich } from "@/components/accounting/Rich";
 import { DeleteCourseRecordsDialog, type CourseImpact, type CourseRecordsInfo } from "@/components/admin/DeleteCourseRecordsDialog";
 import { InstallmentChoice, installmentFields, MAX_INSTALLMENTS, type InstallmentMode } from "@/components/accounting/InstallmentChoice";
 import { money } from "@/components/accounting/shared";
 import { t } from "@/i18n";
-import { formatDateTime } from "@/i18n/format";
+import { formatDate, formatDateTime } from "@/i18n/format";
 import { useAuth } from "@/contexts/AuthContext";
 import { BackLink } from "@/components/layout/BackLink";
 
@@ -132,6 +134,9 @@ const defaultForm: CourseFormData = {
 interface ScheduleTerm {
   id: string;
   name: string;
+  startDate: string;
+  endDate: string;
+  status: string;
 }
 
 /** The school's terms, read each time the form opens (one may just have been added); null while they load, `failed` when they can't be read. */
@@ -144,7 +149,7 @@ function useScheduleTerms(open: boolean) {
     setFailed(false);
     apiFetch("/api/terms")
       .then(okJson)
-      .then((data) => setTerms((data ?? []).map((tm: any) => ({ id: tm.id, name: tm.name }))))
+      .then((data) => setTerms((data ?? []).map((tm: any) => ({ id: tm.id, name: tm.name, startDate: String(tm.startDate ?? "").slice(0, 10), endDate: String(tm.endDate ?? "").slice(0, 10), status: tm.status }))))
       .catch(() => setFailed(true));
   }, [open, attempt]);
   return { terms, failed, retry: () => setAttempt((n) => n + 1) };
@@ -710,37 +715,41 @@ function CourseFormDialog({
     course ? ((course as any).programId ? "program" : "standalone") : ""
   );
 
-  // A course's term matches a standard option only if its label AND dates
-  // line up exactly; otherwise it was a custom term (or has no dates yet).
-  const matchingStandard = semesterOptions.find(
-    (o) => o.label === form.term && o.startDate === form.termStartDate && o.endDate === form.termEndDate
-  );
-  const [semesterChoice, setSemesterChoice] = useState<string>(
-    form.term || form.termStartDate || form.termEndDate ? (matchingStandard ? matchingStandard.value : CUSTOM_SEMESTER_VALUE) : ""
-  );
+  // One list for the term: the school's own terms (Terms & Scheduling), then
+  // the standard semesters. What is chosen is read from the form itself, so the
+  // two never disagree. A course from before, with words typed by hand or a
+  // semester of past years, keeps them until something else is chosen.
+  const savedTerm = { term: course?.term || "", termStartDate: ((course as any)?.termStartDate || "") as string, termEndDate: ((course as any)?.termEndDate || "") as string };
+  const isStandard = (name: string) => semesterOptions.some((o) => o.value === name);
+  const semesterChoice = form.termId
+    ? SCHOOL_TERM_PREFIX + form.termId
+    : isStandard(form.term)
+      ? form.term
+      : form.term || form.termStartDate || form.termEndDate ? KEPT_SEMESTER_VALUE : "";
+  const hasKept = !isStandard(savedTerm.term) && !!(savedTerm.term || savedTerm.termStartDate || savedTerm.termEndDate) &&
+    !(form.termId && form.termId === (course as any)?.termId);
+  const schoolTerm = scheduleTerms?.find((tm) => tm.id === form.termId);
+  const termSpan = (start: string, end: string) => [start, end].filter(Boolean).map((d) => formatDate(d)).join(" – ");
+  // Put in a term before the two were one list: its records can say something else.
+  const saysOther = !!schoolTerm && !!form.term && (form.term !== schoolTerm.name || form.termStartDate !== schoolTerm.startDate || form.termEndDate !== schoolTerm.endDate);
 
   const set = (key: keyof CourseFormData, value: string | boolean) =>
     setForm((f) => ({ ...f, [key]: value }));
 
+  const takeTerm = (tm: ScheduleTerm) => setForm((f) => ({ ...f, termId: tm.id, term: tm.name, termStartDate: tm.startDate, termEndDate: tm.endDate }));
+
   const handleSemesterChoice = (value: string) => {
-    setSemesterChoice(value);
-    if (value === CUSTOM_SEMESTER_VALUE) {
+    if (value.startsWith(SCHOOL_TERM_PREFIX)) {
+      const tm = scheduleTerms?.find((x) => x.id === value.slice(SCHOOL_TERM_PREFIX.length));
+      if (tm) takeTerm(tm);
       return;
     }
-    if (value === NO_SEMESTER_VALUE) {
-      setSemesterChoice("");
-      setForm((f) => ({ ...f, term: "", termStartDate: "", termEndDate: "" }));
+    if (value === KEPT_SEMESTER_VALUE) {
+      setForm((f) => ({ ...f, termId: "", ...savedTerm }));
       return;
     }
     const option = semesterOptions.find((o) => o.value === value);
-    if (option) {
-      setForm((f) => ({
-        ...f,
-        term: option.label,
-        termStartDate: option.startDate,
-        termEndDate: option.endDate,
-      }));
-    }
+    setForm((f) => ({ ...f, termId: "", term: option?.label ?? "", termStartDate: option?.startDate ?? "", termEndDate: option?.endDate ?? "" }));
   };
 
   const handleSubmit = async () => {
@@ -781,12 +790,16 @@ function CourseFormDialog({
     // What was taken off an existing course is sent as null: a field left out
     // changes nothing, so the old teacher, term or code used to stay.
     const none = mode === "edit" ? (null as unknown as undefined) : undefined;
+    // In a term, with nothing said about it on the course yet: the term says it.
+    const when = schoolTerm && !form.term
+      ? { term: schoolTerm.name, termStartDate: schoolTerm.startDate, termEndDate: schoolTerm.endDate }
+      : form;
     const corePayload = {
       title: form.title.trim(),
       code: form.code || none,
-      term: form.term || none,
-      termStartDate: form.termStartDate || none,
-      termEndDate: form.termEndDate || none,
+      term: when.term || none,
+      termStartDate: when.termStartDate || none,
+      termEndDate: when.termEndDate || none,
       termId: form.termId || none,
       description: form.description || none,
       teacherId: form.teacherId || none,
@@ -837,7 +850,6 @@ function CourseFormDialog({
             onOpenChange(false);
             setForm(defaultForm);
             setKind("");
-            setSemesterChoice(""); // the list went on showing the last semester over an empty form
             setPricing(defaultPricing);
           },
           onError: (err: any) => toast.error(err.message || t("admin.courses.createFailed")),
@@ -987,25 +999,49 @@ function CourseFormDialog({
               </SelectTrigger>
               <SelectContent>
                 {semesterChoice && <SelectItem value={NO_SEMESTER_VALUE}>{t("admin.courses.noSemester")}</SelectItem>}
-                {semesterOptions.map((o) => (
-                  <SelectItem key={o.value} value={o.value}>
-                    {o.label}
-                  </SelectItem>
-                ))}
-                <SelectItem value={CUSTOM_SEMESTER_VALUE}>{t("admin.courses.custom")}</SelectItem>
+                <SelectGroup>
+                  <SelectLabel>{t("admin.courses.customTerms")}</SelectLabel>
+                  {form.termId && savedChoice(SCHOOL_TERM_PREFIX + form.termId, scheduleTerms ? scheduleTerms.map((tm) => ({ id: SCHOOL_TERM_PREFIX + tm.id })) : termsFailed ? [] : null, form.term)}
+                  {(scheduleTerms ?? []).filter((tm) => tm.status !== "archived" || tm.id === form.termId).map((tm) => (
+                    <SelectItem key={tm.id} value={SCHOOL_TERM_PREFIX + tm.id}>
+                      {tm.name}
+                    </SelectItem>
+                  ))}
+                  {hasKept && <SelectItem value={KEPT_SEMESTER_VALUE}>{savedTerm.term || termSpan(savedTerm.termStartDate, savedTerm.termEndDate)}</SelectItem>}
+                  {!form.termId && !hasKept && !scheduleTerms?.length && (
+                    <p className="py-1.5 pl-8 pr-2 text-sm text-muted-foreground">{t(scheduleTerms ? "admin.courses.noTermsShort" : termsFailed ? "common.loadFailed" : "common.loading")}</p>
+                  )}
+                </SelectGroup>
+                <SelectGroup>
+                  <SelectLabel>{t("admin.courses.standardSemesters")}</SelectLabel>
+                  {semesterOptions.map((o) => (
+                    <SelectItem key={o.value} value={o.value}>
+                      {o.label}
+                    </SelectItem>
+                  ))}
+                </SelectGroup>
               </SelectContent>
             </Select>
-            {semesterChoice === CUSTOM_SEMESTER_VALUE && (
-              <div className="space-y-1.5 pt-1">
-                <Input id="admincourses-custom-term"
-                  aria-label={t("admin.courses.semesterTerm")}
-                  placeholder={t("admin.courses.customPlaceholder")}
-                  value={form.term}
-                  onChange={(e) => set("term", e.target.value)}
-                />
+            <p className="text-xs text-muted-foreground">{t("admin.courses.termHint", { terms: t("nav.termsScheduling") })}</p>
+            {termsFailed && <LoadFailed onRetry={retryTerms} />}
+            {!termsFailed && scheduleTerms?.length === 0 && (
+              <p className="text-xs text-muted-foreground" data-testid="course-no-terms">
+                {t("admin.courses.noTermsYet")}{" "}
+                <Link href="/dashboard/admin/terms" className="text-primary underline">{t("admin.courses.addTermFirst")}</Link>
+              </p>
+            )}
+            {schoolTerm && !saysOther && (
+              <p className="text-xs font-medium" data-testid="course-term-dates">{termSpan(schoolTerm.startDate, schoolTerm.endDate)}</p>
+            )}
+            {schoolTerm && saysOther && (
+              <div className="text-xs space-y-1" data-testid="course-term-says">
+                <p>{t("admin.courses.termSays", { term: [form.term, termSpan(form.termStartDate, form.termEndDate)].filter(Boolean).join(", ") })}</p>
+                <Button type="button" variant="outline" size="sm" className="h-auto min-h-8 whitespace-normal text-left" onClick={() => takeTerm(schoolTerm)}>
+                  {t("admin.courses.termUse", { term: schoolTerm.name })}
+                </Button>
               </div>
             )}
-            {semesterChoice && (
+            {semesterChoice && !form.termId && (
               <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,8.5rem),1fr))] gap-3 pt-1">
                 <div className="space-y-1">
                   <Label htmlFor="admincourses-start-date" className="text-xs text-muted-foreground">{t("admin.courses.startDate")}</Label>
@@ -1042,34 +1078,6 @@ function CourseFormDialog({
                 ))}
               </SelectContent>
             </Select>
-          </div>
-
-          <div className="space-y-1.5">
-            <Label htmlFor="admincourses-scheduling-term">{t("admin.courses.schedulingTerm")}</Label>
-            <Select value={form.termId} onValueChange={(v) => set("termId", v)}>
-              <SelectTrigger id="admincourses-scheduling-term">
-                <SelectValue placeholder={t("admin.courses.notScheduled")} />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="">{t("admin.courses.notScheduled")}</SelectItem>
-                {savedChoice(form.termId, scheduleTerms ?? (termsFailed ? [] : null))}
-                {(scheduleTerms ?? []).map((tm) => (
-                  <SelectItem key={tm.id} value={tm.id}>
-                    {tm.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <p className="text-xs text-muted-foreground">
-              {t("admin.courses.schedulingHint")}
-            </p>
-            {termsFailed && <LoadFailed onRetry={retryTerms} />}
-            {!termsFailed && scheduleTerms?.length === 0 && (
-              <p className="text-xs text-muted-foreground" data-testid="course-no-terms">
-                {t("admin.courses.noTermsYet")}{" "}
-                <Link href="/dashboard/admin/terms" className="text-primary underline">{t("admin.courses.addTermFirst")}</Link>
-              </p>
-            )}
           </div>
 
           <div className="space-y-1.5">

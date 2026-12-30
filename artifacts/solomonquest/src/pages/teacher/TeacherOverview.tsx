@@ -1,3 +1,4 @@
+import { TermLine } from "@/components/courses/TermLine";
 import { LoadFailed } from "@/components/common/States";
 import { useState, useEffect, useRef } from "react";
 import { useMyFeatures } from "@/lib/roleFeatures";
@@ -87,7 +88,9 @@ interface Course {
   id: string;
   title: string;
   code?: string;
-  term?: string;
+  term?: string | null;
+  termStartDate?: string | null;
+  termEndDate?: string | null;
   isPublished?: boolean;
   is_published?: boolean;
   is_live?: boolean;
@@ -436,6 +439,7 @@ export default function TeacherOverview() {
                               <Users className="h-3 w-3" />
                               {t("teacher.overview.studentsEnrolled", { count: studentCount })}
                             </div>
+                            <TermLine course={course} />
                             {nextClass && (
                               <div className="flex items-center gap-1 text-xs text-muted-foreground">
                                 <Clock className="h-3 w-3" />

@@ -13,7 +13,7 @@
         { "action": "Pakia nembo yako na uchague rangi, kisha gusa Hifadhi utambulisho.", "where": "Utambulisho" },
         { "action": "Chini ya Lugha ya shule, chagua Lugha ya chaguo-msingi na uhifadhi. Akaunti mpya na barua pepe zitaitumia.", "where": "Mipangilio > Mipangilio ya shule" },
         { "action": "Unda muhula wako wa kwanza (kwa mfano Muhula wa 1 2026) wenye tarehe ya kuanza na ya kumalizika.", "where": "Mihula na ratiba > Muhula mpya" },
-        { "action": "Unda programu zako, kisha kozi. Ipe kila kozi mwalimu, programu na Muhula wa ratiba.", "where": "Programu > Unda programu", "tip": "Unda programu kwanza: kozi inaweza kuunganishwa tu na programu iliyopo na iliyowekwa Inatumika." },
+        { "action": "Unda programu zako, kisha kozi. Ipe kila kozi mwalimu, programu na Muhula.", "where": "Programu > Unda programu", "tip": "Unda programu kwanza: kozi inaweza kuunganishwa tu na programu iliyopo na iliyowekwa Inatumika." },
         { "action": "Eleza familia jinsi ya kulipa: andika maelekezo ya malipo, na unganisha Stripe au washa Zelle ukiyatumia.", "where": "Uhasibu > Mipangilio ya malipo" },
         { "action": "Fungua udahili ili familia ziweze kuomba kupitia ukurasa wa shule.", "where": "Udahili > Chapisha sasa" },
         { "action": "Alika walimu na wafanyakazi kwanza, kisha wanafunzi na wazazi, mmoja mmoja au kwa faili ya CSV.", "where": "Watumiaji, au Uingizaji wa wingi", "warning": "Alika walimu kabla ya wanafunzi, ili kila kozi iwe tayari na mwalimu wanafunzi wanapofika." }
@@ -90,10 +90,10 @@
         { "action": "Gusa Muhula mpya. Andika Jina (kwa mfano Muhula wa 1 2026), Tarehe ya kuanza na Tarehe ya kumalizika, chagua hali na uhifadhi.", "where": "Mihula na ratiba > Muhula mpya", "tip": "Kwa kawaida muhula mmoja tu ndio Unaendelea kwa wakati mmoja." },
         { "action": "Fungua Kozi na ugusa Unda kozi.", "where": "Kozi > Unda kozi" },
         { "action": "Andika Jina la kozi na, ukipenda, Msimbo wa kozi." },
-        { "action": "Chagua Mteue mwalimu, Programu (au iache kama kozi huru) na Muhula wa ratiba." },
+        { "action": "Chagua Mteue mwalimu, Programu (au iache kama kozi huru) na Muhula." },
         { "action": "Si lazima: washa Darasa la moja kwa moja kupanga vipindi, na weka Uzito wa mahudhurio katika alama ya mwisho (%).", "tip": "0 inamaanisha mahudhurio hayaathiri alama." },
         { "action": "Washa Imechapishwa wanafunzi wanapopaswa kuiona kozi, kisha gusa Unda kozi.", "warning": "Wanafunzi hawaoni kozi ambazo hazijachapishwa, hata kama wamesajiliwa." },
-        { "action": "Kagua muhula: gusa Tazama ratiba kuona madarasa yote yaliyomo.", "where": "Mihula na ratiba > Tazama ratiba" }
+        { "action": "Kagua muhula: gusa Tazama ratiba kuona madarasa yote yaliyomo.", "tip": "Wanafunzi na walimu wanaona kila muhula, mwanzo na mwisho wake na kozi zilizochapishwa chini ya Mihula kwenye menyu yao.", "where": "Mihula na ratiba > Tazama ratiba" }
       ],
       "done": [
         "Kozi inaonekana kwenye Kozi pamoja na mwalimu wake.",
@@ -102,7 +102,7 @@
       ],
       "problems": [
         { "q": "Mwalimu haioni kozi.", "a": "Kagua Mteue mwalimu kwenye kozi. Mwalimu lazima awe amekubali mwaliko wake kwanza." },
-        { "q": "Nimefuta muhula kwa makosa.", "a": "Kozi zake hazifutwi, zinatenganishwa tu. Unda muhula tena na uweke Muhula wa ratiba kwenye kila kozi." },
+        { "q": "Nimefuta muhula kwa makosa.", "a": "Kozi zake hazifutwi, zinatenganishwa tu. Unda muhula tena na uweke Muhula kwenye kila kozi." },
         { "q": "Siwezi kufuta kozi.", "a": "Kufuta kozi huomba nenosiri lako kila mara baada ya kuthibitisha, ili kubofya kwa makosa kusifute chochote. Ikiwa bado ina wanafunzi, kazi au mahudhurio, kwanza utaona kilichomo, na ni msimamizi wa shule pekee anayeweza kuifuta; ili kuificha tu, acha kuichapisha. Haiwezi kutenduliwa: maudhui, matangazo na vikumbusho vyake hufutwa pamoja nayo. Alama za mwisho za wanafunzi hubaki kwenye nakala zao za alama, na ufutaji huandikwa kwenye Kumbukumbu za ukaguzi." },
         { "q": "Jaribio au kazi yenye alama imefutwa. Bado naweza kuiona?", "a": "Ndiyo, kwa mwaka mmoja. Fungua Kazi zilizofutwa kwenye menyu: utaona majibu, alama na maoni ya kila mwanafunzi, nani aliifuta na lini, na unaweza kuzipakua. Wasimamizi wa shule pekee ndio wanaoona ukurasa huu. Haiwezi kurudishwa kwenye kozi." },
         { "q": "Je, kozi inaweza kuhitaji nyingine kwanza?", "a": "Ndiyo, kwa kozi ya kujitegemea: weka alama \"Kuna sharti la awali\" na uchague kozi ya kukamilisha kwanza. \"Idhini inawezekana\" huruhusu shule yako kumpokea mtu ambaye hajaikamilisha; bila hiyo, hakuna anayeingia. Kozi iliyo ndani ya programu hufuata sharti la awali la programu." }
@@ -777,7 +777,7 @@
         "Msimamizi wako amekupangia kozi hiyo."
       ],
       "steps": [
-        { "action": "Fungua kozi kutoka Kozi zangu kwenye utepe wa pembeni (au kwenye Muhtasari wako).", "where": "Kozi zangu > kozi yako" },
+        { "action": "Fungua kozi kutoka Kozi zangu kwenye utepe wa pembeni (au kwenye Muhtasari wako).", "tip": "Muhula wa kozi, na mwanzo na mwisho wake, uko kwenye kadi yake na juu ya kozi. Mihula kwenye menyu inaorodhesha mihula yote na kozi zako.", "where": "Kozi zangu > kozi yako" },
         { "action": "Kwenye Muhtasari, gusa Hariri kuandika maelezo ya kozi na wasifu wako wa ualimu." },
         { "action": "Fungua Moduli na ugusa Moduli mpya. Ipe jina (fikiria wiki au kipengele) na uweke alama Imechapishwa wanafunzi wanapoweza kuiona.", "where": "Kozi > Moduli" },
         { "action": "Ndani ya moduli, gusa Ongeza somo. Liandike, ongeza kiungo cha video au viambatisho, hakiki na uhifadhi." },
@@ -1012,7 +1012,7 @@
         { "action": "Weka hali: Ujao, Unaendelea, Umekamilika au Umehifadhiwa, kisha uunde.", "tip": "Kwa kawaida muhula mmoja tu ndio Unaendelea." },
         { "action": "Gusa Tazama ratiba kwenye muhula kuona kila darasa lililomo na mwalimu wake." },
         { "action": "Muhula ukiisha, uhariri na uweke Umekamilika." },
-        { "action": "Kama darasa liko kwenye muhula usio sahihi au halina mwalimu, mjulishe msimamizi wako: yeye huweka Muhula wa ratiba na mwalimu kwenye kozi.", "warning": "Kufuta muhula hakufuti madarasa yake, lakini hayataunganishwa tena na muhula wowote." }
+        { "action": "Kama darasa liko kwenye muhula usio sahihi au halina mwalimu, mjulishe msimamizi wako: yeye huweka Muhula na mwalimu kwenye kozi.", "warning": "Kufuta muhula hakufuti madarasa yake, lakini hayataunganishwa tena na muhula wowote." }
       ],
       "done": [
         "Muhula wa sasa Unaendelea na ratiba yake inaorodhesha kila darasa."

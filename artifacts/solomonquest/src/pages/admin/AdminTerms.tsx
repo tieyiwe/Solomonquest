@@ -114,8 +114,7 @@ function CourseFormNote({ go = false }: { go?: boolean }) {
     <div role="note" data-testid="terms-course-note" className="rounded-lg border border-primary/30 bg-primary/5 p-3 text-sm flex gap-2.5">
       <Info className="h-4 w-4 mt-0.5 shrink-0 text-primary" aria-hidden="true" />
       <div className="min-w-0 space-y-1">
-        <p>{t("admin.terms.linkNote", { courses, field: t("admin.courses.schedulingTerm") })}{isStaff && ` ${t("admin.terms.linkAdmin")}`}</p>
-        <p className="text-muted-foreground">{t("admin.terms.linkOther", { other: t("admin.courses.semesterTerm") })}</p>
+        <p>{t("admin.terms.linkNote", { courses, field: t("admin.courses.semesterTerm") })}{isStaff && ` ${t("admin.terms.linkAdmin")}`}</p>
         {go && !isStaff && (
           <Link href="/dashboard/admin/courses" className="inline-flex min-h-6 items-center font-medium text-primary underline">
             {t("admin.terms.linkGo", { courses })}

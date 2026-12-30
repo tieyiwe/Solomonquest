@@ -282,7 +282,7 @@ function enLabel(href: string, role: string | null | undefined): string {
     ["/dashboard/admin", "nav.overview"], ["/dashboard/teacher", "nav.overview"], ["/dashboard/student", "nav.overview"], ["/dashboard/parent", "nav.overview"],
     ["/calendar", "nav.calendar"], ["/dashboard/admin/users", "nav.users"], ["/dashboard/admin/courses", "nav.courses"],
     ["/dashboard/admin/tuition", "nav.tuition"], ["/dashboard/student/tuition", "nav.tuition"], ["/dashboard/parent/tuition", "nav.tuition"],
-    ["/dashboard/admin/accounting", "nav.accounting"], ["/dashboard/admin/giving", "nav.giving"], ["/dashboard/admin/programs", "nav.programs"], ["/dashboard/admin/terms", "nav.termsScheduling"],
+    ["/dashboard/admin/accounting", "nav.accounting"], ["/dashboard/admin/giving", "nav.giving"], ["/dashboard/admin/programs", "nav.programs"], ["/dashboard/admin/terms", "nav.termsScheduling"], ["/dashboard/teacher/terms", "nav.terms"], ["/dashboard/student/terms", "nav.terms"],
     ["/dashboard/admin/admissions", "nav.admissions"], ["/dashboard/admin/resources", "nav.resources"], ["/dashboard/teacher/resources", "nav.resources"],
     ["/dashboard/admin/certificates", "nav.certificates"], ["/dashboard/student/certificates", "nav.certificates"],
     ["/dashboard/admin/question-banks", "nav.questionBanks"], ["/dashboard/teacher/question-banks", "nav.questionBanks"],

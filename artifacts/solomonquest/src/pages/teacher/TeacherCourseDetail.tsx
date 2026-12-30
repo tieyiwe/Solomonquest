@@ -1,3 +1,4 @@
+import { TermLine } from "@/components/courses/TermLine";
 import { pressable } from "@/lib/pressable";
 import { loadFailed } from "@/lib/okJson";
 import { useState, useRef } from "react";
@@ -514,8 +515,8 @@ export default function TeacherCourseDetail() {
               </div>
               <p className="text-muted-foreground mt-1">
                 {course?.code}
-                {course?.term ? ` • ${course.term}` : ""}
               </p>
+              {course && <TermLine course={course} className="mt-1 text-sm" />}
             </div>
 
             <div className="flex flex-wrap items-center gap-2 md:shrink-0">
