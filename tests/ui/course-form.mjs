@@ -166,4 +166,57 @@ export async function courseFormJourneys(env) {
       same("saved after", row("QXF Slow"), want);
     });
   });
+
+  // Schools looked for "add a class" on the Terms page: it says where that is done, and the link leads there.
+  for (const [dev, lang, who] of [["iPhone SE", "en", "own"], ["iPhone SE", "pt", "own"], ["Desktop", "fr", "own"], ["iPhone SE", "es", "own"], ["iPhone SE", "sw", "own"], ["iPhone SE", "en", "ps"], ["iPhone SE", "fr", "ps"]]) {
+    await check(`course form: the Terms page says a class is put in a term on the course form (${who === "own" ? "admin" : "staff"}, ${dev}, ${lang})`, async () => {
+      reset();
+      sql(`insert into courses (school_id, title) values ('${u("sA")}', 'QXF Link')`);
+      // Staff of Beta (and a parent in Alpha), working in Beta.
+      if (who === "ps") { await env.ctx.call("POST", "/me/active-school", "ps", { schoolId: u("sB") }); sql(`update terms set school_id = '${u("sB")}' where name = 'QXF Quarter 1'`); }
+      const c = await newContext(dev, { lang });
+      try {
+        await signInScript(c, who);
+        const page = await newPage(c);
+        await page.goto(`${BASE}/dashboard/admin/terms`, { waitUntil: "load" });
+        const notes = page.getByTestId("terms-course-note");
+        const field = { en: "Scheduling Term", pt: "Período de programação", fr: "Période de planification", es: "Periodo de programación", sw: "Muhula wa ratiba" }[lang];
+        const whole = async (label) => {
+          const note = notes.last();
+          await note.waitFor({ timeout: 10000 });
+          await settle(page, 500);
+          const text = await note.innerText();
+          expect(text.includes(field) && !/\{\{|admin\.|nav\./.test(text), `${label}: ${text}`);
+          const b = await note.boundingBox(), w = page.viewportSize().width;
+          expect(b.x >= 0 && b.x + b.width <= w + 0.5 && (await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)) <= 0, `${label}: it runs over the edge`);
+          return note;
+        };
+        const note = await whole("the page");
+        await page.screenshot({ path: path.join(SHOTS, `terms-note-${who}-${lang}.png`) });
+        expect((await note.getByRole("link").count()) === (who === "own" ? 1 : 0), "the link to Courses is for admins, who can open it");
+        await page.locator("main button").filter({ has: page.locator("svg.lucide-plus") }).first().click();
+        await page.locator("#adminterms-name").waitFor();
+        await whole("a new term");
+        await page.screenshot({ path: path.join(SHOTS, `terms-note-form-${who}-${lang}.png`) });
+        await page.keyboard.press("Escape");
+        await page.locator("#adminterms-name").waitFor({ state: "detached" });
+        await page.locator("main tr", { hasText: "QXF Quarter 1" }).locator("button").first().click();
+        await page.getByRole("dialog").waitFor();
+        const inList = await whole("the term's classes");
+        if (who === "own") {
+          await inList.getByRole("link").click();
+          await page.waitForURL(/\/dashboard\/admin\/courses/);
+          await settle(page, 1200);
+          await edit(page, "QXF Link");
+          await pick(page, "admincourses-scheduling-term", /QXF Quarter 1/);
+          await save(page);
+          expect(row("QXF Link").term_id === sql("select id from terms where name = 'QXF Quarter 1'").trim(), "the class isn't in the term");
+          await page.goto(`${BASE}/dashboard/admin/terms`, { waitUntil: "load" });
+          await page.locator("main tr", { hasText: "QXF Quarter 1" }).locator("button").first().click();
+          await page.getByRole("dialog").getByText("QXF Link").waitFor({ timeout: 8000 });
+        }
+        c.__problems.length = 0;
+      } finally { await c.close(); }
+    });
+  }
 }

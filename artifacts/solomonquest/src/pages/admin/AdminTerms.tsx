@@ -47,7 +47,7 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { BackLink } from "@/components/layout/BackLink";
-import { CalendarRange, Plus, Pencil, Trash2, Loader2, Users } from "lucide-react";
+import { CalendarRange, Info, Plus, Pencil, Trash2, Loader2, Users } from "lucide-react";
 import { toast } from "sonner";
 import { t } from "@/i18n";
 import { formatDate } from "@/i18n/format";
@@ -104,6 +104,27 @@ function termStatusText(status: Term["status"]): string {
 }
 
 const defaultForm: TermFormData = { name: "", startDate: "", endDate: "", status: "upcoming" };
+
+/** Where a class is put in a term: on the course form. Schools looked for it here. */
+function CourseFormNote({ go = false }: { go?: boolean }) {
+  const { user } = useAuth();
+  const isStaff = user?.role === "staff"; // staff manage terms, and have no Courses page
+  const courses = t("nav.courses");
+  return (
+    <div role="note" data-testid="terms-course-note" className="rounded-lg border border-primary/30 bg-primary/5 p-3 text-sm flex gap-2.5">
+      <Info className="h-4 w-4 mt-0.5 shrink-0 text-primary" aria-hidden="true" />
+      <div className="min-w-0 space-y-1">
+        <p>{t("admin.terms.linkNote", { courses, field: t("admin.courses.schedulingTerm") })}{isStaff && ` ${t("admin.terms.linkAdmin")}`}</p>
+        <p className="text-muted-foreground">{t("admin.terms.linkOther", { other: t("admin.courses.semesterTerm") })}</p>
+        {go && !isStaff && (
+          <Link href="/dashboard/admin/courses" className="inline-flex min-h-6 items-center font-medium text-primary underline">
+            {t("admin.terms.linkGo", { courses })}
+          </Link>
+        )}
+      </div>
+    </div>
+  );
+}
 
 function TermFormDialog({
   term,
@@ -203,6 +224,7 @@ function TermFormDialog({
               </SelectContent>
             </Select>
           </div>
+          <CourseFormNote />
         </div>
         <DialogFooter>
           <Button onClick={handleSave} disabled={saving}>
@@ -270,6 +292,7 @@ function TermScheduleDialog({ term }: { term: Term }) {
             ))
           )}
         </div>
+        <CourseFormNote go />
       </DialogContent>
     </Dialog>
   );
@@ -332,6 +355,8 @@ export default function AdminTerms() {
             {t("admin.terms.newTerm")}
           </Button>
         </div>
+
+        <CourseFormNote go />
 
         <Card className="border-0 shadow-sm">
           <CardContent className="p-0">
