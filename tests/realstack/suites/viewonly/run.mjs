@@ -65,6 +65,14 @@ const day = (offset = 0) => new Date(Date.now() + offset * DAYMS).toISOString().
 const today = day(0);
 const SCHOOL_ROLES = ["adminA", "tA", "s1", "p1", "orph", "mm", "adminB"];
 
+// The e-mail previews a viewing tab may open (lib/viewSession.ts VIEW_PREVIEWS), with what their pages send.
+const PREVIEWS = {
+  "/admissions/settings/preview": () => ({ details: { congratsMessage: "Welcome!" }, programId: null }),
+  "/admissions/waitlist/preview": () => ({ title: null, message: null, emailSubject: null, emailMessage: "Soon", locale: "fr" }),
+  "/parent-digest/preview": () => ({ studentId: u("s1"), settings: { customMessage: "Hello" } }),
+  "/accounting/reminders/preview": () => ({ studentIds: [u("s1"), u("s2")], note: "Please pay", override: true }),
+};
+
 const ROUTES_FILE = process.env.RS_ROUTES || path.join(HERE, "../../routes.txt");
 const routes = fs.readFileSync(ROUTES_FILE, "utf8").trim().split("\n").map((l) => l.split(":").slice(1).join(":").trim());
 
@@ -236,8 +244,8 @@ await check("write sweep: while viewing, every non-GET route is refused (view_on
     const [method, p] = line.split(" ");
     if (method === "GET") continue;
     const filled = fill(p, { student: u("s2"), school: u("sA"), course: u("cA"), entry: u(c.le.entry.id), generic: (pp) => (/assignments/.test(pp) ? u(c.a.id) : /forum/.test(pp) ? u(c.t.id) : /chat/.test(pp) ? u(c.ch.id) : /programs/.test(pp) ? u(c.prog.id) : u("cA")), other: u("cA") });
-    // Exit is the one write a viewing tab sends (its own check below).
-    if (method === "POST" && p === "/super-admin/view/end") continue;
+    // Exit is the one change a viewing tab makes, and the previews write nothing (their own checks below).
+    if (method === "POST" && (p === "/super-admin/view/end" || p in PREVIEWS)) continue;
     for (const [who, tok] of [["super", sa.token], ["supV", sup.token]]) {
       n++;
       const r = await call(method, filled, who, body, V(tok));
@@ -260,6 +268,51 @@ await check("write sweep: while viewing, every non-GET route is refused (view_on
   expect(!diff.length, "the database changed while viewing: " + diff.join(", "));
   // The sessions are still open (the sweep skipped Exit) and still read-only.
   expect(one(`select count(*) from platform_view_sessions where ended_at is null`) === "2", "both sessions open");
+});
+
+await check("previews: a viewing tab sees every e-mail as the school's admin does; nothing is written or sent, and only in that school", async () => {
+  sql(`insert into parent_student_links (parent_id, student_id) values ('${u("p1")}', '${u("s1")}') on conflict do nothing`);
+  await seedContent();
+  // The only POSTs of the API called a preview are the ones on the list.
+  const named = routes.filter((l) => /^POST .*preview/.test(l)).map((l) => l.slice(5)).sort();
+  expect(JSON.stringify(named) === JSON.stringify(Object.keys(PREVIEWS).sort()), "preview routes: " + named);
+  // Every setting saved once, so that a preview has something to spoil.
+  ok(await call("PUT", "/parent-digest/settings", "adminA", { frequency: "manual", audience: "all" }), "digest settings");
+  const sessions = { super: (await startView("super")).token, supV: (await startView("supV")).token };
+  const beta = (await startView("super", "sB")).token;
+  await settle(300);
+  const before = snapshot();
+  const mails = emails.length;
+  for (const [p, body] of Object.entries(PREVIEWS)) {
+    const mine = await call("POST", p, "adminA", body());
+    expect(mine.status === 200, `the admin's own ${p}: ${show(mine)}`);
+    for (const [who, tok] of Object.entries(sessions)) {
+      for (const path of [p, `${p}/`, p.toUpperCase()]) {
+        const r = await call("POST", path, who, body(), V(tok));
+        expect(r.status === 200 && JSON.stringify(Object.keys(r.json)) === JSON.stringify(Object.keys(mine.json)), `${who} ${path}: ${show(r)}`);
+      }
+    }
+    // A forged session, someone else's, or none: never this account's own access.
+    for (const [who, tok, status] of [["super", "x".repeat(43), 403], ["super2", sessions.super, 403], ["adminA", sessions.super, 403], [null, sessions.super, 401]]) {
+      const r = await call("POST", p, who, body(), V(tok));
+      expect(r.status === status, `${who} with a session that isn't theirs, ${p}: ${show(r)}`);
+    }
+  }
+  // Alpha's student from Beta's view: not there.
+  const other = await call("POST", "/parent-digest/preview", "super", PREVIEWS["/parent-digest/preview"](), V(beta));
+  expect(other.status === 404, "Alpha's student in Beta's view: " + show(other));
+  const owed = ok(await call("POST", "/accounting/reminders/preview", "super", { studentIds: [u("s1")] }, V(beta)), "Alpha's student in Beta's reminders");
+  expect(owed.eligible === 0 && owed.sample === null, "Beta's reminders name Alpha's student: " + JSON.stringify(owed));
+  // What stands next to each preview still sends or saves, so it stays closed.
+  for (const p of ["/admissions/settings/test-email", "/admissions/waitlist/test-email", "/parent-digest/test", "/parent-digest/send", "/accounting/reminders/send", "/admissions/settings/preview/x"]) {
+    const r = await call("POST", p, "super", { studentId: u("s1"), studentIds: [u("s1")] }, V(sessions.super));
+    expect(r.status === 403 && r.json?.code === "view_only", `${p}: ${show(r)}`);
+  }
+  expect((await call("PUT", "/parent-digest/preview", "super", {}, V(sessions.super))).json?.code === "view_only", "another method on a preview's path");
+  await settle(600);
+  const diff = changed(before, snapshot());
+  expect(!diff.length, "previews changed: " + diff.join(", "));
+  expect(emails.length === mails, "previews sent: " + emails.slice(mails).map((e) => e.subject).join(" | "));
 });
 
 await check("GETs that write are refused or write nothing while viewing (exports that log, mark as read, Stripe status)", async () => {
