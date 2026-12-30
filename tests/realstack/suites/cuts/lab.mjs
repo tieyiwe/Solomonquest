@@ -200,6 +200,7 @@ let first = await noCatchUp(await start()), next = await start(), used = 0;
 /** Runs `act` on `server`, which is gone after its k-th write. True when it was over before that. */
 async function cutAfter(k, act, before) {
   let writes = 0, dead = false;
+  lastWrites = [];
   const never = { hold: new Promise(() => {}) };
   let died;
   const gone = new Promise((r) => (died = r));
@@ -207,6 +208,7 @@ async function cutAfter(k, act, before) {
     if (dead) return never;
     if (service === "storage" || !["POST", "PATCH", "DELETE", "PUT"].includes(m)) return null;
     if (/platform_audit_log|user_activity|usage_events|platform_health|school_change_log|course_audit_log|sq_touch|activity|sq_note_health/.test(p)) return null;
+    lastWrites = [...lastWrites.slice(-3), `${m} ${p.split("?")[0]}`];
     if (++writes !== k) return null;
     dead = true;
     cutAt = `${m} ${p.split("?")[0]}`;
@@ -219,12 +221,14 @@ async function cutAfter(k, act, before) {
   if (dead) await settle(60);
   return { over, answer: r };
 }
-let cutAt = "";
+let cutAt = "", lastWrites = [];
+/** The last four writes of the server that was cut off, the one it stopped at last: several go side by side. */
+export const justWritten = () => lastWrites;
 
 /**
  * `setup`: what is there before. `act(server)`: the action. `again(server, k)`: what the
  * person does afterwards (default: the same). `ignore`: lines that may differ.
- * `again: null`: nobody does it again (the screen said it was done). `check(given, k, at)`: says
+ * `again: null`: nobody does it again (the screen said it was done). `check(given)`: says
  * what is wrong instead of comparing. Returns what was left different, per cut.
  */
 export async function everyCut({ setup = async () => null, act, again = act, ignore = null, max = 60, mail = true, ownServer = false, from = 1, step = 1, check = null, verbose = false }) {
@@ -264,7 +268,7 @@ export async function everyCut({ setup = async () => null, act, again = act, ign
     if (over) break;
     const at = cutAt;
     const r = await finish(handle(next), k, given);
-    const diff = check ? [await check(given, k, at)].flat().filter(Boolean) : apart(want, [...picture(ignore), ...(mail ? post() : [])]);
+    const diff = check ? [await check(given, k)].flat().filter(Boolean) : apart(want, [...picture(ignore), ...(mail ? post() : [])]);
     if (verbose) console.error(`  cut ${k} after ${at}; again: ${[r].flat().map((x) => (x ? show(x).slice(0, 140) : "-")).join(" ")}`);
     if (diff.length) wrong.push({ k, at, again: [r].flat().filter(Boolean).map((x) => show(x).slice(0, 160)).join(" "), diff });
   }

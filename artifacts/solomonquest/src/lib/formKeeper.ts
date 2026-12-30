@@ -65,7 +65,7 @@ const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
 const NEVER_TYPES = /^(password|file|hidden|submit|button|reset|image|search|range)$/;
 const NEVER_NAMES = /passw|(^|[^a-z])(pwd|pin|cvc|cvv|otp|iban)([^a-z]|$)|card.?num|secret|one-time|help-code|(^|[^a-z])(search|filter)/i;
 /** Requests a page makes by itself, or that only try something out: nothing was sent with them. */
-const NOT_SENDING = /\/(online|presence|heartbeat|usage|notifications|push|preview|validate|check|suggest|translate|typing|screen|auth|rum|client-errors)(\/|\?|$)/;
+const NOT_SENDING = /\/(online|presence|heartbeat|usage|notifications|push|preview|validate|check|suggest|translate|typing|screen|auth|rum|client-errors|activity-log|send-code|seen|read|read-all|active-school|watch-progress|end-views)(\/|\?|$)/;
 
 type Field = HTMLElement;
 interface Group {
@@ -76,7 +76,7 @@ interface Group {
   touched: Set<Field>;
 }
 const groups = new Set<Group>();
-let last: { el: Element; group: Group | null; home: Element | null; pressed: boolean; at?: number } | null = null;
+let last: { el: Element; group: Group | null; home: Element | null; pressed: boolean; at: number } | null = null;
 const wasSecret = new WeakSet<Element>();
 
 const herePath = () => {
@@ -195,7 +195,7 @@ function onInput(e: Event): void {
   const g = follow(el);
   if (!g) return;
   note(g, el, atFocus?.el === el ? atFocus.value : "");
-  last = { el, group: g, home: null, pressed: false };
+  last = { el, group: g, home: null, pressed: false, at: Date.now() };
 }
 function onPress(e: Event): void {
   if (!e.isTrusted) return;
@@ -211,7 +211,7 @@ function onPress(e: Event): void {
     if (!g.touched.has(el)) note(g, el, flipped ? String(!(el as HTMLInputElement).checked) : valueOf(el));
     // One of a set: what was on goes off.
     if (el.getAttribute("role") === "radio") for (const o of el.closest("[role=radiogroup]")?.querySelectorAll<Field>("[role=radio]") ?? []) if (!g.before.has(o)) g.before.set(o, valueOf(o));
-    last = { el, group: g, home: null, pressed: false };
+    last = { el, group: g, home: null, pressed: false, at: Date.now() };
     return;
   }
   // The list of a picker lies outside the form: still the same choice.
@@ -232,7 +232,7 @@ function sentWith(body: string): Group[] {
   for (const g of groups) {
     if (!g.touched.size) continue;
     // The button of the form it stands in (a page's own button says little about its cards).
-    if (last?.pressed && last.home && Date.now() - last.at! < 3000 && (last.home === g.el || (!last.home.matches("main") && last.home.contains(g.el)))) {
+    if (last?.pressed && last.home && Date.now() - last.at < 3000 && (last.home === g.el || (!last.home.matches("main") && last.home.contains(g.el)))) {
       out.push(g);
       continue;
     }
@@ -261,7 +261,7 @@ function watchRequests(): void {
       const url = new URL(typeof input === "string" ? input : input instanceof URL ? input.href : input.url, window.location.href);
       if (/^\/api\//.test(url.pathname) && !NOT_SENDING.test(url.pathname)) {
         // Changed and sent in one: it saves by itself.
-        if (last?.group && !last.pressed && kindOf(last.el as Field) !== "text") last.group.touched.delete(last.el as Field);
+        if (last?.group && !last.pressed && Date.now() - last.at < 1500 && kindOf(last.el as Field) !== "text") last.group.touched.delete(last.el as Field);
         const body = init?.body;
         sent = sentWith(typeof body === "string" ? body : body instanceof FormData ? [...body.values()].filter((v) => typeof v === "string").map((v) => JSON.stringify(v)).join("\n") : "");
       }
@@ -329,7 +329,17 @@ export function keepForms(): number {
   const taken = [...groups].map(takeDown).filter((f): f is KeptForm => !!f);
   if (taken.length) {
     const key = keyOf(who);
-    write(key, [...read(key).filter((f) => !taken.some((n) => n.id === f.id)), ...taken]);
+    const had = read(key);
+    // One move is noticed more than once, and by the second time the page is falling apart (a list that
+    // may not be read any more is a "try again"): what was in the first copy and has no field now stays.
+    for (const f of taken) {
+      const first = had.find((h) => h.id === f.id && Date.now() - h.at < 10_000);
+      const el = [...groups].find((g) => g.id === f.id)?.el;
+      if (!first || !el) continue;
+      const there = new Set(fieldsOf(el).map(signOf));
+      f.fields.push(...first.fields.filter((k) => !there.has(k.sign)));
+    }
+    write(key, [...had.filter((f) => !taken.some((n) => n.id === f.id)), ...taken]);
   }
   return taken.length;
 }
@@ -361,26 +371,31 @@ function type(el: Field, value: string): void {
   el.dispatchEvent(new Event("input", { bubbles: true }));
   el.dispatchEvent(new Event("change", { bubbles: true }));
 }
+/** Until it is so, looked at again and again: a slow phone takes its time over each step. */
+async function until(so: () => boolean, ms: number): Promise<boolean> {
+  for (const end = Date.now() + ms; !so(); ) {
+    if (Date.now() > end) return so();
+    await wait(40);
+  }
+  return true;
+}
 /** Opens the picker and takes the choice with these words, as somebody without a mouse would. */
 async function pick(el: Field, words: string): Promise<void> {
   const key = (at: Element, k: string) => at.dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true, cancelable: true }));
-  if (el.getAttribute("aria-expanded") === "true") return;
+  const open = () => el.getAttribute("aria-expanded") === "true";
+  if (open()) return;
   key(el, "Enter");
-  await wait(60);
-  if (el.getAttribute("aria-expanded") !== "true") el.click();
+  if (!(await until(open, 600))) el.click();
   let option: HTMLElement | undefined;
-  for (let i = 0; i < 10 && !option; i++) {
-    await wait(50);
-    option = [...document.querySelectorAll<HTMLElement>("[role=option]")].find((o) => squeeze(o.textContent) === words);
-  }
+  const taken = () => valueOf(el) === words;
+  await until(() => !!(option = [...document.querySelectorAll<HTMLElement>("[role=option]")].find((o) => squeeze(o.textContent) === words)), 1500);
   if (option) {
     option.focus();
     key(option, "Enter");
-    await wait(60);
-    if (option.isConnected && valueOf(el) !== words) option.click();
+    if (!(await until(taken, 600)) && option.isConnected) option.click();
+    await until(taken, 600);
   }
-  await wait(60);
-  if (el.getAttribute("aria-expanded") === "true") key(document.activeElement ?? el, "Escape");
+  if (!(await until(() => !open(), 300))) key(document.activeElement ?? el, "Escape");
 }
 
 /** The form on the page this was written in, if it is there and says what it said. */
@@ -402,7 +417,8 @@ function find(form: KeptForm): { el: Element; at: Map<KeptField, Field> } | null
 }
 
 let busy = false;
-const tries = new Map<string, number>();
+/** How often a form was tried without getting any further, and how much of it was in by then. */
+const tries = new Map<string, { idle: number; most: number }>();
 const seen = new Map<string, Element>();
 async function putBack(): Promise<void> {
   const who = owner();
@@ -420,8 +436,6 @@ async function putBack(): Promise<void> {
       seen.set(form.id, found.el);
       return;
     }
-    const round = (tries.get(form.id) ?? 0) + 1;
-    tries.set(form.id, round);
     const g = followGroup(found.el);
     if (!g) return;
     const still = () => getExpectedSchool()?.schoolId === who.schoolId && getExpectedSchool()?.userId === who.userId && herePath() === path && found.el.isConnected;
@@ -449,7 +463,12 @@ async function putBack(): Promise<void> {
     await wait(700);
     const now = still() ? find({ ...form, others: [] }) : null;
     const lost = form.fields.filter((k) => !done.has(k) || (now?.at.get(k) && valueOf(now.at.get(k)!) !== k.value && valueOf(now.at.get(k)!) === k.before));
-    if (!now || (lost.length && round < 4)) return;
+    const before = tries.get(form.id) ?? { idle: 0, most: 0 };
+    const back = form.fields.length - lost.length;
+    const idle = back > before.most ? 0 : before.idle + 1;
+    tries.set(form.id, { idle, most: Math.max(back, before.most) });
+    // A choice brings a field, the field its list: as long as more comes back, and three times more.
+    if (!now || (lost.length && idle < 4)) return;
     discardForm(form.id);
     if (lost.length < form.fields.length) tell({ what: "back", form });
     if (lost.length) tell({ what: "left-over", form: { ...form, fields: lost } });

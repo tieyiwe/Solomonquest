@@ -116,14 +116,11 @@ export function installSchoolHeader(): void {
     if (tokenSubject(headers.get("Authorization")) !== want.userId) return original(input, init);
     headers.set(SCHOOL_HEADER, want.schoolId);
     const res = input instanceof Request && !init ? await original(new Request(input, { headers })) : await original(input, { ...init, headers });
+    // Read before the page gets the answer: a list that couldn't be loaded turns into "try again",
+    // and the choice made in it was gone before the form could be kept.
     if (res.status === 409) {
-      res
-        .clone()
-        .json()
-        .then((b: { code?: string; activeSchoolId?: string | null }) => {
-          if (b?.code === "school_changed") announceSchoolChanged(b.activeSchoolId ?? null, "server");
-        })
-        .catch(() => {});
+      const b = (await res.clone().json().catch(() => null)) as { code?: string; activeSchoolId?: string | null } | null;
+      if (b?.code === "school_changed") announceSchoolChanged(b.activeSchoolId ?? null, "server");
     }
     return res;
   };
