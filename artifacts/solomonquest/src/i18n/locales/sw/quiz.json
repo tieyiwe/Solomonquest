@@ -86,6 +86,8 @@
     "noLimit": "Bila kikomo",
     "attemptLimit": "Idadi ya majaribio",
     "unlimited": "Bila kikomo",
+    "answersAfterLast": "Wanafunzi wanaona majibu sahihi baada ya jaribio lao la mwisho, alama zao zikishatolewa. Hadi hapo wanaona alama zao na majibu yao wenyewe.",
+    "answersNever": "Majaribio yakiwa bila kikomo, wanafunzi hawaonyeshwi kamwe majibu sahihi. Weka idadi ya majaribio kama ungependa wayaone baada ya jaribio la mwisho.",
     "releaseScores": "Toa alama mara moja",
     "releaseScoresHint": "Wanafunzi wanaona alama zao mara baada ya kuwasilisha",
     "noAnalytics": "Bado hakuna takwimu.",

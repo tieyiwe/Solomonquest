@@ -11,6 +11,7 @@
 //   node suites/quizzes/run.mjs [filter]
 import { makeCtx } from "../../realctx.mjs";
 import { alias } from "../../harness.mjs";
+import { gw } from "../../gateway.mjs";
 import { seedObject as coreSeed } from "../seed-core.mjs";
 
 const MC = (ok) => [{ id: "optA", text: "Alpha", is_correct: ok === "optA" }, { id: "optB", text: "Beta", is_correct: ok === "optB" }, { id: "optC", text: "Gamma", is_correct: ok === "optC" }];
@@ -125,7 +126,8 @@ await check("start: two bank draws differ between students but each attempt keep
   const notDrawn = ["bq1", "bq2", "bq3", "bq4", "bq5"].find((id) => !a.questions.some((q) => q.id === id));
   const r = ok(await call("PUT", `/quizzes/qb/attempts/${a.id}`, "s1", { answers: { ...answers, [notDrawn]: "optC" } }), "submit");
   expect(Number(r.earned_points) === 8 && Number(r.total_points) === 8 && r.status === "graded", `2 fixed (1 each) + 2 drawn (3 each) = 8: ${JSON.stringify({ e: r.earned_points, t: r.total_points, s: r.status })}`);
-  expect(r.question_results.length === 4 && !r.question_results.some((x) => x.question_id === notDrawn), "a question outside the draw was marked");
+  const marked = attemptRow(a.id).graded_answers;
+  expect(marked.length === 4 && !marked.some((x) => x.question_id === u(notDrawn)), "a question outside the draw was marked");
 });
 
 await check("start: only an enrolled student of the school they are working in; never a draft; parent, staff outside the course, supervisor, no-school account and the other school are refused", async () => {
@@ -249,6 +251,7 @@ await check("time limit: an attempt whose time ran out while the student was awa
 // ── marking ─────────────────────────────────────────────────────────────────
 
 await check("marking: choices, true/false and fill-in are marked at once (case and spaces ignored), written answers wait for the teacher, blanks score 0", async () => {
+  sql(`update quizzes set attempt_limit = 1 where id = '${u("qz")}'`); // the only attempt: the answers come with it
   const a = await start("s1");
   const r = ok(await call("PUT", `/quizzes/qz/attempts/${a.id}`, "s1", { answers: RIGHT }), "hand in");
   expect(r.status === "submitted" && r.needs_manual_grading === true, `written answers wait: ${r.status}`);
@@ -352,6 +355,70 @@ await check("held scores: the student sees neither score nor key at hand-in or i
   ok(await call("PUT", "/quizzes/qh", "tA", { release_scores_immediately: true }), "release");
   const after = ok(await call("GET", "/quizzes/qh/attempts", "s1"), "own list after release");
   expect(after.scores_released === true && Number(after.attempts[0].earned_points) === 1 && Number(after.attempts[0].total_points) === 2, `after release: ${JSON.stringify(after.attempts[0]).slice(0, 200)}`);
+});
+
+/** Anything that tells a student which answer is right, or which of theirs was. */
+const telling = (x) => /"correct_answer":"|"is_correct":(true|false)|isCorrect|QX_why|QX_secret/.test(JSON.stringify(x));
+
+await check("correct answers: only after the last allowed attempt, wherever the student looks; the score and their own answers are there all along", async () => {
+  sql(`update quiz_questions set explanation = 'QX_why it is so' where quiz_id in ('${u("qb")}', '${u("qz")}', '${u("qBeta")}')`);
+  const wrong = (a) => Object.fromEntries(a.questions.map((q) => [q.id, q.type === "true_false" ? (q.id === "b1" ? "False" : "True") : "optA"]));
+  // First of two: nothing tells, not at the start, the hand-in, the list, the quiz or the quiz list.
+  const a = await start("s1", "qb");
+  const r = ok(await call("PUT", `/quizzes/qb/attempts/${a.id}`, "s1", { answers: wrong(a) }), "hand in 1");
+  const everywhere = async () => [ok(await call("GET", "/quizzes/qb/attempts", "s1"), "list"), ok(await call("GET", "/quizzes/qb", "s1"), "quiz"), ok(await call("GET", "/quizzes?course_id=cA", "s1"), "quizzes")];
+  const looks = [a, r, ...(await everywhere())];
+  expect(!looks.some(telling), `told before the last attempt: ${looks.map(telling)}`);
+  const list = looks[2];
+  expect(r.answers_available === false && list.answers_available === false && list.review === null && r.question_results.length === 0, "said to be there already");
+  expect(Number(list.attempts[0].total_points) === 8 && Number(r.earned_points) === 0 && Object.keys(list.attempts[0].answers).length === 4 && list.attempts[0].graded_answers.every((g) => !("score" in g)), `score and own answers: ${JSON.stringify(list.attempts[0]).slice(0, 300)}`);
+  // While the last one is open: still nothing, also of the first.
+  const b = await start("s1", "qb");
+  expect(!telling(b) && !(await everywhere()).some(telling), "told while the last attempt was open");
+  const last = ok(await call("PUT", `/quizzes/qb/attempts/${b.id}`, "s1", { answers: wrong(b) }), "hand in 2");
+  expect(last.answers_available === true && last.question_results.length === 4 && last.question_results.every((x) => x.is_correct === false && x.correct_answer) && last.question_results.some((x) => x.explanation === "QX_why it is so"), `after the last: ${JSON.stringify(last.question_results)}`);
+  const after = ok(await call("GET", "/quizzes/qb/attempts", "s1"), "list");
+  expect(after.review.questions.length === 4 && after.review.results.every((x) => x.correct_answer && x.submitted_answer) && !/correct/i.test(JSON.stringify(after.review.questions)), `the review later: ${JSON.stringify(after.review).slice(0, 400)}`);
+  expect(JSON.stringify(after.review.questions.map((q) => q.id).sort()) === JSON.stringify(b.questions.map((q) => q.id).sort()), "the review is of the questions they were asked");
+  // A classmate with attempts left, a second attempt granted, and the quiz taken back for a while: closed.
+  const c = await start("s2", "qb"); ok(await call("PUT", `/quizzes/qb/attempts/${c.id}`, "s2", { answers: wrong(c) }), "hand in");
+  expect(!telling(ok(await call("GET", "/quizzes/qb/attempts", "s2"), "a classmate's list")), "a classmate with an attempt left was told");
+  sql(`update quizzes set is_published = false where id = '${u("qb")}'`);
+  expect(!telling((await call("GET", "/quizzes/qb/attempts", "s2")).json), "taken back for a while: told");
+  ok(await call("PUT", "/quizzes/qb", "tA", { is_published: true, attempt_limit: 3 }), "one more for all");
+  expect(!telling(ok(await call("GET", "/quizzes/qb/attempts", "s1"), "list")), "told with an attempt left again");
+  // The teacher always sees the key; a parent and someone from the other school see nothing at all.
+  expect(telling(ok(await call("GET", "/quizzes/qb/attempts", "tA"), "teacher's list")), "the teacher lost the marks");
+  for (const who of ["p1", "sup", "orph", "sB1", "tB", "adminB"]) { const x = await call("GET", "/quizzes/qb/attempts", who); expect(x.status >= 400 && !telling(x.json), `${who}: ${x.status}`); }
+});
+
+await check("correct answers: never by themselves with unlimited attempts, nor while the score is held; the limit set later opens them; not known how many are used: closed", async () => {
+  const a = await start("s1"); // qz: unlimited
+  const r = ok(await call("PUT", `/quizzes/qz/attempts/${a.id}`, "s1", { answers: { q1: "optA", q2: "False", q3: "Rome", q4: "QX mine" } }), "hand in");
+  sql(`update quizzes set due_date = now() - interval '1 day' where id = '${u("qz")}'`);
+  const list = ok(await call("GET", "/quizzes/qz/attempts", "s1"), "list");
+  expect(!telling(r) && !telling(list) && Number(r.earned_points) === 0 && list.attempts[0].waiting_for_mark === true, `unlimited: ${JSON.stringify(list).slice(0, 300)}`);
+  ok(await call("PATCH", `/quizzes/qz/attempts/${a.id}/grade`, "tA", { scores: { q4: 3 } }), "mark it");
+  const marked = ok(await call("GET", "/quizzes/qz/attempts", "s1"), "list").attempts[0];
+  expect(!telling(marked) && Number(marked.graded_answers.find((g) => g.question_id === "q4").score) === 3 && marked.waiting_for_mark === false, "the teacher's own mark is theirs to see");
+  ok(await call("PUT", "/quizzes/qz", "tA", { attempt_limit: 1 }), "a limit at last");
+  const open = ok(await call("GET", "/quizzes/qz/attempts", "s1"), "list");
+  expect(open.review.results.find((x) => x.question_id === "q1").correct_answer === "optB" && !/QX_secret_model_answer/.test(JSON.stringify(open)), "with a limit, used up");
+  // Held: one attempt of one, but the score isn't out.
+  const h = await start("s1", "qh");
+  const held = ok(await call("PUT", `/quizzes/qh/attempts/${h.id}`, "s1", { answers: { h1: "optA", h2: "True" } }), "hand in");
+  expect(!telling(held) && !telling(ok(await call("GET", "/quizzes/qh/attempts", "s1"), "list")), "a held quiz gave its answers");
+  ok(await call("PUT", "/quizzes/qh", "tA", { release_scores_immediately: true }), "release");
+  expect(ok(await call("GET", "/quizzes/qh/attempts", "s1"), "list").review.results.length === 2, "released: the review");
+  // The other school's student, their own quiz there; and the count of attempts not to be had.
+  sql(`update quizzes set attempt_limit = 1, release_scores_immediately = true where id = '${u("qBeta")}'`);
+  const b = await start("sB1", "qBeta");
+  ctx.allow500?.();
+  gw.failRest = (m, p) => m === "GET" && /quiz_attempts\?select=id%2Cstatus|quiz_attempts\?select=id,status/.test(p);
+  const blind = await call("PUT", `/quizzes/qBeta/attempts/${b.id}`, "sB1", { answers: {} });
+  gw.failRest = null;
+  expect(blind.status === 200 && blind.json.answers_available === false && !telling(blind.json), `not known: ${blind.status} ${blind.text.slice(0, 200)}`);
+  expect(ok(await call("GET", "/quizzes/qBeta/attempts", "sB1"), "list").answers_available === true, "opened again: there");
 });
 
 // ── limits and races ────────────────────────────────────────────────────────

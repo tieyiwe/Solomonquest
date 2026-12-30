@@ -81,7 +81,9 @@ interface AttemptInfo {
   /** An unfinished attempt (closed tab, reload): resumed, not restarted. */
   in_progress_attempt_id?: string | null;
   scores_released?: boolean;
-  attempts?: { status: string; earned_points: number | null; total_points: number | null; submitted_at: string | null }[];
+  /** Once no attempt is left: the latest one with the correct answers. */
+  review?: { questions: Record<string, any>[]; results: (QuestionResult & { submitted_answer?: unknown })[] } | null;
+  attempts?: { status: string; earned_points: number | null; total_points: number | null; submitted_at: string | null; waiting_for_mark?: boolean }[];
 }
 
 interface QuestionResult {
@@ -269,6 +271,118 @@ function TrueFalseInput({
           >
             {opt === "True" ? t("student.quiz.true") : t("student.quiz.false")}
           </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/**
+ * The questions with the student's own answers. The correct ones are only sent
+ * after the last attempt (`results` is empty until then); this says when.
+ */
+function QuizReview({ questions, answers, results, limited }: { questions: QuizQuestion[]; answers: Record<string, string>; results: QuestionResult[]; limited: boolean }) {
+  if (questions.length === 0) return null;
+  return (
+    <div className="space-y-4" data-testid="quiz-review">
+      <h2 className="text-xl font-bold">{t("student.quiz.review")}</h2>
+      {results.length === 0 && (
+        <p className="text-sm text-muted-foreground" data-testid="quiz-answers-later">
+          {limited ? t("student.quiz.answersAfterLast") : t("student.quiz.answersNever")}
+        </p>
+      )}
+      {questions.map((q, idx) => {
+        const qResult = results.find((r) => r.question_id === q.id);
+        const userAnswer = answers[q.id];
+
+        return (
+          <Card
+            key={q.id}
+            className={cn(
+              "border-l-4",
+              qResult?.is_correct === true
+                ? "border-l-success"
+                : qResult?.is_correct === false
+                ? "border-l-destructive"
+                : "border-l-muted"
+            )}
+          >
+            <CardHeader className="pb-2 p-4 sm:p-6 sm:pb-2">
+              <div className="flex items-start gap-3">
+                <span className="text-xs font-bold text-muted-foreground mt-0.5 shrink-0">
+                  {t("student.quiz.qn", { n: idx + 1 })}
+                </span>
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm font-medium text-foreground break-words">
+                    {q.question_text}
+                  </p>
+                  <div className="flex flex-wrap items-center gap-2 mt-1">
+                    <span className="text-xs text-muted-foreground">{t("student.assignments.pts", { count: q.points })}</span>
+                    {qResult?.is_correct === true && (
+                      <span className="text-xs text-success font-medium flex items-center gap-0.5">
+                        <CheckCircle2 className="h-3 w-3" aria-hidden="true" /> {t("student.quiz.correct")}
+                      </span>
+                    )}
+                    {qResult?.is_correct === false && (
+                      <span className="text-xs text-destructive font-medium flex items-center gap-0.5">
+                        <XCircle className="h-3 w-3" aria-hidden="true" /> {t("student.quiz.incorrect")}
+                      </span>
+                    )}
+                  </div>
+                </div>
+              </div>
+            </CardHeader>
+            <CardContent className="p-4 pt-0 sm:p-6 sm:pt-0 space-y-2">
+              {q.question_type === "multiple_choice" && (
+                <MultipleChoiceInput
+                  question={q}
+                  value={userAnswer ?? ""}
+                  onChange={() => {}}
+                  result={qResult}
+                  showResults
+                />
+              )}
+              {q.question_type === "true_false" && (
+                <TrueFalseInput
+                  question={q}
+                  value={userAnswer ?? ""}
+                  onChange={() => {}}
+                  result={qResult}
+                  showResults
+                />
+              )}
+              {(q.question_type === "short_answer" ||
+                q.question_type === "essay" ||
+                q.question_type === "fill_blank") && (
+                <div className="space-y-2">
+                  <div className="bg-muted/40 rounded-lg p-3">
+                    <p className="text-xs text-muted-foreground mb-1">{t("student.quiz.yourAnswer")}</p>
+                    <p className="text-sm whitespace-pre-wrap break-words">{userAnswer || t("student.quiz.noAnswer")}</p>
+                  </div>
+                  {qResult?.correct_answer && (
+                    <div className="bg-success/10 rounded-lg p-3">
+                      <p className="text-xs text-success mb-1 font-medium">
+                        {t("student.quiz.correctAnswer")}
+                      </p>
+                      <p className="text-sm text-success break-words">
+                        {qResult.correct_answer}
+                      </p>
+                    </div>
+                  )}
+                </div>
+              )}
+              {(qResult?.explanation || q.explanation) && (
+                <div className="bg-primary/10 rounded-lg p-3 mt-2">
+                  <p className="text-xs text-primary font-medium mb-1">
+                    {t("student.quiz.explanation")}
+                  </p>
+                  <p className="text-sm text-primary break-words">
+                    {qResult?.explanation || q.explanation}
+                  </p>
+                </div>
+              )}
+            </CardContent>
+          </Card>
         );
       })}
     </div>
@@ -864,7 +978,9 @@ export default function StudentQuizTake() {
       (result.score != null && result.max_score
         ? Math.round((result.score / result.max_score) * 100)
         : null);
-    const passed = percentage != null && percentage >= (quiz?.passing_score ?? 70);
+    // Written answers without a mark yet: the points so far are no result.
+    const waiting = result.needs_manual_grading === true;
+    const passed = !waiting && percentage != null && percentage >= (quiz?.passing_score ?? 70);
 
     return (
       <StudentLayout>
@@ -874,7 +990,7 @@ export default function StudentQuizTake() {
             <div
               className={cn(
                 "h-20 w-20 rounded-full flex items-center justify-center mx-auto mb-4",
-                showScore
+                showScore && !waiting
                   ? passed
                     ? "bg-success/10 "
                     : "bg-warning/10 "
@@ -882,7 +998,7 @@ export default function StudentQuizTake() {
               )}
               aria-hidden="true"
             >
-              {showScore ? (
+              {showScore && !waiting ? (
                 passed ? (
                   <Award className="h-10 w-10 text-success" />
                 ) : (
@@ -895,7 +1011,12 @@ export default function StudentQuizTake() {
             <h1 className="text-2xl sm:text-3xl font-bold text-foreground">{t("student.quiz.submittedTitle")}</h1>
             <p className="text-muted-foreground mt-2 break-words">{quiz.title}</p>
 
-            {showScore && result.score != null ? (
+            {showScore && waiting && result.score != null ? (
+              <div className="mt-6 space-y-3" data-testid="quiz-result-waiting">
+                <Badge variant="secondary" className="text-sm px-4 py-1">{t("common.quizWaiting")}</Badge>
+                <p className="text-lg text-muted-foreground">{t("student.quiz.pointsSoFar", { score: result.score, max: result.max_score })}</p>
+              </div>
+            ) : showScore && result.score != null ? (
               <div className="mt-6 space-y-3">
                 <div className="text-5xl font-black text-foreground tabular-nums">{percentage}%</div>
                 <p className="text-lg text-muted-foreground">
@@ -932,104 +1053,8 @@ export default function StudentQuizTake() {
             )}
           </div>
 
-          {showScore && result.question_results && result.question_results.length > 0 && (
-            <div className="space-y-4">
-              <h2 className="text-xl font-bold">{t("student.quiz.review")}</h2>
-              {quiz.questions.map((q, idx) => {
-                const qResult = result.question_results?.find((r) => r.question_id === q.id);
-                const userAnswer = answers[q.id];
-
-                return (
-                  <Card
-                    key={q.id}
-                    className={cn(
-                      "border-l-4",
-                      qResult?.is_correct === true
-                        ? "border-l-success"
-                        : qResult?.is_correct === false
-                        ? "border-l-destructive"
-                        : "border-l-muted"
-                    )}
-                  >
-                    <CardHeader className="pb-2 p-4 sm:p-6 sm:pb-2">
-                      <div className="flex items-start gap-3">
-                        <span className="text-xs font-bold text-muted-foreground mt-0.5 shrink-0">
-                          {t("student.quiz.qn", { n: idx + 1 })}
-                        </span>
-                        <div className="flex-1 min-w-0">
-                          <p className="text-sm font-medium text-foreground break-words">
-                            {q.question_text}
-                          </p>
-                          <div className="flex flex-wrap items-center gap-2 mt-1">
-                            <span className="text-xs text-muted-foreground">{t("student.assignments.pts", { count: q.points })}</span>
-                            {qResult?.is_correct === true && (
-                              <span className="text-xs text-success font-medium flex items-center gap-0.5">
-                                <CheckCircle2 className="h-3 w-3" aria-hidden="true" /> {t("student.quiz.correct")}
-                              </span>
-                            )}
-                            {qResult?.is_correct === false && (
-                              <span className="text-xs text-destructive font-medium flex items-center gap-0.5">
-                                <XCircle className="h-3 w-3" aria-hidden="true" /> {t("student.quiz.incorrect")}
-                              </span>
-                            )}
-                          </div>
-                        </div>
-                      </div>
-                    </CardHeader>
-                    <CardContent className="p-4 pt-0 sm:p-6 sm:pt-0 space-y-2">
-                      {q.question_type === "multiple_choice" && (
-                        <MultipleChoiceInput
-                          question={q}
-                          value={userAnswer ?? ""}
-                          onChange={() => {}}
-                          result={qResult}
-                          showResults
-                        />
-                      )}
-                      {q.question_type === "true_false" && (
-                        <TrueFalseInput
-                          question={q}
-                          value={userAnswer ?? ""}
-                          onChange={() => {}}
-                          result={qResult}
-                          showResults
-                        />
-                      )}
-                      {(q.question_type === "short_answer" ||
-                        q.question_type === "essay" ||
-                        q.question_type === "fill_blank") && (
-                        <div className="space-y-2">
-                          <div className="bg-muted/40 rounded-lg p-3">
-                            <p className="text-xs text-muted-foreground mb-1">{t("student.quiz.yourAnswer")}</p>
-                            <p className="text-sm whitespace-pre-wrap break-words">{userAnswer || t("student.quiz.noAnswer")}</p>
-                          </div>
-                          {qResult?.correct_answer && (
-                            <div className="bg-success/10 rounded-lg p-3">
-                              <p className="text-xs text-success mb-1 font-medium">
-                                {t("student.quiz.correctAnswer")}
-                              </p>
-                              <p className="text-sm text-success break-words">
-                                {qResult.correct_answer}
-                              </p>
-                            </div>
-                          )}
-                        </div>
-                      )}
-                      {(qResult?.explanation || q.explanation) && (
-                        <div className="bg-primary/10 rounded-lg p-3 mt-2">
-                          <p className="text-xs text-primary font-medium mb-1">
-                            {t("student.quiz.explanation")}
-                          </p>
-                          <p className="text-sm text-primary break-words">
-                            {qResult?.explanation || q.explanation}
-                          </p>
-                        </div>
-                      )}
-                    </CardContent>
-                  </Card>
-                );
-              })}
-            </div>
+          {showScore && (
+            <QuizReview questions={quiz.questions} answers={answers} results={result.question_results ?? []} limited={quiz.attempt_limit != null} />
           )}
 
           <div className="flex flex-wrap justify-center gap-2">
@@ -1102,7 +1127,9 @@ export default function StudentQuizTake() {
               {lastScored && (
                 <div className="flex items-center gap-2 text-sm bg-muted/40 rounded-lg px-4 py-3" data-testid="quiz-last-score">
                   <Award className="h-4 w-4 text-primary shrink-0" aria-hidden="true" />
-                  {t("student.quiz.lastScore", { score: lastScored.earned_points, max: lastScored.total_points })}
+                  {lastScored.waiting_for_mark
+                    ? `${t("common.quizWaiting")}. ${t("student.quiz.pointsSoFar", { score: lastScored.earned_points, max: lastScored.total_points })}`
+                    : t("student.quiz.lastScore", { score: lastScored.earned_points, max: lastScored.total_points })}
                 </div>
               )}
 
@@ -1143,6 +1170,15 @@ export default function StudentQuizTake() {
               )}
             </CardContent>
           </Card>
+
+          {attemptInfo?.review && (
+            <QuizReview
+              questions={attemptInfo.review.questions.map(normalizeQuestion)}
+              answers={Object.fromEntries(attemptInfo.review.results.map((r) => [r.question_id, r.submitted_answer == null ? "" : String(r.submitted_answer)]))}
+              results={attemptInfo.review.results}
+              limited
+            />
+          )}
         </div>
       </StudentLayout>
     );

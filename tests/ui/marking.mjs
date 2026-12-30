@@ -347,4 +347,65 @@ export async function markingJourneys(env) {
     await c.close();
     expect(issues.length === 0, issues.join("\n     "));
   });
+
+  await check("marking: a quiz: the correct answers come after the last attempt, on the result and when it is opened again; one that waits for a mark is said to wait, also on the transcript, the report and in the gradebook", async () => {
+    const issues = [], Q = "0c000000-0000-4000-8000-0000000000e1", E = Q.replace(/e1$/, "e2"), B = Q.replace(/e1$/, "e3");
+    const wipe = () => sql(`delete from quizzes where id in ('${Q}', '${B}')`);
+    wipe();
+    sql(`insert into quizzes (id, course_id, title, is_published, attempt_limit, release_scores_immediately) values ('${Q}', '${u("cA")}', 'QX_two_tries', true, 2, true), ('${B}', '${u("cA")}', 'QX_no_limit', true, null, true);
+         insert into quiz_questions (id, quiz_id, type, question_type, question, question_text, points, correct_answer, explanation, order_index, options) values
+           ('${E}', '${Q}', 'multiple_choice', 'multiple_choice', 'QX_pick', 'QX_pick', 2, '"b"', 'QX_because', 0, '[{"id":"a","text":"QX_first"},{"id":"b","text":"QX_second"}]'),
+           ('${E.replace(/e2$/, "e4")}', '${Q}', 'essay', 'essay', 'QX_tell', 'QX_tell', 8, null, null, 1, null)`);
+    try {
+      for (const [dev, width, lang] of [["Pixel 5", 360, "pt"], ["Desktop", 0, "en"]]) {
+        sql(`delete from quiz_attempts where quiz_id = '${Q}'`);
+        const { c, page } = await open("s1", { dev, width, lang });
+        const fits = async (where) => { const m = await measure(page); if (m.off.length || m.cut?.length) issues.push(`${dev}, ${where}: ${JSON.stringify(m).slice(0, 300)}`); };
+        for (const n of [1, 2]) {
+          await page.goto(BASE + `/dashboard/student/quizzes/${Q}`, { waitUntil: "load" });
+          await page.locator("button.w-full.min-h-12").first().click();
+          await page.getByText("QX_first").click();
+          await page.locator('nav button:visible').filter({ hasText: "2" }).first().click();
+          await page.locator("textarea").first().fill("QX_mine");
+          await page.getByRole("button", { name: /^(submit quiz|enviar questionário)$/i }).first().click();
+          if (!width) await page.getByRole("alertdialog").getByRole("button", { name: /^(submit quiz|enviar questionário)$/i }).click();
+          const review = page.getByTestId("quiz-review"); await review.waitFor();
+          const text = await review.innerText(), told = (await review.locator("svg.text-success, .border-success").count()) + (await review.locator(".text-destructive, .border-destructive, .border-l-destructive").count());
+          if (!/QX_mine/.test(text)) issues.push(`${dev}, attempt ${n}: their own answer isn't there`);
+          if (n === 1 && (told || /QX_because/.test(text) || !(await page.getByTestId("quiz-answers-later").count()))) issues.push(`${dev}: the first attempt tells: ${told} ${text}`);
+          if (n === 2 && (!told || !/QX_because/.test(text) || (await page.getByTestId("quiz-answers-later").count()))) issues.push(`${dev}: the last attempt doesn't tell: ${told} ${text}`);
+          if (!(await page.getByTestId("quiz-result-waiting").count())) issues.push(`${dev}: the result isn't said to wait`);
+          await fits(`result ${n}`);
+        }
+        await page.goto(BASE + `/dashboard/student/quizzes/${Q}`, { waitUntil: "load" });
+        const again = page.getByTestId("quiz-review"); await again.waitFor();
+        if (!/QX_because/.test(await again.innerText()) || !/QX_mine/.test(await again.innerText())) issues.push(`${dev}: opened again: ${await again.innerText()}`);
+        await fits("opened again");
+        const waiting = lang === "pt" ? /aguardando correção/i : /waiting for marking/i;
+        for (const path of ["/dashboard/student/transcript", `/reports/students/${u("s1")}`, "/dashboard/student/quizzes", "/dashboard/student"]) {
+          await page.goto(BASE + path, { waitUntil: "load" });
+          await page.getByText(waiting).first().waitFor({ timeout: 9000 }).catch(() => issues.push(`${dev}, ${path}: not said to wait`));
+          await fits(path);
+        }
+        c.__problems.length = 0; await c.close();
+        const t = await open("tA", { dev, width, lang });
+        const fitsT = async (where) => { const m = await measure(t.page); if (m.off.length) issues.push(`${dev}, ${where}: ${JSON.stringify(m.off).slice(0, 300)}`); };
+        await t.page.goto(BASE + "/dashboard/teacher/gradebook", { waitUntil: "load" });
+        await t.page.getByRole("main").getByRole("combobox").first().click();
+        await t.page.getByRole("option", { name: /Biology/ }).click();
+        await t.page.getByText(waiting).first().waitFor({ timeout: 9000 }).catch(() => issues.push(`${dev}, gradebook: not said to wait`));
+        await fitsT("gradebook");
+        // The teacher is told when the answers are shown: on both kinds of quiz.
+        for (const [title, words] of [["QX_two_tries", /after their last attempt|depois da última tentativa/i], ["QX_no_limit", /never shown|nunca veem/i]]) {
+          await t.page.goto(BASE + "/dashboard/teacher/quiz-builder", { waitUntil: "load" });
+          await t.page.getByRole("button", { name: new RegExp(title) }).first().click();
+          const hint = t.page.getByTestId("quiz-answers-hint").first(); await hint.waitFor();
+          if (!words.test(await hint.innerText())) issues.push(`${dev}, ${title}: ${await hint.innerText()}`);
+          await fitsT(`the settings of ${title}`);
+        }
+        t.c.__problems.length = 0; await t.c.close();
+      }
+    } finally { wipe(); }
+    expect(issues.length === 0, issues.join("\n     "));
+  });
 }

@@ -578,9 +578,13 @@ function CreateQuizForm({ courses, defaultCourseId, onCreated, onCancel }: Creat
                 value={attemptLimit}
                 onChange={(e) => setAttemptLimit(e.target.value)}
                 placeholder={t("quiz.builder.unlimited")}
+                aria-describedby="quiz-answers-hint"
               />
             </div>
           </div>
+          <p id="quiz-answers-hint" className="text-xs text-muted-foreground" data-testid="quiz-answers-hint">
+            {attemptLimit ? t("quiz.builder.answersAfterLast") : t("quiz.builder.answersNever")}
+          </p>
           <ScheduleFields
             idPrefix="quiz"
             start={startsAt}
@@ -1139,9 +1143,9 @@ function QuizDetail({ quiz, onPublished, onDeleted }: QuizDetailProps) {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-start justify-between gap-4">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
         <div>
-          <h2 className="text-xl font-bold">{quiz.title}</h2>
+          <h2 className="text-xl font-bold break-words">{quiz.title}</h2>
           {quiz.description && (
             <p className="text-sm text-muted-foreground mt-0.5">{quiz.description}</p>
           )}
@@ -1164,8 +1168,11 @@ function QuizDetail({ quiz, onPublished, onDeleted }: QuizDetailProps) {
           <div className="mt-1 text-xs text-muted-foreground">
             <ScheduleLine availableFrom={quiz.available_from} dueDate={quiz.due_date} />
           </div>
+          <p className="mt-1 text-xs text-muted-foreground" data-testid="quiz-answers-hint">
+            {quiz.attempt_limit ? t("quiz.builder.answersAfterLast") : t("quiz.builder.answersNever")}
+          </p>
         </div>
-        <div className="flex shrink-0 flex-wrap justify-end gap-2">
+        <div className="flex flex-wrap gap-2 sm:shrink-0 sm:justify-end">
           {!quiz.is_published && (
             <Button onClick={handlePublish} disabled={publishing}>
               {publishing && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
