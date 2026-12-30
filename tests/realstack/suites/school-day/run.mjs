@@ -154,6 +154,17 @@ await check("income and expenses: a period runs from the school's first midnight
   expect((await mine("2027-04-02T06:00:00Z")) === 0, "April in LA: it was March's");
 });
 
+await check("an application fee confirmed as received on a day counts on that day, also where noon in UTC is already tomorrow (Auckland)", async () => {
+  for (const z of ["Pacific/Auckland", LA, null]) {
+    zone(z); sql(`delete from manual_payment_reports; delete from student_applications`);
+    const app = one(`insert into student_applications (school_id, applicant_id, status, kind, fee_status, fee_amount_cents, fee_currency) values ('${u("sA")}', '${u("s3")}', 'submitted', 'application', 'awaiting_payment', 2500, 'usd') returning id`).split("\n")[0];
+    const rep = one(`insert into manual_payment_reports (school_id, payer_id, student_id, purpose, application_id, amount_cents, currency, status, memo_code, created_at) values ('${u("sA")}', '${u("s3")}', '${u("s3")}', 'application_fee', '${app}', 2500, 'usd', 'pending', 'SQ-DAY${++seq}', '2027-01-05T03:00:00Z') returning id`).split("\n")[0];
+    ok(await at("2027-01-06T03:00:00Z", () => call("POST", `/accounting/zelle/reports/${rep}/confirm`, "adminA", { receivedOn: "2027-01-05" })), `${z}: confirm`);
+    const day = (d) => call("GET", `/accounting/summary?from=${d}&to=${d}`, "adminA").then((r) => ok(r, "summary").currencies.find((c) => c.currency === "usd")?.applicationFeesCents ?? 0);
+    expect((await day("2027-01-05")) === 2500 && (await day("2027-01-06")) === 0, `${z}: kept as ${one(`select fee_paid_at from student_applications`)}`);
+  }
+});
+
 await check("a finished program: admins are told once the day is over at the school, not before; once, also when the zone changes; without a zone from noon UTC the day after", async () => {
   const end = (d) => sql(`delete from notifications; delete from notification_events; update programs set start_date = '2027-01-01', end_date = '${d}' where id = '${u("pA")}'`);
   const run = (iso) => at(iso, async () => { ok(await cron(), "run"); await settle(300); });

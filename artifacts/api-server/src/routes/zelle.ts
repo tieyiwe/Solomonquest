@@ -1,4 +1,4 @@
-import { addDays, dayIn, latestPaidOn, schoolToday, schoolZone } from "../lib/schoolDay";
+import { addDays, dayIn, dayNoon, latestPaidOn, schoolToday, schoolZone } from "../lib/schoolDay";
 import { nothingToPayFor } from "../lib/closedPrograms";
 import { Router, type IRouter, type Response } from "express";
 import rateLimit from "express-rate-limit";
@@ -853,7 +853,7 @@ router.post("/accounting/zelle/reports/:id/confirm", requireAuth, async (req: Au
       if (feeApp?.fee_status === "awaiting_payment" && feeApp.fee_stripe_session_id) await confirmFeeCheckout(feeApp as Record<string, unknown>);
       paid = await markApplicationFeePaid(report.application_id as string, {
         method: "zelle",
-        paidAt: `${receivedOn}T12:00:00.000Z`,
+        paidAt: dayNoon(zone, receivedOn),
         reference,
         notifyAdmins: false,
       });

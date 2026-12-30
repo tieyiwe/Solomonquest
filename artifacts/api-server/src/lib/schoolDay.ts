@@ -37,7 +37,10 @@ export async function schoolZones(ids: string[]): Promise<Map<string, Zone>> {
   const out = new Map<string, Zone>(ids.map((id) => [id, null]));
   const wanted = [...out.keys()].filter(Boolean);
   for (let i = 0; i < wanted.length; i += 200) {
-    const { data, error } = await supabaseAdmin.from("schools").select("id, time_zone").in("id", wanted.slice(i, i + 200));
+    const read = () => supabaseAdmin.from("schools").select("id, time_zone").in("id", wanted.slice(i, i + 200));
+    let { data, error } = await read();
+    // One request that didn't get through is asked again: the day is read in the middle of thank-yous and receipts.
+    if (error && !missingTimeZone(error)) ({ data, error } = await read());
     if (missingTimeZone(error)) return out;
     if (error) throw new Error(error.message);
     for (const s of data ?? []) out.set(s.id as string, readTimeZone(s.time_zone));
@@ -70,6 +73,9 @@ export function dayStart(zone: Zone, day: string): string {
   const [y, m, d] = day.split("-").map(Number);
   return zonedTimeToUtc(y, m, d, 0, 0, zone).toISOString();
 }
+
+/** The instant kept for something known only by its day: noon there (noon UTC is already tomorrow in Auckland). */
+export const dayNoon = (zone: Zone, day: string): string => new Date(Date.parse(dayStart(zone, day)) + 12 * 3600_000).toISOString();
 
 export function addDays(day: string, n: number): string {
   return new Date(Date.parse(`${day}T00:00:00.000Z`) + n * 86_400_000).toISOString().slice(0, 10);
