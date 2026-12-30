@@ -230,7 +230,12 @@
     "contactToPay": "Wasiliana na {{school}} ili ulipe ada ya maombi.",
     "privateLink": "Kiungo cha ukurasa huu ni cha faragha: yeyote aliye nacho anaweza kuona hali ya ombi lako. Usikishiriki.",
     "unreachableTitle": "Hatukuweza kupakia ombi lako",
-    "unreachableBody": "Ukurasa haukuweza kufunguliwa sasa hivi. Angalia mtandao wako kisha ujaribu tena baada ya muda mfupi. Kiungo chako hakijabadilika."
+    "unreachableBody": "Ukurasa haukuweza kufunguliwa sasa hivi. Angalia mtandao wako kisha ujaribu tena baada ya muda mfupi. Kiungo chako hakijabadilika.",
+    "expiredTitle": "Imefungwa ili kulinda taarifa zako",
+    "expiredBody": "Ukurasa huu haukutumika kwa dakika 30, kwa hiyo taarifa zako zimefutwa kwenye kifaa hiki. Ili kuona ombi lako tena, fungua kiungo cha faragha kilicho kwenye barua pepe ya \"ombi limepokelewa\", au kibandike hapa.",
+    "linkLabel": "Kiungo cha faragha kutoka barua pepe yako",
+    "linkOpen": "Fungua ombi langu",
+    "linkWrong": "Hicho si kiungo cha faragha. Nakili kiungo chote kutoka kwenye barua pepe."
   },
   "standalone": {
     "eyebrow": "Jiunge na kozi",

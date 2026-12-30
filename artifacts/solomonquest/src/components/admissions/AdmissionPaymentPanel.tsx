@@ -80,13 +80,17 @@ export function AdmissionPaymentNotice({ quote, sponsoring, testId = "admission-
  * shows (the server refuses a checkout without it too). Stripe returns to
  * this page with ?paid=success|cancelled.
  */
-export function AdmissionPaymentPanel({ payment, applicationStatus, school, student, call, refresh }: {
+export function AdmissionPaymentPanel({ payment, applicationStatus, school, student, call, refresh, onBusy, onLeave }: {
   payment: PayerPayment;
   applicationStatus: string;
   school: string;
   student: string;
   call: Call;
   refresh: () => Promise<unknown>;
+  /** A payment is being started or checked. */
+  onBusy?: (busy: boolean) => void;
+  /** Just before leaving for the payment page. */
+  onLeave?: () => void;
 }) {
   const search = useSearch();
   const [agreed, setAgreed] = useState(false);
@@ -94,6 +98,8 @@ export function AdmissionPaymentPanel({ payment, applicationStatus, school, stud
   const [checking, setChecking] = useState(false);
   const [unconfirmed, setUnconfirmed] = useState(false);
   const handledReturn = useRef(false);
+  const working = busy || checking;
+  useEffect(() => { onBusy?.(working); }, [working, onBusy]);
   const amount = formatMoneyCents(payment.amountCents, payment.currency);
 
   useEffect(() => {
@@ -134,6 +140,7 @@ export function AdmissionPaymentPanel({ payment, applicationStatus, school, stud
     try {
       const r = await call(what);
       if (r.ok && what === "checkout" && r.body.url) {
+        onLeave?.();
         window.location.href = r.body.url;
         return;
       }

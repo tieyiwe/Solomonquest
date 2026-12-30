@@ -26,24 +26,6 @@ export interface GuestIdentity {
 }
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const STATUS_KEY = "sq_application_status";
-
-/** Keeps a guest application's status token in this tab (for the trip to Stripe and back). */
-export function rememberStatusToken(token: string): void {
-  try {
-    sessionStorage.setItem(STATUS_KEY, token);
-  } catch {
-    /* private mode: the link in the email still works */
-  }
-}
-
-export function recalledStatusToken(): string | null {
-  try {
-    return sessionStorage.getItem(STATUS_KEY);
-  } catch {
-    return null;
-  }
-}
 
 interface ServerError {
   code?: string;

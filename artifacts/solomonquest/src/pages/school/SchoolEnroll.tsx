@@ -18,7 +18,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "sonner";
 import { AlertCircle, ArrowLeft, BookOpen, CheckCircle2, CreditCard, Landmark, Loader2, Mail, ShieldCheck } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
-import { GuestDetailsStep, rememberStatusToken, type GuestIdentity } from "@/components/admissions/GuestDetailsStep";
+import { GuestDetailsStep, type GuestIdentity } from "@/components/admissions/GuestDetailsStep";
+import { rememberStatusToken } from "@/lib/statusLink";
 import { api, ApiError } from "@/lib/admissions";
 import { enrollErrorText, enrollPriceText, enrollRestText, fetchStandaloneCourses, type StandaloneCourse } from "@/lib/standalone";
 import { switchActiveSchool } from "@/lib/memberships";
@@ -147,6 +148,7 @@ export default function SchoolEnroll() {
           : await api<{ url?: string }>(`/applications/${r.id}/fee-checkout`, { method: "POST" }).then((b) => ({ ok: true, body: b as { url?: string; code?: string } }));
         if (co.ok && co.body.url) {
           leaving();
+          if (isGuest && r.statusToken) rememberStatusToken(r.statusToken, true);
           window.location.href = co.body.url;
           return;
         }

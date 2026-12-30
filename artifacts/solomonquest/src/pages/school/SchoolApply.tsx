@@ -46,7 +46,8 @@ import { day } from "@/components/accounting/shared";
 import { getLocale, t } from "@/i18n";
 import { formatMoneyCents } from "@/i18n/format";
 import { CreditCard, Layers, MailCheck, ShieldCheck } from "lucide-react";
-import { GuestDetailsStep, rememberStatusToken, type GuestIdentity } from "@/components/admissions/GuestDetailsStep";
+import { GuestDetailsStep, type GuestIdentity } from "@/components/admissions/GuestDetailsStep";
+import { rememberStatusToken } from "@/lib/statusLink";
 
 import { EMPTY_SPONSOR, SponsorStep, sponsorMissing, sponsorPercent, sponsorshipPayload, type SponsorDraft } from "@/components/giving/SponsorStep";
 import { fetchPublicGiving, givingErrorText, moneyText, relationshipLabel, shareCents } from "@/lib/giving";
@@ -830,6 +831,7 @@ export default function SchoolApply() {
           const { url } = (await co.json().catch(() => ({}))) as { url?: string | null };
           if (co.ok && url) {
             leaving();
+            rememberStatusToken(body.statusToken, true);
             window.location.href = url;
             return;
           }
