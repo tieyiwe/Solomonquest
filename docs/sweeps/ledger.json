@@ -3771,7 +3771,8 @@
   "\"Last saved\" kept after a save that failed": null,
   "A text file read as UTF-8 only": null,
   "A time limit around a test runner that leaves its child running": null,
-  "A card that is only there on some days, or at some hours": null
+  "A card that is only there on some days, or at some hours": null,
+  "A test that moves time back an hour, run just after midnight": null
  },
  "runs": [
   {

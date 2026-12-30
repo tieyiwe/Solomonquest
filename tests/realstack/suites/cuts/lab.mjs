@@ -62,6 +62,12 @@ process.env.STRIPE_WEBHOOK_SECRET = WHSEC;
 process.env.DIGEST_EMAIL_DELAY_MS ??= "0";
 reset.quick = true;
 
+// "An hour passes" by moving every time back: just after midnight that is yesterday, and what falls due
+// a month from then is a day earlier too. Near midnight those two days count as one.
+const DAY = /\b\d{4}-\d{2}-\d{2}\b/g;
+const nearMidnight = [23, 0, 1].includes(new Date().getUTCHours());
+const theseDays = new Set([-1, 0, 1].map((d) => new Date(Date.now() + d * 86400000).toISOString().slice(8, 10)));
+const sameDay = (d) => (nearMidnight && theseDays.has(d.slice(8)) ? "<day>" : d);
 const today = (d = 0) => new Date(Date.now() + d * 86400000).toISOString().slice(0, 10);
 export { today };
 
@@ -159,7 +165,7 @@ export function picture(skip = null) {
   for (const [t, rows] of Object.entries(raw)) for (const r of rows ?? []) {
     const flat = Object.entries(r)
       .filter(([k, v]) => v !== null && !VOLATILE.test(k) && !(k === "id" && !A.toA.has(v)) && k !== "updated_at" && k !== "last_seen_at")
-      .map(([k, v]) => `${k}=${(typeof v === "string" ? v : JSON.stringify(v)).replace(UUID, (id) => who.get(id) ?? A.toA.get(id) ?? "<id>").replace(STAMP, "<when>").replace(/R-\d{8}-[0-9A-F]{8}/g, "<receipt>")}`)
+      .map(([k, v]) => `${k}=${(typeof v === "string" ? v : JSON.stringify(v)).replace(UUID, (id) => who.get(id) ?? A.toA.get(id) ?? "<id>").replace(STAMP, "<when>").replace(DAY, sameDay).replace(/R-\d{8}-[0-9A-F]{8}/g, "<receipt>")}`)
       .join(" ");
     const line = `${t}: ${flat}`;
     if (!skip?.test(line)) out.push(line);
