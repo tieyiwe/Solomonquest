@@ -37,6 +37,8 @@ function archive(school) {
 }
 function membership(user, school, role, ago) {
   sql(`insert into public.school_memberships (user_id, school_id, role, created_at) values ('${u(user)}','${u(school)}','${role}', now() - interval '${ago}') on conflict (user_id, school_id) do update set role=excluded.role, created_at=excluded.created_at`);
+  // A role is held since it was given; a membership back-dated here takes its role along.
+  sql(`update public.school_member_roles set created_at = now() - interval '${ago}' where user_id='${u(user)}' and school_id='${u(school)}' and role='${role}'`);
 }
 
 await check("owner of an ARCHIVED school can be deleted; the archive stays, restorable, without owner", async () => {
