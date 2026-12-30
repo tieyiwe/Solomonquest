@@ -982,5 +982,18 @@ select * from (values
   , ('courses-door.sql: a suspended or deleted school''s courses can''t be read straight from the database',
     exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'courses' and policyname = 'lockdown_courses_select_staff' and qual like '%role_feature_on%')
     and (select count(*) = 1 from pg_policies where schemaname = 'public' and tablename = 'courses' and permissive = 'PERMISSIVE'))
+  , ('privacy-year.sql: notices about a deleted account go with it; assistant messages and old e-mail addresses are kept for one year',
+    to_regprocedure('public.sq_forget_notices(uuid[])') is not null
+    and to_regprocedure('public.sq_forget_notices_trigger()') is not null
+    and exists (select 1 from pg_trigger where tgname = 'profiles_forget_notices' and not tgisinternal)
+    and to_regprocedure('public.sq_no_addresses(text)') is not null and to_regprocedure('public.sq_no_addresses(jsonb)') is not null
+    and to_regprocedure('public.sq_address_print(uuid, text)') is not null
+    and to_regprocedure('public.sq_privacy_year()') is not null
+    and coalesce(not has_function_privilege('anon', to_regprocedure('public.sq_forget_notices(uuid[])'), 'execute'), false)
+    and coalesce(not has_function_privilege('authenticated', to_regprocedure('public.sq_forget_notices(uuid[])'), 'execute'), false)
+    and coalesce(not has_function_privilege('authenticated', to_regprocedure('public.sq_privacy_year()'), 'execute'), false)
+    and (select count(*) = 2 from pg_proc where pronamespace = 'public'::regnamespace and proname in ('purge_user', 'purge_test_users') and prosrc like '%sq_forget_notices%')
+    and exists (select 1 from pg_proc where oid = to_regprocedure('public.run_retention_cleanup()') and prosrc like '%sq_privacy_year%')
+    and to_regclass('public.agent_conversations_created_idx') is not null)
 ) as checks(migration, ok)
 order by ok asc, migration;

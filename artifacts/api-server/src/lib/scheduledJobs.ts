@@ -50,9 +50,13 @@ export interface ScheduledRunResult {
   programReminders: number;
   applicationsOpened: number;
   waitlistTold: number;
-  retention: { notifications_deleted: number; usage_events_deleted: number } | "skipped" | "not_due" | "unavailable";
+  retention: RetentionCounts | "skipped" | "not_due" | "unavailable";
   ms: number;
 }
+
+/** What run_retention_cleanup() counts; the last three are kept for a year (0 until privacy-year.sql has run). */
+const RETENTION_COUNTS = ["notifications_deleted", "usage_events_deleted", "assistant_messages_deleted", "audit_addresses_removed", "past_grade_addresses_removed"] as const;
+type RetentionCounts = Record<(typeof RETENTION_COUNTS)[number], number>;
 
 const CATCH_UP_MIN_INTERVAL_MS = 60_000;
 const RETENTION_INTERVAL = "23 hours"; // daily, with slack for cron jitter
@@ -79,11 +83,8 @@ async function runRetentionIfDue(): Promise<ScheduledRunResult["retention"]> {
   if (runError) {
     throw new Error(runError.message);
   }
-  const result = (data ?? {}) as { notifications_deleted?: number; usage_events_deleted?: number };
-  const out = {
-    notifications_deleted: Number(result.notifications_deleted ?? 0),
-    usage_events_deleted: Number(result.usage_events_deleted ?? 0),
-  };
+  const result = (data ?? {}) as Partial<RetentionCounts>;
+  const out = Object.fromEntries(RETENTION_COUNTS.map((k) => [k, Number(result[k] ?? 0)])) as RetentionCounts;
   logger.info(out, "[retention] cleanup done");
   await pruneUserActivity();
   return out;

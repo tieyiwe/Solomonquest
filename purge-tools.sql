@@ -182,6 +182,10 @@ begin
   v_heir := coalesce(v_heir, v_keep[1]);
   update public.schools set owner_id = v_heir where owner_id = any (v_doomed);
 
+  -- Notices other people hold about them (privacy-year.sql), before what ties them goes.
+  if to_regprocedure('public.sq_forget_notices(uuid[])') is not null then
+    execute 'select public.sq_forget_notices($1)' using v_doomed;
+  end if;
   v_counts := public.sq_purge_rows('public.profiles'::regclass, format('id = any (%L::uuid[])', v_doomed), 0, 'user');
   v_counts := v_counts || public.sq_purge_rows('auth.users'::regclass, format('id = any (%L::uuid[])', v_doomed), 0, 'user');
 
@@ -252,6 +256,10 @@ begin
   end if;
   if exists (select 1 from public.schools where owner_id = p_user) then
     raise exception 'purge_user: this person owns a school; transfer ownership first';
+  end if;
+  -- Notices other people hold about them (privacy-year.sql), before what ties them goes.
+  if to_regprocedure('public.sq_forget_notices(uuid[])') is not null then
+    execute 'select public.sq_forget_notices($1)' using array[p_user];
   end if;
   v_counts := public.sq_purge_rows('public.profiles'::regclass, format('id = %L::uuid', p_user), 0, 'user');
   v_counts := v_counts || public.sq_purge_rows('auth.users'::regclass, format('id = %L::uuid', p_user), 0, 'user');

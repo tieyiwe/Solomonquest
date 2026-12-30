@@ -553,6 +553,140 @@ await check("a term's dates stay in order when one of them is edited, and an edi
   ok(await call("PATCH", `/terms/${t.id}`, "adminA", { startDate: "2027-02-01", endDate: "2027-06-30", name: "Spring 2027" }), "a real edit");
 });
 
+// ── owner's decisions 13 and 14 (2026-12-30) ─────────────────────────────────
+const pid = (k) => `00000000-0000-4000-8000-00000000e0${k}`;
+/** An account at Alpha (and at Beta, when asked) with nothing else to it. */
+const person = (k, first, last, role = "student", schools = ["sA"]) => {
+  sql(`insert into auth.users (id, email) values ('${pid(k)}', 'p${k}@x.test') on conflict do nothing;
+       update profiles set first_name = '${first}', last_name = '${last}', role = '${role}', school_id = '${u(schools[0])}', email = 'p${k}@x.test' where id = '${pid(k)}';
+       ${schools.map((s) => `insert into school_memberships (user_id, school_id, role) values ('${pid(k)}', '${u(s)}', '${role}') on conflict do nothing;`).join("\n")}`);
+  return pid(k);
+};
+const notice = (to, title, meta = {}, link = null, type = "grade") => sql(`insert into notifications (user_id, title, body, type, metadata, link) values ('${u(to)}', '${title}', 'b', '${type}', '${JSON.stringify(meta)}', ${link ? `'${link}'` : "null"})`);
+const titles = () => sql(`select title from notifications order by title`).trim().split("\n").filter(Boolean).join(", ");
+/** Ana, and another Ana of the same name; what others were told about both. */
+const twoAnas = () => {
+  sql(`delete from notifications`);
+  const ana = person("01", "Ana", "Silva", "student", ["sA"]), other = person("02", "Ana", "Silva");
+  const app = pid("11"), sub = pid("12"), dm = pid("13"), group = pid("14");
+  sql(`delete from chat_channels where id in ('${dm}', '${group}')`);
+  sql(`insert into student_applications (id, school_id, program_id, applicant_id, status, kind) values ('${app}', '${u("sA")}', '${u("prog1")}', '${ana}', 'approved', 'application');
+       insert into submissions (id, assignment_id, student_id, status, content, submitted_at) values ('${sub}', '${u("aSolo")}', '${ana}', 'submitted', 'x', now());
+       insert into chat_channels (id, school_id, name, type, created_by) values ('${dm}', '${u("sA")}', 'd', 'direct', '${ana}'), ('${group}', '${u("sA")}', 'g', 'public', '${ana}');
+       insert into chat_channel_members (channel_id, user_id) values ('${dm}', '${ana}'), ('${dm}', '${u("tA")}'), ('${group}', '${ana}'), ('${group}', '${u("tA")}')`);
+  // Go: by who it is about, and by the older ways an id got in.
+  notice("sponsor", "go about", { about: [ana] });
+  notice("tA", "go sender", { channelId: group, about: [ana] }, "/chat", "chat_message");
+  notice("sponsor", "go studentId", { studentId: ana });
+  notice("adminA", "go digest", { studentIds: [other, ana] });
+  notice("sponsor", "go link", {}, `/reports/students/${ana.toUpperCase()}`);
+  notice("adminA", "go application", { applicationId: app }, null, "application_received");
+  notice("tA", "go submission", { submissionId: sub }, null, "submission_copy");
+  notice("tA", "go direct chat", { channelId: dm }, "/chat", "chat_message");
+  // Stay: the other Ana's; no id at all; the power she gave him (it doesn't name her).
+  notice("sponsor", "stay namesake Ana Silva", { about: [other] });
+  notice("sponsor", "stay Ana Silva without an id");
+  notice("tA", "stay group chat without an id", { channelId: group }, "/chat", "chat_message");
+  notice("tA", "stay power", { by: ana }, null, "permissions_changed");
+  return { ana, other };
+};
+const STAY = "stay Ana Silva without an id, stay group chat without an id, stay namesake Ana Silva, stay power";
+
+for (const [how, path, who] of [["the school", "/users/", "adminA"], ["the platform's console", "/super-admin/users/", "boss"]]) await check(`an account deleted for good (${how}) takes along the notices other people hold about it, by id only: a namesake's, and one with no id, stay`, async () => {
+  const { ana } = twoAnas();
+  const d = await call("DELETE", path + ana, who, {});
+  expect(d.status < 300 && n(`select count(*) from profiles where id = '${ana}'`) === 0, "delete " + show(d));
+  expect(titles() === STAY, "left: " + titles());
+});
+
+await check("the same for several at once, for test accounts, and for an account deleted in the Supabase dashboard", async () => {
+  let { ana } = twoAnas();
+  const b = await call("POST", "/bulk/users/delete", "adminA", { ids: [ana], confirmCount: 1 });
+  expect(b.status < 300 && n(`select count(*) from profiles where id = '${ana}'`) === 0, "bulk " + show(b));
+  expect(titles() === STAY, "bulk, left: " + titles());
+  ({ ana } = twoAnas());
+  sql(`select public.purge_test_users((select array_agg(email::text) from auth.users where email <> 'p01@x.test'), false)`);
+  expect(n(`select count(*) from profiles where id = '${ana}'`) === 0 && titles() === STAY, "test accounts, left: " + titles());
+  ({ ana } = twoAnas());
+  sql(`delete from notifications where title in ('go submission', 'go application'); delete from submissions where student_id = '${ana}'; delete from student_applications where applicant_id = '${ana}'; delete from chat_channel_members where channel_id = '${pid("13")}'; delete from notifications where title = 'go direct chat'; delete from chat_channels where created_by = '${ana}'; delete from school_memberships where user_id = '${ana}'; delete from auth.users where id = '${ana}'; delete from profiles where id = '${ana}'`);
+  expect(titles() === STAY, "dashboard, left: " + titles());
+});
+
+await check("while a deletion can still be undone, or is refused, no notice is lost: leaving the school, a program in the bin, an archived school, money owed", async () => {
+  const { ana } = twoAnas();
+  const all = titles();
+  sql(`insert into admission_payments (id, school_id, application_id, payer_kind, payer_name, payer_email, student_name, due_when, registration_cents, tuition_cents, currency, status, method, paid_at, refund_cents) values
+       ('${pid("21")}', '${u("sA")}', '${pid("11")}', 'applicant', 'Ana', 'p01@x.test', 'Ana', 'application', 100, 0, 'usd', 'refund_owed', 'zelle', now(), 100)`);
+  const no = await call("DELETE", `/super-admin/users/${ana}`, "boss", {});
+  expect(no.status === 409 && titles() === all, "refused: " + show(no) + " left " + titles());
+  ok(await call("DELETE", "/programs/prog1", "adminA", { password: "admin-pw" }), "program to the bin");
+  sql(`update schools set deleted_at = now() where id = '${u("sA")}'`);
+  expect(all.split(", ").every((x) => titles().includes(x)), "lost: " + titles());
+  sql(`update schools set deleted_at = null where id = '${u("sA")}'; delete from school_memberships where user_id = '${ana}'; update profiles set school_id = null where id = '${ana}'`);
+  expect(all.split(", ").every((x) => titles().includes(x)), "leaving lost: " + titles());
+});
+
+await check("kept for one year: assistant conversations are deleted after it; the audit log keeps the event without the address; the job says how many", async () => {
+  sql(`delete from scheduled_job_runs; delete from agent_conversations; delete from platform_audit_log;
+       insert into agent_conversations (school_id, user_id, role, content, created_at) values ('${u("sA")}', '${u("tA")}', 'user', 'old', now() - interval '366 days'), ('${u("sA")}', '${u("tA")}', 'user', 'recent', now() - interval '364 days');
+       insert into platform_audit_log (actor_id, actor_email, action, target_type, target_id, target_name, details, metadata, created_at) values
+         ('${u("boss")}', 'boss@x.test', 'invitation.sent', 'invitation', 'i1', 'gone@x.test', '{"note":"for\\ngone@x.test, twice"}', '{"to":["gone@x.test",{"cc":"Ana <a.b+c@y.test>"}],"count":2,"none":null}', now() - interval '400 days'),
+         ('${u("boss")}', 'boss@x.test', 'school.renamed', 'school', 's1', 'Bread @ Home', null, '{"at":"@"}', now() - interval '400 days'),
+         ('${u("boss")}', 'boss@x.test', 'invitation.sent', 'invitation', 'i2', 'new@x.test', null, '{"to":"new@x.test"}', now() - interval '300 days')`);
+  const r = ok(await cron(), "run").retention;
+  expect(r?.assistant_messages_deleted === 1 && r.audit_addresses_removed === 2 && r.past_grade_addresses_removed === 0, "counted: " + JSON.stringify(r));
+  expect(one(`select string_agg(content, ',') from agent_conversations`) === "recent", "conversations: " + one(`select string_agg(content, ',') from agent_conversations`));
+  const log = JSON.parse(one(`select json_object_agg(target_id, json_build_object('who', actor_id, 'email', actor_email, 'name', target_name, 'action', action, 'd', details, 'm', metadata)) from platform_audit_log`));
+  expect(log.i1.email === null && log.i1.name === null && log.i1.who === u("boss") && log.i1.action === "invitation.sent", "the event: " + JSON.stringify(log.i1));
+  expect(!/@/.test(JSON.stringify(log.i1)) && log.i1.d.note === "for\n…, twice" && log.i1.m.count === 2 && log.i1.m.none === null && log.i1.m.to[1].cc === "Ana <…>", "its details: " + JSON.stringify(log.i1));
+  expect(log.s1.name === "Bread @ Home" && log.s1.m.at === "@" && log.s1.email === null, "not an address: " + JSON.stringify(log.s1));
+  expect(log.i2.email === "boss@x.test" && log.i2.name === "new@x.test", "within the year: " + JSON.stringify(log.i2));
+  expect(/"audit_addresses_removed": 0/.test(sql(`select public.run_retention_cleanup()`)), "the same rows are taken again every day");
+  const page = await call("GET", "/super-admin/audit-log", "boss");
+  expect(page.status < 300, "the audit page " + show(page));
+});
+
+await check("past grades of someone who never joined: after a year the address is gone and the grade stays; it is updated, not doubled, by a new import, and still theirs when they join", async () => {
+  const mail = "late.joiner@x.test";
+  const row = (over = {}) => ({ studentEmail: mail, course: "Botany", term: "Fall 2024", percent: 91, ...over });
+  // Grades wait for someone who is invited: the school invites them again before it sends the file again.
+  const invite = (left) => sql(`delete from invitations where email = '${mail}'; insert into invitations (school_id, email, role, status, expires_at) values ('${u("sA")}', '${mail}', 'student', 'pending', now() + interval '${left}')`);
+  const send = async (rows) => { invite("3 days"); const v = ok(await call("POST", "/bulk-import/prior-grades/validate", "adminA", { rows }), "validate"); return { v, c: ok(await call("POST", "/bulk-import/prior-grades/commit", "adminA", { rows }), "commit") }; };
+  sql(`delete from prior_course_grades; delete from scheduled_job_runs`);
+  await send([row(), row({ course: "Zoology" })]);
+  expect(n(`select count(*) from prior_course_grades where pending_email = '${mail}'`) === 2, "seed: " + one(`select json_agg(p) from prior_course_grades p`));
+  const age = () => sql(`alter table prior_course_grades disable trigger user; update prior_course_grades set updated_at = now() - interval '400 days', created_at = now() - interval '400 days'; alter table prior_course_grades enable trigger user`);
+  // An invitation still open: nothing is touched.
+  age();
+  sql(`select public.run_retention_cleanup()`);
+  expect(n(`select count(*) from prior_course_grades where pending_email = '${mail}'`) === 2, "taken while an invitation is open");
+  invite("-1 day"); // run out
+  const counts = one(`select public.run_retention_cleanup()`);
+  expect(/"past_grade_addresses_removed": 2/.test(counts), "counted: " + counts);
+  expect(n(`select count(*) from prior_course_grades p where p::text like '%@%'`) === 0 && n(`select count(*) from prior_course_grades`) === 2, "left: " + one(`select json_agg(p) from prior_course_grades p`));
+  const list = await call("GET", "/prior-grades/export", "adminA");
+  expect(list.status === 200 && !/sha256/.test(list.text) && /Botany/.test(list.text), "the page: " + show(list));
+  const edited = (JSON.parse(one(`select json_agg(id) from prior_course_grades where course_title = 'Zoology'`)))[0];
+  const patch = await call("PATCH", `/prior-grades/${edited}`, "adminA", { percent: 70 });
+  expect(patch.status === 200 && n(`select count(*) from prior_course_grades where id = '${edited}' and pending_email like 'sha256:%'`) === 1, "an edit lost whose it is: " + show(patch));
+  expect(!/sha256/.test(sql(`select coalesce(json_agg(l), '[]') from platform_audit_log l where action like 'prior_grade%'`)), "the fingerprint in the audit log");
+  // The school sends the file again: the same grade, updated.
+  const { v } = await send([row({ percent: 95 })]);
+  expect(/update/i.test(JSON.stringify(v)), "not seen as already there: " + JSON.stringify(v).slice(0, 400));
+  expect(one(`select string_agg(course_title || ':' || final_percent::float8, ',' order by course_title) from prior_course_grades`) === "Botany:95,Zoology:70", "after the import: " + one(`select string_agg(course_title || ':' || final_percent::float8, ',' order by course_title) from prior_course_grades`));
+  // And again a year on, with an older fingerprint of the same grade beside it: the later one stands.
+  sql(`insert into prior_course_grades (school_id, pending_email, course_title, term_name, final_percent) select school_id, public.sq_address_print(school_id, '${mail}'), course_title, term_name, 10 from prior_course_grades where course_title = 'Botany'`);
+  age(); invite("-1 day");
+  sql(`select public.run_retention_cleanup()`);
+  expect(one(`select string_agg(final_percent::float8::text, ',') from prior_course_grades where course_title = 'Botany'`) === "95", "two grades for one course: " + one(`select string_agg(final_percent::float8::text, ',') from prior_course_grades`));
+  // They join at last.
+  const id = person("31", "Lia", "Late");
+  sql(`update auth.users set email = '${mail}', email_confirmed_at = now() where id = '${id}'; update profiles set email = '${mail}' where id = '${id}'`);
+  const mine = await call("GET", `/students/${id}/prior-grades`, "adminA");
+  expect(mine.status === 200, "their record: " + show(mine));
+  expect(n(`select count(*) from prior_course_grades where student_id = '${id}' and pending_email is null`) === 2, "not theirs: " + one(`select json_agg(p) from prior_course_grades p`));
+});
+
 await check("bulk import never places a student in a program or course that is in the bin; a new one of the same name is used", async () => {
   ok(await call("DELETE", "/programs/prog1", "adminA", { password: "admin-pw" }), "to the bin");
   const row = async (extra) => ok(await call("POST", "/bulk-import/students/validate", "adminA", { rows: [{ name: "Ivy New", email: "ivy@x.test", ...extra }] }), "validate").rows[0];

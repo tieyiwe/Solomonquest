@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { supabaseAdmin } from "./supabase";
 import { logger } from "./logger";
 import { percentToGpaPoints, percentToLetterGrade } from "./gradingEngine";
@@ -47,6 +48,14 @@ export function priorGpaPoints(row: { finalPercent: number | null; letterGrade: 
 // Same normalisation as the SQL trigger prior_course_grades_keys().
 const squash = (v: unknown) => String(v ?? "").trim().replace(/\s+/g, " ").toLowerCase();
 export const normEmail = (v: unknown) => String(v ?? "").trim().toLowerCase();
+/**
+ * After a year the address of someone who never joined is replaced by this
+ * fingerprint (sq_address_print, privacy-year.sql): nobody can read it, and the
+ * grades still find their owner when they join with that address.
+ */
+export const addressPrint = (schoolId: string, email: string): string =>
+  "sha256:" + createHash("sha256").update(`${schoolId}:${normEmail(email)}`).digest("hex");
+const readable = (address: string | null): string | null => (address?.startsWith("sha256:") ? null : address);
 export function courseKey(code: unknown, title: unknown): string {
   const c = String(code ?? "").trim();
   return squash(c || title);
@@ -65,6 +74,7 @@ export interface PriorGrade {
   id: string;
   schoolId: string;
   studentId: string | null;
+  /** Null too when it was taken out after a year (addressPrint). */
   pendingEmail: string | null;
   title: string;
   code: string | null;
@@ -89,7 +99,7 @@ export function toPriorGrade(r: Record<string, unknown>): PriorGrade {
     id: r.id as string,
     schoolId: r.school_id as string,
     studentId: (r.student_id as string | null) ?? null,
-    pendingEmail: (r.pending_email as string | null) ?? null,
+    pendingEmail: readable((r.pending_email as string | null) ?? null),
     title: (r.course_title as string | null) ?? "Course",
     code: (r.course_code as string | null) ?? null,
     term: (r.term_name as string | null) ?? "",
@@ -139,9 +149,9 @@ export async function claimPendingPriorGrades(studentId: string, email: string |
   if (!e || schools.length === 0) return 0;
   const { data, error } = await supabaseAdmin
     .from("prior_course_grades")
-    .select("id, school_id, course_title, course_code, term_name, school_year")
+    .select("id, school_id, pending_email")
     .is("student_id", null)
-    .eq("pending_email", e)
+    .in("pending_email", [e, ...schools.map((s) => addressPrint(s, e))])
     .in("school_id", schools)
     .limit(5000);
   if (error) {
@@ -149,7 +159,9 @@ export async function claimPendingPriorGrades(studentId: string, email: string |
     return 0;
   }
   let n = 0;
-  for (const r of (data ?? []) as Record<string, unknown>[]) {
+  // Imported again after the first year: the later grade is the one kept.
+  const rows = ((data ?? []) as Record<string, unknown>[]).sort((a, b) => Number(b.pending_email === e) - Number(a.pending_email === e));
+  for (const r of rows) {
     const { error: upErr } = await supabaseAdmin
       .from("prior_course_grades")
       .update({ student_id: studentId, student_key: studentKey(studentId, null), pending_email: null })
@@ -163,6 +175,21 @@ export async function claimPendingPriorGrades(studentId: string, email: string |
     }
   }
   return n;
+}
+
+/** The school gives the address of these waiting grades again: they carry it once more, so its import updates them instead of adding a second set. */
+export async function readdressPending(schoolId: string, emails: string[]): Promise<void> {
+  const of = new Map(emails.map((e) => [addressPrint(schoolId, e), normEmail(e)]));
+  const prints = [...of.keys()];
+  for (let i = 0; i < prints.length; i += 100) {
+    const { data, error } = await supabaseAdmin.from("prior_course_grades").select("id, pending_email").eq("school_id", schoolId).is("student_id", null).in("pending_email", prints.slice(i, i + 100)).limit(20000);
+    if (error) throw new Error(error.message);
+    for (const r of data ?? []) {
+      const { error: failed } = await supabaseAdmin.from("prior_course_grades").update({ pending_email: of.get(r.pending_email as string) }).eq("id", r.id as string).is("student_id", null);
+      // 23505: that grade was imported again already.
+      if (failed && failed.code !== "23505") throw new Error(failed.message);
+    }
+  }
 }
 
 /** Schools where this account is a student (active profile school and memberships). */
