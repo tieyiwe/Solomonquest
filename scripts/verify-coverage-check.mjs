@@ -45,6 +45,27 @@ if (missing.length) {
   console.error("Add them to that file's row in verify-migrations.sql (to_regprocedure / to_regclass).");
   process.exit(1);
 }
+// Supabase's SQL editor looks for new tables with a plain text search, labels included, and adds
+// "alter table <name> enable row level security" for each: "own switch into the school", after a
+// select, became a table called "the" and the whole file failed (42P01). It skips function bodies
+// ($$...$$) and comments. So outside those, no "select ... into <word>" and no "create table" in a text.
+const trips = [];
+for (const file of readdirSync(root).filter((f) => f.endsWith(".sql")).sort()) {
+  const sql = readFileSync(join(root, file), "utf8")
+    .replace(/(\$[a-zA-Z0-9_]*\$)[\s\S]*?\1/g, "$1$1").replace(/--.*?$/gm, "").replace(/\/\*[\s\S]*?\*\//g, "");
+  const statements = (sql.match(/'([^']|'')*'|"([^"]|"")*"|\$[a-zA-Z0-9_]*\$[\s\S]*?\$[a-zA-Z0-9_]*\$|;|[^'"$;]+/g) ?? [])
+    .reduce((all, tok) => { if (tok === ";") all.push(""); else all[all.length - 1] += tok; return all; }, [""]);
+  for (const st of statements) {
+    const into = /select\s+.*?\s+into\s+((?:"[^"]+"|\w+)(?:\.(?:"[^"]+"|\w+))?)/is.exec(st);
+    const quoted = (st.match(/'(?:[^']|'')*'/g) ?? []).find((q) => /create\s+(?:temp(?:orary)?\s+|unlogged\s+)?table\s+\w/i.test(q));
+    if (into) trips.push(`${file}: "... into ${into[1]}"`);
+    if (quoted) trips.push(`${file}: ${quoted.slice(0, 100)}`);
+  }
+}
+if (trips.length) {
+  console.error(`Supabase's SQL editor would take these for new tables, and fail:\n  ${trips.join("\n  ")}\nSay it in other words, or put it in a function body.`);
+  process.exit(1);
+}
 if (!upToDate()) {
   console.error("artifacts/api-server/src/lib/sqlObjects.gen.ts is out of date (the Health page's list of SQL files): run node scripts/sql-objects.mjs");
   process.exit(1);

@@ -3785,7 +3785,8 @@
   "A fault \"seen once and not reproduced\"": null,
   "An empty money box that becomes 0 on the page": null,
   "A stricter rule let in through another action": null,
-  "A suite that runs into its time limit once": null
+  "A suite that runs into its time limit once": null,
+  "SQL that is right for the database and wrong for the editor it is pasted into": null
  },
  "runs": [
   {

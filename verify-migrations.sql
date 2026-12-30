@@ -686,8 +686,9 @@ select * from (values
     to_regprocedure('public.sq_person_links()') is not null
     and to_regprocedure('public.sq_row_school_sql(regclass,text,integer)') is not null
     and to_regprocedure('public.sq_held_by_other_school(uuid,uuid)') is not null
-    and not exists (select 1 from pg_proc p where p.proname = 'sq_person_links' and p.pronamespace = 'public'::regnamespace
-                    and (select count(*) from public.sq_person_links() l where l.kind = 'UNKNOWN') > 0)),
+    -- Asked as text, so a database without the function answers false here instead of stopping the whole check.
+    and case when to_regprocedure('public.sq_person_links()') is null then false
+             else (xpath('/row/n/text()', query_to_xml('select count(*) as n from public.sq_person_links() l where l.kind = ''UNKNOWN''', false, true, '')))[1]::text = '0' end),
   ('membership-lifecycle.sql: switching school and changing a role are one step each (sq_set_active_school, sq_set_member_role, closed to the browser); losing a membership moves to an open school and takes Test Mode off; one General chat channel per school (chat_channels.school_default, unique)',
     to_regprocedure('public.sq_set_active_school(uuid, uuid)') is not null
     and to_regprocedure('public.sq_set_member_role(uuid, uuid, text, boolean)') is not null
@@ -741,7 +742,7 @@ select * from (values
     and coalesce(not has_function_privilege('authenticated', to_regprocedure('public.override_ownership_transfer(uuid, uuid, uuid)'), 'execute'), false)
     and coalesce(not has_function_privilege('authenticated', to_regprocedure('public.transfer_wrong_code(uuid, uuid, integer)'), 'execute'), false)
     and coalesce(not has_function_privilege('authenticated', to_regprocedure('public.sq_move_school_owner(uuid, uuid)'), 'execute'), false)),
-  ('ownership-transfer.sql (updated 2026-12-30): a hand-over and the new owner''s own switch into the school at the same moment no longer block each other',
+  ('ownership-transfer.sql (updated 2026-12-30): a hand-over no longer gets stuck when the new owner opens the school at the same moment',
     (select count(*) = 2 from pg_proc where oid in (to_regprocedure('public.complete_ownership_transfer(uuid, uuid, integer)'), to_regprocedure('public.override_ownership_transfer(uuid, uuid, uuid)')) and prosrc like '%for no key update%')),
   ('member-numbers.sql: a member number per school (school_member_numbers, RLS on, unique ignoring T-/S-), assigned on membership, old role-change ID trigger gone, sign-up makes no ID',
     to_regclass('public.school_member_numbers') is not null
