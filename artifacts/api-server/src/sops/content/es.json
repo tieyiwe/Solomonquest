@@ -688,6 +688,7 @@
         "Puedes abrir el panel de cada una."
       ],
       "problems": [
+        { "q": "Estaba llenando un formulario cuando la escuela cambió en otra pestaña.", "a": "Se guarda en tu dispositivo para la escuela en la que lo escribías. Regresa a esa escuela y abre el mismo formulario: lo que escribiste vuelve a aparecer. Nunca se envía solo. Las contraseñas y los archivos no se guardan, y al cerrar sesión se borra." },
         { "q": "No veo Todas mis escuelas.", "a": "Aparece cuando eres administrador de dos o más escuelas." },
         { "q": "Un estudiante estudia en dos escuelas. ¿Qué calificaciones veo?", "a": "Solo las de la escuela en la que estás trabajando: sus expedientes, códigos para compartir, informes de progreso y el resumen para padres muestran los cursos y calificaciones de esa escuela. El estudiante sigue viendo todas las suyas." },
         { "q": "No puedo usar Ver como ni el Modo de prueba con alguien que está en dos escuelas.", "a": "Es a propósito: una sesión como esa persona podría usarse en su otra escuela. Solo un administrador de la plataforma puede ver como ella." },

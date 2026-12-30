@@ -688,6 +688,7 @@
         "Vous pouvez ouvrir le tableau de bord de chacune."
       ],
       "problems": [
+        { "q": "Je remplissais un formulaire quand l'école a changé dans un autre onglet.", "a": "Il est conservé sur votre appareil pour l'école où vous l'écriviez. Revenez à cette école et rouvrez le même formulaire : ce que vous aviez écrit y revient. Rien n'est envoyé tout seul. Les mots de passe et les fichiers ne sont pas conservés, et la déconnexion efface tout." },
         { "q": "Je ne vois pas Toutes mes écoles.", "a": "Cette page apparaît dès que vous êtes administrateur d'au moins deux écoles." },
         { "q": "Un élève étudie dans deux écoles. Quelles notes est-ce que je vois ?", "a": "Seulement celles de l'école où vous travaillez : ses relevés, codes de partage, rapports de progression et la vue d'ensemble des parents montrent les cours et les notes de cette école. L'élève voit toujours toutes les siennes." },
         { "q": "Je ne peux pas utiliser Voir en tant que ni le Mode test avec une personne qui est dans deux écoles.", "a": "C'est voulu : une session en tant que cette personne pourrait servir dans son autre école. Seul un administrateur de la plateforme peut voir en tant qu'elle." },

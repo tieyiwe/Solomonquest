@@ -24,6 +24,20 @@
     "movedFromClosed": "{{closed}} no está disponible en este momento, así que estás trabajando en {{school}}.",
     "movedFromClosedNoName": "La escuela en la que estabas trabajando no está disponible en este momento, así que estás trabajando en {{school}}."
   },
+  "keptForm": {
+    "left": "Lo que estabas escribiendo queda guardado en este dispositivo. Vuelve a aparecer cuando regreses a {{school}}.",
+    "leftNoName": "Lo que estabas escribiendo queda guardado en este dispositivo. Vuelve a aparecer cuando regreses a esa escuela.",
+    "title": "Hay un formulario a medio llenar: {{page}}",
+    "titleNoPage": "Hay un formulario a medio llenar",
+    "waiting": "La escuela se cambió mientras lo escribías. Abre otra vez el mismo formulario y vuelve a aparecer. No se envió nada.",
+    "leftOver": "Esto no se pudo volver a poner, porque el formulario cambió. Copia lo que necesites.",
+    "show": "Ver lo que escribí",
+    "open": "Abrir la página",
+    "discard": "Descartar",
+    "done": "No lo necesito",
+    "back": "Lo que estabas escribiendo está de nuevo en el formulario.",
+    "check": "Revísalo antes de enviarlo. Las contraseñas y los archivos nunca se guardan: agrégalos otra vez."
+  },
   "overview": {
     "title": "Todas mis escuelas",
     "acrossSchools": "En tus {{count}} escuelas",

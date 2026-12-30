@@ -943,6 +943,7 @@
         "You can open each school's dashboard."
       ],
       "problems": [
+        { "q": "I was filling in a form when the school changed in another tab.", "a": "It's kept on your device for the school you were writing it in. Go back to that school and open the same form: what you wrote goes back in. It's never sent by itself. Passwords and files aren't kept, and signing out removes it." },
         { "q": "I don't see All my schools.", "a": "It appears once you are an admin of two or more schools." },
         { "q": "A student studies at two schools. Which grades do I see?", "a": "Only those of the school you're working in: its transcripts, share codes, progress reports and parent overview show that school's courses and grades. The student still sees all of theirs." },
         { "q": "I can't use View As or Test Mode with someone who is in two schools.", "a": "That's on purpose: a session as them could be used in their other school. Only a platform administrator can view as them." },

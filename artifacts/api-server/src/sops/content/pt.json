@@ -688,6 +688,7 @@
         "Você consegue abrir o painel de cada escola."
       ],
       "problems": [
+        { "q": "Eu estava preenchendo um formulário quando a escola mudou em outra aba.", "a": "Ele fica guardado no seu dispositivo para a escola em que você escrevia. Volte a essa escola e abra o mesmo formulário: o que você escreveu reaparece. Nada é enviado sozinho. Senhas e arquivos não são guardados, e sair da conta apaga tudo." },
         { "q": "Não vejo Todas as minhas escolas.", "a": "Aparece quando você é administrador de duas ou mais escolas." },
         { "q": "Um aluno estuda em duas escolas. Quais notas eu vejo?", "a": "Só as da escola em que você está trabalhando: históricos, códigos de compartilhamento, relatórios de progresso e a visão dos responsáveis mostram os cursos e notas dessa escola. O aluno continua vendo todas as suas." },
         { "q": "Não consigo usar Ver como nem o Modo de teste com alguém que está em duas escolas.", "a": "É de propósito: uma sessão como essa pessoa poderia ser usada na outra escola dela. Só um administrador da plataforma pode visualizar como ela." },

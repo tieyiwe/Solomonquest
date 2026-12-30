@@ -688,6 +688,7 @@
         "Unaweza kufungua dashibodi ya kila shule."
       ],
       "problems": [
+        { "q": "Nilikuwa najaza fomu shule ilipobadilishwa kwenye kichupo kingine.", "a": "Inahifadhiwa kwenye kifaa chako kwa shule uliyokuwa ukiiandikia. Rudi kwenye shule hiyo na ufungue fomu hiyo hiyo: ulichoandika kitarudi. Haitumwi yenyewe kamwe. Nywila na faili hazihifadhiwi, na ukitoka kwenye akaunti inafutwa." },
         { "q": "Sioni Shule zangu zote.", "a": "Huonekana ukiwa msimamizi wa shule mbili au zaidi." },
         { "q": "Mwanafunzi anasoma katika shule mbili. Ninaona alama zipi?", "a": "Zile za shule unayofanyia kazi tu: nakala za alama, misimbo ya kushiriki, ripoti za maendeleo na muhtasari wa mzazi huonyesha kozi na alama za shule hiyo. Mwanafunzi bado anaona alama zake zote." },
         { "q": "Siwezi kutumia Ona kama wala Hali ya majaribio kwa mtu aliye katika shule mbili.", "a": "Ni makusudi: kipindi kama yeye kingeweza kutumiwa katika shule yake nyingine. Ni msimamizi wa jukwaa pekee anayeweza kutazama kama yeye." },

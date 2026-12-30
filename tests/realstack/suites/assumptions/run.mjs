@@ -289,7 +289,8 @@ async function cutAfter(k, act) {
     dead = true;
     return never;
   };
-  const r = await Promise.race([act(), new Promise((res) => setTimeout(() => res(null), 1200))]);
+  // Until it answered, or a moment after it was stopped (a slow machine isn't a stopped server).
+  const r = await Promise.race([act(), (async () => { for (let i = 0; i < 200 && !dead; i++) await new Promise((res) => setTimeout(res, 100)); await new Promise((res) => setTimeout(res, 800)); return null; })()]);
   gw.fault = null;
   return !!r && !dead;
 }

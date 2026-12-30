@@ -226,7 +226,9 @@ await check("GET sweep: viewing gets every GET the school's admin gets, in that 
   expect(!leaks.length, "other schools' data while viewing Alpha:\n   " + leaks.join("\n   "));
   expect(!creds.length, "credentials handed out while viewing:\n   " + creds.join("\n   "));
   expect(emails.length === mailsBefore, "emails sent while viewing: " + emails.slice(mailsBefore).map((e) => e.subject).join(" | "));
-  const diff = changed(before, after);
+  // The one trace a look leaves: how many people's data the viewer opened, under their own name (lib/peopleWatch.ts).
+  const diff = changed(before, after).filter((t) => t !== "people_reads");
+  expect(one("select count(*) from people_reads where account_id <> '" + u("super") + "' and account_id <> '" + u("adminA") + "'") === "0", "the look is counted under somebody else");
   expect(!diff.length, "GETs while viewing changed: " + diff.join(", "));
 });
 

@@ -60,12 +60,26 @@ function apiPath(url: string): string | null {
   }
 }
 
+let leaving: (() => void) | null = null;
+/** Called while the page of the school that is being left is still there (lib/formKeeper.ts). */
+export function onLeavingSchool(fn: () => void): void {
+  leaving = fn;
+}
+function beforeLeaving(): void {
+  try {
+    leaving?.();
+  } catch {
+    /* the move goes on without it */
+  }
+}
+
 let lastNotice = 0;
 /** Tells the app the server's active school isn't the one this tab shows. */
 export function announceSchoolChanged(activeSchoolId: string | null, reason: "server" | "other-tab"): void {
   const now = Date.now();
   if (now - lastNotice < 1500) return; // one reload for a burst of refused requests
   lastNotice = now;
+  beforeLeaving();
   window.dispatchEvent(new CustomEvent(SCHOOL_CHANGED_EVENT, { detail: { activeSchoolId, reason } }));
 }
 
@@ -90,6 +104,13 @@ export function installSchoolHeader(): void {
     const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
     const path = apiPath(url);
     const want = expected;
+    // The profile comes back from another school (changed on the phone): the page goes as soon as the app reads it.
+    if (path && want?.schoolId && /^\/api\/auth\/me(\?|$)/.test(path)) {
+      const res = await original(input, init);
+      const me = res.ok ? ((await res.clone().json().catch(() => null)) as { id?: string; schoolId?: string | null } | null) : null;
+      if (me?.id === want.userId && expected === want && (me.schoolId ?? null) !== want.schoolId) beforeLeaving();
+      return res;
+    }
     if (!path || EXEMPT.test(path) || !want?.schoolId) return original(input, init);
     const headers = new Headers(init?.headers ?? (input instanceof Request ? input.headers : undefined));
     if (tokenSubject(headers.get("Authorization")) !== want.userId) return original(input, init);

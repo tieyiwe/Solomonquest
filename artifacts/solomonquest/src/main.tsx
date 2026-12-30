@@ -12,9 +12,11 @@ import "./index.css";
 import { initI18n } from "./i18n";
 import { installTranslateGuard } from "./lib/translateGuard";
 import { installSchoolHeader } from "./lib/activeSchool";
+import { installFormKeeper } from "./lib/formKeeper";
 
 installTranslateGuard();
 installSchoolHeader();
+installFormKeeper();
 
 // Load the visitor's language before the first paint so the page never
 // flashes in English first. English is bundled, so this is instant for it.
