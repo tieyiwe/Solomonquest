@@ -102,7 +102,8 @@ await check("zelle: a course that was paid for is enrolled in and in the books o
 // ── receipts and refund letters (owner's decision, 2026-12-30) ──────────────
 // Money that is written down is written about, once, though nobody does it again. One letter at
 // most may be missing in each: the one being handed to the mail server when this one stopped
-// (two cuts of a Zelle course can fall in that moment: the rest of the confirmation is written alongside).
+// Which cut that is depends on what is written alongside, so two cuts can fall in that moment: the one on
+// the write that takes the letter is known by where it stopped, one more (two for a Zelle course) by count.
 const LETTERS = {
   "paid in cash": ["tuition_ledger_entries", "receipt_mail", "s3"],
   "card tuition": ["tuition_ledger_entries", "receipt_mail", "s3"],
@@ -122,11 +123,13 @@ for (const [name, [table, column, who]] of Object.entries(LETTERS)) {
     const got = () => ctx.emails.filter((m) => m.to.toLowerCase() === `${who}@x.test` && about[column].test(m.subject)).length;
     await whole(name, {
       again: null, atLeast: 2,
-      check: () => {
+      check: (given, k, at) => {
         const row = JSON.parse(one(`select coalesce((select to_jsonb(x) from ${table} x ${table === "admission_payments" ? "" : "where kind = 'payment'"} limit 1), 'null')`));
         const happened = row && (column === "receipt_mail" || (column === "received_mail" ? row.status === "paid" && !(row.accepted_at && !row.applied_at) : ["refunded", "refund_owed", "kept"].includes(row.status)));
         if (!happened) return got() > 0 && "a letter about money that isn't in the books";
-        if (got() === 0 && String(row[column] ?? "").startsWith("sent:") && ++missing <= (name === "zelle course confirmed" ? 2 : 1)) return null;
+        const handing = got() === 0 && String(row[column] ?? "").startsWith("sent:");
+        if (handing && at === `PATCH /${table}`) return null; // stopped on the very write that takes it
+        if (handing && ++missing <= (name === "zelle course confirmed" ? 2 : 1)) return null;
         return got() !== 1 && `${got()} letters (${row[column]}): ${ctx.emails.map((m) => `${m.to} ${m.subject}`).join(", ")}`;
       },
     });
