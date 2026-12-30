@@ -166,7 +166,7 @@
       ],
       "steps": [
         { "action": "Fungua Uingizaji wa wingi na uchague Wanafunzi au Kozi.", "where": "Uingizaji wa wingi" },
-        { "action": "Hakikisha safu ya kwanza ya faili yako inalingana na majina ya safu wima yaliyo chini ya Muundo wa CSV." },
+        { "action": "Hakikisha safu ya kwanza ya faili yako inalingana na majina ya safu wima yaliyo chini ya Muundo wa CSV.", "tip": "Si lazima: ongeza parent_names karibu na parent_emails (mpangilio uleule, ukitenganisha kwa ;). Ikiwa anwani tayari ina akaunti kwa jina lingine, ukaguzi hukuambia kabla ya kuingiza." },
         { "action": "Gusa kisanduku cha kupakia (au buruta faili yako juu yake)." },
         { "action": "Soma ukaguzi. Bado hakuna kilichohifadhiwa. Badili kwenda Matatizo kuona safu zenye hitilafu tu.", "tip": "Rekebisha hitilafu kwenye jedwali lako na ugusa Anza upya, au ingiza sasa safu zilizo sahihi." },
         { "action": "Gusa Alika (wanafunzi) au Unda (kozi). Safu halali zinaingia; zenye hitilafu zinarukwa." },

@@ -174,7 +174,7 @@ export const adminGuides: Guide[] = [
     steps: [
       { title: "Open Bulk Import", text: "Tap Bulk Import in the sidebar.", target: "nav:Bulk Import" },
       { title: "Students or Courses", text: "Pick what you're importing. The column list below changes to match.", target: "kind:0" },
-      { title: "Check the columns", text: "Your first row must be the column names shown under CSV format.", target: "fmt" },
+      { title: "Check the columns", text: "Your first row must be the column names shown under CSV format.", target: "fmt", tip: "Optional: add parent_names next to parent_emails (same order, separated by ;). If an address already has an account in another name, the check says so before anything is imported." },
       { title: "Choose your file", text: "Tap the box (or drag your CSV onto it).", target: "file", set: { file: { file: "fall-roster.csv" } } },
       { title: "Check every row", text: "Nothing is saved yet. Rows with problems are explained. Switch to Problems to see just those.", screen: "check", target: "rows:1:2", tip: "Fix errors in your spreadsheet and Start over, or import the good rows now." },
       { title: "Import", text: "Tap Invite (or Create for courses). Valid rows go in, and errors are skipped.", target: "go" },

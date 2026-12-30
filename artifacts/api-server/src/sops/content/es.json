@@ -166,7 +166,7 @@
       ],
       "steps": [
         { "action": "Abre Importación masiva y elige Estudiantes o Cursos.", "where": "Importación masiva" },
-        { "action": "Haz que la primera fila de tu archivo coincida con los nombres de columna de Formato CSV." },
+        { "action": "Haz que la primera fila de tu archivo coincida con los nombres de columna de Formato CSV.", "tip": "Opcional: agrega parent_names junto a parent_emails (mismo orden, separados por ;). Si un correo ya tiene una cuenta a otro nombre, la revisión te lo dice antes de importar." },
         { "action": "Toca el recuadro de carga (o arrastra el archivo hasta él)." },
         { "action": "Lee la revisión. Todavía no se guardó nada. Cambia a Problemas para ver solo las filas con errores.", "tip": "Corrige los errores en tu hoja y toca Empezar de nuevo, o importa ahora las filas correctas." },
         { "action": "Toca Invitar (estudiantes) o Crear (cursos). Las filas válidas entran; las que tienen errores se omiten." },

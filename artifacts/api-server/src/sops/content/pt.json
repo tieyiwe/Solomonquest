@@ -166,7 +166,7 @@
       ],
       "steps": [
         { "action": "Abra Importação em massa e escolha Alunos ou Cursos.", "where": "Importação em massa" },
-        { "action": "Faça a primeira linha do arquivo coincidir com os nomes de coluna mostrados em Formato do CSV." },
+        { "action": "Faça a primeira linha do arquivo coincidir com os nomes de coluna mostrados em Formato do CSV.", "tip": "Opcional: adicione parent_names ao lado de parent_emails (mesma ordem, separados por ;). Se um e-mail já tiver uma conta em outro nome, a verificação avisa antes de importar." },
         { "action": "Toque na área de envio (ou arraste o arquivo para ela)." },
         { "action": "Leia a verificação. Nada foi salvo ainda. Mude para Problemas para ver só as linhas com erro.", "tip": "Corrija os erros na planilha e toque em Recomeçar, ou importe agora as linhas corretas." },
         { "action": "Toque em Convidar (alunos) ou Criar (cursos). As linhas válidas entram; as com erro são puladas." },

@@ -166,7 +166,7 @@
       ],
       "steps": [
         { "action": "Ouvrez Import groupé et choisissez Élèves ou Cours.", "where": "Import groupé" },
-        { "action": "Faites correspondre la première ligne de votre fichier aux noms de colonnes indiqués sous Format CSV." },
+        { "action": "Faites correspondre la première ligne de votre fichier aux noms de colonnes indiqués sous Format CSV.", "tip": "Facultatif : ajoutez parent_names à côté de parent_emails (même ordre, séparés par ;). Si une adresse a déjà un compte à un autre nom, la vérification le dit avant l'import." },
         { "action": "Touchez la zone d'import (ou glissez-y votre fichier)." },
         { "action": "Lisez la vérification. Rien n'est encore enregistré. Passez à Problèmes pour ne voir que les lignes en erreur.", "tip": "Corrigez les erreurs dans votre tableur et touchez Recommencer, ou importez dès maintenant les lignes correctes." },
         { "action": "Touchez Inviter (élèves) ou Créer (cours). Les lignes valides sont ajoutées ; celles en erreur sont ignorées." },

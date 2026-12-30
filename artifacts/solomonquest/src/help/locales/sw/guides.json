@@ -601,6 +601,7 @@
   "Pick what you're importing. The column list below changes to match.": "Chagua unachoingiza. Orodha ya safu hapa chini inabadilika kulingana.",
   "Check the columns": "Angalia safu",
   "Your first row must be the column names shown under CSV format.": "Mstari wako wa kwanza lazima uwe na majina ya safu yanayoonyeshwa chini ya Muundo wa CSV.",
+  "Optional: add parent_names next to parent_emails (same order, separated by ;). If an address already has an account in another name, the check says so before anything is imported.": "Si lazima: ongeza parent_names karibu na parent_emails (mpangilio uleule, ukitenganisha kwa ;). Ikiwa anwani tayari ina akaunti kwa jina lingine, ukaguzi hukuambia kabla ya kuingiza.",
   "Choose your file": "Chagua faili lako",
   "Tap the box (or drag your CSV onto it).": "Gusa kisanduku (au buruta CSV yako juu yake).",
   "Check every row": "Angalia kila mstari",

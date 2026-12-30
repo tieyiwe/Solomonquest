@@ -102,6 +102,36 @@ await check("siblings: an import says when a row's address is another student's,
   expect(b.rows[0].warningCodes.some((w) => w.code === "other_name" && w.params?.name === "Ana Silva"), "Bruno replaces Ana's invitation without a word: " + JSON.stringify(b.rows[0].warningCodes));
 });
 
+await check("parents: an import that names the parent says when the address is somebody else's account, before anything is linked", async () => {
+  // Pat One is a parent here; Bo Beta belongs to Beta only.
+  sql(`update profiles set first_name = 'Pat', last_name = 'Óne' where id = '${u("p1")}'; update profiles set first_name = 'Bo', last_name = 'Beta' where id = '${u("sB1")}'`);
+  const asked = async (rows, who = "adminA") => ok(await call("POST", "/bulk-import/students/validate", who, { rows: rows.map((r, i) => ({ name: `Kid ${i}`, email: `kid${i}@x.test`, courses: "Writing", ...r })) }), "validate").rows;
+  const said = (r) => r.warningCodes.filter((w) => w.code.startsWith("parent_")).map((w) => `${w.code}:${w.params.file}/${w.params.email}/${w.params.name ?? ""}`).join();
+  const p1 = one(`select email from profiles where id = '${u("p1")}'`), b1 = one(`select email from profiles where id = '${u("sB1")}'`);
+  const rows = await asked([
+    { parentEmails: p1, parentNames: "Zoe Brown" },                       // somebody else
+    { parentEmails: p1.toUpperCase(), parentNames: "ONE, pat Maria" },    // herself: order, case, accents, a middle name
+    { parentEmails: p1 },                                                 // no name: as before
+    { parentEmails: `new@x.test; ${p1}`, parentNames: "Zoe Brown; Pat One" }, // each address its own name
+    { parentEmails: `${p1}; new@x.test`, parentNames: "Zoe Brown; Pat One" }, // the other order: still these two
+    { parentEmails: `new@x.test; ${p1}`, parentNames: "; Zoe Brown" },    // only the second one named
+    { parentEmails: `new@x.test, ${p1}`, parentNames: "Al Green, Zoe Brown" },
+    { parentEmails: b1, parentNames: "Zoe Brown" },                       // another school's: said, not named
+    { parentEmails: "new@x.test", parentNames: "Zoe Brown" },             // no account yet
+    { email: "s1@x.test", name: "Sam One", parentEmails: p1, parentNames: "Zoe Brown" }, // a student of the school: linked at once
+  ]);
+  const other = `parent_other_name:Zoe Brown/${p1}/Pat Óne`;
+  const want = [other, "", "", "", "", other, other, `parent_other_account:Zoe Brown/${b1}/`, "", other];
+  rows.forEach((r, i) => expect(said(r) === want[i] && r.errors.length === 0, `row ${i}: ${said(r)} (wanted ${want[i]}) ${JSON.stringify(r.errors)}`));
+  expect(!JSON.stringify(rows[7]).includes("Beta"), "the name of another school's member is read out: " + JSON.stringify(rows[7]));
+  // From Beta, Pat is the one who isn't named.
+  const beta = await asked([{ courses: "", parentEmails: p1, parentNames: "Zoe Brown" }], "adminB");
+  expect(said(beta[0]) === `parent_other_account:Zoe Brown/${p1}/`, "Beta is told " + said(beta[0]));
+  // A warning, not a stop: the school may know better.
+  ok(await call("POST", "/bulk-import/students/commit", "adminA", { rows: [{ name: "Kid", email: "s2@x.test", parentEmails: p1, parentNames: "Zoe Brown" }], sendInvitations: false }), "commit");
+  expect(n(`select count(*) from parent_student_links where parent_id = '${u("p1")}' and student_id = '${u("s2")}'`) === 1, "linked after the warning");
+});
+
 await check("siblings: past grades whose file names somebody else than the address says so", async () => {
   const grade = { course: "Algebra", term: "Fall", percent: "90" };
   const rows = [

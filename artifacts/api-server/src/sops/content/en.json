@@ -207,7 +207,7 @@
       ],
       "steps": [
         { "action": "Open Bulk Import and choose Students or Courses.", "where": "Bulk Import", "link": "/dashboard/admin/bulk-import" },
-        { "action": "Make the first row of your file match the column names shown under CSV format." },
+        { "action": "Make the first row of your file match the column names shown under CSV format.", "tip": "Optional: add parent_names next to parent_emails (same order, separated by ;). If an address already has an account in another name, the check says so before anything is imported." },
         { "action": "Tap the upload box (or drag your file onto it)." },
         { "action": "Read the check. Nothing is saved yet. Switch to Problems to see only rows with errors.", "tip": "Fix errors in your spreadsheet and tap Start over, or import the good rows now." },
         { "action": "Tap Invite (students) or Create (courses). Valid rows go in; rows with errors are skipped." },

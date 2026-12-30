@@ -41,6 +41,7 @@ const COLUMNS: Record<Kind, ColumnSpec[]> = {
     { key: "program", label: "program", aliases: ["program", "programme", "programname", "programcode"], hint: "admin.bulk.hintStudentProgram" },
     { key: "courses", label: "courses", aliases: ["courses", "course", "coursecodes", "coursecode", "coursetitles"], hint: "admin.bulk.hintCourses" },
     { key: "parentEmails", label: "parent_emails", aliases: ["parentemails", "parentemail", "parents", "parent", "guardianemail", "guardianemails", "guardian"], hint: "onboard.import.hintParentEmails" },
+    { key: "parentNames", label: "parent_names", aliases: ["parentnames", "parentname", "parentfullname", "parentfullnames", "guardiannames", "guardianname"], hint: "onboard.import.hintParentNames", preview: false },
   ],
   courses: [
     { key: "title", label: "title", required: true, aliases: ["title", "name", "coursetitle", "coursename", "course"], hint: "admin.bulk.hintTitle" },
@@ -70,9 +71,9 @@ const COLUMNS: Record<Kind, ColumnSpec[]> = {
 
 const TEMPLATES: Record<Kind, string[][]> = {
   students: [
-    ["name", "email", "student_id", "program", "courses", "parent_emails"],
-    ["Amara Okafor", "amara.okafor@example.com", "", "High School Diploma", "", "ngozi.okafor@example.com"],
-    ["Priya Shah", "priya.shah@example.com", "", "", "MATH-201; HIST-110", ""],
+    ["name", "email", "student_id", "program", "courses", "parent_emails", "parent_names"],
+    ["Amara Okafor", "amara.okafor@example.com", "", "High School Diploma", "", "ngozi.okafor@example.com", "Ngozi Okafor"],
+    ["Priya Shah", "priya.shah@example.com", "", "", "MATH-201; HIST-110", "", ""],
   ],
   courses: [
     ["title", "code", "description", "teacher_email", "program", "term"],

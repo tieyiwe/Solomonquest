@@ -601,6 +601,7 @@
   "Pick what you're importing. The column list below changes to match.": "Escolha o que vai importar. A lista de colunas abaixo muda conforme a escolha.",
   "Check the columns": "Confira as colunas",
   "Your first row must be the column names shown under CSV format.": "A primeira linha precisa ter os nomes das colunas mostrados em Formato do CSV.",
+  "Optional: add parent_names next to parent_emails (same order, separated by ;). If an address already has an account in another name, the check says so before anything is imported.": "Opcional: adicione parent_names ao lado de parent_emails (mesma ordem, separados por ;). Se um e-mail já tiver uma conta em outro nome, a verificação avisa antes de importar.",
   "Choose your file": "Escolha o arquivo",
   "Tap the box (or drag your CSV onto it).": "Toque na caixa (ou arraste seu CSV para ela).",
   "Check every row": "Confira cada linha",
