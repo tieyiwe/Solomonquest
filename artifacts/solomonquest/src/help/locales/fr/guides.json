@@ -2049,7 +2049,7 @@
   "Give it a clear title, a due date and the points it's worth.": "Donnez un titre clair, une date de rendu et le nombre de points.",
   "Late work": "Travail en retard",
   "Leave Accept late submissions on, then set a daily penalty and a maximum.": "Laissez Accepter les rendus en retard activé, puis fixez une pénalité par jour et un maximum.",
-  "Turn it off for \"No late work\". Students then can't submit after the due date.": "Désactivez-le pour « Pas de retard accepté ». Les élèves ne peuvent alors plus rendre après la date.",
+  "Turn it off for \"No late work\". Students then can't submit after the due date. If you move the date or change the rule later, penalties already given can only go down.": "Désactivez-le pour « Pas de retard accepté ». Les élèves ne peuvent alors plus rendre après la date. Si vous changez ensuite la date ou la règle, les pénalités déjà appliquées ne peuvent que baisser.",
   "Hard cutoff (optional)": "Date limite stricte (facultatif)",
   "After this time no one can submit, except students you've given an extension past it.": "Après cette heure, personne ne peut rendre, sauf les élèves ayant une prolongation au-delà.",
   "Rubric (optional)": "Grille d'évaluation (facultatif)",

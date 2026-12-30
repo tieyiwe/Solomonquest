@@ -809,7 +809,8 @@
         "La liste affiche votre règle de retard (par exemple Retard : −10 %/jour)."
       ],
       "problems": [
-        { "q": "Un élève dit qu'il ne peut pas rendre son travail.", "a": "Vérifiez la date limite et la Date butoir. Si les retards sont refusés, accordez-lui une prolongation." }
+        { "q": "Un élève dit qu'il ne peut pas rendre son travail.", "a": "Vérifiez la date limite et la Date butoir. Si les retards sont refusés, accordez-lui une prolongation." },
+        { "q": "J'ai changé la date limite ou la pénalité après avoir reçu des devoirs.", "a": "Les pénalités de retard déjà appliquées sont recalculées, uniquement en faveur de l'élève : elles peuvent baisser ou disparaître, jamais augmenter. La note et le relevé de notes suivent automatiquement." }
       ]
     },
     "teacher-video-assignment": {

@@ -809,7 +809,8 @@
         "La lista muestra tu política de retraso (por ejemplo, Retraso: −10%/día)."
       ],
       "problems": [
-        { "q": "Un estudiante dice que no puede entregar.", "a": "Revisa la fecha de entrega y la Fecha de cierre. Si no aceptas retrasos, dale una prórroga." }
+        { "q": "Un estudiante dice que no puede entregar.", "a": "Revisa la fecha de entrega y la Fecha de cierre. Si no aceptas retrasos, dale una prórroga." },
+        { "q": "Moví la fecha de entrega o cambié la penalización cuando ya había entregas.", "a": "Las penalizaciones por retraso ya puestas se calculan de nuevo, solo a favor del estudiante: pueden bajar o desaparecer, nunca subir. La nota y el historial académico se actualizan solos." }
       ]
     },
     "teacher-video-assignment": {

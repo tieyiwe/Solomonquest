@@ -809,7 +809,8 @@
         "A lista mostra sua regra de atraso (por exemplo, Atraso: −10%/dia)."
       ],
       "problems": [
-        { "q": "Um aluno diz que não consegue entregar.", "a": "Confira o prazo e a Data-limite final. Se atrasos não são aceitos, dê uma prorrogação." }
+        { "q": "Um aluno diz que não consegue entregar.", "a": "Confira o prazo e a Data-limite final. Se atrasos não são aceitos, dê uma prorrogação." },
+        { "q": "Mudei o prazo ou a penalidade depois de receber entregas.", "a": "As penalidades por atraso já aplicadas são recalculadas, só a favor do aluno: podem diminuir ou desaparecer, nunca aumentar. A nota e o histórico escolar se atualizam sozinhos." }
       ]
     },
     "teacher-video-assignment": {

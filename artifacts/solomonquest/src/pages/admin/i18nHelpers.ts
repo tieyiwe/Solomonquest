@@ -44,6 +44,7 @@ const AUDIT_ACTIONS = new Set([
   "program_restored",
   "course_deleted",
   "assignment_deleted",
+  "late_penalties_lowered",
   "quiz_deleted",
   "prior_grade_created",
   "prior_grade_updated",

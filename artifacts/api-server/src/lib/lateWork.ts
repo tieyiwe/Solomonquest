@@ -237,12 +237,36 @@ export function parseLatePolicyInput(body: Record<string, unknown>): { updates: 
   return { updates, error: null };
 }
 
+type Row = Record<string, unknown>;
+
+/** A mark (as given, before a penalty) is there to take a penalty off. */
+const marked = (sub: Row) => sub.raw_grade != null && sub.grade != null;
+
+/**
+ * What a rule or date changed after the work was handed in may still do to a
+ * mark (owner's decision, 2026-12-30): lower or drop its penalty, never raise
+ * it or add one. The same for how late the work counts as.
+ */
+export function inTheirFavour(sub: Row, mins: number, pct: number): { mins: number; pct: number } {
+  return { mins: Math.min(mins, num(sub.minutes_late, 0)), pct: sub.grade != null ? Math.min(pct, num(sub.late_penalty_percent, 0)) : pct };
+}
+
+const asOnTranscript = (grade: unknown, submissionId: string) => supabaseAdmin.from("transcripts").update({ grade: String(grade) }).eq("submission_id", submissionId);
+
+/** The transcript's row follows the mark, tried twice; throws when it can't. */
+async function writeTranscript(grade: unknown, submissionId: string): Promise<void> {
+  const failed = (await asOnTranscript(grade, submissionId)).error && (await asOnTranscript(grade, submissionId)).error;
+  if (failed) throw new Error(`the transcript keeps the old grade: ${failed.message}`);
+}
+
 /**
  * Recomputes one submission's lateness (and, if already graded, its
  * penalised grade + transcript row) after an extension changes. Throws when
  * that couldn't be done: the mark would keep the old penalty without a word.
+ * `mayRise`: time was taken back from the student. Otherwise they were given
+ * some, and a class rule made stricter since doesn't get in that way.
  */
-export async function recomputeSubmissionLateness(assignmentId: string, studentId: string): Promise<void> {
+export async function recomputeSubmissionLateness(assignmentId: string, studentId: string, mayRise: boolean): Promise<void> {
   const [assignment, sub] = (await Promise.all([
     supabaseAdmin.from("assignments").select("*").eq("id", assignmentId).maybeSingle(),
     supabaseAdmin.from("submissions").select("*").eq("assignment_id", assignmentId).eq("student_id", studentId).maybeSingle(),
@@ -251,21 +275,83 @@ export async function recomputeSubmissionLateness(assignmentId: string, studentI
   if (sub.status !== "submitted" && sub.status !== "graded") return;
 
   const ext = await getExtension(assignmentId, studentId);
-  const due = effectiveDueDate(assignment.due_date as string | null, ext);
-  const mins = minutesLate(sub.submitted_at as string | null, due);
-  const updates: Record<string, unknown> = { submitted_late: mins > 0, minutes_late: mins };
-
-  const raw = (sub.raw_grade as number | null) ?? null;
-  if (raw !== null && sub.grade !== null && sub.grade !== undefined) {
-    const pct = penaltyPercent(latePolicyOf(assignment), mins, ext?.waivePenalty === true);
+  let mins = minutesLate(sub.submitted_at as string | null, effectiveDueDate(assignment.due_date as string | null, ext));
+  let pct = penaltyPercent(latePolicyOf(assignment), mins, ext?.waivePenalty === true);
+  if (!mayRise) ({ mins, pct } = inTheirFavour(sub, mins, pct));
+  const updates: Row = { submitted_late: mins > 0, minutes_late: mins };
+  if (marked(sub)) {
     updates.late_penalty_percent = pct;
-    updates.grade = applyPenalty(Number(raw), pct);
+    updates.grade = applyPenalty(Number(sub.raw_grade), pct);
   }
 
   must(await supabaseAdmin.from("submissions").update(updates).eq("id", sub.id as string));
-  if (updates.grade !== undefined) {
-    const onTranscript = async () => (await supabaseAdmin.from("transcripts").update({ grade: String(updates.grade) }).eq("submission_id", sub.id as string)).error;
-    const failed = (await onTranscript()) && (await onTranscript());
-    if (failed) throw new Error(`the transcript keeps the old grade: ${failed.message}`);
+  if (updates.grade !== undefined) await writeTranscript(updates.grade, sub.id as string);
+}
+
+/** A mark whose late penalty was lowered: the percent before and now. */
+export interface LoweredPenalty { submissionId: string; studentId: string; from: number; to: number }
+
+/** The part of an assignment a penalty is worked out from. */
+export const LATE_RULE_COLUMNS = ["due_date", "allow_late_submissions", "late_penalty_per_day", "late_penalty_max"];
+
+/**
+ * After the class's due date or late rules changed: every penalty is worked
+ * out again, only in the student's favour (inTheirFavour), on the mark and on
+ * the transcript. `before` is the assignment as it was. Safe to run again;
+ * throws when some could not be done, and doing it again does the rest.
+ *
+ * "Late work isn't accepted" says nothing about the late work already let in
+ * (the page sends a penalty of 0 with it): then only the date counts.
+ */
+export async function lowerLatePenalties(before: Row, assignment: Row): Promise<LoweredPenalty[]> {
+  const lowered: LoweredPenalty[] = [];
+  if (!hasLateColumns(assignment)) return lowered;
+  const rule = assignment.allow_late_submissions !== false ? assignment : before.allow_late_submissions !== false ? before : null;
+  const id = assignment.id as string;
+
+  const redo = async (first: Row, ext: Extension | null, onTranscript: unknown): Promise<void> => {
+    let sub: Row | null = first;
+    for (let tries = 0; sub && tries < 4; tries++) {
+      const now = minutesLate(sub.submitted_at as string | null, effectiveDueDate(assignment.due_date as string | null, ext));
+      const kept = num(sub.late_penalty_percent, 0);
+      const { mins, pct } = inTheirFavour(sub, now, rule ? penaltyPercent(latePolicyOf(rule), now, ext?.waivePenalty === true) : now > 0 && !ext?.waivePenalty ? kept : 0);
+      const lower = marked(sub) && pct < kept;
+      const grade = lower ? applyPenalty(Number(sub.raw_grade), pct) : sub.grade;
+      if (lower || mins !== num(sub.minutes_late, 0)) {
+        // Only over what was read: handed in or marked again meanwhile, it is looked at anew.
+        let write = supabaseAdmin.from("submissions").update({ submitted_late: mins > 0, minutes_late: mins, ...(lower ? { late_penalty_percent: pct, grade } : {}) }).eq("id", sub.id as string);
+        for (const c of ["submitted_at", "graded_at"]) write = sub[c] ? write.eq(c, sub[c] as string) : write.is(c, null);
+        if (!must(await write.select("id").maybeSingle())) {
+          sub = must(await supabaseAdmin.from("submissions").select("*").eq("id", sub.id as string).maybeSingle()) as Row | null;
+          continue;
+        }
+        if (lower) lowered.push({ submissionId: sub.id as string, studentId: sub.student_id as string, from: kept, to: pct });
+      }
+      // Also one a try before this left behind.
+      if (marked(sub) && (lower || (onTranscript != null && Number(onTranscript) !== Number(grade)))) await writeTranscript(grade, sub.id as string);
+      return;
+    }
+    if (sub) throw new Error("a mark kept changing while its late penalty was worked out");
+  };
+
+  let failed: unknown = null;
+  for (let after = "00000000-0000-0000-0000-000000000000"; ; ) {
+    const subs: Row[] = must(await supabaseAdmin.from("submissions").select("*").eq("assignment_id", id).in("status", ["submitted", "graded"]).gt("id", after).order("id").limit(200)) ?? [];
+    if (!subs.length || !("raw_grade" in subs[0])) break;
+    const [exts, rows] = await Promise.all([
+      supabaseAdmin.from("assignment_extensions").select("*").eq("assignment_id", id).in("student_id", subs.map((x) => x.student_id as string)).then(mustIfThere),
+      supabaseAdmin.from("transcripts").select("submission_id, grade").in("submission_id", subs.map((x) => x.id as string)).then(must),
+    ]);
+    const extOf = new Map((exts ?? []).map((r: Row) => [r.student_id, mapExtension(r)]));
+    const shown = new Map((rows ?? []).map((r: Row) => [r.submission_id, r.grade]));
+    for (let i = 0; i < subs.length; i += 20) {
+      const done = await Promise.allSettled(subs.slice(i, i + 20).map((x) => redo(x, extOf.get(x.student_id) ?? null, shown.get(x.id))));
+      failed ??= done.find((d) => d.status === "rejected")?.reason ?? null;
+    }
+    // The database isn't answering: not two hundred more tries for each page.
+    if (failed || subs.length < 200) break;
+    after = subs[subs.length - 1].id as string;
   }
+  if (failed) throw Object.assign(failed as Error, { lowered });
+  return lowered;
 }

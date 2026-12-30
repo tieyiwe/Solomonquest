@@ -2049,7 +2049,7 @@
   "Give it a clear title, a due date and the points it's worth.": "Ipe kichwa kilicho wazi, tarehe ya mwisho na pointi zake.",
   "Late work": "Kazi iliyochelewa",
   "Leave Accept late submissions on, then set a daily penalty and a maximum.": "Acha Kubali kazi zilizochelewa ikiwa imewashwa, kisha weka adhabu ya kila siku na kiwango cha juu.",
-  "Turn it off for \"No late work\". Students then can't submit after the due date.": "Izime kwa \"Hakuna kazi iliyochelewa\". Wanafunzi hawataweza kuwasilisha baada ya tarehe ya mwisho.",
+  "Turn it off for \"No late work\". Students then can't submit after the due date. If you move the date or change the rule later, penalties already given can only go down.": "Izime kwa \"Hakuna kazi iliyochelewa\". Wanafunzi hawataweza kuwasilisha baada ya tarehe ya mwisho. Ukibadilisha tarehe au kanuni baadaye, adhabu zilizokwisha kutolewa zinaweza kupungua tu.",
   "Hard cutoff (optional)": "Mwisho kabisa (si lazima)",
   "After this time no one can submit, except students you've given an extension past it.": "Baada ya saa hii hakuna anayeweza kuwasilisha, isipokuwa wanafunzi uliowapa nyongeza ya muda zaidi ya hapo.",
   "Rubric (optional)": "Rubriki (si lazima)",

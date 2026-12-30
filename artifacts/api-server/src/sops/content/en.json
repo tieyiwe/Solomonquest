@@ -518,7 +518,7 @@
       "category": "finance",
       "audience": "admin",
       "minutes": 10,
-      "updated": "2026-12-24",
+      "updated": "2026-12-30",
       "title": "Set tuition and the registration fee",
       "summary": "Decide what each program and stand-alone course costs and whether new students pay a one-time registration fee. Charges are then created automatically.",
       "before": [
@@ -667,7 +667,7 @@
       "category": "finance",
       "audience": "admin",
       "minutes": 10,
-      "updated": "2026-12-23",
+      "updated": "2026-12-30",
       "title": "Turn on Zelle payments",
       "summary": "Let US families pay tuition and application fees from their bank app with Zelle, then confirm each payment yourself.",
       "before": [
@@ -1133,7 +1133,7 @@
       "category": "teaching",
       "audience": "teacher",
       "minutes": 10,
-      "updated": "2026-12-18",
+      "updated": "2026-12-30",
       "title": "Create an assignment with due date, rubric and late policy",
       "summary": "Set clear work students hand in as a file or text, with fair rules for late work.",
       "before": [
@@ -1155,7 +1155,8 @@
         "The list shows your late policy (for example Late: −10%/day)."
       ],
       "problems": [
-        { "q": "A student says they can't submit.", "a": "Check the due date and Hard cutoff. If late work is off, give them an extension." }
+        { "q": "A student says they can't submit.", "a": "Check the due date and Hard cutoff. If late work is off, give them an extension." },
+        { "q": "I moved the due date or changed the penalty after work came in.", "a": "Late penalties already given are worked out again, only in the student's favour: they can go down or disappear, never up. Marks and transcript follow by themselves." }
       ],
       "related": ["teacher-video-assignment", "teacher-grading", "teacher-quizzes"]
     },

@@ -428,6 +428,7 @@
       "program_restored": "Program restored",
       "course_deleted": "Course deleted",
       "assignment_deleted": "Assignment deleted",
+      "late_penalties_lowered": "Late penalties lowered",
       "quiz_deleted": "Quiz deleted",
       "prior_grade_created": "Past grade added",
       "prior_grade_updated": "Past grade edited",

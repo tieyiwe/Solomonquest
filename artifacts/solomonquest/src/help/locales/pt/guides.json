@@ -2049,7 +2049,7 @@
   "Give it a clear title, a due date and the points it's worth.": "Dê um título claro, um prazo e quantos pontos ela vale.",
   "Late work": "Trabalhos atrasados",
   "Leave Accept late submissions on, then set a daily penalty and a maximum.": "Deixe Aceitar entregas atrasadas ligado e defina uma penalidade diária e um máximo.",
-  "Turn it off for \"No late work\". Students then can't submit after the due date.": "Desligue para \"Sem entregas atrasadas\". Assim os alunos não conseguem entregar depois do prazo.",
+  "Turn it off for \"No late work\". Students then can't submit after the due date. If you move the date or change the rule later, penalties already given can only go down.": "Desligue para \"Sem entregas atrasadas\". Assim os alunos não conseguem entregar depois do prazo. Se depois você mudar a data ou a regra, as penalidades já aplicadas só podem diminuir.",
   "Hard cutoff (optional)": "Prazo final (opcional)",
   "After this time no one can submit, except students you've given an extension past it.": "Depois desse horário ninguém entrega, exceto alunos com prorrogação além dele.",
   "Rubric (optional)": "Rubrica (opcional)",

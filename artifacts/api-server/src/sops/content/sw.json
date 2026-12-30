@@ -809,7 +809,8 @@
         "Orodha inaonyesha sera yako ya kuchelewa (kwa mfano Kuchelewa: −10%/siku)."
       ],
       "problems": [
-        { "q": "Mwanafunzi anasema hawezi kuwasilisha.", "a": "Kagua tarehe ya mwisho na Tarehe ya kufunga. Kama kazi za kuchelewa hazipokelewi, mpe nyongeza ya muda." }
+        { "q": "Mwanafunzi anasema hawezi kuwasilisha.", "a": "Kagua tarehe ya mwisho na Tarehe ya kufunga. Kama kazi za kuchelewa hazipokelewi, mpe nyongeza ya muda." },
+        { "q": "Nilibadilisha tarehe ya mwisho au adhabu baada ya kazi kupokelewa.", "a": "Adhabu za kuchelewa zilizokwisha kutolewa zinahesabiwa upya, kwa faida ya mwanafunzi tu: zinaweza kupungua au kuondoka, kamwe haziongezeki. Alama na rekodi ya masomo hubadilika zenyewe." }
       ]
     },
     "teacher-video-assignment": {

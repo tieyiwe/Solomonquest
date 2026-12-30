@@ -106,7 +106,7 @@ for s in $SUITES; do
     gates)         cmd=(env POST_SETTLE_MS=30 timeout 900 node suites/gates/run.mjs) ;;
     agreed-rules)  cmd=(env POST_SETTLE_MS=30 timeout 1200 node suites/agreed-rules/run.mjs "${RS_ONLY:-}") ;;
     classwork)     cmd=(env POST_SETTLE_MS=30 timeout 900 node suites/classwork/run.mjs "${RS_ONLY:-}") ;;
-    grades)        cmd=(env POST_SETTLE_MS=30 timeout 900 node suites/grades/run.mjs) ;;
+    grades)        cmd=(env POST_SETTLE_MS=30 timeout 900 node suites/grades/run.mjs "${RS_ONLY:-}") ;;
     platform)      cmd=(env POST_SETTLE_MS=30 timeout 900 node suites/platform/run.mjs) ;;
     assumptions)   cmd=(env POST_SETTLE_MS=30 timeout 900 node suites/assumptions/run.mjs "${RS_ONLY:-}") ;;
     repairs)       cmd=(env POST_SETTLE_MS=10 NODE_OPTIONS=--max-old-space-size=4096 timeout 600 node suites/cuts/repairs.mjs "${RS_ONLY:-}") ;;
