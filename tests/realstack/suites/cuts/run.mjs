@@ -3,7 +3,7 @@
 // see lab.mjs. actions.mjs says how each action is done; what is checked of it is here.
 //   node suites/cuts/run.mjs [filter]      EXPLORE="<action>" node suites/cuts/run.mjs: looks only
 process.env.DIGEST_EMAIL_DELAY_MS = "0";
-const { ctx, everyCut, stoppedAt, u, one, lab } = await import("./lab.mjs");
+const { ctx, everyCut, stoppedTaking, u, one, lab } = await import("./lab.mjs");
 const { ALL } = await import("./actions.mjs");
 const { check, expect, sql } = ctx;
 const n = (q) => Number(one(q));
@@ -100,8 +100,9 @@ await check("zelle: a course that was paid for is enrolled in and in the books o
 }));
 
 // ── receipts and refund letters (owner's decision, 2026-12-30) ──────────────
-// Money that is written down is written about, once, though nobody does it again. One letter may be
-// missing: when the server stopped at the very write that takes it, on its way to the mail server.
+// Money that is written down is written about, once, though nobody does it again. A letter may be
+// missing only when the server stopped at the very write that takes it, on its way to the mail
+// server. (Each cut is a run of its own and writes go side by side: that write isn't always the same one in line.)
 const LETTERS = {
   "paid in cash": ["tuition_ledger_entries", "receipt_mail", "s3"],
   "card tuition": ["tuition_ledger_entries", "receipt_mail", "s3"],
@@ -117,7 +118,6 @@ const LETTERS = {
 const about = { receipt_mail: /payment received/, received_mail: /received your payment/, returned_mail: /About your payment/ };
 for (const [name, [table, column, who]] of Object.entries(LETTERS)) {
   await check(`letters: ${name}: the ${column === "returned_mail" ? "refund letter" : "receipt"} goes out once, however it was cut off`, async () => {
-    let missing = 0;
     const got = () => ctx.emails.filter((m) => m.to.toLowerCase() === `${who}@x.test` && about[column].test(m.subject)).length;
     await whole(name, {
       again: null, atLeast: 2,
@@ -125,7 +125,7 @@ for (const [name, [table, column, who]] of Object.entries(LETTERS)) {
         const row = JSON.parse(one(`select coalesce((select to_jsonb(x) from ${table} x ${table === "admission_payments" ? "" : "where kind = 'payment'"} limit 1), 'null')`));
         const happened = row && (column === "receipt_mail" || (column === "received_mail" ? row.status === "paid" && !(row.accepted_at && !row.applied_at) : ["refunded", "refund_owed", "kept"].includes(row.status)));
         if (!happened) return got() > 0 && "a letter about money that isn't in the books";
-        if (got() === 0 && String(row[column] ?? "").startsWith("sent:") && stoppedAt() === `PATCH /${table}` && ++missing <= 1) return null;
+        if (got() === 0 && String(row[column] ?? "").startsWith("sent:") && stoppedTaking(table, column)) return null;
         return got() !== 1 && `${got()} letters (${row[column]}): ${ctx.emails.map((m) => `${m.to} ${m.subject}`).join(", ")}`;
       },
     });
