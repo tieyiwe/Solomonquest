@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { clampToViewport, freeSpot, needsPlacement } from "./placement";
 import { X, Pin } from "lucide-react";
 import { useNotes } from "./NotesContext";
-import type { Note } from "./types";
+import { isDarkNote, type Note } from "./types";
 import { t } from "@/i18n";
 
 const MIN_WIDTH = 180;
@@ -17,6 +17,8 @@ export function StickyNote({ note }: { note: Note }) {
   const resizeState = useRef<{ startX: number; startY: number; origW: number; origH: number } | null>(null);
   const canEdit = note.permission === "owner" || note.permission === "edit";
   const canMove = note.permission === "owner";
+  const dark = isDarkNote(note.color);
+  const grip = dark ? "rgba(255,255,255,0.8)" : "rgba(0,0,0,0.4)";
 
   // Keep the note on screen: place never-placed notes (DB default 80,80) in
   // the content area, and pull notes back in when the window
@@ -98,7 +100,8 @@ export function StickyNote({ note }: { note: Note }) {
 
   return (
     <div
-      className="fixed z-30 rounded-lg shadow-xl border border-black/10 flex flex-col overflow-hidden text-[#1c2333] print:hidden"
+      className={`fixed z-30 rounded-lg shadow-xl border flex flex-col overflow-hidden print:hidden ${dark ? "border-white/20 text-white" : "border-black/10 text-[#1c2333]"}`}
+      data-testid="sticky-note"
       style={{ left: local.x, top: local.y, width: local.w, height: local.h, background: note.color }}
     >
       <div
@@ -106,16 +109,16 @@ export function StickyNote({ note }: { note: Note }) {
         onPointerMove={handleDragMove}
         onPointerUp={handleDragEnd}
         className={`flex items-center justify-between px-2.5 py-1.5 shrink-0 ${canMove ? "cursor-move" : ""}`}
-        style={{ background: "rgba(0,0,0,0.06)" }}
+        style={{ background: dark ? "rgba(255,255,255,0.12)" : "rgba(0,0,0,0.06)" }}
       >
-        <div className="flex items-center gap-1.5 text-xs font-medium text-[#1c2333]/80 truncate">
+        <div className={`flex items-center gap-1.5 text-xs font-medium truncate ${dark ? "text-white/90" : "text-[#1c2333]/80"}`}>
           <Pin className="h-3 w-3 shrink-0" />
           <span className="truncate">{note.title || t("notes.stickyNote")}</span>
         </div>
         {note.permission === "owner" && (
           <button
             onClick={() => updateNote(note.id, { is_sticky: false })}
-            className="rounded p-0.5 text-[#1c2333]/60 hover:text-[#1c2333] shrink-0"
+            className={`rounded p-0.5 shrink-0 ${dark ? "text-white/80 hover:text-white" : "text-[#1c2333]/60 hover:text-[#1c2333]"}`}
             title={t("notes.unpin")}
           >
             <X className="h-3.5 w-3.5" />
@@ -128,7 +131,7 @@ export function StickyNote({ note }: { note: Note }) {
         onChange={(e) => canEdit && updateNote(note.id, { content: e.target.value })}
         readOnly={!canEdit}
         placeholder={t("notes.writeSomething")}
-        className="flex-1 resize-none bg-transparent p-2.5 text-sm outline-none text-[#1c2333] placeholder:text-[#1c2333]/50"
+        className={`flex-1 resize-none bg-transparent p-2.5 text-sm outline-none ${dark ? "text-white placeholder:text-white/70" : "text-[#1c2333] placeholder:text-[#1c2333]/50"}`}
       />
 
       {canMove && (
@@ -139,7 +142,7 @@ export function StickyNote({ note }: { note: Note }) {
           className="absolute bottom-0.5 right-0.5 h-4 w-4 cursor-nwse-resize opacity-50"
           style={{
             backgroundImage:
-              "linear-gradient(135deg, transparent 0%, transparent 40%, rgba(0,0,0,0.4) 40%, rgba(0,0,0,0.4) 55%, transparent 55%, transparent 70%, rgba(0,0,0,0.4) 70%, rgba(0,0,0,0.4) 85%, transparent 85%)",
+              `linear-gradient(135deg, transparent 0%, transparent 40%, ${grip} 40%, ${grip} 55%, transparent 55%, transparent 70%, ${grip} 70%, ${grip} 85%, transparent 85%)`,
           }}
         />
       )}

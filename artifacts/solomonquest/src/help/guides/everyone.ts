@@ -393,6 +393,7 @@ export const everyoneGuides: Guide[] = [
     steps: [
       { title: "Open Notes", text: "Tap Notes (the gold note icon) in the top bar. On a phone, tap the small gold tab at the bottom right, then Notes." },
       { title: "New note", text: "Tap New, give it a title and write. Notes save as you type." },
+      { title: "Choose a background", text: "Tap one of the circles under a note to change its background: six light colors, or six dark ones with white writing." },
       { title: "Pin it", text: "Tap the pin (Pin to screen) to keep it on screen as a sticky note while you work. Sticky notes need a tablet or computer." },
       { title: "Share", text: "Use Share to give a colleague access. They'll see it in their own Notes." },
     ],

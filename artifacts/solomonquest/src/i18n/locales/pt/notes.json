@@ -5,7 +5,13 @@
     "blue": "Nota azul",
     "pink": "Nota rosa",
     "orange": "Nota laranja",
-    "purple": "Nota roxa"
+    "purple": "Nota roxa",
+    "black": "Nota preta",
+    "navy": "Nota azul-marinho",
+    "darkGreen": "Nota verde-escura",
+    "burgundy": "Nota bordô",
+    "brown": "Nota marrom",
+    "darkPurple": "Nota roxo-escura"
   },
   "title": "Notas",
   "new": "Nova",

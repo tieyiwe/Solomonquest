@@ -5,7 +5,13 @@
     "blue": "Note bleue",
     "pink": "Note rose",
     "orange": "Note orange",
-    "purple": "Note violette"
+    "purple": "Note violette",
+    "black": "Note noire",
+    "navy": "Note bleu marine",
+    "darkGreen": "Note vert foncé",
+    "burgundy": "Note bordeaux",
+    "brown": "Note marron",
+    "darkPurple": "Note violet foncé"
   },
   "title": "Notes",
   "new": "Nouvelle",

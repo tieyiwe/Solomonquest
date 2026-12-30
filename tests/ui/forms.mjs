@@ -1,15 +1,17 @@
 // What is typed, chosen or emptied in a form is what is saved, and what is
 // shown is what is saved: fill in, save, read the database, open again.
 // `UI_FILTER="forms:" pnpm test:ui`.
+import path from "node:path";
+
 export async function formsJourneys(env) {
-  const { check, expect, u, sql, BASE, newContext, newPage, signInScript, settle, setWorld } = env;
+  const { check, expect, u, sql, BASE, SHOTS, newContext, newPage, signInScript, settle, setWorld } = env;
   const fcheck = async (name, fn) => {
     setWorld("multi");
     await check(`forms: ${name}`, fn);
     setWorld("core");
   };
-  const open = async (who, p, dev = "Desktop") => {
-    const c = await newContext(dev, { lang: "en" });
+  const open = async (who, p, dev = "Desktop", lang = "en") => {
+    const c = await newContext(dev, { lang });
     await signInScript(c, who);
     const page = await newPage(c);
     await page.goto(BASE + p, { waitUntil: "load" });
@@ -340,6 +342,54 @@ export async function formsJourneys(env) {
       const got = await until(page, `select length(content)::text from notes where id = '${id}'`, "70000");
       expect(got === "70000", `the note that was kept has ${got} characters of 70000`);
       for (const b of await page.locator('[id^="notes-"] button, .rounded-lg.border button').all()) expect((await b.getAttribute("aria-label")) || (await b.getAttribute("title")) || (await b.innerText()).trim(), "a button of the note has no name");
+      await c.close();
+    } finally {
+      sql(`delete from notes where id = '${id}'`);
+    }
+  });
+
+  for (const [dev, lang] of [["iPhone SE", "en"], ["Desktop", "fr"]]) await fcheck(`a note's background can be dark: chosen, kept, and its writing stays readable, pinned too (${dev}, ${lang})`, async () => {
+    const id = one(`insert into notes (school_id, owner_id, title, content, is_sticky, color) values ('${u("sA")}', '${u("tA")}', 'QX dark note', 'QX written', false, '#fef08a') returning id`).split(/\s/)[0];
+    // WCAG contrast of an element's own colour on the first solid background behind it.
+    const contrast = (loc) => loc.evaluate((el) => {
+      const rgb = (s) => (s.match(/[\d.]+/g) ?? []).map(Number);
+      const lum = ([r, g, b]) => { const f = (v) => ((v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4); return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b); };
+      let bg = el; while (bg && (rgb(getComputedStyle(bg).backgroundColor)[3] ?? 1) < 1) bg = bg.parentElement;
+      const probe = document.createElement("canvas").getContext("2d");
+      const px = (c) => { probe.clearRect(0, 0, 1, 1); probe.fillStyle = c; probe.fillRect(0, 0, 1, 1); return [...probe.getImageData(0, 0, 1, 1).data]; };
+      const [a, b] = [lum(px(getComputedStyle(el).color)), lum(px(getComputedStyle(bg).backgroundColor))].sort((x, y) => y - x);
+      return (a + 0.05) / (b + 0.05);
+    });
+    try {
+      const { c, page } = await open("tA", "/dashboard/teacher/gradebook", dev, lang);
+      if (dev === "Desktop") await page.locator('[data-testid^="notes-button-"]:visible').first().click();
+      else {
+        await page.getByTestId("dock-tab").click();
+        await page.locator('[data-testid^="notes-button-"]:visible').first().click();
+      }
+      const card = page.getByTestId("note-card").filter({ has: page.locator('input[value="QX dark note"]') }).first();
+      await card.waitFor({ timeout: 10000 });
+      const dots = card.getByTestId("note-colors").getByRole("button");
+      expect((await dots.count()) === 12, `${await dots.count()} backgrounds offered, not 12`);
+      for (let i = 0; i < 12; i++) {
+        const dot = dots.nth(i);
+        expect(await dot.getAttribute("aria-label"), "a background without a name");
+        const b = await dot.boundingBox();
+        expect(b.width >= 24 && b.height >= 24 && b.x >= 0 && b.x + b.width <= page.viewportSize().width, `background ${i} is ${JSON.stringify(b)}`);
+        await dot.click();
+        await settle(page, 80);
+        for (const [what, el] of [["title", card.locator("input").first()], ["text", card.locator("textarea")]]) { const r = await contrast(el); expect(r >= 4.5, `${what} on background ${i}: contrast ${r.toFixed(1)}`); }
+      }
+      await card.screenshot({ path: path.join(SHOTS, `note-dark-${dev.replace(/ /g, "")}.png`) });
+      const got = await until(page, `select color from notes where id = '${id}'`, "#4c1d95");
+      expect(got === "#4c1d95", `kept: ${got}`);
+      if (dev === "Desktop") {
+        await card.getByRole("button", { name: /^(Épingler|Pin)/ }).click();
+        const pinned = page.getByTestId("sticky-note").filter({ hasText: "QX dark note" });
+        await pinned.waitFor({ timeout: 8000 });
+        for (const el of [pinned.locator("span").first(), pinned.locator("textarea")]) { const r = await contrast(el); expect(r >= 4.5, `pinned: contrast ${r.toFixed(1)}`); }
+        await pinned.screenshot({ path: path.join(SHOTS, "note-dark-pinned.png") });
+      }
       await c.close();
     } finally {
       sql(`delete from notes where id = '${id}'`);
