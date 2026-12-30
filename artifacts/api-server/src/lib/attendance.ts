@@ -580,7 +580,8 @@ export async function evaluateAttendanceAlerts(course: CourseScheduleRow, studen
         category: "attendance",
         title: msg(`notifications.attendance_alert.${f.condition}.title`, params),
         body: msg(`notifications.attendance_alert.${f.condition}.body`, params),
-        metadata: { course_id: course.id, student_id: f.studentId, condition: f.condition },
+        about: [f.studentId],
+    metadata: { course_id: course.id, student_id: f.studentId, condition: f.condition },
         schoolId: course.school_id,
         membersOnly: ["admin", "teacher"],
       });

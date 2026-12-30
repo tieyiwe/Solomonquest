@@ -547,6 +547,7 @@ router.post(
       body: subject.trim(),
       link: `/messages?id=${(newMessage as Record<string, unknown>).id as string}`,
       schoolId: messageSchoolId,
+      about: [userId],
       metadata: { message_id: (newMessage as Record<string, unknown>).id, thread_id: conversation },
       collapseKey: `messages_from:${userId}`,
     });

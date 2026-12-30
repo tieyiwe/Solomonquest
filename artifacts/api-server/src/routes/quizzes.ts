@@ -1502,6 +1502,7 @@ router.put(
                 total: formatNumberL(totalPoints, l),
                 percent: formatPercentL(Math.round(scorePercent), l),
               }),
+            about: [studentId],
             metadata: { quizId: id, attemptId: aid, studentId },
             courseId: await quizCourseId(id),
             membersOnly: true,

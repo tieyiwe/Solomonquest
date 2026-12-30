@@ -323,6 +323,7 @@ router.post("/school-requests", requireAuth, async (req: AuthenticatedRequest, r
       notifyUsers({
         userIds: superAdminIds,
         type: "school_request_created",
+        about: [req.userId],
         category: "platform",
         title: msg("notifications.school_request.title"),
         body: requesterEmail

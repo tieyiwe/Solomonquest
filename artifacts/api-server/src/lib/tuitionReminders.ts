@@ -271,7 +271,7 @@ async function deliverReminders(req: ReminderRequest, prep: Prepared, told: Set<
       // The school, as lib/notifications.ts deliver() stores it, so the bell
       // names it and the link opens in it.
       link: linkWithSchool(j.linkPath, req.schoolId),
-      metadata: { studentId: j.studentId, schoolId: req.schoolId },
+      metadata: { studentId: j.studentId, schoolId: req.schoolId, ...(j.isParent ? { about: [j.studentId] } : {}) },
       is_read: false,
       school_id: req.schoolId,
     }));

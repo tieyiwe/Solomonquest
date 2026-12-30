@@ -15,7 +15,7 @@ import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { sendPasswordResetEmail } from "../lib/email";
 import { viewerIdOf } from "../lib/viewAs";
 import { mailErrorName } from "../lib/healthLog";
-import { notifyUsers } from "../lib/notifications";
+import { chatEmailOn, notifyUsers } from "../lib/notifications";
 import { logger } from "../lib/logger";
 import { has, msg, recipientLocale, t, type Locale } from "../i18n";
 import { logPlatformAction } from "../lib/auditLog";
@@ -154,7 +154,7 @@ router.get("/users", requireAuth, async (req: AuthenticatedRequest, res): Promis
 // per kind of notification (lib/notifications.ts categories; "digest" is the
 // parent progress digest, "tuition" balance reminders).
 const NOTIFICATION_PREF_KEYS = [
-  "in_app", "email", "chat", "forum", "assignments", "grades", "resources", "applications",
+  "in_app", "email", "chat", "chat_email", "forum", "assignments", "grades", "resources", "applications",
   "announcements", "digest", "tuition", "attendance", "platform",
 ] as const;
 
@@ -176,7 +176,8 @@ router.get("/users/me/notification-prefs", requireAuth, async (req: Authenticate
     return;
   }
 
-  res.json({ notification_prefs: data.notification_prefs ?? {} });
+  // chat_email is off unless they chose it: the page shows what the server does.
+  res.json({ notification_prefs: { ...((data.notification_prefs as Record<string, unknown> | null) ?? {}), chat_email: chatEmailOn(data.notification_prefs) } });
 });
 
 // PUT /users/me/notification-prefs - update current user's notification preferences
@@ -188,11 +189,13 @@ router.put("/users/me/notification-prefs", requireAuth, async (req: Authenticate
 
   // Known switches only, booleans only (a string like "no" used to be stored
   // and read as "on"), merged into what is saved: a key this page doesn't
-  // send is kept, not wiped. A missing key means on (lib/notifications.ts).
+  // send is kept, not wiped. A missing key means on (lib/notifications.ts),
+  // except chat_email: written down as it was before this save, so a page
+  // from before it existed, sending "chat: true" with the rest, doesn't switch it on.
   const body = (req.body ?? {}) as Record<string, unknown>;
   const current = must(await supabaseAdmin.from("profiles").select("notification_prefs").eq("id", req.userId).maybeSingle());
   const saved = ((current?.notification_prefs as Record<string, unknown> | null) ?? {});
-  const notification_prefs: Record<string, boolean> = {};
+  const notification_prefs: Record<string, boolean> = { chat_email: chatEmailOn(saved) };
   for (const key of NOTIFICATION_PREF_KEYS) {
     if (typeof body[key] === "boolean") notification_prefs[key] = body[key] as boolean;
     else if (typeof saved[key] === "boolean") notification_prefs[key] = saved[key] as boolean;

@@ -38,6 +38,8 @@ export interface AudienceNotification {
   /** Never notify this user (the author / actor). */
   excludeUserId?: string | null;
   metadata?: Record<string, unknown>;
+  /** Who it names or is about, besides a parent's own child (lib/notifications.ts). */
+  about?: readonly (string | null | undefined)[];
   /** The school it is about (looked up from courseId / metadata.courseId when missing). */
   schoolId?: string | null;
   courseId?: string | null;

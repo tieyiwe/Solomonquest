@@ -51,6 +51,7 @@ export function tellOwnerPayoutChanged(opts: {
               : msg("notifications.payout_changed.body_zelle_off", { name, school: schoolName }),
       link: opts.kind === "donations" ? "/dashboard/admin/giving?tab=settings" : "/dashboard/admin/accounting?tab=settings",
       schoolId: opts.schoolId,
+      about: [opts.actorId],
       metadata: { kind: opts.kind, changedBy: opts.actorId ?? null },
     });
   })().catch((err) => logger.error({ err: (err as Error)?.message }, "[payout] owner notice failed"));

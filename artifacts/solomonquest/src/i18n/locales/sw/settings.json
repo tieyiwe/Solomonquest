@@ -22,6 +22,10 @@
       "label": "Ujumbe wa gumzo",
       "description": "Arifa za ujumbe mpya wa moja kwa moja na wa vikundi."
     },
+    "chatEmails": {
+      "label": "Ujumbe wa gumzo kwa barua pepe",
+      "description": "Nitumie pia kwa barua pepe ujumbe wa magumzo ya kikundi. Imezimwa hadi uiwashe. Ujumbe wa moja kwa moja hutumwa kwa barua pepe daima wakati barua pepe na ujumbe wa gumzo zimewashwa."
+    },
     "forumActivity": {
       "label": "Shughuli za jukwaa",
       "description": "Maoni na hisia kwenye machapisho ya jukwaa."

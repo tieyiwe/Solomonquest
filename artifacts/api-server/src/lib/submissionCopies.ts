@@ -155,7 +155,8 @@ export async function sendSubmissionCopies(submission: Record<string, unknown>):
       // Handing in again (and again) before anyone read the copy updates that
       // copy instead of adding a notice and an e-mail each time.
       collapseKey: `submission:${submission.id}`,
-      metadata: { submissionId: submission.id, assignmentId: assignment.id, courseId: course.id },
+      about: [submission.student_id as string],
+    metadata: { submissionId: submission.id, assignmentId: assignment.id, courseId: course.id },
     });
   } catch (err) {
     logger.error({ err: (err as Error).message }, "[submissions] copy notice failed");

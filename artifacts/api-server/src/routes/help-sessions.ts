@@ -155,7 +155,7 @@ function view(row: HelpRow, meId: string, people: Map<string, Person>, shots = 0
   };
 }
 
-const tell = (userId: string, schoolId: string, type: string, vars: Record<string, string>, key: string) =>
+const tell = (userId: string, me: { id: string; schoolId: string }, type: string, vars: Record<string, string>, key: string) =>
   void notifyUsers({
     userIds: [userId],
     type,
@@ -165,7 +165,8 @@ const tell = (userId: string, schoolId: string, type: string, vars: Record<strin
     title: msg(`notifications.${type}.title`, vars),
     body: msg(`notifications.${type}.body`, vars),
     link: "/help-sessions",
-    schoolId,
+    schoolId: me.schoolId,
+    about: [me.id],
     membersOnly: true,
     dedupeKey: key,
   }).catch((err) => logger.warn({ err: (err as Error)?.message }, "[help] not notified"));
@@ -273,7 +274,7 @@ router.post("/help/sessions", requireAuth, member(async (req, res, me) => {
     }
   }
   const people = await peopleById([h.helped_id, h.helper_id], me.schoolId);
-  tell(personId, me.schoolId, kind === "request" ? "help_requested" : "help_offered", { name: people.get(me.id)?.name ?? "" }, `help:${h.id}`);
+  tell(personId, me, kind === "request" ? "help_requested" : "help_offered", { name: people.get(me.id)?.name ?? "" }, `help:${h.id}`);
   audit(h, kind === "request" ? "help_requested" : "help_offered", me.id);
   res.status(201).json(view(h, me.id, people, shots.length));
 }));
@@ -304,7 +305,7 @@ router.post("/help/sessions/:id/outcome", requireAuth, member(async (req, res, m
   audit(row, outcome === "solved" ? "help_solved" : "help_still_open", me.id);
   if (row.outcome !== outcome) {
     const people = await peopleById([me.id], me.schoolId);
-    tell(me.id === row.helped_id ? row.helper_id : row.helped_id, me.schoolId, outcome === "solved" ? "help_solved" : "help_still_open", { name: people.get(me.id)?.name ?? "" }, `help-${outcome}:${row.id}:${me.id}`);
+    tell(me.id === row.helped_id ? row.helper_id : row.helped_id, me, outcome === "solved" ? "help_solved" : "help_still_open", { name: people.get(me.id)?.name ?? "" }, `help-${outcome}:${row.id}:${me.id}`);
   }
   res.json({ outcome });
 }));
@@ -336,7 +337,7 @@ router.post("/help/sessions/:id/accept", requireAuth, member(async (req, res, me
   if (!data) return say(res, 409, "help_over", "This request is no longer open.");
   const h = data as unknown as HelpRow;
   const people = await peopleById([h.helped_id, h.helper_id], me.schoolId);
-  tell(me.id === h.helped_id ? h.helper_id : h.helped_id, me.schoolId, "help_accepted", { name: people.get(me.id)?.name ?? "" }, `help-accepted:${h.id}`);
+  tell(me.id === h.helped_id ? h.helper_id : h.helped_id, me, "help_accepted", { name: people.get(me.id)?.name ?? "" }, `help-accepted:${h.id}`);
   res.json(view(h, me.id, people));
 }));
 
@@ -386,7 +387,7 @@ router.post("/help/sessions/:id/enter", requireAuth, member(async (req, res, me)
   const h = now as unknown as HelpRow;
   audit(h, "help_started", me.id);
   const people = await peopleById([h.helped_id, h.helper_id], me.schoolId);
-  tell(h.helped_id, me.schoolId, "help_started", { name: people.get(me.id)?.name ?? "" }, `help-started:${h.id}`);
+  tell(h.helped_id, me, "help_started", { name: people.get(me.id)?.name ?? "" }, `help-started:${h.id}`);
   res.json({ token, session: view(h, me.id, people) });
 }));
 
@@ -401,7 +402,7 @@ router.post("/help/sessions/:id/stop", requireAuth, member(async (req, res, me) 
     audit(row, row.status === "active" ? "help_ended" : "help_declined", me.id, { reason });
     if (reason !== "cancelled") {
       const people = await peopleById([me.id], me.schoolId);
-      tell(row.helped_id === me.id ? row.helper_id : row.helped_id, me.schoolId, reason === "declined" ? "help_declined" : "help_ended", { name: people.get(me.id)?.name ?? "" }, `help-ended:${row.id}`);
+      tell(row.helped_id === me.id ? row.helper_id : row.helped_id, me, reason === "declined" ? "help_declined" : "help_ended", { name: people.get(me.id)?.name ?? "" }, `help-ended:${row.id}`);
     }
   }
   res.json({ ended: true });

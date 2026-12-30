@@ -22,6 +22,10 @@
       "label": "Chat Messages",
       "description": "Notifications for new direct and channel messages."
     },
+    "chatEmails": {
+      "label": "Chat messages by email",
+      "description": "Email me about messages in group chats too. Off unless you turn it on. Direct messages are always emailed while Email Notifications and Chat Messages are on."
+    },
     "forumActivity": {
       "label": "Forum Activity",
       "description": "Comments and reactions on forum posts."
