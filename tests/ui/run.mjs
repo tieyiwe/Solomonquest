@@ -32,6 +32,7 @@ import { formsJourneys } from "./forms.mjs";
 import { classworkJourneys } from "./classwork.mjs";
 import { lateJourneys } from "./late.mjs";
 import { stepJourneys } from "./steps.mjs";
+import { freshJourneys } from "./fresh.mjs";
 import { walkJourneys } from "./walk.mjs";
 import { markingJourneys } from "./marking.mjs";
 import { round5Journeys } from "./round5.mjs";
@@ -1051,6 +1052,7 @@ await reachJourneys(env);
 await formsJourneys(env);
 await lateJourneys(env);
 await stepJourneys(env);
+await freshJourneys(env);
 await walkJourneys(env);
 
 await browser.close();

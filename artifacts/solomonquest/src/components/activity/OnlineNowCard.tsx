@@ -36,7 +36,6 @@ export function OnlineNowCard() {
     queryKey: ["admin-dashboard", "online-now"],
     queryFn: fetchOnlineNow,
     retry: false,
-    staleTime: 60_000, // no polling: refreshes when the admin comes back to the tab
   });
   if (isError && !data) return null;
   const online = data?.onlineNow;

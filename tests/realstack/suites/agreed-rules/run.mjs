@@ -283,12 +283,14 @@ await check("chat: it comes back with only what is new, whoever writes, and can 
   let c = await listed("s1", ch);
   expect(c && c.unreadCount === 1 && c.lastMessage.content === "new" && same(await reads("s1", ch), ["new"]), `back: ${JSON.stringify(c)}`);
   await settle(); expect(n(`select count(*) from notifications where user_id='${u("s1")}' and metadata->>'collapseKey'='chat:${ch}'`) === 1, "notified");
-  // A reply under a deleted message arrives, the deleted message does not.
+  // A reply to a deleted message arrives, without what it answers; the other still reads both.
   await hide("s1", ch);
   await say("s2", ch, "late reply", { threadParentId: old });
-  expect(!!(await listed("s1", ch)) && same(await reads("s1", ch), ["-"]), `a late reply: ${JSON.stringify(await reads("s1", ch))}`);
-  expect(same(ok(await call("GET", `/chat/channels/${ch}/messages/${old}/thread`, "s1"), "thread").map((m) => m.content), ["late reply"]), "the old reply came along");
-  expect(ok(await call("GET", `/chat/channels/${ch}/messages/${old}/thread`, "s2"), "thread").length === 2, "the other's thread");
+  expect(!!(await listed("s1", ch)) && same(await reads("s1", ch), ["late reply"]), `a late reply: ${JSON.stringify(await reads("s1", ch))}`);
+  const answers = async (who) => ok(await call("GET", `/chat/channels/${ch}/messages`, who), "messages").find((m) => m.content === "late reply").replyTo;
+  const mine = await answers("s1"), theirs = await answers("s2");
+  expect(mine.gone === true && !mine.content && !mine.senderId && !mine.senderName, `what they deleted came along: ${JSON.stringify(mine)}`);
+  expect(theirs.content === "old" && theirs.senderId === u("s1") && !theirs.gone, `the other's quote: ${JSON.stringify(theirs)}`);
   // Opened with "Message": listed again, empty; writing in it works; both may delete; the other's deletion is their own.
   await hide("s1", ch); expect((await dm("s1", "s2")) === ch, "another conversation"); c = await listed("s1", ch);
   expect(c && c.lastMessage === null && c.unreadCount === 0 && same(await reads("s1", ch), []), `opened again: ${JSON.stringify(c)}`);

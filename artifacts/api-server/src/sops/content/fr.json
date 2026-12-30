@@ -968,7 +968,7 @@
         { "action": "Ouvrez Discussion. Chaque cours a son canal ; les messages directs concernent deux personnes.", "where": "Discussion" },
         { "action": "Pour une conversation à deux, touchez Nouveau message direct et choisissez la personne." },
         { "action": "Ou démarrez-la là où vous voyez la personne : touchez Écrire à côté d'un élève dans l'onglet Élèves d'un cours, le carnet de notes ou les présences, ou sur sa fiche élève. Vous arrivez dans votre conversation avec elle, toujours la même.", "tip": "Vous pouvez écrire à toute personne de l'école où vous travaillez : élèves, parents, collègues et administrateurs." },
-        { "action": "Écrivez en bas et appuyez sur Entrée pour envoyer (Maj+Entrée pour aller à la ligne). Vous pouvez joindre un fichier, réagir ou répondre dans un fil." },
+        { "action": "Écrivez en bas et appuyez sur Entrée pour envoyer (Maj+Entrée pour aller à la ligne). Vous pouvez joindre un fichier, réagir ou toucher Répondre sur un message : votre réponse montre le message auquel elle répond." },
         { "action": "Dans une conversation, touchez le bouton de traduction (Traduire les messages dans ma langue). Les messages des autres s'affichent alors dans votre langue.", "tip": "Touchez Voir l'original pour lire les mots exacts de l'auteur." },
         { "action": "Pour un message privé plus long, avec un objet, utilisez Messages et touchez Rédiger.", "where": "Messages" }
       ],

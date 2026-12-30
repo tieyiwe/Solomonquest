@@ -272,7 +272,7 @@ async function isMessageInChannel(messageId: unknown, channelId: string): Promis
 
 // ─── Soft delete (chat-message-delete.sql) ─────────────────────────────────
 // Deleted messages keep their row (thread_parent_id is `on delete set null`,
-// so a hard delete would turn a thread's replies into top-level messages);
+// so a hard delete would leave its replies answering nothing);
 // content and attachment are blanked and deleted_at/deleted_by are set.
 // Message reads use `select *` so they keep working before the migration has
 // been run; filters on deleted_at are only added once the column exists.
@@ -301,16 +301,15 @@ function isDeletedRow(m: Record<string, unknown> | null | undefined): boolean {
   return !!m && m.deleted_at != null;
 }
 
-/** What lists and threads return in place of a deleted message, so a thread
- * keeps its parent and the list keeps its order — nothing of the content. */
-function deletedPlaceholder(m: Record<string, unknown>, channelId: string, replyCount: number) {
+/** What lists return in place of a deleted message, so the list keeps its
+ * order — nothing of the content. */
+function deletedPlaceholder(m: Record<string, unknown>, channelId: string) {
   return {
     id: m.id,
     deleted: true,
     deletedAt: m.deleted_at ?? null,
     senderId: m.sender_id ?? null,
     createdAt: m.created_at,
-    threadReplyCount: replyCount,
     channelId,
     threadParentId: m.thread_parent_id ?? null,
   };
@@ -460,7 +459,6 @@ router.get(
             .select("*, profiles:sender_id ( first_name, last_name )")
             .eq("channel_id", channelId)
             .gt("created_at", cleared ?? "-infinity")
-            .is("thread_parent_id", null)
             .order("created_at", { ascending: false })
             .limit(1)
             .maybeSingle(),
@@ -469,7 +467,6 @@ router.get(
               .from("chat_messages")
               .select("id", { count: "exact", head: true })
               .eq("channel_id", channelId)
-              .is("thread_parent_id", null)
               .neq("sender_id", req.userId ?? "");
             // A message deleted before it was read no longer counts as unread.
             if (softDelete) q = q.is("deleted_at", null);
@@ -955,14 +952,9 @@ router.get(
     );
     const before = req.query.before as string | undefined;
 
-    // What they deleted for themselves stays away. A new reply to a deleted
-    // message still arrives: its parent is listed as an empty placeholder.
+    // What they deleted for themselves stays away. A new reply to a message
+    // they deleted still arrives, without what it answers.
     const cleared = await clearedAt(channelId, req.userId!);
-    let answered: string[] = [];
-    if (cleared) {
-      const late = must(await supabaseAdmin.from("chat_messages").select("thread_parent_id").eq("channel_id", channelId).not("thread_parent_id", "is", null).gt("created_at", cleared).limit(500));
-      answered = Array.from(new Set((late ?? []).map((m) => m.thread_parent_id as string))).slice(0, 100);
-    }
 
     let query = supabaseAdmin
       .from("chat_messages")
@@ -979,7 +971,6 @@ router.get(
       `
       )
       .eq("channel_id", channelId)
-      .is("thread_parent_id", null)
       // Newest first so `limit` keeps the most recent page (ascending + limit
       // returned the channel's oldest messages, so busy channels never showed
       // their latest ones). Reversed back to oldest-first below, so the
@@ -987,7 +978,7 @@ router.get(
       .order("created_at", { ascending: false })
       .limit(limit);
 
-    if (cleared) query = answered.length ? query.or(`created_at.gt."${cleared}",id.in.(${answered.join(",")})`) : query.gt("created_at", cleared);
+    if (cleared) query = query.gt("created_at", cleared);
 
     if (before) {
       // Fetch the created_at of the cursor message so we can paginate by timestamp
@@ -1011,34 +1002,18 @@ router.get(
     }
     const messages = (newestFirst ?? []).slice().reverse();
 
-    // Fetch reply counts for each top-level message
     const messageIds = (messages ?? []).map(
       (m: Record<string, unknown>) => m.id as string
     );
 
-    let replyCounts: Record<string, number> = {};
-    if (messageIds.length > 0) {
-      const { data: counts } = await supabaseAdmin
-        .from("chat_messages")
-        .select("thread_parent_id")
-        .gt("created_at", cleared ?? "-infinity")
-        .in("thread_parent_id", messageIds);
-
-      if (counts) {
-        for (const row of counts as Array<{ thread_parent_id: string }>) {
-          replyCounts[row.thread_parent_id] =
-            (replyCounts[row.thread_parent_id] ?? 0) + 1;
-        }
-      }
-    }
-
-    const [reactionsByMessage, attachmentUrls] = await Promise.all([
+    const [reactionsByMessage, attachmentUrls, answeredBy] = await Promise.all([
       fetchReactions(messageIds),
       signMessageAttachments(messages as Record<string, unknown>[], channelId),
+      answeredMessages(messages as Record<string, unknown>[], channelId, cleared),
     ]);
 
     const result = (messages ?? []).map((m: Record<string, unknown>) => {
-      if (isDeletedRow(m) || !writtenAfter(m.created_at, cleared)) return deletedPlaceholder(m, channelId, replyCounts[m.id as string] ?? 0);
+      if (isDeletedRow(m)) return deletedPlaceholder(m, channelId);
       const profile = m.profiles as Record<string, unknown> | null;
       return {
         id: m.id,
@@ -1047,7 +1022,7 @@ router.get(
         threadParentId: m.thread_parent_id,
         isEdited: m.is_edited ?? false,
         editedAt: m.edited_at ?? null,
-        replyCount: replyCounts[m.id as string] ?? 0,
+        replyTo: answeredBy.get(m.thread_parent_id as string) ?? null,
         createdAt: m.created_at,
         attachmentUrl: attachmentUrls.get(m.id as string) ?? null,
         attachmentName: m.attachment_name ?? null,
@@ -1068,6 +1043,31 @@ router.get(
     res.json(result);
   }
 );
+
+/**
+ * What each reply on a page answers: who wrote it and how it began, so the
+ * reply can be read where it stands. A message that was deleted, or that this
+ * reader deleted for themselves, is `gone`: nothing of it is sent.
+ */
+async function answeredMessages(replies: Record<string, unknown>[], channelId: string, cleared: string | null) {
+  const out = new Map<string, { id: string; senderId: string | null; senderName: string | null; content: string; attachmentName: string | null; gone: boolean }>();
+  const ids = [...new Set(replies.map((m) => m.thread_parent_id).filter((id): id is string => typeof id === "string"))];
+  if (!ids.length) return out;
+  const rows = must(await supabaseAdmin.from("chat_messages").select("*, profiles:sender_id ( first_name, last_name )").eq("channel_id", channelId).in("id", ids));
+  for (const m of (rows ?? []) as Record<string, unknown>[]) {
+    const gone = isDeletedRow(m) || !writtenAfter(m.created_at, cleared);
+    const p = m.profiles as Record<string, unknown> | null;
+    out.set(m.id as string, {
+      id: m.id as string,
+      senderId: gone ? null : (m.sender_id as string | null),
+      senderName: gone ? null : [p?.first_name, p?.last_name].filter(Boolean).join(" ") || null,
+      content: gone ? "" : String(m.content ?? "").slice(0, 200),
+      attachmentName: gone ? null : ((m.attachment_name as string | null) ?? null),
+      gone,
+    });
+  }
+  return out;
+}
 
 // ─── Reactions helpers ────────────────────────────────────────────────────────
 
@@ -1404,80 +1404,6 @@ router.post(
   }
 );
 
-// ─── GET /chat/channels/:channelId/messages/:messageId/thread ────────────────
-
-router.get(
-  "/chat/channels/:channelId/messages/:messageId/thread",
-  requireAuth, requireSchoolFeature("chat"),
-  async (req: AuthenticatedRequest, res): Promise<void> => {
-    const channelId = Array.isArray(req.params.channelId) ? req.params.channelId[0] : req.params.channelId;
-    const messageId = Array.isArray(req.params.messageId) ? req.params.messageId[0] : req.params.messageId;
-
-    const isMember = await assertChannelMember(channelId, req.userId!);
-    if (!isMember) {
-      res.status(403).json({ error: "Not a member of this channel" });
-      return;
-    }
-
-    const { data: replies, error } = await supabaseAdmin
-      .from("chat_messages")
-      .select(
-        `
-        *,
-        profiles:sender_id (
-          first_name,
-          last_name,
-          avatar_url
-        )
-      `
-      )
-      .eq("channel_id", channelId)
-      .eq("thread_parent_id", messageId)
-      .gt("created_at", (await clearedAt(channelId, req.userId!)) ?? "-infinity")
-      .order("created_at", { ascending: true });
-
-    if (error) {
-      res.status(500).json({ error: error.message });
-      return;
-    }
-
-    const replyIds = (replies ?? []).map((m: Record<string, unknown>) => m.id as string);
-    const [reactionsByMessage, attachmentUrls] = await Promise.all([
-      fetchReactions(replyIds),
-      signMessageAttachments((replies ?? []) as Record<string, unknown>[], channelId),
-    ]);
-
-    const result = (replies ?? []).map((m: Record<string, unknown>) => {
-      if (isDeletedRow(m)) return deletedPlaceholder(m, channelId, 0);
-      const profile = m.profiles as Record<string, unknown> | null;
-      return {
-        id: m.id,
-        channelId,
-        content: m.content,
-        threadParentId: m.thread_parent_id,
-        isEdited: m.is_edited ?? false,
-        editedAt: m.edited_at ?? null,
-        createdAt: m.created_at,
-        attachmentUrl: attachmentUrls.get(m.id as string) ?? null,
-        attachmentName: m.attachment_name ?? null,
-        attachmentType: m.attachment_type ?? null,
-        attachmentSize: m.attachment_size ?? null,
-        reactions: reactionsByMessage[m.id as string] ?? [],
-        sender: {
-          id: m.sender_id,
-          name:
-            [profile?.first_name, profile?.last_name].filter(Boolean).join(" ") || "Unknown",
-          firstName: profile?.first_name ?? null,
-          lastName: profile?.last_name ?? null,
-          avatarUrl: profile?.avatar_url ?? null,
-        },
-      };
-    });
-
-    res.json(result);
-  }
-);
-
 // ─── GET /chat/messages/:messageId/attachment ────────────────────────────────
 // A fresh short-lived signed URL for a message's attachment, for members of
 // the message's channel only. Realtime-delivered messages carry the stored
@@ -1785,14 +1711,8 @@ router.delete(
       return;
     }
 
-    const replyCountRes = await supabaseAdmin
-      .from("chat_messages")
-      .select("id", { count: "exact", head: true })
-      .eq("thread_parent_id", messageId);
-    const replyCount = replyCountRes.count ?? 0;
-
     if (isDeletedRow(message)) {
-      res.json(deletedPlaceholder(message, channelId, replyCount));
+      res.json(deletedPlaceholder(message, channelId));
       return;
     }
 
@@ -1838,7 +1758,7 @@ router.delete(
       if (storageError) logger.error({ err: storageError, messageId }, "Failed to remove deleted chat attachment from storage");
     }
 
-    res.json(deletedPlaceholder(updated as Record<string, unknown>, channelId, replyCount));
+    res.json(deletedPlaceholder(updated as Record<string, unknown>, channelId));
   }
 );
 

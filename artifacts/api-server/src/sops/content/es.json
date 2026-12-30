@@ -968,7 +968,7 @@
         { "action": "Abre el Chat. Cada curso tiene su canal; los mensajes directos son entre dos personas.", "where": "Chat" },
         { "action": "Para empezar una conversación a solas, toca Nuevo mensaje directo y elige a la persona." },
         { "action": "O iníciala donde ves a la persona: toca Mensaje junto a un estudiante en la pestaña Estudiantes de un curso, el libro de calificaciones o la asistencia, o en su ficha. Llegas a tu conversación con esa persona, siempre la misma.", "tip": "Puedes escribir a cualquier persona de la escuela en la que trabajas: estudiantes, padres, colegas y administradores." },
-        { "action": "Escribe abajo y pulsa Intro para enviar (Mayús+Intro para una línea nueva). Puedes adjuntar un archivo, reaccionar o responder en un hilo." },
+        { "action": "Escribe abajo y pulsa Intro para enviar (Mayús+Intro para una línea nueva). Puedes adjuntar un archivo, reaccionar o tocar Responder en un mensaje: tu respuesta muestra el mensaje al que contesta." },
         { "action": "En una conversación, toca el botón de traducir (Traducir los mensajes a mi idioma). Los mensajes de los demás se muestran en tu idioma.", "tip": "Toca Ver original para leer las palabras exactas de quien escribió." },
         { "action": "Para un mensaje privado más largo, con asunto, usa Mensajes y toca Redactar.", "where": "Mensajes" }
       ],

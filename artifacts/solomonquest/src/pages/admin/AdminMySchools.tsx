@@ -263,7 +263,6 @@ export default function AdminMySchools() {
     queryKey: [...OVERVIEW_KEY],
     queryFn: () => apiJson<OverviewResponse>("/api/me/schools/overview"),
     enabled: !!mine.data?.canViewOverview,
-    staleTime: 60_000,
     retry: false,
   });
   const byId = new Map((mine.data?.schools ?? []).map((m) => [m.schoolId, m]));

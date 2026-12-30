@@ -26,12 +26,11 @@ import { SchoolTopBar } from "@/components/schools/SchoolTopBar";
 import { MessageList } from "@/components/chat/MessageList";
 import { MessageActionsSheet } from "@/components/chat/MessageActionsSheet";
 import { Composer, type ComposerHandle } from "@/components/chat/Composer";
-import { ThreadPanel, type ThreadEventMode, type ThreadListener } from "@/components/chat/ThreadPanel";
 import { TypingIndicator } from "@/components/chat/TypingIndicator";
 import { useTyping } from "@/components/chat/useTyping";
 import { ActiveCallOverlay, DashboardRail, IncomingCallBanner } from "@/components/chat/ChatChrome";
 import { canEditMessage, type MessageHandlers } from "@/components/chat/MessageRow";
-import { apiFetch, errorMessage, markDeleted, normalizeChannel, normalizeMessage, uploadAttachment } from "@/components/chat/chatApi";
+import { apiFetch, errorMessage, markDeleted, normalizeChannel, normalizeMessage, quoteOf, uploadAttachment } from "@/components/chat/chatApi";
 import { formatLastSeen, isOnline } from "@/components/chat/format";
 import { useVisualViewport } from "@/components/chat/useVisualViewport";
 import type { ActiveCall, Channel, ChatMessage, IncomingCall } from "@/components/chat/types";
@@ -99,7 +98,7 @@ export default function ChatPage() {
   const [messagesAttempt, setMessagesAttempt] = useState(0);
   const [hasMore, setHasMore] = useState(false);
   const [unreadAnchorId, setUnreadAnchorId] = useState<string | null>(null);
-  const [threadParentId, setThreadParentId] = useState<string | null>(null);
+  const [replying, setReplying] = useState<ChatMessage | null>(null);
   const [editing, setEditing] = useState<{ id: string; content: string } | null>(null);
   const [sheetMsg, setSheetMsg] = useState<ChatMessage | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<ChatMessage | null>(null);
@@ -110,8 +109,6 @@ export default function ChatPage() {
 
   const composerRef = useRef<ComposerHandle>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
-  const threadParentCache = useRef<ChatMessage | null>(null);
-  const threadListeners = useRef(new Set<ThreadListener>());
   const pendingFiles = useRef(new Map<string, File>());
   const pendingTexts = useRef(new Map<string, string>());
   const lastReadSnapshot = useRef<{ channelId: string; lastReadAt: string | null; unread: number } | null>(null);
@@ -224,7 +221,7 @@ export default function ChatPage() {
     setMessages([]);
     setHasMore(false);
     setUnreadAnchorId(null);
-    setThreadParentId(null);
+    setReplying(null);
     setEditing(null);
     setSheetMsg(null);
     setConfirmDelete(null);
@@ -253,7 +250,6 @@ export default function ChatPage() {
   useEffect(() => {
     const onPop = (e: PopStateEvent) => {
       if (!e.state?.sqChat && activeChannelRef.current && isPhoneWidth()) {
-        setThreadParentId(null);
         setActiveChannel(null);
       }
     };
@@ -412,12 +408,10 @@ export default function ChatPage() {
 
   // What was written while the phone slept, or the line was down: live updates
   // sent then never arrive, and the conversation went on as if nothing was missing.
-  const [caughtUp, setCaughtUp] = useState(0);
   const catchUp = useCallback(async () => {
     void fetchChannels(true);
     const ch = activeChannelRef.current;
     if (!ch) return;
-    setCaughtUp((n) => n + 1);
     try {
       const res = await apiFetch(`/api/chat/channels/${ch.id}/messages?limit=${PAGE_SIZE}`);
       if (!res.ok) return; // the page stays as it is; the next return tries again
@@ -508,16 +502,8 @@ export default function ChatPage() {
           const msg = normalizeMessage({ ...raw, sender: cached ?? { id: raw.sender_id ?? "", name: "" } });
           if (!cached && raw.sender_id) resolveSender(raw.sender_id);
 
-          if (msg.thread_parent_id) {
-            threadListeners.current.forEach((fn) => fn(msg, "insert"));
-            // Own replies were already counted optimistically by the thread panel.
-            if (msg.sender.id !== currentUserId) {
-              setMessages((prev) =>
-                prev.map((m) => (m.id === msg.thread_parent_id ? { ...m, thread_count: (m.thread_count ?? 0) + 1 } : m))
-              );
-            }
-            return;
-          }
+          // A reply to something further back than this page: the server says what it answers.
+          if (msg.thread_parent_id && !messagesRef.current.some((m) => m.id === msg.thread_parent_id)) void catchUp();
           setMessages((prev) => (prev.some((m) => m.id === msg.id) ? prev : [...prev, msg]));
           if (msg.sender.id !== currentUserId) {
             const who = msg.sender.name || t("chat.typing.someone");
@@ -540,16 +526,10 @@ export default function ChatPage() {
             is_edited?: boolean;
             edited_at?: string | null;
             deleted_at?: string | null;
-            thread_parent_id?: string | null;
           };
           if (!row?.id) return;
           if (row.deleted_at) {
-            applyDeletion(row.id, row.deleted_at, row.thread_parent_id ?? null);
-            return;
-          }
-          if (row.thread_parent_id) {
-            const edited = normalizeMessage({ ...row, sender: { id: "", name: "" } });
-            threadListeners.current.forEach((fn) => fn(edited, "edit"));
+            applyDeletion(row.id, row.deleted_at);
             return;
           }
           setMessages((prev) =>
@@ -624,7 +604,6 @@ export default function ChatPage() {
           content?: string;
           created_at?: string;
           attachment_name?: string | null;
-          thread_parent_id?: string | null;
         };
         // Not on the list: a conversation started just now, or one deleted
         // for oneself that was written in again. The server says what it shows.
@@ -632,7 +611,6 @@ export default function ChatPage() {
           refreshListSoon();
           return;
         }
-        if (msg.thread_parent_id) return; // threads don't badge or preview
         const isActive = msg.channel_id === activeChannelRef.current?.id;
         const fromOther = msg.sender_id !== currentUserId;
         patchChannel(msg.channel_id, (c) => ({
@@ -650,8 +628,8 @@ export default function ChatPage() {
       // A deleted latest message turns that conversation's preview into
       // "Message deleted" (the active conversation is handled by applyDeletion).
       .on("postgres_changes", { event: "UPDATE", schema: "public", table: "chat_messages" }, (payload) => {
-        const row = payload.new as { id?: string; channel_id?: string; deleted_at?: string | null; thread_parent_id?: string | null };
-        if (!row?.id || !row.channel_id || !row.deleted_at || row.thread_parent_id) return;
+        const row = payload.new as { id?: string; channel_id?: string; deleted_at?: string | null };
+        if (!row?.id || !row.channel_id || !row.deleted_at) return;
         patchChannel(row.channel_id, (c) => deletedPreview(c, row.id!));
       })
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "chat_calls" }, (payload) => {
@@ -739,27 +717,36 @@ export default function ChatPage() {
     setMessages((prev) => prev.map((m) => (m.id === optimisticId ? { ...m, _uploading: false, _failed: message } : m)));
   }, []);
 
+  /** What a message answers; a retry answers what it did the first time. */
+  function replyFields(retryId: string | undefined, answered: ChatMessage | null | undefined) {
+    const before = retryId ? messagesRef.current.find((m) => m.id === retryId) : undefined;
+    if (before) return { thread_parent_id: before.thread_parent_id ?? null, replyTo: before.replyTo ?? null };
+    return { thread_parent_id: answered?.id ?? null, replyTo: answered ? quoteOf(answered) : null };
+  }
+
   const sendText = useCallback(
-    async (content: string, retryId?: string) => {
+    async (content: string, retryId?: string, answered?: ChatMessage | null) => {
       const ch = activeChannelRef.current;
       if (!ch) return;
+      const reply = replyFields(retryId, answered);
       const id = retryId ?? newOptimisticId();
       pendingTexts.current.set(id, content);
       const optimistic: ChatMessage = {
         id,
         channel_id: ch.id,
         content,
+        ...reply,
         created_at: new Date().toISOString(),
         sender: { id: currentUserId, name: currentUserName, avatar_url: user?.avatarUrl ?? null },
         _optimistic: true,
       };
       setMessages((prev) => (retryId ? [...prev.filter((m) => m.id !== retryId), optimistic] : [...prev, optimistic]));
       try {
-        const res = await apiFetch(`/api/chat/channels/${ch.id}/messages`, { method: "POST", body: JSON.stringify({ content }) });
+        const res = await apiFetch(`/api/chat/channels/${ch.id}/messages`, { method: "POST", body: JSON.stringify({ content, threadParentId: reply.thread_parent_id }) });
         if (!res.ok) throw new Error(await errorMessage(res, t("chat.errors.messageNotSent")));
         const saved = normalizeMessage(await res.json());
         pendingTexts.current.delete(id);
-        settleOptimistic(id, { ...saved, sender: saved.sender?.name ? saved.sender : optimistic.sender });
+        settleOptimistic(id, { ...saved, replyTo: reply.replyTo, sender: saved.sender?.name ? saved.sender : optimistic.sender });
       } catch (err) {
         failOptimistic(id, err, t("chat.errors.messageNotSent"));
       }
@@ -768,9 +755,10 @@ export default function ChatPage() {
   );
 
   const sendFile = useCallback(
-    async (file: File, retryId?: string) => {
+    async (file: File, retryId?: string, answered?: ChatMessage | null) => {
       const ch = activeChannelRef.current;
       if (!ch) return;
+      const reply = replyFields(retryId, answered);
       const id = retryId ?? newOptimisticId();
       pendingFiles.current.set(id, file);
       const previewUrl = file.type.startsWith("image/") ? URL.createObjectURL(file) : null;
@@ -778,6 +766,7 @@ export default function ChatPage() {
         id,
         channel_id: ch.id,
         content: file.name,
+        ...reply,
         created_at: new Date().toISOString(),
         attachmentName: file.name,
         attachmentType: file.type,
@@ -790,11 +779,14 @@ export default function ChatPage() {
       };
       setMessages((prev) => (retryId ? [...prev.filter((m) => m.id !== retryId), optimistic] : [...prev, optimistic]));
       try {
-        const saved = await uploadAttachment(ch.id, file, (pct) =>
-          setMessages((prev) => prev.map((m) => (m.id === id ? { ...m, _progress: pct } : m)))
+        const saved = await uploadAttachment(
+          ch.id,
+          file,
+          (pct) => setMessages((prev) => prev.map((m) => (m.id === id ? { ...m, _progress: pct } : m))),
+          reply.thread_parent_id
         );
         pendingFiles.current.delete(id);
-        settleOptimistic(id, { ...saved, sender: saved.sender?.name ? saved.sender : optimistic.sender });
+        settleOptimistic(id, { ...saved, replyTo: reply.replyTo, sender: saved.sender?.name ? saved.sender : optimistic.sender });
       } catch (err) {
         failOptimistic(id, err, t("chat.errors.fileNotSent"));
       } finally {
@@ -807,10 +799,12 @@ export default function ChatPage() {
 
   const onComposerSend = useCallback(
     (text: string, files: File[]) => {
-      files.forEach((f) => void sendFile(f));
-      if (text) void sendText(text);
+      // The words carry the reply; without any, the first file does.
+      files.forEach((f, i) => void sendFile(f, undefined, !text && i === 0 ? replying : null));
+      if (text) void sendText(text, undefined, replying);
+      setReplying(null);
     },
-    [sendFile, sendText]
+    [sendFile, sendText, replying]
   );
 
   async function saveEdit(id: string, content: string): Promise<boolean> {
@@ -826,39 +820,27 @@ export default function ChatPage() {
     }
   }
 
-  /** Turn a message (top-level or thread reply) into its deleted placeholder. */
-  function applyDeletion(id: string, deletedAt: string | null, threadParentId: string | null) {
-    if (threadParentId) {
-      const stub = { id, thread_parent_id: threadParentId, deletedAt } as ChatMessage;
-      threadListeners.current.forEach((fn) => fn(stub, "delete"));
-    } else {
-      setMessages((prev) => prev.map((m) => (m.id === id && !m.deleted ? markDeleted(m, deletedAt) : m)));
-      const ch = activeChannelRef.current;
-      if (ch) {
-        patchChannel(ch.id, (c) => deletedPreview(c, id));
-      }
-    }
+  /** Turn a message into its deleted placeholder. */
+  function applyDeletion(id: string, deletedAt: string | null) {
+    setMessages((prev) => prev.map((m) => (m.id === id && !m.deleted ? markDeleted(m, deletedAt) : m)));
+    const ch = activeChannelRef.current;
+    if (ch) patchChannel(ch.id, (c) => deletedPreview(c, id));
     setEditing((e) => (e?.id === id ? null : e));
     setSheetMsg((m) => (m?.id === id ? null : m));
-    if (threadParentCache.current?.id === id) threadParentCache.current = markDeleted(threadParentCache.current, deletedAt);
+    setReplying((m) => (m?.id === id ? null : m));
   }
 
   // Optimistic delete with rollback.
   async function performDelete(msg: ChatMessage) {
     const channelId = msg.channel_id;
     const prevPreview = channelsRef.current.find((c) => c.id === channelId)?.lastMessage ?? null;
-    applyDeletion(msg.id, new Date().toISOString(), msg.thread_parent_id ?? null);
+    applyDeletion(msg.id, new Date().toISOString());
     try {
       const res = await apiFetch(`/api/chat/messages/${msg.id}`, { method: "DELETE" });
       if (!res.ok) throw new Error(await errorMessage(res, t("chat.errors.deleteMessage")));
     } catch (err) {
-      if (msg.thread_parent_id) {
-        threadListeners.current.forEach((fn) => fn(msg, "replace" as ThreadEventMode));
-      } else {
-        setMessages((prev) => prev.map((m) => (m.id === msg.id ? msg : m)));
-        if (prevPreview?.id === msg.id) patchChannel(channelId, { lastMessage: prevPreview });
-      }
-      if (threadParentCache.current?.id === msg.id) threadParentCache.current = msg;
+      setMessages((prev) => prev.map((m) => (m.id === msg.id ? msg : m)));
+      if (prevPreview?.id === msg.id) patchChannel(channelId, { lastMessage: prevPreview });
       toast.error(err instanceof Error ? err.message : t("chat.errors.deleteMessage"));
     }
   }
@@ -895,11 +877,16 @@ export default function ChatPage() {
           toast.error(err instanceof Error ? err.message : t("chat.errors.addReaction"));
         }
       },
-      onOpenThread: (msg) => {
-        threadParentCache.current = msg;
-        setThreadParentId(msg.id);
+      onReply: (msg) => {
+        setEditing(null);
+        setReplying(msg);
+        // After the phone's action sheet has closed and given the focus back.
+        setTimeout(() => composerRef.current?.focus(), 80);
       },
-      onStartEdit: (msg) => setEditing({ id: msg.id, content: msg.content }),
+      onStartEdit: (msg) => {
+        setReplying(null);
+        setEditing({ id: msg.id, content: msg.content });
+      },
       onRetry: (id) => {
         const file = pendingFiles.current.get(id);
         if (file) return void sendFile(file, id);
@@ -931,19 +918,6 @@ export default function ChatPage() {
     currentUserName,
     resolveName: (id) => senderCacheRef.current.get(id)?.name || undefined,
   });
-  const mainTypers = useMemo(() => typing.typers.filter((t) => !t.threadParentId), [typing.typers]);
-  const onMainTyping = useCallback(() => typing.notify(null), [typing.notify]); // eslint-disable-line react-hooks/exhaustive-deps
-  const onMainStopTyping = useCallback(() => typing.stop(null), [typing.stop]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  const threadSubscribe = useCallback((fn: ThreadListener) => {
-    threadListeners.current.add(fn);
-    return () => {
-      threadListeners.current.delete(fn);
-    };
-  }, []);
-  const onReplyCountChange = useCallback((parentId: string, delta: number) => {
-    setMessages((prev) => prev.map((m) => (m.id === parentId ? { ...m, thread_count: Math.max(0, (m.thread_count ?? 0) + delta) } : m)));
-  }, []);
 
   // -------------------------------------------------------------------------
   // Calls
@@ -1000,10 +974,6 @@ export default function ChatPage() {
   // -------------------------------------------------------------------------
 
   const participantColorRegistry = useParticipantColorRegistry(activeChannel?.id ?? null);
-  const topMessages = useMemo(() => messages.filter((m) => !m.thread_parent_id), [messages]);
-  const threadParent = threadParentId
-    ? messages.find((m) => m.id === threadParentId) ?? (threadParentCache.current?.id === threadParentId ? threadParentCache.current : null)
-    : null;
   const isDirect = activeChannel?.type === "direct";
   const other = activeChannel?.otherUser ?? null;
   const otherOnline = isDirect && isOnline(other?.onlineAt);
@@ -1172,7 +1142,7 @@ export default function ChatPage() {
 
                 <MessageList
                   channelKey={activeChannel.id}
-                  messages={topMessages}
+                  messages={messages}
                   loading={messagesLoading}
                   hasMore={hasMore}
                   onLoadOlder={loadOlder}
@@ -1187,7 +1157,7 @@ export default function ChatPage() {
                   label={t("chat.page.messagesIn", { name: `${isDirect ? "" : "#"}${activeChannel.name}` })}
                 />
 
-                <TypingIndicator typers={mainTypers} />
+                <TypingIndicator typers={typing.typers} />
 
                 <Composer
                   key={activeChannel.id}
@@ -1198,31 +1168,14 @@ export default function ChatPage() {
                   editing={editing}
                   onSaveEdit={saveEdit}
                   onCancelEdit={() => setEditing(null)}
+                  replying={replying && quoteOf(messages.find((m) => m.id === replying.id) ?? replying)}
+                  currentUserId={currentUserId}
+                  onCancelReply={() => setReplying(null)}
                   onEditLast={isMobile ? undefined : editLastOwn}
-                  onTyping={onMainTyping}
-                  onStopTyping={onMainStopTyping}
+                  onTyping={typing.notify}
+                  onStopTyping={typing.stop}
                 />
               </div>
-
-              {threadParent && (
-                <ThreadPanel
-                  key={threadParent.id}
-                  parent={threadParent}
-                  refresh={caughtUp}
-                  channelName={`${isDirect ? "" : "#"}${activeChannel.name}`}
-                  currentUserId={currentUserId}
-                  currentUserName={currentUserName}
-                  mobile={isMobile}
-                  onClose={() => setThreadParentId(null)}
-                  parentHandlers={listHandlers}
-                  subscribe={threadSubscribe}
-                  onReplyCountChange={onReplyCountChange}
-                  onCopy={handlers.onCopy}
-                  typers={typing.typers.filter((t) => t.threadParentId === threadParent.id)}
-                  onTyping={() => typing.notify(threadParent.id)}
-                  onStopTyping={() => typing.stop(threadParent.id)}
-                />
-              )}
 
               {dragOver && (
                 <div className="absolute inset-0 z-20 flex items-center justify-center bg-background/80 border-2 border-dashed border-gold rounded-lg m-2 pointer-events-none">

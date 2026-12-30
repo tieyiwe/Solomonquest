@@ -43,12 +43,24 @@ export interface Reaction {
   userIds: string[];
 }
 
+/** The message a reply answers: who wrote it and how it began. */
+export interface RepliedTo {
+  id: string;
+  senderId?: string | null;
+  senderName?: string | null;
+  content: string;
+  attachmentName?: string | null;
+  /** Deleted, or deleted by the reader for themselves: nothing of it is known. */
+  gone?: boolean;
+}
+
 export interface ChatMessage {
   id: string;
   channel_id: string;
   content: string;
   thread_parent_id?: string | null;
-  thread_count?: number;
+  /** What this message answers (thread_parent_id), as the server sent it. */
+  replyTo?: RepliedTo | null;
   created_at: string;
   attachmentUrl?: string | null;
   attachmentName?: string | null;

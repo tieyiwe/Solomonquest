@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Copy, History, MessageSquare, Pencil, Plus, Trash2 } from "lucide-react";
+import { Copy, History, Reply, Pencil, Plus, Trash2 } from "lucide-react";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { EmojiGrid, QUICK_REACTIONS } from "./EmojiPicker";
 import { EditHistoryList, canEditMessage, type MessageHandlers } from "./MessageRow";
@@ -13,13 +13,11 @@ export function MessageActionsSheet({
   currentUserId,
   handlers,
   onClose,
-  inThread = false,
 }: {
   msg: ChatMessage | null;
   currentUserId: string;
   handlers: MessageHandlers;
   onClose: () => void;
-  inThread?: boolean;
 }) {
   const [view, setView] = useState<"main" | "emoji" | "history">("main");
   useEffect(() => setView("main"), [msg?.id]);
@@ -73,9 +71,9 @@ export function MessageActionsSheet({
               </button>
             </div>
             <div className="space-y-0.5 pb-1">
-              {!inThread && handlers.onOpenThread && (
-                <button type="button" className={item} onClick={() => act(() => handlers.onOpenThread!(msg))}>
-                  <MessageSquare className="w-5 h-5 text-muted-foreground" aria-hidden="true" /> {t("chat.actions.replyInThread")}
+              {handlers.onReply && (
+                <button type="button" className={item} onClick={() => act(() => handlers.onReply!(msg))}>
+                  <Reply className="w-5 h-5 text-muted-foreground" aria-hidden="true" /> {t("chat.actions.reply")}
                 </button>
               )}
               {canEdit && handlers.onStartEdit && (

@@ -376,7 +376,7 @@ export const teacherHelp: HelpCategory[] = [
           { text: "Go to Chat from the top navigation." },
           { text: "Pick an existing DM/channel, or start a new one from the + button." },
           { text: "Type a message and hit Enter, or click the paperclip to attach a document or image.", detail: "Attachments are automatically scanned before they're sent — unsafe or unsupported files are blocked." },
-          { text: "Click Reply under any message to reply in a thread — it opens right under that message, no separate panel." },
+          { text: "Click Reply on a message to answer it. Your reply appears in the conversation with the message it answers above it; tap that to go there." },
           { text: "Click the video icon to start a call. It rings the other person (or the whole channel, for group chats) so they can join or decline." },
         ],
         troubleshoot: [
@@ -571,7 +571,7 @@ export const studentHelp: HelpCategory[] = [
           { text: "Go to Chat from the top navigation." },
           { text: "Pick a DM or channel, or start a new one." },
           { text: "Type a message, or click the paperclip to send a document or image.", detail: "Attachments are scanned for safety before they're sent." },
-          { text: "Click Reply under a message to reply in a thread — it opens directly under that message." },
+          { text: "Click Reply on a message to answer it. Your reply appears in the conversation with the message it answers above it; tap that to go there." },
           { text: "If you're enrolled in a program with multiple courses, you're automatically added to that program's shared chat with everyone else enrolled in it." },
           { text: "When someone starts a video call, an incoming call banner appears — click to join or decline." },
         ],

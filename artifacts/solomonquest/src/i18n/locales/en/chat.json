@@ -22,7 +22,6 @@
     "uploadFailedStatus": "Upload failed ({{status}})",
     "networkFileNotSent": "Network error — file not sent",
     "uploadFailed": "Upload failed",
-    "sendReplyFailed": "Failed to send reply",
     "reactFailed": "Couldn't react",
     "editFailed": "Failed to edit message",
     "loadChannels": "Failed to load channels",
@@ -61,11 +60,13 @@
     "react": "React",
     "reactWith": "React {{emoji}}",
     "moreReactions": "More reactions",
-    "replyInThread": "Reply in thread",
+    "reply": "Reply",
     "copyText": "Copy text",
     "editHistory": "Edit history"
   },
   "row": {
+    "quoteGone": "Original message not available",
+    "quoteLabel": "Replying to {{who}}: {{text}}. Go to that message.",
     "noHistory": "No history available.",
     "before": "Before {{time}}",
     "currentVersion": "Current version",
@@ -76,8 +77,6 @@
     "reactionsMine_one": "{{emoji}} {{count}} reaction, including yours",
     "reactionsMine_other": "{{emoji}} {{count}} reactions, including yours",
     "addReaction": "Add reaction",
-    "replies_one": "{{count}} reply",
-    "replies_other": "{{count}} replies",
     "notSent": "Not sent",
     "retry": "Retry",
     "discard": "Discard unsent message",
@@ -136,14 +135,8 @@
     "noConversations": "No conversations yet",
     "noConversationsHint": "Start a direct message with a classmate or teacher."
   },
-  "thread": {
-    "title": "Thread",
-    "back": "Back to conversation",
-    "close": "Close thread",
-    "loadingReplies": "Loading replies…",
-    "placeholder": "Reply in thread…"
-  },
   "composer": {
+    "cancelReply": "Cancel reply",
     "tooLarge": "{{name}} is larger than {{max}}. Share a link to it instead.",
     "tooMany_one": "You can attach up to {{count}} files at once",
     "tooMany_other": "You can attach up to {{count}} files at once",

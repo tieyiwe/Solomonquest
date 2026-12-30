@@ -17,8 +17,6 @@ import { t } from "@/i18n";
 export interface Typer {
   userId: string;
   name: string;
-  /** Thread the person is typing in; null = the main conversation. */
-  threadParentId: string | null;
 }
 
 const SEND_EVERY_MS = 3000;
@@ -44,23 +42,23 @@ export function useTyping({
   const [typers, setTypers] = useState<Typer[]>([]);
   const channelRef = useRef<RealtimeChannel | null>(null);
   const readyRef = useRef(false);
-  const lastSent = useRef<{ at: number; thread: string | null }>({ at: 0, thread: null });
+  const lastSent = useRef(0);
   const timers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
   const resolveRef = useRef(resolveName);
   resolveRef.current = resolveName;
   const meRef = useRef({ id: currentUserId, name: currentUserName });
   meRef.current = { id: currentUserId, name: currentUserName };
 
-  const drop = useCallback((key: string) => {
-    const t = timers.current.get(key);
+  const drop = useCallback((userId: string) => {
+    const t = timers.current.get(userId);
     if (t) clearTimeout(t);
-    timers.current.delete(key);
-    setTypers((prev) => prev.filter((x) => `${x.userId}|${x.threadParentId ?? ""}` !== key));
+    timers.current.delete(userId);
+    setTypers((prev) => prev.filter((x) => x.userId !== userId));
   }, []);
 
   useEffect(() => {
     readyRef.current = false;
-    lastSent.current = { at: 0, thread: null };
+    lastSent.current = 0;
     setTypers([]);
     if (!channelId || !currentUserId || unavailable) return;
 
@@ -74,25 +72,21 @@ export function useTyping({
     channelRef.current = channel;
 
     channel.on("broadcast", { event: EVENT }, (msg: { payload?: unknown }) => {
-      const p = (msg?.payload ?? {}) as { userId?: unknown; name?: unknown; threadParentId?: unknown; stop?: unknown };
+      const p = (msg?.payload ?? {}) as { userId?: unknown; name?: unknown; stop?: unknown };
       if (typeof p.userId !== "string" || !p.userId || p.userId === meRef.current.id) return;
-      const thread = typeof p.threadParentId === "string" && p.threadParentId ? p.threadParentId : null;
-      const key = `${p.userId}|${thread ?? ""}`;
+      const userId = p.userId;
       if (p.stop) {
-        drop(key);
+        drop(userId);
         return;
       }
       const name =
-        resolveRef.current?.(p.userId) ||
+        resolveRef.current?.(userId) ||
         (typeof p.name === "string" ? p.name.trim().slice(0, 60) : "") ||
         t("chat.typing.someone");
-      const userId = p.userId;
-      setTypers((prev) =>
-        prev.some((x) => x.userId === userId && x.threadParentId === thread) ? prev : [...prev, { userId, name, threadParentId: thread }]
-      );
-      const old = timers.current.get(key);
+      setTypers((prev) => (prev.some((x) => x.userId === userId) ? prev : [...prev, { userId, name }]));
+      const old = timers.current.get(userId);
       if (old) clearTimeout(old);
-      timers.current.set(key, setTimeout(() => drop(key), EXPIRE_MS));
+      timers.current.set(userId, setTimeout(() => drop(userId), EXPIRE_MS));
     });
 
     channel.subscribe((status) => {
@@ -131,24 +125,21 @@ export function useTyping({
 
   /** Call on every keystroke with text present; throttled to one send / 3s. */
   const notify = useCallback(
-    (threadParentId: string | null = null) => {
+    () => {
       const now = Date.now();
-      const last = lastSent.current;
-      if (last.thread === threadParentId && now - last.at < SEND_EVERY_MS) return;
-      lastSent.current = { at: now, thread: threadParentId };
-      send({ userId: meRef.current.id, name: meRef.current.name, threadParentId });
+      if (now - lastSent.current < SEND_EVERY_MS) return;
+      lastSent.current = now;
+      send({ userId: meRef.current.id, name: meRef.current.name });
     },
     [send]
   );
 
   /** Call on send, blur, or when the input becomes empty. */
   const stop = useCallback(
-    (threadParentId: string | null = null) => {
-      const last = lastSent.current;
-      if (!last.at || last.thread !== threadParentId) return;
-      const recent = Date.now() - last.at < EXPIRE_MS;
-      lastSent.current = { at: 0, thread: null };
-      if (recent) send({ userId: meRef.current.id, threadParentId, stop: true });
+    () => {
+      const recent = Date.now() - lastSent.current < EXPIRE_MS;
+      lastSent.current = 0;
+      if (recent) send({ userId: meRef.current.id, stop: true });
     },
     [send]
   );

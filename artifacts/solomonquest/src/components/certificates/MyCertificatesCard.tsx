@@ -10,7 +10,6 @@ export function useMyCertificates() {
   return useQuery({
     queryKey: ["my-certificates"],
     queryFn: () => apiJson<Certificate[]>("/api/certificates/mine"),
-    staleTime: 60_000,
     retry: false,
   });
 }

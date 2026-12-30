@@ -6,7 +6,7 @@ import {
   CheckCheck,
   Copy,
   Loader2,
-  MessageSquare,
+  Reply,
   Pencil,
   RotateCcw,
   SmilePlus,
@@ -20,12 +20,13 @@ import { AttachmentView } from "./Attachment";
 import { EmojiPopover, QUICK_REACTIONS } from "./EmojiPicker";
 import { apiFetch } from "./chatApi";
 import { EDIT_WINDOW_MS, fullTimestamp, timeLabel } from "./format";
-import type { ChatMessage, Reaction } from "./types";
+import type { ChatMessage, Reaction, RepliedTo } from "./types";
 import { t } from "@/i18n";
 
 export interface MessageHandlers {
   onReact: (messageId: string, emoji: string) => void;
-  onOpenThread?: (msg: ChatMessage) => void;
+  /** Answers this message: the reply shows it above its own words. */
+  onReply?: (msg: ChatMessage) => void;
   onStartEdit?: (msg: ChatMessage) => void;
   onRetry: (messageId: string) => void;
   onDiscard: (messageId: string) => void;
@@ -168,21 +169,31 @@ function ReactionChips({
   );
 }
 
-function ThreadChip({ count, onOpen, align }: { count: number; onOpen: () => void; align: "start" | "end" }) {
+/** What a reply answers, above its own words. Tapping it goes to that message. */
+export function Quote({ quote, currentUserId, own = false, onOpen }: { quote: RepliedTo; currentUserId: string; own?: boolean; onOpen?: () => void }) {
+  const text = quote.gone ? t("chat.row.quoteGone") : quote.attachmentName || quote.content;
+  const who = quote.gone ? null : quote.senderId === currentUserId ? t("chat.row.you") : quote.senderName || t("common.unknown");
+  const inner = (
+    <>
+      {who && <span className="block truncate text-xs font-semibold">{who}</span>}
+      <span className={`line-clamp-2 break-words text-xs [overflow-wrap:anywhere] ${quote.gone ? "italic" : ""}`}>{text}</span>
+    </>
+  );
+  const cls = `block w-full min-w-0 max-w-full rounded-md border-l-4 border-gold px-2 py-1 text-left ${own ? "bg-primary-foreground/15 text-primary-foreground" : "bg-muted text-foreground"}`;
+  if (quote.gone || !onOpen) return <div className={cls} data-testid="chat-quote">{inner}</div>;
   return (
-    <div className={`flex ${align === "end" ? "justify-end" : ""}`}>
-      <button
-        type="button"
-        onClick={(e) => {
-          e.stopPropagation();
-          onOpen();
-        }}
-        className="mt-1 inline-flex items-center gap-1.5 min-h-8 md:min-h-7 py-1 text-left px-2 -ml-2 rounded-md text-xs font-semibold text-primary dark:text-gold hover:bg-muted"
-      >
-        <MessageSquare className="w-3.5 h-3.5" aria-hidden="true" />
-        {t("chat.row.replies", { count })}
-      </button>
-    </div>
+    <button
+      type="button"
+      onClick={(e) => {
+        e.stopPropagation();
+        onOpen();
+      }}
+      className={`${cls} hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring`}
+      aria-label={t("chat.row.quoteLabel", { who: who ?? "", text })}
+      data-testid="chat-quote"
+    >
+      {inner}
+    </button>
   );
 }
 
@@ -245,9 +256,9 @@ function HoverToolbar({
           </button>
         }
       />
-      {handlers.onOpenThread && (
-        <button type="button" className={btn} onClick={() => handlers.onOpenThread!(msg)} aria-label={t("chat.actions.replyInThread")} title={t("chat.actions.replyInThread")}>
-          <MessageSquare className="w-4 h-4" />
+      {handlers.onReply && (
+        <button type="button" className={btn} onClick={() => handlers.onReply!(msg)} aria-label={t("chat.actions.reply")} title={t("chat.actions.reply")}>
+          <Reply className="w-4 h-4" />
         </button>
       )}
       {canEdit && handlers.onStartEdit && (
@@ -343,8 +354,9 @@ export interface MessageRowProps {
   /** DM read receipt state for own messages; undefined = don't show. */
   seen?: boolean;
   handlers: MessageHandlers;
-  /** Inside the thread panel: no thread chip / reply action. */
-  inThread?: boolean;
+  /** What this message answers, when it is a reply. */
+  quote?: RepliedTo | null;
+  onOpenQuote?: (messageId: string) => void;
 }
 
 export const MessageRow = memo(function MessageRow({
@@ -356,12 +368,12 @@ export const MessageRow = memo(function MessageRow({
   showNames,
   seen,
   handlers,
-  inThread = false,
+  quote,
+  onOpenQuote,
 }: MessageRowProps) {
   const isOwn = msg.sender?.id === currentUserId;
   const pending = !!msg._optimistic && !msg._failed;
   const canEdit = canEditMessage(msg, currentUserId);
-  const threadCount = msg.thread_count ?? 0;
   const reactions = msg.reactions ?? [];
   const confirmed = !msg._optimistic;
   const [showMeta, setShowMeta] = useState(false);
@@ -384,11 +396,6 @@ export const MessageRow = memo(function MessageRow({
         isOwn={isOwn}
         groupStart={groupStart}
         name={msg.sender?.name || ""}
-        threadChip={
-          !inThread && threadCount > 0 && handlers.onOpenThread ? (
-            <ThreadChip count={threadCount} onOpen={() => handlers.onOpenThread!(msg)} align={bubbles && isOwn ? "end" : "start"} />
-          ) : null
-        }
       />
     );
   }
@@ -423,6 +430,8 @@ export const MessageRow = memo(function MessageRow({
   ) : (
     <AttachmentView msg={msg} own={bubbles && isOwn && !isImageMsg(msg)} />
   );
+
+  const quoted = quote ? <Quote quote={quote} currentUserId={currentUserId} own={bubbles && isOwn} onOpen={onOpenQuote && (() => onOpenQuote(quote.id))} /> : null;
 
   // ---------------- phones: chat bubbles ----------------
   if (bubbles) {
@@ -467,6 +476,7 @@ export const MessageRow = memo(function MessageRow({
               pending ? "opacity-70" : ""
             } ${failed ? "ring-1 ring-destructive" : ""} select-none [-webkit-touch-callout:none] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring`}
           >
+            {quoted && <div className={imageOnly ? "px-1 pt-1" : ""}>{quoted}</div>}
             {content}
             <span
               className={`flex items-center justify-end gap-1 mt-0.5 text-[11px] leading-none ${
@@ -487,9 +497,6 @@ export const MessageRow = memo(function MessageRow({
           )}
           {confirmed && (
             <ReactionChips reactions={reactions} currentUserId={currentUserId} onToggle={(e) => handlers.onReact(msg.id, e)} showAdd={false} align={align} />
-          )}
-          {!inThread && confirmed && threadCount > 0 && handlers.onOpenThread && (
-            <ThreadChip count={threadCount} onOpen={() => handlers.onOpenThread!(msg)} align={align} />
           )}
         </div>
       </div>
@@ -512,7 +519,7 @@ export const MessageRow = memo(function MessageRow({
           <time
             dateTime={msg.created_at}
             title={ts}
-            className="block text-[10px] leading-6 text-muted-foreground text-right opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 select-none tabular-nums"
+            className="flex justify-end whitespace-nowrap text-[10px] leading-6 text-muted-foreground opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 select-none tabular-nums"
           >
             {time}
           </time>
@@ -527,6 +534,7 @@ export const MessageRow = memo(function MessageRow({
             </time>
           </div>
         )}
+        {quoted && <div className="mb-0.5 max-w-xl">{quoted}</div>}
         <div className={`flex items-end gap-1.5 min-w-0 ${pending ? "opacity-60" : ""}`}>
           <div className="min-w-0">{content}</div>
           {msg.isEdited && confirmed && (
@@ -545,11 +553,8 @@ export const MessageRow = memo(function MessageRow({
         {confirmed && (
           <ReactionChips reactions={reactions} currentUserId={currentUserId} onToggle={(e) => handlers.onReact(msg.id, e)} showAdd align="start" />
         )}
-        {!inThread && confirmed && threadCount > 0 && handlers.onOpenThread && (
-          <ThreadChip count={threadCount} onOpen={() => handlers.onOpenThread!(msg)} align="start" />
-        )}
       </div>
-      {confirmed && <HoverToolbar msg={msg} canEdit={canEdit} handlers={inThread ? { ...handlers, onOpenThread: undefined } : handlers} />}
+      {confirmed && <HoverToolbar msg={msg} canEdit={canEdit} handlers={handlers} />}
     </div>
   );
 });
@@ -560,14 +565,12 @@ function DeletedRow({
   isOwn,
   groupStart,
   name,
-  threadChip,
 }: {
   msg: ChatMessage;
   bubbles: boolean;
   isOwn: boolean;
   groupStart: boolean;
   name: string;
-  threadChip: React.ReactNode;
 }) {
   const time = timeLabel(msg.created_at);
   const ts = fullTimestamp(msg.created_at);
@@ -592,7 +595,6 @@ function DeletedRow({
               <time dateTime={msg.created_at}>{time}</time>
             </span>
           </div>
-          {threadChip}
         </div>
       </div>
     );
@@ -623,7 +625,6 @@ function DeletedRow({
             </time>
           )}
         </div>
-        {threadChip}
       </div>
     </div>
   );

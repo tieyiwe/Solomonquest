@@ -22,7 +22,6 @@
     "uploadFailedStatus": "Échec de l'envoi ({{status}})",
     "networkFileNotSent": "Erreur réseau — fichier non envoyé",
     "uploadFailed": "Échec de l'envoi",
-    "sendReplyFailed": "Impossible d'envoyer la réponse",
     "reactFailed": "Impossible de réagir",
     "editFailed": "Impossible de modifier le message",
     "loadChannels": "Impossible de charger les canaux",
@@ -61,11 +60,13 @@
     "react": "Réagir",
     "reactWith": "Réagir {{emoji}}",
     "moreReactions": "Plus de réactions",
-    "replyInThread": "Répondre dans le fil",
+    "reply": "Répondre",
     "copyText": "Copier le texte",
     "editHistory": "Historique des modifications"
   },
   "row": {
+    "quoteGone": "Message d'origine indisponible",
+    "quoteLabel": "Réponse à {{who}} : {{text}}. Aller à ce message.",
     "noHistory": "Aucun historique disponible.",
     "before": "Avant le {{time}}",
     "currentVersion": "Version actuelle",
@@ -76,8 +77,6 @@
     "reactionsMine_one": "{{emoji}} {{count}} réaction, dont la vôtre",
     "reactionsMine_other": "{{emoji}} {{count}} réactions, dont la vôtre",
     "addReaction": "Ajouter une réaction",
-    "replies_one": "{{count}} réponse",
-    "replies_other": "{{count}} réponses",
     "notSent": "Non envoyé",
     "retry": "Réessayer",
     "discard": "Supprimer le message non envoyé",
@@ -136,14 +135,8 @@
     "noConversations": "Aucune conversation pour l'instant",
     "noConversationsHint": "Envoyez un message direct à un camarade ou un enseignant."
   },
-  "thread": {
-    "title": "Fil",
-    "back": "Retour à la conversation",
-    "close": "Fermer le fil",
-    "loadingReplies": "Chargement des réponses…",
-    "placeholder": "Répondre dans le fil…"
-  },
   "composer": {
+    "cancelReply": "Annuler la réponse",
     "tooLarge": "{{name}} dépasse {{max}}. Partagez plutôt un lien.",
     "tooMany_one": "Vous pouvez joindre jusqu'à {{count}} fichier à la fois",
     "tooMany_other": "Vous pouvez joindre jusqu'à {{count}} fichiers à la fois",

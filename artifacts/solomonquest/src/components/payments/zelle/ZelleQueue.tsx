@@ -28,7 +28,6 @@ export function useZellePending() {
     queryKey: ["zelle-queue", "pending"],
     queryFn: () => apiJson<QueueResponse>("/api/accounting/zelle/reports?status=pending"),
     retry: false,
-    staleTime: 30_000,
   });
 }
 

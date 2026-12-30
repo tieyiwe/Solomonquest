@@ -1356,7 +1356,7 @@
         { "action": "Open Chat. Each course has its own channel; Direct messages are between two people.", "where": "Chat", "link": "/chat" },
         { "action": "To start a one-to-one conversation, tap New direct message and choose the person." },
         { "action": "Or start it where you see the person: tap Message beside a student in a course's Students tab, the gradebook or attendance, or on their student card. You land in your conversation with them, the same one every time.", "tip": "You can message anyone in the school you're working in: students, parents, colleagues and admins." },
-        { "action": "Type at the bottom and press Enter to send (Shift+Enter for a new line). You can attach a file, react or reply in a thread." },
+        { "action": "Type at the bottom and press Enter to send (Shift+Enter for a new line). You can attach a file, react, or tap Reply on a message: your reply shows the message it answers." },
         { "action": "In a conversation, tap the translate button (Translate messages into my language). Messages from others then show in your language.", "tip": "Tap See original to read the exact words someone wrote." },
         { "action": "For a longer private note with a subject, use Messages and tap Compose.", "where": "Messages", "link": "/messages" }
       ],

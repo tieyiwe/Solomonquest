@@ -968,7 +968,7 @@
         { "action": "Abra o Chat. Cada curso tem o seu canal; as conversas diretas são entre duas pessoas.", "where": "Chat" },
         { "action": "Para começar uma conversa individual, toque em Nova conversa direta e escolha a pessoa." },
         { "action": "Ou inicie onde você vê a pessoa: toque em Mensagem ao lado de um aluno na aba Alunos de um curso, no diário de notas ou na frequência, ou na ficha do aluno. Você chega à sua conversa com ele, sempre a mesma.", "tip": "Você pode enviar mensagens a qualquer pessoa da escola em que está trabalhando: alunos, responsáveis, colegas e administradores." },
-        { "action": "Escreva embaixo e pressione Enter para enviar (Shift+Enter para nova linha). Você pode anexar arquivos, reagir ou responder em uma conversa encadeada." },
+        { "action": "Escreva embaixo e pressione Enter para enviar (Shift+Enter para nova linha). Você pode anexar arquivos, reagir ou tocar em Responder em uma mensagem: sua resposta mostra a mensagem que ela responde." },
         { "action": "Numa conversa, toque no botão de tradução (Traduzir mensagens para o meu idioma). As mensagens dos outros passam a aparecer no seu idioma.", "tip": "Toque em Ver original para ler exatamente o que a pessoa escreveu." },
         { "action": "Para uma mensagem privada mais longa, com assunto, use Mensagens e toque em Escrever.", "where": "Mensagens" }
       ],

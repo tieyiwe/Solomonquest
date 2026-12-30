@@ -147,7 +147,6 @@ export default function AdminActivity() {
     queryFn: () => fetchActivity({ range, date, role, q, page }),
     placeholderData: keepPreviousData,
     retry: false,
-    staleTime: 60_000,
   });
 
   const isCurrent = useMemo(() => !!data && todayUtc() >= data.from && todayUtc() <= data.to, [data]);

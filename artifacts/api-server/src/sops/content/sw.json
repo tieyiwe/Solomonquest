@@ -968,7 +968,7 @@
         { "action": "Fungua Gumzo. Kila kozi ina chaneli yake; jumbe za moja kwa moja ni kati ya watu wawili.", "where": "Gumzo" },
         { "action": "Kuanza mazungumzo ya ana kwa ana, gusa Ujumbe mpya wa moja kwa moja na uchague mtu." },
         { "action": "Au yaanzishe pale unapomwona mtu: gusa Ujumbe kando ya mwanafunzi kwenye kichupo cha Wanafunzi cha kozi, daftari la alama au mahudhurio, au kwenye kadi yake. Unafika kwenye mazungumzo yako naye, yale yale kila mara.", "tip": "Unaweza kumtumia ujumbe mtu yeyote wa shule unayofanyia kazi: wanafunzi, wazazi, wenzako na wasimamizi." },
-        { "action": "Andika chini na ubonyeze Enter kutuma (Shift+Enter kwa mstari mpya). Unaweza kuambatisha faili, kuitikia au kujibu ndani ya uzi." },
+        { "action": "Andika chini na ubonyeze Enter kutuma (Shift+Enter kwa mstari mpya). Unaweza kuambatisha faili, kuitikia au kugusa Jibu kwenye ujumbe: jibu lako linaonyesha ujumbe unaojibiwa." },
         { "action": "Ndani ya mazungumzo, gusa kitufe cha tafsiri (Tafsiri ujumbe kwa lugha yangu). Jumbe za wengine zitaonekana kwa lugha yako.", "tip": "Gusa Ona asili kusoma maneno halisi aliyoandika mtu." },
         { "action": "Kwa ujumbe binafsi mrefu wenye kichwa, tumia Jumbe na ugusa Andika.", "where": "Jumbe" }
       ],

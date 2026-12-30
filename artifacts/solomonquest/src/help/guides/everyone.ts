@@ -197,7 +197,7 @@ export const everyoneGuides: Guide[] = [
       { title: "Open Chat", text: "Tap Chat in the sidebar (on phones, open the menu first).", target: "nav:Chat" },
       { title: "Pick a channel", text: "Every course has its own channel. Direct Messages are just between two people.", target: "ch-alg" },
       { title: "Write your message", text: "Type in the box at the bottom. Press Enter to send, or Shift+Enter for a new line.", target: "msg", set: { msg: { value: "See you all Friday!" } } },
-      { title: "Send", text: "Tap Send. You can also react with emoji, attach a file, or reply in a thread.", target: "send", set: { thread: { messages: [
+      { title: "Send", text: "Tap Send. You can also react with emoji, attach a file, or reply to a message: your reply shows what it answers.", target: "send", set: { thread: { messages: [
         { from: "Daniel Reyes", text: "Quiz moved to Friday!" },
         { from: "Kofi", text: "Thanks for the heads up 🙏" },
         { from: "You", text: "See you all Friday!", me: true },

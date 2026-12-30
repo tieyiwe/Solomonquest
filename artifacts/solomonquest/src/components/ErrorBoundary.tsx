@@ -3,16 +3,6 @@ import { Button } from "@/components/ui/button";
 import { RefreshCw } from "lucide-react";
 import { t } from "@/i18n";
 
-const RELOAD_FLAG = "sq_chunk_reload_at";
-const RELOAD_COOLDOWN_MS = 10_000;
-
-function isChunkLoadError(error: unknown): boolean {
-  const message = error instanceof Error ? error.message : String(error);
-  return /failed to fetch dynamically imported module|loading chunk|importing a module script failed|failed to fetch/i.test(
-    message
-  );
-}
-
 interface Props {
   children: ReactNode;
 }
@@ -30,16 +20,6 @@ export class ErrorBoundary extends Component<Props, State> {
 
   componentDidCatch(error: Error, info: ErrorInfo) {
     console.error("[ErrorBoundary] Caught error:", error, info.componentStack);
-
-    if (isChunkLoadError(error)) {
-      // A new deploy shipped new chunk hashes — the cached page references
-      // files that no longer exist. Reload once to fetch the fresh build.
-      const lastReload = Number(sessionStorage.getItem(RELOAD_FLAG) ?? 0);
-      if (Date.now() - lastReload > RELOAD_COOLDOWN_MS) {
-        sessionStorage.setItem(RELOAD_FLAG, String(Date.now()));
-        window.location.reload();
-      }
-    }
   }
 
   handleReload = () => {

@@ -11,7 +11,6 @@ export function useMyCourseProgress() {
   return useQuery<MyProgressRow[]>({
     queryKey: ["my-course-progress"],
     queryFn: () => modulesApi<MyProgressRow[]>("/progress/my"),
-    staleTime: 60_000,
     retry: false,
   });
 }

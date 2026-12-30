@@ -272,37 +272,6 @@ export async function markingJourneys(env) {
     expect(issues.length === 0, issues.join("\n     "));
   });
 
-  await check("marking: a reply sent while its thread is read again (back in the app) stays in the thread", async () => {
-    const ch = "00000000-0000-4000-8000-0000000d1c01", msg = "00000000-0000-4000-8000-0000000d1c02";
-    sql(`insert into chat_channels (id, school_id, name, type, created_by) values ('${ch}', '${u("sA")}', 'QX thread channel', 'private','${u("tA")}');
-         insert into chat_channel_members (channel_id, user_id) values ('${ch}', '${u("tA")}'), ('${ch}', '${u("s1")}');
-         insert into chat_messages (id, channel_id, sender_id, content) values ('${msg}', '${ch}', '${u("tA")}', 'QX the first message');
-         insert into chat_messages (channel_id, sender_id, content, thread_parent_id) values ('${ch}', '${u("tA")}', 'QX an earlier reply', '${msg}')`);
-    const { c, page } = await open("s1");
-    let slow = false;
-    await page.route((x) => x.pathname.endsWith("/thread"), async (r) => {
-      if (!slow) return r.fallback();
-      const answer = await r.fetch({ url: env.API + new URL(r.request().url()).pathname, headers: r.request().headers() }); // as it was before the reply
-      await new Promise((ok) => setTimeout(ok, 3000));
-      return r.fulfill({ response: answer });
-    });
-    await page.goto(BASE + `/chat?channel=${ch}`, { waitUntil: "load" });
-    await page.getByText("QX the first message").first().waitFor();
-    await page.getByRole("button", { name: /1 repl/i }).first().click();
-    await page.getByText("QX an earlier reply").first().waitFor();
-    slow = true;
-    await page.evaluate(() => window.dispatchEvent(new Event("online")));
-    await page.waitForTimeout(700);
-    await page.keyboard.type("QX my new reply");
-    await page.keyboard.press("Enter");
-    await page.waitForTimeout(1200);
-    expect(one("select count(*) from chat_messages where content = 'QX my new reply'") === "1", "the reply was not sent");
-    await page.waitForTimeout(3000);
-    expect((await page.getByText("QX my new reply").count()) >= 1, "the reply was sent, then disappeared from the thread");
-    c.__problems.length = 0;
-    await c.close();
-  });
-
   await check("marking: the platform console: \"Try again\" answers at once: what couldn't be read is being loaded, not still \"couldn't load\"", async () => {
     const { c, page } = await open("superP");
     let slow = false;
