@@ -7,6 +7,7 @@ import { supabaseAdmin } from "../lib/supabase";
 import { memberIdsWithRole } from "../lib/memberships";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { createInvitation, linkOrInviteParents } from "./invitations";
+import { invitationsLeft } from "../lib/platformLimits";
 import { courseLimit } from "../lib/platformLimits";
 import { schoolRolesOf } from "../lib/tenant";
 import { memberNumberKey, usersByMemberNumbers } from "../lib/memberNumbers";
@@ -451,7 +452,9 @@ async function commitStudents(req: AuthenticatedRequest, schoolId: string, rows:
         ? await linkOrInviteParents({ studentId: v.profileId, schoolId, emails: v.parents, invitedBy, sendEmail })
         : [];
       // Said, and importing the file again puts it right (it was reported as "unchanged").
-      if (notAdded || parents.some((p) => p.outcome === "failed")) { results.push({ row: v.row, label, success: false, error: "Could not be saved", id: v.profileId }); continue; }
+      const over = parents.find((p) => p.code === "invitation_limit");
+      if (notAdded || parents.some((p) => p.outcome === "failed" && p !== over && p.code !== "invitation_limit")) { results.push({ row: v.row, label, success: false, error: "Could not be saved", id: v.profileId }); continue; }
+      if (over) { results.push({ row: v.row, label, success: false, code: over.code, error: over.error, id: v.profileId }); continue; }
       const changed = added > 0 || parents.some((p) => p.outcome === "linked" || p.outcome === "invited");
       results.push({ row: v.row, label, success: true, id: v.profileId, action: changed ? "student_updated" : "unchanged" });
     }
@@ -651,7 +654,7 @@ router.post("/bulk-import/:kind/validate", requireAuth, async (req: Authenticate
   if (!rows) return;
   try {
     const kind = one(req.params.kind);
-    if (kind === "students") { res.json({ rows: await validateStudents(schoolId, rows) }); return; }
+    if (kind === "students") { res.json({ rows: await validateStudents(schoolId, rows), invitations: await invitationsLeft(schoolId) }); return; }
     if (kind === "courses") { res.json({ rows: await validateCourses(schoolId, rows) }); return; }
     if (kind === "prior-grades") {
       // `values` is internal (what the commit writes).

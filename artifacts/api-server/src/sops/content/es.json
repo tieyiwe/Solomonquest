@@ -152,6 +152,7 @@
         "La persona aparece en la pestaña correcta de Usuarios."
       ],
       "problems": [
+        { "q": "Dice que ya se usaron las invitaciones de hoy.", "a": "Una escuela puede enviar cierta cantidad de correos de invitación al día. El resto puede salir cuando empiece el nuevo día (medianoche UTC); si la escuela es muy grande, pide al equipo de la plataforma que suba el límite." },
         { "q": "No le llegó el correo.", "a": "Pídele que revise el correo no deseado. Si dice Vencido, elimina la invitación y envía una nueva." },
         { "q": "Invité a alguien con el rol equivocado.", "a": "Elimina la invitación pendiente en la pestaña Invitaciones e invítalo de nuevo. Si ya entró, usa Cambiar rol." },
         { "q": "Alguien dice que Unirse a una escuela no lo hizo miembro.", "a": "Ahora se entra por solicitud: Unirte a tu escuela abre tu formulario, y la cuenta se crea cuando la apruebas. Si las solicitudes están cerradas, la página ofrece tu lista de espera; para admitir a alguien enseguida, envía una invitación aquí." }
@@ -1442,9 +1443,9 @@
       "summary": "Límites de las escuelas, escuelas nuevas, contraseñas, tamaño de archivos, asistente de IA y correo de soporte.",
       "before": [],
       "steps": [
-        { "action": "Define cuántas escuelas puede tener una persona, y cuántos estudiantes y cursos una escuela. 0 significa sin límite.", "where": "Admin de plataforma > Configuración de la plataforma", "tip": "No se quita a nadie que ya esté. Un límite solo frena a los nuevos." },
+        { "action": "Define cuántas escuelas puede tener una persona, cuántos estudiantes y cursos una escuela, y cuántas invitaciones puede enviar al día. 0 significa sin límite.", "where": "Admin de plataforma > Configuración de la plataforma", "tip": "No se quita a nadie que ya esté. Un límite solo frena a los nuevos." },
         { "action": "Desactiva el registro de escuelas mientras no puedas recibir nuevas. Las solicitudes ya hechas se pueden decidir." },
-        { "action": "Define el correo de soporte, cuánto tiempo puede estar la app sin uso antes de bloquearse, la contraseña más corta, el archivo más grande y los mensajes de IA.", "where": "Admin de plataforma > Configuración avanzada", "warning": "Sube también la longitud de la contraseña en Supabase: Authentication > Sign In / Providers > Email. La confirmación del correo también se define ahí." },
+        { "action": "Define el correo de soporte, cuánto tiempo puede estar la app sin uso antes de bloquearse, la contraseña más corta, el archivo más grande, los límites de IA y desde cuántas personas abiertas en un día se envía un aviso.", "where": "Admin de plataforma > Configuración avanzada", "warning": "Sube también la longitud de la contraseña en Supabase: Authentication > Sign In / Providers > Email. La confirmación del correo también se define ahí." },
         { "action": "Elige con qué funciones empiezan las escuelas nuevas. Las que existen conservan las suyas." }
       ],
       "done": [

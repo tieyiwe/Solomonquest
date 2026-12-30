@@ -38,6 +38,7 @@
     "sendNow": "Envoyer les invitations par e-mail maintenant",
     "sendNowOn": "Chaque nouvel élève reçoit son e-mail d'invitation tout de suite.",
     "sendNowOff": "Les invitations sont créées mais pas envoyées. Envoyez-les plus tard depuis cette page ou Utilisateurs → Invitations.",
+    "overDailyLimit": "Votre école peut encore envoyer {{left}} de ses {{limit}} invitations aujourd'hui, et ce fichier en compte {{count}}. Les {{left}} premières partent, les autres sont refusées avec la raison. Pour importer tout le monde maintenant, désactivez cette option et envoyez les invitations plus tard (la limite repart à {{time}}, à votre heure).",
     "importStudents_one": "Importer {{count}} élève",
     "importStudents_other": "Importer {{count}} élèves",
     "importGrades_one": "Importer {{count}} note",

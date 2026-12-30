@@ -67,6 +67,7 @@ const KNOWN_REASONS = new Set([
   "changed",
   "busy",
   "rate_limited",
+  "invitation_limit",
   "not_attempted",
   "answer_lost",
   "stopped",

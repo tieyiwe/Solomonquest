@@ -96,4 +96,5 @@ export const SQL_OBJECTS: Record<string, string> = {
   "view-as-standing.sql": "f:sq_end_views f:sq_sign_in_open f:sq_view_before f:sq_view_after c:school_change_log.view_as",
   "application-waitlist.sql": "t:application_waitlist f:claim_application_waitlist c:schools.applications_open_at c:programs.opens_at c:school_admission_settings.waitlist_title c:school_admission_settings.waitlist_message c:school_admission_settings.waitlist_email_subject c:school_admission_settings.waitlist_email_message",
   "payment-qr-door.sql": "f:sq_storage_change_allowed",
+  "daily-limits.sql": "t:daily_use t:people_reads f:sq_take_daily f:sq_note_people",
 };

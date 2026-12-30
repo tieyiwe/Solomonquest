@@ -1,5 +1,5 @@
 import { useEffect, useSyncExternalStore } from "react";
-import { t } from "@/i18n";
+import { bcp47, t } from "@/i18n";
 import { isSignInPage } from "@/lib/idleLock";
 import { setPasswordMinLength } from "@/lib/passwordRules";
 
@@ -138,11 +138,15 @@ function opened(signal: AbortSignal | null | undefined): Promise<void> {
   });
 }
 
+/** When the platform's daily limits start again (midnight UTC), on the reader's own clock. */
+export const nextDayTime = (): string => new Intl.DateTimeFormat(bcp47(), { hour: "numeric", minute: "2-digit" }).format((Math.floor(Date.now() / 86_400_000) + 1) * 86_400_000);
+
 /** What the API says about the platform's own limits, in the reader's language and with the support address. */
 const SAID: Record<string, { key: string; contact?: boolean }> = {
   maintenance: { key: "platform.refused.maintenance" },
   student_limit: { key: "platform.refused.studentLimit", contact: true },
   course_limit: { key: "platform.refused.courseLimit", contact: true },
+  invitation_limit: { key: "platform.refused.invitationLimit", contact: true },
   school_limit: { key: "platform.refused.schoolLimit", contact: true },
   registration_closed: { key: "platform.refused.registrationClosed", contact: true },
   requester_school_limit: { key: "platform.refused.requesterSchoolLimit" },
@@ -152,7 +156,7 @@ export function platformRefusal(code: string | undefined): string | null {
   const s = code && Object.hasOwn(SAID, code) ? SAID[code] : null;
   if (!s) return null;
   const mail = view.status.supportEmail;
-  return t(s.key, { max: `${uploadLimitMb()} MB` }) + (s.contact && mail ? ` ${t("platform.refused.contact", { email: mail })}` : "");
+  return t(s.key, { max: `${uploadLimitMb()} MB`, time: nextDayTime() }) + (s.contact && mail ? ` ${t("platform.refused.contact", { email: mail })}` : "");
 }
 
 /** Every call to our API: `send` is the request itself. */

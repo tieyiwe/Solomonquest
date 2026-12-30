@@ -71,7 +71,7 @@ async function until(fn, what, ms = 6000) {
 }
 const confirmed = (who) => `update profiles p set email_verified_at = now(), email_verified_address = lower(au.email) from auth.users au where au.id = p.id and p.id = '${u(who)}'`;
 const PLATFORM = "/super-admin/platform-settings", ADVANCED = "/super-admin/advanced-settings";
-const ADV = new Set(["passwordMinLength", "maxUploadSizeMb", "aiMessagesPer10Min", "defaultEnabledFeatures", "supportEmail"]);
+const ADV = new Set(["passwordMinLength", "maxUploadSizeMb", "aiMessagesPer10Min", "aiPersonSharePercent", "peopleAlertFrom", "defaultEnabledFeatures", "supportEmail"]);
 const put = (key, value, who = "super") => call("PUT", ADV.has(key) ? ADVANCED : PLATFORM, who, { key, value });
 const set = async (key, value) => ok(await put(key, value), `set ${key}`);
 /** This server forgets what it remembers of the settings (what a deploy, or 20 seconds, does). */
@@ -125,6 +125,7 @@ await check("who may change them, and to what: supervisors only with the permiss
   for (const p of ["/super-admin/health", "/super-admin/platform-announcements"]) expect((await call("GET", p, "supS")).status === 403, `a supervisor read ${p}`);
   for (const [k, v] of [["maxStudentsPerSchool", -1], ["maxStudentsPerSchool", 1.5], ["maxStudentsPerSchool", "50"], ["maxStudentsPerSchool", null], ["maxCoursesPerSchool", 1e9], ["maxSchoolsPerAdmin", 101],
     ["passwordMinLength", 7], ["passwordMinLength", 0], ["passwordMinLength", 33], ["maxUploadSizeMb", 0], ["maxUploadSizeMb", 11], ["aiMessagesPer10Min", 0], ["aiMessagesPer10Min", 101],
+    ["maxInvitationsPerDay", -1], ["maxInvitationsPerDay", 100_001], ["aiPersonSharePercent", 0], ["aiPersonSharePercent", 4], ["aiPersonSharePercent", 101], ["peopleAlertFrom", 5], ["peopleAlertFrom", "all"],
     ["allowSchoolRegistration", "no"], ["maintenanceMode", true], ["maintenanceMode", { mode: "yes" }], ["maintenanceMode", { mode: true, message: "x".repeat(501) }], ["defaultEnabledFeatures", { chat: "x" }], ["defaultEnabledFeatures", { nope: true }], ["supportEmail", "not an address"], ["supportEmail", "a@b.c<script>"]]) {
     const r = await put(k, v);
     expect(r.status === 400 && r.json.code === "setting_invalid", `${k} = ${JSON.stringify(v)?.slice(0, 40)}: ${show(r)}`);
@@ -231,6 +232,75 @@ await check("limits: students, courses and schools per person; nobody already th
   expect(other.status === 200, "an admin who owns no school: " + show(other));
 });
 
+await check("invitations a day: single, list, import, sent again, held and parents all count; the ones that fit go, the rest say why; each school has its own", async () => {
+  const mails = () => emails.length;
+  const used = (s = "sA") => Number(one(`select coalesce(sum(used), 0) from daily_use where kind = 'invitations' and school_id = '${u(s)}'`));
+  const inv = (email, extra = {}) => call("POST", "/invitations", "adminA", { email, role: "teacher", ...extra });
+  await set("maxInvitationsPerDay", 3);
+  // A list of five from two admins at the same moment: three e-mails in all.
+  const list = (who, k) => call("POST", "/invitations/bulk", who, { rows: Array.from({ length: 5 }, (_, i) => ({ email: `${k}${i}@x.test`, role: "teacher" })) });
+  const [a, b] = await Promise.all([list("adminA", "la"), list("mAdm", "lb")]);
+  expect(a.status === 207 && b.status === 207 && a.json.succeeded + b.json.succeeded === 3 && mails() === 3 && used() === 3, `${a.json?.succeeded} + ${b.json?.succeeded}, ${mails()} e-mails, counted ${used()}`);
+  const refused = [...a.json.results, ...b.json.results].filter((r) => !r.success);
+  expect(refused.length === 7 && refused.every((r) => r.code === "invitation_limit" && /0 left today.*midnight/.test(r.error)), JSON.stringify(refused[0]));
+  expect(n(`select count(*) from invitations where school_id = '${u("sA")}'`) === 3, "a refused one was saved");
+  const single = await inv("one@x.test");
+  expect(single.status === 409 && single.json.code === "invitation_limit" && single.json.limit === 3 && single.json.left === 0 && Date.parse(single.json.resetAt) > Date.now() && Date.parse(single.json.resetAt) % 86_400_000 === 0, show(single));
+  // In the reader's language.
+  const es = await call("POST", "/invitations", "adminA", { email: "one@x.test", role: "teacher" }, { "X-SQ-Lang": "es" });
+  expect(/Hoy quedan 0/.test(es.json.error), show(es));
+  // Sent again, one and many; an import; an imported student's parent, for a student who is here already.
+  const first = one(`select id from invitations where school_id = '${u("sA")}' limit 1`);
+  const again = await call("POST", `/invitations/${first}/send`, "adminA");
+  expect(again.status === 409 && again.json.code === "invitation_limit", "sent again: " + show(again));
+  const bulk = ok(await call("POST", "/bulk/invitations/send", "adminA", { ids: [first] }), "many sent again");
+  expect(bulk.succeeded === 0 && bulk.results[0].code === "invitation_limit", show({ status: 200, json: bulk }));
+  const rows = [{ email: "imp1@x.test", name: "Imp One", program: "Program A" }];
+  const v = ok(await call("POST", "/bulk-import/students/validate", "adminA", { rows }), "check");
+  expect(v.invitations?.left === 0 && v.invitations.limit === 3, "the check doesn't say it: " + JSON.stringify(v.invitations));
+  const imp = ok(await call("POST", "/bulk-import/students/commit", "adminA", { rows }), "import");
+  expect(imp.failed === 1 && imp.results[0].code === "invitation_limit" && n(`select count(*) from invitations where email = 'imp1@x.test'`) === 0, "import: " + JSON.stringify(imp));
+  const par = ok(await call("POST", "/bulk-import/students/commit", "adminA", { rows: [{ email: one(`select email from profiles where id = '${u("s1")}'`), parentEmails: "newparent@x.test" }] }), "import of a parent");
+  expect(par.results[0].success === false && par.results[0].code === "invitation_limit", "a parent not invited was called done: " + JSON.stringify(par.results));
+  expect(mails() === 3 && used() === 3, `${mails()} e-mails, counted ${used()}`);
+  // Imported without e-mailing: not held up, and counts on the day it is sent.
+  const held = ok(await call("POST", "/bulk-import/students/commit", "adminA", { rows, sendInvitations: false }), "import, e-mail later");
+  expect(held.succeeded === 1 && used() === 3, JSON.stringify(held));
+  const later = ok(await call("POST", "/bulk/invitations/send", "adminA", { ids: [held.results[0].invitationId] }), "send held");
+  expect(later.results[0].code === "invitation_limit" && one(`select email_status from invitations where email = 'imp1@x.test'`) === "held", "it is not waiting any more: " + JSON.stringify(later));
+  // The other school of the same person has its own day.
+  ok(await call("POST", "/invitations", "adminB", { email: "beta@x.test", role: "teacher" }), "Beta");
+  expect(used("sB") === 1, "Beta's count");
+  // The next day.
+  sql(`update daily_use set day = day - 1`);
+  ok(await call("POST", `/invitations/${first}/send`, "adminA"), "the next day");
+  expect(used() - 3 === 1, "the new day's count: " + used());
+  // 0: no limit, nothing counted.
+  await set("maxInvitationsPerDay", 0);
+  for (let i = 0; i < 5; i++) ok(await inv(`free${i}@x.test`), "no limit");
+  expect(used() === 4, "counted without a limit");
+});
+
+await check("invitations a day: one that didn't leave gives its place back; without the count (no answer, SQL not run) nobody is held up; the usual limit doesn't stop a school's first day", async () => {
+  expect(ok(await call("GET", PLATFORM, "super"), "settings").maxInvitationsPerDay === 3000, "the usual limit");
+  await set("maxInvitationsPerDay", 1);
+  const inv = (email) => call("POST", "/invitations", "adminA", { email, role: "teacher" });
+  globalThis.__mailDown = true;
+  let r; try { r = ok(await inv("down@x.test"), "mail down"); } finally { globalThis.__mailDown = false; }
+  expect(r.emailed === false && one(`select used from daily_use where school_id = '${u("sA")}'`) === "0", "a place was used up: " + one("select json_agg(d) from daily_use d"));
+  ok(await inv("up@x.test"), "the place is free");
+  expect((await inv("over@x.test")).status === 409, "over");
+  gw.failRest = (m, p) => /sq_take_daily|daily_use/.test(p);
+  try {
+    ok(await inv("nocount@x.test"), "without the count");
+    const v = ok(await call("POST", "/bulk-import/students/validate", "adminA", { rows: [{ email: "z@x.test", name: "Z Z", program: "Program A" }] }), "check without the count");
+    expect(v.rows.length === 1 && v.invitations === null, JSON.stringify(v.invitations));
+  } finally { gw.failRest = null; }
+  // The API's own functions: nobody signed in reaches them.
+  expect(one(`select has_function_privilege('authenticated', 'sq_take_daily(uuid, uuid, text, bigint, bigint)', 'execute') or has_table_privilege('authenticated', 'daily_use', 'select') or has_function_privilege('authenticated', 'sq_note_people(uuid, uuid, bigint[], boolean)', 'execute') or has_table_privilege('authenticated', 'people_reads', 'select')`) === "f", "open to signed-in people");
+  await set("maxInvitationsPerDay", 3000);
+});
+
 await check("default features: a new school starts with them, schools that exist keep theirs", async () => {
   const before = one(`select coalesce(enabled_features::text, '-') from schools where id = '${u("sA")}'`);
   await set("defaultEnabledFeatures", { ai_agent: false, tuition: false });
@@ -281,6 +351,33 @@ await check("AI messages per 10 minutes: counted for the person over every serve
     ok(await call("POST", "/agent/chat", "mAdm", { message: "a" }), "over on another server");
     expect(calls() === before, "her messages on another server weren't counted");
     ok(await call("POST", "/agent/chat", "adminB", { message: "a" }), "somebody else");
+  } finally { stub.close(); for (const [k, v] of [["ANTHROPIC_API_KEY", keep.k], ["ANTHROPIC_BASE_URL", keep.b]]) v === undefined ? delete process.env[k] : (process.env[k] = v); }
+});
+
+await check("AI: one person uses at most their share of the school's day, also with questions sent together; colleagues and their other school go on", async () => {
+  let asked = 0;
+  const stub = http.createServer((req, res) => { asked++; req.resume(); setTimeout(() => { res.writeHead(200, { "Content-Type": "application/json" }); res.end(JSON.stringify({ id: "m", type: "message", role: "assistant", model: "x", content: [{ type: "text", text: "Hi" }], stop_reason: "end_turn", usage: { input_tokens: 1, output_tokens: 1 } })); }, 300); }).listen(aiPort);
+  await new Promise((r) => stub.once("listening", r)); aiPort = stub.address().port;
+  const keep = { k: process.env.ANTHROPIC_API_KEY, b: process.env.ANTHROPIC_BASE_URL };
+  process.env.ANTHROPIC_API_KEY = "test"; process.env.ANTHROPIC_BASE_URL = `http://127.0.0.1:${stub.address().port}`;
+  const ask = async (who) => ok(await call("POST", "/agent/chat", who, { message: "a" }), who);
+  try {
+    await set("aiMessagesPer10Min", 100);
+    const day = (who, k) => sql(`insert into usage_events (school_id, user_id, event_type, created_at) select '${u("sA")}', '${u(who)}', 'ai_chat', date_trunc('day', now() at time zone 'utc') at time zone 'utc' from generate_series(1, ${k})`);
+    day("mAdm", 98); // 25 % of 400 is 100
+    const together = await Promise.all(Array.from({ length: 5 }, () => ask("mAdm")));
+    expect(asked === 2 && together.filter((r) => r.limited && /your share/.test(r.message)).length === 3, `${asked} went to the model, 2 were left; ${JSON.stringify(together.map((r) => r.message.slice(0, 40)))}`);
+    expect(!(await ask("adminA")).limited, "a colleague is stopped too");
+    await sleep(200);
+    await set("aiPersonSharePercent", 50);
+    expect(!(await ask("mAdm")).limited, "a larger share");
+    await set("aiPersonSharePercent", 100);
+    day("mAdm", 200);
+    expect(!(await ask("mAdm")).limited, "100: all of it");
+    day("adminA2", 120);
+    const whole = await ask("mAdm");
+    expect(whole.limited && /Your school has used/.test(whole.message), "the school's own limit: " + JSON.stringify(whole));
+    await set("aiPersonSharePercent", 25); await set("aiMessagesPer10Min", 15);
   } finally { stub.close(); for (const [k, v] of [["ANTHROPIC_API_KEY", keep.k], ["ANTHROPIC_BASE_URL", keep.b]]) v === undefined ? delete process.env[k] : (process.env[k] = v); }
 });
 

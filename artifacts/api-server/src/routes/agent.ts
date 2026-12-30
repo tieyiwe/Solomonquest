@@ -12,6 +12,7 @@ import { isHiddenCourse, withoutHiddenCourses } from "../lib/deletedPrograms";
 import { suspendedInSchool } from "../lib/memberSuspensions";
 import { featureOffBody, roleFeatureAllowed, type RoleFeature } from "../lib/roleFeatures";
 import { controls } from "../lib/platformControls";
+import { personShare } from "../lib/platformLimits";
 import { outsideRequest } from "../lib/dbFailures";
 import { logUsageEvent } from "../lib/usageTracking";
 import { isValidTimezone, zonedTimeToUtc } from "../lib/digestSchedule";
@@ -80,33 +81,50 @@ async function isRateLimited(userId: string): Promise<boolean> {
 // runs several). Counted from usage_events, which every call already writes.
 const SCHOOL_DAILY_LIMIT = Number(process.env.AGENT_DAILY_LIMIT_PER_SCHOOL ?? 400);
 
-/** Questions on their way to the model now, per school: not in usage_events yet, so questions sent together all passed the limit. */
+/** Questions on their way to the model now, per school and per person: not in usage_events yet, so questions sent together all passed the limit. */
 const onTheWay = new Map<string, number>();
 
-/** A place under the school's daily ceiling (give it back when the call is written down), or null when there is none left. */
-async function takeDailyPlace(schoolId: string): Promise<(() => void) | null> {
+/**
+ * A place under the school's daily ceiling, and under the part of it one
+ * person may use (Advanced Settings), so that one person can't use up the
+ * school's day. Give it back when the call is written down; "school" or
+ * "person" when there is none left.
+ */
+async function takeDailyPlace(schoolId: string, userId: string): Promise<(() => void) | "school" | "person"> {
   if (!Number.isFinite(SCHOOL_DAILY_LIMIT) || SCHOOL_DAILY_LIMIT <= 0) return () => {};
   const since = new Date();
   since.setUTCHours(0, 0, 0, 0);
   // One that was on its way before the count and no longer is after it may be missing from the count.
+  const mine = `${schoolId}:${userId}`;
   const before = onTheWay.get(schoolId) ?? 0;
-  const { count, error } = await supabaseAdmin
-    .from("usage_events")
-    .select("id", { count: "exact", head: true })
-    .eq("school_id", schoolId)
-    .eq("event_type", "ai_chat")
-    .gte("created_at", since.toISOString());
-  if (error) return () => {}; // usage-tracking.sql not run: fall back to the per-user guard
+  const mineBefore = onTheWay.get(mine) ?? 0;
+  const today = () =>
+    supabaseAdmin
+      .from("usage_events")
+      .select("id", { count: "exact", head: true })
+      .eq("school_id", schoolId)
+      .eq("event_type", "ai_chat")
+      .gte("created_at", since.toISOString());
+  const share = (await controls()).aiPersonSharePercent;
+  const [{ count, error }, own] = await Promise.all([today(), share < 100 ? today().eq("user_id", userId) : null]);
+  if (error || own?.error) return () => {}; // usage-tracking.sql not run: fall back to the per-user guard
   const now = onTheWay.get(schoolId) ?? 0;
-  if ((count ?? 0) + Math.max(before, now) >= SCHOOL_DAILY_LIMIT) return null;
+  const mineNow = onTheWay.get(mine) ?? 0;
+  if ((count ?? 0) + Math.max(before, now) >= SCHOOL_DAILY_LIMIT) return "school";
+  if (own && (own.count ?? 0) + Math.max(mineBefore, mineNow) >= personShare(SCHOOL_DAILY_LIMIT, share)) return "person";
   onTheWay.set(schoolId, now + 1);
+  onTheWay.set(mine, mineNow + 1);
   return () => {
-    const left = (onTheWay.get(schoolId) ?? 0) - 1;
-    if (left > 0) onTheWay.set(schoolId, left);
-    else onTheWay.delete(schoolId);
+    for (const key of [schoolId, mine]) {
+      const left = (onTheWay.get(key) ?? 0) - 1;
+      if (left > 0) onTheWay.set(key, left);
+      else onTheWay.delete(key);
+    }
   };
 }
 
+const PERSON_LIMIT_MESSAGE =
+  "You have used your share of your school's assistant allowance for today, so there is some left for your colleagues. It resets at midnight (UTC). The Help Center (Help in your menu) has step-by-step guides in the meantime.";
 const DAILY_LIMIT_MESSAGE =
   "Your school has used today's assistant allowance. It resets at midnight (UTC). The Help Center (Help in your menu) has step-by-step guides in the meantime.";
 
@@ -494,11 +512,12 @@ router.post(
         return;
       }
 
-      givePlaceBack = await takeDailyPlace(schoolId);
-      if (!givePlaceBack) {
-        res.json({ type: "message", message: DAILY_LIMIT_MESSAGE, limited: true });
+      const place = await takeDailyPlace(schoolId, userId!);
+      if (typeof place === "string") {
+        res.json({ type: "message", message: place === "person" ? PERSON_LIMIT_MESSAGE : DAILY_LIMIT_MESSAGE, limited: true });
         return;
       }
+      givePlaceBack = place;
 
       const [{ data: agentRow }, { data: history }] = await Promise.all([
         supabaseAdmin.from("school_agents").select("name").eq("school_id", schoolId).maybeSingle(),

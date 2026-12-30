@@ -59,6 +59,7 @@
     "changed": "Modifié par quelqu'un d'autre entre-temps. Actualisez et réessayez.",
     "busy": "Cette action est déjà en cours. Attendez la fin.",
     "rate_limited": "Trop d'actions groupées. Patientez quelques minutes et réessayez.",
+    "invitation_limit": "Non envoyée : l'école a utilisé ses invitations du jour. Elle pourra partir dès le nouveau jour (minuit UTC).",
     "stopped": "Arrêté avant celui-ci",
     "program_deleted": "Ce programme se trouve dans Programmes supprimés. Restaurez-le d'abord.",
     "program_gone": "Le programme demandé par cette personne a été supprimé définitivement : l'approuver ne l'inscrirait à rien. Refusez la candidature ou invitez la personne dans un autre programme.",

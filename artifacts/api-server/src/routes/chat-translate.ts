@@ -57,6 +57,7 @@ router.post("/chat/translate", requireAuth, requireSchoolFeature("chat"), async 
     readable.map((r) => ({ id: r.id, content: r.content, lang: r.lang ?? null })),
     target as ChatLang,
     req.schoolId ?? null,
+    req.userId ?? null,
   );
   res.json(outcome);
 });

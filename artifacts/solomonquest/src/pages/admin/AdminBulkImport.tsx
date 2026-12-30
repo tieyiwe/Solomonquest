@@ -16,7 +16,7 @@ import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { apiJson } from "@/lib/apiClient";
-import { platformRefusal } from "@/lib/platformStatus";
+import { nextDayTime, platformRefusal } from "@/lib/platformStatus";
 import { supabase } from "@/lib/supabase";
 import { downloadCsv, parseCsv, readTextFile } from "@/lib/csv";
 import { HelpLink } from "@/help/components/HelpLink";
@@ -194,6 +194,8 @@ export default function AdminBulkImport() {
   const [result, setResult] = useState<CommitResult | null>(null);
   const [showOnly, setShowOnly] = useState<"all" | "problems">("all");
   const [sendNow, setSendNow] = useState(true);
+  /** What the school may still e-mail today (null: no limit). */
+  const [daily, setDaily] = useState<{ limit: number; left: number } | null>(null);
   const [sentCount, setSentCount] = useState<number | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   // Half an import: the browser asks before leaving.
@@ -214,8 +216,8 @@ export default function AdminBulkImport() {
     const stillWanted = latest();
     setBusy("validate");
     try {
-      const r = await apiJson<{ rows: PreviewRow[] }>(`/api/bulk-import/${kind}/validate`, { method: "POST", json: { rows } });
-      if (stillWanted()) setPreview(r.rows);
+      const r = await apiJson<{ rows: PreviewRow[]; invitations?: { limit: number; left: number } | null }>(`/api/bulk-import/${kind}/validate`, { method: "POST", json: { rows } });
+      if (stillWanted()) { setPreview(r.rows); setDaily(r.invitations ?? null); }
     } catch (e) {
       if (stillWanted()) toast.error((e as Error).message);
     } finally {
@@ -251,6 +253,7 @@ export default function AdminBulkImport() {
   const valid = (preview ?? []).filter((r) => r.errors.length === 0);
   const withErrors = (preview ?? []).filter((r) => r.errors.length > 0);
   const withWarnings = (preview ?? []).filter((r) => r.errors.length === 0 && r.warnings.length > 0);
+  const toSend = valid.filter((r) => r.action === "invite").length;
   const updates = valid.filter((r) => r.action && r.action !== "invite" && r.action !== "create").length;
 
   const commit = async () => {
@@ -444,6 +447,9 @@ export default function AdminBulkImport() {
                     <div className="min-w-0">
                       <Label htmlFor="send-now" className="font-medium">{t("onboard.import.sendNow")}</Label>
                       <p className="text-xs text-muted-foreground">{sendNow ? t("onboard.import.sendNowOn") : t("onboard.import.sendNowOff")}</p>
+                      {sendNow && daily && toSend > daily.left && (
+                        <p className="mt-1 text-sm text-warning" role="status" data-testid="over-daily-limit">{t("onboard.import.overDailyLimit", { left: daily.left, limit: daily.limit, count: toSend, time: nextDayTime() })}</p>
+                      )}
                     </div>
                   </div>
                 )}

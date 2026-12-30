@@ -1,3 +1,4 @@
+import { giveBackDaily, nextUtcDay, takeDaily, usedDaily } from "./dailyUse";
 import { controls } from "./platformControls";
 import { outsideRequest } from "./dbFailures";
 import { logger } from "./logger";
@@ -60,3 +61,31 @@ export async function schoolLimit(ownerId: string): Promise<LimitRefusal | null>
   if (n === null || n < limit) return null;
   return refusal("school_limit", limit, `One person can own at most ${limit} school(s) on the platform. Contact the platform team if you need more.`);
 }
+
+export interface InvitationLimit { code: "invitation_limit"; limit: number; left: number; resetAt: string; error: string }
+
+/**
+ * One invitation e-mail out of what the school may send today (a new one, one
+ * sent again, a held one, an imported student's parents: all count alike).
+ * `giveBack` when it didn't leave after all. Without the count nothing is refused.
+ */
+export async function takeInvitation(schoolId: string): Promise<{ refused: InvitationLimit } | { refused: null; giveBack: () => Promise<void> }> {
+  const limit = (await controls()).maxInvitationsPerDay;
+  const use = { schoolId, kind: "invitations" as const };
+  if (!limit) return { refused: null, giveBack: async () => {} };
+  const given = await takeDaily(use, 1, limit);
+  if (given === null) return { refused: null, giveBack: async () => {} };
+  if (given >= 1) return { refused: null, giveBack: () => giveBackDaily(use, 1) };
+  return { refused: { code: "invitation_limit", limit, left: 0, resetAt: nextUtcDay(), error: `Your school has sent all the invitations it can send in one day (${limit}). There are 0 left today; the next ones can be sent from midnight (UTC).` } };
+}
+
+/** What the school may still send today, to say it before a long list is sent. Null: no limit, or not known. */
+export async function invitationsLeft(schoolId: string): Promise<{ limit: number; left: number; resetAt: string } | null> {
+  const limit = (await controls()).maxInvitationsPerDay;
+  if (!limit) return null;
+  const used = await usedDaily({ schoolId, kind: "invitations" });
+  return used === null ? null : { limit, left: Math.max(0, limit - used), resetAt: nextUtcDay() };
+}
+
+/** One person's part of a daily allowance of the school; never less than one. */
+export const personShare = (whole: number, percent: number): number => Math.max(1, Math.floor((whole * percent) / 100));

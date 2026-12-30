@@ -2,6 +2,7 @@
   "refused": {
     "maintenance": "SolomonQuest imefungwa kwa matengenezo. Tafadhali jaribu tena baada ya muda mfupi.",
     "studentLimit": "Shule hii imefikia idadi ya juu ya wanafunzi inayoruhusiwa kwenye jukwaa. Timu ya jukwaa inaweza kuongeza kikomo.",
+    "invitationLimit": "Shule yako imetuma mialiko yote inayoweza kutumwa kwa siku moja. Hakuna iliyobaki leo; inayofuata inaweza kutumwa kuanzia {{time}} kwa saa zako. Timu ya jukwaa inaweza kuongeza kikomo.",
     "courseLimit": "Shule hii imefikia idadi ya juu ya kozi inayoruhusiwa kwenye jukwaa. Timu ya jukwaa inaweza kuongeza kikomo.",
     "schoolLimit": "Tayari unamiliki idadi ya juu ya shule ambayo mtu mmoja anaruhusiwa kwenye jukwaa. Timu ya jukwaa inaweza kuongeza kikomo.",
     "registrationClosed": "Kwa sasa shule mpya haziwezi kujisajili. Tafadhali jaribu tena baadaye.",

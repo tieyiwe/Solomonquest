@@ -187,6 +187,7 @@
         "The person appears on the right tab of Users."
       ],
       "problems": [
+        { "q": "It says today's invitations are used up.", "a": "A school can send a set number of invitation emails a day. The rest can go out when the new day starts (midnight UTC); for a very large school, ask the platform team to raise it." },
         { "q": "They never got the email.", "a": "Ask them to check spam. If it shows Expired, delete the invitation and send a new one." },
         { "q": "I invited someone with the wrong role.", "a": "Delete the pending invitation on the Invitations tab and invite them again. After they join, use Change Role instead." },
         { "q": "Someone says Join your school didn't make them a member.", "a": "Joining is by application now: Join your school opens your application form, and the account is created when you approve it. If applications are closed, the page offers your waiting list instead; to let someone in right away, send an invitation here." }
@@ -1819,9 +1820,9 @@
       "summary": "School limits, new schools, passwords, file size, the AI assistant and the support address.",
       "before": [],
       "steps": [
-        { "action": "Set how many schools one person may own, and how many students and courses a school may have. 0 means no limit.", "where": "Platform Admin > Platform Settings", "link": "/super_admin?section=platform-settings", "tip": "Nobody who is already there is removed. A limit only stops new ones." },
+        { "action": "Set how many schools one person may own, how many students and courses a school may have, and how many invitations it may send in a day. 0 means no limit.", "where": "Platform Admin > Platform Settings", "link": "/super_admin?section=platform-settings", "tip": "Nobody who is already there is removed. A limit only stops new ones." },
         { "action": "Switch school registration off while you can't take new schools. Requests already made can still be decided." },
-        { "action": "Set the support e-mail, how long the app may stay unused before it locks, the shortest password, the biggest file, and AI messages.", "where": "Platform Admin > Advanced Settings", "link": "/super_admin?section=advanced-settings", "warning": "Raise the password length in Supabase too: Authentication > Sign In / Providers > Email. Whether an e-mail must be confirmed is also set there." },
+        { "action": "Set the support e-mail, how long the app may stay unused before it locks, the shortest password, the biggest file, the AI limits, and from how many people opened in a day an alert is sent.", "where": "Platform Admin > Advanced Settings", "link": "/super_admin?section=advanced-settings", "warning": "Raise the password length in Supabase too: Authentication > Sign In / Providers > Email. Whether an e-mail must be confirmed is also set there." },
         { "action": "Choose which features new schools start with. Schools that exist keep theirs." }
       ],
       "done": [

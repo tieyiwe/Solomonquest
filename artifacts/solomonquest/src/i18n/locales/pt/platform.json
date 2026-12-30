@@ -2,6 +2,7 @@
   "refused": {
     "maintenance": "O SolomonQuest está fechado para manutenção. Tente de novo daqui a pouco.",
     "studentLimit": "Esta escola chegou ao número máximo de alunos que pode ter na plataforma. A equipe da plataforma pode aumentar o limite.",
+    "invitationLimit": "Sua escola já enviou todos os convites que pode enviar em um dia. Não resta nenhum hoje; os próximos podem sair a partir das {{time}}, no seu horário. A equipe da plataforma pode aumentar o limite.",
     "courseLimit": "Esta escola chegou ao número máximo de cursos que pode ter na plataforma. A equipe da plataforma pode aumentar o limite.",
     "schoolLimit": "Você já tem o número máximo de escolas que uma pessoa pode ter na plataforma. A equipe da plataforma pode aumentar o limite.",
     "registrationClosed": "No momento, novas escolas não podem se cadastrar. Tente de novo mais tarde.",

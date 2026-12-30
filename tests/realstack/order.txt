@@ -112,3 +112,4 @@ application-waitlist.sql
 server-table-access.sql
 payment-qr-door.sql
 courses-door.sql
+daily-limits.sql

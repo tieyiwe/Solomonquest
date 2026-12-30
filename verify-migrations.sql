@@ -982,5 +982,15 @@ select * from (values
   , ('courses-door.sql: a suspended or deleted school''s courses can''t be read straight from the database',
     exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'courses' and policyname = 'lockdown_courses_select_staff' and qual like '%role_feature_on%')
     and (select count(*) = 1 from pg_policies where schemaname = 'public' and tablename = 'courses' and permissive = 'PERMISSIVE'))
+  , ('daily-limits.sql: the daily counts of invitations and translations, and of people whose data an account opened; only the API uses them',
+    to_regclass('public.daily_use') is not null and to_regclass('public.people_reads') is not null
+    and coalesce((select bool_and(relrowsecurity) from pg_class where oid in (to_regclass('public.daily_use'), to_regclass('public.people_reads'))), false)
+    and to_regprocedure('public.sq_take_daily(uuid, uuid, text, bigint, bigint)') is not null
+    and to_regprocedure('public.sq_note_people(uuid, uuid, bigint[], boolean)') is not null
+    and coalesce(not has_function_privilege('anon', to_regprocedure('public.sq_take_daily(uuid, uuid, text, bigint, bigint)'), 'execute'), false)
+    and coalesce(not has_function_privilege('authenticated', to_regprocedure('public.sq_take_daily(uuid, uuid, text, bigint, bigint)'), 'execute'), false)
+    and coalesce(not has_function_privilege('anon', to_regprocedure('public.sq_note_people(uuid, uuid, bigint[], boolean)'), 'execute'), false)
+    and coalesce(not has_function_privilege('authenticated', to_regprocedure('public.sq_note_people(uuid, uuid, bigint[], boolean)'), 'execute'), false)
+    and (select count(*) = 2 from pg_indexes where schemaname = 'public' and indexname in ('daily_use_one_idx', 'people_reads_one_idx')))
 ) as checks(migration, ok)
 order by ok asc, migration;

@@ -38,6 +38,7 @@
     "sendNow": "Tuma mialiko kwa barua pepe sasa",
     "sendNowOn": "Kila mwanafunzi mpya anapata barua pepe ya mwaliko mara moja.",
     "sendNowOff": "Mialiko huundwa lakini haitumwi. Itume baadaye kutoka ukurasa huu au Watumiaji → Mialiko.",
+    "overDailyLimit": "Leo shule yako bado inaweza kutuma mialiko {{left}} kati ya {{limit}}, na faili hili lina {{count}} ya kutuma. {{left}} ya kwanza hutumwa na iliyobaki hukataliwa kwa sababu. Ili kuingiza wote sasa, zima chaguo hili na utume mialiko baadaye (kikomo huanza upya saa {{time}} kwa saa zako).",
     "importStudents_one": "Ingiza mwanafunzi {{count}}",
     "importStudents_other": "Ingiza wanafunzi {{count}}",
     "importGrades_one": "Ingiza alama {{count}}",

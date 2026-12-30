@@ -59,6 +59,7 @@
     "changed": "Otra persona lo cambió mientras tanto. Actualiza y vuelve a intentarlo.",
     "busy": "Esta acción ya está en curso. Espera a que termine.",
     "rate_limited": "Demasiadas acciones masivas. Espera unos minutos y vuelve a intentarlo.",
+    "invitation_limit": "No enviada: la escuela ya usó las invitaciones de hoy. Se puede enviar cuando empiece el nuevo día (medianoche UTC).",
     "stopped": "Detenido antes de este",
     "program_deleted": "Este programa está en Programas eliminados. Restáuralo primero.",
     "program_gone": "El programa que solicitó esta persona se eliminó definitivamente, así que aprobarla no la inscribiría en nada. Rechaza la solicitud o invítala a otro programa.",

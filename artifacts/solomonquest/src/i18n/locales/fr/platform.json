@@ -2,6 +2,7 @@
   "refused": {
     "maintenance": "SolomonQuest est fermé pour maintenance. Veuillez réessayer dans un moment.",
     "studentLimit": "Cette école a atteint le nombre maximum d'élèves qu'elle peut avoir sur la plateforme. L'équipe de la plateforme peut relever la limite.",
+    "invitationLimit": "Votre école a envoyé toutes les invitations possibles en une journée. Il n'en reste plus aujourd'hui ; les suivantes pourront partir à partir de {{time}}, à votre heure. L'équipe de la plateforme peut relever la limite.",
     "courseLimit": "Cette école a atteint le nombre maximum de cours qu'elle peut avoir sur la plateforme. L'équipe de la plateforme peut relever la limite.",
     "schoolLimit": "Vous possédez déjà le nombre maximum d'écoles qu'une personne peut avoir sur la plateforme. L'équipe de la plateforme peut relever la limite.",
     "registrationClosed": "Les nouvelles écoles ne peuvent pas s'inscrire pour le moment. Veuillez réessayer plus tard.",

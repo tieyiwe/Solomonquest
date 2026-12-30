@@ -152,6 +152,7 @@
         "A pessoa aparece na aba certa de Usuários."
       ],
       "problems": [
+        { "q": "Aparece que os convites de hoje acabaram.", "a": "Uma escola pode enviar uma certa quantidade de e-mails de convite por dia. Os demais podem sair quando o novo dia começar (meia-noite UTC); se a escola for muito grande, peça à equipe da plataforma para aumentar o limite." },
         { "q": "A pessoa não recebeu o e-mail.", "a": "Peça que confira a caixa de spam. Se aparecer Expirado, exclua o convite e envie outro." },
         { "q": "Convidei alguém com a função errada.", "a": "Exclua o convite pendente na aba Convites e convide de novo. Depois que a pessoa entrar, use Alterar função." },
         { "q": "Alguém diz que Entre na sua escola não o tornou membro.", "a": "Agora a entrada é por inscrição: Entrar na sua escola abre o formulário de inscrição, e a conta é criada quando você aprova. Se as inscrições estiverem fechadas, a página oferece a sua lista de espera; para admitir alguém já, envie um convite aqui." }
@@ -1442,9 +1443,9 @@
       "summary": "Limites das escolas, novas escolas, senhas, tamanho de arquivos, assistente de IA e e-mail de suporte.",
       "before": [],
       "steps": [
-        { "action": "Defina quantas escolas uma pessoa pode ter, e quantos alunos e cursos uma escola pode ter. 0 quer dizer sem limite.", "where": "Admin da plataforma > Configurações da plataforma", "tip": "Ninguém que já está lá é removido. O limite só impede novos." },
+        { "action": "Defina quantas escolas uma pessoa pode ter, quantos alunos e cursos uma escola pode ter, e quantos convites ela pode enviar por dia. 0 quer dizer sem limite.", "where": "Admin da plataforma > Configurações da plataforma", "tip": "Ninguém que já está lá é removido. O limite só impede novos." },
         { "action": "Desligue o cadastro de escolas enquanto não puder receber novas. Os pedidos já feitos ainda podem ser decididos." },
-        { "action": "Defina o e-mail de suporte, quanto tempo o app pode ficar parado antes de bloquear, o tamanho mínimo da senha, o maior arquivo e as mensagens de IA.", "where": "Admin da plataforma > Configurações avançadas", "warning": "Aumente o tamanho da senha no Supabase também: Authentication > Sign In / Providers > Email. A confirmação de e-mail também é definida lá." },
+        { "action": "Defina o e-mail de suporte, quanto tempo o app pode ficar parado antes de bloquear, o tamanho mínimo da senha, o maior arquivo, os limites de IA e a partir de quantas pessoas abertas em um dia um aviso é enviado.", "where": "Admin da plataforma > Configurações avançadas", "warning": "Aumente o tamanho da senha no Supabase também: Authentication > Sign In / Providers > Email. A confirmação de e-mail também é definida lá." },
         { "action": "Escolha com quais recursos as novas escolas começam. As que já existem ficam como estão." }
       ],
       "done": [

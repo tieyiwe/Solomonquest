@@ -38,6 +38,7 @@
     "sendNow": "Enviar os convites por e-mail agora",
     "sendNowOn": "Cada aluno novo recebe o e-mail de convite imediatamente.",
     "sendNowOff": "Os convites são criados, mas não enviados. Envie-os depois por esta página ou em Usuários → Convites.",
+    "overDailyLimit": "Hoje sua escola ainda pode enviar {{left}} dos seus {{limit}} convites, e este arquivo tem {{count}} para enviar. Os primeiros {{left}} são enviados e os demais são recusados com o motivo. Para importar todos agora, desligue esta opção e envie os convites depois (o limite é renovado às {{time}}, no seu horário).",
     "importStudents_one": "Importar {{count}} aluno",
     "importStudents_other": "Importar {{count}} alunos",
     "importGrades_one": "Importar {{count}} nota",

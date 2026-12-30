@@ -152,6 +152,7 @@
         "La personne apparaît dans le bon onglet d'Utilisateurs."
       ],
       "problems": [
+        { "q": "Il est indiqué que les invitations du jour sont épuisées.", "a": "Une école peut envoyer un certain nombre d'e-mails d'invitation par jour. Les autres pourront partir dès le nouveau jour (minuit UTC) ; pour une très grande école, demandez à l'équipe de la plateforme de relever la limite." },
         { "q": "La personne n'a jamais reçu l'e-mail.", "a": "Demandez-lui de vérifier ses spams. Si elle affiche Expiré, supprimez-la et envoyez-en une nouvelle." },
         { "q": "J'ai invité quelqu'un avec le mauvais rôle.", "a": "Supprimez l'invitation en attente dans l'onglet Invitations et invitez-le à nouveau. Une fois la personne inscrite, utilisez Changer de rôle." },
         { "q": "Quelqu'un dit que Rejoindre votre école ne l'a pas fait entrer dans l'école.", "a": "On rejoint désormais une école par candidature : Rejoindre votre école ouvre votre formulaire, et le compte est créé quand vous l'approuvez. Si les candidatures sont fermées, la page propose votre liste d'attente ; pour admettre quelqu'un tout de suite, envoyez une invitation ici." }
@@ -1442,9 +1443,9 @@
       "summary": "Limites des écoles, nouvelles écoles, mots de passe, taille des fichiers, assistant IA et adresse d'assistance.",
       "before": [],
       "steps": [
-        { "action": "Indiquez combien d'écoles une personne peut posséder, et combien d'élèves et de cours une école peut avoir. 0 signifie aucune limite.", "where": "Admin plateforme > Paramètres de la plateforme", "tip": "Personne n'est retiré. Une limite n'arrête que les nouveaux." },
+        { "action": "Indiquez combien d'écoles une personne peut posséder, combien d'élèves et de cours une école peut avoir, et combien d'invitations elle peut envoyer par jour. 0 signifie aucune limite.", "where": "Admin plateforme > Paramètres de la plateforme", "tip": "Personne n'est retiré. Une limite n'arrête que les nouveaux." },
         { "action": "Désactivez l'inscription des écoles tant que vous ne pouvez pas en accueillir. Les demandes déjà faites peuvent encore être traitées." },
-        { "action": "Réglez l'e-mail d'assistance, le temps d'inactivité avant verrouillage, la longueur minimale des mots de passe, la taille maximale des fichiers et les messages à l'IA.", "where": "Admin plateforme > Paramètres avancés", "warning": "Relevez aussi la longueur des mots de passe dans Supabase : Authentication > Sign In / Providers > Email. La confirmation de l'e-mail se règle aussi là." },
+        { "action": "Réglez l'e-mail d'assistance, le temps d'inactivité avant verrouillage, la longueur minimale des mots de passe, la taille maximale des fichiers, les limites de l'IA et le nombre de personnes consultées en un jour qui déclenche une alerte.", "where": "Admin plateforme > Paramètres avancés", "warning": "Relevez aussi la longueur des mots de passe dans Supabase : Authentication > Sign In / Providers > Email. La confirmation de l'e-mail se règle aussi là." },
         { "action": "Choisissez les fonctions des nouvelles écoles au départ. Les écoles existantes gardent les leurs." }
       ],
       "done": [
