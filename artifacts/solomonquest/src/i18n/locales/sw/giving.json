@@ -202,7 +202,7 @@
       "linked": "Mfadhili anaona alama, mahudhurio na ada za {{student}}, kama mzazi.",
       "none": "Mfadhili bado hana ruhusa ya kuona taarifa za {{student}}.",
       "existing_account": "{{student}} tayari alikuwa na akaunti, kwa hiyo mfadhili haoni chochote hadi umpe ruhusa.",
-      "other_role": "Mfadhili tayari ana jukumu lingine shuleni kwako, kwa hiyo hapati mwonekano wa mzazi.",
+      "other_role": "Mfadhili ana jukumu lingine shuleni kwako. Toa ufikiaji ili kuongeza mwonekano wa mzazi kwenye akaunti yake.",
       "platform_account": "Barua pepe ya mfadhili ni ya timu ya SolomonQuest, kwa hiyo hakuna mwonekano wa mzazi.",
       "same_person": "Mfadhili na mwanafunzi ni akaunti moja."
     },

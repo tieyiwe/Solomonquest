@@ -282,8 +282,12 @@
     "[].uniqueStudentId": "pA"
   },
   "GET /permissions/my": {
-    "features.grades": "tA ss sA1 sA2 sx",
-    "features.notes": "tA ss sA1 sA2 sx"
+    "features.assignments_grade": "tA",
+    "features.grades": "tA ss sA1 sA2 sx pA px",
+    "features.grades_share": "ss sA1 sA2 sx",
+    "features.notes": "tA ss sA1 sA2 sx",
+    "features.notes_share": "tA ss sA1 sA2 sx",
+    "features.quizzes_grade": "tA"
   },
   "GET /platform/status": {
     "passwordMinLength": "anon root sup own adminA tA ss sA1 sA2 sx pA px susp orph"
@@ -311,7 +315,7 @@
     "attempts[].score": "ss sA1 sA2",
     "attempts[].scores_released": "ss sA1 sA2",
     "attempts[].student_id": "ss sA1 sA2",
-    "scores_released": "ss sA1 sA2 sx pA px"
+    "scores_released": "ss sA1 sA2"
   },
   "GET /school-requests": {
     "[].reason": "root",
@@ -399,6 +403,7 @@
     "[].actor_email": "root",
     "[].actor_id": "root",
     "[].actor_name": "root",
+    "[].details.as_role": "root",
     "[].details.note": "root",
     "[].details.rows": "root"
   },
@@ -419,7 +424,7 @@
     "supervisors[].email": "root"
   },
   "GET /super-admin/schools": {
-    "[].details.billing_amount": "root sup",
+    "[].details.billing_amount": "root",
     "[].details.custom_domain": "root sup",
     "[].details.custom_domain_status": "root sup",
     "[].details.plan": "root sup",
@@ -435,6 +440,7 @@
     "recent_activity[].actor_email": "root",
     "recent_activity[].actor_id": "root",
     "recent_activity[].details.note": "root",
+    "recent_activity[].metadata.as_role": "root",
     "recent_activity[].metadata.rows": "root",
     "recent_activity[].metadata.schoolId": "root",
     "recent_activity[].metadata.school_id": "root",

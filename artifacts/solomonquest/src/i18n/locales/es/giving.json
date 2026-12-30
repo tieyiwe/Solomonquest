@@ -202,7 +202,7 @@
       "linked": "El patrocinador ve las notas, la asistencia y las cuotas de {{student}}, como un padre o una madre.",
       "none": "El patrocinador aún no tiene acceso a {{student}}.",
       "existing_account": "{{student}} ya tenía una cuenta, así que el patrocinador no ve nada hasta que des acceso.",
-      "other_role": "El patrocinador ya tiene otro rol en su escuela, por eso no recibe la vista de padre.",
+      "other_role": "El patrocinador tiene otro rol en su escuela. Dé acceso para añadir la vista de padre a su cuenta.",
       "platform_account": "El correo del patrocinador es de una cuenta del equipo de SolomonQuest, por eso no hay vista de padre.",
       "same_person": "El patrocinador y el estudiante son la misma cuenta."
     },

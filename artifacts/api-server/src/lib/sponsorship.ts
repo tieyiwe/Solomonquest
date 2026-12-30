@@ -272,8 +272,9 @@ export async function sponsorshipsOfStudent(schoolId: string, studentId: string,
 /**
  * Gives the sponsor their parent account at the school and, with
  * `allowAccess`, links them to the student. Safe to run again. A role they
- * already have here (a teacher, a student, an admin) is never changed: they
- * are recorded as the sponsor, and the note says why there is no link.
+ * already have here (a teacher, a student, an admin) stays, and the parent
+ * role is added once the school gives the access; until then they are recorded
+ * as the sponsor, and the note says why there is no link.
  */
 export async function connectSponsor(s: SponsorRow, studentId: string, opts: { allowAccess: boolean }): Promise<SponsorRow> {
   let accountId = s.sponsor_id;

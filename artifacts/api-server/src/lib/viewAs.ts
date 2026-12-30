@@ -103,7 +103,8 @@ const LIVE_MS = 2_000;
 const noTable = (e: { code?: string } | null) => !!e && (e.code === "42P01" || e.code === "PGRST205");
 
 async function seen(req: Request, fresh = false): Promise<Seen | null> {
-  const id = signInOf((req.headers.authorization ?? "").replace(/^Bearer /i, ""));
+  // (An approval the server finishes by itself has no headers: nobody is viewing.)
+  const id = signInOf((req.headers?.authorization ?? "").replace(/^Bearer /i, ""));
   if (!id) return null;
   const hit = known.get(id);
   if (hit && (hit.who === null || hit.ended || (!fresh && Date.now() - hit.at < LIVE_MS))) return hit;

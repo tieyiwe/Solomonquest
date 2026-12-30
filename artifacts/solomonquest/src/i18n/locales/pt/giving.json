@@ -202,7 +202,7 @@
       "linked": "O patrocinador vê as notas, a frequência e as mensalidades de {{student}}, como um responsável.",
       "none": "O patrocinador ainda não tem acesso a {{student}}.",
       "existing_account": "{{student}} já tinha uma conta, por isso o patrocinador não vê nada até você dar acesso.",
-      "other_role": "O patrocinador já tem outra função na sua escola, por isso não recebe a visão de responsável.",
+      "other_role": "O patrocinador tem outra função na sua escola. Dê acesso para acrescentar a visão de responsável à conta dele.",
       "platform_account": "O e-mail do patrocinador é de uma conta da equipe SolomonQuest, por isso não há visão de responsável.",
       "same_person": "O patrocinador e o estudante são a mesma conta."
     },

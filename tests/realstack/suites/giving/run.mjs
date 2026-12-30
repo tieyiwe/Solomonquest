@@ -332,16 +332,17 @@ await check("ATTACK: naming an existing student's address gives no look at their
   expect(given.linked && !given.accessNote && linked(m, u("s2")) === 1, "now linked");
 });
 
-await check("a sponsor who already has a role here keeps it (teacher, student, admin); a parent of another school joins as a parent and stays where they work; platform staff get nothing", async () => {
+await check("a sponsor who already has a role here keeps it, and the parent role is added to it; a parent of another school joins as a parent and stays where they work; platform staff get nothing", async () => {
+  const holds = (a) => one(`select string_agg(role, ',' order by role) from school_member_roles where user_id = '${u(a)}' and school_id = '${u("sA")}'`);
   const run = async (who, email, student) => {
     const r = ok(await call("POST", "/applications", who, { schoolId: "sA", programId: "prog1", sponsorship: sponsorship({ student: { firstName: "Kid", lastName: student, email: `${student}@x.test` } }) }), "apply " + who, 201);
     ok(await approve(r.id, { sponsorConfirmed: true }), "approve " + who); await settle(150);
     return { r, kid: uid(`${student}@x.test`), note: one(`select coalesce(access_note,'') from application_sponsors where application_id='${u(r.id)}'`) };
   };
   const t = await run("tA", "tA@x.test", "kt");
-  expect(roleIn(u("tA")) === "teacher" && t.note === "other_role" && linked(u("tA"), t.kid) === 0, "teacher unchanged");
+  expect(roleIn(u("tA")) === "teacher" && t.note === "" && linked(u("tA"), t.kid) === 1 && holds("tA") === "parent,teacher", `teacher, and parent of the student they sponsor: ${t.note} ${holds("tA")}`);
   const a = await run("adminA", "adminA@x.test", "ka");
-  expect(roleIn(u("adminA")) === "admin" && a.note === "other_role", "admin unchanged");
+  expect(roleIn(u("adminA")) === "admin" && holds("adminA") === "admin,parent", `admin, and parent: ${holds("adminA")}`);
   const o = await run("owen", "owen@x.test", "ko");
   expect(roleIn(u("owen")) === "parent" && roleIn(u("owen"), "sB") === "parent" && linked(u("owen"), o.kid) === 1 && one(`select school_id from profiles where id='${u("owen")}'`) === u("sB"), "Owen: parent here too, still working in Beta");
   expect(ok(await call("GET", "/parents/my-children", "owen"), "in Beta").length === 0, "in Beta he doesn't see Alpha's student");

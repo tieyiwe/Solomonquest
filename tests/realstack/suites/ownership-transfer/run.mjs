@@ -620,7 +620,10 @@ await check("C: the SOP 'Transfer school ownership safely' is listed and opened 
   await switchTo("own", "sC");
   ok(await byId("own"), "owner of Gamma too");
   // A teacher of Alpha who owns no school, after becoming Alpha's owner, reads it.
-  sql(`update schools set owner_id = '${u("tA")}' where id = '${u("sA")}'`);
+  // (A transfer gives them the admin role too; using their teacher role they are a teacher.)
+  sql(`select sq_add_member_role('${u("tA")}', '${u("sA")}', 'admin', false); update schools set owner_id = '${u("tA")}' where id = '${u("sA")}'`);
+  expect((await byId("tA")).status === 404, "the owner, using their teacher role, reads the owner's procedure");
+  ok(await call("POST", "/me/active-role", "tA", { schoolId: u("sA"), role: "admin" }), "to admin");
   ok(await byId("tA"), "the new owner");
 });
 

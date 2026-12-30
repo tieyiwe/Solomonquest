@@ -325,7 +325,8 @@ await check("Test Mode ends with the role it was given for: someone demoted or g
     ok(await act(), how);
     expect(flags(who) === "false|false", `${how}: Test Mode stayed on (${flags(who)})`);
     if (who === "super2") continue;
-    if (who.startsWith("tA")) expect(one(`select count(*) from courses where teacher_id = '${u(who)}'`) === "0", `${how}: still the teacher of a course`);
+    // (An invitation adds the role: a teacher who also helps as staff keeps teaching.)
+    if (who.startsWith("tA") && !/invitation/.test(how)) expect(one(`select count(*) from courses where teacher_id = '${u(who)}'`) === "0", `${how}: still the teacher of a course`);
     const r = await call("POST", "/admin/impersonate/stA", who, {});
     expect(r.status === 403, `${how}: opened an admin's sign-in: ${r.status}`);
   }

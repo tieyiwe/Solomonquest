@@ -117,7 +117,7 @@ function SponsorshipsTab() {
         {q.data.sponsorships.map((s) => {
           const approved = s.status === "approved";
           const live = approved && !s.endedAt;
-          const canLink = live && !s.linked && s.accessNote !== "platform_account" && s.accessNote !== "other_role" && s.accessNote !== "same_person";
+          const canLink = live && !s.linked && s.accessNote !== "platform_account" && s.accessNote !== "same_person";
           return (
             <li key={s.applicationId} className="min-w-0">
               <Card className="h-full">

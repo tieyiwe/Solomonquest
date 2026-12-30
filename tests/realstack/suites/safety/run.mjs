@@ -492,10 +492,11 @@ await check("kept to the minute: a student who left a course (a year), a program
 
 await check("work: a whole course or program keeps the same copies, with who deleted it; a course where only quizzes were taken isn't called empty", async () => {
   quiz("cA2");
-  const seen = await call("DELETE", "/courses/cA2", "tA2");
-  expect(seen.status === 409 && seen.json.code === "course_has_records" && seen.json.impact.quizAttempts === 2 && seen.json.canForce === false, `its teacher: ${show(seen)}`);
+  expect((await call("DELETE", "/courses/cA2", "tA2", pw("tA2"))).status === 403, "deleting a course is for admins");
+  const seen = await call("DELETE", "/courses/cA2", "adminA");
+  expect(seen.status === 409 && seen.json.code === "course_has_records" && seen.json.impact.quizAttempts === 2 && seen.json.canForce === true, `not said what is in it: ${show(seen)}`);
   sql(`delete from course_enrollments where course_id = '${u("cA2")}'`);
-  expect((await call("DELETE", "/courses/cA2", "tA2", pw("tA2"))).status === 409, "its teacher deleted students' quizzes with the course");
+  expect((await call("DELETE", "/courses/cA2", "tA2", pw("tA2"))).status === 403, "its teacher deleted students' quizzes with the course");
   expect((await call("DELETE", "/courses/cA2", "adminA", pw("adminA"))).status === 204, "admin");
   expect(one(`select deleted_by_name || '|' || source || '|' || students from deleted_graded_work`) === "Ada Admin|course|2", one(`select row_to_json(w)::text from deleted_graded_work w`));
   sql("delete from deleted_graded_work");

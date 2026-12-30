@@ -202,7 +202,7 @@
       "linked": "Le parrain voit les notes, l'assiduité et les frais de {{student}}, comme un parent.",
       "none": "Le parrain n'a pas encore accès au dossier de {{student}}.",
       "existing_account": "{{student}} avait déjà un compte : le parrain ne voit rien tant que vous ne donnez pas l'accès.",
-      "other_role": "Le parrain a déjà un autre rôle dans votre école : pas de vue parent.",
+      "other_role": "Le parrain a un autre rôle dans votre école. Donnez l'accès pour ajouter la vue parent à son compte.",
       "platform_account": "L'adresse du parrain est celle d'un compte de l'équipe SolomonQuest : pas de vue parent.",
       "same_person": "Le parrain et l'étudiant ont le même compte."
     },

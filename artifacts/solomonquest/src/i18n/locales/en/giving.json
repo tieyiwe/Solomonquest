@@ -202,7 +202,7 @@
       "linked": "{{student}}'s grades, attendance and tuition are open to the sponsor, like a parent.",
       "none": "The sponsor has no access to {{student}} yet.",
       "existing_account": "{{student}} already had an account, so the sponsor sees nothing until you give access.",
-      "other_role": "The sponsor already has another role at your school, so they don't get a parent view.",
+      "other_role": "The sponsor has another role at your school. Give access to add the parent view to their account.",
       "platform_account": "The sponsor's address belongs to a SolomonQuest team account, so no parent view was set up.",
       "same_person": "The sponsor and the student are the same account."
     },
