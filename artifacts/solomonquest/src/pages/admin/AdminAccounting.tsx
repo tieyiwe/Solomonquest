@@ -1,3 +1,4 @@
+import { monthStart, schoolToday } from "@/lib/schoolDay";
 import { useEffect, useState, useCallback, useRef } from "react";
 import { useSubmissionId } from "@/lib/submissionId";
 import { AdminLayout } from "@/components/layout/AdminLayout";
@@ -50,7 +51,7 @@ import { PaymentInstructionsCard } from "@/components/accounting/PaymentInstruct
 import { ZelleSetupCard } from "@/components/payments/zelle/ZelleSetupCard";
 import { ZelleQueue, useZellePending } from "@/components/payments/zelle/ZelleQueue";
 import { DisputesTab, useDisputes } from "@/components/accounting/DisputesTab";
-import { methodLabel, todayLocal } from "@/components/accounting/shared";
+import { methodLabel } from "@/components/accounting/shared";
 import { CardPaymentsCard } from "@/components/accounting/PaymentOptions";
 import { useAuth } from "@/contexts/AuthContext";
 import { getLocale, t } from "@/i18n";
@@ -128,15 +129,10 @@ interface Expense {
   createdAt: string;
 }
 
-function ymd(d: Date): string {
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-}
-
-// Local calendar dates: `new Date(y, m, 1).toISOString()` shifts to the
-// previous day for anyone east of UTC.
+/** The last twelve months until today, at the school. */
 function defaultRange() {
-  const now = new Date();
-  return { from: ymd(new Date(now.getFullYear(), now.getMonth() - 11, 1)), to: ymd(now) };
+  const today = schoolToday();
+  return { from: monthStart(today, 11), to: today };
 }
 
 const EXPENSE_CATEGORIES = ["payroll", "facilities", "supplies", "software", "marketing", "other"];
@@ -187,7 +183,7 @@ export default function AdminAccounting() {
   const [expensesLoading, setExpensesLoading] = useState(true);
   const [expenseDialogOpen, setExpenseDialogOpen] = useState(false);
   const [editingExpense, setEditingExpense] = useState<Expense | null>(null);
-  const [expenseForm, setExpenseForm] = useState({ category: "other", description: "", amount: "", currency: "usd", date: todayLocal() });
+  const [expenseForm, setExpenseForm] = useState({ category: "other", description: "", amount: "", currency: "usd", date: schoolToday() });
   const [savingExpense, setSavingExpense] = useState(false);
   const submission = useSubmissionId();
 
@@ -240,7 +236,7 @@ export default function AdminAccounting() {
   function openNewExpense() {
     setEditingExpense(null);
     // The school's main currency (the P&L's first) unless the admin picks another.
-    setExpenseForm({ category: "other", description: "", amount: "", currency: (summary?.currency || "usd").toLowerCase(), date: todayLocal() });
+    setExpenseForm({ category: "other", description: "", amount: "", currency: (summary?.currency || "usd").toLowerCase(), date: schoolToday() });
     setExpenseDialogOpen(true);
   }
 

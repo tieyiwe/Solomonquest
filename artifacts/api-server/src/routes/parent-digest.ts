@@ -1,3 +1,4 @@
+import { schoolZone } from "../lib/schoolDay";
 import { Router, type IRouter, type Response } from "express";
 import { must } from "../lib/must";
 import { supabaseAdmin } from "../lib/supabase";
@@ -101,7 +102,7 @@ async function settingsWithOverrides(schoolId: string, overrides: unknown): Prom
   // Preview / test don't need a schedule, so don't let a missing zone block them.
   const r = applySettingsInput({ ...base, enabled: false }, overrides as Record<string, unknown>, ids.programs, ids.courses);
   if (!r.ok) return r;
-  return { ok: true, settings: { ...r.settings, timezone: r.settings.timezone ?? "UTC" } };
+  return { ok: true, settings: { ...r.settings, timezone: r.settings.timezone ?? (await schoolZone(schoolId)) ?? "UTC" } };
 }
 
 router.get("/parent-digest/settings", requireAuth, async (req: AuthenticatedRequest, res): Promise<void> => {

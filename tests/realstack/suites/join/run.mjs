@@ -551,6 +551,24 @@ await check("school request: refused without a code; the code goes to the sign-i
   expect(requests() === 0, "stored with a used code");
 });
 
+await check("school request: the time zone on the form becomes the new school's; one nobody knows, or a database without the column yet, never stops the request", async () => {
+  const ask = async (extra) => {
+    sql(`delete from school_creation_requests; delete from application_email_codes`);
+    ok(await schoolCode("loner"), "send code");
+    return ok(await requestSchool("loner", lastCode("loner@x.test"), undefined, extra), "request", 201);
+  };
+  for (const bad of ["Mars/Olympus", 5, { a: 1 }, null]) {
+    await ask({ timeZone: bad });
+    expect(one(`select coalesce(time_zone, '-') from school_creation_requests`) === "-", "kept " + JSON.stringify(bad));
+  }
+  sql(`alter table school_creation_requests rename column time_zone to time_zone_off; notify pgrst, 'reload schema'`);
+  try { await ctx.settle(1500); await ask({ timeZone: "America/Los_Angeles" }); } finally { sql(`alter table school_creation_requests rename column time_zone_off to time_zone; notify pgrst, 'reload schema'`); await ctx.settle(1500); }
+  const r = await ask({ timeZone: "America/Los_Angeles" });
+  expect(one(`select time_zone from school_creation_requests`) === "America/Los_Angeles", "not on the request");
+  ok(await call("POST", `/school-requests/${r.id}/approve`, "boss", {}), "approve");
+  expect(one(`select coalesce(time_zone, '-') from schools where name = 'Lou Academy'`) === "America/Los_Angeles", "not on the school");
+});
+
 await check("school request: twenty submits with one code at once make one request", async () => {
   ok(await schoolCode("loner"), "send code");
   const code = lastCode("loner@x.test");

@@ -1,3 +1,4 @@
+import { schoolZones, type Zone } from "./schoolDay";
 import { must } from "./must";
 import { supabaseAdmin } from "./supabase";
 import { teacherOfRecordLink } from "./staffLinks";
@@ -30,6 +31,8 @@ export interface CourseScheduleRow {
   meeting_days?: number[] | null;
   meeting_time?: string | null;
   meeting_timezone?: string | null;
+  /** The school's own zone, for a course without one (inSchoolZones). */
+  school_zone?: Zone;
 }
 
 /**
@@ -49,8 +52,16 @@ export const startedRecently = (startedAt: unknown): boolean => typeof startedAt
 export const COURSE_SCHEDULE_COLUMNS =
   "id, school_id, teacher_id, title, is_live, class_date, meeting_days, meeting_time, meeting_timezone";
 
-export function courseTimezone(c: Pick<CourseScheduleRow, "meeting_timezone">): string {
-  return c.meeting_timezone && isValidTimezone(c.meeting_timezone) ? c.meeting_timezone : "UTC";
+/** The course's own zone, else its school's, else UTC. The row must come from inSchoolZones. */
+export function courseTimezone(c: Pick<CourseScheduleRow, "meeting_timezone" | "school_zone">): string {
+  return c.meeting_timezone && isValidTimezone(c.meeting_timezone) ? c.meeting_timezone : (c.school_zone ?? "UTC");
+}
+
+/** Schedule rows as read from the database, each knowing its school's zone when it has none of its own. */
+export async function inSchoolZones(rows: unknown[] | null | undefined): Promise<CourseScheduleRow[]> {
+  const courses = (rows ?? []) as CourseScheduleRow[];
+  const zones = await schoolZones(courses.filter((c) => !c.meeting_timezone).map((c) => c.school_id as string));
+  return courses.map((c) => ({ ...c, school_zone: zones.get(c.school_id as string) ?? null }));
 }
 
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -127,7 +138,7 @@ export async function loadMarkableCourse(
   if (!courseId) return { ok: false, status: 400, error: "courseId is required" };
   const { data: course, error } = await supabaseAdmin.from("courses").select(COURSE_SCHEDULE_COLUMNS).eq("id", courseId).maybeSingle();
   if (error || !course) return { ok: false, status: 404, error: "Course not found" };
-  const c = course as unknown as CourseScheduleRow;
+  const [c] = await inSchoolZones([course]);
   if (caller.userRole !== "super_admin" && c.school_id !== caller.schoolId) return { ok: false, status: 404, error: "Course not found" };
   if (caller.userRole === "teacher" && c.teacher_id !== caller.userId) return { ok: false, status: 403, error: "You do not teach this course" };
   return { ok: true, course: c };

@@ -72,7 +72,7 @@
       "category": "setup",
       "audience": "admin",
       "minutes": 10,
-      "updated": "2026-12-18",
+      "updated": "2026-12-30",
       "title": "Set your school's name, language and submission copies",
       "summary": "Keep the school's identity and default language up to date, and choose who gets a copy of each submission.",
       "before": [
@@ -82,12 +82,14 @@
         { "action": "Open Settings and choose the School Settings tab.", "where": "Settings > School Settings", "link": "/dashboard/admin/settings" },
         { "action": "Check the School Name, description, logo, website and country under School Identity, then tap Save Changes." },
         { "action": "Under School language, pick the Default language and save.", "tip": "People who haven't chosen a language see the school's language. Emails follow each person's own choice." },
+        { "action": "Under Time zone, choose your school's time zone (your own device's is offered) and save.", "tip": "From then on a payment is overdue, a month begins and a program finishes by the day at your school. Until you choose, days are counted in UTC. Changing it later sends no reminder twice." },
         { "action": "Under Copies of submissions, choose who is told about each hand-in: the course's teacher, the school's admins, and any staff you tick.", "warning": "Add staff under Users first if the list is empty." },
         { "action": "Tap Save copy settings." },
         { "action": "Optional: on the AI Assistant tab, give the assistant a name your staff will recognise.", "where": "Settings > AI Assistant" }
       ],
       "done": [
         "New invitations and emails arrive in the school's default language.",
+        "Payments become overdue the day after their due date at your school.",
         "The people you chose get an in-app notice and an e-mail, with the details, for each new submission."
       ],
       "problems": [
@@ -610,7 +612,7 @@
       "category": "finance",
       "audience": "admin",
       "minutes": 5,
-      "updated": "2026-12-20",
+      "updated": "2026-12-30",
       "title": "Send balance reminders",
       "summary": "Remind students (and their parents) exactly what they owe, item by item, by email and in the app.",
       "before": [
@@ -629,7 +631,8 @@
       ],
       "problems": [
         { "q": "Reminders went in-app only.", "a": "Email isn't set up on the platform yet. Ask the platform team; in-app reminders still reach everyone." },
-        { "q": "What does a reminder say for a flexible plan?", "a": "The remaining balance, that the family can pay any amount, any time, and the date the whole balance is due by if the price has one. It never lists installment numbers. Without a date, a flexible balance is never overdue." }
+        { "q": "What does a reminder say for a flexible plan?", "a": "The remaining balance, that the family can pay any amount, any time, and the date the whole balance is due by if the price has one. It never lists installment numbers. Without a date, a flexible balance is never overdue." },
+        { "q": "A payment shows as overdue on the evening of the day it is due.", "a": "The school has no time zone yet, so days are counted in UTC. Choose it under Settings > School Settings > Time zone." }
       ],
       "related": ["admin-payment-instructions", "admin-record-payment"]
     },

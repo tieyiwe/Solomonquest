@@ -1,3 +1,4 @@
+import { addDays, schoolToday } from "../lib/schoolDay";
 import { Router, type IRouter } from "express";
 import { attendancePercentOf, tallyAttendance } from "../lib/attendanceStats";
 import { supabaseAdmin } from "../lib/supabase";
@@ -97,7 +98,7 @@ router.get(
       return;
     }
 
-    const thirtyDaysAgo = new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10);
+    const thirtyDaysAgo = addDays(await schoolToday(req.schoolId), -30);
 
     // Only the parent's active school: a child who also studies at another
     // school has records there that this school (which linked the parent)

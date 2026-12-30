@@ -1,4 +1,6 @@
 {
+  "A payment shows as overdue on the evening of the day it is due.": "Un paiement apparaît en retard le soir même de son échéance.",
+  "The school has no time zone yet, so days are counted in UTC. Choose it under Settings > School Settings > Time zone.": "L'école n'a pas encore de fuseau horaire : les jours sont comptés en UTC. Choisissez-le sous Paramètres > Paramètres de l'école > Fuseau horaire.",
   "Certificate of Completion": "Certificat de réussite",
   "This certifies that": "Nous certifions que",
   "completed": "a terminé",

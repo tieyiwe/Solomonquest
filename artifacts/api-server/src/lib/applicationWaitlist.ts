@@ -55,8 +55,8 @@ export function readWaitlistText(body: unknown): { ok: true; text: WaitlistText 
   return { ok: true, text: out };
 }
 
-/** The programs people can wait for: closed, and really coming back (an opening time, or dates that lie ahead). */
-export function comesBack(p: Row, today = new Date().toISOString().slice(0, 10)): boolean {
+/** The programs people can wait for: closed, and really coming back (an opening time, or dates that lie ahead; `today` at the school). */
+export function comesBack(p: Row, today: string): boolean {
   return p.is_active === false && !p.deleted_at && (!!p.opens_at || (typeof p.start_date === "string" && p.start_date > today));
 }
 

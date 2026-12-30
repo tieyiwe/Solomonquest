@@ -1,3 +1,5 @@
+import { TimeZoneSelect } from "@/components/forms/TimeZoneSelect";
+import { browserZone } from "@/lib/schoolDay";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { PhoneInput } from "@/components/forms/PhoneInput";
 import { CountrySelect } from "@/components/forms/CountrySelect";
@@ -46,6 +48,7 @@ const makeRequestSchema = () =>
       .optional()
       .refine((v) => !v || /^\d{1,7}$/.test(v), t("auth.setup.expectedInvalid")),
     defaultLocale: z.string().optional(),
+    timeZone: z.string().optional(),
     reason: z.string().optional(),
   });
 
@@ -171,6 +174,7 @@ export default function OnboardingSetup() {
       website: "",
       expectedStudents: "",
       defaultLocale: "en",
+      timeZone: browserZone(),
       reason: "",
     },
   });
@@ -684,6 +688,21 @@ export default function OnboardingSetup() {
                                 </option>
                               ))}
                             </select>
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    <FormField
+                      control={form.control}
+                      name="timeZone"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel className={authLabel}>
+                            {t("auth.setup.timeZone")} <span className="font-normal text-ink-soft">{t("auth.fields.optional")}</span>
+                          </FormLabel>
+                          <FormControl>
+                            <TimeZoneSelect value={field.value} onChange={field.onChange} className={authInput} />
                           </FormControl>
                           <FormMessage />
                         </FormItem>

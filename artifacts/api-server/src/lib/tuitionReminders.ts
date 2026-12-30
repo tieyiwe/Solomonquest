@@ -1,9 +1,10 @@
 import { inTurn } from "./checkoutGuard";
+import { schoolToday } from "./schoolDay";
 import { must } from "./must";
 import { supabaseAdmin } from "./supabase";
 import { logger } from "./logger";
 import { isSmtpConfigured, sendEmailStrict } from "./email";
-import { cleanNote, partitionByThrottle, todayUtc, type ReminderContent, type Statement } from "./tuitionLedgerCore";
+import { cleanNote, partitionByThrottle, type ReminderContent, type Statement } from "./tuitionLedgerCore";
 import { getSchoolPaymentInfo, lastRemindedMap, loadStudentLedgers, type SchoolPaymentInfo } from "./tuitionLedger";
 import { buildReminderL, reminderEmailHtml, reminderEmailText } from "./tuitionEmails";
 import { recipientLocales, t, type Locale } from "../i18n";
@@ -91,7 +92,7 @@ interface Prepared {
 
 async function prepare(req: ReminderRequest): Promise<Prepared> {
   const ids = Array.from(new Set(req.studentIds.filter((x) => typeof x === "string" && x))).slice(0, MAX_REMINDER_BATCH);
-  const today = todayUtc(req.now);
+  const today = await schoolToday(req.schoolId, req.now);
   const [ledgers, school, reminded] = await Promise.all([
     loadStudentLedgers(req.schoolId, { studentIds: ids, today }),
     getSchoolPaymentInfo(req.schoolId),

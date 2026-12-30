@@ -65,12 +65,14 @@
         { "action": "Abre Configuración y elige la pestaña Configuración de la escuela.", "where": "Configuración > Configuración de la escuela" },
         { "action": "Revisa el nombre, la descripción, el logo, el sitio web y el país en Identidad de la escuela y toca Guardar cambios." },
         { "action": "En Idioma de la escuela, elige el Idioma predeterminado y guarda.", "tip": "Quien no haya elegido un idioma ve el de la escuela. Los correos siguen la elección de cada persona." },
+        { "action": "En Zona horaria, elige la zona horaria de tu escuela (se te ofrece la de tu dispositivo) y guarda.", "tip": "Desde entonces, un pago se atrasa, un mes empieza y un programa termina según el día en tu escuela. Mientras no elijas, los días se cuentan en UTC. Cambiarla después no envía ningún recordatorio dos veces." },
         { "action": "En Copias de las entregas, elige a quién se avisa de cada entrega: el profesor del curso, los administradores de la escuela y el personal que marques.", "warning": "Si la lista está vacía, añade personal primero en Usuarios." },
         { "action": "Toca Guardar copias." },
         { "action": "Opcional: en la pestaña Asistente de IA, ponle al asistente un nombre que tu equipo reconozca.", "where": "Configuración > Asistente de IA" }
       ],
       "done": [
         "Las invitaciones y correos nuevos llegan en el idioma predeterminado de la escuela.",
+        "Los pagos pasan a estar atrasados al día siguiente de su vencimiento en tu escuela.",
         "Las personas elegidas reciben un aviso en la aplicación y un correo, con los detalles, por cada nueva entrega."
       ],
       "problems": [
@@ -486,7 +488,8 @@
       ],
       "problems": [
         { "q": "Los recordatorios solo llegaron en la app.", "a": "El correo aún no está configurado en la plataforma. Avisa al equipo de la plataforma; los recordatorios en la app llegan a todos de todas formas." },
-        { "q": "¿Qué dice un recordatorio en un plan flexible?", "a": "El saldo restante, que la familia puede pagar cualquier importe, en cualquier momento, y la fecha límite del saldo total si el precio la tiene. Nunca enumera números de cuota. Sin fecha, un saldo flexible nunca queda vencido." }
+        { "q": "¿Qué dice un recordatorio en un plan flexible?", "a": "El saldo restante, que la familia puede pagar cualquier importe, en cualquier momento, y la fecha límite del saldo total si el precio la tiene. Nunca enumera números de cuota. Sin fecha, un saldo flexible nunca queda vencido." },
+        { "q": "Un pago aparece como atrasado la misma noche del día en que vence.", "a": "La escuela aún no tiene zona horaria, así que los días se cuentan en UTC. Se elige en Configuración > Configuración de la escuela > Zona horaria." }
       ]
     },
     "admin-payment-instructions": {

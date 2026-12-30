@@ -1,3 +1,4 @@
+import { dayIn, latestPaidOn, schoolToday, schoolZone } from "../lib/schoolDay";
 import { must } from "../lib/must";
 import { isSupportedCurrency } from "../lib/admissions";
 import { Router, type IRouter, type Response } from "express";
@@ -24,7 +25,6 @@ import {
   MAX_MONEY_CENTS,
   normCurrency,
   PAYMENT_METHODS,
-  todayUtc,
   toCsvCell,
   type BalanceFilter,
   type LedgerKind,
@@ -270,13 +270,14 @@ router.post(
       res.status(400).json({ error: "Unknown method" });
       return;
     }
-    const paidOn = typeof body.paidOn === "string" && body.paidOn ? body.paidOn : todayUtc();
+    const zone = await schoolZone(schoolId);
+    const paidOn = typeof body.paidOn === "string" && body.paidOn ? body.paidOn : dayIn(zone);
     if (!isCalendarDate(paidOn)) {
       res.status(400).json({ error: "paidOn must be a date (YYYY-MM-DD)." });
       return;
     }
-    // Allow "today" in any timezone, but not a future date.
-    if (paidOn > new Date(Date.now() + 36 * 3600_000).toISOString().slice(0, 10)) {
+    // Not a future date at the school (without a time zone: "today" anywhere).
+    if (paidOn > latestPaidOn(zone)) {
       res.status(400).json({ error: "The date can't be in the future." });
       return;
     }
@@ -390,7 +391,7 @@ router.post(
       const after = await loadStudentLedger(schoolId, studentId).catch((err) => {
         logger.warn({ err: String((err as Error)?.message ?? err), entryId: entry.id }, "[ledger] recorded, but the balance could not be read again");
         const entries = [...ledger.entries, entry];
-        return { ...ledger, entries, statement: computeStatement(ledger.items, entries.map(toLite)) };
+        return { ...ledger, entries, statement: computeStatement(ledger.items, entries.map(toLite), { today: ledger.today }) };
       });
       // Two requests for the same student at once (a double-click, two
       // admins) both passed the check above against the same balance. Check
@@ -399,7 +400,7 @@ router.post(
       const recordedBefore = (e: LedgerRow) =>
         e.recorded_at < entry.recorded_at || (e.recorded_at === entry.recorded_at && e.id < entry.id);
       const earlier = after.entries.filter((e) => e.id !== entry.id && recordedBefore(e));
-      const recheck = checkAgainst(computeStatement(after.items, earlier.map(toLite)));
+      const recheck = checkAgainst(computeStatement(after.items, earlier.map(toLite), { today: after.today }));
       if (recheck.body && (await withdrawLedgerEntry(schoolId, studentId, entry.id))) {
         res.status(409).json({ ...recheck.body, code: recheck.body.code ?? "conflict" });
         return;
@@ -728,7 +729,7 @@ router.get("/accounting/export/balances", requireAuth, async (req: Authenticated
       }
     }
     res.setHeader("Content-Type", "text/csv; charset=utf-8");
-    res.setHeader("Content-Disposition", `attachment; filename="student-balances-${todayUtc()}.csv"`);
+    res.setHeader("Content-Disposition", `attachment; filename="student-balances-${await schoolToday(req.schoolId)}.csv"`);
     // The mark at the start: without it Excel garbles the accents in names.
     res.send("\uFEFF" + out.map((row) => row.map(toCsvCell).join(",")).join("\n"));
   } catch (err) {

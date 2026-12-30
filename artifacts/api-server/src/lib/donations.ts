@@ -1,3 +1,4 @@
+import { dayIn, schoolZone, type Zone } from "./schoolDay";
 import { randomInt } from "node:crypto";
 import type Stripe from "stripe";
 import { supabaseAdmin } from "./supabase";
@@ -107,7 +108,7 @@ export async function thankDonor(d: DonationRow): Promise<boolean> {
       schoolName: (school?.name as string | undefined) ?? "",
       amount: formatMoneyL(d.amount_cents, d.currency, locale),
       reference: d.reference,
-      date: formatLongDateL((d.received_at ?? new Date().toISOString()).slice(0, 10), locale),
+      date: formatLongDateL(dayIn(await schoolZone(d.school_id), d.received_at ?? new Date()), locale),
       locale,
     });
     return true;
@@ -213,7 +214,7 @@ export async function applyDonationRefund(account: string | null | undefined, re
 }
 
 /** Gifts received in a period, for the accounting summary: what stayed, by the day it arrived. */
-export async function donationsInRange(schoolId: string, from: string, toExclusive: string): Promise<{ amountCents: number; currency: string; date: string; method: DonationRow["method"] }[]> {
+export async function donationsInRange(schoolId: string, from: string, toExclusive: string, zone: Zone = null): Promise<{ amountCents: number; currency: string; date: string; method: DonationRow["method"] }[]> {
   const { data, error } = await supabaseAdmin
     .from("donations")
     .select("amount_cents, refunded_cents, currency, received_at, method")
@@ -226,6 +227,6 @@ export async function donationsInRange(schoolId: string, from: string, toExclusi
     return [];
   }
   return (data ?? [])
-    .map((d) => ({ amountCents: Number(d.amount_cents) - Number(d.refunded_cents ?? 0), currency: String(d.currency), date: String(d.received_at).slice(0, 10), method: d.method as DonationRow["method"] }))
+    .map((d) => ({ amountCents: Number(d.amount_cents) - Number(d.refunded_cents ?? 0), currency: String(d.currency), date: dayIn(zone, String(d.received_at)), method: d.method as DonationRow["method"] }))
     .filter((d) => d.amountCents > 0);
 }

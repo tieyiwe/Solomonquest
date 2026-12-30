@@ -995,5 +995,13 @@ select * from (values
     and (select count(*) = 2 from pg_proc where pronamespace = 'public'::regnamespace and proname in ('purge_user', 'purge_test_users') and prosrc like '%sq_forget_notices%')
     and exists (select 1 from pg_proc where oid = to_regprocedure('public.run_retention_cleanup()') and prosrc like '%sq_privacy_year%')
     and to_regclass('public.agent_conversations_created_idx') is not null)
+  , ('school-time-zone.sql: a time zone per school (and on a request for a new one); finished programs and the books follow the day at the school',
+    exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'schools' and column_name = 'time_zone')
+    and exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'school_creation_requests' and column_name = 'time_zone')
+    and coalesce((select prosecdef from pg_proc where oid = to_regprocedure('public.sq_school_zone(uuid)')), false)
+    and coalesce(not has_function_privilege('anon', to_regprocedure('public.sq_school_zone(uuid)'), 'execute'), false)
+    and coalesce(not has_function_privilege('authenticated', to_regprocedure('public.sq_school_zone(uuid)'), 'execute'), false)
+    and coalesce((select prosrc like '%sq_school_zone%' from pg_proc where oid = to_regprocedure('public.scheduled_work_due()')), false)
+    and coalesce((select prosrc like '%sq_school_zone%' from pg_proc where oid = to_regprocedure('public.sq_school_books(uuid, text)')), false))
 ) as checks(migration, ok)
 order by ok asc, migration;

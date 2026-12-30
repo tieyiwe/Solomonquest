@@ -1,3 +1,4 @@
+import { addDays, dayIn, dayNoon, latestPaidOn, schoolToday, schoolZone } from "../lib/schoolDay";
 import { nothingToPayFor } from "../lib/closedPrograms";
 import { Router, type IRouter, type Response } from "express";
 import rateLimit from "express-rate-limit";
@@ -12,7 +13,7 @@ import { logPlatformAction } from "../lib/auditLog";
 import { requireOwnerPower } from "../lib/ownerPowers";
 import { tellOwnerPayoutChanged } from "../lib/payoutNotice";
 import { EntryExistsError, LedgerUnavailableError, getSchoolPaymentInfo, loadStudentLedger, profileNames, recordLedgerEntry, voidLedgerEntry } from "../lib/tuitionLedger";
-import { isCalendarDate, MAX_MONEY_CENTS, normCurrency, todayUtc, toCsvCell } from "../lib/tuitionLedgerCore";
+import { isCalendarDate, MAX_MONEY_CENTS, normCurrency, toCsvCell } from "../lib/tuitionLedgerCore";
 import { sendPaymentConfirmation } from "../lib/paymentConfirmation";
 import { markApplicationFeePaid } from "../lib/admissionApproval";
 import { confirmFeeCheckout } from "./admissions";
@@ -711,17 +712,18 @@ router.post("/accounting/zelle/reports/:id/confirm", requireAuth, async (req: Au
       }
       received = n;
     }
-    const receivedOn = typeof body.receivedOn === "string" && body.receivedOn ? body.receivedOn : todayUtc();
+    const zone = await schoolZone(schoolId);
+    const receivedOn = typeof body.receivedOn === "string" && body.receivedOn ? body.receivedOn : dayIn(zone);
     if (!isCalendarDate(receivedOn)) {
       res.status(400).json({ error: "The date received must be a date (YYYY-MM-DD).", field: "receivedOn" });
       return;
     }
-    if (receivedOn > new Date(Date.now() + 36 * 3600_000).toISOString().slice(0, 10)) {
+    if (receivedOn > latestPaidOn(zone)) {
       res.status(400).json({ error: "The date received can't be in the future.", field: "receivedOn" });
       return;
     }
     // Money can arrive a little before the payer reports it, not weeks before.
-    if (receivedOn < new Date(Date.parse(String(report.created_at)) - 7 * 86400_000).toISOString().slice(0, 10)) {
+    if (receivedOn < addDays(dayIn(zone, String(report.created_at)), -7)) {
       res.status(400).json({ error: "The date received is long before the payment was reported.", field: "receivedOn" });
       return;
     }
@@ -853,7 +855,7 @@ router.post("/accounting/zelle/reports/:id/confirm", requireAuth, async (req: Au
       if (feeApp?.fee_status === "awaiting_payment" && feeApp.fee_stripe_session_id) await confirmFeeCheckout(feeApp as Record<string, unknown>);
       paid = await markApplicationFeePaid(report.application_id as string, {
         method: "zelle",
-        paidAt: `${receivedOn}T12:00:00.000Z`,
+        paidAt: dayNoon(zone, receivedOn),
         reference,
         notifyAdmins: false,
       });
@@ -1148,7 +1150,7 @@ router.get("/accounting/export/zelle", requireAuth, async (req: AuthenticatedReq
       ]);
     }
     res.setHeader("Content-Type", "text/csv; charset=utf-8");
-    res.setHeader("Content-Disposition", `attachment; filename="zelle-payments-${todayUtc()}.csv"`);
+    res.setHeader("Content-Disposition", `attachment; filename="zelle-payments-${await schoolToday(req.schoolId)}.csv"`);
     // The mark at the start: without it Excel garbles the accents in names.
     res.send("\uFEFF" + out.map((row) => row.map(toCsvCell).join(",")).join("\n"));
   } catch (err) {

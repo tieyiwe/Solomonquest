@@ -18,11 +18,12 @@ export interface InstallmentRow {
 
 /**
  * Splits a total evenly across installments (remainder on the last one so
- * cents always add up), due monthly from `now`. Built in UTC with the
- * day-of-month clamped, so Jan 31 + 1 month is Feb 28, never Mar 3, and a
- * server ahead of UTC doesn't shift every due date a day early.
+ * cents always add up), due monthly from `from`, the day at
+ * the school (lib/schoolDay.ts). The day-of-month is clamped, so Jan 31 + 1
+ * month is Feb 28, never Mar 3.
  */
-export function buildInstallmentRows(paymentId: string, amountCents: number, count: number, now: Date = new Date()): InstallmentRow[] {
+export function buildInstallmentRows(paymentId: string, amountCents: number, count: number, from: string): InstallmentRow[] {
+  const now = new Date(`${from}T00:00:00Z`);
   const n = Math.max(1, Math.floor(count));
   const base = Math.floor(amountCents / n);
   const remainder = amountCents - base * n;
@@ -86,6 +87,8 @@ export interface TuitionRepo {
   findPayment(studentId: string, planId: string, scope?: { programId?: string | null; courseId?: string | null }): Promise<{ id: string; amount_cents: number; currency: string | null } | null>;
   /** What this student was billed as a registration fee that is part of this program's price (0 = nothing). */
   findIncludedRegistration?(studentId: string, programId: string): Promise<number>;
+  /** Today at the school: the day the first installment is due. */
+  today(schoolId: string): Promise<string>;
   insertPayment(row: Record<string, unknown>): Promise<{ id: string } | null>;
   insertInstallments(rows: InstallmentRow[]): Promise<boolean>;
   deletePayment(id: string): Promise<void>;
@@ -103,21 +106,21 @@ export type EnsureTuitionResult =
  */
 export async function ensureProgramTuitionPayment(
   repo: TuitionRepo,
-  args: { schoolId: string; studentId: string; programId: string | null | undefined; now?: Date }
+  args: { schoolId: string; studentId: string; programId: string | null | undefined }
 ): Promise<EnsureTuitionResult> {
   if (!args.programId) return { outcome: "free" };
   const plan = await repo.findProgramPlan(args.schoolId, args.programId);
-  return ensurePlanTuitionPayment(repo, { schoolId: args.schoolId, studentId: args.studentId, plan, now: args.now });
+  return ensurePlanTuitionPayment(repo, { schoolId: args.schoolId, studentId: args.studentId, plan });
 }
 
 /** The same for a stand-alone course (a course with no program). */
 export async function ensureCourseTuitionPayment(
   repo: TuitionRepo,
-  args: { schoolId: string; studentId: string; courseId: string | null | undefined; now?: Date }
+  args: { schoolId: string; studentId: string; courseId: string | null | undefined }
 ): Promise<EnsureTuitionResult> {
   if (!args.courseId || !repo.findCoursePlan) return { outcome: "free" };
   const plan = await repo.findCoursePlan(args.schoolId, args.courseId);
-  return ensurePlanTuitionPayment(repo, { schoolId: args.schoolId, studentId: args.studentId, plan, now: args.now });
+  return ensurePlanTuitionPayment(repo, { schoolId: args.schoolId, studentId: args.studentId, plan });
 }
 
 // One tuition record per student and plan / program / course. Two requests
@@ -140,7 +143,7 @@ function withStudentLock<T>(key: string, fn: () => Promise<T>): Promise<T> {
 
 export async function ensurePlanTuitionPayment(
   repo: TuitionRepo,
-  args: { schoolId: string; studentId: string; plan: PlanRow | null; now?: Date }
+  args: { schoolId: string; studentId: string; plan: PlanRow | null }
 ): Promise<EnsureTuitionResult> {
   const plan = args.plan;
   if (!plan || plan.school_id !== args.schoolId || !(plan.amount_cents > 0)) return { outcome: "free" };
@@ -149,7 +152,7 @@ export async function ensurePlanTuitionPayment(
 
 async function ensurePlanTuitionPaymentLocked(
   repo: TuitionRepo,
-  args: { schoolId: string; studentId: string; plan: PlanRow; now?: Date }
+  args: { schoolId: string; studentId: string; plan: PlanRow }
 ): Promise<EnsureTuitionResult> {
   const plan = args.plan;
 
@@ -181,6 +184,7 @@ async function ensurePlanTuitionPaymentLocked(
   const amountCents = plan.amount_cents - included;
   if (amountCents <= 0) return { outcome: "free" };
 
+  const today = await repo.today(plan.school_id);
   const payment = await repo.insertPayment({
     school_id: plan.school_id,
     student_id: args.studentId,
@@ -205,7 +209,7 @@ async function ensurePlanTuitionPaymentLocked(
 
   const rows = flexible
     ? [buildFlexibleInstallmentRow(payment.id, amountCents, plan.balance_due_date)]
-    : buildInstallmentRows(payment.id, amountCents, installmentCount, args.now);
+    : buildInstallmentRows(payment.id, amountCents, installmentCount, today);
   const ok = await repo.insertInstallments(rows);
   if (!ok) {
     // No transaction spans the two inserts; without this an orphan payment

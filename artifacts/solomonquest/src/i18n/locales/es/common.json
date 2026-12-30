@@ -78,5 +78,8 @@
   "countryPick": "Elige un país",
   "countrySearch": "Buscar país…",
   "countryNone": "No se encontró ningún país",
-  "countryClear": "Borrar"
+  "countryClear": "Borrar",
+  "timeZonePick": "Elige una zona horaria",
+  "timeZoneSearch": "Buscar una ciudad…",
+  "timeZoneNone": "No se encontró ninguna zona horaria"
 }

@@ -113,3 +113,4 @@ server-table-access.sql
 payment-qr-door.sql
 courses-door.sql
 privacy-year.sql
+school-time-zone.sql

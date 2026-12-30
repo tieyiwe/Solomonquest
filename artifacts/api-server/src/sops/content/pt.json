@@ -65,12 +65,14 @@
         { "action": "Abra Configurações e escolha a aba Configurações da escola.", "where": "Configurações > Configurações da escola" },
         { "action": "Confira o nome, a descrição, o logo, o site e o país em Identidade da escola e toque em Salvar alterações." },
         { "action": "Em Idioma da escola, escolha o Idioma padrão e salve.", "tip": "Quem ainda não escolheu um idioma vê o idioma da escola. Os e-mails seguem a escolha de cada pessoa." },
+        { "action": "Em Fuso horário, escolha o fuso horário da sua escola (o do seu dispositivo é sugerido) e salve.", "tip": "A partir daí, um pagamento fica atrasado, um mês começa e um programa termina conforme o dia na sua escola. Enquanto você não escolher, os dias são contados em UTC. Mudar depois não envia nenhum lembrete duas vezes." },
         { "action": "Em Cópias das entregas, escolha quem é avisado de cada entrega: o professor do curso, os administradores da escola e a equipe que você marcar.", "warning": "Se a lista estiver vazia, adicione a equipe primeiro em Usuários." },
         { "action": "Toque em Salvar cópias." },
         { "action": "Opcional: na aba Assistente de IA, dê ao assistente um nome que a equipe reconheça.", "where": "Configurações > Assistente de IA" }
       ],
       "done": [
         "Novos convites e e-mails chegam no idioma padrão da escola.",
+        "Os pagamentos ficam atrasados no dia seguinte ao vencimento na sua escola.",
         "As pessoas escolhidas recebem um aviso no aplicativo e um e-mail, com os detalhes, a cada nova entrega."
       ],
       "problems": [
@@ -486,7 +488,8 @@
       ],
       "problems": [
         { "q": "Os lembretes foram só pelo app.", "a": "O e-mail ainda não está configurado na plataforma. Fale com a equipe da plataforma; os lembretes no app chegam a todos mesmo assim." },
-        { "q": "O que um lembrete diz num plano flexível?", "a": "O saldo restante, que a família pode pagar qualquer valor, a qualquer momento, e a data de vencimento do saldo total, se o preço tiver uma. Nunca lista números de parcelas. Sem data, um saldo flexível nunca fica em atraso." }
+        { "q": "O que um lembrete diz num plano flexível?", "a": "O saldo restante, que a família pode pagar qualquer valor, a qualquer momento, e a data de vencimento do saldo total, se o preço tiver uma. Nunca lista números de parcelas. Sem data, um saldo flexível nunca fica em atraso." },
+        { "q": "Um pagamento aparece como atrasado na noite do próprio dia do vencimento.", "a": "A escola ainda não tem fuso horário, então os dias são contados em UTC. Escolha-o em Configurações > Configurações da escola > Fuso horário." }
       ]
     },
     "admin-payment-instructions": {

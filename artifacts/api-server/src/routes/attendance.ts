@@ -14,6 +14,7 @@ import {
   absenceStreak,
   attendancePercentOf,
   courseTimezone,
+  inSchoolZones,
   ensureSession,
   isAttendanceStatus,
   isEnrolledStudent,
@@ -319,7 +320,7 @@ router.put("/courses/:courseId/attendance/schedule", requireAuth, async (req: Au
     res.status(400).json({ error: error?.message ?? "Could not save the schedule" });
     return;
   }
-  res.json(courseJson(data as unknown as CourseScheduleRow));
+  res.json(courseJson((await inSchoolZones([data]))[0]));
 });
 
 // ─── Today (dashboard card) ───────────────────────────────────────────────────
@@ -340,7 +341,7 @@ router.get("/attendance/today", requireAuth, async (req: AuthenticatedRequest, r
     res.status(500).json({ error: error.message });
     return;
   }
-  const courses = (rows ?? []) as unknown as CourseScheduleRow[];
+  const courses = await inSchoolZones(rows);
   const ids = courses.map((c) => c.id);
   const todayOf = new Map(courses.map((c) => [c.id, localDate(courseTimezone(c))]));
   const dates = Array.from(new Set(todayOf.values()));
@@ -406,7 +407,7 @@ router.get("/attendance/my-today", requireAuth, async (req: AuthenticatedRequest
     return;
   }
   const { data: rows } = await supabaseAdmin.from("courses").select(COURSE_SCHEDULE_COLUMNS).in("id", ids).eq("school_id", req.schoolId ?? "");
-  const courses = (rows ?? []) as unknown as CourseScheduleRow[];
+  const courses = await inSchoolZones(rows);
   if (!courses.length) {
     res.json({ courses: [] });
     return;
@@ -694,7 +695,7 @@ router.get("/students/:id/attendance", requireAuth, async (req: AuthenticatedReq
     supabaseAdmin.from("attendance_sessions").select("course_id, session_date, starts_at").in("course_id", courseIds).order("session_date", { ascending: false }).limit(2000),
     getRiskThresholds(role === "super_admin" ? (student.school_id as string | null) : req.schoolId ?? null),
   ]);
-  const courseById = new Map(((courses ?? []) as unknown as CourseScheduleRow[]).map((c) => [c.id, c]));
+  const courseById = new Map((await inSchoolZones(courses)).map((c) => [c.id, c]));
   const startOf = new Map((sessions ?? []).map((s) => [`${s.course_id}:${s.session_date}`, s.starts_at as string | null]));
   // The list itself stays at the newest 1,000 marks (the page shows recent ones).
   const listed = (records ?? []).slice(0, RECORDS_LISTED);
@@ -765,7 +766,7 @@ router.post("/attendance/checkin", requireAuth, async (req: AuthenticatedRequest
     return;
   }
   const { data: row } = await supabaseAdmin.from("courses").select(COURSE_SCHEDULE_COLUMNS).eq("id", course_id).maybeSingle();
-  const course = row as unknown as CourseScheduleRow | null;
+  const [course] = await inSchoolZones(row ? [row] : []);
   if (!course || course.school_id !== req.schoolId) {
     res.status(404).json({ error: "Course not found" });
     return;

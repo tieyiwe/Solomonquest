@@ -1,3 +1,4 @@
+import { dayIn, schoolZones, type Zone } from "./schoolDay";
 import { supabaseAdmin } from "./supabase";
 import { logger } from "./logger";
 import { claimRecurringEvent, deliver, isSettled, releaseEvents } from "./notifications";
@@ -33,14 +34,16 @@ type Kind = "finished" | "next_dates";
 const stepFor = (steps: number[], days: number) => (days > LATEST_DAYS ? undefined : [...steps].reverse().find((s) => days >= s));
 
 export async function dispatchProgramReminders(now = new Date()): Promise<number> {
-  // Noon UTC the day after, so nobody is told late in the evening of the last day itself.
-  const clock = now.getTime() - DAY / 2;
-  const today = new Date(clock).toISOString().slice(0, 10);
+  // The day after at the school (its time zone, once chosen). Otherwise from noon
+  // UTC the day after, so nobody is told late in the evening of the last day itself.
+  const todayAt = (zone: Zone) => (zone ? dayIn(zone, now) : dayIn(null, now.getTime() - DAY / 2));
+  // Where the day changes first: each program is judged by its own school's day below.
+  const first = dayIn("Pacific/Kiritimati", now);
   const ago = (days: number) => new Date(now.getTime() - days * DAY).toISOString();
   const { data, error } = await supabaseAdmin
     .from("programs")
     .select("*")
-    .lt("end_date", today)
+    .lt("end_date", first)
     // Only those a step can still be due for, and all of them: the newest 1,000 finish
     // dates of every school together left out one that was closed lately but ended long ago.
     .or(`end_date.gte.${ago(LATEST_DAYS + 1).slice(0, 10)},closed_at.gte.${ago(LATEST_DAYS + 1)}`);
@@ -50,10 +53,13 @@ export async function dispatchProgramReminders(now = new Date()): Promise<number
     return 0;
   }
 
+  const zones = await schoolZones([...new Set((data ?? []).map((p) => p.school_id as string).filter(Boolean))]);
   const due = new Map<string, { schoolId: string; kind: Kind; programs: Row[]; keys: string[] }>();
   for (const p of (data ?? []) as Row[]) {
     if (p.deleted_at || !p.school_id) continue;
     const end = String(p.end_date);
+    const today = todayAt(zones.get(p.school_id as string) ?? null);
+    if (end >= today) continue;
     const open = p.is_active !== false;
     if (!open && !p.closed_at) continue;
     const kind: Kind = open ? "finished" : "next_dates";

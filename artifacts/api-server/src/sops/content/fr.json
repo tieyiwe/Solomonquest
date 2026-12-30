@@ -65,12 +65,14 @@
         { "action": "Ouvrez Paramètres et choisissez l'onglet Paramètres de l'école.", "where": "Paramètres > Paramètres de l'école" },
         { "action": "Vérifiez le nom, la description, le logo, le site web et le pays sous Identité de l'école, puis touchez Enregistrer." },
         { "action": "Sous Langue de l'école, choisissez la Langue par défaut et enregistrez.", "tip": "Les personnes qui n'ont pas choisi de langue voient celle de l'école. Les e-mails suivent le choix de chacun." },
+        { "action": "Sous Fuseau horaire, choisissez le fuseau horaire de votre école (celui de votre appareil est proposé) et enregistrez.", "tip": "Dès lors, un paiement est en retard, un mois commence et un programme se termine selon le jour de votre école. Tant que vous n'avez pas choisi, les jours sont comptés en UTC. Le modifier plus tard n'envoie aucun rappel deux fois." },
         { "action": "Sous Copies des devoirs rendus, choisissez qui est prévenu de chaque rendu : l'enseignant du cours, les administrateurs de l'école et les membres du personnel cochés.", "warning": "Ajoutez d'abord du personnel dans Utilisateurs si la liste est vide." },
         { "action": "Touchez Enregistrer les copies." },
         { "action": "Facultatif : dans l'onglet Assistant IA, donnez à l'assistant un nom que votre équipe reconnaîtra.", "where": "Paramètres > Assistant IA" }
       ],
       "done": [
         "Les nouvelles invitations et les e-mails arrivent dans la langue par défaut de l'école.",
+        "Les paiements passent en retard le lendemain de leur échéance, à l'heure de votre école.",
         "Les personnes choisies reçoivent une notification et un e-mail, avec les détails, à chaque nouveau rendu."
       ],
       "problems": [
@@ -486,7 +488,8 @@
       ],
       "problems": [
         { "q": "Les rappels ne sont partis que dans l'application.", "a": "L'e-mail n'est pas encore configuré sur la plateforme. Prévenez l'équipe de la plateforme ; les rappels dans l'application atteignent quand même tout le monde." },
-        { "q": "Que dit un rappel pour un plan flexible ?", "a": "Le solde restant, que la famille peut payer n'importe quel montant, à tout moment, et la date avant laquelle tout le solde est dû si le prix en a une. Il ne cite jamais de numéros d'échéance. Sans date, un solde flexible n'est jamais en retard." }
+        { "q": "Que dit un rappel pour un plan flexible ?", "a": "Le solde restant, que la famille peut payer n'importe quel montant, à tout moment, et la date avant laquelle tout le solde est dû si le prix en a une. Il ne cite jamais de numéros d'échéance. Sans date, un solde flexible n'est jamais en retard." },
+        { "q": "Un paiement apparaît en retard le soir même de son échéance.", "a": "L'école n'a pas encore de fuseau horaire : les jours sont comptés en UTC. Choisissez-le sous Paramètres > Paramètres de l'école > Fuseau horaire." }
       ]
     },
     "admin-payment-instructions": {

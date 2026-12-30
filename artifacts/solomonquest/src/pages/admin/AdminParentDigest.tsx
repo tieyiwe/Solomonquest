@@ -1,3 +1,4 @@
+import { allTimeZones, browserZone, schoolZone } from "@/lib/schoolDay";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Bell, CalendarClock, History, Loader2, Mail, MailCheck, RefreshCw, Send, Users } from "lucide-react";
@@ -122,25 +123,8 @@ const INCLUDE_ITEMS: { key: keyof Include }[] = [
   { key: "announcements" },
 ];
 
-function browserTimezone(): string {
-  try {
-    return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
-  } catch {
-    return "UTC";
-  }
-}
-
-function allTimezones(current: string): string[] {
-  let zones: string[] = [];
-  try {
-    zones = (Intl as unknown as { supportedValuesOf?: (k: string) => string[] }).supportedValuesOf?.("timeZone") ?? [];
-  } catch {
-    zones = [];
-  }
-  if (!zones.includes("UTC")) zones = ["UTC", ...zones];
-  if (current && !zones.includes(current)) zones = [current, ...zones];
-  return zones;
-}
+/** What the schedule starts from: the school's own time zone, else this device's. */
+const startingZone = () => schoolZone() ?? (browserZone() || "UTC");
 
 function formatInZone(iso: string, tz: string | null): string {
   try {
@@ -164,7 +148,7 @@ function toForm(s: DigestSettings): Form {
     weekday: s.weekday,
     dayOfMonth: s.dayOfMonth,
     sendTime: s.sendTime,
-    timezone: s.timezone ?? browserTimezone(),
+    timezone: s.timezone ?? startingZone(),
     include: { ...s.include },
     message: s.message ?? "",
     audience: s.audience,
@@ -351,7 +335,7 @@ export default function AdminParentDigest() {
     }
   };
 
-  const zones = useMemo(() => allTimezones(form?.timezone ?? browserTimezone()), [form?.timezone]);
+  const zones = useMemo(() => allTimeZones(form?.timezone ?? startingZone()), [form?.timezone]);
   const messageMax = settings?.messageMax ?? 1000;
 
   return (

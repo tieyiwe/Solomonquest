@@ -151,6 +151,32 @@ as $$
    where r.status = 'pending' and (p_school is null or r.school_id = p_school) and (p_user is null or p_user in (r.payer_id, r.student_id));
 $$;
 
+-- The time zone a school chose (schools.time_zone, school-time-zone.sql), or
+-- null: not chosen, no such column yet, or a name this database doesn't know.
+-- Defined the same in every file that uses it, so any of them can be run again.
+create or replace function public.sq_school_zone(p_school uuid)
+returns text
+language plpgsql
+stable
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  z text;
+begin
+  select to_jsonb(s) ->> 'time_zone' into z from public.schools s where s.id = p_school;
+  if z is null then
+    return null;
+  end if;
+  perform now() at time zone z;
+  return z;
+exception when others then
+  return null;
+end;
+$$;
+revoke all on function public.sq_school_zone(uuid) from public, anon, authenticated;
+grant execute on function public.sq_school_zone(uuid) to service_role;
+
 -- ─── The books, row by row ──────────────────────────────────────────────────
 -- For the copy, and for the download offered before anything is deleted.
 create or replace function public.sq_school_books(p_school uuid, p_section text default null)
@@ -160,7 +186,9 @@ stable
 security definer
 set search_path = public, pg_temp
 as $$
-  with books as (
+  -- Days at the school (UTC where it hasn't chosen a time zone).
+  with z as (select coalesce(public.sq_school_zone(p_school), 'UTC') as zone),
+  books as (
     select 'payments'::text as section, e.paid_on::text as k1, e.recorded_at::text || e.id::text as k2, jsonb_build_object(
       'date', e.paid_on, 'receipt', e.receipt_number, 'name', public.sq_book_name(e.student_id), 'type', e.kind, 'label', e.label,
       'method', e.method, 'reference', e.reference, 'currency', upper(e.currency),
@@ -168,29 +196,29 @@ as $$
       'status', case when e.voided_at is null then 'active' else 'void' end, 'voidReason', e.void_reason) as j
       from public.tuition_ledger_entries e where e.school_id = p_school
     union all
-    select 'charges', (tp.created_at at time zone 'utc')::date::text, tp.id::text, jsonb_build_object(
-      'date', (tp.created_at at time zone 'utc')::date, 'name', public.sq_book_name(tp.student_id),
+    select 'charges', (tp.created_at at time zone (select zone from z))::date::text, tp.id::text, jsonb_build_object(
+      'date', (tp.created_at at time zone (select zone from z))::date, 'name', public.sq_book_name(tp.student_id),
       'for', case when tp.charge_kind = 'registration' then 'Registration fee' else coalesce(
         (select g.name from public.programs g where g.id = tp.program_id), (select c.title from public.courses c where c.id = tp.course_id), 'Tuition') end,
       'currency', upper(tp.currency), 'cents', tp.amount_cents, 'installments', tp.installment_count, 'status', tp.status)
       from public.tuition_payments tp where tp.school_id = p_school
     union all
-    select 'fees', (a.fee_paid_at at time zone 'utc')::date::text, a.id::text, jsonb_build_object(
-      'date', (a.fee_paid_at at time zone 'utc')::date,
+    select 'fees', (a.fee_paid_at at time zone (select zone from z))::date::text, a.id::text, jsonb_build_object(
+      'date', (a.fee_paid_at at time zone (select zone from z))::date,
       'name', coalesce(nullif(trim(concat_ws(' ', a.applicant_first_name, a.applicant_last_name)), ''), public.sq_book_name(a.applicant_id)),
       'for', case when a.kind = 'enrollment' then 'Course enrollment' else 'Application fee' end,
       'method', coalesce(a.fee_payment_method, 'online'), 'reference', a.fee_payment_reference,
       'currency', upper(coalesce(a.fee_currency, 'usd')), 'cents', a.fee_amount_cents, 'refundedCents', a.fee_refunded_cents)
       from public.student_applications a where a.school_id = p_school and a.fee_status = 'paid' and a.fee_amount_cents > 0
     union all
-    select 'admission', (p.paid_at at time zone 'utc')::date::text, p.id::text, jsonb_build_object(
-      'date', (p.paid_at at time zone 'utc')::date, 'name', p.payer_name, 'student', p.student_name, 'method', p.method, 'reference', p.reference,
+    select 'admission', (p.paid_at at time zone (select zone from z))::date::text, p.id::text, jsonb_build_object(
+      'date', (p.paid_at at time zone (select zone from z))::date, 'name', p.payer_name, 'student', p.student_name, 'method', p.method, 'reference', p.reference,
       'currency', upper(p.currency), 'cents', p.registration_cents + p.tuition_cents, 'refundedCents', p.refunded_cents,
       'status', case when p.applied_at is not null then 'moved to tuition' else p.status end)
       from public.admission_payments p where p.school_id = p_school and p.paid_at is not null
     union all
-    select 'donations', (d.received_at at time zone 'utc')::date::text, d.id::text, jsonb_build_object(
-      'date', (d.received_at at time zone 'utc')::date, 'name', d.donor_name, 'method', d.method, 'reference', d.reference,
+    select 'donations', (d.received_at at time zone (select zone from z))::date::text, d.id::text, jsonb_build_object(
+      'date', (d.received_at at time zone (select zone from z))::date, 'name', d.donor_name, 'method', d.method, 'reference', d.reference,
       'currency', upper(d.currency), 'cents', d.amount_cents, 'refundedCents', d.refunded_cents, 'status', d.status)
       from public.donations d where d.school_id = p_school and d.received_at is not null
     union all
@@ -198,8 +226,8 @@ as $$
       'date', x.expense_date, 'for', x.category, 'label', x.description, 'currency', upper(x.currency), 'cents', x.amount_cents)
       from public.expenses x where x.school_id = p_school
     union all
-    select 'disputes', (q.opened_at at time zone 'utc')::date::text, q.id::text, jsonb_build_object(
-      'date', (q.opened_at at time zone 'utc')::date, 'name', q.person_name, 'for', q.kind, 'label', q.reason, 'currency', upper(q.currency), 'cents', q.amount_cents, 'status', q.status)
+    select 'disputes', (q.opened_at at time zone (select zone from z))::date::text, q.id::text, jsonb_build_object(
+      'date', (q.opened_at at time zone (select zone from z))::date, 'name', q.person_name, 'for', q.kind, 'label', q.reason, 'currency', upper(q.currency), 'cents', q.amount_cents, 'status', q.status)
       from public.payment_disputes q where q.school_id = p_school
     union all
     select 'balances', public.sq_book_name(b.student_id), b.student_id::text || b.currency, jsonb_build_object(

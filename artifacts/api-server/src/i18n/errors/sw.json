@@ -1,4 +1,6 @@
 {
+ "Choose a time zone from the list.": "Chagua ukanda wa saa kutoka kwenye orodha.",
+ "The time zone can't be saved until the platform runs school-time-zone.sql.": "Ukanda wa saa hauwezi kuhifadhiwa hadi jukwaa liendeshe school-time-zone.sql.",
  "This school is deleted. Restore it from the archive first.": "Shule hii imefutwa. Irejeshe kwanza kutoka kwenye kumbukumbu.",
  "The domain was changed in the meantime. Reload the page and try again.": "Kikoa kimebadilishwa wakati huo huo. Pakia upya ukurasa kisha ujaribu tena.",
  "You can't change your own Test Mode while viewing as someone else.": "Huwezi kubadilisha Hali yako ya Majaribio ukiwa unaona kama mtu mwingine.",

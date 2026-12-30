@@ -1,3 +1,4 @@
+import { schoolToday } from "@/lib/schoolDay";
 import { useCallback, useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
@@ -8,7 +9,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { toast } from "sonner";
 import { CheckCircle2, Download, FileText, Inbox, Loader2, RotateCcw, XCircle } from "lucide-react";
-import { apiFetch, apiJson, money, toCents, todayLocal } from "@/components/accounting/shared";
+import { apiFetch, apiJson, money, toCents } from "@/components/accounting/shared";
 import { cn } from "@/lib/utils";
 import { useLatest } from "@/lib/latest";
 import { t } from "@/i18n";
@@ -80,7 +81,7 @@ export function ZelleQueue({ onChanged }: { onChanged?: () => void }) {
     const url = URL.createObjectURL(await res.blob());
     const a = document.createElement("a");
     a.href = url;
-    a.download = `zelle-payments-${todayLocal()}.csv`;
+    a.download = `zelle-payments-${schoolToday()}.csv`;
     a.click();
     URL.revokeObjectURL(url);
   };
@@ -200,7 +201,7 @@ export function ZelleQueue({ onChanged }: { onChanged?: () => void }) {
 
 function ConfirmDialog({ report, onClose, onDone }: { report: ZelleReport; onClose: () => void; onDone: () => void }) {
   const [amount, setAmount] = useState(plainAmount(report.amountCents));
-  const [date, setDate] = useState(todayLocal());
+  const [date, setDate] = useState(schoolToday());
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const cents = toCents(amount);
@@ -247,7 +248,7 @@ function ConfirmDialog({ report, onClose, onDone }: { report: ZelleReport; onClo
           )}
           <div className="space-y-1.5">
             <Label htmlFor="zelle-received-on">{t("zelle.queue.receivedOn")}</Label>
-            <Input id="zelle-received-on" type="date" value={date} max={todayLocal()} onChange={(e) => setDate(e.target.value)} className="w-[180px]" />
+            <Input id="zelle-received-on" type="date" value={date} max={schoolToday()} onChange={(e) => setDate(e.target.value)} className="w-[180px]" />
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="zelle-confirm-note">{t("zelle.queue.noteOptional")}</Label>

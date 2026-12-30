@@ -1,4 +1,6 @@
 {
+  "A payment shows as overdue on the evening of the day it is due.": "Malipo yanaonekana yamechelewa jioni ya siku ya mwisho yenyewe.",
+  "The school has no time zone yet, so days are counted in UTC. Choose it under Settings > School Settings > Time zone.": "Shule bado haina ukanda wa saa, kwa hiyo siku huhesabiwa kwa UTC. Uchague katika Mipangilio > Mipangilio ya shule > Ukanda wa saa.",
   "Certificate of Completion": "Cheti cha Kuhitimu",
   "This certifies that": "Inathibitishwa kwamba",
   "completed": "amemaliza",

@@ -1,3 +1,4 @@
+import { addDays, dayIn, dayStart, monthStart as firstOfMonth, schoolZones, type Zone } from "../lib/schoolDay";
 import { isSuspendedIn, MEMBER_SUSPENDED, schoolsSuspending } from "../lib/memberSuspensions";
 import { Router, type IRouter, type Response } from "express";
 import { requireAuth, requireAuthAnySchool, type AuthenticatedRequest } from "../middlewares/auth";
@@ -285,12 +286,12 @@ type ActivityFigures = Pick<SchoolFigures, "activeToday" | "active7d" | "active3
 
 const figuresCache = new TtlCache<SchoolFigures>(60_000, 500);
 
-const isoDay = (d: Date) => d.toISOString().slice(0, 10);
-const addDays = (day: string, n: number) => {
-  const d = new Date(`${day}T00:00:00.000Z`);
-  d.setUTCDate(d.getUTCDate() + n);
-  return isoDay(d);
-};
+/** A school's own day: what "this month" means there (lib/schoolDay.ts). */
+interface SchoolMonth {
+  zone: Zone;
+  today: string;
+  monthStart: string;
+}
 
 function addMoney(into: Map<string, number>, currency: string | null | undefined, cents: number): void {
   if (!cents) return;
@@ -361,7 +362,7 @@ async function loadCounts(ids: string[], monthStart: string, today: string, onli
   return out;
 }
 
-/** Unique active users today / 7 days / 30 days per school; null when activity tracking isn't set up. */
+/** Unique active users today / 7 days / 30 days per school (UTC days: that is how activity is written down); null when activity tracking isn't set up. */
 async function loadActivity(ids: string[], today: string): Promise<Map<string, ActivityFigures> | null> {
   const out = new Map<string, ActivityFigures>();
   for (const id of ids) out.set(id, { activeToday: 0, active7d: 0, active30d: 0 });
@@ -435,7 +436,7 @@ async function outstanding(schoolId: string): Promise<Money[]> {
  * Courses of a program in "Deleted programs", and enrolments in them, don't
  * count: the school's own dashboard and the platform's page leave them out too.
  */
-async function leaveOutDeletedPrograms(counts: Map<string, CountFigures>, monthStart: string): Promise<void> {
+async function leaveOutDeletedPrograms(counts: Map<string, CountFigures>, months: Map<string, SchoolMonth>): Promise<void> {
   const programs = [...(await hiddenIndex()).programIds];
   if (programs.length === 0) return;
   await Promise.all(
@@ -448,7 +449,7 @@ async function leaveOutDeletedPrograms(counts: Map<string, CountFigures>, monthS
             .select("course_id, courses!inner(school_id, program_id)", { count: "exact", head: true })
             .eq("courses.school_id", id)
             .in("courses.program_id", programs)
-            .gte("enrolled_at", `${monthStart}T00:00:00.000Z`),
+            .gte("enrolled_at", monthBegins(months.get(id)!)),
         ),
       ]);
       c.activeCourses = Math.max(0, c.activeCourses - courses);
@@ -457,10 +458,30 @@ async function leaveOutDeletedPrograms(counts: Map<string, CountFigures>, monthS
   );
 }
 
-async function computeFigures(ids: string[], monthStart: string, today: string): Promise<Map<string, SchoolFigures>> {
+const monthBegins = (m: SchoolMonth) => dayStart(m.zone, m.monthStart);
+
+/** New enrolments this month where the month isn't the UTC one: the counts above are for that. */
+async function countOwnMonths(counts: Map<string, CountFigures>, months: Map<string, SchoolMonth>): Promise<void> {
+  await Promise.all(
+    [...counts]
+      .filter(([id]) => months.get(id)?.zone)
+      .map(async ([id, c]) => {
+        c.newEnrolmentsThisMonth = await headCount(
+          supabaseAdmin
+            .from("course_enrollments")
+            .select("course_id, courses!inner(school_id)", { count: "exact", head: true })
+            .eq("courses.school_id", id)
+            .gte("enrolled_at", monthBegins(months.get(id)!)),
+        );
+      }),
+  );
+}
+
+async function computeFigures(ids: string[], months: Map<string, SchoolMonth>, monthStart: string, today: string): Promise<Map<string, SchoolFigures>> {
   const onlineSince = new Date(Date.now() - ONLINE_WINDOW_MS).toISOString();
   const [counts, activity] = await Promise.all([loadCounts(ids, monthStart, today, onlineSince), loadActivity(ids, today)]);
-  await leaveOutDeletedPrograms(counts, monthStart);
+  await countOwnMonths(counts, months);
+  await leaveOutDeletedPrograms(counts, months);
   const figures = new Map<string, SchoolFigures>();
   await Promise.all(
     ids.map(async (id) => {
@@ -469,7 +490,7 @@ async function computeFigures(ids: string[], monthStart: string, today: string):
           logger.warn({ err: (err as Error).message, schoolId: id }, "[overview] at-risk count failed");
           return null;
         }),
-        collectedThisMonth(id, monthStart, today).catch((err) => {
+        collectedThisMonth(id, months.get(id)!.monthStart, months.get(id)!.today).catch((err) => {
           logger.warn({ err: (err as Error).message, schoolId: id }, "[overview] collected failed");
           return [] as Money[];
         }),
@@ -502,13 +523,18 @@ router.get("/me/schools/overview", requireAuth, async (req: AuthenticatedRequest
     }
 
     const now = new Date();
-    const today = isoDay(now);
-    const monthStart = `${today.slice(0, 7)}-01`;
+    const today = dayIn(null, now);
+    const monthStart = firstOfMonth(today);
     const ids = rows.map((r) => r.s.id);
+    const zones = await schoolZones(ids);
+    const months = new Map(ids.map((id): [string, SchoolMonth] => {
+      const day = dayIn(zones.get(id) ?? null, now);
+      return [id, { zone: zones.get(id) ?? null, today: day, monthStart: firstOfMonth(day) }];
+    }));
 
     // Cached per school (keys start with the school id, so a write in that
     // school drops its entry: app.ts -> invalidateSchoolCaches).
-    const key = (id: string) => `${id}:overview:${monthStart}`;
+    const key = (id: string) => `${id}:overview:${months.get(id)!.monthStart}`;
     const figures = new Map<string, SchoolFigures>();
     const misses = ids.filter((id) => {
       const hit = figuresCache.get(key(id));
@@ -516,7 +542,7 @@ router.get("/me/schools/overview", requireAuth, async (req: AuthenticatedRequest
       return !hit;
     });
     if (misses.length > 0) {
-      const computed = await computeFigures(misses, monthStart, today);
+      const computed = await computeFigures(misses, months, monthStart, today);
       for (const [id, f] of computed) {
         figures.set(id, f);
         figuresCache.set(key(id), f);

@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { supabaseAdmin } from "./supabase";
 import { logger } from "./logger";
 import { must } from "./must";
+import { dayIn, schoolToday, schoolZone } from "./schoolDay";
 import { isStripeConfigured } from "./stripe";
 import {
   allocationDiff,
@@ -10,7 +11,6 @@ import {
   normCurrency,
   receiptNumberFor,
   statusUpdates,
-  todayUtc,
   type BillItem,
   type LedgerEntryLite,
   type LedgerKind,
@@ -122,6 +122,8 @@ export interface StudentLedger {
   items: BillItem[];
   entries: LedgerRow[];
   statement: Statement;
+  /** The school's day the statement was worked out for (what is overdue). */
+  today: string;
   /** True when the ledger table is missing and balances come from installment statuses. */
   legacy: boolean;
 }
@@ -194,7 +196,8 @@ export async function loadStudentLedgers(
   schoolId: string,
   opts: { studentIds?: string[]; today?: string } = {}
 ): Promise<Map<string, StudentLedger>> {
-  const today = opts.today ?? todayUtc();
+  const zone = await schoolZone(schoolId);
+  const today = opts.today ?? dayIn(zone);
   let payments: PaymentRow[] = [];
   const cols: string = (await hasChargeKind()) ? PAYMENT_COLS_WITH_KIND : PAYMENT_COLS;
   if (opts.studentIds) {
@@ -276,7 +279,7 @@ export async function loadStudentLedgers(
     if (insts.length === 0) {
       list.push({
         id: `payment:${p.id}`, paymentId: p.id, installmentNumber: 1, installmentCount: 1, amountCents: p.amount_cents,
-        dueDate: p.created_at ? p.created_at.slice(0, 10) : null, currency: normCurrency(p.currency), planLabel,
+        dueDate: p.created_at ? dayIn(zone, p.created_at) : null, currency: normCurrency(p.currency), planLabel,
         programId: p.program_id, courseId: p.course_id, storedStatus: p.status === "paid" ? "paid" : "pending", paymentCreatedAt: p.created_at, chargeKind,
         ...(flexible ? { flexible: true } : {}),
       });
@@ -315,7 +318,7 @@ export async function loadStudentLedgers(
     if (opts.studentIds && !opts.studentIds.includes(sid)) continue;
     const items = itemsByStudent.get(sid) ?? [];
     const rows = entriesByStudent.get(sid) ?? [];
-    out.set(sid, { studentId: sid, items, entries: rows, statement: computeStatement(items, rows.map(toLite), { today }), legacy });
+    out.set(sid, { studentId: sid, items, entries: rows, statement: computeStatement(items, rows.map(toLite), { today }), today, legacy });
   }
   return out;
 }
@@ -336,6 +339,7 @@ export async function loadStudentLedger(schoolId: string, studentId: string): Pr
       items: [],
       entries: [],
       statement: computeStatement([], []),
+      today: await schoolToday(schoolId),
       legacy: false,
     }
   );
@@ -372,7 +376,7 @@ export interface RecordLedgerInput {
  */
 export async function recordLedgerEntry(input: RecordLedgerInput): Promise<LedgerRow> {
   const id = input.id ?? randomUUID();
-  const paidOn = input.paidOn && /^\d{4}-\d{2}-\d{2}$/.test(input.paidOn) ? input.paidOn : todayUtc();
+  const paidOn = input.paidOn && /^\d{4}-\d{2}-\d{2}$/.test(input.paidOn) ? input.paidOn : await schoolToday(input.schoolId);
   const kind = input.kind;
 
   if (input.source === "stripe" && input.reference) {

@@ -1,3 +1,4 @@
+import { dayIn, schoolZone, type Zone } from "./schoolDay";
 import type Stripe from "stripe";
 import { supabaseAdmin } from "./supabase";
 import { logger } from "./logger";
@@ -606,6 +607,8 @@ export async function creditAdmissionPayment(app: Record<string, unknown>): Prom
     // By card, refunds made since are recorded as refunds of this payment (below).
     const byCard = p.method === "stripe" && !!p.stripe_payment_intent_id;
     const amount = byCard ? totalOf(p) : totalOf(p) - p.refunded_cents;
+    // The day at the school. Asked before anything is marked as moved.
+    const paidOn = p.paid_at ? dayIn(await schoolZone(p.school_id), p.paid_at) : null;
     if (p.applied_at) {
       // Marked as moved: by card, is it really there? (The database stopped
       // answering between the mark and the entry, and the undo failed too, or
@@ -642,7 +645,7 @@ export async function creditAdmissionPayment(app: Record<string, unknown>): Prom
       method: byCard ? "online" : p.method === "zelle" ? "zelle" : "other",
       reference: byCard ? p.stripe_payment_intent_id : p.reference,
       note: p.payer_kind === "sponsor" ? `Paid by the sponsor, ${p.payer_name}` : "Paid to complete the admission",
-      paidOn: (p.paid_at ?? "").slice(0, 10) || null,
+      paidOn,
       source: byCard ? "stripe" : "manual",
     });
     // A sponsor gets their own receipt; the student hears of it in their letter.
@@ -1028,7 +1031,7 @@ async function emailReturned(p: AdmissionPaymentRow): Promise<void> {
 }
 
 /** Deposits received in a period that are not on a tuition account, less what was given back, for the accounting summary. */
-export async function admissionDepositsInRange(schoolId: string, from: string, toExclusive: string): Promise<{ amountCents: number; currency: string; date: string; method: string }[]> {
+export async function admissionDepositsInRange(schoolId: string, from: string, toExclusive: string, zone: Zone = null): Promise<{ amountCents: number; currency: string; date: string; method: string }[]> {
   const { data, error } = await supabaseAdmin
     .from("admission_payments")
     .select("registration_cents, tuition_cents, refunded_cents, currency, paid_at, method")
@@ -1041,6 +1044,6 @@ export async function admissionDepositsInRange(schoolId: string, from: string, t
     return [];
   }
   return (data ?? [])
-    .map((d) => ({ amountCents: Number(d.registration_cents) + Number(d.tuition_cents) - Number(d.refunded_cents), currency: String(d.currency), date: String(d.paid_at).slice(0, 10), method: d.method === "stripe" ? "online" : d.method === "zelle" ? "zelle" : "other" }))
+    .map((d) => ({ amountCents: Number(d.registration_cents) + Number(d.tuition_cents) - Number(d.refunded_cents), currency: String(d.currency), date: dayIn(zone, String(d.paid_at)), method: d.method === "stripe" ? "online" : d.method === "zelle" ? "zelle" : "other" }))
     .filter((d) => d.amountCents > 0);
 }

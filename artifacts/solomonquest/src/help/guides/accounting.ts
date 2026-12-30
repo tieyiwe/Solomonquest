@@ -123,6 +123,7 @@ export const accountingGuides: Guide[] = [
     ],
     troubleshoot: [
       { problem: "Emails sent shows 0", fix: "Email isn't configured on the platform, or those students turned off tuition emails in Notification settings. In-app notifications still go out." },
+      { problem: "A payment shows as overdue on the evening of the day it is due.", fix: "The school has no time zone yet, so days are counted in UTC. Choose it under Settings > School Settings > Time zone." },
       { problem: "Some students were skipped", fix: "They were reminded in the last 24 hours, or they owe nothing. Tick \"Include students reminded in the last 24 hours\" to send anyway." },
     ],
     related: ["admin-record-payment", "admin-payment-instructions"],

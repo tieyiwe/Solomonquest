@@ -135,7 +135,7 @@ function itemLabel(l: StudentLedger, itemId: string): string {
 /** Build the receipt for one ledger entry, as it stood when it was recorded. */
 export async function buildReceipt(entry: LedgerRow, schoolName: string): Promise<ReceiptView & { studentId: string; entryId: string }> {
   const ledgers = await loadStudentLedgers(entry.school_id, { studentIds: [entry.student_id] });
-  const l = ledgers.get(entry.student_id) ?? { studentId: entry.student_id, items: [], entries: [], statement: computeStatement([], []), legacy: false };
+  const l = ledgers.get(entry.student_id) ?? { studentId: entry.student_id, items: [], entries: [], statement: computeStatement([], []), today: "", legacy: false };
   const lites = l.entries.map(toLite);
   const asOf = entry.recorded_at;
   const self = lites.find((e) => e.id === entry.id);

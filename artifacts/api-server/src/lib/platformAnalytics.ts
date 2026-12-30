@@ -1,3 +1,4 @@
+import { dayIn, schoolZones } from "./schoolDay";
 import { appendAll } from "./appendAll";
 import { supabaseAdmin } from "./supabase";
 import { logger } from "./logger";
@@ -200,9 +201,11 @@ export interface TuitionResult {
  * Tuition for many schools at once, as each school's Student balances and P&L
  * compute it (same rows as loadStudentLedgers, same computeStatement).
  */
-export async function loadTuitionFigures(schoolIds: string[], from: string, to: string, today: string): Promise<TuitionResult> {
+export async function loadTuitionFigures(schoolIds: string[], from: string, to: string, now = new Date()): Promise<TuitionResult> {
   const empty: TuitionResult = { bySchool: new Map(), total: [], collectedByMonth: new Map(), billedDueByMonth: new Map(), ledger: true };
   if (schoolIds.length === 0) return empty;
+  // Overdue by each school's own day, as its own pages say it.
+  const zones = await schoolZones(schoolIds);
 
   const { data: payData, error: payErr } = await supabaseAdmin
     .from("tuition_payments")
@@ -273,7 +276,7 @@ export async function loadTuitionFigures(schoolIds: string[], from: string, to: 
     const insts = (instByPayment.get(p.id) ?? []).sort((a, b) => a.installment_number - b.installment_number);
     const count = insts.length || 1;
     if (insts.length === 0) {
-      const due = p.created_at ? p.created_at.slice(0, 10) : null;
+      const due = p.created_at ? dayIn(zones.get(p.school_id) ?? null, p.created_at) : null;
       list.push({ id: `payment:${p.id}`, paymentId: p.id, installmentNumber: 1, installmentCount: 1, amountCents: p.amount_cents, dueDate: due, currency, planLabel: "", paymentCreatedAt: p.created_at });
       addDue(due, currency, p.amount_cents);
       if (legacy && p.status === "paid") {
@@ -316,7 +319,7 @@ export async function loadTuitionFigures(schoolIds: string[], from: string, to: 
   const keys = new Set<string>([...items.keys(), ...lites.keys()]);
   for (const k of keys) {
     const school = k.split("|")[0];
-    const st = computeStatement(items.get(k) ?? [], lites.get(k) ?? [], { today });
+    const st = computeStatement(items.get(k) ?? [], lites.get(k) ?? [], { today: dayIn(zones.get(school) ?? null, now) });
     const bucket = perSchool.get(school) ?? new Map<string, Acc>();
     for (const t of st.totals) {
       const a = bucket.get(t.currency) ?? { billed: 0, collected: 0, outstanding: 0, overdue: 0 };

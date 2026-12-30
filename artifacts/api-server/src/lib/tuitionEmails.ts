@@ -3,7 +3,6 @@ import { baseLayout, escapeHtml } from "./email";
 import {
   cleanNote,
   normCurrency,
-  todayUtc,
   type ReminderContent,
   type ReminderItemLine,
   type Statement,
@@ -73,13 +72,13 @@ export function buildReminderL(input: {
   onlinePayments: boolean;
   paymentInstructions?: string | null;
   note?: string | null;
-  today?: string;
+  today: string;
   /** Set when writing to a parent/guardian: whose balance this is. */
   childName?: string | null;
   locale?: Locale;
 }): ReminderContent {
   const loc = input.locale ?? DEFAULT_LOCALE;
-  const today = input.today ?? todayUtc();
+  const today = input.today;
   const st = input.statement;
   const open = st.items.filter((a) => a.remainingCents > 0);
   const lines: ReminderItemLine[] = open.map((a) => ({

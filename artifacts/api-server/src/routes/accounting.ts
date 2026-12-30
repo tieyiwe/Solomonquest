@@ -1,3 +1,4 @@
+import { addDays, dayIn, dayStart, monthStart, schoolToday, schoolZone, type Zone } from "../lib/schoolDay";
 import { must } from "../lib/must";
 import { rowIdFor } from "../lib/namedUuid";
 import { admissionDepositsInRange } from "../lib/admissionPayments";
@@ -33,19 +34,16 @@ function requireAccountingAccess(req: AuthenticatedRequest, res: import("express
   return true;
 }
 
-function parseRange(req: AuthenticatedRequest): { from: string; to: string } {
+async function parseRange(req: AuthenticatedRequest): Promise<{ from: string; to: string; zone: Zone }> {
   const { from, to } = req.query as { from?: string; to?: string };
-  const now = new Date();
-  // Both ends in UTC. `new Date(y, m, 1)` is LOCAL midnight of the 1st;
-  // `.toISOString()` converts to UTC, which on a server ahead of UTC is the
-  // last day of the previous month — so the default range silently started
-  // one day early while `defaultTo` (already UTC) did not.
-  const defaultFrom = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 11, 1)).toISOString().slice(0, 10);
-  const defaultTo = now.toISOString().slice(0, 10);
+  // Days at the school (lib/schoolDay.ts): the last twelve months, until today there.
+  const zone = await schoolZone(req.schoolId);
+  const defaultTo = dayIn(zone);
+  const defaultFrom = monthStart(defaultTo, 11);
   // An unreadable date (?from=abc) falls back to the default instead of
   // failing the query (and Invalid Date.toISOString() throwing) with a 500.
   // So does a day that doesn't exist (2026-02-30): the books came back empty.
-  return { from: isCalendarDate(from) ? from : defaultFrom, to: isCalendarDate(to) ? to : defaultTo };
+  return { from: isCalendarDate(from) ? from : defaultFrom, to: isCalendarDate(to) ? to : defaultTo, zone };
 }
 
 /**
@@ -54,7 +52,7 @@ function parseRange(req: AuthenticatedRequest): { from: string; to: string } {
  * for the column or an impossible date came back as the raw database error
  * (or a 500). `partial` for an edit: only the fields sent.
  */
-function cleanExpense(body: unknown, partial: boolean): { ok: true; value: Record<string, unknown> } | { ok: false; error: string; field: string } {
+function cleanExpense(body: unknown, partial: boolean, today = ""): { ok: true; value: Record<string, unknown> } | { ok: false; error: string; field: string } {
   const b = (body ?? {}) as Record<string, unknown>;
   const out: Record<string, unknown> = {};
   if (b.description !== undefined || !partial) {
@@ -81,7 +79,7 @@ function cleanExpense(body: unknown, partial: boolean): { ok: true; value: Recor
   if (b.expenseDate !== undefined && b.expenseDate !== null && b.expenseDate !== "") {
     if (!isCalendarDate(b.expenseDate)) return { ok: false, error: "expenseDate must be a date (YYYY-MM-DD)", field: "expenseDate" };
     out.expense_date = b.expenseDate;
-  } else if (!partial) out.expense_date = new Date().toISOString().slice(0, 10);
+  } else if (!partial) out.expense_date = today;
   return { ok: true, value: out };
 }
 
@@ -103,7 +101,7 @@ function mapExpense(e: Record<string, unknown>, creatorName?: string | null) {
 // ─── EXPENSES ─────────────────────────────────────────────────────────────
 router.get("/accounting/expenses", requireAuth, async (req: AuthenticatedRequest, res): Promise<void> => {
   if (!requireAccountingAccess(req, res)) return;
-  const { from, to } = parseRange(req);
+  const { from, to } = await parseRange(req);
   const { category } = req.query as { category?: string };
 
   let query = supabaseAdmin
@@ -138,7 +136,7 @@ router.post(
   async (req: AuthenticatedRequest, res): Promise<void> => {
     if (!requireAccountingAccess(req, res)) return;
 
-    const v = cleanExpense(req.body, false);
+    const v = cleanExpense(req.body, false, await schoolToday(req.schoolId));
     if (!v.ok) {
       res.status(400).json({ error: v.error, field: v.field });
       return;
@@ -250,11 +248,11 @@ interface CurrencyPL {
 
 router.get("/accounting/summary", requireAuth, async (req: AuthenticatedRequest, res): Promise<void> => {
   if (!requireAccountingAccess(req, res)) return;
-  const { from, to } = parseRange(req);
+  const { from, to, zone } = await parseRange(req);
   const schoolId = req.schoolId ?? "";
-  const toExclusive = new Date(`${to}T00:00:00Z`);
-  toExclusive.setUTCDate(toExclusive.getUTCDate() + 1);
-  const toExcl = toExclusive.toISOString().slice(0, 10) + "T00:00:00.000Z";
+  // The moments the first day begins and the last one ends, at the school.
+  const fromAt = dayStart(zone, from);
+  const toExcl = dayStart(zone, addDays(to, 1));
 
   const [paidInstallmentsRes, expensesRes] = await Promise.all([
     supabaseAdmin
@@ -262,8 +260,9 @@ router.get("/accounting/summary", requireAuth, async (req: AuthenticatedRequest,
       .select("amount_cents, paid_at, payment_id, tuition_payments!inner(school_id, currency)")
       .eq("status", "paid")
       .eq("tuition_payments.school_id", schoolId)
+      // An installment's paid_at is a day written down as noon UTC (tuitionLedger.ts), not a moment: UTC days.
       .gte("paid_at", `${from}T00:00:00.000Z`)
-      .lt("paid_at", toExcl),
+      .lt("paid_at", `${addDays(to, 1)}T00:00:00.000Z`),
     supabaseAdmin.from("expenses").select("amount_cents, currency, category, expense_date").eq("school_id", schoolId).gte("expense_date", from).lte("expense_date", to),
   ]);
   if (paidInstallmentsRes.error || expensesRes.error) {
@@ -276,7 +275,7 @@ router.get("/accounting/summary", requireAuth, async (req: AuthenticatedRequest,
   // enrollment cost (standalone-enrollment.sql) is tuition, in the ledger.
   const feeRows = async (): Promise<Record<string, unknown>[]> => {
     const q = (c: string) =>
-      supabaseAdmin.from("student_applications").select(c).eq("school_id", schoolId).eq("fee_status", "paid").gte("fee_paid_at", `${from}T00:00:00.000Z`).lt("fee_paid_at", toExcl);
+      supabaseAdmin.from("student_applications").select(c).eq("school_id", schoolId).eq("fee_status", "paid").gte("fee_paid_at", fromAt).lt("fee_paid_at", toExcl);
     for (const cols of ["fee_amount_cents, fee_refunded_cents, fee_currency, fee_paid_at, fee_payment_method, kind, status, fee_stripe_payment_intent_id", "fee_amount_cents, fee_currency, fee_paid_at, fee_payment_method, kind, status, fee_stripe_payment_intent_id", "fee_amount_cents, fee_currency, fee_paid_at, kind", "fee_amount_cents, fee_currency, fee_paid_at"]) {
       const r = await q(cols);
       // An enrollment that was paid and couldn't be completed (the course
@@ -292,7 +291,7 @@ router.get("/accounting/summary", requireAuth, async (req: AuthenticatedRequest,
     }
     return [];
   };
-  const [paidFees, deposits, donations] = await Promise.all([feeRows(), admissionDepositsInRange(schoolId, `${from}T00:00:00.000Z`, toExcl), donationsInRange(schoolId, `${from}T00:00:00.000Z`, toExcl)]);
+  const [paidFees, deposits, donations] = await Promise.all([feeRows(), admissionDepositsInRange(schoolId, fromAt, toExcl, zone), donationsInRange(schoolId, fromAt, toExcl, zone)]);
 
   // null: no ledger in this database yet. A ledger that can't be read fails:
   // falling back to the installments then left out every cash payment.
@@ -362,7 +361,7 @@ router.get("/accounting/summary", requireAuth, async (req: AuthenticatedRequest,
     if (f.kind === "enrollment") p.admissionDepositsCents += cents;
     else p.applicationFeesCents += cents;
     bump(methods, p.currency, f.fee_payment_method === "zelle" ? "zelle" : "online", cents);
-    month(p.currency, f.fee_paid_at as string, cents, 0);
+    month(p.currency, dayIn(zone, f.fee_paid_at as string), cents, 0);
   }
   // Deposits of people not enrolled yet, by the day they paid.
   for (const d of deposits) {
@@ -463,7 +462,7 @@ router.get("/accounting/export/payments", requireAuth, async (req: Authenticated
       ]);
     }
     res.setHeader("Content-Type", "text/csv; charset=utf-8");
-    res.setHeader("Content-Disposition", `attachment; filename="tuition-ledger-${new Date().toISOString().slice(0, 10)}.csv"`);
+    res.setHeader("Content-Disposition", `attachment; filename="tuition-ledger-${await schoolToday(schoolId)}.csv"`);
     res.send(toCsv(out));
     return;
   }
@@ -500,13 +499,13 @@ router.get("/accounting/export/payments", requireAuth, async (req: Authenticated
   }
 
   res.setHeader("Content-Type", "text/csv; charset=utf-8");
-  res.setHeader("Content-Disposition", `attachment; filename="tuition-payments-${new Date().toISOString().slice(0, 10)}.csv"`);
+  res.setHeader("Content-Disposition", `attachment; filename="tuition-payments-${await schoolToday(schoolId)}.csv"`);
   res.send(toCsv(rows));
 });
 
 router.get("/accounting/export/expenses", requireAuth, async (req: AuthenticatedRequest, res): Promise<void> => {
   if (!requireAccountingAccess(req, res)) return;
-  const { from, to } = parseRange(req);
+  const { from, to } = await parseRange(req);
 
   const { data, error } = await supabaseAdmin
     .from("expenses")
