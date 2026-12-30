@@ -1,4 +1,11 @@
 {
+ "One of these courses is no longer in your school. Choose the courses again.": "Mojawapo ya kozi hizi haiko tena shuleni kwako. Chagua kozi tena.",
+ "One of these courses already has a teacher. Take the teacher off the course first, or leave it out.": "Mojawapo ya kozi hizi tayari ina mwalimu. Mwondoe mwalimu kwenye kozi kwanza, au iache.",
+ "Courses can only be chosen for a teacher's invitation.": "Kozi zinaweza kuchaguliwa kwa mwaliko wa mwalimu pekee.",
+ "Choose the courses from the list (50 at most).": "Chagua kozi kwenye orodha (50 zaidi).",
+ "This invitation has been used or has ended, so its courses can't be changed.": "Mwaliko huu umetumika au umeisha, kwa hiyo kozi zake haziwezi kubadilishwa.",
+ "Choose an invitation from the list.": "Chagua mwaliko kwenye orodha.",
+ "Could not be saved. Try again in a moment.": "Haikuweza kuhifadhiwa. Jaribu tena baada ya muda mfupi.",
  "Your profile in this school changed in another tab or on another device, so nothing was done here. The page reloads in that profile.": "Wasifu wako katika shule hii umebadilika kwenye kichupo au kifaa kingine, kwa hiyo hakuna kilichofanyika hapa. Ukurasa unapakiwa upya katika wasifu huo.",
  "This is your own email address. Another admin has to give you the role.": "Hii ni barua pepe yako mwenyewe. Msimamizi mwingine ndiye anayepaswa kukupa jukumu hilo.",
  "This is about yourself as a student. Another admin or teacher has to do it.": "Hili linakuhusu wewe mwenyewe kama mwanafunzi. Msimamizi au mwalimu mwingine ndiye anayepaswa kulifanya.",

@@ -20,6 +20,8 @@ import { isSuspendedIn, MEMBER_SUSPENDED } from "../lib/memberSuspensions";
 import { must } from "../lib/must";
 import { isHiddenProgram, PROGRAM_DELETED, withoutHiddenCourses } from "../lib/deletedPrograms";
 import { claimPendingPriorGrades } from "../lib/priorGrades";
+import { COURSES_TEACHER_ONLY, coursesOf, giveInvitedCourses, INVITE_NOT_OPEN, invitedCourseIds, openTeacherInvites, readInviteCourses, takeBackCourses, tellCoursesLeft, tellInvitedTeacher, writeInviteCourses, type GivenCourses } from "../lib/teacherInvites";
+import { inTurn } from "../lib/checkoutGuard";
 
 const router: IRouter = Router();
 
@@ -36,7 +38,7 @@ interface CreateInviteParams {
   /** CSV bulk import (routes/bulk-import.ts): pre-fills the accept form. */
   firstName?: string | null;
   lastName?: string | null;
-  /** CSV bulk import: courses (already validated to this school) to enrol in on accept. */
+  /** Courses already validated to this school: a student (CSV import) is enrolled in them on accept, a teacher teaches them (lib/teacherInvites.ts). */
   courseIds?: string[] | null;
   /** CSV bulk import lets a student be invited with courses but no program. */
   programOptional?: boolean;
@@ -248,7 +250,8 @@ export async function sendInvitationEmail(invitation: Record<string, unknown>, i
     // The invitee may not have an account yet: their profile's language if
     // they do, else the school's default.
     const locale = await localeForEmail(email, schoolId);
-    await sendEnhancedInvite({ to: email, schoolName, schoolLogoUrl, inviterName, inviteUrl, role, locale });
+    const courses = (await coursesOf(schoolId, invitedCourseIds(invitation)).catch(() => [])).map((c) => c.title);
+    await sendEnhancedInvite({ to: email, schoolName, schoolLogoUrl, inviterName, inviteUrl, role, locale, courses });
     return true;
   } catch (emailError) {
     console.error("[invitations] email send error:", emailError);
@@ -413,15 +416,26 @@ router.post(
         return;
       }
 
-      const { email, role = "teacher", programId, studentId } = req.body as {
+      const { email, role = "teacher", programId, studentId, courseIds } = req.body as {
         email?: string;
         role?: string;
         programId?: string;
         studentId?: string;
+        /** A teacher's: the courses they will teach once they accept. */
+        courseIds?: unknown;
       };
 
       if (!schoolId) {
         res.status(400).json({ error: "No school associated with this account" });
+        return;
+      }
+      if (role !== "teacher" && Array.isArray(courseIds) && courseIds.length) {
+        res.status(400).json(COURSES_TEACHER_ONLY);
+        return;
+      }
+      const chosen = role === "teacher" ? await readInviteCourses(schoolId, typeof email === "string" ? email.trim().toLowerCase() : "", courseIds) : { ok: true as const, ids: [] };
+      if (!chosen.ok) {
+        res.status(chosen.status).json(chosen.body);
         return;
       }
 
@@ -430,6 +444,7 @@ router.post(
         role,
         programId,
         studentId,
+        courseIds: chosen.ids,
         schoolId,
         invitedBy: userId ?? "",
         ownEmails: (await ownSelves(req)).emails,
@@ -563,7 +578,7 @@ router.get(
           .order("created_at", { ascending: false });
       const base = "id, email, role, status, created_at, expires_at, accepted_at, archived, program_id, programs(name)";
       // email_status (prior-grades.sql): 'held' = imported, not emailed yet.
-      let { data: invitations, error } = await list(`${base}, email_status`);
+      let { data: invitations, error } = await list(`${base}, email_status, course_ids`);
       if (error && /email_status/.test(error.message ?? "")) ({ data: invitations, error } = await list(base));
 
       if (error) {
@@ -572,9 +587,16 @@ router.get(
         return;
       }
 
+      // What an open teacher invitation will give them, by name.
+      const rows = (invitations ?? []) as unknown as Record<string, unknown>[];
+      const waiting = rows.filter((inv) => inv.status === "pending");
+      const titles = new Map((await coursesOf(schoolId, [...new Set(waiting.flatMap(invitedCourseIds))])).map((c) => [c.id, c]));
       res.json({
-        invitations: ((invitations ?? []) as unknown as Record<string, unknown>[]).map((inv) => ({
+        invitations: rows.map(({ course_ids, ...inv }) => ({
           ...inv,
+          courses: inv.role === "teacher" && inv.status === "pending"
+            ? invitedCourseIds({ role: inv.role, course_ids }).flatMap((id) => (titles.has(id) ? [{ id, title: titles.get(id)!.title, hasTeacher: !!titles.get(id)!.teacher_id }] : []))
+            : undefined,
           programName: (inv.programs as Record<string, unknown> | null)?.name ?? null,
           programs: undefined,
         })),
@@ -660,6 +682,118 @@ router.post(
     } catch (err: any) {
       console.error("[invitations] Unhandled error in POST /invitations/:id/send:", err);
       res.status(500).json({ error: err?.message ?? "Internal server error" });
+    }
+  }
+);
+
+// ─── PUT /invitations/:id/courses — what an invited teacher will teach ─────────
+
+router.put(
+  "/invitations/:id/courses",
+  requireAuth,
+  async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+    try {
+      const { userRole, schoolId, userId } = req;
+      if (userRole !== "admin" && userRole !== "super_admin") {
+        res.status(403).json({ error: "Forbidden: admin access required" });
+        return;
+      }
+      if (!schoolId) {
+        res.status(400).json({ error: "No school associated with this account" });
+        return;
+      }
+      const id = String(req.params.id);
+      await inTurn(`teacher-invites:${schoolId}`, async () => {
+        const invitation = must(await supabaseAdmin.from("invitations").select("id, email, role, status").eq("id", id).eq("school_id", schoolId).maybeSingle());
+        if (!invitation) {
+          res.status(404).json({ error: "Invitation not found" });
+          return;
+        }
+        if (invitation.role !== "teacher") {
+          res.status(400).json(COURSES_TEACHER_ONLY);
+          return;
+        }
+        if (invitation.status !== "pending") {
+          res.status(409).json(INVITE_NOT_OPEN);
+          return;
+        }
+        if ((await ownSelves(req)).emails.has(String(invitation.email).toLowerCase())) {
+          res.status(403).json(OWN_INVITE);
+          return;
+        }
+        const chosen = await readInviteCourses(schoolId, String(invitation.email), (req.body as { courseIds?: unknown } | undefined)?.courseIds ?? []);
+        if (!chosen.ok) {
+          res.status(chosen.status).json(chosen.body);
+          return;
+        }
+        if (!(await writeInviteCourses(id, schoolId, chosen.ids))) {
+          res.status(409).json(INVITE_NOT_OPEN);
+          return;
+        }
+        logPlatformAction({ action: "invitation.courses_changed", performedBy: userId, targetType: "invitation", targetId: id, targetName: invitation.email as string, metadata: { courseIds: chosen.ids } });
+        res.json({ courses: (await coursesOf(schoolId, chosen.ids)).map((c) => ({ id: c.id, title: c.title, hasTeacher: !!c.teacher_id })) });
+      });
+    } catch (err: any) {
+      console.error("[invitations] Unhandled error in PUT /invitations/:id/courses:", err);
+      if (!res.headersSent) res.status(500).json({ error: "Could not be saved. Try again in a moment." });
+    }
+  }
+);
+
+// ─── PUT /courses/:id/invited-teacher — chosen in the course form ─────────────
+// Somebody invited but not here yet: the course goes on their invitation (and
+// off any other). `invitationId: null`: nobody invited is to teach it any more.
+
+router.put(
+  "/courses/:id/invited-teacher",
+  requireAuth,
+  async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+    try {
+      const { userRole, schoolId, userId } = req;
+      if (userRole !== "admin" && userRole !== "super_admin") {
+        res.status(403).json({ error: "Forbidden: admin access required" });
+        return;
+      }
+      const invitationId = (req.body as { invitationId?: unknown } | undefined)?.invitationId ?? null;
+      if (!schoolId || (invitationId !== null && typeof invitationId !== "string")) {
+        res.status(400).json({ error: "Choose an invitation from the list." });
+        return;
+      }
+      const courseId = String(req.params.id).toLowerCase();
+      await inTurn(`teacher-invites:${schoolId}`, async () => {
+        const open = await openTeacherInvites(schoolId);
+        const to = invitationId === null ? null : open.find((i) => i.id === invitationId);
+        if (to === undefined) {
+          res.status(409).json(INVITE_NOT_OPEN);
+          return;
+        }
+        if (to && (await ownSelves(req)).emails.has(String(to.email).toLowerCase())) {
+          res.status(403).json(OWN_INVITE);
+          return;
+        }
+        // Only this course is checked: another one on the invitation may have found a teacher since.
+        const chosen = await readInviteCourses(schoolId, String(to?.email ?? ""), [courseId]);
+        if (!chosen.ok && (to || chosen.status !== 409)) {
+          res.status(chosen.status).json(chosen.body);
+          return;
+        }
+        if (to) {
+          const ids = invitedCourseIds(to);
+          if (!ids.includes(courseId) && !(await writeInviteCourses(to.id as string, schoolId, [...ids, courseId]))) {
+            res.status(409).json(INVITE_NOT_OPEN);
+            return;
+          }
+        }
+        for (const other of open) {
+          const ids = invitedCourseIds(other);
+          if (other.id !== to?.id && ids.includes(courseId)) await writeInviteCourses(other.id as string, schoolId, ids.filter((x) => x !== courseId));
+        }
+        logPlatformAction({ action: "invitation.courses_changed", performedBy: userId, targetType: "course", targetId: courseId, targetName: (to?.email as string | undefined) ?? undefined, metadata: { courseId, invitationId } });
+        res.json({ success: true, email: to?.email ?? null });
+      });
+    } catch (err: any) {
+      console.error("[invitations] Unhandled error in PUT /courses/:id/invited-teacher:", err);
+      if (!res.headersSent) res.status(500).json({ error: "Could not be saved. Try again in a moment." });
     }
   }
 );
@@ -817,6 +951,8 @@ router.get(
         schoolName: school?.name ?? null,
         firstName: (invitation as Record<string, unknown>).first_name ?? null,
         lastName: (invitation as Record<string, unknown>).last_name ?? null,
+        // Names only, of those still waiting for a teacher.
+        courses: (await coursesOf(invitation.school_id as string, invitedCourseIds(invitation))).filter((c) => !c.teacher_id).map((c) => c.title),
       });
     } catch (err: any) {
       console.error("[invitations] Unhandled error in GET /invitations/accept/:token:", err);
@@ -1021,6 +1157,11 @@ router.post(
         }
       }
 
+      // A teacher's classes, chosen when they were invited, are theirs from now
+      // on: nobody has to come back and add them to each course.
+      let classes: GivenCourses = { given: [], already: [], left: [] };
+      if (invitation.role === "teacher") classes = await giveInvitedCourses(invitation, userId!);
+
       // Past grades imported for this email while the invitation was
       // pending (prior-grades.sql) now belong to the account.
       if (invitation.role === "student") {
@@ -1055,7 +1196,7 @@ router.post(
         .update({ status: "accepted", accepted_at: new Date().toISOString(), ...(invitation.role === "student" && Array.isArray(invitation.parent_emails) && invitation.parent_emails.length ? { parent_emails: { todo: invitation.parent_emails } } : {}) })
         .eq("id", invitation.id)
         .neq("status", "accepted")
-        .select("id");
+        .select("*");
 
       if (inviteUpdateError) {
         console.error("[invitations] status update error:", inviteUpdateError);
@@ -1066,9 +1207,26 @@ router.post(
       // Not there to mark: an admin deleted it while it was being accepted, and
       // was told so. What was done above is taken back (they stayed in).
       if (!firstAccept && !must(await supabaseAdmin.from("invitations").select("id").eq("id", invitation.id).maybeSingle())) {
+        await takeBackCourses(classes.given, userId!);
         await takeBackAccept(userId!, invitation.school_id as string, { roles: heldBefore, using: current?.role ?? null }, (callerProfile?.school_id as string | null) ?? null);
         res.status(410).json({ code: "invitation_cancelled", error: "This invitation has been cancelled. Contact the school." });
         return;
+      }
+      // The courses were changed in the moment between: what the invitation said last counts.
+      if (firstAccept && invitation.role === "teacher") {
+        const last = invitedCourseIds(claimed![0] as Record<string, unknown>);
+        if (last.join() !== invitedCourseIds(invitation).join()) {
+          const off = classes.given.filter((c) => !last.includes(c.id));
+          await takeBackCourses(off, userId!);
+          const more = await giveInvitedCourses(claimed![0] as Record<string, unknown>, userId!);
+          classes = { ...more, given: [...classes.given.filter((c) => !off.includes(c)), ...more.given], already: more.already.filter((c) => !classes.given.some((g) => g.id === c.id)) };
+        }
+        // Told also of those a try before this one had given them already.
+        tellInvitedTeacher(invitation, userId!, [...classes.given, ...classes.already]);
+        if (classes.left.length) {
+          const p = must(await supabaseAdmin.from("profiles").select("first_name, last_name").eq("id", userId!).maybeSingle());
+          tellCoursesLeft(invitation, [p?.first_name, p?.last_name].filter(Boolean).join(" ") || String(invitation.email), classes.left);
+        }
       }
       // The parent emails from the import, linked or invited by one request only
       // (the same link accepted twice at once invited each parent twice).
@@ -1076,7 +1234,7 @@ router.post(
       if (firstAccept && invitation.role === "student" && Array.isArray(parentEmails) && parentEmails.length > 0) {
         inviteImportedParents(invitation as Record<string, unknown>, userId!).catch((e) => console.warn("[invitations] parent invite error:", e));
       }
-      if (firstAccept) notifyInviterOfAcceptance(invitation as Record<string, unknown>, userId!);
+      if (firstAccept) notifyInviterOfAcceptance(invitation as Record<string, unknown>, userId!, [...classes.given, ...classes.already].map((c) => c.title));
 
       // Send welcome email (non-blocking)
       if (firstAccept) try {
@@ -1125,7 +1283,7 @@ async function takeBackAccept(userId: string, schoolId: string, before: { roles:
  * Student and parent invitations don't notify: a class imported from a
  * spreadsheet would send the admin one notice per student.
  */
-function notifyInviterOfAcceptance(invitation: Record<string, unknown>, joinedUserId: string): void {
+function notifyInviterOfAcceptance(invitation: Record<string, unknown>, joinedUserId: string, teaches: string[] = []): void {
   const inviter = invitation.invited_by as string | null;
   const role = String(invitation.role ?? "");
   const schoolId = invitation.school_id as string | null;
@@ -1142,7 +1300,10 @@ function notifyInviterOfAcceptance(invitation: Record<string, unknown>, joinedUs
       type: "invitation_accepted",
       category: "platform",
       title: msg("notifications.invitation_accepted.title", { name, school: schoolName }),
-      body: (l) => t(l, "notifications.invitation_accepted.body", { name, role: has(l, `common.role.${role}`) ? t(l, `common.role.${role}`) : role }),
+      body: (l) => [
+        t(l, "notifications.invitation_accepted.body", { name, role: has(l, `common.role.${role}`) ? t(l, `common.role.${role}`) : role }),
+        ...(teaches.length ? [t(l, "notifications.invitation_accepted.teaches", { courses: teaches.join(", ") })] : []),
+      ].join(" "),
       link: "/dashboard/admin/users",
       schoolId,
       membersOnly: ["admin"],

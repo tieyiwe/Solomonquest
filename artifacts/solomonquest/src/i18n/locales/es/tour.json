@@ -48,7 +48,7 @@
   "teacher": {
     "s1": {
       "title": "¡Bienvenido, docente! 📚",
-      "description": "Este recorrido rápido te muestra las herramientas que usarás a diario para enseñar, calificar y comunicarte con tus estudiantes."
+      "description": "Este recorrido rápido empieza por tus clases y luego te muestra las herramientas que usarás a diario para enseñar, calificar y comunicarte con tus estudiantes."
     },
     "s2": {
       "title": "Resumen de tu enseñanza",
@@ -58,7 +58,7 @@
     "s3": {
       "title": "Tus cursos",
       "description": "La sección Mis cursos se despliega en la barra lateral con cada curso que impartes. Haz clic en un curso para gestionar sus lecciones, materiales y estudiantes inscritos.",
-      "tip": "Agrega materiales en la página del curso, en la pestaña Materiales."
+      "tip": "Agrega lecciones en Módulos y archivos en Recursos en la página del curso."
     },
     "s4": {
       "title": "Crea y califica tareas",
@@ -67,8 +67,8 @@
     },
     "s5": {
       "title": "El libro de notas",
-      "description": "El libro de notas muestra una tabla completa con las calificaciones de cada estudiante en todas las tareas. Edita las notas directamente en las celdas.",
-      "tip": "Haz clic en una celda para ingresar o actualizar una nota. Los cambios se guardan automáticamente."
+      "description": "El libro de notas muestra una vista completa de las calificaciones de cada estudiante en todas las tareas de un curso.",
+      "tip": "Haz clic en una celda para ingresar o cambiar una nota y guárdala. El estudiante recibe un aviso."
     },
     "s6": {
       "title": "Recursos y materiales",
@@ -77,7 +77,19 @@
     },
     "s7": {
       "title": "¡Listo para enseñar! 🌟",
-      "description": "Tu aula está lista. ¿Necesitas ayuda con algo específico? Haz clic en el botón ? en cualquier momento para abrir el Centro de ayuda."
+      "description": "Empieza abriendo uno de tus cursos y agregando una primera lección. Con el botón ? puedes volver a ver este recorrido y encontrar guías paso a paso en cualquier momento."
+    },
+    "classes": {
+      "title": "Tus clases están listas",
+      "description_one": "Tu escuela ya te asignó {{count}} curso. Ábrelo en Mis cursos para ver a sus estudiantes, agregar lecciones y empezar a enseñar.",
+      "description_other": "Tu escuela ya te asignó {{count}} cursos. Abre uno en Mis cursos para ver a sus estudiantes, agregar lecciones y empezar a enseñar.",
+      "description_many": "Tu escuela ya te asignó {{count}} cursos. Abre uno en Mis cursos para ver a sus estudiantes, agregar lecciones y empezar a enseñar.",
+      "tip": "Cuando tu escuela te asigne otro curso, recibirás una notificación y aparecerá aquí solo."
+    },
+    "noClasses": {
+      "title": "Tus clases aparecerán aquí",
+      "description": "Tu escuela todavía no te ha asignado un curso. No tienes que hacer nada: cuando lo haga, recibirás una notificación y el curso aparecerá en Mis cursos.",
+      "tip": "¿Ya esperabas una clase? Escribe al administrador de tu escuela desde Mensajes."
     }
   },
   "student": {

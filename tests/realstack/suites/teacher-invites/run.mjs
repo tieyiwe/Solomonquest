@@ -1,0 +1,204 @@
+// Courses chosen when a teacher is invited (lib/teacherInvites.ts): written on
+// the invitation only, given when it is accepted, never taken from somebody.
+//   node suites/teacher-invites/run.mjs
+import { makeCtx } from "../../realctx.mjs";
+import { alias } from "../../harness.mjs";
+import { gw } from "../../gateway.mjs";
+import { seedObject as worldSeed } from "../student-isolation/world.mjs";
+
+process.env.POST_SETTLE_MS ??= "25";
+function seedObject() {
+  const S = worldSeed();
+  S.profiles.push(
+    { id: "neu", role: null, school_id: null, first_name: "Nel", last_name: "New", email: "neu@x.test" },
+    { id: "neu2", role: null, school_id: null, first_name: "Ned", last_name: "Newer", email: "neu2@x.test" },
+    { id: "adm2", role: "admin", school_id: "sA", first_name: "Abe", last_name: "Second", email: "adm2@x.test" },
+    { id: "stf", role: "staff", school_id: "sA", first_name: "Stu", last_name: "Staff", email: "stf@x.test" },
+    { id: "nos", role: "admin", school_id: null, first_name: "Nia", last_name: "Nowhere", email: "nos@x.test" },
+    { id: "sup", role: "platform_supervisor", school_id: null, first_name: "Sal", last_name: "Sup", email: "sup@x.test" },
+  );
+  return S;
+}
+const ctx = await makeCtx({
+  name: "teacher-invites", seedObject,
+  afterSeed: () => {
+    const q = (a) => ctx.A.toU.get(a);
+    ctx.sql(`update schools set owner_id = '${q("adminA")}' where id = '${q("sA")}';
+             update courses set teacher_id = null where id in ('${q("cS1")}', '${q("cS2")}', '${q("cP1")}', '${q("cD1")}');`);
+  },
+});
+const { call, check, expect, ok, show, sql, A, emails, quiet, allow500 } = ctx;
+const u = (a) => (/^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(a) ? a : A.toU.get(a) ?? alias(a));
+const one = (q) => sql(q).trim();
+const teacherOf = (c) => { const id = one(`select coalesce(teacher_id::text, '') from courses where id = '${u(c)}'`); return id && (["neu", "neu2", "tS1", "tB", "adminA", "adm2", "sOne"].find((a) => u(a) === id) ?? id); };
+const tokenOf = (inv) => one(`select token from invitations where id = '${u(inv.id)}'`);
+const code = (r, status, c, what) => expect(r.status === status && r.json?.code === c, `${what}: expected ${status} ${c}, got ${show(r)}`);
+const invite = async (courses, who = "neu", by = "adminA") => ok(await call("POST", "/invitations", by, { email: `${who}@x.test`, role: "teacher", courseIds: courses.map(u) }), `invite ${who}`, 201).invitation;
+const accept = (inv, who = "neu") => call("POST", `/invitations/accept/${typeof inv === "string" ? inv : tokenOf(inv)}`, who);
+const titles = (xs) => xs.map((x) => x.title).sort().join();
+const notices = (who, type) => JSON.parse(one(`select coalesce(json_agg(json_build_object('title', title, 'body', body, 'link', link)), '[]') from notifications where user_id = '${u(who)}' and type = '${type}'`));
+
+await check("the classes chosen with the invitation are the teacher's the moment they accept, and not before", async () => {
+  emails.length = 0;
+  const inv = await invite(["cS1", "cP1"]);
+  expect(!teacherOf("cS1") && !teacherOf("cP1"), "they had the course before accepting");
+  const mail = emails.find((m) => JSON.stringify(m).includes("neu@x.test"));
+  expect(mail && /Course S1/.test(JSON.stringify(mail)) && /Course P1/.test(JSON.stringify(mail)), "the e-mail names the classes");
+  const page = ok(await call("GET", `/invitations/accept/${tokenOf(inv)}`, null), "the invitation page");
+  expect(page.courses.join() === "Course P1,Course S1", `the page names them: ${show({ json: page })}`);
+  expect(!/[0-9a-f]{8}-[0-9a-f]{4}/.test(JSON.stringify(page)), "ids shown to a visitor");
+  const before = await call("GET", `/courses/${u("cS1")}/students`, "neu");
+  expect(before.status >= 400, "the roster was open before accepting: " + show(before));
+  const listed = ok(await call("GET", "/invitations", "adminA"), "list").invitations.find((i) => i.id === inv.id);
+  expect(titles(listed.courses) === "Course P1,Course S1" && !("course_ids" in listed), show({ json: listed }));
+
+  ok(await accept(inv), "accept"); await quiet();
+  expect(teacherOf("cS1") === "neu" && teacherOf("cP1") === "neu" && !teacherOf("cS2") && teacherOf("cP2") !== "neu", "the two chosen courses, and only those");
+  const mine = ok(await call("GET", "/courses/my", "neu"), "their courses");
+  expect(titles(mine) === "Course P1,Course S1", titles(mine));
+  ok(await call("GET", `/courses/${u("cS1")}/students`, "neu"), "the roster");
+  expect(one(`select count(*) from course_audit_log where action = 'teacher_assigned' and new_teacher_id = '${u("neu")}' and performed_by = '${u("adminA")}'`) === "2", "the course log");
+  const told = notices("neu", "course_assigned");
+  expect(told.length === 1 && /2 classes/.test(told[0].title) && /Course S1/.test(told[0].body), "one notice with both: " + JSON.stringify(told));
+  const inviter = notices("adminA", "invitation_accepted");
+  expect(inviter.length === 1 && /Course S1/.test(inviter[0].body), "the inviter hears what they teach: " + JSON.stringify(inviter));
+
+  // Pressed again, and at once: nothing twice.
+  ok(await accept(inv), "again");
+  expect(notices("neu", "course_assigned").length === 1 && one(`select count(*) from course_audit_log where new_teacher_id = '${u("neu")}'`) === "2", "done twice");
+});
+
+await check("nobody's class is taken: one given to somebody else meanwhile stays theirs, and every admin hears it", async () => {
+  const inv = await invite(["cS1", "cS2"]);
+  ok(await call("PATCH", "/courses/cS1", "adminA", { teacherId: u("tS1") }), "given to tA");
+  ok(await accept(inv), "accept"); await quiet();
+  expect(teacherOf("cS1") === "tS1" && teacherOf("cS2") === "neu", `cS1 ${teacherOf("cS1")}, cS2 ${teacherOf("cS2")}`);
+  for (const a of ["adminA", "adm2"]) { const n = notices(a, "invited_courses_left"); expect(n.length === 1 && /Course S1/.test(n[0].body) && !/Course S2/.test(n[0].body), `${a}: ${JSON.stringify(n)}`); }
+  expect(!notices("neu", "invited_courses_left").length && !notices("tS1", "invited_courses_left").length, "teachers were told");
+});
+
+await check("two people invited for one class: whoever accepts first has it, also when both do at once", async () => {
+  const a = tokenOf(await invite(["cS1"], "neu")), b = tokenOf(await invite(["cS1"], "neu2"));
+  const [x, y] = await Promise.all([accept(a, "neu"), accept(b, "neu2")]);
+  ok(x, "first"); ok(y, "second"); await quiet();
+  const has = teacherOf("cS1");
+  expect(has === "neu" || has === "neu2", "nobody has it");
+  expect(notices("neu", "course_assigned").length + notices("neu2", "course_assigned").length === 1, "both were told it is theirs");
+  expect(notices("adminA", "invited_courses_left").length === 1, "the admin isn't told of the other");
+});
+
+await check("ten taps on Accept give each class once", async () => {
+  const token = tokenOf(await invite(["cS1", "cS2"]));
+  const rs = await Promise.all(Array.from({ length: 10 }, () => accept(token)));
+  expect(rs.every((r) => r.status === 200), rs.map((r) => r.status).join()); await quiet();
+  expect(teacherOf("cS1") === "neu" && teacherOf("cS2") === "neu", "given");
+  const logged = one(`select count(*) from course_audit_log where new_teacher_id = '${u("neu")}'`);
+  expect(logged === "2" && notices("neu", "course_assigned").length === 1, `logged ${logged}, told ${notices("neu", "course_assigned").length}`);
+  expect(!notices("adminA", "invited_courses_left").length, "the admin was told a class was left out");
+});
+
+await check("only this school's courses, without a teacher, that exist, for a teacher, chosen by an admin", async () => {
+  const send = (by, body) => call("POST", "/invitations", by, { email: "neu@x.test", role: "teacher", ...body });
+  code(await send("adminA", { courseIds: [u("cB2")] }), 404, "course_not_found", "another school's");
+  await quiet(15_500); // the list of deleted programs is kept for 15 s
+  code(await send("adminA", { courseIds: [u("cD1")] }), 404, "program_deleted", "one of a deleted program");
+  code(await send("adminA", { courseIds: ["00000000-0000-4000-8000-00000000dead"] }), 404, "course_not_found", "one that never was");
+  code(await send("adminA", { courseIds: [u("cP2")] }), 409, "course_has_teacher", "one that has a teacher");
+  for (const bad of ["cS1", [1], [{}], ["x"], Array.from({ length: 51 }, (_, i) => `00000000-0000-4000-8000-0000000000${String(i).padStart(2, "0")}`)]) code(await send("adminA", { courseIds: bad }), 400, "courses_invalid", JSON.stringify(bad).slice(0, 40));
+  code(await call("POST", "/invitations", "adminA", { email: "neu@x.test", role: "staff", courseIds: [u("cS1")] }), 400, "courses_teacher_only", "a staff invitation");
+  const student = one(`select e.course_id || ' ' || p.email from course_enrollments e join profiles p on p.id = e.student_id join courses c on c.id = e.course_id where e.status = 'active' and c.teacher_id is null and c.id = '${u("cS1")}' limit 1`).split(" ");
+  code(await call("POST", "/invitations", "adminA", { email: student[1], role: "teacher", courseIds: [u("cS1")] }), 409, "takes_course", "one of its students");
+  for (const who of ["tS1", "stf", "sOne", "pOne", "nos", "sup", null]) { const r = await send(who, { courseIds: [u("cS1")] }); expect(r.status >= 400, `${who} invited: ${show(r)}`); }
+  expect(one("select count(*) from invitations where email = 'neu@x.test' and course_ids is not null") === "0", "a refused one was kept");
+  // Same course twice is one course.
+  const inv = ok(await send("adminA", { courseIds: [u("cS1"), u("cS1").toUpperCase()] }), "twice", 201).invitation;
+  expect(one(`select jsonb_array_length(course_ids) from invitations where id = '${u(inv.id)}'`) === "1", "kept twice");
+});
+
+await check("someone who became a student of the class meanwhile isn't made its teacher", async () => {
+  const inv = await invite(["cS1", "cS2"]);
+  sql(`select sq_add_member_role('${u("neu")}', '${u("sA")}', 'student', false); insert into course_enrollments (course_id, student_id, status) values ('${u("cS1")}', '${u("neu")}', 'active')`);
+  ok(await accept(inv), "accept"); await quiet();
+  expect(!teacherOf("cS1") && teacherOf("cS2") === "neu", `cS1 ${teacherOf("cS1")}`);
+  expect(notices("adminA", "invited_courses_left").length === 1, "the admin isn't told");
+});
+
+await check("an invitation that was deleted, ran out or was cancelled mid-way gives nothing", async () => {
+  const gone = await invite(["cS1"]); const token = tokenOf(gone);
+  ok(await call("DELETE", `/invitations/${gone.id}`, "adminA"), "delete");
+  expect((await accept(token)).status === 404 && !teacherOf("cS1"), "deleted");
+  const old = await invite(["cS1"]);
+  sql(`update invitations set expires_at = now() - interval '1 minute' where id = '${u(old.id)}'`);
+  expect((await accept(old)).status === 410 && !teacherOf("cS1"), "run out");
+  // Deleted in the very moment between giving the class and marking it used.
+  const late = await invite(["cS1"]); const id = u(late.id), t = tokenOf(late);
+
+  gw.fault = (service, m, p) => { if (m === "PATCH" && /^\/invitations/.test(p)) sql(`delete from invitations where id = '${id}'`); return null; };
+  const r = await accept(t); gw.fault = null;
+  expect(r.status === 410, "cancelled mid-way: " + show(r));
+  expect(!teacherOf("cS1"), "the class stayed theirs");
+});
+
+await check("a server that stopped half-way: accepting again gives the rest", async () => {
+  allow500();
+  const inv = await invite(["cS1", "cS2"]);
+  let seen = 0;
+  gw.fault = (service, m, p) => (m === "PATCH" && /^\/courses/.test(p) && ++seen > 1 ? "fail" : null);
+  const r = await accept(inv); gw.fault = null;
+  expect(r.status === 500, "it said it worked: " + show(r));
+  ok(await accept(inv), "again"); await quiet();
+  expect(teacherOf("cS1") === "neu" && teacherOf("cS2") === "neu", "not both");
+  expect(/2 classes/.test(notices("neu", "course_assigned")[0]?.title ?? ""), "told of both: " + JSON.stringify(notices("neu", "course_assigned")));
+});
+
+await check("the courses of an open invitation can be changed, by this school's admins only, until it is used", async () => {
+  const inv = await invite(["cS1"]);
+  const put = (by, ids, id = inv.id) => call("PUT", `/invitations/${id}/courses`, by, { courseIds: ids.map(u) });
+  for (const who of ["tS1", "stf", "sOne", "pOne", "nos", "sup", "adminB", null]) { const r = await put(who, ["cS2"]); expect(r.status >= 400, `${who} changed it: ${show(r)}`); }
+  code(await put("adminA", ["cB2"]), 404, "course_not_found", "another school's course");
+  code(await put("adminA", ["cP2"]), 409, "course_has_teacher", "a taught course");
+  expect(titles(ok(await put("adm2", ["cS2", "cP1"]), "changed").courses) === "Course P1,Course S2", "what was saved");
+  const staff = ok(await call("POST", "/invitations", "adminA", { email: "neu2@x.test", role: "staff" }), "staff", 201).invitation;
+  code(await put("adminA", ["cS1"], staff.id), 400, "courses_teacher_only", "a staff invitation");
+  ok(await accept(inv), "accept"); await quiet();
+  expect(!teacherOf("cS1") && teacherOf("cS2") === "neu" && teacherOf("cP1") === "neu", "the last choice counts");
+  code(await put("adminA", ["cS1"]), 409, "invitation_not_open", "a used one");
+});
+
+await check("changed in the moment of accepting: what the invitation said last counts", async () => {
+  const inv = await invite(["cS1"]); const id = u(inv.id);
+  gw.fault = (service, m, p) => { if (m === "PATCH" && /^\/invitations/.test(p)) sql(`update invitations set course_ids = '["${u("cS2")}"]' where id = '${id}'`); return null; };
+  const r = await accept(inv); gw.fault = null; ok(r, "accept"); await quiet();
+  expect(!teacherOf("cS1") && teacherOf("cS2") === "neu", `cS1 ${teacherOf("cS1") || "-"}, cS2 ${teacherOf("cS2") || "-"}`);
+});
+
+await check("from the course form: an invited teacher is chosen, moved and taken off", async () => {
+  const a = await invite([], "neu"), b = await invite(["cS1"], "neu2");
+  const put = (by, course, id) => call("PUT", `/courses/${course}/invited-teacher`, by, { invitationId: id });
+  const on = (inv) => one(`select coalesce(course_ids::text, '') from invitations where id = '${u(inv.id)}'`);
+  for (const who of ["tS1", "stf", "sOne", "pOne", "nos", "sup", "adminB", null]) { const r = await put(who, "cS1", a.id); expect(r.status >= 400, `${who}: ${show(r)}`); }
+  ok(await put("adminA", "cS1", a.id), "to neu");
+  expect(on(a).includes(u("cS1")) && !on(b), `moved: ${on(a)} / ${on(b)}`);
+  ok(await put("adminA", "cS1", a.id), "again"); expect(on(a).split(u("cS1")).length === 2, "twice on it");
+  code(await put("adminA", "cP2", a.id), 409, "course_has_teacher", "a taught course");
+  code(await put("adminA", "cB2", a.id), 404, "course_not_found", "another school's course");
+  code(await put("adminB", "cB2", a.id), 409, "invitation_not_open", "another school's invitation");
+  ok(await put("adminA", "cS1", null), "nobody"); expect(!on(a), "still on it: " + on(a));
+  ok(await put("adminA", "cS2", a.id), "cS2"); ok(await accept(a), "accept"); await quiet();
+  expect(teacherOf("cS2") === "neu" && !teacherOf("cS1"), "given");
+});
+
+await check("someone who works here already keeps their roles and gets the classes; one's own invitation is refused", async () => {
+  const inv = await invite(["cS1"], "stf");
+  ok(await accept(inv, "stf"), "accept"); await quiet();
+  expect(one(`select string_agg(role, ',' order by role) from school_member_roles where user_id = '${u("stf")}' and school_id = '${u("sA")}'`) === "staff,teacher", "roles");
+  expect(one(`select teacher_id from courses where id = '${u("cS1")}'`) === u("stf"), "the class");
+  const mine = one("select count(*) from invitations");
+  code(await call("POST", "/invitations", "adm2", { email: "adm2@x.test", role: "teacher", courseIds: [u("cS2")] }), 400, "own_invite", "adm2 invites themselves");
+  expect(one("select count(*) from invitations") === mine, "kept");
+  const theirs = await invite([], "adm2");
+  code(await call("PUT", `/invitations/${theirs.id}/courses`, "adm2", { courseIds: [u("cS2")] }), 403, "own_invite", "adm2 chooses their own");
+  code(await call("PUT", "/courses/cS2/invited-teacher", "adm2", { invitationId: theirs.id }), 403, "own_invite", "adm2, from the course");
+});
+
+process.exit(ctx.finish() ? 1 : 0);

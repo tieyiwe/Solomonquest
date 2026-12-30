@@ -104,6 +104,7 @@ import { isEnglish, roleText } from "./i18nHelpers";
 import { BackLink } from "@/components/layout/BackLink";
 import { useBulkSelection, type BulkSelection } from "@/components/bulk/useBulkSelection";
 import { BulkActionBar, BulkHeaderCheckbox, BulkRowCheckbox } from "@/components/bulk/BulkActionBar";
+import { InviteCoursesDialog, InviteCoursesPicker, useTeacherInvitesChanged, type InvitedCourse, type TeacherInvite } from "@/components/admin/InviteCourses";
 import { BulkRunDialog, postBulk, type BulkItem } from "@/components/bulk/BulkRunDialog";
 import { downloadCsv, parseCsv as readCsv, readTextFile } from "@/lib/csv";
 
@@ -962,6 +963,8 @@ function InviteButton({
   const [email, setEmail] = useState("");
   const [programId, setProgramId] = useState("");
   const [studentId, setStudentId] = useState("");
+  const [courseIds, setCourseIds] = useState<string[]>([]);
+  const invitesChanged = useTeacherInvitesChanged();
   const [loading, setLoading] = useState(false);
   const inviteLabel =
     role === "teacher"
@@ -1013,6 +1016,7 @@ function InviteButton({
           role,
           programId: role === "student" && programId ? programId : undefined,
           studentId: role === "parent" && studentId ? studentId : undefined,
+          courseIds: role === "teacher" && courseIds.length ? courseIds : undefined,
         }),
       });
       if (!res.ok) {
@@ -1026,6 +1030,8 @@ function InviteButton({
       setEmail("");
       setProgramId("");
       setStudentId("");
+      setCourseIds([]);
+      if (role === "teacher") void invitesChanged();
       setOpen(false);
     } catch (err: any) {
       toast.error(err.message || t("admin.users.inviteFailed"));
@@ -1099,6 +1105,7 @@ function InviteButton({
               </p>
             </div>
           )}
+          {role === "teacher" && open && <InviteCoursesPicker value={courseIds} onChange={setCourseIds} />}
           <p className="text-xs text-muted-foreground">
             {joinAsText}
           </p>
@@ -1363,6 +1370,8 @@ interface Invitation {
   expires_at: string;
   accepted_at?: string | null;
   programName?: string | null;
+  /** An open teacher invitation: the courses they teach once they accept. */
+  courses?: InvitedCourse[];
   archived?: boolean;
   /** prior-grades.sql: "held" = imported without emailing it yet. */
   email_status?: string | null;
@@ -1396,6 +1405,7 @@ function InvitationsTab({
   const [fetchError, setFetchError] = useState("");
   const [showArchived, setShowArchived] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [coursesOf, setCoursesOf] = useState<TeacherInvite | null>(null);
   const busy = useRef(false);
   busy.current = busyId !== null;
 
@@ -1630,6 +1640,16 @@ function InvitationsTab({
                       </Badge>
                     )}
                   </div>
+                  {inv.role === "teacher" && inv.status === "pending" && (
+                    <button
+                      type="button"
+                      className="mt-1 block max-w-[16rem] text-left text-xs text-primary underline-offset-2 hover:underline"
+                      onClick={() => setCoursesOf({ id: inv.id, email: inv.email, courses: inv.courses ?? [] })}
+                      data-testid={`invite-courses-${inv.email}`}
+                    >
+                      {inv.courses?.length ? t("admin.inviteCourses.willTeach", { courses: inv.courses.map((c) => c.title).join(", ") }) : t("admin.inviteCourses.choose")}
+                    </button>
+                  )}
                 </TableCell>
                 <TableCell className="hidden sm:table-cell">{statusBadge(inv.status, inv.email_status)}</TableCell>
                 <TableCell className="text-sm text-muted-foreground hidden md:table-cell">
@@ -1695,6 +1715,7 @@ function InvitationsTab({
           </TableBody>
         </Table>
       )}
+      <InviteCoursesDialog invite={coursesOf} onClose={() => setCoursesOf(null)} onSaved={() => load(true)} />
       <BulkActionBar
         selection={selection}
         label={t("bulk.invitations.barLabel")}

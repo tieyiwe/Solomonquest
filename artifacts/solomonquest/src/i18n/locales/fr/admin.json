@@ -2160,5 +2160,23 @@
       "choose": "Choisissez un cours",
       "none": "Il n'y a pas encore d'autre cours à choisir."
     }
+  },
+  "inviteCourses": {
+    "label": "Cours à enseigner (facultatif)",
+    "hint": "La personne devient l'enseignant de ces cours quand elle accepte, pas avant. Vous n'avez pas à revenir ici.",
+    "none": "Il n'y a pas encore de cours. Vous pourrez les ajouter à l'invitation plus tard.",
+    "noMatch": "Aucun cours ne correspond.",
+    "taught": "Déjà enseigné par {{name}}",
+    "alsoInvited": "Aussi sur l'invitation de {{email}} : le premier qui accepte l'obtient.",
+    "chosen_one": "{{count}} cours choisi",
+    "chosen_other": "{{count}} cours choisis",
+    "chosen_many": "{{count}} cours choisis",
+    "dialogTitle": "Cours pour {{email}}",
+    "saved": "Cours enregistrés sur l'invitation",
+    "willTeach": "Enseignera : {{courses}}",
+    "choose": "Choisir ses cours",
+    "invitedOption": "Invité : {{email}}",
+    "invitedNote": "Pas encore arrivé. La personne deviendra l'enseignant de ce cours en acceptant son invitation.",
+    "notSavedOnCourse": "Le cours est enregistré, mais pas son enseignant invité."
   }
 }

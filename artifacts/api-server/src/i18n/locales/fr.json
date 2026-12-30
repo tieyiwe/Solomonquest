@@ -69,7 +69,8 @@
       "expires_one": "Cette invitation expire dans {{count}} jour.",
       "expires_other": "Cette invitation expire dans {{count}} jours.",
       "expires_after": "Passé ce délai, vous devrez en demander une nouvelle à votre administrateur.",
-      "ignore": "Si vous n'attendiez pas cette invitation, vous pouvez ignorer cet e-mail en toute sécurité. Aucun compte ne sera créé sans votre action."
+      "ignore": "Si vous n'attendiez pas cette invitation, vous pouvez ignorer cet e-mail en toute sécurité. Aucun compte ne sera créé sans votre action.",
+      "courses": "Vous enseignerez :"
     },
     "course_assignment": {
       "subject": "Vous avez été désigné(e) pour enseigner {{course}}",
@@ -825,7 +826,8 @@
     },
     "invitation_accepted": {
       "title": "{{name}} a rejoint {{school}}",
-      "body": "{{name}} a accepté votre invitation et a rejoint l'école en tant que {{role}}."
+      "body": "{{name}} a accepté votre invitation et a rejoint l'école en tant que {{role}}.",
+      "teaches": "Cette personne enseigne maintenant : {{courses}}."
     },
     "due_soon": {
       "title_single": "Bientôt à rendre : {{title}}",
@@ -1028,6 +1030,16 @@
     "enrollment_allowed": {
       "title": "Vous pouvez vous inscrire à {{course}}",
       "body": "{{school}} vous a accepté. Payez {{amount}} pour terminer votre inscription à {{course}}."
+    },
+    "courses_assigned": {
+      "title_one": "Vous avez {{count}} cours",
+      "title_other": "Vous avez {{count}} cours",
+      "title_many": "Vous avez {{count}} cours",
+      "body": "Vous êtes maintenant l'enseignant de {{courses}} : leurs listes d'élèves, carnets de notes et l'assiduité sont sur votre tableau de bord."
+    },
+    "invited_courses_left": {
+      "title": "{{name}} est arrivé, mais des cours demandent votre attention",
+      "body": "Ces cours figuraient sur l'invitation de {{name}} mais ne lui ont pas été attribués, parce que quelqu'un d'autre les enseigne maintenant ou parce que {{name}} y est élève : {{courses}}."
     }
   },
   "zelle": {

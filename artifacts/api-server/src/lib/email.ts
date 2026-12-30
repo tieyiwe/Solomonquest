@@ -751,6 +751,8 @@ export interface EnhancedInviteParams {
   inviterName: string;
   inviteUrl: string;
   role?: string;
+  /** A teacher's: the courses waiting for them. */
+  courses?: string[];
   expiresInDays?: number;
 }
 
@@ -762,6 +764,7 @@ export async function sendEnhancedInvite({
   inviteUrl,
   role = 'teacher',
   expiresInDays = 7,
+  courses = [],
   locale: l = DEFAULT_LOCALE,
 }: EnhancedInviteParams): Promise<void> {
   const roleLabel = escapeHtml(roleName(l, role));
@@ -791,6 +794,7 @@ export async function sendEnhancedInvite({
   const body = `
     ${heading(t(l, 'email.invite.heading', { school: schoolName }))}
     ${paragraph(t(l, 'email.invite.intro', { inviter: strong(inviterName), school: strong(schoolName), role: strong(roleLabel) }))}
+    ${courses.length ? paragraph(`${t(l, 'email.invite.courses')} ${strong(escapeHtml(courses.join(', ')))}`) : ''}
     ${paragraph(t(l, 'email.invite.about'))}
     <p style="margin:20px 0 8px;color:${PRIMARY};font-size:15px;font-weight:bold;">${t(l, 'email.invite.steps_title')}</p>
     <table width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 24px;">

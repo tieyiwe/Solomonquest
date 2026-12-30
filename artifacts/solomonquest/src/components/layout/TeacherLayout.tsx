@@ -235,7 +235,7 @@ export function TeacherLayout({ children }: TeacherLayoutProps) {
       {helpOpen && (
         <HelpCenter role="teacher" onClose={() => setHelpOpen(false)} onStartTour={launchTour} />
       )}
-      {showTour && <TourOverlay role="teacher" onClose={closeTour} />}
+      {showTour && <TourOverlay role="teacher" onClose={closeTour} courses={courses?.map((c) => c.title)} />}
     </div>
   );
 }

@@ -48,7 +48,7 @@
   "teacher": {
     "s1": {
       "title": "Welcome, Teacher! 📚",
-      "description": "This quick tour walks you through the tools you'll use every day to teach, grade, and communicate with your students."
+      "description": "This quick tour starts with your classes, then shows the tools you'll use every day to teach, grade and communicate with your students."
     },
     "s2": {
       "title": "Your Teaching Overview",
@@ -58,7 +58,7 @@
     "s3": {
       "title": "Your Courses",
       "description": "The My Courses section expands in the sidebar to list each course you teach. Click a course to manage its lessons, materials, and enrolled students.",
-      "tip": "Add lesson materials in the course detail page under the Materials tab."
+      "tip": "Add lessons under Modules and files under Resources on the course's page."
     },
     "s4": {
       "title": "Create & Grade Assignments",
@@ -67,8 +67,8 @@
     },
     "s5": {
       "title": "The Gradebook",
-      "description": "The Gradebook gives you a full matrix view of every student's scores across all assignments. Edit grades directly in the cells.",
-      "tip": "Click a cell to enter or update a grade. Changes save automatically."
+      "description": "The Gradebook gives you a full view of every student's scores across all assignments of a course.",
+      "tip": "Click a cell to enter or change a grade, then save it. The student is told."
     },
     "s6": {
       "title": "Resources & Materials",
@@ -77,7 +77,18 @@
     },
     "s7": {
       "title": "You're ready to teach! 🌟",
-      "description": "Your classroom is set up and ready. Need help with anything specific? Click the ? button at any time to open the Help Center."
+      "description": "Start by opening one of your courses and adding a first lesson. You can see this tour again, and find step-by-step guides, with the ? button at any time."
+    },
+    "classes": {
+      "title": "Your classes are ready",
+      "description_one": "Your school has already given you {{count}} course. Open it under My Courses to see its students, add lessons and start teaching.",
+      "description_other": "Your school has already given you {{count}} courses. Open one under My Courses to see its students, add lessons and start teaching.",
+      "tip": "When your school gives you another course, you get a notification and it appears here by itself."
+    },
+    "noClasses": {
+      "title": "Your classes will appear here",
+      "description": "Your school hasn't given you a course yet. There is nothing for you to do: when it does, you get a notification and the course appears under My Courses.",
+      "tip": "Expecting a class already? Write to your school's admin from Messages."
     }
   },
   "student": {

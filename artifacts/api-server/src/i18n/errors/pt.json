@@ -1,4 +1,11 @@
 {
+ "One of these courses is no longer in your school. Choose the courses again.": "Um destes cursos não está mais na sua escola. Escolha os cursos de novo.",
+ "One of these courses already has a teacher. Take the teacher off the course first, or leave it out.": "Um destes cursos já tem professor. Retire primeiro o professor do curso ou deixe-o de fora.",
+ "Courses can only be chosen for a teacher's invitation.": "Só é possível escolher cursos para o convite de um professor.",
+ "Choose the courses from the list (50 at most).": "Escolha os cursos na lista (no máximo 50).",
+ "This invitation has been used or has ended, so its courses can't be changed.": "Este convite já foi usado ou terminou, por isso os cursos não podem ser alterados.",
+ "Choose an invitation from the list.": "Escolha um convite na lista.",
+ "Could not be saved. Try again in a moment.": "Não foi possível salvar. Tente de novo em instantes.",
  "Your profile in this school changed in another tab or on another device, so nothing was done here. The page reloads in that profile.": "Seu perfil nesta escola mudou em outra aba ou em outro dispositivo, então nada foi feito aqui. A página será recarregada nesse perfil.",
  "This is your own email address. Another admin has to give you the role.": "Este é o seu próprio e-mail. Outro administrador precisa dar a função a você.",
  "This is about yourself as a student. Another admin or teacher has to do it.": "Isto é sobre você como aluno. Outro administrador ou professor precisa fazê-lo.",

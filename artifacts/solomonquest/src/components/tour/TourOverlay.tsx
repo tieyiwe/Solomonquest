@@ -8,10 +8,12 @@ import { t } from "@/i18n";
 interface TourOverlayProps {
   role?: UserRole | null;
   onClose: () => void;
+  /** A teacher's own classes, by name; left out while they aren't known. */
+  courses?: string[];
 }
 
-export function TourOverlay({ role, onClose }: TourOverlayProps) {
-  const steps = getTourSteps(role);
+export function TourOverlay({ role, onClose, courses }: TourOverlayProps) {
+  const steps = getTourSteps(role, courses);
   const [currentStep, setCurrentStep] = useState(0);
   const [direction, setDirection] = useState<"forward" | "back">("forward");
   const [animating, setAnimating] = useState(false);

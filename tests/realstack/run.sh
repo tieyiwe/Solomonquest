@@ -17,7 +17,7 @@ export PGHOST=${PGHOST:-127.0.0.1} PGPORT=${PGPORT:-5432} PGUSER=${PGUSER:-postg
 export RS_DB=${RS_DB:-sq_realstack} RS_PGRST_PORT=${RS_PGRST_PORT:-15721}
 export API_ROOT="$REPO/artifacts/api-server"
 POSTGREST_BIN=${POSTGREST_BIN:-postgrest}
-ALL="rc join giving admission-payments books help delete-users delete-errors schools courses quizzes records attendance-roll scale course-delete data-lifecycle rls attacks tenant tuition-flex student-isolation viewonly assist multi-owner notifications standalone prerequisites waitlist school-day money settings-grading public member-ids role-permissions chat-start privilege role-sweep several-roles owner-powers lifecycle isolation isolation-writes isolation-db isolation-shapes ownership-transfer gates safety acting acting-diff agreed-rules grades classwork platform fuzz assumptions db-down db-down-money db-down-people db-down-content cuts repairs"
+ALL="rc join giving admission-payments books help delete-users delete-errors schools courses quizzes records attendance-roll scale course-delete data-lifecycle rls attacks tenant teacher-invites tuition-flex student-isolation viewonly assist multi-owner notifications standalone prerequisites waitlist school-day money settings-grading public member-ids role-permissions chat-start privilege role-sweep several-roles owner-powers lifecycle isolation isolation-writes isolation-db isolation-shapes ownership-transfer gates safety acting acting-diff agreed-rules grades classwork platform fuzz assumptions db-down db-down-money db-down-people db-down-content cuts repairs"
 SUITES=${*:-$ALL}
 mkdir -p logs out
 
@@ -75,6 +75,7 @@ for s in $SUITES; do
     rls)           cmd=(timeout 600 node suites/rls/run.mjs) ;;
     attacks)       cmd=(timeout 1200 node suites/attacks/run.mjs) ;;
     tenant)        cmd=(timeout 1800 node suites/tenant/run.mjs) ;;
+    teacher-invites) cmd=(env POST_SETTLE_MS=25 timeout 600 node suites/teacher-invites/run.mjs) ;;
     tuition-flex)  cmd=(timeout 1200 node suites/tuition-flex/run.mjs) ;;
     student-isolation) cmd=(env POST_SETTLE_MS=30 timeout 2400 node suites/student-isolation/run.mjs) ;;
     viewonly)      cmd=(env POST_SETTLE_MS=20 timeout 1800 node suites/viewonly/run.mjs) ;;

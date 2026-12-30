@@ -2160,5 +2160,23 @@
       "choose": "Escolha um curso",
       "none": "Ainda não há outro curso para escolher."
     }
+  },
+  "inviteCourses": {
+    "label": "Cursos que vai lecionar (opcional)",
+    "hint": "A pessoa passa a ser professor destes cursos quando aceitar, e não antes. Você não precisa voltar aqui.",
+    "none": "Ainda não há cursos. Você pode adicioná-los ao convite depois.",
+    "noMatch": "Nenhum curso encontrado.",
+    "taught": "Já lecionado por {{name}}",
+    "alsoInvited": "Também no convite de {{email}}: fica com quem aceitar primeiro.",
+    "chosen_one": "{{count}} curso escolhido",
+    "chosen_other": "{{count}} cursos escolhidos",
+    "chosen_many": "{{count}} cursos escolhidos",
+    "dialogTitle": "Cursos para {{email}}",
+    "saved": "Cursos salvos no convite",
+    "willTeach": "Vai lecionar: {{courses}}",
+    "choose": "Escolher os cursos",
+    "invitedOption": "Convidado: {{email}}",
+    "invitedNote": "Ainda não entrou. Será o professor deste curso quando aceitar o convite.",
+    "notSavedOnCourse": "O curso foi salvo, mas não o professor convidado."
   }
 }

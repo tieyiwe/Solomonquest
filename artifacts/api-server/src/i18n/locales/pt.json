@@ -69,7 +69,8 @@
       "expires_one": "Este convite expira em {{count}} dia.",
       "expires_other": "Este convite expira em {{count}} dias.",
       "expires_after": "Depois disso, será preciso pedir um novo convite ao seu administrador.",
-      "ignore": "Se você não esperava este convite, pode ignorar este e-mail com segurança. Nenhuma conta será criada sem sua ação."
+      "ignore": "Se você não esperava este convite, pode ignorar este e-mail com segurança. Nenhuma conta será criada sem sua ação.",
+      "courses": "Você vai lecionar:"
     },
     "course_assignment": {
       "subject": "Você foi designado(a) para lecionar {{course}}",
@@ -825,7 +826,8 @@
     },
     "invitation_accepted": {
       "title": "{{name}} entrou em {{school}}",
-      "body": "{{name}} aceitou o seu convite e entrou como {{role}}."
+      "body": "{{name}} aceitou o seu convite e entrou como {{role}}.",
+      "teaches": "Agora leciona: {{courses}}."
     },
     "due_soon": {
       "title_single": "Prazo próximo: {{title}}",
@@ -1028,6 +1030,16 @@
     "enrollment_allowed": {
       "title": "Você pode se matricular em {{course}}",
       "body": "{{school}} aceitou você. Pague {{amount}} para concluir a matrícula em {{course}}."
+    },
+    "courses_assigned": {
+      "title_one": "Você tem {{count}} turma",
+      "title_other": "Você tem {{count}} turmas",
+      "title_many": "Você tem {{count}} turmas",
+      "body": "Agora você é o professor de {{courses}}: as listas de alunos, os diários de notas e a frequência estão no seu painel."
+    },
+    "invited_courses_left": {
+      "title": "{{name}} entrou, mas alguns cursos precisam de você",
+      "body": "Estes cursos estavam no convite de {{name}}, mas não foram atribuídos, porque outra pessoa os leciona agora ou porque {{name}} estuda neles: {{courses}}."
     }
   },
   "zelle": {

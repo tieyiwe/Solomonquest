@@ -2160,5 +2160,23 @@
       "choose": "Elige un curso",
       "none": "Todavía no hay otro curso para elegir."
     }
+  },
+  "inviteCourses": {
+    "label": "Cursos que va a impartir (opcional)",
+    "hint": "Será docente de estos cursos cuando acepte, no antes. No tienes que volver aquí.",
+    "none": "Todavía no hay cursos. Puedes añadirlos a la invitación más tarde.",
+    "noMatch": "Ningún curso coincide.",
+    "taught": "Ya lo imparte {{name}}",
+    "alsoInvited": "También en la invitación de {{email}}: será de quien acepte primero.",
+    "chosen_one": "{{count}} curso elegido",
+    "chosen_other": "{{count}} cursos elegidos",
+    "chosen_many": "{{count}} cursos elegidos",
+    "dialogTitle": "Cursos para {{email}}",
+    "saved": "Cursos guardados en la invitación",
+    "willTeach": "Impartirá: {{courses}}",
+    "choose": "Elegir sus cursos",
+    "invitedOption": "Invitado: {{email}}",
+    "invitedNote": "Aún no ha llegado. Será docente de este curso cuando acepte su invitación.",
+    "notSavedOnCourse": "El curso se guardó, pero no su docente invitado."
   }
 }

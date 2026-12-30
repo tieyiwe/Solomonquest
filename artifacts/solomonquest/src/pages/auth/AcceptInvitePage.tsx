@@ -50,6 +50,8 @@ interface InviteDetails {
   email: string;
   role: string;
   schoolName: string;
+  /** A teacher's: the classes waiting for them. */
+  courses?: string[];
   /** Set when the invite came from a CSV bulk import. */
   firstName?: string | null;
   lastName?: string | null;
@@ -267,6 +269,14 @@ export default function AcceptInvitePage() {
       >
         {t("auth.invite.lead")}
       </AuthHeading>
+      {!!invite?.courses?.length && (
+        <div className="mb-6 rounded-xl border border-ink/10 bg-verdant/5 p-4" data-testid="invite-classes">
+          <p className="text-sm font-medium text-ink">{t("auth.invite.yourClasses")}</p>
+          <ul className="mt-1 list-disc pl-5 text-sm text-ink-soft">
+            {invite.courses.map((c, i) => <li key={i} className="break-words">{c}</li>)}
+          </ul>
+        </div>
+      )}
 
       <Form {...form}>
         <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-5" noValidate>

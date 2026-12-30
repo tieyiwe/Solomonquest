@@ -69,7 +69,8 @@
       "expires_one": "This invitation expires in {{count}} day.",
       "expires_other": "This invitation expires in {{count}} days.",
       "expires_after": "After that, you'll need to request a new one from your administrator.",
-      "ignore": "If you weren't expecting this invitation, you can safely ignore this email. No account will be created without your action."
+      "ignore": "If you weren't expecting this invitation, you can safely ignore this email. No account will be created without your action.",
+      "courses": "You will teach:"
     },
     "course_assignment": {
       "subject": "You've been assigned to teach {{course}}",
@@ -823,7 +824,8 @@
     },
     "invitation_accepted": {
       "title": "{{name}} joined {{school}}",
-      "body": "{{name}} accepted your invitation and joined as {{role}}."
+      "body": "{{name}} accepted your invitation and joined as {{role}}.",
+      "teaches": "They now teach: {{courses}}."
     },
     "due_soon": {
       "title_single": "Due soon: {{title}}",
@@ -1026,6 +1028,15 @@
     "enrollment_allowed": {
       "title": "You can enroll in {{course}}",
       "body": "{{school}} let you in. Pay {{amount}} to finish enrolling in {{course}}."
+    },
+    "courses_assigned": {
+      "title_one": "You have {{count}} class",
+      "title_other": "You have {{count}} classes",
+      "body": "You are now the teacher of {{courses}}: their rosters, gradebooks and attendance are on your dashboard."
+    },
+    "invited_courses_left": {
+      "title": "{{name}} joined, but some courses still need you",
+      "body": "These courses were on {{name}}'s invitation but were not given to them, because somebody else teaches them now or because {{name}} studies in them: {{courses}}."
     }
   },
   "zelle": {

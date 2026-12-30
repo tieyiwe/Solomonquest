@@ -69,7 +69,8 @@
       "expires_one": "Mwaliko huu utaisha baada ya siku {{count}}.",
       "expires_other": "Mwaliko huu utaisha baada ya siku {{count}}.",
       "expires_after": "Baada ya hapo, utahitaji kuomba mwaliko mpya kutoka kwa msimamizi wako.",
-      "ignore": "Ikiwa hukutarajia mwaliko huu, unaweza kupuuza barua pepe hii bila wasiwasi. Hakuna akaunti itakayofunguliwa bila hatua yako."
+      "ignore": "Ikiwa hukutarajia mwaliko huu, unaweza kupuuza barua pepe hii bila wasiwasi. Hakuna akaunti itakayofunguliwa bila hatua yako.",
+      "courses": "Utafundisha:"
     },
     "course_assignment": {
       "subject": "Umepangiwa kufundisha {{course}}",
@@ -823,7 +824,8 @@
     },
     "invitation_accepted": {
       "title": "{{name}} amejiunga na {{school}}",
-      "body": "{{name}} amekubali mwaliko wako na amejiunga kama {{role}}."
+      "body": "{{name}} amekubali mwaliko wako na amejiunga kama {{role}}.",
+      "teaches": "Sasa anafundisha: {{courses}}."
     },
     "due_soon": {
       "title_single": "Inakaribia muda wake: {{title}}",
@@ -1026,6 +1028,15 @@
     "enrollment_allowed": {
       "title": "Unaweza kujisajili katika {{course}}",
       "body": "{{school}} imekuruhusu. Lipa {{amount}} ili ukamilishe usajili wako katika {{course}}."
+    },
+    "courses_assigned": {
+      "title_one": "Una darasa {{count}}",
+      "title_other": "Una madarasa {{count}}",
+      "body": "Sasa wewe ni mwalimu wa {{courses}}: orodha za wanafunzi, alama na mahudhurio viko kwenye dashibodi yako."
+    },
+    "invited_courses_left": {
+      "title": "{{name}} amejiunga, lakini kozi kadhaa zinakuhitaji",
+      "body": "Kozi hizi zilikuwa kwenye mwaliko wa {{name}} lakini hakupewa, kwa sababu mtu mwingine anazifundisha sasa au kwa sababu {{name}} anasoma humo: {{courses}}."
     }
   },
   "zelle": {

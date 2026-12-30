@@ -48,7 +48,7 @@
   "teacher": {
     "s1": {
       "title": "Karibu, Mwalimu! 📚",
-      "description": "Ziara hii fupi inakuonyesha zana utakazotumia kila siku kufundisha, kusahihisha na kuwasiliana na wanafunzi wako."
+      "description": "Ziara hii fupi inaanza na madarasa yako, kisha inakuonyesha zana utakazotumia kila siku kufundisha, kusahihisha na kuwasiliana na wanafunzi wako."
     },
     "s2": {
       "title": "Muhtasari wa ufundishaji wako",
@@ -58,7 +58,7 @@
     "s3": {
       "title": "Kozi zako",
       "description": "Sehemu ya Kozi zangu hufunguka kwenye upau wa pembeni kuonyesha kila kozi unayofundisha. Bofya kozi ili kusimamia masomo, nyenzo na wanafunzi wake.",
-      "tip": "Ongeza nyenzo za somo kwenye ukurasa wa kozi chini ya kichupo cha Nyenzo."
+      "tip": "Ongeza masomo chini ya Moduli na faili chini ya Rasilimali kwenye ukurasa wa kozi."
     },
     "s4": {
       "title": "Unda na sahihisha kazi",
@@ -67,8 +67,8 @@
     },
     "s5": {
       "title": "Daftari la alama",
-      "description": "Daftari la alama linakupa jedwali kamili la alama za kila mwanafunzi kwa kazi zote. Hariri alama moja kwa moja kwenye visanduku.",
-      "tip": "Bofya kisanduku kuweka au kubadilisha alama. Mabadiliko huhifadhiwa kiotomatiki."
+      "description": "Daftari la alama linakupa mwonekano kamili wa alama za kila mwanafunzi kwa kazi zote za kozi.",
+      "tip": "Bofya kisanduku kuweka au kubadilisha alama, kisha uihifadhi. Mwanafunzi hujulishwa."
     },
     "s6": {
       "title": "Rasilimali na nyenzo",
@@ -77,7 +77,18 @@
     },
     "s7": {
       "title": "Uko tayari kufundisha! 🌟",
-      "description": "Darasa lako liko tayari. Unahitaji msaada kuhusu jambo fulani? Bofya kitufe cha ? wakati wowote kufungua Kituo cha msaada."
+      "description": "Anza kwa kufungua mojawapo ya kozi zako na kuongeza somo la kwanza. Unaweza kuona ziara hii tena, na kupata miongozo ya hatua kwa hatua, kwa kitufe cha ? wakati wowote."
+    },
+    "classes": {
+      "title": "Madarasa yako yako tayari",
+      "description_one": "Shule yako tayari imekupa kozi {{count}}. Ifungue chini ya Kozi zangu uone wanafunzi wake, uongeze masomo na uanze kufundisha.",
+      "description_other": "Shule yako tayari imekupa kozi {{count}}. Fungua mojawapo chini ya Kozi zangu uone wanafunzi wake, uongeze masomo na uanze kufundisha.",
+      "tip": "Shule yako ikikupa kozi nyingine, utapata arifa nayo itaonekana hapa yenyewe."
+    },
+    "noClasses": {
+      "title": "Madarasa yako yataonekana hapa",
+      "description": "Shule yako bado haijakupa kozi. Huhitaji kufanya chochote: ikikupa, utapata arifa na kozi itaonekana chini ya Kozi zangu.",
+      "tip": "Ulitarajia darasa tayari? Mwandikie msimamizi wa shule yako kupitia Ujumbe."
     }
   },
   "student": {

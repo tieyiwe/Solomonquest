@@ -48,7 +48,7 @@
   "teacher": {
     "s1": {
       "title": "Bienvenue, enseignant ! 📚",
-      "description": "Cette visite rapide vous présente les outils que vous utiliserez chaque jour pour enseigner, noter et communiquer avec vos élèves."
+      "description": "Cette visite rapide commence par vos cours, puis présente les outils que vous utiliserez chaque jour pour enseigner, noter et communiquer avec vos élèves."
     },
     "s2": {
       "title": "Aperçu de votre enseignement",
@@ -58,7 +58,7 @@
     "s3": {
       "title": "Vos cours",
       "description": "La section Mes cours se déplie dans la barre latérale pour lister chaque cours que vous enseignez. Cliquez sur un cours pour gérer ses leçons, supports et élèves inscrits.",
-      "tip": "Ajoutez des supports dans la page du cours, sous l'onglet Supports."
+      "tip": "Ajoutez des leçons dans Modules et des fichiers dans Ressources sur la page du cours."
     },
     "s4": {
       "title": "Créez et notez des devoirs",
@@ -67,8 +67,8 @@
     },
     "s5": {
       "title": "Le carnet de notes",
-      "description": "Le carnet de notes offre une vue complète des notes de chaque élève pour tous les devoirs. Modifiez les notes directement dans les cellules.",
-      "tip": "Cliquez sur une cellule pour saisir ou modifier une note. Les changements sont enregistrés automatiquement."
+      "description": "Le carnet de notes offre une vue complète des notes de chaque élève pour tous les devoirs d'un cours.",
+      "tip": "Cliquez sur une cellule pour saisir ou modifier une note, puis enregistrez-la. L'élève est prévenu."
     },
     "s6": {
       "title": "Ressources et supports",
@@ -77,7 +77,19 @@
     },
     "s7": {
       "title": "Prêt à enseigner ! 🌟",
-      "description": "Votre classe est prête. Besoin d'aide sur un point précis ? Cliquez sur le bouton ? à tout moment pour ouvrir le Centre d'aide."
+      "description": "Commencez par ouvrir un de vos cours et y ajouter une première leçon. Le bouton ? vous permet de revoir cette visite et de trouver des guides pas à pas à tout moment."
+    },
+    "classes": {
+      "title": "Vos cours sont prêts",
+      "description_one": "Votre école vous a déjà attribué {{count}} cours. Ouvrez-le dans Mes cours pour voir ses élèves, ajouter des leçons et commencer à enseigner.",
+      "description_other": "Votre école vous a déjà attribué {{count}} cours. Ouvrez-en un dans Mes cours pour voir ses élèves, ajouter des leçons et commencer à enseigner.",
+      "description_many": "Votre école vous a déjà attribué {{count}} cours. Ouvrez-en un dans Mes cours pour voir ses élèves, ajouter des leçons et commencer à enseigner.",
+      "tip": "Quand l'école vous attribue un autre cours, vous recevez une notification et il apparaît ici tout seul."
+    },
+    "noClasses": {
+      "title": "Vos cours apparaîtront ici",
+      "description": "Votre école ne vous a pas encore attribué de cours. Vous n'avez rien à faire : le moment venu, vous recevrez une notification et le cours apparaîtra dans Mes cours.",
+      "tip": "Vous attendiez déjà un cours ? Écrivez à l'administrateur de l'école depuis Messages."
     }
   },
   "student": {

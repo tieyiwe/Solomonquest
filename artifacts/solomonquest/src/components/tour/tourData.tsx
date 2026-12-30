@@ -262,7 +262,14 @@ function teacherLinks() {
   ];
 }
 
-export function teacherTourSteps(): TourStep[] {
+/**
+ * `courses`: the classes they have already. A teacher is often invited with
+ * their classes chosen (components/admin/InviteCourses.tsx), so the first thing
+ * they see is those; one without any learns that nothing is wrong.
+ */
+export function teacherTourSteps(courses?: string[]): TourStep[] {
+  const named = (courses ?? []).slice(0, 3);
+  const mine = !courses ? "s3" : courses.length ? "classes" : "noClasses";
   return [
   {
     title: t("tour.teacher.s1.title"),
@@ -276,6 +283,38 @@ export function teacherTourSteps(): TourStep[] {
           <div className="absolute -top-2 -right-2 h-8 w-8 bg-gold text-gold-foreground shadow-sm rounded-full flex items-center justify-center">
             <Sparkles className="h-4 w-4" aria-hidden="true" />
           </div>
+        </div>
+      </div>
+    ),
+  },
+  {
+    title: t(`tour.teacher.${mine}.title`),
+    description: mine === "classes" ? t("tour.teacher.classes.description", { count: courses!.length }) : t(`tour.teacher.${mine}.description`),
+    tip: t(`tour.teacher.${mine}.tip`),
+    illustration: (
+      <div className="flex h-full gap-2">
+        <MiniSidebar links={teacherLinks()} active={1} />
+        <div className="flex-1 bg-muted/50 rounded-r-lg p-3 flex flex-col gap-2">
+          <p className="text-[10px] font-semibold text-foreground/80">{t("nav.myCourses")}</p>
+          {mine === "noClasses" ? (
+            <p className="rounded-lg border border-dashed border-border bg-card p-3 text-center text-[10px] text-muted-foreground">{t("teacher.overview.noCourses")}</p>
+          ) : named.length ? (
+            <div className="flex flex-col gap-1.5" data-testid="tour-classes">
+              {named.map((name, i) => (
+                <div key={i} className="flex items-center gap-2 rounded-lg border border-border bg-card p-2 shadow-sm">
+                  <BookOpen className="h-3 w-3 shrink-0 text-primary" />
+                  <span className="truncate text-[10px] text-foreground/80">{name}</span>
+                </div>
+              ))}
+            </div>
+          ) : (
+          <MiniTable rows={[
+            [t("tour.demo.course"), t("tour.demo.students")],
+            [t("tour.demo.maths101"), t("tour.demo.enrolled", { count: 32 })],
+            [t("tour.demo.englishLit"), t("tour.demo.enrolled", { count: 28 })],
+            [t("tour.demo.physicsA"), t("tour.demo.enrolled", { count: 19 })],
+          ]} />
+          )}
         </div>
       </div>
     ),
@@ -295,25 +334,6 @@ export function teacherTourSteps(): TourStep[] {
             <MiniCard title={t("tour.demo.students")} value="94" color="text-primary" />
             <MiniCard title={t("tour.demo.thisWeek")} value="3 ✓" color="text-success" />
           </div>
-        </div>
-      </div>
-    ),
-  },
-  {
-    title: t("tour.teacher.s3.title"),
-    description: t("tour.teacher.s3.description"),
-    tip: t("tour.teacher.s3.tip"),
-    illustration: (
-      <div className="flex h-full gap-2">
-        <MiniSidebar links={teacherLinks()} active={1} />
-        <div className="flex-1 bg-muted/50 rounded-r-lg p-3 flex flex-col gap-2">
-          <p className="text-[10px] font-semibold text-foreground/80">{t("nav.myCourses")}</p>
-          <MiniTable rows={[
-            [t("tour.demo.course"), t("tour.demo.students")],
-            [t("tour.demo.maths101"), t("tour.demo.enrolled", { count: 32 })],
-            [t("tour.demo.englishLit"), t("tour.demo.enrolled", { count: 28 })],
-            [t("tour.demo.physicsA"), t("tour.demo.enrolled", { count: 19 })],
-          ]} />
         </div>
       </div>
     ),
@@ -709,9 +729,9 @@ export function staffTourSteps(): TourStep[] {
 }
 
 
-export function getTourSteps(role?: UserRole | null): TourStep[] {
+export function getTourSteps(role?: UserRole | null, courses?: string[]): TourStep[] {
   if (role === "admin" || role === "super_admin") return adminTourSteps();
-  if (role === "teacher") return teacherTourSteps();
+  if (role === "teacher") return teacherTourSteps(courses);
   if (role === "staff") return staffTourSteps();
   if (role === "parent") return parentTourSteps();
   return studentTourSteps();

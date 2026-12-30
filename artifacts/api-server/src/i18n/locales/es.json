@@ -69,7 +69,8 @@
       "expires_one": "Esta invitación vence en {{count}} día.",
       "expires_other": "Esta invitación vence en {{count}} días.",
       "expires_after": "Después de eso, tendrás que pedirle una nueva a tu administrador.",
-      "ignore": "Si no esperabas esta invitación, puedes ignorar este correo sin problema. No se creará ninguna cuenta sin tu acción."
+      "ignore": "Si no esperabas esta invitación, puedes ignorar este correo sin problema. No se creará ninguna cuenta sin tu acción.",
+      "courses": "Impartirás:"
     },
     "course_assignment": {
       "subject": "Se te asignó el curso {{course}}",
@@ -825,7 +826,8 @@
     },
     "invitation_accepted": {
       "title": "{{name}} se unió a {{school}}",
-      "body": "{{name}} aceptó tu invitación y se unió como {{role}}."
+      "body": "{{name}} aceptó tu invitación y se unió como {{role}}.",
+      "teaches": "Ahora imparte: {{courses}}."
     },
     "due_soon": {
       "title_single": "Vence pronto: {{title}}",
@@ -1028,6 +1030,16 @@
     "enrollment_allowed": {
       "title": "Puede matricularse en {{course}}",
       "body": "{{school}} le ha aceptado. Pague {{amount}} para terminar su matrícula en {{course}}."
+    },
+    "courses_assigned": {
+      "title_one": "Tienes {{count}} clase",
+      "title_other": "Tienes {{count}} clases",
+      "title_many": "Tienes {{count}} clases",
+      "body": "Ahora eres el docente de {{courses}}: las listas de estudiantes, las calificaciones y la asistencia están en tu panel."
+    },
+    "invited_courses_left": {
+      "title": "{{name}} se unió, pero algunos cursos te necesitan",
+      "body": "Estos cursos estaban en la invitación de {{name}} pero no se le asignaron, porque ahora los imparte otra persona o porque {{name}} estudia en ellos: {{courses}}."
     }
   },
   "zelle": {

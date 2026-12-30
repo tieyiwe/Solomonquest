@@ -1,4 +1,5 @@
 import { LoadFailed } from "@/components/common/States";
+import { InviteCoursesPicker, invitedTo, useTeacherInvites, useTeacherInvitesChanged } from "@/components/admin/InviteCourses";
 import { PrerequisiteFields, prerequisiteProblem, readPrerequisite, savedChoice, type PrerequisiteValue } from "@/components/admin/PrerequisiteFields";
 import { okJson } from "@/lib/okJson";
 import { useState, useEffect } from "react";
@@ -691,6 +692,19 @@ function CourseFormDialog({
       : defaultForm
   );
   const { data: allCourses, isError: coursesFailed, refetch: refetchCourses } = useListCourses();
+  // Teachers invited but not here yet: chosen like any other, they get the course when they accept.
+  const { data: invites } = useTeacherInvites(open);
+  const invitesChanged = useTeacherInvitesChanged();
+  const invitedNow = form.teacherId ? undefined : invitedTo(invites, course?.id);
+  const [invitedChoice, setInvitedChoice] = useState<string | null>(null);
+  const invitedId = invitedChoice ?? invitedNow?.id ?? "";
+  /** After the course is saved. Says so when it failed: the course itself is safe. */
+  const saveInvited = async (courseId: string) => {
+    if (invitedChoice === null || invitedId === (invitedTo(invites, course?.id)?.id ?? "")) return;
+    const res = await apiFetch(`/api/courses/${courseId}/invited-teacher`, { method: "PUT", body: JSON.stringify({ invitationId: invitedId || null }) }).catch(() => null);
+    if (!res?.ok) toast.warning(t("admin.inviteCourses.notSavedOnCourse"), { description: (await res?.json().catch(() => null))?.error });
+    void invitesChanged();
+  };
   const [isSaving, setIsSaving] = useState(false);
   // How people pay to enroll in a new stand-alone course (admins set prices).
   const { user } = useAuth();
@@ -832,6 +846,7 @@ function CourseFormDialog({
         { data: publishAfterPricing ? { ...corePayload, isPublished: false } : corePayload },
         {
           onSuccess: async (created) => {
+            if (created?.id) await saveInvited(String(created.id));
             if (pricingFor && created?.id) {
               let priced = false;
               try {
@@ -872,6 +887,7 @@ function CourseFormDialog({
           // Switched off, the times stay for the next time it is switched on.
           ...(form.isLive ? { class_date: form.classDate || null, class_start_time: form.classStartTime || null, class_end_time: form.classEndTime || null } : {}),
         });
+        await saveInvited(course.id);
         toast.success(t("admin.courses.updated"));
         queryClient.invalidateQueries({ queryKey: getListCoursesQueryKey() });
         onOpenChange(false);
@@ -1064,7 +1080,14 @@ function CourseFormDialog({
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="admincourses-assign-teacher">{t("admin.courses.assignTeacher")}</Label>
-            <Select value={form.teacherId} onValueChange={(v) => set("teacherId", v)}>
+            <Select
+              value={invitedId ? `invite:${invitedId}` : form.teacherId}
+              onValueChange={(v) => {
+                const invited = v.startsWith("invite:");
+                setInvitedChoice(invited ? v.slice(7) : "");
+                set("teacherId", invited ? "" : v);
+              }}
+            >
               <SelectTrigger id="admincourses-assign-teacher">
                 <SelectValue placeholder={t("admin.courses.selectTeacher")} />
               </SelectTrigger>
@@ -1076,8 +1099,14 @@ function CourseFormDialog({
                     {tc.firstName} {tc.lastName} {tc.email ? `(${tc.email})` : ""}
                   </SelectItem>
                 ))}
+                {(invites ?? []).map((i) => (
+                  <SelectItem key={i.id} value={`invite:${i.id}`}>
+                    {t("admin.inviteCourses.invitedOption", { email: i.email })}
+                  </SelectItem>
+                ))}
               </SelectContent>
             </Select>
+            {invitedId && <p className="text-xs text-muted-foreground" data-testid="course-invited-note">{t("admin.inviteCourses.invitedNote")}</p>}
           </div>
 
           <div className="space-y-1.5">
@@ -1177,6 +1206,8 @@ function CourseFormDialog({
 
 function InviteTeacherDialog() {
   const [open, setOpen] = useState(false);
+  const [courseIds, setCourseIds] = useState<string[]>([]);
+  const invitesChanged = useTeacherInvitesChanged();
   const [email, setEmail] = useState("");
   const [loading, setLoading] = useState(false);
 
@@ -1196,7 +1227,7 @@ function InviteTeacherDialog() {
           "Content-Type": "application/json",
           Authorization: `Bearer ${session?.access_token}`,
         },
-        body: JSON.stringify({ email: email.trim(), role: "teacher" }),
+        body: JSON.stringify({ email: email.trim(), role: "teacher", courseIds: courseIds.length ? courseIds : undefined }),
       });
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
@@ -1206,6 +1237,8 @@ function InviteTeacherDialog() {
       if ((await res.json().catch(() => null))?.emailed === false) toast.warning(t("admin.users.invitationNotSent"));
       else toast.success(t("admin.courses.invitationSent", { email: email.trim() }));
       setEmail("");
+      setCourseIds([]);
+      void invitesChanged();
       setOpen(false);
     } catch (err: any) {
       toast.error(err.message || t("admin.courses.inviteFailed"));
@@ -1222,7 +1255,7 @@ function InviteTeacherDialog() {
           {t("admin.courses.inviteTeacher")}
         </Button>
       </DialogTrigger>
-      <DialogContent className="sm:max-w-sm">
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-md">
         <DialogHeader>
           <DialogTitle>{t("admin.courses.inviteTeacher")}</DialogTitle>
         </DialogHeader>
@@ -1240,6 +1273,7 @@ function InviteTeacherDialog() {
               onKeyDown={(e) => e.key === "Enter" && handleInvite()}
             />
           </div>
+          {open && <InviteCoursesPicker value={courseIds} onChange={setCourseIds} />}
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={() => setOpen(false)} disabled={loading}>
@@ -1263,6 +1297,7 @@ export default function AdminCourses() {
 
   const { data: courses, isLoading, isError: listFailed, refetch: refetchList } = useListCourses();
   const { data: programs } = useListPrograms();
+  const { data: teacherInvites } = useTeacherInvites();
   const deleteCourse = useDeleteCourse();
   const [recordsInfo, setRecordsInfo] = useState<CourseRecordsInfo | null>(null);
 
@@ -1421,6 +1456,10 @@ export default function AdminCourses() {
                               <Users className="h-3.5 w-3.5 text-muted-foreground" />
                               <span>{course.teacherName}</span>
                             </div>
+                          ) : invitedTo(teacherInvites, course.id) ? (
+                            <span className="block max-w-[14rem] text-sm text-muted-foreground" data-testid="course-invited">
+                              {t("admin.inviteCourses.invitedOption", { email: invitedTo(teacherInvites, course.id)!.email })}
+                            </span>
                           ) : (
                             <span className="text-sm text-muted-foreground italic">{t("admin.courses.unassigned")}</span>
                           )}

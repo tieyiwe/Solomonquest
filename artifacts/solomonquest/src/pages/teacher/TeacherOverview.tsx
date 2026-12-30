@@ -565,7 +565,7 @@ export default function TeacherOverview() {
       {/* This page has its own shell instead of TeacherLayout, so the
           first-login tour (and Help Center's "Start tour") never ran on the
           page teachers land on. */}
-      {showTour && <TourOverlay role="teacher" onClose={closeTour} />}
+      {showTour && <TourOverlay role="teacher" onClose={closeTour} courses={coursesLoading || failed ? undefined : courses.map((c) => c.title)} />}
     </div>
   );
 }

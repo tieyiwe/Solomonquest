@@ -2160,5 +2160,22 @@
       "choose": "Choose a course",
       "none": "There is no other course to choose yet."
     }
+  },
+  "inviteCourses": {
+    "label": "Courses they will teach (optional)",
+    "hint": "They become the teacher of these courses when they accept, and not before. You don't have to come back.",
+    "none": "There are no courses yet. You can add them to the invitation later.",
+    "noMatch": "No course matches.",
+    "taught": "Already taught by {{name}}",
+    "alsoInvited": "Also on the invitation of {{email}}: whoever accepts first gets it.",
+    "chosen_one": "{{count}} course chosen",
+    "chosen_other": "{{count}} courses chosen",
+    "dialogTitle": "Courses for {{email}}",
+    "saved": "Courses saved on the invitation",
+    "willTeach": "Will teach: {{courses}}",
+    "choose": "Choose their courses",
+    "invitedOption": "Invited: {{email}}",
+    "invitedNote": "Not here yet. They become the teacher of this course when they accept their invitation.",
+    "notSavedOnCourse": "The course is saved, but not its invited teacher."
   }
 }

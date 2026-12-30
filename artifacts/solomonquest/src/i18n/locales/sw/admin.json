@@ -2160,5 +2160,22 @@
       "choose": "Chagua kozi",
       "none": "Bado hakuna kozi nyingine ya kuchagua."
     }
+  },
+  "inviteCourses": {
+    "label": "Kozi atakazofundisha (si lazima)",
+    "hint": "Atakuwa mwalimu wa kozi hizi akikubali, si kabla. Huhitaji kurudi hapa.",
+    "none": "Hakuna kozi bado. Unaweza kuziongeza kwenye mwaliko baadaye.",
+    "noMatch": "Hakuna kozi inayolingana.",
+    "taught": "Tayari inafundishwa na {{name}}",
+    "alsoInvited": "Pia ipo kwenye mwaliko wa {{email}}: atakayekubali kwanza ndiye atakayeipata.",
+    "chosen_one": "Kozi {{count}} imechaguliwa",
+    "chosen_other": "Kozi {{count}} zimechaguliwa",
+    "dialogTitle": "Kozi za {{email}}",
+    "saved": "Kozi zimehifadhiwa kwenye mwaliko",
+    "willTeach": "Atafundisha: {{courses}}",
+    "choose": "Chagua kozi zake",
+    "invitedOption": "Amealikwa: {{email}}",
+    "invitedNote": "Bado hajajiunga. Atakuwa mwalimu wa kozi hii akikubali mwaliko wake.",
+    "notSavedOnCourse": "Kozi imehifadhiwa, lakini si mwalimu aliyealikwa."
   }
 }

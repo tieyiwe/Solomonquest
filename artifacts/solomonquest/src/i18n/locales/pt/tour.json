@@ -48,7 +48,7 @@
   "teacher": {
     "s1": {
       "title": "Boas-vindas, professor(a)! 📚",
-      "description": "Este tour rápido apresenta as ferramentas que você vai usar todos os dias para ensinar, corrigir e se comunicar com seus alunos."
+      "description": "Este tour rápido começa pelas suas turmas e depois mostra as ferramentas que você vai usar todos os dias para ensinar, corrigir e se comunicar com seus alunos."
     },
     "s2": {
       "title": "Visão geral do seu ensino",
@@ -58,7 +58,7 @@
     "s3": {
       "title": "Seus cursos",
       "description": "A seção Meus cursos se expande na barra lateral com cada curso que você leciona. Clique em um curso para gerenciar aulas, materiais e alunos matriculados.",
-      "tip": "Adicione materiais na página do curso, na aba Materiais."
+      "tip": "Adicione aulas em Módulos e arquivos em Recursos na página do curso."
     },
     "s4": {
       "title": "Crie e corrija tarefas",
@@ -67,8 +67,8 @@
     },
     "s5": {
       "title": "O boletim de notas",
-      "description": "O boletim mostra uma tabela completa com as notas de cada aluno em todas as tarefas. Edite as notas diretamente nas células.",
-      "tip": "Clique em uma célula para lançar ou alterar uma nota. As alterações são salvas automaticamente."
+      "description": "O diário de notas mostra uma visão completa das notas de cada aluno em todas as tarefas de um curso.",
+      "tip": "Clique em uma célula para lançar ou alterar uma nota e salve. O aluno é avisado."
     },
     "s6": {
       "title": "Recursos e materiais",
@@ -77,7 +77,19 @@
     },
     "s7": {
       "title": "Pronto para ensinar! 🌟",
-      "description": "Sua sala de aula está pronta. Precisa de ajuda com algo específico? Clique no botão ? a qualquer momento para abrir a Central de ajuda."
+      "description": "Comece abrindo um dos seus cursos e adicionando a primeira aula. Você pode rever este tour e encontrar guias passo a passo no botão ? a qualquer momento."
+    },
+    "classes": {
+      "title": "Suas turmas estão prontas",
+      "description_one": "Sua escola já atribuiu {{count}} curso a você. Abra-o em Meus cursos para ver os alunos, adicionar aulas e começar a ensinar.",
+      "description_other": "Sua escola já atribuiu {{count}} cursos a você. Abra um deles em Meus cursos para ver os alunos, adicionar aulas e começar a ensinar.",
+      "description_many": "Sua escola já atribuiu {{count}} cursos a você. Abra um deles em Meus cursos para ver os alunos, adicionar aulas e começar a ensinar.",
+      "tip": "Quando a escola lhe der outro curso, você recebe uma notificação e ele aparece aqui sozinho."
+    },
+    "noClasses": {
+      "title": "Suas turmas vão aparecer aqui",
+      "description": "Sua escola ainda não atribuiu um curso a você. Não há nada a fazer: quando isso acontecer, você recebe uma notificação e o curso aparece em Meus cursos.",
+      "tip": "Já esperava uma turma? Escreva ao administrador da escola em Mensagens."
     }
   },
   "student": {
