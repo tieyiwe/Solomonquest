@@ -23,6 +23,9 @@ export const SEVERAL_ROLES = {
 /** The database refused: they became the owner between the check and the write. */
 export const becameOwner = (err: unknown): boolean => /owns_school/.test((err as Error | undefined)?.message ?? "");
 
+/** The database refused: another role was given to them between the check and the write. */
+export const gotAnotherRole = (err: unknown): boolean => /several_roles/.test((err as Error | undefined)?.message ?? "");
+
 /**
  * Answers 409 (and returns true) when `role` would take the owner of a live
  * school off admin there (`schoolId`: where the change applies). An archived

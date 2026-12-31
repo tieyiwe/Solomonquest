@@ -124,6 +124,11 @@ begin
    where user_id = p_user and school_id = p_school
      for update;
   v_member := found;
+  -- Only for someone with one role: a second one given a moment ago would be
+  -- taken away with nobody having seen it (sq_set_member_roles sets them all).
+  if (select count(*) from public.school_member_roles where user_id = p_user and school_id = p_school) > 1 then
+    raise exception 'several_roles';
+  end if;
   if not v_member then
     -- Working here without a membership row (older data): the profile counts.
     if v_current.school_id is distinct from p_school then

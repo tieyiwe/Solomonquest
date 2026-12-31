@@ -48,6 +48,14 @@ export async function coursesOf(schoolId: string, ids: string[]): Promise<Invite
   return (await withoutHiddenCourses(rows as Record<string, unknown>[], "id")) as unknown as InviteCourse[];
 }
 
+/** Of an invitation's courses, those it can still give: without a teacher, or already this person's. */
+export async function coursesStillOffered(invitation: Record<string, unknown>): Promise<InviteCourse[]> {
+  const courses = await coursesOf(invitation.school_id as string, invitedCourseIds(invitation));
+  if (!courses.some((c) => c.teacher_id)) return courses;
+  const account = (await findAccountByEmail(String(invitation.email)))?.id ?? null;
+  return courses.filter((c) => !c.teacher_id || c.teacher_id === account);
+}
+
 /** What an admin chose, checked: this school's courses, without a teacher, and not one the person studies in. */
 export async function readInviteCourses(schoolId: string, email: string, raw: unknown): Promise<{ ok: true; ids: string[] } | { ok: false; status: number; body: { code: string; error: string } }> {
   if (raw === undefined || raw === null) return { ok: true, ids: [] };
@@ -147,15 +155,39 @@ export function tellCoursesLeft(invitation: Record<string, unknown>, name: strin
 
 /** Writes an open teacher invitation's courses. false: it was used, or deleted, meanwhile. */
 export async function writeInviteCourses(invitationId: string, schoolId: string, ids: string[]): Promise<boolean> {
-  const rows = must(await supabaseAdmin
+  const rows = must(await openInvite(invitationId, schoolId, ids));
+  return !!rows?.length;
+}
+
+/**
+ * Puts one course on an open teacher invitation, or takes it off, and leaves
+ * the others: written only over what was read, so that two admins choosing at
+ * once (on two servers) both have their course on it. "full": it has as many
+ * as an invitation may have.
+ */
+export async function changeInviteCourse(invitationId: string, schoolId: string, courseId: string, on: boolean): Promise<"done" | "full" | "closed"> {
+  for (let i = 0; i < 10; i++) {
+    const row = must(await supabaseAdmin.from("invitations").select("role, status, course_ids").eq("id", invitationId).eq("school_id", schoolId).maybeSingle());
+    if (!row || row.status !== "pending" || row.role !== "teacher") return "closed";
+    const ids = invitedCourseIds(row);
+    if (ids.includes(courseId) === on) return "done";
+    if (on && ids.length >= MAX_COURSES) return "full";
+    const write = openInvite(invitationId, schoolId, on ? [...ids, courseId] : ids.filter((x) => x !== courseId));
+    const rows = must(await (row.course_ids === null ? write.is("course_ids", null) : write.eq("course_ids", JSON.stringify(row.course_ids))));
+    if (rows?.length) return "done";
+  }
+  throw new Error("the invitation's courses kept changing");
+}
+
+function openInvite(invitationId: string, schoolId: string, ids: string[]) {
+  return supabaseAdmin
     .from("invitations")
     .update({ course_ids: ids.length ? ids : null })
     .eq("id", invitationId)
     .eq("school_id", schoolId)
     .eq("role", "teacher")
     .eq("status", "pending")
-    .select("id"));
-  return !!rows?.length;
+    .select("id");
 }
 
 /** The school's teacher invitations still open today. */

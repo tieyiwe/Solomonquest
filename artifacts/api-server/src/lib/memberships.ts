@@ -123,14 +123,14 @@ export async function switchRole(userId: string, schoolId: string, role: Members
 }
 
 export type SetRolesResult =
-  | { result: "ok"; before: MembershipRole[]; roles: MembershipRole[]; added: MembershipRole[]; removed: MembershipRole[]; using: MembershipRole }
+  | { result: "ok"; before: MembershipRole[]; roles: MembershipRole[]; added: MembershipRole[]; removed: MembershipRole[]; using: MembershipRole; ended?: true }
   | { result: "not_member" }
   | { result: "changed"; roles: MembershipRole[] };
 
 /**
  * Everything someone is in ONE school, with what was chosen for each role, in
- * one step (sq_set_member_roles). A parent's links end before the role does,
- * and open invitations for a role just taken away are closed after. Throws
+ * one step (sq_set_member_roles), with what a role that goes had given: a
+ * parent's links and open invitations too. Throws
  * "owns_school" when the school's owner would stop being its admin.
  */
 export async function setMemberRoles(
@@ -153,13 +153,24 @@ export async function setMemberRoles(
   invalidateCachedProfile(userId);
   if (error) throw new Error(error.message);
   const r = data as SetRolesResult;
-  if (r.result === "ok") {
+  // A several-roles.sql from before it did these itself ("ended").
+  if (r.result === "ok" && !r.ended) {
     // Asked of what is true now, not of what this change took: a try that
     // stopped here is finished by doing it again.
     if (!r.roles.includes("parent")) await endSchoolParentLinks(userId, schoolId);
     if (r.removed.length) await closeOpenInvitationsOf(userId, schoolId);
   }
   return r;
+}
+
+/**
+ * Someone who comes back from the platform's team has the school role they are
+ * given now, and only that: those they held before it had stayed in the
+ * database, and an admin's came back with a student's. Throws when it failed.
+ */
+export async function onlyRole(userId: string, schoolId: string, role: MembershipRole): Promise<void> {
+  await upsertMembership(userId, schoolId, role, { orThrow: true });
+  if (((await rolesHeldBy(userId)).get(schoolId)?.length ?? 0) > 1) await setMemberRoles(userId, schoolId, [role]);
 }
 
 /**

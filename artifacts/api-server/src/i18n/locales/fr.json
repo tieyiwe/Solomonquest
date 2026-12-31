@@ -48,6 +48,7 @@
       "ignore": "Si vous n'attendiez pas cette invitation, vous pouvez ignorer cet e-mail — aucun compte ne sera créé sans votre action."
     },
     "invite": {
+      "an_admin": "L'administration",
       "subject": "Vous êtes invité(e) à rejoindre {{school}} sur SolomonQuest",
       "heading": "Vous êtes invité(e) à rejoindre {{school}} !",
       "intro": "{{inviter}} vous invite à rejoindre {{school}} sur SolomonQuest en tant que {{role}}.",

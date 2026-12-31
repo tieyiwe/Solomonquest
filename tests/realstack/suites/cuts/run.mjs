@@ -51,6 +51,22 @@ await check("access: somebody deleted can't come back with an older invitation, 
     await whole(name, { again: null, atLeast: 4, check: () => n(`select count(*) from profiles where id = '${u("s1")}'`) === 0 && n(`select count(*) from invitations where email = 's1@x.test' and status = 'pending' and expires_at > now()`) > 0 && "gone, with an invitation that still opens" });
   }
 });
+await check("access: staff who accept a teacher's invitation have both roles and the classes, and everyone hears it once, once accepted again", () => whole("staff accepts a teacher's courses", {
+  ignore: /^(notification_events|chat_channel_members|chat_channels|health|platform_|notifications)/, atLeast: 6,
+  check: () => [
+    one(`select string_agg(role, ',' order by role) from school_member_roles where user_id = '${u("staffA")}' and school_id = '${u("sA")}'`) !== "staff,teacher" && "not both roles",
+    n(`select count(*) from courses where teacher_id = '${u("staffA")}'`) !== 2 && "not both classes",
+    n(`select count(*) from notifications where user_id = '${u("staffA")}' and type = 'role_changed'`) > 1 && "told twice",
+  ],
+}));
+await check("access: roles chosen for somebody are all of it or nothing, though nobody chooses them again", () => whole("roles chosen", {
+  again: null, atLeast: 1,
+  check: () => {
+    const roles = one(`select string_agg(role, ',' order by role) from school_member_roles where user_id = '${u("tA2")}' and school_id = '${u("sA")}'`);
+    const left = one(`select concat_ws(',', (select 'courses' from courses where teacher_id = '${u("tA2")}' limit 1), (select 'child' from parent_student_links where parent_id = '${u("tA2")}'), (select 'invitation' from invitations where email = 'ta2@x.test' and expires_at > now()), (select 'no choice' where not exists (select 1 from school_member_privileges where user_id = '${u("tA2")}')))`);
+    return roles === "staff,student" ? left && `the roles are new, and still: ${left}` : roles !== "parent,teacher" && `half: ${roles}`;
+  },
+}));
 await check("import: the parents named for a student are linked or invited, however the student's joining was cut off", () => whole("accept student", {
   from: 14,
   check: () => [

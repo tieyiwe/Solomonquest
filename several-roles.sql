@@ -71,7 +71,8 @@ revoke execute on function public.sq_member_roles_follow() from public, anon, au
 -- Everyone who has a role today holds it, since they joined: a school that
 -- comes back without its owner is given to its longest-standing admin.
 insert into public.school_member_roles (user_id, school_id, role, created_at)
-select m.user_id, m.school_id, m.role, m.created_at from public.school_memberships m
+select m.user_id, m.school_id, m.role, coalesce(m.created_at, now()) from public.school_memberships m
+where m.role in ('admin', 'teacher', 'staff', 'student', 'parent')
 on conflict do nothing;
 
 -- ─── 2. Privileges chosen for one person, per role ──────────────────────────
@@ -179,6 +180,12 @@ begin
   if not found or coalesce(v_current.role, '') in ('super_admin', 'platform_supervisor') then
     return null;
   end if;
+  -- Working here without a membership row (older data): what they are now is
+  -- one of their roles too, or the new one took its place.
+  if v_current.school_id = p_school and v_current.role in ('admin', 'teacher', 'staff', 'student', 'parent') then
+    insert into public.school_memberships (user_id, school_id, role) values (p_user, p_school, v_current.role)
+    on conflict (user_id, school_id) do nothing;
+  end if;
   v_held := exists (select 1 from public.school_member_roles where user_id = p_user and school_id = p_school and role = p_role);
   insert into public.school_memberships (user_id, school_id, role) values (p_user, p_school, p_role)
   on conflict (user_id, school_id) do nothing;
@@ -209,7 +216,8 @@ $$;
 -- p_expected: the roles the person choosing was shown (null: not checked); when
 -- they are no longer that, nothing changes and the answer says 'changed'.
 -- What a role gave ends with it: a teacher's courses, a student's enrolments
--- (their grades and work stay), Test Mode.
+-- (their grades and work stay), a parent's children, Test Mode, and open
+-- invitations to someone who lost a role.
 create or replace function public.sq_set_member_roles(
   p_user uuid, p_school uuid, p_roles text[], p_expected text[] default null,
   p_privileges jsonb default null, p_powers text[] default null, p_by uuid default null
@@ -283,6 +291,26 @@ begin
     end;
   end if;
 
+  -- sq-ends-with-the-role: a parent's children (not one who also studies in
+  -- another school the parent belongs to), and open invitations that would give
+  -- a role just taken back. In here, so neither can be left behind half-way.
+  if not 'parent' = any (v_roles) then
+    delete from public.parent_student_links l
+     where l.parent_id = p_user
+       and (exists (select 1 from public.school_memberships m where m.user_id = l.student_id and m.school_id = p_school)
+            or exists (select 1 from public.profiles p where p.id = l.student_id and p.school_id = p_school))
+       and not exists (
+         select 1 from public.school_memberships mine
+          where mine.user_id = p_user and mine.school_id <> p_school
+            and (exists (select 1 from public.school_memberships m where m.user_id = l.student_id and m.school_id = mine.school_id)
+                 or exists (select 1 from public.profiles p where p.id = l.student_id and p.school_id = mine.school_id)));
+  end if;
+  if cardinality(v_removed) > 0 then
+    update public.invitations i set expires_at = now()
+      from public.profiles p
+     where p.id = p_user and i.email = lower(trim(p.email)) and i.school_id = p_school and i.status = 'pending' and i.expires_at > now();
+  end if;
+
   if p_privileges is not null then
     for v_role in select jsonb_object_keys(p_privileges) loop
       if not v_role = any (v_roles) then
@@ -305,7 +333,7 @@ begin
   end if;
 
   return jsonb_build_object('result', 'ok', 'before', to_jsonb(v_before), 'roles', to_jsonb(v_roles),
-                            'added', to_jsonb(v_added), 'removed', to_jsonb(v_removed), 'using', v_using);
+                            'added', to_jsonb(v_added), 'removed', to_jsonb(v_removed), 'using', v_using, 'ended', true);
 end;
 $$;
 
@@ -500,6 +528,11 @@ begin
    where user_id = p_user and school_id = p_school
      for update;
   v_member := found;
+  -- Only for someone with one role: a second one given a moment ago would be
+  -- taken away with nobody having seen it (sq_set_member_roles sets them all).
+  if (select count(*) from public.school_member_roles where user_id = p_user and school_id = p_school) > 1 then
+    raise exception 'several_roles';
+  end if;
   if not v_member then
     -- Working here without a membership row (older data): the profile counts.
     if v_current.school_id is distinct from p_school then

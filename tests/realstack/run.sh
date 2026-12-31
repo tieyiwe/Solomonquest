@@ -75,7 +75,7 @@ for s in $SUITES; do
     rls)           cmd=(timeout 600 node suites/rls/run.mjs) ;;
     attacks)       cmd=(timeout 1200 node suites/attacks/run.mjs) ;;
     tenant)        cmd=(timeout 1800 node suites/tenant/run.mjs) ;;
-    teacher-invites) cmd=(env POST_SETTLE_MS=25 timeout 600 node suites/teacher-invites/run.mjs) ;;
+    teacher-invites) cmd=(env POST_SETTLE_MS=25 timeout 600 node suites/teacher-invites/run.mjs "${RS_ONLY:-}") ;;
     tuition-flex)  cmd=(timeout 1200 node suites/tuition-flex/run.mjs) ;;
     student-isolation) cmd=(env POST_SETTLE_MS=30 timeout 2400 node suites/student-isolation/run.mjs) ;;
     viewonly)      cmd=(env POST_SETTLE_MS=20 timeout 1800 node suites/viewonly/run.mjs) ;;

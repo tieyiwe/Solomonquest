@@ -18,8 +18,9 @@ import { logger } from "../lib/logger";
 import { openAndTellSoon } from "../lib/scheduledOpenings";
 import { notifyUsers } from "../lib/notifications";
 import { msg } from "../i18n";
-import { becameOwner, OWNS_SCHOOL, refuseOwnerDemotion, refuseParentRole, SEVERAL_ROLES } from "../lib/ownerRole";
-import { clearTestMode, closeOpenInvitations, isMembershipRole, memberIdsWithRole, schoolHeadcount, sortRoles, setMemberRole, unassignFromSchoolCourses, upsertMembership, heldRolesTable, countPeopleHolding } from "../lib/memberships";
+import { becameOwner, gotAnotherRole, OWNS_SCHOOL, refuseOwnerDemotion, refuseParentRole, SEVERAL_ROLES } from "../lib/ownerRole";
+import { suspendedInSchool } from "../lib/memberSuspensions";
+import { clearTestMode, closeOpenInvitations, isMembershipRole, memberIdsWithRole, schoolHeadcount, sortRoles, setMemberRole, unassignFromSchoolCourses, onlyRole, heldRolesTable, countPeopleHolding } from "../lib/memberships";
 import { invalidateCachedProfile, invalidateCachedProfilesForSchool } from "../lib/profileCache";
 import { invalidateFeatureCache } from "../lib/featureFlags";
 import { isMissingRelation } from "../lib/tuitionLedger";
@@ -859,6 +860,10 @@ router.patch(
           }
           was = await setMemberRole(id, profile.school_id as string, role);
         } catch (err) {
+          if (gotAnotherRole(err)) {
+            res.status(409).json(SEVERAL_ROLES);
+            return;
+          }
           if (becameOwner(err)) {
             res.status(409).json(OWNS_SCHOOL);
             return;
@@ -885,7 +890,7 @@ router.patch(
         }
 
         // Keep the active school's membership in step with the new role.
-        if (profile.school_id && role !== "super_admin") await upsertMembership(id, profile.school_id as string, role);
+        if (profile.school_id && isMembershipRole(role)) await onlyRole(id, profile.school_id as string, role);
         if (profile.role !== role) await clearTestMode(id);
       }
       // A supervisor moved to another role loses their platform permissions.
@@ -2016,8 +2021,15 @@ router.post(
           .eq("school_id", archiveEntry.school_id)
           .eq("role", "admin")
           .order("created_at", { ascending: true })
-          .limit(1));
-        const next = (admins ?? [])[0] as { user_id: string } | undefined;
+          .limit(100)) as { user_id: string }[] | null;
+        // Not somebody who can't open it (suspended by the platform or by the
+        // school), nor one who has joined the platform's team since.
+        const [able, out] = await Promise.all([
+          supabaseAdmin.from("profiles").select("id, role, is_suspended").in("id", (admins ?? []).map((a) => a.user_id)).then(must),
+          suspendedInSchool(String(archiveEntry.school_id)),
+        ]);
+        const fit = new Set((able ?? []).filter((p) => p.is_suspended !== true && p.role !== "super_admin" && p.role !== "platform_supervisor" && !out.has(p.id as string)).map((p) => p.id as string));
+        const next = (admins ?? []).find((a) => fit.has(a.user_id));
         if (next) {
           must(await supabaseAdmin
             .from("schools").update({ owner_id: next.user_id })
