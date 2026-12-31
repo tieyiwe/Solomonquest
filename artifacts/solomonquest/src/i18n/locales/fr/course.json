@@ -257,8 +257,6 @@
     "readyHint": "Cliquez ci-dessous pour lancer un cours en direct. Vos élèves seront avertis et pourront le rejoindre depuis leur tableau de bord.",
     "starting": "Lancement...",
     "liveActive": "Session en direct en cours",
-    "openNewTab": "Ouvrir dans un nouvel onglet",
-    "endSession": "Terminer la session",
-    "jitsiTitle": "Jitsi Meet - Cours en direct"
+    "endSession": "Terminer la session"
   }
 }

@@ -186,7 +186,14 @@
     "decline": "Decline",
     "join": "Join",
     "leave": "Leave",
-    "videoCall": "Video call"
+    "open": "Open the call",
+    "openAgain": "Open the call again",
+    "videoCall": "Video call",
+    "ownTab": "The call opens in its own tab. Come back here when you're done.",
+    "hostHint": "You are starting this call, so Jitsi (the video service) asks you to sign in with a Google, GitHub or Facebook account. Everyone else can then come in without an account.",
+    "guestHint": "You don't need an account. If it says it is waiting for a moderator, the person who started the call hasn't signed in there yet: stay on that page.",
+    "classOver": "The class is over",
+    "endFailed": "The class couldn't be ended. Try again."
   },
   "page": {
     "archived": "Archived \"{{name}}\"",

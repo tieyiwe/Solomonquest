@@ -272,7 +272,7 @@ export const studentGuides: Guide[] = [
       { title: "Spot today's class", text: "When a class is live today, a card appears on your dashboard.", target: "live" },
       { title: "Check in", text: "Tap Check In so your attendance is recorded.", target: "checkin", set: { ok: { open: true }, checkin: { label: "Checked in", variant: "outline" } } },
       { title: "Go to the Live tab", text: "Open the course and tap Live.", screen: "course", target: "ctabs:6" },
-      { title: "Join", text: "Tap Join Class. The video call opens. Allow your camera and microphone.", target: "join", tip: "If it says No Active Session, your teacher hasn't started yet. Tap Check Again in a minute." },
+      { title: "Join", text: "Tap Join Class. The video call opens in its own tab. Allow your camera and microphone. You need no account: if it is waiting for a moderator, your teacher is still signing in.", target: "join", tip: "If it says No Active Session, your teacher hasn't started yet. Tap Check Again in a minute." },
     ],
   },
   {

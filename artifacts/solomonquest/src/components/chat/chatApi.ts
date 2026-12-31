@@ -93,6 +93,7 @@ export function normalizeChannel(raw: any): Channel {
     lastReadAt: raw.lastReadAt ?? null,
     createdBy: raw.createdBy ?? raw.created_by ?? null,
     lastMessage: raw.lastMessage ?? null,
+    active_call: raw.activeCall ? { id: raw.activeCall.id, jitsi_room: raw.activeCall.jitsiRoom } : null,
   };
 }
 

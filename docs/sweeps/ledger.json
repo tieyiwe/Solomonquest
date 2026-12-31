@@ -3935,7 +3935,11 @@
   "A page printed by its owner": null,
   "A sign-in that no longer exists, answered with \"Try again\"": null,
   "Where e-mail is confirmed, an address that has an account looks like a new one": null,
-  "A test that joins the hourly work already under way": null
+  "A test that joins the hourly work already under way": null,
+  "An outside page shown in a frame, until its owner says no": null,
+  "A field the page waits for and the server never sends": null,
+  "\"End\" and \"Leave\" that do something else": null,
+  "State kept only in the page that started something": null
  },
  "runs": [
   {

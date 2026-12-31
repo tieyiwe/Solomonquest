@@ -101,7 +101,6 @@
     "noRecent": "No hay entregas recientes."
   },
   "overview": {
-    "noRoom": "El servidor no devolvió el enlace de la sala.",
     "startFailed": "No se pudo iniciar la clase en vivo.",
     "title": "Panel docente",
     "welcome": "¡Hola, {{name}}!",

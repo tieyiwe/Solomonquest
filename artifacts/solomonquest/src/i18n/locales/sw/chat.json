@@ -186,7 +186,14 @@
     "decline": "Kataa",
     "join": "Jiunge",
     "leave": "Ondoka",
-    "videoCall": "Simu ya video"
+    "open": "Fungua simu ya video",
+    "openAgain": "Fungua simu ya video tena",
+    "videoCall": "Simu ya video",
+    "ownTab": "Simu ya video hufunguka kwenye kichupo chake. Rudi hapa ukimaliza.",
+    "hostHint": "Wewe ndiye unayeanzisha simu hii, kwa hiyo Jitsi (huduma ya video) itakuomba uingie kwa akaunti ya Google, GitHub au Facebook. Kisha wengine wote wanaweza kuingia bila akaunti.",
+    "guestHint": "Huhitaji akaunti. Ikisema inasubiri msimamizi, aliyeanzisha simu bado hajaingia huko: baki kwenye ukurasa huo.",
+    "classOver": "Darasa limekwisha",
+    "endFailed": "Darasa halikuweza kumalizwa. Jaribu tena."
   },
   "page": {
     "archived": "\"{{name}}\" imehifadhiwa",

@@ -425,15 +425,15 @@ export const teacherGuides: Guide[] = [
       live: screen("teacher", "Overview", "Algebra II", [
         ctabs(7),
         card("on", "Live Session Active", [
-          { k: "video", id: "vid", label: "Jitsi Meet - Live Class", progress: 0 },
-          row([small("newtab", "Open in New Tab", "outline"), small("end", "End Session", "danger")], "between"),
+          row([small("end", "End Session", "danger")]),
+          row([btn("newtab", "Open the call", "primary", "video")]),
         ]),
       ]),
     },
     steps: [
       { title: "Open the Video tab", text: "In your course, tap Video.", target: "ctabs:7" },
       { title: "Go live", text: "Tap Start Live Class. Students see a Live badge and a Join Class button.", target: "start" },
-      { title: "Teach", text: "The call opens right here. Use Open in New Tab for a bigger window.", screen: "live", target: "newtab" },
+      { title: "Teach", text: "Tap Open the call: it opens in its own tab. Jitsi, the video service, asks you to sign in with a Google, GitHub or Facebook account, then your students can come in.", screen: "live", target: "newtab" },
       { title: "End it", text: "Tap End Session when class is over.", target: "end", tip: "Students check in for attendance from their dashboard while the class is live." },
     ],
     related: ["teacher-attendance"],

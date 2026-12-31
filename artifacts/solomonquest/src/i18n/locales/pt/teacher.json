@@ -101,7 +101,6 @@
     "noRecent": "Nenhuma entrega recente."
   },
   "overview": {
-    "noRoom": "O servidor não retornou o link da sala.",
     "startFailed": "Não foi possível iniciar a aula ao vivo.",
     "title": "Painel do professor",
     "welcome": "Olá, {{name}}!",

@@ -1,3 +1,4 @@
+import { LiveCallPanel } from "@/components/calls/LiveCall";
 import { reportLiveSessionJoin } from "@/lib/attendance";
 import { t } from "@/i18n";
 import { Suspense, useEffect, useState } from "react";
@@ -143,14 +144,7 @@ function StudentVideoSession() {
       ) : room === null ? (
         <p className="text-muted-foreground text-center" data-testid="no-live-class">{t("student.course.noSessionHint")}</p>
       ) : (
-        <div className="w-full max-w-4xl aspect-video bg-muted rounded-xl flex items-center justify-center border">
-          <iframe
-            src={`https://meet.jit.si/${room}`}
-            allow="camera; microphone; fullscreen; display-capture"
-            className="w-full h-full rounded-xl"
-            title={t("course.detail.liveVideoClass")}
-          />
-        </div>
+        <LiveCallPanel room={room} host={false} />
       )}
       <Button asChild variant="outline" className="mt-6">
         <Link href={courseId ? `/dashboard/student/courses/${courseId}` : "/"}>{t("common.back")}</Link>

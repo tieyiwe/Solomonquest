@@ -257,8 +257,6 @@
     "readyHint": "Clique abaixo para iniciar a aula ao vivo. Seus alunos serão avisados e poderão entrar pelo painel deles.",
     "starting": "Iniciando...",
     "liveActive": "Aula ao vivo em andamento",
-    "openNewTab": "Abrir em nova aba",
-    "endSession": "Encerrar aula",
-    "jitsiTitle": "Jitsi Meet - Aula ao vivo"
+    "endSession": "Encerrar aula"
   }
 }

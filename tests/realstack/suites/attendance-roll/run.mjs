@@ -87,6 +87,33 @@ await check("a live class nobody ended is over after a few hours: not listed, ca
   ok(await call("POST", "/attendance/checkin", "s1", { course_id: u("cA") }), "check-in to a class running now");
 });
 
+await check("a live class is ended by the course's teacher only: students no longer see it, nobody joins it, ending twice is fine", async () => {
+  const live = ok(await call("POST", "/video/sessions", "tA", { course_id: u("cA") }), "start", 201);
+  const seen = async (who) => ok(await call("GET", `/video/sessions?course_id=${u("cA")}`, who), "the class")?.id ?? null;
+  expect((await seen("s1")) && (await seen("tA")), "a class that runs isn't shown to the student, or to the teacher coming back");
+  for (const by of ["s1", "adminA", "adminB", null]) { const r = await call("PUT", `/video/sessions/${live.id}/end`, by, {}); expect([401, 403, 404].includes(r.status), `${by} ended it: ${r.status}`); }
+  expect(await seen("s1"), "ended by somebody else");
+  for (const time of ["once", "twice"]) ok(await call("PUT", `/video/sessions/${live.id}/end`, "tA", {}), time);
+  expect(!(await seen("s1")) && one(`select is_active::text || (ended_at is not null)::text from video_sessions where id = '${live.id}'`) === "falsetrue", "still live");
+  expect((await call("POST", `/video/sessions/${live.id}/join`, "s1", {})).status === 409, "joined after the end");
+});
+
+await check("a call that runs in a conversation is on its members' list, for who missed the ring; not when over, hours old, or for someone who may not use video", async () => {
+  const ch = "00000000-0000-4000-b000-0000000000c2";
+  sql(`insert into chat_channels (id, school_id, name, type, created_by) values ('${ch}', '${u("sA")}', 'Calls', 'private', '${u("tA")}')`);
+  sql(`insert into chat_channel_members (channel_id, user_id) values ('${ch}', '${u("tA")}'), ('${ch}', '${u("s1")}')`);
+  const listed = async (who) => ok(await call("GET", "/chat/channels", who), "conversations").find((c) => c.id === ch)?.activeCall ?? null;
+  expect(!(await listed("s1")), "a call before anyone started one");
+  const c = ok(await call("POST", "/video/chat-calls", "tA", { channel_id: ch }), "start", 201);
+  expect((await listed("s1"))?.jitsiRoom === c.jitsi_room, `not on the list: ${JSON.stringify(await listed("s1"))}`);
+  expect(!(await listed("s2")), "shown to someone outside the conversation");
+  sql(`update chat_calls set started_at = now() - interval '7 hours' where channel_id = '${ch}'`);
+  expect(!(await listed("s1")), "a call from hours ago");
+  sql(`update chat_calls set started_at = now() where channel_id = '${ch}'`);
+  ok(await call("PUT", `/video/chat-calls/${c.id}/end`, "tA", {}), "end");
+  expect(!(await listed("s1")), "over, and still listed");
+});
+
 await check("a call students start in the course chat on a day without class is no attendance; one the teacher starts or joins, or on a class day, is", async () => {
   const ch = "00000000-0000-4000-b000-0000000000c1";
   const none = `update courses set meeting_days = '{}', is_live = false, class_date = null where id = '${u("cA")}'; delete from attendance; delete from attendance_sessions; delete from chat_calls`;

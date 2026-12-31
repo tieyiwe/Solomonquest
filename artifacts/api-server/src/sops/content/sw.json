@@ -924,14 +924,14 @@
       "title": "Endesha darasa mubashara na uchukue mahudhurio",
       "summary": "Anzisha darasa la video mubashara, waache wanafunzi wajiandikishe kuwepo, kisha sahihisha mahudhurio baadaye.",
       "before": [
-        "Kamera na kipaza sauti vinavyofanya kazi.",
+        "Kamera na kipaza sauti vinavyofanya kazi.", "Akaunti ya Google, GitHub au Facebook: Jitsi humwomba anayeanzisha simu aingie.",
         "Wajulishe wanafunzi muda wa darasa mapema (kwa tangazo au kikumbusho)."
       ],
       "steps": [
         { "action": "Fungua kozi na kichupo chake cha Video, kisha gusa Anzisha darasa mubashara.", "where": "Kozi zangu > kozi > Video" },
         { "action": "Wanafunzi wanaona beji ya Mubashara na Jiunge na kipindi. Wanagusa Jiandikishe kuwepo kwenye dashibodi yao darasa likiwa mubashara." },
-        { "action": "Fundisha. Tumia Fungua kwenye kichupo kipya kupata dirisha kubwa zaidi." },
-        { "action": "Gusa Maliza kipindi darasa likiisha." },
+        { "action": "Gusa Fungua simu ya video. Hufunguka kwenye kichupo chake, ambapo Jitsi (huduma ya video) hukuomba uingie kwa akaunti ya Google, GitHub au Facebook. Wanafunzi wako wanaweza kuingia mara tu ukishaingia, bila akaunti." },
+        { "action": "Darasa likiisha, toka kwenye simu, rudi kwenye ukurasa huu na uguse Maliza kipindi. Wanafunzi hawataliona tena kuwa mubashara." },
         { "action": "Fungua Mahudhurio, chagua kozi na tarehe, na uangalie nani alijiandikisha.", "where": "Mahudhurio" },
         { "action": "Tumia Weka yupo au Weka hayupo kumsahihisha yeyote.", "tip": "Mahudhurio huhesabiwa kwenye alama ya mwisho tu kama msimamizi aliweka uzito wa mahudhurio kwenye kozi." }
       ],

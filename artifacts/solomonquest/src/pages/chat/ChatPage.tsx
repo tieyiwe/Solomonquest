@@ -35,6 +35,7 @@ import { canEditMessage, type MessageHandlers } from "@/components/chat/MessageR
 import { apiFetch, errorMessage, markDeleted, normalizeChannel, normalizeMessage, quoteOf, uploadAttachment } from "@/components/chat/chatApi";
 import { formatLastSeen, isOnline } from "@/components/chat/format";
 import { useVisualViewport } from "@/components/chat/useVisualViewport";
+import { openCall } from "@/components/calls/LiveCall";
 import type { ActiveCall, Channel, ChatMessage, IncomingCall } from "@/components/chat/types";
 import { t } from "@/i18n";
 
@@ -637,7 +638,9 @@ export default function ChatPage() {
       })
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "chat_calls" }, (payload) => {
         const call = payload.new as { id: string; channel_id: string; jitsi_room: string; status: string; started_by?: string | null };
-        if (call.status !== "active" || call.started_by === currentUserId) return;
+        if (call.status !== "active") return;
+        patchChannel(call.channel_id, (c) => ({ ...c, active_call: { id: call.id, jitsi_room: call.jitsi_room } }));
+        if (call.started_by === currentUserId) return;
         const ring = (list: Channel[] | null) => {
           const channel = list?.find((c) => c.id === call.channel_id);
           if (channel) setIncomingCall({ id: call.id, jitsiRoom: call.jitsi_room, channelId: call.channel_id, channelName: channel.name });
@@ -648,6 +651,7 @@ export default function ChatPage() {
       .on("postgres_changes", { event: "UPDATE", schema: "public", table: "chat_calls" }, (payload) => {
         const call = payload.new as { id: string; status: string };
         if (call.status !== "ended") return;
+        for (const c of channelsRef.current ?? []) if (c.active_call?.id === call.id) patchChannel(c.id, (x) => ({ ...x, active_call: null }));
         if (activeCallRef.current?.id === call.id) setActiveCall(null);
         setIncomingCall((prev) => (prev?.id === call.id ? null : prev));
       })
@@ -926,6 +930,9 @@ export default function ChatPage() {
   // Calls
   // -------------------------------------------------------------------------
 
+  // From the list, which follows calls as they start and end.
+  const runningCall = channels.find((c) => c.id === activeChannel?.id)?.active_call ?? null;
+
   async function startVideoCall() {
     const ch = activeChannelRef.current;
     if (!ch) return;
@@ -933,7 +940,10 @@ export default function ChatPage() {
       const res = await apiFetch("/api/video/chat-calls", { method: "POST", body: JSON.stringify({ channel_id: ch.id }) });
       if (!res.ok) throw new Error(await errorMessage(res, t("chat.errors.startCall")));
       const data = await res.json();
-      setActiveCall({ id: data.id, jitsiRoom: data.jitsi_room, channelId: ch.id, channelName: ch.name });
+      // Somebody else's call that was running: they come in as a guest.
+      const host = res.status === 201 || data.started_by === currentUserId;
+      setActiveCall({ id: data.id, jitsiRoom: data.jitsi_room, channelId: ch.id, channelName: ch.name, host });
+      patchChannel(ch.id, (c) => ({ ...c, active_call: { id: data.id, jitsi_room: data.jitsi_room } }));
     } catch (err) {
       toast.error(err instanceof Error ? err.message : t("chat.errors.startCall"));
     }
@@ -948,13 +958,15 @@ export default function ChatPage() {
 
   function joinCall() {
     const ch = activeChannelRef.current;
-    if (!ch?.active_call?.jitsi_room) return;
-    setActiveCall({ id: "", jitsiRoom: ch.active_call.jitsi_room, channelId: ch.id, channelName: ch.name });
+    if (!ch || !runningCall) return;
+    openCall(runningCall.jitsi_room);
+    setActiveCall({ id: runningCall.id, jitsiRoom: runningCall.jitsi_room, channelId: ch.id, channelName: ch.name });
     reportCallJoin(ch.id);
   }
 
   function acceptIncomingCall() {
     if (!incomingCall) return;
+    openCall(incomingCall.jitsiRoom);
     setActiveCall({ ...incomingCall });
     setIncomingCall(null);
     reportCallJoin(incomingCall.channelId);
@@ -963,7 +975,9 @@ export default function ChatPage() {
   async function endActiveCall() {
     const call = activeCall;
     setActiveCall(null);
-    if (call?.id) {
+    // Only who started it ends it for everyone: the first to leave used to.
+    if (call?.id && call.host) {
+      patchChannel(call.channelId, (c) => ({ ...c, active_call: null }));
       try {
         await apiFetch(`/api/video/chat-calls/${call.id}/end`, { method: "PUT" });
       } catch {
@@ -1122,8 +1136,8 @@ export default function ChatPage() {
                     >
                       <Languages className="w-4 h-4" />
                     </Button>
-                    {activeChannel.active_call ? (
-                      <Button size="sm" onClick={joinCall} className="h-10 md:h-9 rounded-full" aria-label={t("chat.page.joinCall")}>
+                    {runningCall ? (
+                      <Button size="sm" onClick={joinCall} data-testid="join-call" className="h-10 md:h-9 rounded-full" aria-label={t("chat.page.joinCall")}>
                         <Phone className="w-4 h-4 md:mr-1.5" />
                         <span className="hidden md:inline">{t("chat.page.joinCall")}</span>
                       </Button>
@@ -1133,6 +1147,7 @@ export default function ChatPage() {
                           size="sm"
                           variant="outline"
                           onClick={startVideoCall}
+                          data-testid="start-call"
                           className="h-10 w-10 p-0 md:w-auto md:px-3 md:h-9 rounded-full"
                           aria-label={t("chat.page.startCall")}
                           title={t("chat.page.startCall")}

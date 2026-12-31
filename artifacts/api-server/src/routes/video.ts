@@ -339,7 +339,20 @@ router.post("/video/sessions/:id/join", requireAuth, requireSchoolFeature("video
   }
 });
 
-// PUT /video/sessions/:id/end: removed (never called by the web app).
+// PUT /video/sessions/:id/end - the course's teacher ends the class: its
+// students no longer see it as live, and it can't be joined any more.
+router.put("/video/sessions/:id/end", requireAuth, requireSchoolFeature("video_calls"), async (req: AuthenticatedRequest, res) => {
+  try {
+    const id = String(req.params.id);
+    const session = must(await supabaseAdmin.from("video_sessions").select("id, course_id").eq("id", id).maybeSingle());
+    const course = session && must(await supabaseAdmin.from("courses").select("id, school_id, teacher_id").eq("id", session.course_id as string).maybeSingle());
+    if (!course || course.school_id !== req.schoolId || !teaches(req) || course.teacher_id !== req.userId) return res.status(404).json({ error: "Session not found" });
+    must(await supabaseAdmin.from("video_sessions").update({ is_active: false, ended_at: new Date().toISOString() }).eq("id", id).eq("is_active", true));
+    return res.status(200).json({ id, is_active: false });
+  } catch (error: any) {
+    return res.status(500).json({ error: error.message });
+  }
+});
 
 // POST /video/chat-calls - start (or join) the group call for a chat channel
 router.post("/video/chat-calls", requireAuth, requireSchoolFeature("video_calls"), async (req: AuthenticatedRequest, res) => {
