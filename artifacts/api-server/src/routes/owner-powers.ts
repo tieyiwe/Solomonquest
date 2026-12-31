@@ -1,10 +1,10 @@
+import { suspensionRefusal } from "../lib/memberSuspensions";
 import { Router, type IRouter } from "express";
 import { supabaseAdmin } from "../lib/supabase";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { logPlatformAction } from "../lib/auditLog";
 import { notifyUsers } from "../lib/notifications";
 import { memberIdsWithRole } from "../lib/memberships";
-import { suspensionRefusal } from "../lib/memberSuspensions";
 import { callerHasSchoolRole, schoolRoleOf, tenantLookupFailed } from "../lib/tenant";
 import { callerOwnerPowers, isMissingGrantsTable, isOwnerPower, OWNER_POWERS, type OwnerPower } from "../lib/ownerPowers";
 import { msg } from "../i18n";
@@ -101,7 +101,7 @@ router.put("/schools/:id/owner-powers/:userId", requireAuth, async (req: Authent
     }
     if (allowed) {
       const [role, suspended] = await Promise.all([schoolRoleOf(userId, id), suspensionRefusal(userId, id)]);
-      if (role !== "admin" || suspended) {
+      if (role !== "admin" || suspended?.code === "account_suspended") {
         res.status(400).json({ error: "This person is not an active admin of this school.", code: "not_admin" });
         return;
       }

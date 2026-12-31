@@ -1,4 +1,4 @@
-import { refuseOwnRecord } from "../lib/ownRecords";
+import { refuseOwnMoney } from "../lib/ownRecords";
 import { dayIn, latestPaidOn, schoolToday, schoolZone } from "../lib/schoolDay";
 import { must } from "../lib/must";
 import { peopleExported } from "../lib/peopleWatch";
@@ -297,7 +297,7 @@ router.post(
       res.status(404).json({ error: "Student not found in your school" });
       return;
     }
-    if (await refuseOwnRecord(req, res, studentId)) return;
+    if (await refuseOwnMoney(req, res, studentId)) return;
 
     try {
       const ledger = await loadStudentLedger(schoolId, studentId);
@@ -447,7 +447,7 @@ router.post("/accounting/ledger/:entryId/void", requireAuth, async (req: Authent
       res.status(404).json({ error: "Entry not found" });
       return;
     }
-    if (await refuseOwnRecord(req, res, existing.student_id)) return;
+    if (await refuseOwnMoney(req, res, existing.student_id)) return;
     if (existing.voided_at) {
       res.status(409).json({ error: "This entry is already void." });
       return;

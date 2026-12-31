@@ -11,6 +11,8 @@ import { GATED_ROLES, invalidatePersonalFeatures, privilegesOf, switchExists } f
 import { studentLimit } from "../lib/platformLimits";
 import { notifyRoleChanged } from "../lib/roleNotices";
 import { actingIds, takesCoursesTheyWouldTeach } from "../lib/ownRecords";
+import { mayTakeAdminAway, refuseAdminTakenAway } from "../lib/ownerRole";
+import { isClosedOutAs, MEMBER_SUSPENDED, moveToWork } from "../lib/memberSuspensions";
 
 /**
  * One person, several roles in one school (several-roles.sql).
@@ -47,6 +49,11 @@ router.post("/me/active-role", requireAuthAnySchool, async (req: AuthenticatedRe
   }
   try {
     const before = req.userRole;
+    // Suspended here as a student or parent: that profile stays closed.
+    if (await isClosedOutAs(role as string, req.userId!, req.schoolId)) {
+      res.status(403).json(MEMBER_SUSPENDED);
+      return;
+    }
     const now = await switchRole(req.userId!, req.schoolId, role as MembershipRole);
     if (!now) {
       res.status(404).json({ error: "You don't have that role in this school.", code: "not_your_role" });
@@ -115,7 +122,7 @@ async function answerFor(req: AuthenticatedRequest, p: Target): Promise<Record<s
     callerOwnerPowers(req, req.schoolId),
     grantedPowers(p.id, req.schoolId!),
   ]);
-  return { userId: p.id, name: p.name, roles: p.held, using, isOwner: p.isOwner, self: p.self, privileges, powers: { canGrant: caller.owner && !p.isOwner, granted: p.held.includes("admin") && !p.isOwner ? powers : [] } };
+  return { userId: p.id, name: p.name, roles: p.held, using, isOwner: p.isOwner, self: p.self, privileges, mayEndAdmin: !(p.held.includes("admin") && !p.self) || (await mayTakeAdminAway(req)), powers: { canGrant: caller.owner && !p.isOwner, granted: p.held.includes("admin") && !p.isOwner ? powers : [] } };
 }
 
 router.get("/users/:id/roles", requireAuth, async (req: AuthenticatedRequest, res): Promise<void> => {
@@ -151,6 +158,7 @@ router.put("/users/:id/roles", requireAuth, async (req: AuthenticatedRequest, re
     res.status(403).json(OWNER_ONLY);
     return;
   }
+  if (p.held.includes("admin") && !roles.includes("admin") && (await refuseAdminTakenAway(req, res))) return;
   // Privileges: { teacher: { chat: false, … }, … } for roles they will have.
   const chosen: Record<string, Record<string, boolean>> = {};
   if (b.privileges !== undefined && b.privileges !== null) {
@@ -237,6 +245,8 @@ router.put("/users/:id/roles", requireAuth, async (req: AuthenticatedRequest, re
       res.status(409).json({ ...CHANGED, roles: sortRoles(done.roles) });
       return;
     }
+    // Suspended as a student, and works here now: the work is what opens.
+    await moveToWork(p.id, req.schoolId!).catch((err: Error) => logger.warn({ err: err.message }, "roles: a suspended person was not moved to their work"));
     const before = Object.fromEntries(GATED_ROLES.map((r) => [r, Object.fromEntries(now[r].filter((f) => f.own !== null).map((f) => [f.feature, f.own]))]));
     logPlatformAction({
       action: "user.roles_changed",

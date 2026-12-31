@@ -48,6 +48,12 @@ function stateOf(d: Dispute): State {
   return "question";
 }
 
+/** Their own dispute, or their child's: the server says why (another admin does it). */
+export function whyNotTheirs(e: unknown): string | null {
+  const code = (e as { body?: { code?: string } }).body?.code;
+  return code === "own_record" || code === "family_record" ? (e as Error).message : null;
+}
+
 /** Suspends a person in this school, or lets them back in. */
 export async function liftSuspension(userId: string): Promise<void> {
   await apiJson(`/api/users/${userId}/lift-suspension`, { method: "POST", body: "{}" });
@@ -77,8 +83,8 @@ export function DisputesTab() {
       setSuspending(null);
       setNote("");
       await Promise.all([refetch(), queryClient.invalidateQueries({ queryKey: getListUsersQueryKey() })]);
-    } catch {
-      toast.error(t("accounting.disputes.failed"));
+    } catch (e) {
+      toast.error(whyNotTheirs(e) ?? t("accounting.disputes.failed"));
     } finally {
       setBusy(null);
     }

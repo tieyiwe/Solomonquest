@@ -1,4 +1,4 @@
-import { refuseOwnApplication } from "../lib/ownRecords";
+import { refuseOwnAdmission, refuseOwnApplication } from "../lib/ownRecords";
 import { rowIdFor } from "../lib/namedUuid";
 import { must } from "../lib/must";
 import { Router, type IRouter, type Response } from "express";
@@ -461,9 +461,10 @@ router.get("/giving/sponsorships", requireAuth, async (req: AuthenticatedRequest
  * An admin's own sponsorship, as the sponsor or as the student: what they
  * promised to pay, whether the school confirmed it, the access to the student
  * (which makes them a parent here) and its end are for another admin, or the owner.
+ * So is somebody else's sponsorship of their own child.
  */
 async function refuseOwnSponsorship(req: AuthenticatedRequest, res: Response, s: SponsorRow, app: Record<string, unknown>): Promise<boolean> {
-  return (await refuseOwnApplication(req, res, app)) || (await refuseOwnApplication(req, res, { applicant_id: s.sponsor_id, applicant_email: s.email }));
+  return (await refuseOwnApplication(req, res, app)) || (await refuseOwnApplication(req, res, { applicant_id: s.sponsor_id, applicant_email: s.email })) || (await refuseOwnAdmission(req, res, app));
 }
 
 router.patch("/giving/sponsorships/:applicationId", requireAuth, async (req: AuthenticatedRequest, res): Promise<void> => {
@@ -613,6 +614,8 @@ router.patch("/giving/donations/:id", requireAuth, async (req: AuthenticatedRequ
     res.status(404).json({ error: "Donation not found" });
     return;
   }
+  // Their own gift: that it arrived is for another admin to say, or the owner.
+  if (await refuseOwnApplication(req, res, { applicant_email: d.donor_email })) return;
   if (d.method === "card") {
     res.status(409).json({ code: "card_donation", error: "Stripe confirms card donations. To give one back, refund it in Stripe." });
     return;

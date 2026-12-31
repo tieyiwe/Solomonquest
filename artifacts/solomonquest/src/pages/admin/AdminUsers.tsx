@@ -2,7 +2,7 @@ import { RolesDialog } from "@/components/roles/RolesDialog";
 import { roleLabel } from "@/lib/roleHome";
 import { useLatest } from "@/lib/latest";
 import { PrerequisiteAsk, prerequisiteMissing, type PrerequisiteMissing } from "@/components/admin/PrerequisiteFields";
-import { liftSuspension } from "@/components/accounting/DisputesTab";
+import { liftSuspension, whyNotTheirs } from "@/components/accounting/DisputesTab";
 import { Fragment, useState, useEffect, useRef } from "react";
 import { useCameBack } from "@/lib/cameBack";
 import { OwnerPowersCard } from "@/components/ownerPowers/ownerPowers";
@@ -501,8 +501,8 @@ function RowActions({ user, onViewDetails }: { user: UserLike; onViewDetails?: (
       toast.success(t("accounting.disputes.lifted", { name }));
       queryClient.invalidateQueries({ queryKey: getListUsersQueryKey() });
       queryClient.invalidateQueries({ queryKey: ["payment-disputes"] });
-    } catch {
-      toast.error(t("accounting.disputes.failed"));
+    } catch (e) {
+      toast.error(whyNotTheirs(e) ?? t("accounting.disputes.failed"));
     }
   };
   const canViewAs = user.role === "student" || user.role === "teacher" || user.role === "staff";

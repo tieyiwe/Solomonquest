@@ -1,10 +1,21 @@
 import { supabaseAdmin } from "./supabase";
+import { switchRole, type MembershipRole } from "./memberships";
+import { roleInUse, rolesHeldIn } from "./tenant";
 
 /**
  * A person suspended by one of their schools (payment-disputes.sql): closed
- * out of that school until an admin lifts it. Not profiles.is_suspended,
+ * out of that school, as a student and as a parent, until an admin lifts it.
+ * Someone who also teaches or works there keeps that work (roles-decisions.sql
+ * says the same in the database). Not profiles.is_suspended,
  * which is the platform's and closes the whole account in every school.
  */
+const WORK = ["admin", "teacher", "staff"] as const;
+
+/** Does a suspension by the school close this role? */
+export const closesRole = (role: string | null | undefined): boolean => !(WORK as readonly string[]).includes(role ?? "");
+
+/** The role someone suspended here can still use, of those they hold: the highest of their work, or none. */
+export const workOf = (roles: readonly string[] | null | undefined): MembershipRole | null => WORK.find((r) => roles?.includes(r)) ?? null;
 const missing = (e: { code?: string } | null | undefined): boolean => !!e && (e.code === "42P01" || e.code === "PGRST205");
 
 /** What someone the school has suspended is told when they try to come in. */
@@ -15,6 +26,23 @@ export async function isSuspendedIn(userId: string, schoolId: string): Promise<b
   const { data, error } = await supabaseAdmin.from("school_member_suspensions").select("user_id").eq("user_id", userId).eq("school_id", schoolId).maybeSingle();
   if (error && !missing(error)) throw new Error(error.message);
   return !error && !!data;
+}
+
+/** Is this person closed out of the school in the role given? Throws when it can't be told. */
+export async function isClosedOutAs(role: string | null | undefined, userId: string, schoolId: string): Promise<boolean> {
+  return closesRole(role) && (await isSuspendedIn(userId, schoolId));
+}
+
+/**
+ * Someone suspended who was using the student or parent profile goes on in
+ * their work, if they have any here: that profile no longer opens. Returns the
+ * role they are left in when it changed.
+ */
+export async function moveToWork(userId: string, schoolId: string): Promise<MembershipRole | null> {
+  const using = await roleInUse(userId, schoolId);
+  if (!using || !closesRole(using) || !(await isSuspendedIn(userId, schoolId))) return null;
+  const work = workOf(await rolesHeldIn(userId, schoolId));
+  return work ? await switchRole(userId, schoolId, work) : null;
 }
 
 /** What someone the platform has suspended is told, whichever way they come. */

@@ -1,4 +1,4 @@
-import { OWN_RECORD, ownSelves } from "../lib/ownRecords";
+import { noteFamilyMark, OWN_RECORD, ownSelves } from "../lib/ownRecords";
 import { fullName, namesDiffer } from "../lib/guestApplications";
 import { missingPrerequisites, PREREQUISITE_LOOKUP_FAILED, prerequisiteRefusal } from "../lib/prerequisites";
 import { Router, type IRouter, type Response } from "express";
@@ -650,6 +650,7 @@ async function commitPriorGrades(req: AuthenticatedRequest, schoolId: string, ro
         for (const v of batch) results.push({ row: v.row, label: v.student, success: false, error: "Could not be saved" });
         continue;
       }
+      await noteFamilyMark(req, batch.map((v) => String(v.values!.student_id ?? "")).filter(Boolean), "prior_grade", { byFile: true });
       const idByKey = new Map((data ?? []).map((d) => [`${d.student_key}\u0001${d.course_key}\u0001${d.term_key}`, d.id as string]));
       for (const v of batch) {
         const id = idByKey.get(`${v.values!.student_key}\u0001${v.values!.course_key}\u0001${v.values!.term_key}`);

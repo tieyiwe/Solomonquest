@@ -1,5 +1,5 @@
 import { learnerIdOf } from "../lib/assistContext";
-import { refuseOwnRecord } from "../lib/ownRecords";
+import { noteFamilyMark, refuseOwnRecord } from "../lib/ownRecords";
 import { STUDENT_LEFT, studentsNow, teacherOfFormerStudent } from "../lib/courseLeavers";
 import { Router, type IRouter } from "express";
 import { ATTACHMENT_MAX_BYTES, singleAttachment } from "../lib/uploadLimits";
@@ -482,6 +482,7 @@ router.patch("/submissions/:id/grade", requireAuth, async (req: AuthenticatedReq
     return;
   }
 
+  await noteFamilyMark(req, existing.student_id as string, "assignment", { assignmentId: existing.assignment_id, submissionId: id });
   res.json(await enrichSubmission(result.submission));
 });
 

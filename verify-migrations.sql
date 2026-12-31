@@ -209,9 +209,6 @@ select * from (values
     and to_regprocedure('public.sq_storage_can_manage_course(text)') is not null
     and coalesce((select prosecdef and proconfig::text like '%search_path=public, pg_temp%' from pg_proc where oid = to_regprocedure('public.sq_storage_can_manage_school(text)')), false)
     and coalesce((select prosecdef and proconfig::text like '%search_path=public, pg_temp%' from pg_proc where oid = to_regprocedure('public.sq_storage_can_manage_course(text)')), false)
-    -- 2026-12-24: and someone their school has suspended (school_member_suspensions)
-    and coalesce((select prosrc like '%school_member_suspensions%' from pg_proc where oid = to_regprocedure('public.sq_storage_can_manage_school(text)')), false)
-    and coalesce((select prosrc like '%school_member_suspensions%' from pg_proc where oid = to_regprocedure('public.sq_storage_can_manage_course(text)')), false)
     and coalesce(not has_function_privilege('anon', to_regprocedure('public.sq_storage_can_manage_school(text)'), 'execute'), false)
     and coalesce(not has_function_privilege('anon', to_regprocedure('public.sq_storage_can_manage_course(text)'), 'execute'), false)
     and (select count(*) from pg_policies where schemaname='storage' and tablename='objects'
@@ -1051,5 +1048,8 @@ select * from (values
     and coalesce((select prosrc like '%sq-several-roles%' from pg_proc where oid = to_regprocedure('public.is_channel_member(uuid)')), false)
     and coalesce((select prosrc like '%coalesce(role, %' from pg_proc where oid = to_regprocedure('public.touch_user_activity(uuid, uuid, text)')), false)
     and coalesce((select prosrc like '%group by d.user_id, d.role%' from pg_proc where oid = to_regprocedure('public.activity_people(uuid, date, date, text, text, integer, integer)')), false))
+  , ('roles-decisions.sql: someone suspended over a payment is closed out as a student or parent and keeps their work (live chat, files)',
+    (select count(*) = 4 from pg_proc where pronamespace = 'public'::regnamespace and prosrc like '%sq-work-roles%' and prosecdef and proconfig::text like '%search_path=public, pg_temp%'
+      and proname in ('current_user_role', 'current_user_school_id', 'sq_storage_can_manage_school', 'sq_storage_can_manage_course')))
 ) as checks(migration, ok)
 order by ok asc, migration;

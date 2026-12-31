@@ -496,7 +496,7 @@
     "suspend": "Msimamishe mwanafunzi",
     "lift": "Ondoa usimamisho",
     "suspendTitle": "Umsimamishe {{name}}?",
-    "suspendDesc": "Hataweza kufungua shule yenu hadi uondoe usimamisho. Kazi na kumbukumbu zake zinabaki, na shule zake nyingine haziathiriki.",
+    "suspendDesc": "Hataweza kufungua shule yenu hadi uondoe usimamisho. Kazi na kumbukumbu zake zinabaki, na shule zake nyingine haziathiriki. Kama pia anafundisha au anafanya kazi hapa, hilo linaendelea.",
     "noteLabel": "Dokezo kwa shule yenu (si lazima)",
     "noteHint": "Dokezo hili ni la wasimamizi wa shule pekee. Mwanafunzi anaambiwa awasiliane na shule.",
     "suspendConfirm": "Msimamishe",

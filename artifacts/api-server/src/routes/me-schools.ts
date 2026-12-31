@@ -1,5 +1,5 @@
 import { addDays, dayIn, dayStart, monthStart as firstOfMonth, schoolZones, type Zone } from "../lib/schoolDay";
-import { isSuspendedIn, MEMBER_SUSPENDED, schoolsSuspending } from "../lib/memberSuspensions";
+import { closesRole, isSuspendedIn, MEMBER_SUSPENDED, moveToWork, schoolsSuspending, workOf } from "../lib/memberSuspensions";
 import { Router, type IRouter, type Response } from "express";
 import { requireAuth, requireAuthAnySchool, type AuthenticatedRequest } from "../middlewares/auth";
 import { supabaseAdmin } from "../lib/supabase";
@@ -122,7 +122,7 @@ router.get("/me/schools", requireAuthAnySchool, async (req: AuthenticatedRequest
         roles: held.get(s.id) ?? [m.role],
         active: s.id === req.schoolId,
         // Closed to this person: the school is suspended, or has suspended them.
-        suspended: s.is_active === false || closedOut.has(s.id),
+        suspended: s.is_active === false || (closedOut.has(s.id) && !workOf(held.get(s.id) ?? [m.role])),
         isOwner: s.owner_id === req.userId && m.role === "admin",
         // Their own number in that school (member-numbers.sql): the profile's
         // "Your schools" list shows each school's number side by side.
@@ -160,7 +160,9 @@ router.post("/me/active-school", requireAuthAnySchool, async (req: Authenticated
       res.status(403).json({ error: "This school has been suspended. Contact the platform administrator." });
       return;
     }
-    if (await isSuspendedIn(req.userId!, schoolId)) {
+    // (Someone who also teaches or works there goes on in that profile.)
+    const suspended = await isSuspendedIn(req.userId!, schoolId);
+    if (suspended && !workOf((await rolesHeldBy(req.userId!)).get(schoolId) ?? [hit.m.role])) {
       res.status(403).json(MEMBER_SUSPENDED);
       return;
     }
@@ -173,6 +175,7 @@ router.post("/me/active-school", requireAuthAnySchool, async (req: Authenticated
     let role: Membership["role"];
     try {
       role = await setActiveSchool(req.userId!, schoolId, hit.m.role);
+      if (suspended && closesRole(role)) role = (await moveToWork(req.userId!, schoolId)) ?? role;
     } catch (err) {
       // Removed from the school between the lookup and the switch.
       if (/not a member/.test((err as Error).message ?? "")) {
@@ -232,9 +235,9 @@ router.get("/me/schools/locate", requireAuth, async (req: AuthenticatedRequest, 
       res.status(404).json({ error: "Not found" });
       return;
     }
-    const [rows, closedOut] = await Promise.all([myLiveMemberships(req.userId!), schoolsSuspending(req.userId!)]);
+    const [rows, closedOut, held] = await Promise.all([myLiveMemberships(req.userId!), schoolsSuspending(req.userId!), rolesHeldBy(req.userId!)]);
     // Not one that suspended them either: the switch would be refused.
-    const others = new Map(rows.filter((r) => r.s.id !== req.schoolId && r.s.is_active !== false && !closedOut.has(r.s.id)).map((r) => [r.s.id, r]));
+    const others = new Map(rows.filter((r) => r.s.id !== req.schoolId && r.s.is_active !== false && !(closedOut.has(r.s.id) && !workOf(held.get(r.s.id) ?? [r.m.role]))).map((r) => [r.s.id, r]));
     if (others.size === 0) {
       res.status(404).json({ error: "Not found" });
       return;
@@ -517,9 +520,7 @@ router.get("/me/schools/overview", requireAuth, async (req: AuthenticatedRequest
       res.status(403).json({ error: "Use the platform console for every school's figures." });
       return;
     }
-    // Not a school that has suspended them: they are closed out of it, its figures included.
-    const [mine, closedOut] = await Promise.all([myLiveMemberships(req.userId!), schoolsSuspending(req.userId!)]);
-    const rows = mine.filter((r) => r.m.role === "admin" && !closedOut.has(r.s.id));
+    const rows = (await myLiveMemberships(req.userId!)).filter((r) => r.m.role === "admin");
     if (rows.length < 2) {
       res.status(403).json({ error: "The overview is for people who run two or more schools." });
       return;

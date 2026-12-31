@@ -9,6 +9,8 @@
  "Could not be saved. Try again in a moment.": "Haikuweza kuhifadhiwa. Jaribu tena baada ya muda mfupi.",
  "Your profile in this school changed in another tab or on another device, so nothing was done here. The page reloads in that profile.": "Wasifu wako katika shule hii umebadilika kwenye kichupo au kifaa kingine, kwa hiyo hakuna kilichofanyika hapa. Ukurasa unapakiwa upya katika wasifu huo.",
  "This is your own email address. Another admin has to give you the role.": "Hii ni barua pepe yako mwenyewe. Msimamizi mwingine ndiye anayepaswa kukupa jukumu hilo.",
+ "This is about your own child, or a student you sponsor. Another admin has to do it.": "Hili linamhusu mtoto wako mwenyewe au mwanafunzi unayemfadhili. Msimamizi mwingine ndiye anayepaswa kulifanya.",
+ "Only the school's owner can take the admin role away from another admin.": "Mmiliki wa shule pekee ndiye anayeweza kumwondolea msimamizi mwingine jukumu la msimamizi.",
  "This is about yourself as a student. Another admin or teacher has to do it.": "Hili linakuhusu wewe mwenyewe kama mwanafunzi. Msimamizi au mwalimu mwingine ndiye anayepaswa kulifanya.",
  "The teacher of a course can't be one of its students.": "Mwalimu wa kozi hawezi kuwa mmoja wa wanafunzi wake.",
  "This person is a student in this course, so they can't be its teacher.": "Mtu huyu ni mwanafunzi katika kozi hii, kwa hiyo hawezi kuwa mwalimu wake.",

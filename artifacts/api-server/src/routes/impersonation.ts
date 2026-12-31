@@ -5,7 +5,7 @@ import { insertAuditRow } from "../lib/auditLog";
 import { requireAuth, requireAuthAnySchool, type AuthenticatedRequest } from "../middlewares/auth";
 import { logger } from "../lib/logger";
 import { grantedPowers } from "../lib/ownerPowers";
-import { isSuspendedIn } from "../lib/memberSuspensions";
+import { isClosedOutAs } from "../lib/memberSuspensions";
 import { endView, endViewsOf, openViewAs, signInBefore, viewedBy, type ViewAsSession } from "../lib/viewAs";
 import { otherSchoolsOf, schoolRoleOf, tenantLookupFailed, rolesHeldIn, roleInUse } from "../lib/tenant";
 
@@ -148,7 +148,7 @@ async function mayView(caller: Caller, userId: string): Promise<Decision> {
   let closed = target.is_suspended === true;
   if (!closed && target.school_id) {
     const at = must(await supabaseAdmin.from("schools").select("is_active").eq("id", target.school_id).maybeSingle());
-    closed = at?.is_active === false || (await isSuspendedIn(userId, target.school_id));
+    closed = at?.is_active === false || (await isClosedOutAs(targetRole, userId, target.school_id));
   }
   if (closed) return no(409, "This person can't use the app right now (their account or their school is suspended), so there is nothing to view.", "view_as_locked");
 
@@ -160,7 +160,7 @@ async function callerNow(was: Caller): Promise<Caller | null> {
   const p = must(await supabaseAdmin.from("profiles").select("role, school_id, is_suspended").eq("id", was.id).maybeSingle());
   if (!p || p.is_suspended === true || p.role !== was.role) return null;
   if (was.role === "super_admin") return was;
-  if ((p.school_id ?? undefined) !== was.schoolId || (await isSuspendedIn(was.id, was.schoolId ?? ""))) return null;
+  if ((p.school_id ?? undefined) !== was.schoolId || (await isClosedOutAs(was.role, was.id, was.schoolId ?? ""))) return null;
   return was;
 }
 

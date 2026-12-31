@@ -30,6 +30,7 @@
     "useSchools": "Use the school's settings",
     "different": "Differs from the school",
     "notYourself": "You can't change your own roles. Another admin or the owner can.",
+    "ownerEndsAdmin": "Only the school's owner can take the admin role away.",
     "ownerDesc": "The school's owner is always an admin, with every power.",
     "adminDesc": "Runs the school: people, courses, admissions, money and settings.",
     "adminWith": "Runs the school, and may also change: {{list}}.",

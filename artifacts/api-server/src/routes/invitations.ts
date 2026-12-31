@@ -16,7 +16,7 @@ import { logPlatformAction } from "../lib/auditLog";
 import { addMemberRole, heldRolesTable, setMemberRole, ensureMembership, getMembership, isMembershipRole, removeMembership, setActiveSchool, setMemberRoles, switchRole, type MembershipRole } from "../lib/memberships";
 import { studentLimit, takeInvitation } from "../lib/platformLimits";
 import { isSchoolOwner, schoolRoleOf, rolesHeldIn } from "../lib/tenant";
-import { isSuspendedIn, MEMBER_SUSPENDED } from "../lib/memberSuspensions";
+import { isClosedOutAs, MEMBER_SUSPENDED } from "../lib/memberSuspensions";
 import { must, mustIfThere } from "../lib/must";
 import { isHiddenProgram, PROGRAM_DELETED, withoutHiddenCourses } from "../lib/deletedPrograms";
 import { claimPendingPriorGrades } from "../lib/priorGrades";
@@ -1097,7 +1097,8 @@ router.post(
 
       // Suspended by this school: it stays closed to them, and accepting would
       // make it the school they work in. Good again once the school lifts it.
-      if (await isSuspendedIn(userId!, invitation.school_id as string)) {
+      // (Invited to work here: only their student and parent sides are closed.)
+      if (await isClosedOutAs(invitation.role, userId!, invitation.school_id as string)) {
         res.status(403).json(MEMBER_SUSPENDED);
         return;
       }

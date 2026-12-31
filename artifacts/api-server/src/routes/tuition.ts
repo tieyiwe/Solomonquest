@@ -1,5 +1,5 @@
 import { learnerIdOf } from "../lib/assistContext";
-import { refuseOwnRecord } from "../lib/ownRecords";
+import { refuseOwnMoney } from "../lib/ownRecords";
 import { schoolToday } from "../lib/schoolDay";
 import { appUrl } from "../lib/appUrl";
 import { Router, type IRouter } from "express";
@@ -678,7 +678,7 @@ router.post(
     // page's test-mode fallback. Only school staff recording money they
     // received ("Mark paid") stay allowed there; the test path needs
     // ALLOW_SIMULATED_PAYMENTS=true.
-    if (isSchoolStaff && (await refuseOwnRecord(req, res, payment.student_id as string))) return;
+    if (isSchoolStaff && (await refuseOwnMoney(req, res, payment.student_id as string))) return;
     const simulationAllowed =
       isDevelopment || process.env.ALLOW_SIMULATED_PAYMENTS === "true";
     if (!(isSchoolStaff && !isOwnPayment) && !simulationAllowed) {

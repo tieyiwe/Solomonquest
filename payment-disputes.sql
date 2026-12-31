@@ -85,8 +85,10 @@ begin
   if v_prof is null or coalesce((v_prof->>'is_suspended')::boolean, false) then
     return null;
   end if;
-  -- Suspended by the school they are in (payment-disputes.sql).
-  if to_regclass('public.school_member_suspensions') is not null then
+  -- Suspended by the school they are in (payment-disputes.sql): closed as a
+  -- student or parent. sq-work-roles: someone who also works there keeps their work.
+  if coalesce(v_prof->>'role', '') not in ('admin', 'teacher', 'staff')
+     and to_regclass('public.school_member_suspensions') is not null then
     if exists (select 1 from public.school_member_suspensions x
                 where x.user_id = auth.uid() and x.school_id::text = v_prof->>'school_id') then
       return null;
@@ -112,8 +114,10 @@ begin
   if v_prof is null or coalesce((v_prof->>'is_suspended')::boolean, false) then
     return null;
   end if;
-  -- Suspended by the school they are in (payment-disputes.sql).
-  if to_regclass('public.school_member_suspensions') is not null then
+  -- Suspended by the school they are in (payment-disputes.sql): closed as a
+  -- student or parent. sq-work-roles: someone who also works there keeps their work.
+  if coalesce(v_prof->>'role', '') not in ('admin', 'teacher', 'staff')
+     and to_regclass('public.school_member_suspensions') is not null then
     if exists (select 1 from public.school_member_suspensions x
                 where x.user_id = auth.uid() and x.school_id::text = v_prof->>'school_id') then
       return null;

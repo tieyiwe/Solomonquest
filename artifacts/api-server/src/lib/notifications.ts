@@ -10,7 +10,7 @@ import { mentionsHidden } from "./deletedPrograms";
 import { rolesHeldInBy, type SchoolRole } from "./tenant";
 import { findNotificationSchool, linkWithSchool } from "./notificationSchool";
 import { schoolMemberRoles } from "./memberships";
-import { suspendedInSchool } from "./memberSuspensions";
+import { closesRole, suspendedInSchool } from "./memberSuspensions";
 import { peopleWithout, type RoleFeature } from "./roleFeatures";
 
 /**
@@ -380,7 +380,8 @@ async function deliverOnce(n: DeliveryOptions, progress: { claimed: boolean }): 
       roles = await rolesHeldInBy([...ids], schoolId);
       // Suspended by this school (lib/memberSuspensions.ts): closed out of it
       // until an admin lifts it, so its grades, messages and announcements
-      // don't follow them by e-mail. What they must hear (transactional) does.
+      // don't follow them by e-mail. What they must hear (transactional) does,
+      // and what is for their work here, if they also teach or work here.
       if (n.transactional !== true) closedOut = await suspendedInSchool(schoolId);
     } catch (err) {
       // A failed lookup notifies nobody rather than someone who left.
@@ -389,16 +390,13 @@ async function deliverOnce(n: DeliveryOptions, progress: { claimed: boolean }): 
     }
     const allowed = Array.isArray(n.membersOnly) ? new Set<string>(n.membersOnly) : null;
     for (const [id, r] of [...byId]) {
-      if (closedOut.has(id)) {
-        byId.delete(id);
-        continue;
-      }
+      if (closedOut.has(id)) roles.set(id, (roles.get(id) ?? []).filter((role) => !closesRole(role)));
       if (r.forStudentId) {
         if (!roles.get(r.forStudentId)?.includes("student") || !roles.get(id)?.includes("parent")) byId.delete(id);
         continue;
       }
       const held = roles.get(id);
-      if (!held || (allowed && !held.some((role) => allowed.has(role)))) byId.delete(id);
+      if (!held?.length || (allowed && !held.some((role) => allowed.has(role)))) byId.delete(id);
     }
     if (byId.size === 0) return none;
   }
@@ -408,18 +406,19 @@ async function deliverOnce(n: DeliveryOptions, progress: { claimed: boolean }): 
   const features = featuresOfNotice(n);
   if (features && schoolId) {
     try {
-      const closedOut = n.membersOnly ? new Set<string>() : await suspendedInSchool(schoolId);
+      const closedOut = n.transactional === true && n.membersOnly ? new Set<string>() : await suspendedInSchool(schoolId);
       // Someone with several roles hears it as long as they can open it in one
       // of the roles it is for: about their child, as a parent; about their own
       // studies (a page of the student's), as a student. A parent who also
       // teaches was sent the grades their school keeps from parents.
       const forRoles = Array.isArray(n.membersOnly) ? new Set<string>(n.membersOnly) : null;
-      const held = new Map([...(await rolesHeldInBy([...byId.keys()], schoolId))].map(([id, roles]) => {
+      const held = new Map([...(await rolesHeldInBy([...byId.keys()], schoolId))].map(([id, all]) => {
         const r = byId.get(id)!;
+        const roles = closedOut.has(id) ? all.filter((role) => !closesRole(role)) : all;
         return [id, rolesToldAs(r, r.link ?? n.link, forRoles ? roles.filter((x) => forRoles.has(x)) : roles)];
       }));
       const without = await peopleWithout(schoolId, features, held);
-      for (const id of [...byId.keys()]) if (closedOut.has(id) || without.has(id)) byId.delete(id);
+      for (const id of [...byId.keys()]) if ((closedOut.has(id) && !held.get(id)?.length) || without.has(id)) byId.delete(id);
     } catch (err) {
       logger.error({ err: (err as Error).message }, "[notifications] the school's switches could not be read; nothing sent");
       throw new NothingSent((err as Error).message);

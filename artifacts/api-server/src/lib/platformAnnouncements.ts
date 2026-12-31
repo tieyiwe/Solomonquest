@@ -154,11 +154,7 @@ async function audienceOf(a: Announcement): Promise<Who[]> {
       const part = ids.slice(i, i + CHUNK);
       const { data, error } = await supabaseAdmin.from(await heldRolesTable()).select("user_id, school_id").eq("role", "admin").in("school_id", part).order("user_id");
       if (error && !isSetupMissing(error)) throw new Error(error.message);
-      const closedOut = new Set<string>();
-      const { data: sus, error: susError } = await supabaseAdmin.from("school_member_suspensions").select("user_id, school_id").in("school_id", part);
-      if (susError && !isSetupMissing(susError)) throw new Error(susError.message);
-      for (const r of sus ?? []) closedOut.add(`${r.user_id}|${r.school_id}`);
-      for (const m of data ?? []) if (!closedOut.has(`${m.user_id}|${m.school_id}`)) add(m.user_id as string, m.school_id as string);
+      for (const m of data ?? []) add(m.user_id as string, m.school_id as string);
     }
   }
   return [...out.values()];

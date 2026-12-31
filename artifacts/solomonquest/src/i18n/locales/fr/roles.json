@@ -30,6 +30,7 @@
     "useSchools": "Reprendre les réglages de l'école",
     "different": "Différent de l'école",
     "notYourself": "Vous ne pouvez pas changer vos propres rôles. Un autre admin ou le propriétaire le peut.",
+    "ownerEndsAdmin": "Seul le propriétaire de l'école peut retirer le rôle d'admin.",
     "ownerDesc": "Le propriétaire de l'école est toujours admin, avec tous les pouvoirs.",
     "adminDesc": "Gère l'école : personnes, cours, admissions, argent et réglages.",
     "adminWith": "Gère l'école, et peut aussi modifier : {{list}}.",

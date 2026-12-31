@@ -406,6 +406,19 @@ await check("deleting the student or the sponsor's account leaves nothing broken
 });
 
 // ── 4. Donations ────────────────────────────────────────────────────────────
+await check("an admin's own gift: that it arrived is for another admin to say, or the owner", async () => {
+  sql(`insert into school_memberships (user_id, school_id, role) values ('${u("tA")}', '${u("sA")}', 'admin') on conflict (user_id, school_id) do update set role = 'admin'; update profiles set role = 'admin' where id = '${u("tA")}'`);
+  const add = (id, mail) => sql(`insert into donations (id, school_id, donor_name, donor_email, amount_cents, method, reference) values ('${id}', '${u("sA")}', 'Me', '${mail}', 5000, 'other', 'GIFT-${id.slice(-6)}')`);
+  const [own, other, owners] = ["bbbb0001-0000-4000-8000-00000000000a", "bbbb0001-0000-4000-8000-00000000000b", "bbbb0001-0000-4000-8000-00000000000c"];
+  add(own, "TA@x.test"); add(other, "someone@x.test"); add(owners, "admina@x.test");
+  await settle(100);
+  for (const status of ["received", "cancelled"]) { const r = await call("PATCH", `/giving/donations/${own}`, "tA", { status }); expect(r.status === 403 && r.json.code === "own_record", `${status}: ${show(r)}`); }
+  expect(one(`select status from donations where id = '${own}'`) === "pending", "changed");
+  ok(await call("PATCH", `/giving/donations/${other}`, "tA", { status: "received" }), "somebody else's");
+  ok(await call("PATCH", `/giving/donations/${own}`, "adminA", { status: "received" }), "by another admin");
+  ok(await call("PATCH", `/giving/donations/${owners}`, "adminA", { status: "received" }), "the owner's own");
+});
+
 await check("donation by the school's own way: how to pay is shown, nothing is emailed until the school confirms; then thanked once; undo; counted as income", async () => {
   const r = ok(await gift({ message: "Keep going <3", phone: "5550102030" }), "give", 201); await settle(150);
   expect(/^GIFT-[A-Z2-9]{6}$/.test(r.reference) && r.instructions.includes("cheque") && !r.url, JSON.stringify(r));

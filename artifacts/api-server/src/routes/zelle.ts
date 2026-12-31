@@ -1,4 +1,4 @@
-import { refuseOwnRecord } from "../lib/ownRecords";
+import { refuseOwnMoney } from "../lib/ownRecords";
 import { addDays, dayIn, dayNoon, latestPaidOn, schoolToday, schoolZone } from "../lib/schoolDay";
 import { nothingToPayFor } from "../lib/closedPrograms";
 import { peopleExported } from "../lib/peopleWatch";
@@ -689,7 +689,7 @@ async function stillUnpaid(report: ReportRow): Promise<boolean> {
 
 /** The payment of whoever is at the keyboard (also in an account opened with View as or in a help session), as the student or as the one who paid. */
 async function refuseOwnReport(req: AuthenticatedRequest, res: Response, report: Record<string, unknown>): Promise<boolean> {
-  for (const id of new Set([report.student_id, report.payer_id])) if (await refuseOwnRecord(req, res, id as string | null)) return true;
+  for (const id of new Set([report.student_id, report.payer_id])) if (await refuseOwnMoney(req, res, id as string | null)) return true;
   return false;
 }
 

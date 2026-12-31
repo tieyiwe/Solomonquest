@@ -496,7 +496,7 @@
     "suspend": "Suspender al estudiante",
     "lift": "Levantar la suspensión",
     "suspendTitle": "¿Suspender a {{name}}?",
-    "suspendDesc": "No podrá abrir su escuela hasta que usted levante la suspensión. Su trabajo y sus registros se conservan, y sus otras escuelas no se ven afectadas.",
+    "suspendDesc": "No podrá abrir su escuela hasta que usted levante la suspensión. Su trabajo y sus registros se conservan, y sus otras escuelas no se ven afectadas. Si además enseña o trabaja aquí, eso continúa.",
     "noteLabel": "Nota para su escuela (opcional)",
     "noteHint": "Esta nota es solo para los administradores de la escuela. Al estudiante se le pide que se comunique con la escuela.",
     "suspendConfirm": "Suspender",

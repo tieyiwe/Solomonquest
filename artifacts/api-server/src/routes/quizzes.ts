@@ -1,5 +1,5 @@
 import { learnerIdOf } from "../lib/assistContext";
-import { refuseOwnRecord } from "../lib/ownRecords";
+import { noteFamilyMark, refuseOwnRecord } from "../lib/ownRecords";
 import { waitingQuizzesOf, waitsForMark } from "../lib/quizMarks";
 import { deleteWork } from "../lib/deletedWork";
 import { Router, type IRouter } from "express";
@@ -1904,6 +1904,7 @@ router.patch(
     }
 
     if (pendingManual === 0) checkCertificateAfterQuiz(id, attempt.student_id as string);
+    await noteFamilyMark(req, attempt.student_id as string, "quiz", { quizId: id, attemptId: aid });
     res.json({ ...updated, needs_manual_grading: pendingManual > 0 });
   }
 );

@@ -10,7 +10,7 @@ import { ASSIST_REFUSED, assistOnOwnAccount, recordAssistChange, resolveViewSess
 import { RECORDED_ROLES, watchSchoolChange } from "../lib/schoolChangeLog";
 import { runInAssist, runInHelp, runInViewAs, runAsRole } from "../lib/assistContext";
 import { effectivePermissions, getGrantedPermissions, isMissingSupervisorTable, normalizePermissions } from "../lib/platformPermissions";
-import { ACCOUNT_SUSPENDED, isSuspendedIn } from "../lib/memberSuspensions";
+import { ACCOUNT_SUSPENDED, isClosedOutAs } from "../lib/memberSuspensions";
 import { onAnswered } from "../lib/onAnswered";
 import { staleSchoolRefusal } from "../lib/activeSchoolGuard";
 import { TESTER_LIMIT, testerMayNot } from "../lib/testerLimits";
@@ -179,7 +179,7 @@ async function loadAuthProfile(userId: string, fresh = false, again = true): Pro
   if (schoolId) {
     const [{ data: s, error: schoolError }, closedOut, held] = await Promise.all([
       supabaseAdmin.from("schools").select("is_active, deleted_at").eq("id", schoolId).maybeSingle(),
-      isPlatformStaff(row?.role) ? false : isSuspendedIn(userId, schoolId),
+      isPlatformStaff(row?.role) ? false : isClosedOutAs(row?.role, userId, schoolId),
       isPlatformStaff(row?.role) ? roles : rolesHeldIn(userId, schoolId),
     ]);
     // Not read is not "open": a member of a suspended school was let in, and stayed in for 30 seconds.

@@ -1,4 +1,4 @@
-import { refuseOwnApplication } from "../lib/ownRecords";
+import { refuseOwnAdmission } from "../lib/ownRecords";
 import { missingPrerequisites, PREREQUISITE_LOOKUP_FAILED, prerequisiteRefusal, type Prerequisite } from "../lib/prerequisites";
 import { PROGRAM_CLOSED, closedAmong } from "../lib/closedPrograms";
 import { Router, type IRouter, type Response } from "express";
@@ -1260,7 +1260,7 @@ router.patch(
       return;
     }
 
-    if (await refuseOwnApplication(req, res, existing)) return;
+    if (await refuseOwnAdmission(req, res, existing)) return;
 
     // A stand-alone course enrollment has no review: Approve enrols (paid,
     // free, or with the fee waived here), Decline closes it.

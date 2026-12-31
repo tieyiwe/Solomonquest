@@ -1,5 +1,6 @@
 import type { Response } from "express";
 import { supabaseAdmin } from "./supabase";
+import { logPlatformAction } from "./auditLog";
 import { must } from "./must";
 import { isSchoolOwner, tenantLookupFailed } from "./tenant";
 import { viewerIdOf } from "./viewAs";
@@ -14,6 +15,9 @@ import type { AuthenticatedRequest } from "../middlewares/auth";
  *    certificate, confirm their own payments or decide on their own
  *    application: another teacher or admin does;
  *  - a course's teacher is not one of its students.
+ *  - nor, for money and admission, on their own child or a student they
+ *    sponsor (owner's decision, 2026-12-31). Their marks they may give, and the
+ *    activity log says so.
  * The school's owner may (a small school has nobody else), and so may the
  * platform's super admin.
  *
@@ -31,6 +35,11 @@ export const TEACHES_COURSE = {
 export const TAKES_COURSE = {
   code: "takes_course",
   error: "This person is a student in this course, so they can't be its teacher.",
+} as const;
+
+export const FAMILY_RECORD = {
+  code: "family_record",
+  error: "This is about your own child, or a student you sponsor. Another admin has to do it.",
 } as const;
 
 export const OWN_INVITE = {
@@ -87,6 +96,88 @@ export async function refuseOwnApplication(req: AuthenticatedRequest, res: Respo
   }
   res.status(403).json(OWN_RECORD);
   return true;
+}
+
+const missingTable = (e: { code?: string } | null | undefined): boolean => !!e && (e.code === "42P01" || e.code === "PGRST205");
+
+/** Those acting who aren't the school's owner, for what their family may not get from them. */
+async function actingAsStaff(req: AuthenticatedRequest): Promise<string[]> {
+  if (req.assistSession || (req.userRole !== "teacher" && req.userRole !== "admin")) return [];
+  const out: string[] = [];
+  for (const id of await actingIds(req)) if ((id === req.userId && req.userRole !== "admin") || !(await isSchoolOwner(id, req.schoolId))) out.push(id);
+  return out;
+}
+
+/** The students who are the children of someone acting here, or sponsored by them (one that ended doesn't count). Throws when it can't be told. */
+export async function familyOf(req: AuthenticatedRequest): Promise<Set<string>> {
+  const acting = await actingAsStaff(req);
+  if (!acting.length) return new Set();
+  const [links, sponsored] = await Promise.all([
+    supabaseAdmin.from("parent_student_links").select("student_id").in("parent_id", acting).then(must),
+    supabaseAdmin.from("application_sponsors").select("linked_student_id, student_applications(applicant_id)").eq("school_id", req.schoolId ?? "").in("sponsor_id", acting).is("ended_at", null),
+  ]);
+  if (sponsored.error && !missingTable(sponsored.error)) throw new Error(sponsored.error.message);
+  const ids = (links ?? []).map((l) => l.student_id as string | null);
+  for (const s of (sponsored.data ?? []) as unknown as { linked_student_id: string | null; student_applications: { applicant_id: string | null } | null }[]) ids.push(s.linked_student_id, s.student_applications?.applicant_id ?? null);
+  return new Set(ids.filter((x): x is string => !!x));
+}
+
+/** Is someone acting here the sponsor named on this application (whose account may not be linked to it yet)? */
+async function sponsorsApplication(req: AuthenticatedRequest, applicationId: string): Promise<boolean> {
+  const acting = await actingAsStaff(req);
+  if (!acting.length) return false;
+  const { data: s, error } = await supabaseAdmin.from("application_sponsors").select("sponsor_id, email, ended_at").eq("application_id", applicationId).maybeSingle();
+  if (error && !missingTable(error)) throw new Error(error.message);
+  if (!s || s.ended_at) return false;
+  if (s.sponsor_id) return acting.includes(s.sponsor_id as string);
+  const mine = must(await supabaseAdmin.from("profiles").select("email").in("id", acting)) ?? [];
+  const theirs = String(s.email ?? "").trim().toLowerCase();
+  return !!theirs && mine.some((p) => String(p.email ?? "").trim().toLowerCase() === theirs);
+}
+
+async function refuseFamily(req: AuthenticatedRequest, res: Response, studentId: string | null | undefined, applicationId?: string | null): Promise<boolean> {
+  try {
+    if (!(studentId && (await familyOf(req)).has(studentId)) && !(applicationId && (await sponsorsApplication(req, applicationId)))) return false;
+  } catch {
+    tenantLookupFailed(res);
+    return true;
+  }
+  res.status(403).json(FAMILY_RECORD);
+  return true;
+}
+
+/** Money: neither their own, nor their child's or that of a student they sponsor. */
+export async function refuseOwnMoney(req: AuthenticatedRequest, res: Response, studentId: string | null | undefined): Promise<boolean> {
+  return (await refuseOwnRecord(req, res, studentId)) || (await refuseFamily(req, res, studentId));
+}
+
+/** An application, its fees and what completes it: the same. */
+export async function refuseOwnAdmission(req: AuthenticatedRequest, res: Response, app: { id?: unknown; applicant_id?: unknown; applicant_email?: unknown } | null | undefined): Promise<boolean> {
+  return (await refuseOwnApplication(req, res, app)) || (await refuseFamily(req, res, (app?.applicant_id as string | null | undefined) ?? null, (app?.id as string | null | undefined) ?? null));
+}
+
+/** Marks somebody gave their own child, or a student they sponsor: allowed, and written in the activity log. Never throws. */
+export async function noteFamilyMark(req: AuthenticatedRequest, students: string | null | undefined | readonly string[], what: "assignment" | "quiz" | "prior_grade" | "certificate", detail: Record<string, unknown> = {}): Promise<void> {
+  try {
+    const given = typeof students === "string" ? [students] : students ?? [];
+    if (!given.length) return;
+    const family = await familyOf(req);
+    const ids = [...new Set(given)].filter((id) => family.has(id));
+    if (!ids.length) return;
+    for (const p of must(await supabaseAdmin.from("profiles").select("id, first_name, last_name").in("id", ids)) ?? []) {
+      await logPlatformAction({
+        action: "grade.own_family",
+        performedBy: req.userId,
+        targetType: "user",
+        targetId: p.id as string,
+        targetName: [p.first_name, p.last_name].filter(Boolean).join(" ") || undefined,
+        schoolId: req.schoolId ?? null,
+        metadata: { what, ...detail },
+      });
+    }
+  } catch (err) {
+    console.warn("[own-records] a mark for one's own family was not written down:", (err as Error).message);
+  }
 }
 
 /** Is this person the teacher of the course? */

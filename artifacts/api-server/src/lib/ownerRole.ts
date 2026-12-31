@@ -1,5 +1,9 @@
 import type { Response } from "express";
 import { supabaseAdmin } from "./supabase";
+import { must } from "./must";
+import { callerOwnerPowers } from "./ownerPowers";
+import { tenantLookupFailed } from "./tenant";
+import type { AuthenticatedRequest } from "../middlewares/auth";
 
 /**
  * The owner of a live school stays its admin. Nobody takes that role away
@@ -19,6 +23,34 @@ export const SEVERAL_ROLES = {
   code: "several_roles",
   error: "This person has several roles in the school. Change them in the school's Users page, with Roles and privileges.",
 } as const;
+
+/**
+ * Taking the admin role from another admin is the owner's (owner's decision,
+ * 2026-12-31): any admin could put the others out. The platform may, through
+ * School assist; in a school without an owner its admins may, as before.
+ */
+export const OWNER_ENDS_ADMINS = {
+  code: "owner_ends_admins",
+  error: "Only the school's owner can take the admin role away from another admin.",
+} as const;
+
+/** Throws when it can't be told. */
+export async function mayTakeAdminAway(req: AuthenticatedRequest): Promise<boolean> {
+  if ((await callerOwnerPowers(req, req.schoolId)).owner) return true;
+  return !must(await supabaseAdmin.from("schools").select("owner_id").eq("id", req.schoolId ?? "").maybeSingle())?.owner_id;
+}
+
+/** Answers 403 `owner_ends_admins` (or 503) and returns true when it isn't theirs to do. */
+export async function refuseAdminTakenAway(req: AuthenticatedRequest, res: Response): Promise<boolean> {
+  try {
+    if (await mayTakeAdminAway(req)) return false;
+  } catch {
+    tenantLookupFailed(res);
+    return true;
+  }
+  res.status(403).json(OWNER_ENDS_ADMINS);
+  return true;
+}
 
 /** The database refused: they became the owner between the check and the write. */
 export const becameOwner = (err: unknown): boolean => /owns_school/.test((err as Error | undefined)?.message ?? "");

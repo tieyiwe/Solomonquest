@@ -469,6 +469,117 @@ await check("not for yourself: an admin who also studies can't let themselves in
   ok(await program("adminA"), "another admin, program");
 });
 
+// ── decided by the owner on 2026-12-31 ──────────────────────────────────────
+
+/** An open tuition charge of 50.00, an application waiting for its fee and one waiting for a decision. */
+const owes = (student, email, k) => {
+  const [free, owing] = [`aaaa000${k}-0000-4000-8000-000000000001`, `aaaa000${k}-0000-4000-8000-000000000002`];
+  for (const [id, fee] of [[free, "not_required"], [owing, "awaiting_payment"]]) one(`insert into student_applications (id, school_id, applicant_id, applicant_email, applicant_first_name, applicant_last_name, email_verified_at, status, fee_status, fee_amount_cents) values ('${id}', '${u("sA")}', ${student ? `'${u(student)}'` : "null"}, '${email}', 'Kid', 'Own', now(), 'under_review', '${fee}', 5000)`);
+  return { free, owing };
+};
+const disputeOf = (student) => one(`insert into payment_disputes (school_id, stripe_dispute_id, stripe_payment_intent_id, kind, student_id, person_name, amount_cents, status) values ('${u("sA")}', 'dp_${student}', 'pi_${student}', 'tuition', '${u(student)}', 'X', 1000, 'needs_response') returning id`).split("\n")[0];
+
+await check("one's own child, or a student one sponsors: money and admission are for another admin (or the owner); marking is allowed and written in the activity log", async () => {
+  const sub = variant("S2").submission, mail = one(`select email from profiles where id = '${u("sOther")}'`);
+  const familyLog = () => Number(one(`select count(*) from platform_audit_log where action = 'grade.own_family' and target_id = '${u("sOther")}' and school_id = '${u("sA")}'`));
+  const ledger = () => one(`select count(*) || '/' || count(voided_at) from tuition_ledger_entries where student_id = '${u("sOther")}'`);
+  const app = owes("sOther", mail, 5), dispute = disputeOf("sOther");
+  ok(await call("POST", "/accounting/students/sOther/ledger", "adminA", { kind: "payment", amountCents: 700, method: "cash", allowCredit: true }), "a payment there");
+  const entryId = one(`select id from tuition_ledger_entries where student_id = '${u("sOther")}' and amount_cents = 700`);
+  const money = [
+    ["approve", (by) => call("PATCH", `/applications/${app.free}/status`, by, { status: "approved" })],
+    ["fee received", (by) => call("POST", `/applications/${app.owing}/fee-received`, by, {})],
+    ["fee waived", (by) => call("POST", `/applications/${app.owing}/waive-fee`, by, {})],
+    ["payment", (by) => call("POST", "/accounting/students/sOther/ledger", by, { kind: "payment", amountCents: 100, method: "cash", allowCredit: true })],
+    ["discount", (by) => call("POST", "/accounting/students/sOther/ledger", by, { kind: "discount", amountCents: 100, description: "x", allowCredit: true })],
+    ["void", (by) => call("POST", `/accounting/ledger/${entryId}/void`, by, { reason: "a mistake of mine" })],
+    ["suspend", (by) => call("POST", `/accounting/disputes/${dispute}/suspend`, by, {})],
+    ["lift", (by) => call("POST", "/users/sOther/lift-suspension", by, {})],
+  ];
+  const [l0, f0] = [ledger(), familyLog()];
+  // Nobody's parent: another admin's marks are not in the log as such.
+  ok(await call("PATCH", `/submissions/${sub}/grade`, "adm2", { grade: 5 }), "graded by an admin who isn't family");
+  expect(familyLog() === f0, "logged for somebody who isn't family");
+  const ties = [
+    ["their parent", `insert into parent_student_links (parent_id, student_id) values ('${u("adm2")}', '${u("sOther")}')`, `delete from parent_student_links where parent_id = '${u("adm2")}'`],
+    ["their sponsor", `insert into application_sponsors (application_id, school_id, first_name, last_name, email, phone, relationship, percent, sponsor_id, linked_student_id) values ('${app.free}', '${u("sA")}', 'Abe', 'Second', 'adm2@x.test', '1', 'friend', 50, '${u("adm2")}', '${u("sOther")}')`, null],
+  ];
+  for (const [what, tie, untie] of ties) {
+    one(tie);
+    for (const [name, go] of money) code(await go("adm2"), 403, "family_record", `${what}: ${name}`);
+    const bulk = await call("POST", "/bulk/applications/status", "adm2", { ids: [app.free], status: "approved" });
+    expect(bulk.json?.results?.[0]?.code === "family_record", `${what}, in a list: ${show(bulk)}`);
+    expect(ledger() === l0 && one(`select string_agg(status || fee_status, ',' order by id) from student_applications where id in ('${app.free}', '${app.owing}')`) === "under_reviewnot_required,under_reviewawaiting_payment", `${what}: something changed`);
+    const n = familyLog();
+    ok(await call("PATCH", `/submissions/${sub}/grade`, "adm2", { grade: 6 }), `${what}: grading`);
+    ok(await call("POST", "/students/sOther/prior-grades", "adm2", { ...PAST, course: `Calculus ${what}` }), `${what}: a past grade`, 201);
+    expect(ok(await call("POST", "/bulk-import/prior-grades/commit", "adm2", { rows: [{ studentEmail: mail, ...PAST, course: `Physics ${what}` }] }), "file").results[0].success, `${what}: by file`);
+    expect(familyLog() === n + 3, `${what}: ${familyLog() - n} of 3 marks in the log`);
+    if (untie) one(untie);
+  }
+  const shown = ok(await call("GET", "/activity-log?action=grade.own_family", "adminA"), "the owner reads it");
+  expect(JSON.stringify(shown).includes("grade.own_family"), show(shown).slice(0, 200));
+  // One that ended is no tie any more.
+  one(`update application_sponsors set ended_at = now()`);
+  ok(await money[3][1]("adm2"), "after the sponsorship ended");
+  // Named as the sponsor on an application whose account isn't linked yet.
+  one(`update application_sponsors set ended_at = null, sponsor_id = null, linked_student_id = null, email = 'ADM2@x.test'`);
+  code(await money[0][1]("adm2"), 403, "family_record", "the sponsor by address");
+  // The owner may, for their own child too.
+  one(`insert into parent_student_links (parent_id, student_id) values ('${u("adminA")}', '${u("sOther")}')`);
+  for (const [name, go] of money.filter(([x]) => x !== "fee waived" && x !== "discount")) ok(await go("adminA"), `the owner: ${name}`, name === "payment" ? 201 : undefined);
+});
+
+await check("the admin role of another admin is the owner's to take away: by the dialog, by the old button, in a list; the owner, a school without one and the platform may", async () => {
+  give("tS2", ["admin"]); give("stf", ["admin"]);
+  const seen = async (by, who) => ok(await call("GET", `/users/${who}/roles`, by), "roles").mayEndAdmin;
+  code(await setRoles("adm2", "tS2", ["teacher"], ["admin", "teacher"]), 403, "owner_ends_admins", "by the dialog");
+  expect((await seen("adm2", "tS2")) === false && (await seen("adm2", "sOther")) === true && (await seen("adminA", "tS2")) === true, "what the dialog is told");
+  ok(await setRoles("adm2", "tS2", ["admin", "teacher", "staff"], ["admin", "teacher"]), "another role beside it");
+  ok(await setRoles("adm2", "tS2", ["admin"], ["admin", "staff", "teacher"]), "the other roles away");
+  code(await call("PATCH", "/users/tS2/role", "adm2", { role: "teacher" }), 403, "owner_ends_admins", "by the old way");
+  const bulk = await call("POST", "/bulk/users/role", "adm2", { ids: [u("tS2")], role: "teacher" });
+  expect(bulk.status !== 200 || bulk.json?.results?.[0]?.ok !== true, `in a list: ${show(bulk)}`);
+  expect((await call("DELETE", "/users/tS2", "adm2")).status >= 400 && held("tS2") === "admin", `holds ${held("tS2")}`);
+  ok(await setRoles("adminA", "tS2", ["teacher"], ["admin"]), "the owner");
+  one(`update schools set owner_id = null where id = '${u("sA")}'`);
+  ok(await setRoles("adm2", "stf", ["staff"], ["admin", "staff"]), "a school without an owner");
+  expect(held("stf") === "staff" && held("tS2") === "teacher", "left with " + held("stf"));
+});
+
+await check("suspended over a payment: closed as a student and parent, open at work; the database says the same; nobody lifts their own", async () => {
+  const dbSays = (who) => sql(`begin; set local role authenticated; select set_config('request.jwt.claims', '{"sub":"${u(who)}","role":"authenticated"}', true); select 'R=' || coalesce(public.current_user_role(), 'none') || (public.current_user_school_id() is not null); commit`).match(/R=(\S+)/)?.[1];
+  give("sOther", ["admin", "teacher"]); give("tS2", ["student"]); give("adminA", ["student"]);
+  expect(using("sOther") === "student", using("sOther"));
+  const [d, dT, dO] = [disputeOf("sOther"), disputeOf("tS2"), disputeOf("adminA")];
+  const list = ok(await call("GET", "/accounting/disputes", "adm2"), "disputes").disputes, can = (id) => list.find((x) => x.id === id)?.canSuspend;
+  expect(can(d) && can(dT) && can(dO) === false, `can suspend: ${[can(d), can(dT), can(dO)]}`);
+  expect((await call("POST", `/accounting/disputes/${dO}/suspend`, "adm2", {})).status >= 400, "the owner was suspended");
+  ok(await call("POST", `/accounting/disputes/${d}/suspend`, "adm2", {}), "suspend");
+  // They were in the student profile: moved to their work at once.
+  expect(using("sOther") === "admin" && (await call("GET", "/users", "sOther")).status === 200, `left in ${using("sOther")}`);
+  expect(dbSays("sOther") === "admintrue", `the database at work: ${dbSays("sOther")}`);
+  code(await switchTo("sOther", "student"), 403, "member_suspended", "to the student profile");
+  ok(await switchTo("sOther", "teacher"), "to the teacher profile"); expect((await call("GET", "/courses", "sOther")).status === 200, "the teacher's courses");
+  const mine = ok(await call("GET", "/me/schools", "sOther"), "schools").schools.find((x) => x.schoolId === "sA" || x.schoolId === u("sA"));
+  expect(mine && !mine.suspended, `their school shows as closed: ${JSON.stringify(mine)}`);
+  ok(await call("POST", "/me/active-school", "sOther", { schoolId: u("sA") }), "into the school");
+  // A profile row that still says student: closed, and coming in again moves them to work.
+  one(`update profiles set role = 'student' where id = '${u("sOther")}'; update school_memberships set role = 'student' where user_id = '${u("sOther")}' and school_id = '${u("sA")}'`);
+  await quiet(200); expect(dbSays("sOther") === "nonefalse", `the database as a student: ${dbSays("sOther")}`);
+  ok(await call("POST", "/me/active-school", "sOther", { schoolId: u("sA") }), "in again"); expect(using("sOther") === "admin", `in as ${using("sOther")}`);
+  // Their own suspension is not theirs to lift.
+  code(await call("POST", "/users/sOther/lift-suspension", "sOther", {}), 403, "own_record", "lifted their own");
+  // The work gone: nothing open is left, until the suspension is lifted.
+  ok(await setRoles("adminA", "sOther", ["student"], ["admin", "student", "teacher"]), "a student only");
+  code(await call("GET", "/courses", "sOther"), 403, "member_suspended", "a suspended student");
+  code(await call("POST", "/me/active-school", "sOther", { schoolId: u("sA") }), 403, "member_suspended", "came in");
+  ok(await setRoles("adm2", "sOther", ["student", "staff"], ["student"]), "made staff"); expect(using("sOther") === "staff", `made staff, left in ${using("sOther")}`);
+  ok(await call("POST", "/users/sOther/lift-suspension", "adm2", {}), "lift"); ok(await switchTo("sOther", "student"), "the student profile again");
+  // Notices: what is for their work still comes, what is for the student doesn't.
+  ok(await call("POST", `/accounting/disputes/${dT}/suspend`, "adm2", {}), "the teacher, as a student"); expect(using("tS2") === "teacher" && (await call("GET", "/courses", "tS2")).status === 200, "the teacher's work");
+});
+
 await check("nobody gives themselves a role by inviting their own address: refused when sent (single, list, file) and when opened; the owner may, and another admin may", async () => {
   const mine = one(`select email from profiles where id = '${u("adm2")}'`);
   code(await call("POST", "/invitations", "adm2", { email: mine.toUpperCase(), role: "teacher" }), 400, "own_invite", "invited themselves");

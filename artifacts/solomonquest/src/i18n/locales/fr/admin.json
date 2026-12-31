@@ -425,6 +425,7 @@
       "user_removed_from_school": "Retiré de l'école",
       "user_suspended_in_school": "Suspendu par l'école",
       "user_suspension_lifted": "Suspension levée",
+      "grade_own_family": "A noté son propre enfant ou un élève parrainé",
       "user_roles_changed": "Rôles et autorisations modifiés",
       "user_role_switched": "A changé de profil",
       "user_school_switched": "A changé d'école",

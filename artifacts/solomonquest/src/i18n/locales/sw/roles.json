@@ -30,6 +30,7 @@
     "useSchools": "Tumia mipangilio ya shule",
     "different": "Tofauti na shule",
     "notYourself": "Huwezi kubadilisha majukumu yako mwenyewe. Msimamizi mwingine au mmiliki anaweza.",
+    "ownerEndsAdmin": "Mmiliki wa shule pekee ndiye anayeweza kuondoa jukumu la msimamizi.",
     "ownerDesc": "Mmiliki wa shule ni msimamizi daima, mwenye mamlaka yote.",
     "adminDesc": "Anaendesha shule: watu, kozi, udahili, fedha na mipangilio.",
     "adminWith": "Anaendesha shule, na pia anaweza kubadilisha: {{list}}.",

@@ -496,7 +496,7 @@
     "suspend": "Suspend the student",
     "lift": "Lift the suspension",
     "suspendTitle": "Suspend {{name}}?",
-    "suspendDesc": "They can't open your school until you lift the suspension. Their work and records stay, and their other schools aren't affected.",
+    "suspendDesc": "They can't open your school until you lift the suspension. Their work and records stay, and their other schools aren't affected. If they also teach or work here, that goes on.",
     "noteLabel": "Note for your school (optional)",
     "noteHint": "Only your school's admins can have this note. The student is told to contact the school.",
     "suspendConfirm": "Suspend",

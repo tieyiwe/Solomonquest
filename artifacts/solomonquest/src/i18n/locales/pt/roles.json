@@ -30,6 +30,7 @@
     "useSchools": "Usar as configurações da escola",
     "different": "Diferente da escola",
     "notYourself": "Você não pode mudar as suas próprias funções. Outro administrador ou o proprietário pode.",
+    "ownerEndsAdmin": "Só o proprietário da escola pode retirar a função de administrador.",
     "ownerDesc": "O proprietário da escola é sempre administrador, com todos os poderes.",
     "adminDesc": "Administra a escola: pessoas, cursos, admissões, dinheiro e configurações.",
     "adminWith": "Administra a escola e também pode mudar: {{list}}.",

@@ -918,7 +918,7 @@ router.post(
         // another of their schools right now is still a member here
         // (profiles.school_id/role alone missed them).
         // Someone this school has suspended is closed out of it: none of its post either.
-        const closedOut = await suspendedInSchool(schoolId as string);
+        const closedOut = target_role === "student" ? await suspendedInSchool(schoolId as string) : new Set<string>();
         const memberIds = (await schoolMemberIds(schoolId, [target_role as "student" | "teacher" | "staff"])).filter((id) => !closedOut.has(id));
         const [{ data: recipients, error: recipientsError }, { data: school }, { data: senderProfile }] =
           await Promise.all([

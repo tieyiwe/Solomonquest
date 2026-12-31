@@ -6,7 +6,7 @@ import { supabaseAdmin } from "./supabase";
 import { logger } from "./logger";
 import { onAnswered } from "./onAnswered";
 import { roleInUse, type SchoolRole } from "./tenant";
-import { isSuspendedIn } from "./memberSuspensions";
+import { closesRole, isSuspendedIn } from "./memberSuspensions";
 import { logPlatformAction } from "./auditLog";
 import { cleanPath } from "./schoolChangeLog";
 import { ALWAYS_ASK, classify, ONE_TIME, rulesOf, type HelpArea, type HelpRule } from "./helpAreas";
@@ -180,7 +180,7 @@ export async function teachersOf(userId: string, role: SchoolRole, schoolId: str
  */
 export async function mayHelp(helperId: string, helpedId: string, schoolId: string, s: Pick<HelpSettings, "teachersHelp">): Promise<{ helperRole: SchoolRole; helpedRole: SchoolRole } | null> {
   const [helperRole, helpedRole, out1, out2] = await Promise.all([roleInUse(helperId, schoolId), roleInUse(helpedId, schoolId), isSuspendedIn(helperId, schoolId), isSuspendedIn(helpedId, schoolId)]);
-  if (!helperRole || !helpedRole || out1 || out2 || !roleMayHelp(helperRole, helpedRole, s)) return null;
+  if (!helperRole || !helpedRole || (out1 && closesRole(helperRole)) || (out2 && closesRole(helpedRole)) || !roleMayHelp(helperRole, helpedRole, s)) return null;
   if (helperRole === "teacher" && !(await teachersOf(helpedId, helpedRole, schoolId)).has(helperId)) return null;
   return { helperRole, helpedRole };
 }

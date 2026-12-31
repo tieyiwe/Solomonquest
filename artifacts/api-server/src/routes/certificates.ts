@@ -1,5 +1,5 @@
 import { learnerIdOf } from "../lib/assistContext";
-import { refuseOwnRecord } from "../lib/ownRecords";
+import { noteFamilyMark, refuseOwnRecord } from "../lib/ownRecords";
 import { Router, type IRouter, type Response } from "express";
 import { supabaseAdmin } from "../lib/supabase";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
@@ -314,6 +314,7 @@ router.post("/certificates/issue", requireAuth, async (req: AuthenticatedRequest
       confirmDropped: confirmDropped === true,
     });
     if (!result.ok) { res.status(result.status).json({ error: result.error, ...(result.code ? { code: result.code } : {}) }); return; }
+    await noteFamilyMark(req, studentId, "certificate", { courseId: courseId ?? null, programId: programId ?? null });
     res.status(201).json(mapCertificate(result.certificate));
   } catch (err: any) {
     res.status(500).json({ error: err?.message ?? "Failed to issue certificate" });

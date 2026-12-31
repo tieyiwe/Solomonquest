@@ -6,7 +6,6 @@ import { logPlatformAction } from "../lib/auditLog";
 import { notifyUsers } from "../lib/notifications";
 import { msg } from "../i18n";
 import { schoolRoleOf, type SchoolRole, roleInUse } from "../lib/tenant";
-import { suspendedInSchool } from "../lib/memberSuspensions";
 import { ONLINE_WINDOW_MS } from "../lib/userActivity";
 import { describeChange } from "../lib/schoolChangeLog";
 import { viewedBy } from "../lib/viewAs";
@@ -96,8 +95,7 @@ async function candidates(me: { id: string; role: SchoolRole; schoolId: string }
   if (kind === "request" && s.teachersHelp && (me.role === "student" || me.role === "parent")) {
     for (const t of await teachersOf(me.id, me.role, me.schoolId)) if ((await roleInUse(t, me.schoolId)) === "teacher") ids.add(t);
   }
-  const out = await suspendedInSchool(me.schoolId);
-  return [...ids].filter((id) => id !== me.id && !out.has(id));
+  return [...ids].filter((id) => id !== me.id);
 }
 
 const mayAct = (row: HelpRow, id: string) => row.helped_id === id || row.helper_id === id;

@@ -51,6 +51,7 @@ const AUDIT_ACTIONS = new Set([
   "user_removed_from_school",
   "user_suspended_in_school",
   "user_suspension_lifted",
+  "grade_own_family",
   "user_school_switched",
   "user_roles_changed",
   "user_role_switched",

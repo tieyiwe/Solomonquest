@@ -21,7 +21,7 @@ import { chatEmailOn, notifyUsers } from "../lib/notifications";
 import { logger } from "../lib/logger";
 import { msg, recipientLocale } from "../i18n";
 import { logPlatformAction } from "../lib/auditLog";
-import { becameOwner, gotAnotherRole, OWNS_SCHOOL, refuseOwnerDemotion, refuseParentRole, SEVERAL_ROLES } from "../lib/ownerRole";
+import { becameOwner, gotAnotherRole, OWNS_SCHOOL, refuseOwnerDemotion, refuseParentRole, SEVERAL_ROLES, refuseAdminTakenAway } from "../lib/ownerRole";
 import { clearTestMode, closeOpenInvitations, rolesHeldBy, isMembershipRole, removeMembership, setMemberRole, unassignFromSchoolCourses, onlyRole, schoolMemberRoles, sortRoles, type MembershipRole } from "../lib/memberships";
 import { studentLimit } from "../lib/platformLimits";
 import { otherSchoolsOf, refuseIfOwnerAccount, schoolRoleOf, schoolRolesOf, holdsNow, tenantLookupFailed, type SchoolRole, rolesHeldIn, rolesHeldInBy } from "../lib/tenant";
@@ -1091,6 +1091,7 @@ router.patch("/users/:id/role", requireAuth, async (req: AuthenticatedRequest, r
     // (this was only refused for a parent active in another school, so a
     // parent working here could be made a teacher and keep their child links).
     const roleBefore: string = membershipHere?.role ?? String(targetProfile.role ?? "");
+    if (roleBefore === "admin" && role !== "admin" && (await refuseAdminTakenAway(req, res))) return;
     if (refuseParentRole(res, membershipHere?.role ?? (activeHere ? targetProfile.role : null), role)) return;
 
     // Their role in THIS school, in one step in the database

@@ -28,6 +28,8 @@ import { t } from "@/i18n";
 interface Privilege { feature: string; school: boolean; own: boolean | null }
 interface Answer {
   userId: string; name: string; roles: SchoolRole[]; using: SchoolRole | null; isOwner: boolean; self: boolean;
+  /** Another admin's role is the owner's to end. */
+  mayEndAdmin?: boolean;
   privileges: Record<GatedRole, Privilege[]>;
   powers: { canGrant: boolean; granted: OwnerPower[] };
 }
@@ -215,7 +217,8 @@ function RolesForm({ userId, name, close }: { userId: string; name: string; clos
           const Icon = ROLE_ICONS[r];
           const ownersAdmin = r === "admin" && data.isOwner;
           const byInvitation = r === "parent" && !was.includes("parent");
-          const fixed = locked || ownersAdmin || byInvitation;
+          const ownerEnds = r === "admin" && was.includes("admin") && !ownersAdmin && !locked && data.mayEndAdmin === false;
+          const fixed = locked || ownersAdmin || byInvitation || ownerEnds;
           const more = on && !ownersAdmin;
           const isOpen = opened === r && more;
           return (
@@ -230,6 +233,7 @@ function RolesForm({ userId, name, close }: { userId: string; name: string; clos
                   </label>
                   <p id={`role-${r}-about`} className="mt-0.5 text-xs text-muted-foreground">
                     {ownersAdmin ? t("roles.dialog.ownerDesc") : byInvitation ? t("roles.dialog.parentInvite") : t(`roles.dialog.about.${r}`)}
+                    {ownerEnds && <> {t("roles.dialog.ownerEndsAdmin")}</>}
                   </p>
                 </div>
                 {more && (

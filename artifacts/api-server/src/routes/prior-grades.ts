@@ -15,7 +15,7 @@
  * The CSV import itself is POST /bulk-import/prior-grades/{validate,commit}
  * (routes/bulk-import.ts).
  */
-import { refuseOwnRecord } from "../lib/ownRecords";
+import { noteFamilyMark, refuseOwnRecord } from "../lib/ownRecords";
 import { Router, type IRouter, type Response } from "express";
 import { supabaseAdmin } from "../lib/supabase";
 import { peopleExported } from "../lib/peopleWatch";
@@ -128,6 +128,7 @@ router.post("/students/:id/prior-grades", requireAuth, async (req: Authenticated
     targetName: student.name,
     metadata: { schoolId, priorGradeId: data.id, course: fields.code ?? fields.title, term: fields.term, schoolYear: fields.schoolYear, percent: fields.finalPercent, letter: fields.letterGrade },
   });
+  await noteFamilyMark(req, student.id, "prior_grade", { priorGradeId: data.id });
   res.status(201).json({ priorGrade: toPriorGrade(data as Record<string, unknown>), warnings });
 });
 
@@ -205,6 +206,7 @@ router.patch("/prior-grades/:id", requireAuth, async (req: AuthenticatedRequest,
       after: { course: fields.code ?? fields.title, term: fields.term, schoolYear: fields.schoolYear, percent: fields.finalPercent, letter: fields.letterGrade, credits: fields.credits, completed: fields.completed },
     },
   });
+  await noteFamilyMark(req, before.studentId, "prior_grade", { priorGradeId: data.id });
   res.json({ priorGrade: toPriorGrade(data as Record<string, unknown>), warnings });
 });
 

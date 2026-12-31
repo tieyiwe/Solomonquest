@@ -1,4 +1,4 @@
-import { refuseOwnApplication } from "../lib/ownRecords";
+import { refuseOwnAdmission } from "../lib/ownRecords";
 import { must } from "../lib/must";
 import { Router, type IRouter, type Response } from "express";
 import { supabaseAdmin } from "../lib/supabase";
@@ -427,7 +427,7 @@ router.post("/applications/:id/admission-payment/received", requireAuth, async (
   const found = await forAdmin(req, res);
   if (!found) return;
   const { app, p } = found;
-  if (await refuseOwnApplication(req, res, app)) return;
+  if (await refuseOwnAdmission(req, res, app)) return;
   const b = (req.body ?? {}) as { method?: unknown; reference?: unknown };
   if (b.method !== "zelle" && b.method !== "other") {
     res.status(400).json({ error: "Say how it was paid: zelle or other" });
@@ -460,7 +460,7 @@ router.post("/applications/:id/admission-payment/waive", requireAuth, async (req
   const found = await forAdmin(req, res);
   if (!found) return;
   const { app, p } = found;
-  if (await refuseOwnApplication(req, res, app)) return;
+  if (await refuseOwnAdmission(req, res, app)) return;
   if (app.status === "rejected") {
     res.status(409).json({ code: "declined", error: "This was declined. Re-open it first." });
     return;
@@ -563,9 +563,9 @@ router.post("/admissions/refunds/:id/sent", requireAuth, async (req: Authenticat
   const p = await refundForAdmin(req, res);
   if (!p) return;
   try {
-    // An admin who applied here too doesn't write down that their own refund was sent.
-    const app = p.application_id ? must(await supabaseAdmin.from("student_applications").select("applicant_id, applicant_email").eq("id", p.application_id).maybeSingle()) : null;
-    if (await refuseOwnApplication(req, res, app)) return;
+    // An admin who applied here too doesn't write down that their own refund (or their child's) was sent.
+    const app = p.application_id ? must(await supabaseAdmin.from("student_applications").select("id, applicant_id, applicant_email").eq("id", p.application_id).maybeSingle()) : null;
+    if (await refuseOwnAdmission(req, res, app)) return;
     const done = await markRefundSent(p, req.userId ?? null, text((req.body as { reference?: unknown })?.reference, 64));
     if (!done) {
       res.status(409).json(CHANGED);

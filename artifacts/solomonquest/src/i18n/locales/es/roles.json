@@ -30,6 +30,7 @@
     "useSchools": "Usar los ajustes de la escuela",
     "different": "Distinto de la escuela",
     "notYourself": "No puedes cambiar tus propios roles. Otro administrador o el propietario sí puede.",
+    "ownerEndsAdmin": "Solo el propietario de la escuela puede quitar el rol de administrador.",
     "ownerDesc": "El propietario de la escuela es siempre administrador, con todos los poderes.",
     "adminDesc": "Dirige la escuela: personas, cursos, admisiones, dinero y ajustes.",
     "adminWith": "Dirige la escuela y también puede cambiar: {{list}}.",

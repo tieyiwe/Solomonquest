@@ -1,4 +1,4 @@
-import { refuseOwnApplication } from "../lib/ownRecords";
+import { refuseOwnAdmission } from "../lib/ownRecords";
 import { schoolToday } from "../lib/schoolDay";
 import { findAccountByEmail } from "../lib/guestApplications";
 import { comesBack, waitlistText } from "../lib/applicationWaitlist";
@@ -835,7 +835,7 @@ router.post("/applications/:id/fee-received", requireAuth, async (req: Authentic
   const loaded = await loadApplicationFor(req, res, "admin");
   if (!loaded) return;
   const { app } = loaded;
-  if (await refuseOwnApplication(req, res, app)) return;
+  if (await refuseOwnAdmission(req, res, app)) return;
   if (app.status === "rejected") {
     res.status(409).json({ code: "declined", error: "This was declined, so its fee can't be marked as received. If money arrived, refund it from your bank." });
     return;
@@ -895,7 +895,7 @@ router.post("/applications/:id/waive-fee", requireAuth, async (req: Authenticate
   const loaded = await loadApplicationFor(req, res, "admin");
   if (!loaded) return;
   const { app } = loaded;
-  if (await refuseOwnApplication(req, res, app)) return;
+  if (await refuseOwnAdmission(req, res, app)) return;
   if (app.status === "rejected") {
     res.status(409).json({ code: "declined", error: "This was declined. Re-open it before waiving its fee." });
     return;

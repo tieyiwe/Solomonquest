@@ -496,7 +496,7 @@
     "suspend": "Suspendre l'élève",
     "lift": "Lever la suspension",
     "suspendTitle": "Suspendre {{name}} ?",
-    "suspendDesc": "Cette personne ne pourra plus ouvrir votre école jusqu'à ce que vous leviez la suspension. Son travail et ses dossiers sont conservés, et ses autres écoles ne sont pas concernées.",
+    "suspendDesc": "Cette personne ne pourra plus ouvrir votre école jusqu'à ce que vous leviez la suspension. Son travail et ses dossiers sont conservés, et ses autres écoles ne sont pas concernées. Si elle enseigne ou travaille aussi ici, cela continue.",
     "noteLabel": "Note pour votre école (facultatif)",
     "noteHint": "Cette note est réservée aux administrateurs de l'école. L'élève est invité à contacter l'école.",
     "suspendConfirm": "Suspendre",
