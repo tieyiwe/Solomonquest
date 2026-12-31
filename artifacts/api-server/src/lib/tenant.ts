@@ -166,9 +166,9 @@ export async function hasSchoolRole(userId: string | null | undefined, schoolId:
   return (await rolesHeldIn(userId, schoolId)).some((r) => roles.includes(r));
 }
 
-/** For platform staff looking at anyone: is this person a student where they work now, whichever of their roles they are using? */
-export async function studiesIn(person: { id?: unknown; role?: unknown; school_id?: unknown }): Promise<boolean> {
-  return person.role === "student" || (await hasSchoolRole(person.id as string, person.school_id as string | null, ["student"]).catch(() => false));
+/** For platform staff looking at anyone: do they hold this role where they work now, whichever of their roles they are using? */
+export async function holdsNow(person: { id?: unknown; role?: unknown; school_id?: unknown }, role: SchoolRole): Promise<boolean> {
+  return person.role === role || (await hasSchoolRole(person.id as string, person.school_id as string | null, [role]).catch(() => false));
 }
 
 /**

@@ -23,7 +23,7 @@ import { logPlatformAction } from "../lib/auditLog";
 import { becameOwner, OWNS_SCHOOL, refuseOwnerDemotion, refuseParentRole, SEVERAL_ROLES } from "../lib/ownerRole";
 import { clearTestMode, closeOpenInvitations, isMembershipRole, removeMembership, setMemberRole, unassignFromSchoolCourses, upsertMembership, schoolMemberRoles, sortRoles, type MembershipRole } from "../lib/memberships";
 import { studentLimit } from "../lib/platformLimits";
-import { otherSchoolsOf, refuseIfOwnerAccount, schoolRoleOf, schoolRolesOf, studiesIn, tenantLookupFailed, type SchoolRole, rolesHeldIn, rolesHeldInBy } from "../lib/tenant";
+import { otherSchoolsOf, refuseIfOwnerAccount, schoolRoleOf, schoolRolesOf, holdsNow, tenantLookupFailed, type SchoolRole, rolesHeldIn, rolesHeldInBy } from "../lib/tenant";
 import { invalidateCachedProfile } from "../lib/profileCache";
 import { memberNumberOf, memberNumbersIn, usersWithMemberNumberLike } from "../lib/memberNumbers";
 import { isWebUrl } from "../lib/safeUrl";
@@ -125,6 +125,11 @@ router.get("/users", requireAuth, async (req: AuthenticatedRequest, res): Promis
     res.status(500).json({ error: "Failed to fetch users" });
     return;
   }
+
+  // By name: in the order the database keeps them, a row moved each time its person was seen online.
+  const byName = new Intl.Collator("en", { sensitivity: "base", numeric: true }).compare;
+  const nameOf = (p: (typeof profiles)[number]) => [p.firstName, p.lastName].filter(Boolean).join(" ") || String(p.email ?? "");
+  profiles.sort((a, b) => byName(nameOf(a), nameOf(b)) || String(a.id).localeCompare(String(b.id)));
 
   // Suspended by this school (lib/memberSuspensions.ts): shown on their row, with the way to lift it.
   const closedOut = await suspendedInSchool(req.schoolId).catch(() => new Set<string>());
@@ -709,7 +714,7 @@ router.get("/users/:id/detail", requireAuth, async (req: AuthenticatedRequest, r
       return;
     }
   }
-  if (isSuper ? !(await studiesIn(student)) : (roleHere ?? student.role) !== "student") {
+  if (isSuper ? !(await holdsNow(student, "student")) : (roleHere ?? student.role) !== "student") {
     res.status(404).json({ error: "Student not found" });
     return;
   }
@@ -850,7 +855,7 @@ router.get("/users/:id/teacher-detail", requireAuth, async (req: AuthenticatedRe
       return;
     }
   }
-  if ((isSuper ? teacher.role : roleHere ?? teacher.role) !== "teacher") {
+  if (isSuper ? !(await holdsNow(teacher, "teacher")) : (roleHere ?? teacher.role) !== "teacher") {
     res.status(404).json({ error: "Teacher not found" });
     return;
   }

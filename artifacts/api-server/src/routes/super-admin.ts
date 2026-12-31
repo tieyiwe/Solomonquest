@@ -2334,6 +2334,7 @@ router.get(
         ? await supabaseAdmin.from("profiles").select("id, first_name, last_name, role").in("id", userIds)
         : { data: [] as { id: string; first_name: string | null; last_name: string | null; role: string }[] };
       const profileById = new Map((profiles ?? []).map((p) => [p.id as string, p]));
+      const rolesHere = await rolesHeldInBy(userIds, schoolId); // what they are in this school, not the role in use somewhere now
 
       const byUser = new Map<
         string,
@@ -2379,7 +2380,7 @@ router.get(
           return {
             userId,
             userName: profile ? `${profile.first_name ?? ""} ${profile.last_name ?? ""}`.trim() || "Unknown user" : "Unknown user",
-            role: profile?.role ?? null,
+            role: rolesHere.get(userId)?.[0] ?? profile?.role ?? null,
             ...roundCosts(stats),
           };
         })

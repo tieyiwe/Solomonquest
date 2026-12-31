@@ -135,13 +135,14 @@ router.get("/dashboard/teacher/stats", requireAuth, async (req: AuthenticatedReq
   const recordsShown = await helperMaySee(req, "records");
 
   if (courseIds.length > 0) {
-    const { count: studentCount } = await supabaseAdmin
+    // Someone who takes two of the courses is one student.
+    const { data: taking } = await supabaseAdmin
       .from("course_enrollments")
-      .select("*", { count: "exact", head: true })
+      .select("student_id")
       .in("course_id", courseIds)
       .eq("status", "active");
 
-    totalStudents = studentCount ?? 0;
+    totalStudents = new Set((taking ?? []).map((e) => e.student_id as string)).size;
   }
 
   if (courseIds.length > 0 && assignmentsOn) {

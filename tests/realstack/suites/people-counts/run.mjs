@@ -94,6 +94,10 @@ await check("facts: a student using another of their roles is still a student to
   const before = (await asked()).map((r) => r.status);
   ok(await switchTo("sOther", "staff"), "switch");
   const after = (await asked()).map((r) => r.status);
+  give("tS2", ["staff"]);
+  ok(await switchTo("tS2", "staff"), "a teacher switches");
+  const teacher = await call("GET", "/users/tS2/teacher-detail", "super");
+  expect(teacher.status === 200, `a teacher using staff: ${show(teacher)}`);
   expect(before.every((s) => s < 300) && after.join() === before.join(), `using student: ${before}, using staff: ${after}`);
 });
 
@@ -143,6 +147,28 @@ await check("facts agree: with many people in several roles, every page gives th
     if (seen !== r) bad.push(`${who}: ${r} in the list, ${seen} on their page`);
   }
   expect(!bad.length, bad.join("\n   "));
+});
+
+await check("figures: a teacher's dashboard counts a pupil who takes two of their courses once", async () => {
+  await quiet(16_000); // which programs are deleted is remembered for 15 s (tP teaches in one)
+  one(`insert into course_enrollments (course_id, student_id, status) values ('${u("cP2")}', '${u("sProg")}', 'active')`);
+  const n = ok(await call("GET", "/dashboard/teacher/stats", "tP"), "stats").totalStudents;
+  expect(n === 2, `two pupils, one of them in two courses: the dashboard says ${n}`);
+});
+
+await check("facts: the platform's usage of a school names what each person is in that school", async () => {
+  one(`insert into usage_events (school_id, user_id, event_type) values ('${u("sA")}', '${u("tS2")}', 'chat_message')`);
+  one(`insert into school_memberships (user_id, school_id, role) values ('${u("tS2")}', '${u("sB")}', 'student') on conflict do nothing; update profiles set school_id = '${u("sB")}', role = 'student' where id = '${u("tS2")}'`);
+  const r = ok(await call("GET", `/super-admin/usage/schools/${u("sA")}/users`, "super"), "usage").users;
+  expect(r.length === 1 && r[0].role === "teacher", `a teacher here, studying elsewhere: ${JSON.stringify(r)}`);
+});
+
+await check("the list of users keeps its order when someone is seen online", async () => {
+  const names = async () => ok(await call("GET", "/users", "adminA"), "users").map((p) => p.id).join();
+  const a = await names();
+  one(`update profiles set online_at = now() where id = '${u("sOne")}'; update profiles set online_at = now() where id = '${u("tS1")}'`);
+  const b = await names();
+  expect(a === b, `before ${a}\n   after  ${b}`);
 });
 
 // ── notices ─────────────────────────────────────────────────────────────────
