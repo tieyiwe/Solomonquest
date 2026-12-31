@@ -17,7 +17,7 @@ export PGHOST=${PGHOST:-127.0.0.1} PGPORT=${PGPORT:-5432} PGUSER=${PGUSER:-postg
 export RS_DB=${RS_DB:-sq_realstack} RS_PGRST_PORT=${RS_PGRST_PORT:-15721}
 export API_ROOT="$REPO/artifacts/api-server"
 POSTGREST_BIN=${POSTGREST_BIN:-postgrest}
-ALL="rc join giving admission-payments books help delete-users delete-errors schools courses quizzes records attendance-roll scale course-delete data-lifecycle rls attacks tenant teacher-invites tuition-flex student-isolation viewonly assist multi-owner notifications standalone prerequisites waitlist school-day money settings-grading public member-ids role-permissions chat-start privilege role-sweep several-roles owner-powers lifecycle isolation isolation-writes isolation-db isolation-shapes ownership-transfer gates safety acting acting-diff agreed-rules grades classwork platform fuzz assumptions db-down db-down-money db-down-people db-down-content cuts repairs"
+ALL="rc join giving admission-payments books help delete-users delete-errors schools courses quizzes records attendance-roll scale course-delete data-lifecycle rls attacks tenant teacher-invites tuition-flex student-isolation viewonly assist multi-owner notifications standalone prerequisites waitlist school-day money settings-grading public member-ids role-permissions chat-start privilege role-sweep several-roles people-counts owner-powers lifecycle isolation isolation-writes isolation-db isolation-shapes ownership-transfer gates safety acting acting-diff agreed-rules grades classwork platform fuzz assumptions db-down db-down-money db-down-people db-down-content cuts repairs"
 SUITES=${*:-$ALL}
 mkdir -p logs out
 
@@ -95,6 +95,7 @@ for s in $SUITES; do
     owner-powers)  cmd=(env POST_SETTLE_MS=30 timeout 1800 node suites/owner-powers/run.mjs) ;;
     role-sweep)    cmd=(env POST_SETTLE_MS=30 timeout 2400 node suites/role-sweep/run.mjs) ;;
     several-roles) cmd=(env POST_SETTLE_MS=25 timeout 2400 node suites/several-roles/run.mjs "${RS_ONLY:-}") ;;
+    people-counts) cmd=(env POST_SETTLE_MS=25 timeout 1800 node suites/people-counts/run.mjs "${RS_ONLY:-}") ;;
     public)        cmd=(timeout 600 node suites/public/run.mjs) ;;
     member-ids)    cmd=(env POST_SETTLE_MS=30 timeout 1200 node suites/member-ids/run.mjs) ;;
     lifecycle)     cmd=(env POST_SETTLE_MS=30 timeout 1800 node suites/lifecycle/run.mjs) ;;

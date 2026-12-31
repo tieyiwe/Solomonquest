@@ -100,10 +100,10 @@ export async function dispatchDueReminders(): Promise<number> {
                 admin: `/dashboard/admin/courses/${r.course_id}/modules`,
               })
             : undefined,
-        // Only people who still belong to the reminder's school.
+        // Only people who are still, in the reminder's school, what it was for: a pupil, or someone who works there.
         schoolId: (r.school_id as string | null) ?? null,
         courseId: (r.course_id as string | null) ?? null,
-        membersOnly: true,
+        membersOnly: r.type === "teacher_to_student" ? ["student", "staff"] : ["teacher", "admin", "staff"],
         metadata: { reminderId: r.id },
         orThrow: true,
       });

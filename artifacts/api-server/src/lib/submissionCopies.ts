@@ -3,7 +3,7 @@ import { teacherOfRecordLink } from "./staffLinks";
 import { logger } from "./logger";
 import { again, must, mustIfThere } from "./must";
 import { msg, type Locale } from "../i18n";
-import { schoolRolesOf } from "./tenant";
+import { schoolRolesOf, whoHasSchoolRole } from "./tenant";
 import { deliver, schoolMemberIds } from "./notifications";
 
 /**
@@ -101,7 +101,8 @@ export async function sendSubmissionCopies(submission: Record<string, unknown>):
 
     const teacherIds = copies.teacher && course.teacher_id ? [course.teacher_id] : [];
     const adminIds = copies.admins ? await again(() => schoolMemberIds(schoolId, ["admin"])) : [];
-    const staffIds = copies.staffIds;
+    // Chosen as staff: someone who has another role now gets no pupil's work through this.
+    const staffIds = copies.staffIds.length ? [...(await again(() => whoHasSchoolRole(copies.staffIds, schoolId, ["staff"])))] : [];
     if (!teacherIds.length && !adminIds.length && !staffIds.length) return;
 
     const { data: student } = await supabaseAdmin

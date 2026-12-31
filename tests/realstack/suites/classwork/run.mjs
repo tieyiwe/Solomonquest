@@ -375,6 +375,7 @@ await check("messages: both people deleting at once both keep it deleted; a repl
 await check("messages: an answer to somebody who has left the school is refused, not sent to someone who can't open it", async () => {
   const m = ok(await call("POST", "/messages", "s2", { to_user_id: u("tA"), subject: "Marks", body: "one" }), "sent");
   ok(await call("POST", "/messages", "tA", { to_user_id: u("s2"), subject: "Re: Marks", body: "two", parent_id: u(m.id) }), "answered while they are here");
+  await quiet(); // that answer's own notice is in before the notices are emptied
   sql(`delete from school_memberships where user_id = '${u("s2")}'; insert into school_memberships (user_id, school_id, role) values ('${u("s2")}', '${u("sB")}', 'student'); update profiles set school_id = '${u("sB")}' where id = '${u("s2")}'; delete from notifications`);
   const r = await call("POST", "/messages", "tA", { to_user_id: u("s2"), subject: "Re: Marks", body: "SECRET_AFTER", parent_id: u(m.id) });
   await quiet();

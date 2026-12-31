@@ -149,6 +149,19 @@ const NOTICE_FEATURES: Record<string, readonly RoleFeature[]> = {
 const featuresOfNotice = (n: DeliveryOptions): readonly RoleFeature[] | null =>
   n.transactional === true ? null : n.category === "forum" ? ["forum"] : NOTICE_FEATURES[n.type] ?? null;
 
+/**
+ * In which of their roles a notice reaches someone. About their own classes
+ * (it opens a page under /dashboard/student): as the student, or as staff
+ * taking a course when they are no student (lib/assistContext.ts learnerIdOf).
+ * About their child: as the parent. What is closed to them in that role isn't
+ * sent because another role of theirs has it open.
+ */
+function rolesToldAs(r: DeliveryRecipient, link: string | null | undefined, held: readonly SchoolRole[]): readonly SchoolRole[] {
+  const order: SchoolRole[] = r.forStudentId ? ["parent"] : /^\/dashboard\/student(\/|$|\?)/.test(link ?? "") ? ["student", "staff"] : [];
+  const as = order.find((role) => held.includes(role));
+  return as ? [as] : held;
+}
+
 const APP_URL = appUrl();
 const ID_CHUNK = 200;
 const INSERT_CHUNK = 500;
@@ -402,10 +415,8 @@ async function deliverOnce(n: DeliveryOptions, progress: { claimed: boolean }): 
       // teaches was sent the grades their school keeps from parents.
       const forRoles = Array.isArray(n.membersOnly) ? new Set<string>(n.membersOnly) : null;
       const held = new Map([...(await rolesHeldInBy([...byId.keys()], schoolId))].map(([id, roles]) => {
-        const r = byId.get(id);
-        const as = r?.forStudentId ? "parent" : (r?.link ?? n.link)?.startsWith("/dashboard/student/") ? "student" : null;
-        if (as && roles.includes(as)) return [id, [as]];
-        return [id, forRoles ? roles.filter((role) => forRoles.has(role)) : roles];
+        const r = byId.get(id)!;
+        return [id, rolesToldAs(r, r.link ?? n.link, forRoles ? roles.filter((x) => forRoles.has(x)) : roles)];
       }));
       const without = await peopleWithout(schoolId, features, held);
       for (const id of [...byId.keys()]) if (closedOut.has(id) || without.has(id)) byId.delete(id);

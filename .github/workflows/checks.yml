@@ -102,7 +102,7 @@ jobs:
           - name: people-2
             suites: lifecycle ownership-transfer gates safety acting acting-diff agreed-rules assumptions
           - name: several-roles
-            suites: several-roles teacher-invites isolation isolation-db isolation-shapes fuzz
+            suites: several-roles people-counts teacher-invites isolation isolation-db isolation-shapes fuzz
           - name: isolation-writes
             suites: isolation-writes
           - name: db-down

@@ -250,10 +250,9 @@ begin
   v_removed := array(select unnest(v_before) except select unnest(v_roles));
   v_added := array(select unnest(v_roles) except select unnest(v_before));
 
-  if 'teacher' = any (v_removed) or 'admin' = any (v_removed) then
-    if not v_roles && array['admin', 'teacher'] then
-      update public.courses set teacher_id = null where school_id = p_school and teacher_id = p_user;
-    end if;
+  -- Staff can be given a course to teach too: it ends with that role as well.
+  if v_removed && array['admin', 'teacher', 'staff'] and not v_roles && array['admin', 'teacher'] then
+    update public.courses set teacher_id = null where school_id = p_school and teacher_id = p_user;
   end if;
   -- Staff may take courses too: their enrolments stay, until neither role is left.
   if v_removed && array['student', 'staff'] and not v_roles && array['student', 'staff'] then
@@ -519,6 +518,15 @@ begin
    where id = p_user and school_id = p_school and role is distinct from p_role;
   -- "Their role is now X" means X and nothing else (several-roles.sql).
   delete from public.school_member_roles where user_id = p_user and school_id = p_school and role <> p_role;
+  -- No role left to study with: their classes and program chats end, as in
+  -- sq_set_member_roles (their work and grades stay).
+  if p_role not in ('student', 'staff') then
+    update public.course_enrollments e set status = 'dropped'
+      from public.courses c
+     where c.id = e.course_id and c.school_id = p_school and e.student_id = p_user and e.status = 'active';
+    delete from public.chat_channel_members m using public.chat_channels c
+     where c.id = m.channel_id and c.school_id = p_school and c.type = 'program' and m.user_id = p_user;
+  end if;
   return coalesce(v_old, '');
 end;
 $$;

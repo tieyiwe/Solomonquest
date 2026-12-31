@@ -525,13 +525,15 @@ router.get(
         ? await supabaseAdmin.from("profiles").select("id, first_name, last_name, online_at, role").in("id", otherUserIds)
         : { data: [] as Record<string, unknown>[] };
       const profileById = new Map((profiles ?? []).map((p) => [p.id, p]));
+      // What they are HERE, as in the list of people to write to: not the role they use at the moment, maybe in another school.
+      const rolesHere = await schoolRolesOf(otherUserIds, req.schoolId).catch(() => new Map<string, string>());
 
       for (const m of otherMemberRows) {
         const profile = profileById.get(m.user_id as string) as Record<string, unknown> | undefined;
         otherUserByChannel.set(m.channel_id as string, {
           id: m.user_id as string,
           name: profile ? [profile.first_name, profile.last_name].filter(Boolean).join(" ") || "Unknown" : "Unknown",
-          role: (profile?.role as string) ?? null,
+          role: rolesHere.get(m.user_id as string) ?? (profile?.role === "super_admin" ? "super_admin" : null),
           onlineAt: (profile?.online_at as string) ?? null,
           lastReadAt: (m.last_read_at as string) ?? null,
         });

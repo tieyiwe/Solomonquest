@@ -6,7 +6,7 @@ import { TtlCache } from "../lib/ttlCache";
 import { supabaseAdmin } from "../lib/supabase";
 import { seesStudentContact } from "../lib/studentContact";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
-import { schoolRoleOf, schoolRolesOf, tenantLookupFailed, type SchoolRole } from "../lib/tenant";
+import { schoolRoleOf, schoolRolesOf, holdsNow, tenantLookupFailed, type SchoolRole } from "../lib/tenant";
 import { memberNumberOf } from "../lib/memberNumbers";
 import {
   computeStudentMetrics,
@@ -237,7 +237,7 @@ router.get("/students/:id/progress-report", requireAuth, async (req: Authenticat
       return;
     }
   }
-  if (!student || (role === "super_admin" ? student.role : roleHere ?? student.role) !== "student") {
+  if (!student || (role === "super_admin" ? !(await holdsNow(student, "student")) : (roleHere ?? student.role) !== "student")) {
     res.status(404).json({ error: "Student not found" });
     return;
   }

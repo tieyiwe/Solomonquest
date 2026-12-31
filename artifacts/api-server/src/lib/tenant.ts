@@ -166,6 +166,11 @@ export async function hasSchoolRole(userId: string | null | undefined, schoolId:
   return (await rolesHeldIn(userId, schoolId)).some((r) => roles.includes(r));
 }
 
+/** For platform staff looking at anyone: do they hold this role where they work now, whichever of their roles they are using? */
+export async function holdsNow(person: { id?: unknown; role?: unknown; school_id?: unknown }, role: SchoolRole): Promise<boolean> {
+  return person.role === role || (await hasSchoolRole(person.id as string, person.school_id as string | null, [role]).catch(() => false));
+}
+
 /**
  * The schools other than `schoolId` the person belongs to (memberships plus
  * their active school), whatever state those schools are in. Empty for a

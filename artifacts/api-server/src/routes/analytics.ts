@@ -649,6 +649,7 @@ router.get(
         .from("platform_audit_log")
         .select("performed_by, created_at")
         .eq("action", "login")
+        .eq("school_id", schoolId)
         .in("performed_by", teacherIds)
         .order("created_at", { ascending: false });
       for (const l of loginRows ?? []) {
