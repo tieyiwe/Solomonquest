@@ -15,7 +15,7 @@ import { ROLE_ICONS } from "@/components/roles/RoleSwitch";
 import { authedApi } from "@/lib/authedApi";
 import { GATED_ROLES, areaOf, featureName, isGatedRole as isGated, type GatedRole } from "@/lib/featureGroups";
 import { PermissionSwitches } from "@/components/roles/PermissionSwitches";
-import type { SchoolRole } from "@/lib/memberships";
+import { MY_SCHOOLS_KEY, type SchoolRole } from "@/lib/memberships";
 import { roleLabel } from "@/lib/roleHome";
 import { cn } from "@/lib/utils";
 import { t } from "@/i18n";
@@ -123,7 +123,7 @@ function RolesForm({ userId, name, close }: { userId: string; name: string; clos
       // The owner's own roles: the menus and the profile switcher follow.
       if (data.self) {
         void queryClient.invalidateQueries({ queryKey: getGetMeQueryKey() });
-        void queryClient.invalidateQueries({ queryKey: ["my-schools"] });
+        void queryClient.invalidateQueries({ queryKey: MY_SCHOOLS_KEY });
       }
       close();
     } catch (e) {
