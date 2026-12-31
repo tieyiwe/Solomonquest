@@ -26,7 +26,7 @@
     "reviewDesc": "Hiki ndicho {{name}} ataweza kufanya.",
     "new": "Jipya",
     "privileges": "Ruhusa",
-    "schoolDefault": "Zinaanza na Ruhusa za majukumu za shule yako. Badiliko hapa ni la mtu huyu tu.",
+    "schoolDefault": "Zinaanza na Ruhusa kwa majukumu za shule yako. Badiliko hapa ni la mtu huyu tu.",
     "useSchools": "Tumia mipangilio ya shule",
     "different": "Tofauti na shule",
     "notYourself": "Huwezi kubadilisha majukumu yako mwenyewe. Msimamizi mwingine au mmiliki anaweza.",
@@ -70,7 +70,7 @@
     "editFor": "Majukumu na ruhusa za {{name}}",
     "severalDelete": "Mtu huyu ana majukumu kadhaa ({{roles}}). Kufuta kunaondoa akaunti yote. Kuondoa jukumu moja tu, tumia Majukumu na ruhusa.",
     "severalDeleteBulk": "Wana jukumu lingine pia hapa: {{people}}. Kufuta kunaondoa akaunti yao yote, si jukumu hili tu. Kuondoa jukumu moja, tumia Majukumu na ruhusa.",
-    "bulkNote": "Kila mtu anapata Ruhusa za majukumu za shule kwa jukumu jipya. Watu wenye majukumu kadhaa wanarukwa: wabadilishe mmoja mmoja.",
+    "bulkNote": "Kila mtu anapata Ruhusa kwa majukumu za shule kwa jukumu jipya. Watu wenye majukumu kadhaa wanarukwa: wabadilishe mmoja mmoja.",
     "tabAdmins": "Wasimamizi",
     "adminsDesc": "Watu wanaoendesha shule. Kila mmoja anaona yote isipokuwa yale ya mmiliki pekee."
   }

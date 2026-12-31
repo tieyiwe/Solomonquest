@@ -412,7 +412,7 @@
     "privileges": "ruhusa",
     "action": "Kitendo",
     "actions": {
-      "permissions_changed": "Ruhusa za majukumu zimebadilishwa",
+      "permissions_changed": "Ruhusa kwa majukumu zimebadilishwa",
       "advanced_setting_updated": "Mpangilio wa hali ya juu umesasishwa",
       "deletion_requested": "Ufutaji umeombwa",
       "invitation_sent": "Mwaliko umetumwa",
@@ -1899,7 +1899,7 @@
     "search": "Tafuta kwa jina au barua pepe...",
     "selectProgram": "Chagua programu...",
     "selectRole": "Chagua jukumu",
-    "sameProgramName": "Kuna zaidi ya programu moja inayoitwa {{name}}. Badilisha jina la mojawapo kwanza.", "unknownCourse": "Hakuna kozi inayoitwa {{name}}. Angalia jina au msimbo wake kwenye Kozi.", "sameCourseName": "Kuna zaidi ya kozi moja inayoitwa {{name}}. Tumia msimbo wake.", "teacherNeedsCourse": "Mwalimu anahitaji angalau kozi moja: jaza safu ya courses.",
+    "sameProgramName": "Kuna zaidi ya programu moja inayoitwa {{name}}. Badilisha jina la mojawapo kwanza.", "unknownCourse": "Hakuna kozi inayoitwa {{name}}. Angalia jina au msimbo wake kwenye Kozi.", "sameCourseCode": "Zaidi ya kozi moja ina msimbo {{name}}. Tumia jina la kozi, au badilisha mmoja wa misimbo hiyo.", "sameCourseName": "Kuna zaidi ya kozi moja inayoitwa {{name}}. Tumia msimbo wake.", "teacherNeedsCourse": "Mwalimu anahitaji angalau kozi moja: jaza safu ya courses.",
     "sameStudentName": "Kuna zaidi ya mwanafunzi mmoja anayeitwa {{name}}. Weka namba ya mwanafunzi kwenye faili badala yake.",
     "selectStudent": "Chagua mwanafunzi...",
     "sendInvitation": "Tuma mwaliko",

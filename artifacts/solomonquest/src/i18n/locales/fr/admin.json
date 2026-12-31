@@ -1899,7 +1899,7 @@
     "search": "Rechercher par nom ou e-mail...",
     "selectProgram": "Sélectionnez un programme...",
     "selectRole": "Choisir un rôle",
-    "sameProgramName": "Plusieurs programmes s'appellent {{name}}. Renommez-en un d'abord.", "unknownCourse": "Aucun cours ne s'appelle {{name}}. Vérifiez son nom ou son code dans Cours.", "sameCourseName": "Plusieurs cours s'appellent {{name}}. Utilisez son code.", "teacherNeedsCourse": "Un enseignant a besoin d'au moins un cours : remplissez la colonne courses.",
+    "sameProgramName": "Plusieurs programmes s'appellent {{name}}. Renommez-en un d'abord.", "unknownCourse": "Aucun cours ne s'appelle {{name}}. Vérifiez son nom ou son code dans Cours.", "sameCourseCode": "Plusieurs cours ont le code {{name}}. Utilisez le nom du cours, ou changez l'un des codes.", "sameCourseName": "Plusieurs cours s'appellent {{name}}. Utilisez son code.", "teacherNeedsCourse": "Un enseignant a besoin d'au moins un cours : remplissez la colonne courses.",
     "sameStudentName": "Plusieurs élèves s'appellent {{name}}. Mettez plutôt le numéro de l'élève dans le fichier.",
     "selectStudent": "Sélectionnez l'élève...",
     "sendInvitation": "Envoyer l'invitation",
@@ -2029,7 +2029,7 @@
     "fullLog": "Voir tout le journal d'activité",
     "setupFirst": "Encore quelques étapes pour préparer votre école, ci-dessous.",
     "coursesEmptyTitle": "Aucun cours pour l'instant",
-    "coursesEmpty": "Créez votre premier cours, ou importez-en plusieurs depuis un fichier CSV dans Import en masse."
+    "coursesEmpty": "Créez votre premier cours, ou importez-en plusieurs depuis un fichier CSV dans Import groupé."
   },
   "activity": {
     "severalRoles": "Une personne active dans deux rôles compte dans chacun d'eux, et une seule fois dans le total.",

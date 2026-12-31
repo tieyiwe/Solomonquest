@@ -1899,7 +1899,7 @@
     "search": "Buscar por nombre o correo...",
     "selectProgram": "Selecciona un programa...",
     "selectRole": "Seleccionar rol",
-    "sameProgramName": "Hay más de un programa llamado {{name}}. Cambia antes el nombre de uno.", "unknownCourse": "Ningún curso se llama {{name}}. Revisa su nombre o código en Cursos.", "sameCourseName": "Hay más de un curso llamado {{name}}. Usa su código.", "teacherNeedsCourse": "Un docente necesita al menos un curso: completa la columna courses.",
+    "sameProgramName": "Hay más de un programa llamado {{name}}. Cambia antes el nombre de uno.", "unknownCourse": "Ningún curso se llama {{name}}. Revisa su nombre o código en Cursos.", "sameCourseCode": "Más de un curso tiene el código {{name}}. Usa el nombre del curso o cambia uno de los códigos.", "sameCourseName": "Hay más de un curso llamado {{name}}. Usa su código.", "teacherNeedsCourse": "Un docente necesita al menos un curso: completa la columna courses.",
     "sameStudentName": "Hay más de un estudiante llamado {{name}}. Pon el número del estudiante en el archivo.",
     "selectStudent": "Selecciona al estudiante...",
     "sendInvitation": "Enviar invitación",

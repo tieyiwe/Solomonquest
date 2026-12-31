@@ -1899,7 +1899,7 @@
     "search": "Search by name or email...",
     "selectProgram": "Select a program...",
     "selectRole": "Select role",
-    "sameProgramName": "More than one program is called {{name}}. Rename one of them first.", "unknownCourse": "No course is called {{name}}. Check its name or code under Courses.", "sameCourseName": "More than one course is called {{name}}. Use its code instead.", "teacherNeedsCourse": "A teacher needs at least one course: fill in the courses column.",
+    "sameProgramName": "More than one program is called {{name}}. Rename one of them first.", "unknownCourse": "No course is called {{name}}. Check its name or code under Courses.", "sameCourseCode": "More than one course has the code {{name}}. Use the course's name, or change one of the codes.", "sameCourseName": "More than one course is called {{name}}. Use its code instead.", "teacherNeedsCourse": "A teacher needs at least one course: fill in the courses column.",
     "sameStudentName": "More than one student is called {{name}}. Put the student's number in the file instead.",
     "selectStudent": "Select the student...",
     "sendInvitation": "Send Invitation",
