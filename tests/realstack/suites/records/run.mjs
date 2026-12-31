@@ -284,6 +284,7 @@ await check("modules: a new order must name every module and item once, not one 
 const invite = async (body) => {
   // A teacher is invited with a course nobody teaches yet.
   const courseIds = body.role === "teacher" ? [one(`insert into courses (school_id, title) values ('${u("sA")}', 'Waiting for a teacher') returning id`).split("\n")[0]] : undefined;
+  sql("delete from notification_events where key like 'invitation\\_sent:%'"); // ten minutes after the last one (lib/inviteAgain.ts)
   const r = ok(await call("POST", "/invitations", "adminA", { ...body, courseIds }), "invite", 201);
   return { id: r.invitation.id, token: one(`select token from invitations where id='${u(r.invitation.id)}'`) };
 };

@@ -459,8 +459,8 @@ async function commitStudents(req: AuthenticatedRequest, schoolId: string, rows:
         ? await linkOrInviteParents({ studentId: v.profileId, schoolId, emails: v.parents, invitedBy, sendEmail, ownEmails })
         : [];
       // Said, and importing the file again puts it right (it was reported as "unchanged").
-      const over = parents.find((p) => p.code === "invitation_limit");
-      if (notAdded || parents.some((p) => p.outcome === "failed" && p !== over && p.code !== "invitation_limit")) { results.push({ row: v.row, label, success: false, error: "Could not be saved", id: v.profileId }); continue; }
+      const over = parents.find((p) => p.code === "invitation_limit" || p.code === "invitation_too_soon");
+      if (notAdded || parents.some((p) => p.outcome === "failed" && p.code !== "invitation_limit" && p.code !== "invitation_too_soon")) { results.push({ row: v.row, label, success: false, error: "Could not be saved", id: v.profileId }); continue; }
       if (over) { results.push({ row: v.row, label, success: false, code: over.code, error: over.error, id: v.profileId }); continue; }
       const changed = added > 0 || parents.some((p) => p.outcome === "linked" || p.outcome === "invited");
       results.push({ row: v.row, label, success: true, id: v.profileId, action: changed ? "student_updated" : "unchanged" });

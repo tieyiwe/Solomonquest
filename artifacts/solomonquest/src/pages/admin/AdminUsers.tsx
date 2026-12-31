@@ -99,12 +99,13 @@ import { Rich } from "@/components/accounting/Rich";
 import { t } from "@/i18n";
 import { platformRefusal } from "@/lib/platformStatus";
 import { apiJson, ApiError } from "@/lib/apiClient";
-import { formatDate } from "@/i18n/format";
+import { formatDate, formatTime } from "@/i18n/format";
 import { isEnglish, roleText } from "./i18nHelpers";
 import { BackLink } from "@/components/layout/BackLink";
 import { useBulkSelection, type BulkSelection } from "@/components/bulk/useBulkSelection";
 import { BulkActionBar, BulkHeaderCheckbox, BulkRowCheckbox } from "@/components/bulk/BulkActionBar";
 import { InviteCoursesDialog, InviteCoursesPicker, useTeacherInvitesChanged, type InvitedCourse, type TeacherInvite } from "@/components/admin/InviteCourses";
+import { InvitesToReview, senderGone, type InviteToReview } from "@/components/admin/InvitesToReview";
 import { BulkRunDialog, postBulk, type BulkItem } from "@/components/bulk/BulkRunDialog";
 import { downloadCsv, parseCsv as readCsv, readTextFile } from "@/lib/csv";
 
@@ -1409,6 +1410,8 @@ interface Invitation {
   archived?: boolean;
   /** prior-grades.sql: "held" = imported without emailing it yet. */
   email_status?: string | null;
+  /** Sent less than ten minutes ago: when it may be sent again. */
+  sendAgainAt?: string | null;
 }
 
 function statusBadge(status: string, emailStatus?: string | null) {
@@ -1435,6 +1438,7 @@ function InvitationsTab({
   hideAccepted?: boolean;
 }) {
   const [invitations, setInvitations] = useState<Invitation[]>([]);
+  const [review, setReview] = useState<{ list: InviteToReview[] | null; canKeep: boolean }>({ list: [], canKeep: false });
   const [loading, setLoading] = useState(true);
   const [fetchError, setFetchError] = useState("");
   const [showArchived, setShowArchived] = useState(false);
@@ -1471,6 +1475,7 @@ function InvitationsTab({
             waiting.current = pending;
             setFetchError("");
             setInvitations(list);
+            setReview({ list: data.review === undefined ? [] : data.review, canKeep: data.canKeep === true });
           }
         })
         .catch(() => { if (!cancelled && !quiet) setFetchError(t("admin.users.loadInvitationsFailed")); })
@@ -1544,10 +1549,12 @@ function InvitationsTab({
   const [bulk, setBulk] = useState<null | "archive" | "delete" | "send">(null);
   const [bulkItems, setBulkItems] = useState<BulkItem[]>([]);
   const openBulk = (a: "archive" | "delete" | "send", ids: string[] = selection.selectedIds) => {
-    const emailById = new Map(shown.map((inv) => [inv.id, inv.email]));
+    // (From the notice above the list, also archived ones.)
+    const emailById = new Map([...invitations, ...(review.list ?? [])].map((inv) => [inv.id, inv.email]));
     setBulkItems(ids.map((id) => ({ id, label: emailById.get(id) ?? id })));
     setBulk(a);
   };
+  const goneSender = new Map((review.list ?? []).map((r) => [r.id, r]));
   const held = shown.filter((inv) => inv.status === "pending" && inv.email_status === "held");
 
   if (loading) {
@@ -1627,6 +1634,10 @@ function InvitationsTab({
         </div>
       )}
 
+      {!roleFilter && (
+        <InvitesToReview review={review.list} canKeep={review.canKeep} onCancel={(list) => openBulk("delete", list.map((i) => i.id))} onChanged={() => load(true)} />
+      )}
+
       {shown.length === 0 ? (
         <EmptyState
           compact
@@ -1654,8 +1665,12 @@ function InvitationsTab({
                   <BulkRowCheckbox selection={selection} id={inv.id} name={inv.email} />
                 </TableCell>
                 <TableCell className="font-medium text-sm max-w-[9rem] sm:max-w-none">
-                  <span className="block truncate">{inv.email}</span>
-                  <span className="mt-1 block sm:hidden">{statusBadge(inv.status, inv.email_status)}</span>
+                  <div className="min-w-0">
+                    <span className="block truncate">{inv.email}</span>
+                    <span className="mt-1 block sm:hidden">{statusBadge(inv.status, inv.email_status)}</span>
+                    {goneSender.has(inv.id) && <span className="mt-1 block whitespace-normal text-xs font-normal text-warning" data-testid="invite-sender-gone">{senderGone(goneSender.get(inv.id)!)}</span>}
+                    {inv.sendAgainAt && <span className="mt-1 block whitespace-normal text-xs font-normal text-muted-foreground" data-testid="invite-send-again">{t("admin.users.sendAgainFrom", { time: formatTime(inv.sendAgainAt) })}</span>}
+                  </div>
                 </TableCell>
                 <TableCell>
                   <div className="flex items-center gap-1.5 flex-wrap">

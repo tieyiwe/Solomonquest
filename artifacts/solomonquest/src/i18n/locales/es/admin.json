@@ -1829,6 +1829,7 @@
     "colEmail": "Correo",
     "colName": "Nombre",
     "colRole": "Rol",
+    "sendAgainFrom": "Se puede enviar de nuevo desde las {{time}}",
     "colSent": "Enviada",
     "colStatus": "Estado",
     "csvEmail": "Correo",
@@ -2161,6 +2162,32 @@
       "choose": "Elige un curso",
       "none": "Todavía no hay otro curso para elegir."
     }
+  },
+  "inviteReview": {
+    "someone": "Un administrador",
+    "failed": "No se pudo comprobar si antiguos administradores dejaron invitaciones abiertas. Recarga la página.",
+    "title_one": "{{count}} invitación abierta de alguien que ya no administra la escuela",
+    "title_other": "{{count}} invitaciones abiertas de personas que ya no administran la escuela",
+    "desc": "Todavía se pueden aceptar. Mantén las que tu escuela quiera (pasas a ser quien las envía) y cancela las demás: sus enlaces dejan de funcionar.",
+    "descAdmin": "Todavía se pueden aceptar. Cancela las que tu escuela no quiera; solo el propietario de la escuela puede mantenerlas.",
+    "adminRole_one": "{{count}} de ellas da el rol de administrador: acceso completo a tu escuela. Cancélala si no conoces a esa persona.",
+    "adminRole_other": "{{count}} de ellas dan el rol de administrador: acceso completo a tu escuela. Cancélalas si no conoces a esas personas.",
+    "why": {
+      "deleted": "La envió {{name}} (cuenta eliminada)",
+      "removed": "La envió {{name}} (ya no está en la escuela)",
+      "not_admin": "La envió {{name}} (ya no es administrador)",
+      "suspended": "La envió {{name}} (con la cuenta suspendida)"
+    },
+    "sentOn": "enviada el {{date}}",
+    "keep": "Mantener",
+    "keepFor": "Mantener la invitación de {{email}}",
+    "cancel": "Cancelar",
+    "cancelFor": "Cancelar la invitación de {{email}}",
+    "keepAll": "Mantener las {{count}}",
+    "cancelAll": "Cancelar las {{count}}",
+    "kept_one": "{{count}} invitación mantenida",
+    "kept_other": "{{count}} invitaciones mantenidas",
+    "keptNone": "No hay nada que mantener: alguien ya se ocupó."
   },
   "inviteCourses": {
     "label": "Cursos que va a impartir",

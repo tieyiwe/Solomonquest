@@ -109,6 +109,10 @@ export const adminGuides: Guide[] = [
       { title: "Send", text: "Tap Send Invitation. They get an email with a link to create their account.", target: "send", set: { d: { open: false }, ok: { open: true } } },
       { title: "Track it", text: "The Invitations tab shows Pending, Accepted or Expired for each one.", screen: "inv", target: "itbl:0:2", tip: "Many people at once? Use Bulk Import with a CSV." },
     ],
+    troubleshoot: [
+      { problem: "It says the invitation was sent less than 10 minutes ago", fix: "So that nobody gets the same invitation several times in a row, 10 minutes go by between two sendings to the same person. The list shows from when it can be sent again. A corrected address, or an invitation whose email couldn't be sent, can go at once." },
+      { problem: "The page lists open invitations from someone who is no longer an admin", fix: "An invitation keeps working after the admin who sent it leaves, loses the role or is suspended. The school's owner gets a notification and chooses Keep or Cancel for each one, or for all. Other admins see them and can cancel them. Look first at any that give the admin role." },
+    ],
     related: ["admin-bulk-import", "admin-link-parent"],
   },
   {

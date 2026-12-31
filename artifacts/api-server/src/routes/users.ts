@@ -1,4 +1,5 @@
 import { notifyRoleChanged } from "../lib/roleNotices";
+import { invitesLeftBy, tellOwnersOfOpenInvites } from "../lib/inviteSenders";
 import { appUrl } from "../lib/appUrl";
 import { accountInSchools, forgetAddress, purgeAccount } from "../lib/deleteAccount";
 import { callerMayUse, featureOffBody, studentDetails } from "../lib/roleFeatures";
@@ -328,6 +329,7 @@ router.delete("/users/:id", requireAuth, async (req: AuthenticatedRequest, res):
   const removeFromThisSchool = async (): Promise<void> => {
     try {
       await removeMembership(id, req.schoolId!);
+      tellOwnersOfOpenInvites(id);
     } catch (err) {
       req.log?.warn?.({ err: (err as Error).message }, "remove membership failed");
       // They became this school's owner a moment ago (a transfer accepted meanwhile).
@@ -426,6 +428,7 @@ router.delete("/users/:id", requireAuth, async (req: AuthenticatedRequest, res):
   }
   // Where their own uploads are: nothing says so once the account is gone.
   const uploads = await filesOfPerson(id);
+  const openInvites = await invitesLeftBy(id);
   if (role !== "super_admin" && req.schoolId) {
     const guarded = await supabaseAdmin.rpc("sq_purge_member", { p_user: id, p_school: req.schoolId });
     const missing = !!guarded.error && (guarded.error.code === "PGRST202" || guarded.error.code === "42883" || /sq_purge_member/.test(guarded.error.message ?? "") && /does not exist|schema cache|Could not find/i.test(guarded.error.message ?? ""));
@@ -446,6 +449,7 @@ router.delete("/users/:id", requireAuth, async (req: AuthenticatedRequest, res):
     res.status(answer.status).json({ error: answer.error, code: answer.code });
     return;
   }
+  openInvites.tell();
   await removePersonFiles(uploads, id);
   await forgetAddress(target.email as string | null);
   // The SQL removed the auth row; this only cleans up if it didn't.
@@ -1152,6 +1156,7 @@ router.patch("/users/:id/role", requireAuth, async (req: AuthenticatedRequest, r
       targetName: [targetProfile.first_name, targetProfile.last_name].filter(Boolean).join(" ") || id,
       metadata: { newRole: role, oldRole, schoolId: req.schoolId, ...(activeHere ? {} : { activeElsewhere: true }) },
     });
+    if (oldRole === "admin" && role !== "admin") tellOwnersOfOpenInvites(id);
     if (oldRole !== role) notifyRoleChanged(id, req.schoolId!, [role]);
     const { data: after } = await supabaseAdmin.from("profiles").select("*").eq("id", id).maybeSingle();
     const shown = after ?? targetProfile;
@@ -1194,6 +1199,7 @@ router.patch("/users/:id/role", requireAuth, async (req: AuthenticatedRequest, r
       res.status(404).json({ error: "User not found" });
       return;
     }
+    if (before.role === "admin" && role !== "admin") tellOwnersOfOpenInvites(id);
     if (before.role !== role) notifyRoleChanged(id, before.school_id as string, [role]);
     logPlatformAction({
       action: "user.role_changed",
@@ -1228,6 +1234,7 @@ router.patch("/users/:id/role", requireAuth, async (req: AuthenticatedRequest, r
   if (data.school_id && (role === "student" || role === "staff")) await unassignFromSchoolCourses(id, data.school_id as string);
   if (before?.role !== role) await clearTestMode(id);
   invalidateCachedProfile(id);
+  if (before?.role === "admin" && role !== "admin") tellOwnersOfOpenInvites(id);
 
   logPlatformAction({
     action: "user.role_changed",

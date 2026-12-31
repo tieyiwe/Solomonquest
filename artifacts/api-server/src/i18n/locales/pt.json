@@ -351,6 +351,16 @@
         "es": "Esta mensagem está em espanhol.",
         "sw": "Esta mensagem está em suaíli."
       }
+    },
+    "already_registered": {
+      "subject": "Você já tem uma conta no SolomonQuest",
+      "heading": "Você já tem uma conta",
+      "body": "Alguém, talvez você, tentou criar uma conta no SolomonQuest com este endereço de e-mail. Já existe uma, então nenhuma conta nova foi criada e nada foi alterado.",
+      "cta_intro": "Para continuar, entre com este endereço de e-mail:",
+      "button": "Entrar",
+      "forgot": "Esqueceu sua senha?",
+      "reset_link": "Escolha uma nova",
+      "ignore": "Se não foi você, pode ignorar este e-mail. Sua conta e sua senha continuam como estavam."
     }
   },
   "tuition": {
@@ -1042,6 +1052,15 @@
     "invited_courses_left": {
       "title": "{{name}} entrou, mas alguns cursos precisam de você",
       "body": "Estes cursos estavam no convite de {{name}}, mas não foram atribuídos, porque outra pessoa os leciona agora ou porque {{name}} estuda neles: {{courses}}."
+    },
+    "invitations_to_review": {
+      "title_one": "{{name}} não é mais administrador, mas um convite que enviou ainda está aberto",
+      "title_other": "{{name}} não é mais administrador, mas {{count}} convites que enviou ainda estão abertos",
+      "body_one": "{{name}} não pode mais agir como administrador de {{school}}. Um convite que enviou ainda pode ser aceito:",
+      "body_other": "{{name}} não pode mais agir como administrador de {{school}}. {{count}} convites que enviou ainda podem ser aceitos:",
+      "admin_role": "Atenção: pelo menos um deles dá a função de administrador.",
+      "what_now": "Mantenha ou cancele cada um em Usuários → Convites.",
+      "deleted_account": "Um administrador cuja conta foi excluída"
     }
   },
   "zelle": {

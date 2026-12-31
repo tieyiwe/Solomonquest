@@ -173,4 +173,88 @@ export async function inviteCoursesJourneys(env) {
       expect(Object.keys(ids).join() === mails[0] && ids[mails[0]].length === 2, JSON.stringify(ids));
     } finally { await c.close(); wipe(); }
   });
+
+  for (const [dev, lang] of [["iPhone SE", "en"], ["Desktop", "es"]]) {
+    await check(`former admin's invitations: the owner keeps or cancels each and all, another admin only cancels, and one sent just now says when it may go again (${dev}, ${lang})`, async () => {
+      const phone = dev !== "Desktop", wipe = () => sql(`delete from invitations where email like 'qx-left%@x.test'; delete from notification_events where key like 'invitation\\_sent:%'`);
+      const open = (n, role, by, extra = "") => sql(`insert into invitations (email, role, school_id, invited_by, status, token, expires_at ${extra ? ", archived" : ""}) values ('qx-left${n}@x.test', '${role}', '${u("sA")}', ${by}, 'pending', 'qx-left-token-${n}-0123456789', now() + interval '7 days' ${extra})`);
+      const left = () => sql(`select coalesce(string_agg(substr(email, 8, 1) || ':' || coalesce((select email from auth.users where id = invited_by), '-'), ' ' order by email), '') from invitations where email like 'qx-left%@x.test'`).trim();
+      const keep = { en: /^Keep/, es: /^Mantener/ }[lang], cancel = { en: /^Cancel/, es: /^Cancelar/ }[lang];
+      wipe();
+      // The teacher sent them while an admin.
+      open(1, "admin", `'${u("tA")}'`); open(2, "staff", `'${u("tA")}'`); open(3, "staff", `'${u("tA")}'`, ", true"); open(4, "staff", "null");
+      const c = await newContext(dev, { lang }), c2 = await newContext(dev, { lang });
+      try {
+        await signInScript(c2, "adminP2");
+        const other = await newPage(c2);
+        await other.goto(`${BASE}/dashboard/admin/users?tab=invitations`, { waitUntil: "load" });
+        const seen = other.getByTestId("invites-review");
+        await seen.waitFor({ timeout: 15000 });
+        expect(await seen.locator("li").count() === 4 && !(await seen.getByRole("button", { name: keep }).count()), "another admin is offered to keep them");
+        await seen.getByTestId("invite-review-qx-left3@x.test").getByRole("button", { name: cancel }).click();
+        const sure = other.locator("[role=dialog], [role=alertdialog]").last();
+        await sure.locator("button").last().waitFor();
+        await sure.getByRole("button", { name: { en: /^Delete/, es: /^Eliminar/ }[lang] }).last().click();
+        await other.getByTestId("invite-review-qx-left3@x.test").waitFor({ state: "detached", timeout: 15000 });
+        expect(!/3:/.test(left()), `still there: ${left()}`);
+
+        await signInScript(c, "adminA");
+        const page = await newPage(c);
+        await page.goto(`${BASE}/dashboard/admin/users?tab=invitations`, { waitUntil: "load" });
+        const box = page.getByTestId("invites-review");
+        await box.waitFor({ timeout: 15000 });
+        const first = await box.locator("li").first().innerText();
+        expect(/qx-left1/.test(first) && await box.getByTestId("invites-review-admin").isVisible(), `the admin role first, with its warning: ${first}`);
+        await page.screenshot({ path: path.join(SHOTS, `invites-review-${dev.replace(/ /g, "")}-${lang}.png`), fullPage: true });
+        await audit(page, c, "the invitations to look at", { phone });
+        await box.getByTestId("invite-review-qx-left2@x.test").getByRole("button", { name: keep }).click();
+        await page.getByTestId("invite-review-qx-left2@x.test").waitFor({ state: "detached", timeout: 15000 });
+        expect(/2:adminA@x\.test/i.test(left()), `kept: ${left()}`);
+        // The rest at once: kept in one language, cancelled in the other.
+        if (lang === "en") await page.getByTestId("invites-review-keep-all").click();
+        else {
+          await page.getByTestId("invites-review-cancel-all").click();
+          await page.locator("[role=dialog], [role=alertdialog]").last().getByRole("button", { name: /^Eliminar/ }).last().click();
+        }
+        await box.waitFor({ state: "detached", timeout: 15000 });
+        expect(lang === "en" ? /1:adminA@x\.test 2:adminA@x\.test 4:adminA@x\.test/i.test(left()) : /^2:adminA@x\.test$/i.test(left()), `after all: ${left()}`);
+
+        // Sent just now: the list says from when it may go again.
+        sql(`insert into notification_events (key) values ('invitation_sent:${u("sA")}:staff:-:qx-left2@x.test')`);
+        await page.reload({ waitUntil: "load" });
+        const hint = page.getByTestId("invite-send-again").first();
+        await hint.waitFor({ timeout: 15000 });
+        expect({ en: /Can be sent again from \d/, es: /enviar de nuevo desde las \d/ }[lang].test(await hint.innerText()), await hint.innerText());
+      } catch (e) { for (const x of [c, c2]) for (const p of x.pages()) await p.screenshot({ path: path.join(SHOTS, `invites-review-stuck-${lang}.png`) }).catch(() => {}); throw e; } finally { await c.close(); await c2.close(); wipe(); }
+    });
+  }
+
+  await check("signing up with an address that has an account: the same words and page as for a new one, and our server is told of each", async () => {
+    const seen = [];
+    // What Supabase answers: a new address, a known one (confirmation on), a known one (confirmation off).
+    const user = { id: "00000000-0000-4000-8000-0000000e3caa", aud: "authenticated", email: "x@x.test", created_at: new Date().toISOString(), app_metadata: {}, user_metadata: {} };
+    for (const [mail, status, body] of [["qx-new@x.test", 200, { ...user, identities: [{ id: "1" }] }], ["qx-known@x.test", 200, { ...user, identities: [] }], ["qx-off@x.test", 422, { code: 422, error_code: "user_already_exists", msg: "User already registered" }]]) {
+      const c = await newContext("iPhone SE", { lang: "es" });
+      try {
+        const page = await newPage(c);
+        const told = [];
+        await page.route("**/auth/v1/signup*", (r) => r.fulfill({ status, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify(body) }));
+        await page.route("**/api/auth/sign-up-notice", (r) => { told.push(r.request().postDataJSON()); return r.continue(); });
+        await page.goto(`${BASE}/auth/register?intent=school`, { waitUntil: "load" });
+        await page.locator("input[name=firstName]").fill("Ana"); await page.locator("input[name=lastName]").fill("Ruiz");
+        await page.locator("input[name=email]").fill(mail);
+        if (await page.locator("input[name=phone]").count()) await page.locator("input[name=phone]").fill("+15550100200");
+        await page.locator("input[name=password]").fill("Qx-long-pass-2026");
+        await page.locator("form button[type=submit]").click();
+        const toast = page.locator("[data-sonner-toast]").first();
+        await toast.waitFor({ timeout: 15000 });
+        const words = (await toast.innerText()).trim();
+        await page.waitForURL(/\/auth\/login/, { timeout: 15000 });
+        await page.waitForTimeout(500);
+        expect(told.length === 1 && told[0].email === mail && told[0].locale === "es" && Object.keys(told[0]).length === 2, JSON.stringify(told));
+        seen.push(`${words} ${new URL(page.url()).pathname}${new URL(page.url()).search}`);
+      } finally { await c.close(); }
+    }
+    expect(new Set(seen).size === 1 && /Te enviamos un correo/.test(seen[0]), seen.join(" | "));
+  });
 }

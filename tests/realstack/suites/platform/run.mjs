@@ -251,6 +251,7 @@ await check("invitations a day: single, list, import, sent again, held and paren
   expect(/Hoy quedan 0/.test(es.json.error), show(es));
   // Sent again, one and many; an import; an imported student's parent, for a student who is here already.
   const first = one(`select id from invitations where school_id = '${u("sA")}' limit 1`);
+  sql("delete from notification_events where key like 'invitation\\_sent:%'"); // ten minutes later
   const again = await call("POST", `/invitations/${first}/send`, "adminA");
   expect(again.status === 409 && again.json.code === "invitation_limit", "sent again: " + show(again));
   const bulk = ok(await call("POST", "/bulk/invitations/send", "adminA", { ids: [first] }), "many sent again");

@@ -351,6 +351,16 @@
         "es": "Ujumbe huu ni wa Kihispania.",
         "sw": "Ujumbe huu ni wa Kiswahili."
       }
+    },
+    "already_registered": {
+      "subject": "Tayari una akaunti ya SolomonQuest",
+      "heading": "Tayari una akaunti",
+      "body": "Mtu fulani, labda wewe, alijaribu kufungua akaunti ya SolomonQuest kwa anwani hii ya barua pepe. Tayari ipo, kwa hiyo hakuna akaunti mpya iliyofunguliwa na hakuna kilichobadilishwa.",
+      "cta_intro": "Ili kuendelea, ingia kwa anwani hii ya barua pepe:",
+      "button": "Ingia",
+      "forgot": "Umesahau nenosiri lako?",
+      "reset_link": "Chagua jipya",
+      "ignore": "Kama si wewe, puuza barua pepe hii. Akaunti yako na nenosiri lako viko kama vilivyokuwa."
     }
   },
   "tuition": {
@@ -1039,6 +1049,15 @@
     "invited_courses_left": {
       "title": "{{name}} amejiunga, lakini kozi kadhaa zinakuhitaji",
       "body": "Kozi hizi zilikuwa kwenye mwaliko wa {{name}} lakini hakupewa, kwa sababu mtu mwingine anazifundisha sasa au kwa sababu {{name}} anasoma humo: {{courses}}."
+    },
+    "invitations_to_review": {
+      "title_one": "{{name}} si msimamizi tena, lakini mwaliko mmoja aliotuma bado uko wazi",
+      "title_other": "{{name}} si msimamizi tena, lakini mialiko {{count}} aliyotuma bado iko wazi",
+      "body_one": "{{name}} hawezi tena kufanya kazi kama msimamizi wa {{school}}. Mwaliko mmoja aliotuma bado unaweza kukubaliwa:",
+      "body_other": "{{name}} hawezi tena kufanya kazi kama msimamizi wa {{school}}. Mialiko {{count}} aliyotuma bado inaweza kukubaliwa:",
+      "admin_role": "Tahadhari: angalau mmoja unatoa jukumu la msimamizi.",
+      "what_now": "Bakiza au ghairi kila mmoja katika Watumiaji → Mialiko.",
+      "deleted_account": "Msimamizi ambaye akaunti yake ilifutwa"
     }
   },
   "zelle": {

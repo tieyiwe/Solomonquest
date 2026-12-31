@@ -1829,6 +1829,7 @@
     "colEmail": "Email",
     "colName": "Name",
     "colRole": "Role",
+    "sendAgainFrom": "Can be sent again from {{time}}",
     "colSent": "Sent",
     "colStatus": "Status",
     "csvEmail": "Email",
@@ -2161,6 +2162,32 @@
       "choose": "Choose a course",
       "none": "There is no other course to choose yet."
     }
+  },
+  "inviteReview": {
+    "someone": "An admin",
+    "failed": "Whether former admins left invitations open could not be checked. Reload the page.",
+    "title_one": "{{count}} open invitation from someone who is no longer an admin",
+    "title_other": "{{count}} open invitations from people who are no longer admins",
+    "desc": "They can still be accepted. Keep the ones your school wants (you become their sender), and cancel the others: their links stop working.",
+    "descAdmin": "They can still be accepted. Cancel the ones your school doesn't want; only the school's owner can keep them.",
+    "adminRole_one": "{{count}} of them gives the admin role: full access to your school. Cancel it unless you know this person.",
+    "adminRole_other": "{{count}} of them give the admin role: full access to your school. Cancel them unless you know these people.",
+    "why": {
+      "deleted": "{{name}} sent it (account deleted)",
+      "removed": "{{name}} sent it (no longer in the school)",
+      "not_admin": "{{name}} sent it (no longer an admin)",
+      "suspended": "{{name}} sent it (suspended)"
+    },
+    "sentOn": "sent on {{date}}",
+    "keep": "Keep",
+    "keepFor": "Keep the invitation for {{email}}",
+    "cancel": "Cancel",
+    "cancelFor": "Cancel the invitation for {{email}}",
+    "keepAll": "Keep all {{count}}",
+    "cancelAll": "Cancel all {{count}}",
+    "kept_one": "{{count}} invitation kept",
+    "kept_other": "{{count}} invitations kept",
+    "keptNone": "Nothing to keep: somebody saw to it in the meantime."
   },
   "inviteCourses": {
     "label": "Courses they will teach",

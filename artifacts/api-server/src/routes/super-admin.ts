@@ -19,6 +19,7 @@ import { openAndTellSoon } from "../lib/scheduledOpenings";
 import { notifyUsers } from "../lib/notifications";
 import { msg } from "../i18n";
 import { becameOwner, gotAnotherRole, OWNS_SCHOOL, refuseOwnerDemotion, refuseParentRole, SEVERAL_ROLES } from "../lib/ownerRole";
+import { invitesLeftBy, tellOwnersOfOpenInvites } from "../lib/inviteSenders";
 import { clearTestMode, closeOpenInvitations, isMembershipRole, memberIdsWithRole, schoolHeadcount, sortRoles, setMemberRole, unassignFromSchoolCourses, onlyRole, heldRolesTable, countPeopleHolding } from "../lib/memberships";
 import { invalidateCachedProfile, invalidateCachedProfilesForSchool } from "../lib/profileCache";
 import { invalidateFeatureCache } from "../lib/featureFlags";
@@ -899,6 +900,7 @@ router.patch(
       }
 
       invalidateCachedProfile(id);
+      if (role !== "admin") tellOwnersOfOpenInvites(id);
 
       await auditLog({
         actorId: req.userId,
@@ -968,6 +970,7 @@ router.patch(
       // requireAuth enforces is_suspended; drop the cached entry so the
       // lockout (or its lift) applies on the user's very next request.
       invalidateCachedProfile(id);
+      if (suspended) tellOwnersOfOpenInvites(id);
 
       await auditLog({
         actorId: req.userId,
@@ -1092,6 +1095,7 @@ router.delete(
       // delete fails as soon as the person has any activity (submissions,
       // messages, enrolments still point at them).
       const uploads = await filesOfPerson(id);
+      const openInvites = await invitesLeftBy(id);
       const purgeErr = await purgeAccount(id);
       if (purgeErr) {
         // Put the archived schools' owner back: nothing changed after all.
@@ -1105,6 +1109,7 @@ router.delete(
         res.status(answer.status).json({ error: answer.error, code: answer.code });
         return;
       }
+      openInvites.tell();
       await removePersonFiles(uploads, id);
       await forgetAddress(profile?.email as string | null | undefined);
       // The SQL removed the auth row; this only cleans up if it didn't.

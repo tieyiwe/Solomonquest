@@ -22,6 +22,9 @@ import { isHiddenProgram, PROGRAM_DELETED, withoutHiddenCourses } from "../lib/d
 import { claimPendingPriorGrades } from "../lib/priorGrades";
 import { COURSES_REQUIRED, COURSES_TEACHER_ONLY, changeInviteCourse, COURSES_INVALID, coursesOf, coursesStillOffered, giveInvitedCourses, INVITE_NOT_OPEN, invitedCourseIds, openTeacherInvites, readInviteCourses, takeBackCourses, tellCoursesLeft, tellInvitedTeacher, writeInviteCourses, type GivenCourses } from "../lib/teacherInvites";
 import { inTurn } from "../lib/checkoutGuard";
+import { inviteTaken, invitesWaiting, takeInviteTurn } from "../lib/inviteAgain";
+import { invitesToReview, keepInvites } from "../lib/inviteSenders";
+import { callerOwnerPowers } from "../lib/ownerPowers";
 
 const router: IRouter = Router();
 
@@ -74,7 +77,7 @@ const OWN_PARENT = { code: "own_parent", error: "This is the student's own email
 
 export type CreateInviteResult =
   | { ok: true; invitation: Record<string, unknown>; emailed: boolean | null }
-  | { ok: false; email: string; error: string; code?: string; limit?: number; left?: number; resetAt?: string };
+  | { ok: false; email: string; error: string; code?: string; limit?: number; left?: number; resetAt?: string; retryAt?: string };
 
 /**
  * Shared by the single-invite route and the CSV bulk-import route — same
@@ -165,9 +168,16 @@ export async function createInvitation(params: CreateInviteParams): Promise<Crea
     if (full) return { ok: false, email, error: full.body.error, code: full.body.code };
   }
 
+  // Sent to them a moment ago (and deleted since, or listed twice): not again yet (lib/inviteAgain.ts).
+  const turn = sendEmail ? await takeInviteTurn({ school_id: schoolId, email, role, student_id: studentId }) : null;
+  if (turn?.refused) return { ok: false, email, ...turn.refused };
+
   // One that isn't e-mailed yet counts on the day it is sent.
   const place = sendEmail ? await takeInvitation(schoolId) : null;
-  if (place?.refused) return { ok: false, email, ...place.refused };
+  if (place?.refused) {
+    await turn?.giveBack();
+    return { ok: false, email, ...place.refused };
+  }
 
   const expiresAt = new Date(Date.now() + (sendEmail ? INVITE_DAYS : HELD_DAYS) * 24 * 60 * 60 * 1000).toISOString();
 
@@ -199,6 +209,7 @@ export async function createInvitation(params: CreateInviteParams): Promise<Crea
   if (insertError || !invitation) {
     console.error("[invitations] insert failed:", insertError?.message);
     if (place) await place.giveBack();
+    await turn?.giveBack();
     return { ok: false, email, error: "Failed to create invitation" };
   }
 
@@ -207,6 +218,7 @@ export async function createInvitation(params: CreateInviteParams): Promise<Crea
   const emailed = sendEmail ? await sendInvitationEmail(invitation, invitedBy) : null;
   if (emailed === false) {
     if (place) await place.giveBack();
+    await turn?.giveBack();
     const { error } = await supabaseAdmin.from("invitations").update({ email_status: "held", expires_at: new Date(Date.now() + HELD_DAYS * 86_400_000).toISOString() }).eq("id", invitation.id as string);
     if (error) console.error("[invitations] could not mark as not sent:", error.message);
   }
@@ -339,7 +351,7 @@ export async function linkOrInviteParents(opts: {
         sendEmail: opts.sendEmail,
         ownEmails: opts.ownEmails,
       });
-      out.push(r.ok ? { email, outcome: "invited" } : { email, outcome: r.code === "invitation_limit" ? "failed" : "skipped", error: r.error, code: r.code });
+      out.push(r.ok ? { email, outcome: "invited" } : { email, outcome: r.code === "invitation_limit" || r.code === "invitation_too_soon" ? "failed" : "skipped", error: r.error, code: r.code });
     } catch (err) {
       console.warn("[invitations] parent not linked or invited, a look-up failed:", (err as Error).message);
       out.push({ email, outcome: "failed", error: "Could not be saved" });
@@ -463,6 +475,10 @@ router.post(
         }
         if (result.code === "invitation_limit") {
           res.status(409).json({ error: result.error, code: result.code, limit: result.limit, left: result.left, resetAt: result.resetAt });
+          return;
+        }
+        if (result.code === "invitation_too_soon") {
+          res.status(409).json({ error: result.error, code: result.code, retryAt: result.retryAt });
           return;
         }
         const status = result.code === "student_limit" ? 409 : result.error === "Program not found" || result.error === "Student not found" ? 404 : 400;
@@ -593,7 +609,7 @@ router.get(
           .select(cols)
           .eq("school_id", schoolId)
           .order("created_at", { ascending: false });
-      const base = "id, email, role, status, created_at, expires_at, accepted_at, archived, program_id, programs(name)";
+      const base = "id, email, role, status, created_at, expires_at, accepted_at, archived, program_id, student_id, programs(name)";
       // email_status (prior-grades.sql): 'held' = imported, not emailed yet.
       let { data: invitations, error } = await list(`${base}, email_status, course_ids`);
       if (error && /email_status/.test(error.message ?? "")) ({ data: invitations, error } = await list(base));
@@ -608,9 +624,23 @@ router.get(
       const rows = (invitations ?? []) as unknown as Record<string, unknown>[];
       const waiting = rows.filter((inv) => inv.status === "pending");
       const titles = new Map((await coursesOf(schoolId, [...new Set(waiting.flatMap(invitedCourseIds))])).map((c) => [c.id, c]));
+      const [waits, review, owner] = await Promise.all([
+        invitesWaiting(schoolId, waiting),
+        // null: it couldn't be told, and the page says so.
+        invitesToReview(schoolId).catch((err) => {
+          console.error("[invitations] open invitations of former admins could not be looked up:", (err as Error).message);
+          return null;
+        }),
+        callerOwnerPowers(req, schoolId).then((c) => c.owner).catch(() => false),
+      ]);
       res.json({
-        invitations: rows.map(({ course_ids, ...inv }) => ({
+        // Open ones sent by somebody who is no longer an admin: for the owner to keep or cancel.
+        review: review?.map(({ senderId: _senderId, ...r }) => r) ?? null,
+        canKeep: owner,
+        invitations: rows.map(({ course_ids, student_id, ...inv }) => ({
           ...inv,
+          /** Sent less than ten minutes ago: when it may be sent again. */
+          sendAgainAt: inv.status === "pending" ? waits({ email: inv.email, role: inv.role, student_id }) : null,
           courses: inv.role === "teacher" && inv.status === "pending"
             ? invitedCourseIds({ role: inv.role, course_ids }).flatMap((id) => (titles.has(id) ? [{ id, title: titles.get(id)!.title, hasTeacher: !!titles.get(id)!.teacher_id }] : []))
             : undefined,
@@ -667,8 +697,14 @@ router.post(
         res.status(400).json(COURSES_REQUIRED);
         return;
       }
+      const turn = await takeInviteTurn(invitation);
+      if (turn.refused) {
+        res.status(409).json(turn.refused);
+        return;
+      }
       const place = await takeInvitation(schoolId);
       if (place.refused) {
+        await turn.giveBack();
         res.status(409).json(place.refused);
         return;
       }
@@ -686,6 +722,7 @@ router.post(
         .select("id");
       if (upError) {
         await place.giveBack();
+        await turn.giveBack();
         res.status(500).json({ error: "Failed to update the invitation" });
         return;
       }
@@ -710,6 +747,7 @@ router.post(
       });
       if (!sent) {
         await place.giveBack();
+        await turn.giveBack();
         res.status(502).json({ error: "The email could not be sent. Try again later.", code: "email_failed" });
         return;
       }
@@ -717,6 +755,44 @@ router.post(
     } catch (err: any) {
       console.error("[invitations] Unhandled error in POST /invitations/:id/send:", err);
       res.status(500).json({ error: err?.message ?? "Internal server error" });
+    }
+  }
+);
+
+// ─── POST /invitations/keep — the owner keeps those of a former admin ─────────
+// The ones shown, by id: one that came up meanwhile wasn't looked at. (To
+// cancel them: DELETE /invitations/:id and POST /bulk/invitations/delete, open
+// to every admin as before.)
+
+router.post(
+  "/invitations/keep",
+  requireAuth,
+  async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+    try {
+      const { userRole, schoolId, userId } = req;
+      if (userRole !== "admin" && userRole !== "super_admin") {
+        res.status(403).json({ error: "Forbidden: admin access required" });
+        return;
+      }
+      if (!schoolId) {
+        res.status(400).json({ error: "No school associated with this account" });
+        return;
+      }
+      if (!(await callerOwnerPowers(req, schoolId)).owner) {
+        res.status(403).json({ error: "Only the school's owner can keep these invitations.", code: "owner_only" });
+        return;
+      }
+      const ids = (req.body as { ids?: unknown } | undefined)?.ids;
+      if (!Array.isArray(ids) || !ids.length || ids.length > 500 || !ids.every((id) => typeof id === "string")) {
+        res.status(400).json({ error: "Choose the invitations from the list (500 at most)." });
+        return;
+      }
+      const kept = await keepInvites(schoolId, ids as string[], userId!);
+      for (const k of kept) logPlatformAction({ action: "invitation.kept", performedBy: userId, targetType: "invitation", targetId: k.id, targetName: k.email, metadata: { role: k.role, sentBy: k.senderId, senderWas: k.why } });
+      res.json({ kept: kept.map((k) => k.id) });
+    } catch (err: any) {
+      console.error("[invitations] Unhandled error in POST /invitations/keep:", err);
+      res.status(500).json({ error: "Could not be saved. Try again in a moment." });
     }
   }
 );
@@ -1283,6 +1359,7 @@ router.post(
       if (firstAccept && invitation.role === "student" && Array.isArray(parentEmails) && parentEmails.length > 0) {
         inviteImportedParents(invitation as Record<string, unknown>, userId!).catch((e) => console.warn("[invitations] parent invite error:", e));
       }
+      if (firstAccept) inviteTaken(invitation);
       if (firstAccept) notifyInviterOfAcceptance(invitation as Record<string, unknown>, userId!, [...classes.given, ...classes.already].map((c) => c.title));
 
       // Send welcome email (non-blocking)

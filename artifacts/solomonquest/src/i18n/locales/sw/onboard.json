@@ -109,7 +109,7 @@
     "sendAllHeld_other": "Tuma mialiko {{count}} iliyosimamishwa",
     "sendTitle_one": "Tuma mwaliko {{count}}?",
     "sendTitle_other": "Tuma mialiko {{count}}?",
-    "sendDesc": "Kila mtu anapata barua pepe ya mwaliko sasa, yenye kiungo kinachofanya kazi kwa siku 7. Mialiko inayosubiri iliyokwisha tumwa inatumwa tena.",
+    "sendDesc": "Kila mtu anapata barua pepe ya mwaliko sasa, yenye kiungo kinachofanya kazi kwa siku 7. Mialiko inayosubiri iliyokwisha tumwa inatumwa tena. Iliyotumwa chini ya dakika 10 zilizopita lazima isubiri.",
     "sendConfirm_one": "Tuma {{count}}",
     "sendConfirm_other": "Tuma {{count}}"
   },

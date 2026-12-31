@@ -1829,6 +1829,7 @@
     "colEmail": "E-mail",
     "colName": "Nom",
     "colRole": "Rôle",
+    "sendAgainFrom": "Peut être renvoyée à partir de {{time}}",
     "colSent": "Envoyée",
     "colStatus": "Statut",
     "csvEmail": "E-mail",
@@ -2161,6 +2162,32 @@
       "choose": "Choisissez un cours",
       "none": "Il n'y a pas encore d'autre cours à choisir."
     }
+  },
+  "inviteReview": {
+    "someone": "Un administrateur",
+    "failed": "Impossible de vérifier si d'anciens administrateurs ont laissé des invitations ouvertes. Rechargez la page.",
+    "title_one": "{{count}} invitation ouverte d'une personne qui n'est plus administrateur",
+    "title_other": "{{count}} invitations ouvertes de personnes qui ne sont plus administrateurs",
+    "desc": "Elles peuvent encore être acceptées. Gardez celles que votre école souhaite (vous en devenez l'expéditeur) et annulez les autres : leurs liens cessent de fonctionner.",
+    "descAdmin": "Elles peuvent encore être acceptées. Annulez celles dont votre école ne veut pas ; seul le propriétaire de l'école peut les garder.",
+    "adminRole_one": "{{count}} d'entre elles donne le rôle d'administrateur : un accès complet à votre école. Annulez-la si vous ne connaissez pas cette personne.",
+    "adminRole_other": "{{count}} d'entre elles donnent le rôle d'administrateur : un accès complet à votre école. Annulez-les si vous ne connaissez pas ces personnes.",
+    "why": {
+      "deleted": "Envoyée par {{name}} (compte supprimé)",
+      "removed": "Envoyée par {{name}} (n'est plus dans l'école)",
+      "not_admin": "Envoyée par {{name}} (n'est plus administrateur)",
+      "suspended": "Envoyée par {{name}} (compte suspendu)"
+    },
+    "sentOn": "envoyée le {{date}}",
+    "keep": "Garder",
+    "keepFor": "Garder l'invitation de {{email}}",
+    "cancel": "Annuler",
+    "cancelFor": "Annuler l'invitation de {{email}}",
+    "keepAll": "Garder les {{count}}",
+    "cancelAll": "Annuler les {{count}}",
+    "kept_one": "{{count}} invitation gardée",
+    "kept_other": "{{count}} invitations gardées",
+    "keptNone": "Rien à garder : quelqu'un s'en est occupé entre-temps."
   },
   "inviteCourses": {
     "label": "Cours à enseigner",
