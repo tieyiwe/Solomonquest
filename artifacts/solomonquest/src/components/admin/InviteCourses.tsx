@@ -48,7 +48,7 @@ export const invitedTo = (invites: TeacherInvite[] | undefined, courseId: string
  */
 export function InviteCoursesPicker({ value, onChange, invitationId }: { value: string[]; onChange: (ids: string[]) => void; invitationId?: string }) {
   const { data: courses, isLoading, isError, refetch } = useListCourses();
-  const { data: invites } = useTeacherInvites();
+  const { data: invites, isError: invitesFailed, refetch: refetchInvites } = useTeacherInvites();
   const [search, setSearch] = useState("");
   const all = [...(courses ?? [])].sort((a, b) => Number(!!a.teacherId) - Number(!!b.teacherId) || a.title.localeCompare(b.title));
   const shown = all.filter((c) => value.includes(c.id) || `${c.title} ${c.code ?? ""}`.toLowerCase().includes(search.trim().toLowerCase()));
@@ -56,7 +56,7 @@ export function InviteCoursesPicker({ value, onChange, invitationId }: { value: 
     <fieldset className="min-w-0 space-y-1.5" data-testid="invite-courses">
       <legend className="mb-1.5 text-sm font-medium">{t("admin.inviteCourses.label")}</legend>
       <p className="text-xs text-muted-foreground">{t("admin.inviteCourses.hint")}</p>
-      {isLoading ? <Skeleton className="h-24 w-full" /> : isError ? <LoadFailed onRetry={() => void refetch()} /> : all.length === 0 ? (
+      {isLoading ? <Skeleton className="h-24 w-full" /> : isError || (invitesFailed && !invites) ? <LoadFailed onRetry={() => { void refetch(); void refetchInvites(); }} /> : all.length === 0 ? (
         <p className="rounded-md border border-dashed p-3 text-sm text-muted-foreground">{t("admin.inviteCourses.none")}</p>
       ) : (
         <>

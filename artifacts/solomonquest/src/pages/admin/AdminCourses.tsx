@@ -693,7 +693,7 @@ function CourseFormDialog({
   );
   const { data: allCourses, isError: coursesFailed, refetch: refetchCourses } = useListCourses();
   // Teachers invited but not here yet: chosen like any other, they get the course when they accept.
-  const { data: invites } = useTeacherInvites(open);
+  const { data: invites, isError: invitesFailed, refetch: refetchInvites } = useTeacherInvites(open);
   const invitesChanged = useTeacherInvitesChanged();
   const invitedNow = form.teacherId ? undefined : invitedTo(invites, course?.id);
   const [invitedChoice, setInvitedChoice] = useState<string | null>(null);
@@ -1106,6 +1106,7 @@ function CourseFormDialog({
                 ))}
               </SelectContent>
             </Select>
+            {invitesFailed && !invites && <LoadFailed onRetry={() => void refetchInvites()} />}
             {invitedId && <p className="text-xs text-muted-foreground" data-testid="course-invited-note">{t("admin.inviteCourses.invitedNote")}</p>}
           </div>
 
@@ -1297,7 +1298,7 @@ export default function AdminCourses() {
 
   const { data: courses, isLoading, isError: listFailed, refetch: refetchList } = useListCourses();
   const { data: programs } = useListPrograms();
-  const { data: teacherInvites } = useTeacherInvites();
+  const { data: teacherInvites, isError: invitesFailed, refetch: refetchInvites } = useTeacherInvites();
   const deleteCourse = useDeleteCourse();
   const [recordsInfo, setRecordsInfo] = useState<CourseRecordsInfo | null>(null);
 
@@ -1363,6 +1364,9 @@ export default function AdminCourses() {
             onChange={(e) => setSearch(e.target.value)}
           />
         </div>
+
+        {/* Without the invitations a course an invited teacher is waiting for would just say "unassigned". */}
+        {invitesFailed && !teacherInvites && !!courses && <LoadFailed onRetry={() => void refetchInvites()} />}
 
         {/* Table */}
         <Card className="border-0 shadow-sm">
