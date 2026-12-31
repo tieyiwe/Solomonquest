@@ -131,7 +131,7 @@ router.get("/users/:id/roles", requireAuth, async (req: AuthenticatedRequest, re
 router.put("/users/:id/roles", requireAuth, async (req: AuthenticatedRequest, res): Promise<void> => {
   const p = await target(req, res, true);
   if (!p) return;
-  const b = (req.body ?? {}) as { roles?: unknown; expected?: unknown; privileges?: unknown; powers?: unknown };
+  const b = (req.body ?? {}) as { roles?: unknown; expected?: unknown; expectedPrivileges?: unknown; privileges?: unknown; powers?: unknown };
   const list = (v: unknown): v is MembershipRole[] => Array.isArray(v) && v.length <= 10 && v.every((x) => typeof x === "string" && isMembershipRole(x));
   if (!list(b.roles) || b.roles.length === 0) {
     res.status(400).json({ error: "Choose at least one role." });
@@ -204,6 +204,20 @@ router.put("/users/:id/roles", requireAuth, async (req: AuthenticatedRequest, re
     // Only what differs from the school's Role Permissions is kept: a later
     // change there reaches everyone nothing was chosen for.
     const now = await privilegesOf(req.schoolId!, p.id);
+    // All of a role's switches are sent, also the untouched ones: what another
+    // admin chose for them, or for the school, since they were shown is not put back.
+    const shown = (b.expectedPrivileges ?? {}) as Record<string, { feature?: unknown; school?: unknown; own?: unknown }[] | undefined>;
+    const stale = GATED_ROLES.some((role) => {
+      const seen = shown[role];
+      return !!chosen[role] && Array.isArray(seen) && now[role].some((f) => {
+        const was = seen.find((s) => s?.feature === f.feature);
+        return !!was && (was.school !== f.school || was.own !== f.own);
+      });
+    });
+    if (stale) {
+      res.status(409).json({ ...CHANGED, roles: p.held });
+      return;
+    }
     for (const role of GATED_ROLES) {
       if (!chosen[role]) continue;
       for (const f of now[role]) if (chosen[role][f.feature] === f.school) delete chosen[role][f.feature];

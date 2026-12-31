@@ -297,6 +297,19 @@ await check("two admins at once: the second one is told the roles changed, and n
   expect(lost[0].json.roles.length === 2, "it isn't told what they are now");
 });
 
+await check("two admins on the same person's switches: the second one, who saw the old ones, is told; nothing is put back", async () => {
+  give("sOther", ["student", "staff"]);
+  const open = async (by) => ok(await call("GET", `/users/sOther/roles`, by), "read").privileges;
+  const seen = await open("adminA");
+  ok(await setRoles("adm2", "sOther", ["student", "staff"], ["student", "staff"], { privileges: { staff: { chat: false } } }), "the first");
+  const send = (forum, was) => setRoles("adminA", "sOther", ["student", "staff"], ["student", "staff"], { privileges: { staff: { ...Object.fromEntries(was.staff.map((f) => [f.feature, f.own ?? f.school])), forum } }, expectedPrivileges: { staff: was.staff } });
+  code(await send(false, seen), 409, "roles_changed", "the second");
+  const chat = () => one(`select is_enabled::text from school_member_privileges where user_id = '${u("sOther")}' and role = 'staff' and feature = 'chat'`);
+  expect(chat() === "false", `chat is ${chat()} again`);
+  ok(await send(false, await open("adminA")), "after looking again");
+  expect(chat() === "false", "the first one's choice was lost after all");
+});
+
 await check("told: an extra role names the school, the role and how to use it, in the app and by e-mail, in their language; a role taken away too; a change of privileges alone says nothing", async () => {
   sql(`update profiles set locale = 'fr' where id = '${u("sOther")}'`);
   emails.length = 0;

@@ -15,7 +15,7 @@ import { ROLE_ICONS } from "@/components/roles/RoleSwitch";
 import { authedApi } from "@/lib/authedApi";
 import { GATED_ROLES, areaOf, featureName, isGatedRole as isGated, type GatedRole } from "@/lib/featureGroups";
 import { PermissionSwitches } from "@/components/roles/PermissionSwitches";
-import type { SchoolRole } from "@/lib/memberships";
+import { MY_SCHOOLS_KEY, type SchoolRole } from "@/lib/memberships";
 import { roleLabel } from "@/lib/roleHome";
 import { cn } from "@/lib/utils";
 import { t } from "@/i18n";
@@ -74,7 +74,7 @@ function RolesForm({ userId, name, close }: { userId: string; name: string; clos
   }, [data]);
 
   const header = (
-    <DialogHeader className="border-b px-5 py-4 text-left">
+    <DialogHeader className="shrink-0 border-b py-4 pl-5 pr-12 text-left sm:pl-5">
       <DialogTitle>{t(step === "review" ? "roles.dialog.reviewTitle" : "roles.dialog.title")}</DialogTitle>
       <DialogDescription>{t(step === "review" ? "roles.dialog.reviewDesc" : "roles.dialog.desc", { name })}</DialogDescription>
     </DialogHeader>
@@ -113,6 +113,8 @@ function RolesForm({ userId, name, close }: { userId: string; name: string; clos
         body: JSON.stringify({
           roles,
           expected: was,
+          // The switches as they were shown: what another admin chose meanwhile is not put back unseen.
+          expectedPrivileges: Object.fromEntries(roles.filter(isGated).map((r) => [r, data.privileges[r]])),
           privileges: Object.fromEntries(roles.filter(isGated).map((r) => [r, switches[r] ?? {}])),
           ...(data.powers.canGrant ? { powers: roles.includes("admin") ? powers : [] } : {}),
         }),
@@ -123,7 +125,7 @@ function RolesForm({ userId, name, close }: { userId: string; name: string; clos
       // The owner's own roles: the menus and the profile switcher follow.
       if (data.self) {
         void queryClient.invalidateQueries({ queryKey: getGetMeQueryKey() });
-        void queryClient.invalidateQueries({ queryKey: ["my-schools"] });
+        void queryClient.invalidateQueries({ queryKey: MY_SCHOOLS_KEY });
       }
       close();
     } catch (e) {
@@ -155,7 +157,7 @@ function RolesForm({ userId, name, close }: { userId: string; name: string; clos
     return (
       <>
         {header}
-        <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-5 py-4" data-testid="roles-review">
+        <div className="min-h-[45dvh] flex-1 space-y-5 overflow-y-auto px-5 py-4" data-testid="roles-review">
           {(added.length > 0 || removed.length > 0) && (
             <div className="flex flex-wrap items-center gap-2 text-sm">
               <span className="text-muted-foreground">{names(was)}</span>
@@ -192,7 +194,7 @@ function RolesForm({ userId, name, close }: { userId: string; name: string; clos
             </div>
           )}
         </div>
-        <DialogFooter className="gap-2 border-t px-5 py-4">
+        <DialogFooter className="shrink-0 gap-2 border-t px-5 py-4">
           <Button variant="outline" onClick={() => setStep("choose")} disabled={saving}>{t("roles.dialog.back")}</Button>
           <Button onClick={() => void confirm()} disabled={saving} data-testid="roles-confirm">
             {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />}{t("roles.dialog.confirm")}
@@ -205,7 +207,7 @@ function RolesForm({ userId, name, close }: { userId: string; name: string; clos
   return (
     <>
       {header}
-      <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-5 py-4" aria-busy={isFetching}>
+      <div className="min-h-[45dvh] flex-1 space-y-3 overflow-y-auto px-5 py-4" aria-busy={isFetching}>
         {refusal}
         {locked && <p role="note" className="flex gap-2 rounded-lg border bg-muted/50 p-3 text-sm"><Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />{t("roles.dialog.notYourself")}</p>}
         {ORDER.map((r) => {
@@ -218,9 +220,9 @@ function RolesForm({ userId, name, close }: { userId: string; name: string; clos
           const isOpen = opened === r && more;
           return (
             <section key={r} className={cn("rounded-xl border", on && "border-primary/40 bg-primary/[0.03]")} data-testid={`roles-row-${r}`}>
-              <div className="flex items-start gap-3 p-3 sm:p-4">
+              <div className="flex flex-wrap items-start gap-3 p-3 sm:p-4">
                 <Checkbox id={`role-${r}`} checked={on} disabled={fixed} onCheckedChange={(v) => toggleRole(r, v === true)} className="mt-1" aria-describedby={`role-${r}-about`} data-testid={`roles-check-${r}`} />
-                <div className="min-w-0 flex-1">
+                <div className="min-w-0 flex-1 basis-24">
                   <label htmlFor={`role-${r}`} className={cn("flex flex-wrap items-center gap-2 text-sm font-medium text-foreground", !fixed && "cursor-pointer")}>
                     <Icon className="h-4 w-4 text-primary" aria-hidden="true" />{roleLabel(r)}
                     {data.using === r && was.length > 1 && <Badge variant="outline" className="text-xs">{t("roles.switch.inUse")}</Badge>}
@@ -231,7 +233,7 @@ function RolesForm({ userId, name, close }: { userId: string; name: string; clos
                   </p>
                 </div>
                 {more && (
-                  <Button variant="ghost" size="sm" className="h-9 shrink-0 gap-1 px-2 text-xs" aria-expanded={isOpen} aria-controls={`role-${r}-privileges`} onClick={() => setOpened(isOpen ? null : r)} data-testid={`roles-open-${r}`}>
+                  <Button variant="ghost" size="sm" className="ml-auto h-9 shrink-0 gap-1 px-2 text-xs" aria-expanded={isOpen} aria-controls={`role-${r}-privileges`} onClick={() => setOpened(isOpen ? null : r)} data-testid={`roles-open-${r}`}>
                     {t("roles.dialog.privileges")}<ChevronDown className={cn("h-4 w-4 transition-transform", isOpen && "rotate-180")} aria-hidden="true" />
                   </Button>
                 )}
@@ -280,7 +282,7 @@ function RolesForm({ userId, name, close }: { userId: string; name: string; clos
           );
         })}
       </div>
-      <DialogFooter className="gap-2 border-t px-5 py-4 sm:items-center">
+      <DialogFooter className="shrink-0 gap-2 border-t px-5 py-4 sm:items-center">
         {roles.length === 0 && <p className="mr-auto text-sm text-destructive" role="alert">{t("roles.dialog.atLeastOne")}</p>}
         <Button variant="outline" onClick={close}>{t(locked ? "roles.dialog.close" : "common.cancel")}</Button>
         {!locked && <Button onClick={() => { setRefused(""); setStep("review"); }} disabled={!changed || roles.length === 0} data-testid="roles-review-go">{t("roles.dialog.review")}</Button>}
