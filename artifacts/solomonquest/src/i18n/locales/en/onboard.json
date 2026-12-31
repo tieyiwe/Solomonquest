@@ -84,7 +84,7 @@
     "parent_other_account": "The file says {{file}}, but {{email}} already has an account in another name. Check the address: that person will be asked to join as a parent",
     "other_role": "Already in your school with another role ({{role}})",
     "pending_other_role": "Has a pending invitation with another role ({{role}})",
-    "other_school": "Has a SolomonQuest account at another school; accepting moves them to yours",
+    "other_school": "Has a SolomonQuest account at another school; accepting adds your school to it",
     "name_required": "Name is required",
     "unknown_program": "Unknown program \"{{value}}\"",
     "program_closed": "\"{{value}}\" is closed. Open the program again before adding students to it.",

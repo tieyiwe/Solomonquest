@@ -201,9 +201,9 @@
       "account_create_failed": "The student's account couldn't be created, so the application wasn't approved. Try again in a moment."
     },
     "transfer": {
-      "title": "Move {{name}} to your school?",
-      "body": "Their account is currently a student account at another school. An account belongs to one school at a time, so admitting them moves it to your school and they will no longer see the other school.",
-      "confirm": "Move and admit"
+      "title": "Admit {{name}} to your school as well?",
+      "body": "They are already a student at another school. Admitting them adds your school to their account: they stay at the other school too, and can switch between the two. Yours opens first.",
+      "confirm": "Admit"
     },
     "confirm": {
       "theStudent": "The student",
@@ -238,8 +238,8 @@
       "accountSignIn": "Account step: sign in",
       "accountSetUpHint": "They haven't signed in yet, so the email has a one-time link to choose a password. It then opens their student dashboard.",
       "accountSignInHint": "They already have an account. The button signs them in and opens their student dashboard.",
-      "moved": "Account moved to your school",
-      "movedHint": "It was a student account at another school.",
+      "moved": "Your school was added to their account",
+      "movedHint": "They stay a student at their other school too, and can switch between the two.",
       "keptRole": "Their staff role was kept",
       "keptRoleHint": "They're enrolled in the courses, but their account keeps its current role.",
       "copyLink": "Copy sign-in link",

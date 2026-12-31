@@ -412,4 +412,27 @@ await check("the mail server is down: the invitation is there and says it wasn't
   ok(await accept(r.json.invitation), "accept");
 });
 
+await check("a student invitation cancelled while someone who is staff here accepts it: no class, chat or bill of it stays; what they had before does", async () => {
+  sql(`insert into tuition_plans (school_id, program_id, amount_cents, currency) values ('${u("sA")}', '${u("progP")}', 90000, 'usd')`);
+  const has = (who) => one(`select (select count(*) from course_enrollments e join courses c on c.id = e.course_id where e.student_id = '${u(who)}' and c.school_id = '${u("sA")}') || ' ' || (select count(*) from tuition_payments where student_id = '${u(who)}') || ' ' || (select count(*) from chat_channel_members m join chat_channels c on c.id = m.channel_id where m.user_id = '${u(who)}' and c.type = 'program')`);
+  const send = (who) => one(`insert into invitations (email, role, school_id, invited_by, status, token, expires_at, program_id) values ('${who.toLowerCase()}@x.test', 'student', '${u("sA")}', '${u("adminA")}', 'pending', md5(random()::text) || md5(random()::text), now() + interval '7 days', '${u("progP")}') returning token`).split("\n")[0];
+  for (const who of ["stf", "sOne", "neu"]) { // staff, already a student, nobody yet
+    const before = has(who), token = send(who);
+    gw.fault = (service, m, p) => { if (m === "PATCH" && /^\/invitations/.test(p)) { gw.fault = null; sql(`delete from invitations where token = '${token}'`); } return null; };
+    const r = await accept(token, who); gw.fault = null;
+    expect(r.status === 410 && has(who) === before, `${who}: ${show(r)}; classes, bills, chats ${before} -> ${has(who)}`);
+  }
+  // The same, not cancelled: they are in, and billed (also after the one that was taken back).
+  ok(await accept(send("stf"), "stf"), "accept"); await quiet();
+  expect(/^[1-9]\d* [1-9]\d* 1$/.test(has("stf")), `accepted: ${has("stf")}`);
+});
+
+await check("a list imported while the student accepts: said that the invitation was used, not that it was changed", async () => {
+  one(`insert into invitations (email, role, school_id, invited_by, status, token, expires_at) values ('neu@x.test', 'student', '${u("sA")}', '${u("adminA")}', 'pending', 'imp-token-0123456789', now() + interval '7 days')`);
+  const rows = [{ email: "neu@x.test", firstName: "Nel", lastName: "New", program: "PP" }];
+  gw.fault = (service, m, p) => { if (m === "PATCH" && /^\/invitations/.test(p)) { gw.fault = null; sql(`update invitations set status = 'accepted' where token = 'imp-token-0123456789'`); } return null; };
+  const r = ok(await call("POST", "/bulk-import/students/commit", "adminA", { rows }), "import"); gw.fault = null;
+  expect(r.results[0].success === false && r.results[0].code === "invitation_used", JSON.stringify(r.results));
+});
+
 process.exit(ctx.finish() ? 1 : 0);

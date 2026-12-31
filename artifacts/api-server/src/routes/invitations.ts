@@ -13,11 +13,11 @@ import { PROGRAM_CLOSED, anyClosed } from "../lib/closedPrograms";
 import { claimNotificationEvent, notifyUsers } from "../lib/notifications";
 import { has, localeForEmail, msg, recipientLocale, t } from "../i18n";
 import { logPlatformAction } from "../lib/auditLog";
-import { addMemberRole, ensureMembership, getMembership, isMembershipRole, removeMembership, setActiveSchool, setMemberRoles, switchRole, type MembershipRole } from "../lib/memberships";
+import { addMemberRole, heldRolesTable, setMemberRole, ensureMembership, getMembership, isMembershipRole, removeMembership, setActiveSchool, setMemberRoles, switchRole, type MembershipRole } from "../lib/memberships";
 import { studentLimit, takeInvitation } from "../lib/platformLimits";
 import { isSchoolOwner, schoolRoleOf, rolesHeldIn } from "../lib/tenant";
 import { isSuspendedIn, MEMBER_SUSPENDED } from "../lib/memberSuspensions";
-import { must } from "../lib/must";
+import { must, mustIfThere } from "../lib/must";
 import { isHiddenProgram, PROGRAM_DELETED, withoutHiddenCourses } from "../lib/deletedPrograms";
 import { claimPendingPriorGrades } from "../lib/priorGrades";
 import { COURSES_REQUIRED, COURSES_TEACHER_ONLY, changeInviteCourse, COURSES_INVALID, coursesOf, coursesStillOffered, giveInvitedCourses, INVITE_NOT_OPEN, invitedCourseIds, openTeacherInvites, readInviteCourses, takeBackCourses, tellCoursesLeft, tellInvitedTeacher, writeInviteCourses, type GivenCourses } from "../lib/teacherInvites";
@@ -1158,6 +1158,7 @@ router.post(
       // path. Not one deleted since the invitation was sent (Deleted
       // programs): it enrolled them in courses nobody can open, and billed
       // its tuition.
+      const placeBefore = invitation.role === "student" ? await placeOf(userId!, invitation.school_id as string) : null;
       if (invitation.role === "student" && invitation.program_id && !(await isHiddenProgram(invitation.program_id))) {
         const [first] = must(await supabaseAdmin
           .from("courses")
@@ -1254,6 +1255,7 @@ router.post(
       if (!firstAccept && must(await supabaseAdmin.from("invitations").select("status").eq("id", invitation.id).maybeSingle())?.status !== "accepted") {
         await takeBackCourses(classes.given, userId!);
         if (newLink) must(await supabaseAdmin.from("parent_student_links").delete().eq("parent_id", userId!).eq("student_id", invitation.student_id));
+        if (placeBefore) await takeBackPlace(userId!, invitation.school_id as string, placeBefore);
         await takeBackAccept(userId!, invitation.school_id as string, given === "added" ? (invitation.role as MembershipRole) : null, current?.role ?? null, (callerProfile?.school_id as string | null) ?? null);
         res.status(410).json({ code: "invitation_cancelled", error: "This invitation has been cancelled. Contact the school." });
         return;
@@ -1309,8 +1311,50 @@ router.post(
   }
 );
 
+type Place = { classes: Map<string, string>; chats: Set<string>; charges: Set<string> };
+
+/** The classes (with their status), program chats and charges someone has in a school. Throws when it can't be read. */
+async function placeOf(userId: string, schoolId: string): Promise<Place> {
+  const [classes, chats, charges] = await Promise.all([
+    supabaseAdmin.from("course_enrollments").select("course_id, status, courses!inner(school_id)").eq("student_id", userId).eq("courses.school_id", schoolId).then(must),
+    supabaseAdmin.from("chat_channel_members").select("channel_id, chat_channels!inner(school_id, type)").eq("user_id", userId).eq("chat_channels.school_id", schoolId).eq("chat_channels.type", "program").then(must),
+    supabaseAdmin.from("tuition_payments").select("id").eq("student_id", userId).eq("school_id", schoolId).then(mustIfThere),
+  ]);
+  return { classes: new Map((classes ?? []).map((c) => [c.course_id as string, c.status as string])), chats: new Set((chats ?? []).map((c) => c.channel_id as string)), charges: new Set((charges ?? []).map((c) => c.id as string)) };
+}
+
+/**
+ * Takes back the classes, program chat and bill that came with a student invitation
+ * cancelled while it was being accepted. Someone who is staff or a student
+ * here already stays in the school, so they stayed in those classes, owing for
+ * them. What they had before, and a charge something was paid on, is left.
+ */
+async function takeBackPlace(userId: string, schoolId: string, before: Place): Promise<void> {
+  const now = await placeOf(userId, schoolId);
+  const fresh = [...now.classes.keys()].filter((id) => !before.classes.has(id));
+  // Gone, not "dropped": only a first enrolment is billed, and they never had one.
+  if (fresh.length) must(await supabaseAdmin.from("course_enrollments").delete().eq("student_id", userId).in("course_id", fresh));
+  for (const [id, status] of before.classes) {
+    if (now.classes.has(id) && now.classes.get(id) !== status) must(await supabaseAdmin.from("course_enrollments").update({ status }).eq("student_id", userId).eq("course_id", id));
+  }
+  const chats = [...now.chats].filter((id) => !before.chats.has(id));
+  if (chats.length) must(await supabaseAdmin.from("chat_channel_members").delete().eq("user_id", userId).in("channel_id", chats));
+  const charges = [...now.charges].filter((id) => !before.charges.has(id));
+  if (!charges.length) return;
+  const paid = new Set((mustIfThere(await supabaseAdmin.from("tuition_ledger_entries").select("payment_id").in("payment_id", charges)) ?? []).map((e) => e.payment_id as string));
+  const unpaid = charges.filter((id) => !paid.has(id));
+  if (unpaid.length) must(await supabaseAdmin.from("tuition_payments").delete().eq("student_id", userId).in("id", unpaid));
+}
+
 /** Takes back the role an invitation gave that was cancelled meanwhile, and only that: what else changed since stays as it is now. */
 async function takeBackAccept(userId: string, schoolId: string, gave: MembershipRole | null, using: MembershipRole | null, schoolBefore: string | null): Promise<void> {
+  // several-roles.sql not run: the one role they have was replaced, and is put back.
+  if ((await heldRolesTable()) === "school_memberships") {
+    if (gave && using) await setMemberRole(userId, schoolId, using);
+    else if (gave) await removeMembership(userId, schoolId);
+    await backToSchool(userId, schoolId, schoolBefore);
+    return;
+  }
   if (using) await switchRole(userId, schoolId, using);
   const now = gave ? await rolesHeldIn(userId, schoolId) : [];
   if (gave && now.includes(gave)) {
@@ -1318,7 +1362,11 @@ async function takeBackAccept(userId: string, schoolId: string, gave: Membership
     if (rest.length) await setMemberRoles(userId, schoolId, rest);
     else await removeMembership(userId, schoolId);
   }
-  // Back to the school they were working in.
+  await backToSchool(userId, schoolId, schoolBefore);
+}
+
+/** Back to the school they were working in. */
+async function backToSchool(userId: string, schoolId: string, schoolBefore: string | null): Promise<void> {
   const was = schoolBefore && schoolBefore !== schoolId ? await getMembership(userId, schoolBefore) : null;
   if (was) await setActiveSchool(userId, was.schoolId, was.role);
 }
