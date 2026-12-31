@@ -8,7 +8,7 @@ import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { logger } from "../lib/logger";
 import { invalidateCachedProfile } from "../lib/profileCache";
 import { sendPlatformSupervisorInvite } from "../lib/email";
-import { localeForEmail } from "../i18n";
+import { localeForEmail, t } from "../i18n";
 import { ACCOUNT_LINK_EXPIRY_HOURS } from "../lib/admissionApproval";
 import {
   DEFAULT_SUPERVISOR_PERMISSIONS,
@@ -96,13 +96,14 @@ async function sendInvite(req: AuthenticatedRequest, to: string, userId: string)
   let emailSent = true;
   let emailError: string | null = null;
   try {
+    const locale = await localeForEmail(to, null);
     await sendPlatformSupervisorInvite({
       to,
-      inviterName: me ? nameOf(me) || "A super admin" : "A super admin",
+      inviterName: (me && nameOf(me)) || t(locale, "email.platform_invite.a_super_admin"),
       url: link.url,
       kind: link.kind,
       expiresInHours: ACCOUNT_LINK_EXPIRY_HOURS,
-      locale: await localeForEmail(to, null),
+      locale,
     });
   } catch (err) {
     emailSent = false;

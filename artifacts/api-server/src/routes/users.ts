@@ -10,6 +10,7 @@ import { describePurgeError } from "../lib/purgeErrors";
 import { Router, type IRouter } from "express";
 import { attendancePercentOf, tallyAttendance } from "../lib/attendanceStats";
 import { must } from "../lib/must";
+import { withoutHiddenCourses } from "../lib/deletedPrograms";
 import { supabaseAdmin } from "../lib/supabase";
 import { seesStudentContact } from "../lib/studentContact";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
@@ -21,7 +22,7 @@ import { logger } from "../lib/logger";
 import { msg, recipientLocale } from "../i18n";
 import { logPlatformAction } from "../lib/auditLog";
 import { becameOwner, gotAnotherRole, OWNS_SCHOOL, refuseOwnerDemotion, refuseParentRole, SEVERAL_ROLES } from "../lib/ownerRole";
-import { clearTestMode, closeOpenInvitations, isMembershipRole, removeMembership, setMemberRole, unassignFromSchoolCourses, onlyRole, schoolMemberRoles, sortRoles, type MembershipRole } from "../lib/memberships";
+import { clearTestMode, closeOpenInvitations, rolesHeldBy, isMembershipRole, removeMembership, setMemberRole, unassignFromSchoolCourses, onlyRole, schoolMemberRoles, sortRoles, type MembershipRole } from "../lib/memberships";
 import { studentLimit } from "../lib/platformLimits";
 import { otherSchoolsOf, refuseIfOwnerAccount, schoolRoleOf, schoolRolesOf, holdsNow, tenantLookupFailed, type SchoolRole, rolesHeldIn, rolesHeldInBy } from "../lib/tenant";
 import { invalidateCachedProfile } from "../lib/profileCache";
@@ -38,7 +39,8 @@ const router: IRouter = Router();
 async function ownStudentIds(teacherId: string, schoolId: string): Promise<string[]> {
   const { data: courses, error } = await supabaseAdmin.from("courses").select("id").eq("teacher_id", teacherId).eq("school_id", schoolId);
   if (error) throw new Error(error.message);
-  const courseIds = (courses ?? []).map((c) => c.id as string);
+  // Not those of a program in Deleted programs: its courses are gone for its teachers.
+  const courseIds = (await withoutHiddenCourses((courses ?? []) as Record<string, unknown>[], "id")).map((c) => c.id as string);
   if (!courseIds.length) return [];
   const { data: enrolled, error: enrolledError } = await supabaseAdmin.from("course_enrollments").select("student_id").in("course_id", courseIds).eq("status", "active");
   if (enrolledError) throw new Error(enrolledError.message);
@@ -305,6 +307,15 @@ router.delete("/users/:id", requireAuth, async (req: AuthenticatedRequest, res):
       return;
     }
     roleHere = here;
+  } else {
+    // The platform's takes them out of every school: an admin of any of them,
+    // whichever role they are using now.
+    try {
+      if ([...(await rolesHeldBy(id)).values()].some((roles) => roles.includes("admin"))) roleHere = "admin";
+    } catch {
+      tenantLookupFailed(res);
+      return;
+    }
   }
   if (!DELETABLE_ROLES.has(String(roleHere ?? ""))) {
     res.status(403).json({ error: "Admins can't be deleted here. Change their role first." });

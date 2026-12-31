@@ -101,6 +101,9 @@ export async function addMemberRole(userId: string, schoolId: string, role: Memb
   if (error && missingFunction(error, "sq_add_member_role")) {
     // several-roles.sql not run: one role per school, as before.
     const before = await getMembership(userId, schoolId);
+    // A teacher admitted as a student stays the teacher: only what they chose
+    // themselves (an invitation they accept) takes the place of the role they have.
+    if (before && before.role !== role && !opts.use) return "held";
     if (before && before.role !== role) await endOldRole(userId, schoolId, role);
     await upsertMembership(userId, schoolId, role, { orThrow: true });
     if (opts.use) must(await supabaseAdmin.from("profiles").update({ role, school_id: schoolId }).eq("id", userId));
@@ -334,8 +337,10 @@ export async function endOldRole(userId: string, schoolId: string, role: Members
     supabaseAdmin.from("schools").select("owner_id").eq("id", schoolId).maybeSingle().then(must),
   ]);
   const had = current?.role ?? (profile?.school_id === schoolId ? (profile?.role as string | null) : null);
-  // Not somebody here, or a change the database will refuse: nothing is taken.
+  // Not somebody here, or a change the database will refuse (the owner's, or
+  // of someone with several roles): nothing is taken.
   if (!had || !isMembershipRole(had) || (school?.owner_id === userId && role !== "admin")) return;
+  if (((await rolesHeldBy(userId)).get(schoolId)?.length ?? 0) > 1) return;
   if (role !== "admin" && role !== "teacher") await unassignFromSchoolCourses(userId, schoolId);
   if (had !== role) await clearTestMode(userId);
 }

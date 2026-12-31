@@ -177,6 +177,7 @@
       "prefs_link": "configuración de notificaciones"
     },
     "platform_invite": {
+      "a_super_admin": "Un superadministrador",
       "subject": "Te han invitado a ayudar a gestionar SolomonQuest",
       "heading": "Eres supervisor de la plataforma",
       "intro": "{{inviter}} te invitó al equipo de la plataforma SolomonQuest como {{role}}: un administrador de la plataforma con los permisos que un superadministrador te conceda.",
