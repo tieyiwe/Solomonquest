@@ -370,4 +370,46 @@ await check("accepting against deleting, giving the class away and taking the ro
   }
 });
 
+await check("who can't take up an invitation doesn't, and loses nothing by trying: another address, suspended, the platform's team, a school that is closed; everyone else is added to", async () => {
+  const roles = (who, s = "sA") => one(`select coalesce(string_agg(role, ',' order by role), '') from school_member_roles where user_id = '${u(who)}' and school_id = '${u(s)}'`);
+  const profile = (who) => one(`select coalesce(role, '-') || ' ' || coalesce(school_id::text, '-') || ' ' || is_suspended from profiles where id = '${u(who)}'`);
+  const refused = async (who, inv, status, what) => {
+    const before = [roles(who), roles(who, "sB"), profile(who)].join("|");
+    const r = await accept(inv, who); await quiet();
+    expect(r.status === status, `${what}: ${show(r)}`);
+    expect([roles(who), roles(who, "sB"), profile(who)].join("|") === before && !teacherOf("cS1") && one(`select status from invitations where id = '${u(inv.id)}'`) === "pending", `${what}: something changed`);
+  };
+  const inv = await invite(["cS1"]);
+  await refused("neu2", inv, 403, "another address");
+  sql(`insert into school_member_suspensions (user_id, school_id) values ('${u("stf")}', '${u("sA")}')`);
+  sql(`insert into invitations (email, role, school_id, invited_by, token, course_ids) values ('stf@x.test', 'teacher', '${u("sA")}', '${u("adminA")}', 'tk-stf', '["${u("cS1")}"]'), ('sup@x.test', 'teacher', '${u("sA")}', '${u("adminA")}', 'tk-sup', '["${u("cS1")}"]')`);
+  const byToken = (t) => ({ id: one(`select id from invitations where token = '${t}'`) });
+  await refused("stf", byToken("tk-stf"), 403, "suspended here");
+  await refused("sup", byToken("tk-sup"), 409, "platform's team");
+  sql(`update schools set is_active = false where id = '${u("sA")}'`);
+  await refused("neu", inv, 410, "school suspended");
+  sql(`update schools set is_active = true, deleted_at = now() where id = '${u("sA")}'`);
+  await refused("neu", inv, 410, "school deleted");
+  sql(`update schools set deleted_at = null where id = '${u("sA")}'; delete from school_member_suspensions; delete from invitations where token like 'tk-%'`);
+  // The one who sent it isn't an admin any more: the school's invitation still stands, and says nothing wrong to anyone.
+  sql(`delete from invitations`);
+  const second = await invite(["cS1"], "neu", "adm2");
+  ok(await call("PUT", `/users/${u("adm2")}/roles`, "adminA", { roles: ["staff"], expected: ["admin"] }), "the sender is staff now");
+  code(await call("DELETE", `/invitations/${second.id}`, "adm2"), 403, undefined, "a former admin deletes it");
+  // An account with a role and no school is what the invitation says, and nothing of the old role.
+  sql(`update invitations set email = 'nos@x.test' where id = '${u(second.id)}'`);
+  ok(await accept(second, "nos"), "role but no school"); await quiet();
+  expect(roles("nos") === "teacher" && profile("nos").startsWith("teacher ") && teacherOf("cS1") === u("nos"), `${roles("nos")}; ${profile("nos")}; ${teacherOf("cS1")}`);
+});
+
+await check("the mail server is down: the invitation is there and says it wasn't sent, and sending again works", async () => {
+  globalThis.__mailDown = true;
+  const r = await call("POST", "/invitations", "adminA", { email: "neu@x.test", role: "teacher", courseIds: [u("cS1")] });
+  globalThis.__mailDown = false;
+  expect(r.status === 201 && r.json.emailed === false, show(r));
+  emails.length = 0;
+  ok(await call("POST", `/invitations/${r.json.invitation.id}/send`, "adminA"), "again"); expect(emails.length === 1, `${emails.length} e-mails`);
+  ok(await accept(r.json.invitation), "accept");
+});
+
 process.exit(ctx.finish() ? 1 : 0);

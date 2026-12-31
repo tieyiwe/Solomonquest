@@ -575,6 +575,15 @@ await check("in and out: someone from before there were memberships: a second ro
   expect(held("stf") === "staff,student" && using("stf") === "staff", `${held("stf")}, using ${using("stf")}`);
 });
 
+await check("in and out: an owner whose profile lost its role gets the admin role back when they sign in, beside what else they are", async () => {
+  sql(`update schools set owner_id = '${u("stf")}' where id = '${u("sA")}'; update profiles set role = null, school_id = null where id = '${u("stf")}';
+       delete from school_member_roles where user_id = '${u("stf")}'; insert into school_memberships (user_id, school_id, role) values ('${u("stf")}', '${u("sA")}', 'staff') on conflict (user_id, school_id) do update set role = 'staff';
+       insert into school_member_roles (user_id, school_id, role) values ('${u("stf")}', '${u("sA")}', 'staff') on conflict do nothing`);
+  expect(held("stf") === "staff" && one(`select coalesce(role, '-') from profiles where id = '${u("stf")}'`) === "-", "the case");
+  ok(await call("GET", "/auth/me", "stf"), "sign in");
+  expect(held("stf") === "admin,staff" && using("stf") === "admin", `${held("stf")}, using ${using("stf")}`);
+});
+
 await check("in and out: a role that arrives while another admin changes 'the' role isn't lost unseen", async () => {
   gw.fault = (service, m, p) => { if (/rpc\/sq_set_member_role/.test(p)) { gw.fault = null; give("stf", ["teacher"]); } return null; };
   const r = await call("PATCH", `/users/${u("stf")}/role`, "adminA", { role: "admin" }); gw.fault = null;

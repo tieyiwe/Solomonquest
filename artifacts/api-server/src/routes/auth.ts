@@ -3,8 +3,7 @@ import { Router, type IRouter } from "express";
 import { idleLockMinutes } from "../lib/idleLock";
 import { supabaseAdmin } from "../lib/supabase";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
-import { invalidateCachedProfile } from "../lib/profileCache";
-import { upsertMembership } from "../lib/memberships";
+import { addMemberRole } from "../lib/memberships";
 import { platformPermissionsFor } from "../lib/platformPermissions";
 import { memberNumberOf } from "../lib/memberNumbers";
 
@@ -105,9 +104,8 @@ router.get("/auth/me", requireAuth, async (req: AuthenticatedRequest, res): Prom
     ownsProfileSchool = !!own;
   }
   if (!profile.role && profile.school_id && ownsProfileSchool) {
-    await supabaseAdmin.from("profiles").update({ role: "admin" }).eq("id", req.userId!).is("role", null).eq("school_id", profile.school_id);
-    await upsertMembership(req.userId!, profile.school_id, "admin");
-    invalidateCachedProfile(req.userId!);
+    // Beside what else they are there: written as "the" role it took the others away.
+    await addMemberRole(req.userId!, profile.school_id, "admin", { use: true });
     profile.role = "admin";
   } else if (!profile.role && !profile.school_id) {
     // Check if this user is the owner of a school (the first one, if several)
@@ -120,12 +118,7 @@ router.get("/auth/me", requireAuth, async (req: AuthenticatedRequest, res): Prom
       .limit(1);
     const ownedSchool = (owned ?? [])[0] as { id: string } | undefined;
     if (ownedSchool) {
-      await supabaseAdmin
-        .from("profiles")
-        .update({ role: "admin", school_id: ownedSchool.id })
-        .eq("id", req.userId!);
-      await upsertMembership(req.userId!, ownedSchool.id, "admin");
-      invalidateCachedProfile(req.userId!);
+      await addMemberRole(req.userId!, ownedSchool.id, "admin", { use: true });
       profile.role = "admin";
       profile.school_id = ownedSchool.id;
     }
