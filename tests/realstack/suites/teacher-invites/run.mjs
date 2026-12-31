@@ -2,7 +2,9 @@
 // the invitation only, given when it is accepted, never taken from somebody.
 //   node suites/teacher-invites/run.mjs
 import { makeCtx } from "../../realctx.mjs";
-import { alias } from "../../harness.mjs";
+import path from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { alias, tokenFor } from "../../harness.mjs";
 import { gw } from "../../gateway.mjs";
 import { seedObject as worldSeed } from "../student-isolation/world.mjs";
 
@@ -226,6 +228,146 @@ await check("someone who works here already keeps their roles and gets the class
   const theirs = await invite([], "adm2");
   code(await call("PUT", `/invitations/${theirs.id}/courses`, "adm2", { courseIds: [u("cS2")] }), 403, "own_invite", "adm2 chooses their own");
   code(await call("PUT", "/courses/cS2/invited-teacher", "adm2", { invitationId: theirs.id }), 403, "own_invite", "adm2, from the course");
+});
+
+await check("sent again: only with a course that can still be theirs, and the e-mail names only those", async () => {
+  const inv = await invite(["cS1", "cS2"]), send = () => call("POST", `/invitations/${inv.id}/send`, "adminA");
+  ok(await call("PATCH", "/courses/cS1", "adminA", { teacherId: u("tS1") }), "cS1 goes to somebody else");
+  await quiet(); emails.length = 0; // their own notice
+  ok(await send(), "sent again");
+  const mail = JSON.stringify(emails);
+  expect(emails.length === 1 && /Course S2/.test(mail) && !/Course S1/.test(mail), "it offers a class that is somebody else's: " + mail.match(/Course S\d/g));
+  sql(`update courses set teacher_id = '${u("tS1")}' where id = '${u("cS2")}'; update invitations set course_ids = course_ids || '["00000000-0000-4000-8000-00000000dead"]' where id = '${u(inv.id)}'`);
+  code(await send(), 400, "courses_required", "nothing left to teach: both taken, one deleted");
+  const many = ok(await call("POST", "/bulk/invitations/send", "adminA", { ids: [inv.id] }), "many");
+  expect(many.results[0].code === "courses_required" && emails.length === 1, show({ status: 200, json: many }));
+  // Theirs already counts (they accepted half-way, or were given it by hand).
+  sql(`update courses set teacher_id = '${u("neu")}' where id = '${u("cS1")}'`);
+  ok(await send(), "their own class"); expect(/Course S1/.test(JSON.stringify(emails[1])), "named");
+});
+
+await check("removed from the school, or a role taken away, in the moment of accepting: the invitation gives nothing back", async () => {
+  // Removed: the answer of the step that gives the role waits until they are out.
+  const during = async (who, inv, act) => {
+    let go; const hold = new Promise((r) => (go = r)); let caught;
+    const reached = new Promise((r) => (caught = r));
+    gw.fault = (service, m, p) => (/rpc\/sq_add_member_role/.test(p) ? (caught(), { hold }) : null);
+    const accepting = accept(inv, who);
+    await reached; gw.fault = null; await new Promise((r) => setTimeout(r, 150));
+    ok(await act(), "the admin's change"); go();
+    return accepting;
+  };
+  const roles = (who) => one(`select coalesce(string_agg(role, ',' order by role), '') from school_member_roles where user_id = '${u(who)}' and school_id = '${u("sA")}'`);
+  const a = await invite(["cS1"], "stf");
+  const r = await during("stf", a, () => call("PUT", `/users/${u("stf")}/roles`, "adminA", { roles: ["staff"], expected: ["staff", "teacher"] }));
+  expect(r.status === 410, "teacher role taken away: " + show(r));
+  expect(roles("stf") === "staff" && !teacherOf("cS1"), `roles ${roles("stf")}, cS1 ${teacherOf("cS1") || "-"}`);
+  sql(`insert into school_memberships (user_id, school_id, role) values ('${u("stf")}', '${u("sB")}', 'staff') on conflict do nothing`);
+  const b = await invite(["cS2"], "stf");
+  const r2 = await during("stf", b, () => call("DELETE", `/users/${u("stf")}`, "adminA"));
+  expect(r2.status === 410, "removed: " + show(r2));
+  expect(roles("stf") === "" && !teacherOf("cS2"), `removed, and now ${roles("stf")}, cS2 ${teacherOf("cS2") || "-"}`);
+});
+
+await check("a list with a broken row: said of that row, the others go out", async () => {
+  emails.length = 0;
+  const r = await call("POST", "/invitations/bulk", "adminA", { rows: [{ email: "a1@x.test", role: "staff" }, null, { email: 5, role: "staff" }, "x", { email: "a2@x.test", role: "teacher", courseIds: 7 }, { email: "a3@x.test", role: ["teacher"] }, { email: "a4@x.test", role: "staff" }] });
+  expect(r.status === 207 && r.json.succeeded === 2 && r.json.results.length === 7, show(r));
+  expect(emails.length === 2, "e-mails " + emails.length);
+});
+
+await check("an extra role is told once, also when accepting only worked at the second try", async () => {
+  allow500();
+  const inv = await invite(["cS1"], "stf");
+  gw.fault = (service, m, p) => (m === "PATCH" && /^\/courses/.test(p) ? "fail" : null);
+  const r = await accept(inv, "stf"); gw.fault = null; expect(r.status === 500, show(r));
+  ok(await accept(inv, "stf"), "again"); await quiet();
+  expect(notices("stf", "role_changed").length === 1, "told " + notices("stf", "role_changed").length + " times");
+});
+
+await check("Send pressed twice at once is one e-mail", async () => {
+  const inv = await invite(["cS1"]); emails.length = 0;
+  // Both have read the invitation before either writes it.
+  let go, reads = 0; const both = new Promise((r) => (go = r));
+  gw.fault = (service, m, p) => { if (m !== "GET" || !/^\/invitations\?select=\*/.test(p)) return null; if (++reads === 2) go(); return { hold: both }; };
+  const rs = await Promise.all([1, 2].map(() => call("POST", `/invitations/${inv.id}/send`, "adminA"))); gw.fault = null;
+  expect(rs.every((r) => r.status === 200 && r.json.emailed) && emails.length === 1, `${emails.length} e-mails; ${rs.map(show).join()}`);
+  ok(await call("POST", `/invitations/${inv.id}/send`, "adminA"), "later"); expect(emails.length === 2, "sent again when asked again");
+});
+
+await check("the course form never puts more courses on an invitation than one may have", async () => {
+  const inv = await invite(["cS1"]);
+  sql(`update invitations set course_ids = (select jsonb_agg(gen_random_uuid()) from generate_series(1, 50)) where id = '${u(inv.id)}'`);
+  const r = await call("PUT", "/courses/cS2/invited-teacher", "adminA", { invitationId: inv.id });
+  expect(r.status === 200 || r.json?.code === "courses_invalid", show(r));
+  expect(Number(one(`select jsonb_array_length(course_ids) from invitations where id = '${u(inv.id)}'`)) <= 50, "51 of them");
+});
+
+await check("two admins, two servers: each puts a different class on the same invitation at once, and both are on it", async () => {
+  const second = (await import(pathToFileURL(process.env.APP_OUT || path.join(path.dirname(fileURLToPath(import.meta.url)), "../../out/app.mjs")).href + "?instance=2")).app.listen(0);
+  try {
+    const inv = await invite(["cP1"]);
+    const there = (course, who) => fetch(`http://127.0.0.1:${second.address().port}/api/courses/${u(course)}/invited-teacher`, { method: "PUT", headers: { Authorization: `Bearer ${tokenFor(who)}`, "Content-Type": "application/json" }, body: JSON.stringify({ invitationId: u(inv.id) }) });
+    for (let i = 0; i < 5; i++) {
+      sql(`update invitations set course_ids = '["${u("cP1")}"]' where id = '${u(inv.id)}'`);
+      const [x, y] = await Promise.all([call("PUT", "/courses/cS1/invited-teacher", "adminA", { invitationId: inv.id }), there("cS2", "adm2")]);
+      ok(x, "first"); expect(y.status === 200, "second: " + y.status);
+      const on = one(`select course_ids::text from invitations where id = '${u(inv.id)}'`);
+      expect(["cP1", "cS1", "cS2"].every((c) => on.includes(u(c))), `round ${i}: one is gone: ${on.split(",").length} left`);
+    }
+  } finally { second.close(); }
+});
+
+await check("a parent's invitation for the wrong child, deleted while it is being accepted: no link to that child stays", async () => {
+  sql(`select sq_add_member_role('${u("stf")}', '${u("sA")}', 'parent', false)`);
+  const inv = ok(await call("POST", "/invitations", "adminA", { email: "stf@x.test", role: "parent", studentId: u("sOne") }), "invite", 201).invitation;
+  const id = u(inv.id), t = tokenOf(inv);
+  gw.fault = (service, m, p) => { if (m === "PATCH" && /^\/invitations/.test(p)) sql(`delete from invitations where id = '${id}'`); return null; };
+  const r = await accept(t, "stf"); gw.fault = null;
+  expect(r.status === 410, show(r));
+  expect(one(`select count(*) from parent_student_links where parent_id = '${u("stf")}'`) === "0", "still sees the child");
+});
+
+await check("the parents of an imported student are invited when the student joins, also when whoever imported them has left the platform", async () => {
+  sql(`insert into invitations (email, role, school_id, invited_by, status, token, expires_at, parent_emails) values ('neu@x.test', 'student', '${u("sA")}', null, 'pending', 'tok-parents', now() + interval '5 days', '["mum@x.test"]')`);
+  sql(`update schools set default_locale = 'es' where id = '${u("sA")}'`); emails.length = 0;
+  ok(await accept("tok-parents"), "accept"); await quiet();
+  expect(one("select count(*) from invitations where email = 'mum@x.test' and role = 'parent'") === "1", "the parent was never invited");
+  const mail = JSON.stringify(emails.find((m) => JSON.stringify(m).includes("mum@x.test")) ?? {});
+  expect(/La administración/.test(mail) && !/administrator/.test(mail), "the letter isn't all in Spanish");
+});
+
+await check("every kind of invitation accepted at once, by somebody of another school: all the roles, nothing of the other school lost, one role in use", async () => {
+  sql(`insert into school_memberships (user_id, school_id, role) values ('${u("adminB")}', '${u("sB")}', 'admin') on conflict do nothing`);
+  const mail = one(`select email from profiles where id = '${u("adminB")}'`);
+  for (let i = 0; i < 3; i++) { // an account may accept 30 times in 15 minutes
+    sql(`delete from school_memberships where user_id = '${u("adminB")}' and school_id = '${u("sA")}'; update profiles set school_id = '${u("sB")}', role = 'admin' where id = '${u("adminB")}'; update courses set teacher_id = null where id = '${u("cS1")}'; delete from invitations;
+         insert into invitations (email, role, school_id, invited_by, token, student_id, program_id, course_ids, expires_at)
+         select '${mail}', r, '${u("sA")}', '${u("adminA")}', 'all-' || r, case when r = 'parent' then '${u("sOne")}'::uuid end, case when r = 'student' then '${u("progP")}'::uuid end, case when r = 'teacher' then '["${u("cS1")}"]'::jsonb end, now() + interval '1 day' from unnest(array['teacher', 'staff', 'student', 'parent']) r`);
+    const rs = await Promise.all(["teacher", "staff", "student", "parent", "teacher", "staff", "student", "parent"].map((r) => call("POST", `/invitations/accept/all-${r}`, "adminB")));
+    expect(rs.every((r) => r.status === 200), rs.map(show).join(" | "));
+    const roles = (s) => one(`select string_agg(role, ',' order by role) from school_member_roles where user_id = '${u("adminB")}' and school_id = '${u(s)}'`);
+    expect(roles("sA") === "parent,staff,student,teacher" && roles("sB") === "admin", `A: ${roles("sA")}, B: ${roles("sB")}`);
+    expect(one(`select p.school_id = m.school_id and p.role = m.role from profiles p join school_memberships m on m.user_id = p.id and m.school_id = '${u("sA")}' where p.id = '${u("adminB")}'`) === "t", "the role in use differs between the two");
+    expect(one(`select teacher_id from courses where id = '${u("cS1")}'`) === u("adminB"), "the class");
+  }
+});
+
+await check("accepting against deleting, giving the class away and taking the role away, at the same moment: never a class without the role, never somebody else's class", async () => {
+  for (let i = 0; i < 12; i++) {
+    sql(`delete from invitations; delete from school_member_roles where user_id = '${u("stf")}' and role <> 'staff'; update school_memberships set role = 'staff' where user_id = '${u("stf")}'; update courses set teacher_id = null where id in ('${u("cS1")}', '${u("cS2")}')`);
+    const inv = await invite(["cS1", "cS2"], "stf"), t = tokenOf(inv);
+    const other = [() => call("DELETE", `/invitations/${inv.id}`, "adminA"), () => call("PATCH", "/courses/cS1", "adminA", { teacherId: u("tS1") }), () => call("PUT", `/users/${u("stf")}/roles`, "adminA", { roles: ["staff"], expected: ["staff", "teacher"] })][i % 3];
+    const wait = (i >> 2) * 40;
+    const [a, b] = await Promise.all([accept(t, "stf"), new Promise((r) => setTimeout(r, wait)).then(other)]); await quiet();
+    const teacher = one(`select count(*) from school_member_roles where user_id = '${u("stf")}' and role = 'teacher'`) === "1", mine = one(`select string_agg(title, ',' order by title) from courses where teacher_id = '${u("stf")}'`);
+    const told = `round ${i}: accept ${a.status}, other ${b.status}; teacher ${teacher}, classes ${mine}, cS1 ${teacherOf("cS1") || "-"}`;
+    expect(teacher || !mine, told);
+    expect(a.status < 500 && b.status < 500, told);
+    if (i % 3 === 0) expect(b.status !== 200 || a.status === 200 || !teacher, told);
+    if (i % 3 === 1) expect(teacherOf("cS1") === "tS1" && mine === "Course S2", told);
+    if (i % 3 === 2 && b.status === 200) expect(!teacher && !mine, told);
+  }
 });
 
 process.exit(ctx.finish() ? 1 : 0);

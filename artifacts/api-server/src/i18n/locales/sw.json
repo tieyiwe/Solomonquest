@@ -48,6 +48,7 @@
       "ignore": "Ikiwa hukutarajia mwaliko huu, unaweza kupuuza barua pepe hii — hakuna akaunti itakayofunguliwa bila hatua yako."
     },
     "invite": {
+      "an_admin": "Msimamizi",
       "subject": "Umealikwa kujiunga na {{school}} kwenye SolomonQuest",
       "heading": "Umealikwa kujiunga na {{school}}!",
       "intro": "{{inviter}} amekualika kujiunga na {{school}} kwenye SolomonQuest kama {{role}}.",

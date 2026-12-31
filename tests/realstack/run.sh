@@ -75,7 +75,7 @@ for s in $SUITES; do
     rls)           cmd=(timeout 600 node suites/rls/run.mjs) ;;
     attacks)       cmd=(timeout 1200 node suites/attacks/run.mjs) ;;
     tenant)        cmd=(timeout 1800 node suites/tenant/run.mjs) ;;
-    teacher-invites) cmd=(env POST_SETTLE_MS=25 timeout 600 node suites/teacher-invites/run.mjs) ;;
+    teacher-invites) cmd=(env POST_SETTLE_MS=25 timeout 600 node suites/teacher-invites/run.mjs "${RS_ONLY:-}") ;;
     tuition-flex)  cmd=(timeout 1200 node suites/tuition-flex/run.mjs) ;;
     student-isolation) cmd=(env POST_SETTLE_MS=30 timeout 2400 node suites/student-isolation/run.mjs) ;;
     viewonly)      cmd=(env POST_SETTLE_MS=20 timeout 1800 node suites/viewonly/run.mjs) ;;
@@ -94,7 +94,7 @@ for s in $SUITES; do
     privilege)     cmd=(timeout 1200 node suites/privilege/run.mjs) ;;
     owner-powers)  cmd=(env POST_SETTLE_MS=30 timeout 1800 node suites/owner-powers/run.mjs) ;;
     role-sweep)    cmd=(env POST_SETTLE_MS=30 timeout 2400 node suites/role-sweep/run.mjs) ;;
-    several-roles) cmd=(env POST_SETTLE_MS=25 timeout 2400 node suites/several-roles/run.mjs) ;;
+    several-roles) cmd=(env POST_SETTLE_MS=25 timeout 2400 node suites/several-roles/run.mjs "${RS_ONLY:-}") ;;
     public)        cmd=(timeout 600 node suites/public/run.mjs) ;;
     member-ids)    cmd=(env POST_SETTLE_MS=30 timeout 1200 node suites/member-ids/run.mjs) ;;
     lifecycle)     cmd=(env POST_SETTLE_MS=30 timeout 1800 node suites/lifecycle/run.mjs) ;;

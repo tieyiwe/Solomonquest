@@ -62,7 +62,6 @@ None recently | part of what the assistant is told
 A school administrator | stands in for a name that is missing
 Unknown tool: {{1}} | the assistant asked for a tool that does not exist
 Direct message | saved in the chat
-An administrator | stands in for a name that is missing
 An admin | stands in for a name that is missing
 Webhook handler error | answered to Stripe, not to a person
 Stripe is not connected | answered to Stripe, not to a person

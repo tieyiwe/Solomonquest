@@ -20,7 +20,7 @@ import { isSuspendedIn, MEMBER_SUSPENDED } from "../lib/memberSuspensions";
 import { must } from "../lib/must";
 import { isHiddenProgram, PROGRAM_DELETED, withoutHiddenCourses } from "../lib/deletedPrograms";
 import { claimPendingPriorGrades } from "../lib/priorGrades";
-import { COURSES_REQUIRED, COURSES_TEACHER_ONLY, coursesOf, giveInvitedCourses, INVITE_NOT_OPEN, invitedCourseIds, openTeacherInvites, readInviteCourses, takeBackCourses, tellCoursesLeft, tellInvitedTeacher, writeInviteCourses, type GivenCourses } from "../lib/teacherInvites";
+import { COURSES_REQUIRED, COURSES_TEACHER_ONLY, changeInviteCourse, COURSES_INVALID, coursesOf, coursesStillOffered, giveInvitedCourses, INVITE_NOT_OPEN, invitedCourseIds, openTeacherInvites, readInviteCourses, takeBackCourses, tellCoursesLeft, tellInvitedTeacher, writeInviteCourses, type GivenCourses } from "../lib/teacherInvites";
 import { inTurn } from "../lib/checkoutGuard";
 
 const router: IRouter = Router();
@@ -177,7 +177,9 @@ export async function createInvitation(params: CreateInviteParams): Promise<Crea
       email,
       role,
       school_id: schoolId,
-      invited_by: invitedBy,
+      // Nobody when that account is gone: the parents of an imported student
+      // are invited when the student joins, whoever imported them.
+      invited_by: invitedBy || null,
       status: "pending",
       expires_at: expiresAt,
       program_id: programId ?? null,
@@ -237,14 +239,12 @@ export async function sendInvitationEmail(invitation: Record<string, unknown>, i
   const role = invitation.role as string;
   const [schoolResult, profileResult] = await Promise.all([
     supabaseAdmin.from("schools").select("name, logo_url").eq("id", schoolId).single(),
-    supabaseAdmin.from("profiles").select("first_name, last_name").eq("id", invitedBy).single(),
+    invitedBy ? supabaseAdmin.from("profiles").select("first_name, last_name").eq("id", invitedBy).maybeSingle() : { data: null },
   ]);
 
   const schoolName = schoolResult.data?.name ?? "SolomonQuest School";
   const schoolLogoUrl = schoolResult.data?.logo_url ?? undefined;
-  const inviterName = profileResult.data
-    ? `${profileResult.data.first_name ?? ""} ${profileResult.data.last_name ?? ""}`.trim() || "An administrator"
-    : "An administrator";
+  const inviter = [profileResult.data?.first_name, profileResult.data?.last_name].filter(Boolean).join(" ").trim();
 
   const inviteUrl = `${appUrl()}/invite/${invitation.token}`;
 
@@ -252,8 +252,8 @@ export async function sendInvitationEmail(invitation: Record<string, unknown>, i
     // The invitee may not have an account yet: their profile's language if
     // they do, else the school's default.
     const locale = await localeForEmail(email, schoolId);
-    const courses = (await coursesOf(schoolId, invitedCourseIds(invitation)).catch(() => [])).map((c) => c.title);
-    await sendEnhancedInvite({ to: email, schoolName, schoolLogoUrl, inviterName, inviteUrl, role, locale, courses });
+    const courses = (await coursesStillOffered(invitation).catch(() => [])).map((c) => c.title);
+    await sendEnhancedInvite({ to: email, schoolName, schoolLogoUrl, inviterName: inviter || t(locale, "email.invite.an_admin"), inviteUrl, role, locale, courses });
     return true;
   } catch (emailError) {
     console.error("[invitations] email send error:", emailError);
@@ -521,29 +521,37 @@ router.post(
       // each doing its own inserts and sending an email; a burst of
       // concurrent sends is more likely to trip an email-provider rate
       // limit than a plain create-user route ever would.
-      for (const row of rows) {
-        const email = (row.email ?? "").trim().toLowerCase();
+      for (const given of rows) {
+        // One bad row, or a moment without the database, is said of that row: the
+        // whole list was answered "failed" with half of it sent, and sent again.
+        const row = given && typeof given === "object" ? given : {};
+        const email = typeof row.email === "string" ? row.email.trim().toLowerCase() : "";
         const role = row.role ?? "student";
-        const chosen = role === "teacher" ? await readInviteCourses(schoolId, email, row.courseIds) : { ok: true as const, ids: undefined };
-        if (!chosen.ok) {
-          results.push({ email, success: false, ...chosen.body });
-          continue;
+        try {
+          const chosen = role === "teacher" ? await readInviteCourses(schoolId, email, row.courseIds) : { ok: true as const, ids: undefined };
+          if (!chosen.ok) {
+            results.push({ email, success: false, ...chosen.body });
+            continue;
+          }
+          const result = await createInvitation({
+            email,
+            role,
+            programId: row.programId,
+            studentId: row.studentId,
+            courseIds: chosen.ids,
+            schoolId,
+            invitedBy: userId ?? "",
+            ownEmails,
+          });
+          results.push(
+            result.ok && result.emailed === false
+              ? { email, success: false, error: "The invitation is saved, but its email could not be sent. Send it again from the list of invitations." }
+              : result.ok ? { email, success: true } : { email, success: false, error: result.error, ...(result.code ? { code: result.code } : {}) }
+          );
+        } catch (err) {
+          console.warn("[invitations] a row of a list failed:", (err as Error).message);
+          results.push({ email, success: false, error: "Could not be saved. Try again in a moment." });
         }
-        const result = await createInvitation({
-          email,
-          role,
-          programId: row.programId,
-          studentId: row.studentId,
-          courseIds: chosen.ids,
-          schoolId,
-          invitedBy: userId ?? "",
-          ownEmails,
-        });
-        results.push(
-          result.ok && result.emailed === false
-            ? { email, success: false, error: "The invitation is saved, but its email could not be sent. Send it again from the list of invitations." }
-            : result.ok ? { email, success: true } : { email, success: false, error: result.error, ...(result.code ? { code: result.code } : {}) }
-        );
       }
 
       const succeeded = results.filter((r) => r.success).length;
@@ -655,7 +663,7 @@ router.post(
         return;
       }
       // One from before courses had to be chosen, or whose last one went to somebody else.
-      if (invitation.role === "teacher" && !invitedCourseIds(invitation).length) {
+      if (invitation.role === "teacher" && !(await coursesStillOffered(invitation)).length) {
         res.status(400).json(COURSES_REQUIRED);
         return;
       }
@@ -666,15 +674,28 @@ router.post(
       }
       const expiresAt = new Date(Date.now() + INVITE_DAYS * 24 * 60 * 60 * 1000).toISOString();
       const wasHeld = (invitation as Record<string, unknown>).email_status === "held";
-      const { error: upError } = await supabaseAdmin
+      // Only over what was read: pressed twice (or by two admins) at once, one of
+      // them sends it. Each press was an e-mail.
+      const { data: mine, error: upError } = await supabaseAdmin
         .from("invitations")
         .update({ status: "pending", expires_at: expiresAt, ...(wasHeld ? { email_status: "sent" } : {}) })
         .eq("id", invitation.id)
         .eq("school_id", schoolId)
-        .neq("status", "accepted");
+        .filter("expires_at", invitation.expires_at ? "eq" : "is", invitation.expires_at ?? null)
+        .neq("status", "accepted")
+        .select("id");
       if (upError) {
         await place.giveBack();
         res.status(500).json({ error: "Failed to update the invitation" });
+        return;
+      }
+      if (!mine?.length) {
+        await place.giveBack();
+        const now = must(await supabaseAdmin.from("invitations").select("status, expires_at").eq("id", invitation.id).eq("school_id", schoolId).maybeSingle());
+        if (!now) res.status(404).json({ error: "Invitation not found" });
+        else if (now.status === "accepted") res.status(409).json({ error: "This invitation has already been accepted", code: "already_accepted" });
+        else if (new Date(now.expires_at as string).getTime() > Date.now()) res.json({ success: true, emailed: true, expiresAt: now.expires_at });
+        else res.status(409).json({ error: "Failed to update the invitation" });
         return;
       }
       const sent = await sendInvitationEmail(invitation, userId ?? "");
@@ -795,16 +816,13 @@ router.put(
           res.status(chosen.status).json(chosen.body);
           return;
         }
-        if (to) {
-          const ids = invitedCourseIds(to);
-          if (!ids.includes(courseId) && !(await writeInviteCourses(to.id as string, schoolId, [...ids, courseId]))) {
-            res.status(409).json(INVITE_NOT_OPEN);
-            return;
-          }
+        const put = to ? await changeInviteCourse(to.id as string, schoolId, courseId, true) : "done";
+        if (put !== "done") {
+          res.status(put === "full" ? 400 : 409).json(put === "full" ? COURSES_INVALID : INVITE_NOT_OPEN);
+          return;
         }
         for (const other of open) {
-          const ids = invitedCourseIds(other);
-          if (other.id !== to?.id && ids.includes(courseId)) await writeInviteCourses(other.id as string, schoolId, ids.filter((x) => x !== courseId));
+          if (other.id !== to?.id && invitedCourseIds(other).includes(courseId)) await changeInviteCourse(other.id as string, schoolId, courseId, false);
         }
         logPlatformAction({ action: "invitation.courses_changed", performedBy: userId, targetType: "course", targetId: courseId, targetName: (to?.email as string | undefined) ?? undefined, metadata: { courseId, invitationId } });
         res.json({ success: true, email: to?.email ?? null });
@@ -1121,6 +1139,10 @@ router.post(
         return;
       }
 
+      // Now, not at the end: a try that stops below is finished by the next one,
+      // which finds the role held, and nobody told them of it.
+      void noticeExtraRole(given, userId!, invitation.school_id as string, invitation.role as string);
+
       // Auto-enroll user in school's public chat channels (non-blocking)
       enrollUserInSchoolChannels(userId!, invitation.school_id, invitation.invited_by).catch((e) =>
         console.warn("[invitations] chat enroll error:", e)
@@ -1194,14 +1216,16 @@ router.post(
       // or made a teacher) is no longer this school's to share. Leaving a
       // school ends its parent links (lib/memberships.ts endSchoolParentLinks);
       // an old invitation must not make one afterwards.
+      let newLink = false;
       if (invitation.role === "parent" && invitation.student_id) {
         if ((await schoolRoleOf(invitation.student_id as string, invitation.school_id as string, ["student"])) === "student") {
-          must(await supabaseAdmin
+          newLink = !!must(await supabaseAdmin
             .from("parent_student_links")
             .upsert(
               { parent_id: userId, student_id: invitation.student_id },
-              { onConflict: "parent_id,student_id" }
-            ));
+              { onConflict: "parent_id,student_id", ignoreDuplicates: true }
+            )
+            .select("id"))?.length;
         }
       }
 
@@ -1214,6 +1238,8 @@ router.post(
         .update({ status: "accepted", accepted_at: new Date().toISOString(), ...(invitation.role === "student" && Array.isArray(invitation.parent_emails) && invitation.parent_emails.length ? { parent_emails: { todo: invitation.parent_emails } } : {}) })
         .eq("id", invitation.id)
         .neq("status", "accepted")
+        // Still open: it is closed when the person is removed, or a role taken from them.
+        .or(`expires_at.gt."${new Date().toISOString()}",expires_at.eq."${String(invitation.expires_at)}"`)
         .select("*");
 
       if (inviteUpdateError) {
@@ -1222,11 +1248,13 @@ router.post(
         return;
       }
       const firstAccept = (claimed ?? []).length > 0;
-      // Not there to mark: an admin deleted it while it was being accepted, and
-      // was told so. What was done above is taken back (they stayed in).
-      if (!firstAccept && !must(await supabaseAdmin.from("invitations").select("id").eq("id", invitation.id).maybeSingle())) {
+      // Not there to mark, or closed: an admin deleted it, removed the person or
+      // took a role from them while it was being accepted, and was told so. What
+      // was done above is taken back (they stayed in, or came back).
+      if (!firstAccept && must(await supabaseAdmin.from("invitations").select("status").eq("id", invitation.id).maybeSingle())?.status !== "accepted") {
         await takeBackCourses(classes.given, userId!);
-        await takeBackAccept(userId!, invitation.school_id as string, { roles: heldBefore, using: current?.role ?? null }, (callerProfile?.school_id as string | null) ?? null);
+        if (newLink) must(await supabaseAdmin.from("parent_student_links").delete().eq("parent_id", userId!).eq("student_id", invitation.student_id));
+        await takeBackAccept(userId!, invitation.school_id as string, given === "added" ? (invitation.role as MembershipRole) : null, current?.role ?? null, (callerProfile?.school_id as string | null) ?? null);
         res.status(410).json({ code: "invitation_cancelled", error: "This invitation has been cancelled. Contact the school." });
         return;
       }
@@ -1273,7 +1301,6 @@ router.post(
         console.warn("[invitations] Could not send welcome email:", e);
       }
 
-      void noticeExtraRole(given, userId!, invitation.school_id as string, invitation.role as string);
       res.json({ success: true, role: invitation.role, schoolId: invitation.school_id });
     } catch (err: any) {
       console.error("[invitations] Unhandled error in POST /invitations/accept/:token:", err);
@@ -1282,12 +1309,14 @@ router.post(
   }
 );
 
-/** Puts someone back as they were before an invitation that was deleted meanwhile: out of the school, or with the roles they had there. */
-async function takeBackAccept(userId: string, schoolId: string, before: { roles: string[]; using: MembershipRole | null }, schoolBefore: string | null): Promise<void> {
-  if (!before.using || !before.roles.length) await removeMembership(userId, schoolId);
-  else {
-    await switchRole(userId, schoolId, before.using);
-    if ((await rolesHeldIn(userId, schoolId)).length > before.roles.length) await setMemberRoles(userId, schoolId, before.roles as MembershipRole[]);
+/** Takes back the role an invitation gave that was cancelled meanwhile, and only that: what else changed since stays as it is now. */
+async function takeBackAccept(userId: string, schoolId: string, gave: MembershipRole | null, using: MembershipRole | null, schoolBefore: string | null): Promise<void> {
+  if (using) await switchRole(userId, schoolId, using);
+  const now = gave ? await rolesHeldIn(userId, schoolId) : [];
+  if (gave && now.includes(gave)) {
+    const rest = now.filter((r) => r !== gave);
+    if (rest.length) await setMemberRoles(userId, schoolId, rest);
+    else await removeMembership(userId, schoolId);
   }
   // Back to the school they were working in.
   const was = schoolBefore && schoolBefore !== schoolId ? await getMembership(userId, schoolBefore) : null;
