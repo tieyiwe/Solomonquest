@@ -9,6 +9,7 @@ export const LEAVES = /sign out|log out|d[ée]connexion|toka|exit (school|view)|
 /** What `page` does when each of its buttons is pressed: a list of what is wrong. */
 export async function pressAll({ page, c, url, settle, max = 40, shell = new Set() }) {
   const bad = [], seen = new Set();
+  if (process.env.BUTTONS_SLOW) await (await c.newCDPSession(page)).send("Emulation.setCPUThrottlingRate", { rate: Number(process.env.BUTTONS_SLOW) }); // as on a busy machine
   await page.route((x) => /^\/(api|rest|storage)\//.test(x.pathname), (r) => (r.request().method() === "GET" ? r.fallback() : r.fulfill({ status: 503, contentType: "application/json", body: '{"error":"Service temporarily unavailable. Please try again."}' })));
   await page.addInitScript(() => {
     window.__did = 0;
@@ -117,9 +118,13 @@ export async function pressAll({ page, c, url, settle, max = 40, shell = new Set
         const h = await page.evaluateHandle((i) => { window.__opener = window.__buttons[i]; return window.__opener; }, re.i);
         await h.asElement().focus().catch(() => {});
         await page.keyboard.press("Enter");
-        await page.waitForTimeout(450);
+        // Escape once the box is there and has the keyboard, not after so many milliseconds: a busy machine opens it later.
+        // (functions, not text: the page's security policy refuses text, and the wait would end at once)
+        await page.waitForFunction(() => [...document.querySelectorAll("[role=dialog],[role=alertdialog]")].some((x) => x.getClientRects().length && x.contains(document.activeElement)), null, { timeout: 3000 }).catch(() => {});
+        await page.waitForTimeout(250);
         await page.keyboard.press("Escape");
-        await page.waitForTimeout(400);
+        // Closed, and the keyboard back: at once for a person, up to half a second on a busy machine (the box slides away first).
+        await page.waitForFunction(() => ![...document.querySelectorAll("[role=dialog],[role=alertdialog]")].some((x) => x.getClientRects().length) && (document.activeElement === window.__opener || !window.__opener.isConnected), null, { timeout: 2000 }).catch(() => {});
         const e = await page.evaluate(() => ({ open: [...document.querySelectorAll("[role=dialog],[role=alertdialog]")].filter((x) => x.getClientRects().length).length, back: document.activeElement === window.__opener || !window.__opener.isConnected, at: document.activeElement === document.body ? "nowhere" : (document.activeElement.getAttribute("aria-label") || document.activeElement.innerText || document.activeElement.tagName).slice(0, 40) })).catch(() => null);
         if (e?.open) { bad.push(`the box of "${b.name}" doesn't close on Escape`); await start(); }
         else if (e && !e.back) bad.push(`after the box of "${b.name}" the keyboard is at "${e.at}"`);
