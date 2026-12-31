@@ -5,6 +5,7 @@ import { TtlCache } from "../lib/ttlCache";
 import { supabaseAdmin } from "../lib/supabase";
 import { seesStudentContact } from "../lib/studentContact";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
+import { callerMayUse } from "../lib/roleFeatures";
 import { schoolRoleOf, schoolRolesOf, tenantLookupFailed, type SchoolRole } from "../lib/tenant";
 import { memberNumberOf } from "../lib/memberNumbers";
 import {
@@ -305,6 +306,9 @@ router.get("/students/:id/progress-report", requireAuth, async (req: Authenticat
       heldQuizScores: role === "student" || role === "parent" ? "exclude" : "include",
     })
   ).get(studentId);
+  // Attendance the school keeps from this role (Role Permissions) is not sent, as in the parent's overview and digest.
+  const attendanceOn = await callerMayUse(req, "attendance");
+  const noAttendance = { present: 0, absent: 0, late: 0, excused: 0, total: 0, percent: null };
 
   // Teacher names for each course.
   const teacherIds = Array.from(new Set((metrics?.courses ?? []).map((c) => c.teacherId).filter((t): t is string => !!t)));
@@ -380,12 +384,12 @@ router.get("/students/:id/progress-report", requireAuth, async (req: Authenticat
     },
     summary: {
       averageGrade: metrics?.averageGrade ?? null,
-      attendancePercent: metrics?.attendance.percent ?? null,
-      attendance: metrics?.attendance ?? { present: 0, absent: 0, late: 0, excused: 0, total: 0, percent: null },
+      attendancePercent: attendanceOn ? metrics?.attendance.percent ?? null : null,
+      attendance: (attendanceOn && metrics?.attendance) || noAttendance,
       missingCount: metrics?.missing.length ?? 0,
       lateCount: metrics?.late.length ?? 0,
       lastLoginAt: metrics?.lastLoginAt ?? null,
-      flags: metrics ? riskFlags(metrics, thresholds, now) : [],
+      flags: metrics ? riskFlags(metrics, thresholds, now).filter((f) => attendanceOn || (f.rule !== "attendance" && f.rule !== "absences")) : [],
     },
     courses: (metrics?.courses ?? []).map((c) => ({
       courseId: c.courseId,
@@ -393,9 +397,9 @@ router.get("/students/:id/progress-report", requireAuth, async (req: Authenticat
       teacherName: c.teacherId ? teacherName.get(c.teacherId) ?? null : null,
       gradePercent: c.gradePercent,
       letterGrade: c.letterGrade,
-      attendancePercent: c.attendancePercent,
-      attendance: c.attendance,
-      absenceStreak: c.absenceStreak,
+      attendancePercent: attendanceOn ? c.attendancePercent : null,
+      attendance: attendanceOn ? c.attendance : noAttendance,
+      absenceStreak: attendanceOn ? c.absenceStreak : 0,
       assignmentsPublished: c.assignmentsPublished,
       assignmentsSubmitted: c.assignmentsSubmitted,
       missingCount: c.missingCount,
