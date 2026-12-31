@@ -142,6 +142,15 @@ begin
    where id = p_user and school_id = p_school and role is distinct from p_role;
   -- "Their role is now X" means X and nothing else (several-roles.sql).
   delete from public.school_member_roles where user_id = p_user and school_id = p_school and role <> p_role;
+  -- No role left to study with: their classes and program chats end, as in
+  -- sq_set_member_roles (their work and grades stay).
+  if p_role not in ('student', 'staff') then
+    update public.course_enrollments e set status = 'dropped'
+      from public.courses c
+     where c.id = e.course_id and c.school_id = p_school and e.student_id = p_user and e.status = 'active';
+    delete from public.chat_channel_members m using public.chat_channels c
+     where c.id = m.channel_id and c.school_id = p_school and c.type = 'program' and m.user_id = p_user;
+  end if;
   return coalesce(v_old, '');
 end;
 $$;
