@@ -363,6 +363,9 @@ await check("AI: one person uses at most their share of the school's day, also w
   const ask = async (who) => ok(await call("POST", "/agent/chat", who, { message: "a" }), who);
   try {
     await set("aiMessagesPer10Min", 100);
+    // The messages are dated midnight UTC: in the first ten minutes of the day they would also be "a short time ago".
+    const past = () => Number(one("select extract(epoch from now()) % 86400")) - 605;
+    if (past() < 0) await sleep(-past() * 1000);
     const day = (who, k) => sql(`insert into usage_events (school_id, user_id, event_type, created_at) select '${u("sA")}', '${u(who)}', 'ai_chat', date_trunc('day', now() at time zone 'utc') at time zone 'utc' from generate_series(1, ${k})`);
     day("mAdm", 98); // 25 % of 400 is 100
     const together = await Promise.all(Array.from({ length: 5 }, () => ask("mAdm")));
