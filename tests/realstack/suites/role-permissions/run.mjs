@@ -282,6 +282,20 @@ await check("parents: marks and attendance leave their page and their weekly e-m
   now = await see(); expect(now.closed.attendance === true && now.attendanceSummary.total === 0, `attendance off: ${JSON.stringify(now)}`);
 });
 
+await check("the progress report leaves attendance out for a role it is switched off for (student, parent, teacher); the others and the admin keep it", async () => {
+  const see = async (who) => ok(await call("GET", `/students/${u("s1")}/progress-report`, who), `${who}'s report`);
+  sql(`delete from attendance where student_id = '${u("s1")}'; insert into attendance (course_id, student_id, session_date, status) values ('${u("cA")}', '${u("s1")}', current_date, 'absent')`);
+  const shows = (r) => [r.summary.attendance.absent > 0, r.summary.attendancePercent !== null, r.courses.some((c) => c.attendancePercent !== null || c.attendance.total > 0), r.summary.flags.some((f) => f.rule === "attendance" || f.rule === "absences")];
+  for (const [role, who] of [["student", "s1"], ["parent", "p1"], ["teacher", "tA"]]) {
+    expect(shows(await see(who)).slice(0, 3).every(Boolean), `${role}, on: ${shows(await see(who))}`);
+    await setSwitch(role, "attendance", false);
+    const r = await see(who);
+    expect(!shows(r).some(Boolean) && r.closed.attendance === true && r.courses.length > 0, `${role}, off: ${shows(r)}`);
+    const admin = await see("adminA");
+    expect(shows(admin)[0] && admin.closed.attendance === false, "the admin's lost it too");
+  }
+});
+
 await check("back to normal: one button puts a role's switches back, for that role and school alone; only its admins; the change is in the audit log", async () => {
   await setSwitch("teacher", "chat", false); await setSwitch("teacher", "announcements_school", true); await setSwitch("student", "chat", false); await setSwitch("teacher", "chat", false, "sB", "adminB");
   for (const who of ["tA", "s1", "p1", "adminB"]) expect((await call("PUT", "/permissions", who, { school_id: u("sA"), role: "teacher", reset: true })).status === 403, `${who} did it`);

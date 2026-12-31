@@ -60,6 +60,8 @@ interface ProgressReport {
     lastLoginAt: string | null;
     flags: { rule: string; label: string }[];
   };
+  /** Attendance is switched off for the reader (Role Permissions): it isn't in the report. */
+  closed?: { attendance: boolean };
   courses: {
     courseId: string;
     courseTitle: string;
@@ -204,7 +206,7 @@ export default function StudentProgressReport() {
       [],
       [h("csvSummary")],
       [h("csvAverage"), r.summary.averageGrade],
-      [h("csvAttendance"), r.summary.attendancePercent],
+      ...(r.closed?.attendance ? [] : [[h("csvAttendance"), r.summary.attendancePercent]]),
       [h("csvMissingAssignments"), r.summary.missingCount],
       [h("csvLateSubmissions"), r.summary.lateCount],
       [h("csvLastLogin"), r.summary.lastLoginAt],
@@ -307,7 +309,7 @@ export default function StudentProgressReport() {
 
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
               <Stat icon={GraduationCap} label={t("reports.progress.averageGrade")} value={pct(report.summary.averageGrade)} tone={gradeTone(report.summary.averageGrade)} />
-              <Stat icon={CalendarCheck} label={t("reports.progress.attendance")} value={pct(report.summary.attendancePercent)} />
+              {!report.closed?.attendance && <Stat icon={CalendarCheck} label={t("reports.progress.attendance")} value={pct(report.summary.attendancePercent)} />}
               <Stat icon={AlertCircle} label={t("reports.progress.missingWork")} value={String(report.summary.missingCount)} tone={report.summary.missingCount ? "text-destructive" : undefined} />
               <Stat icon={Clock} label={t("reports.progress.lateSubmissions")} value={String(report.summary.lateCount)} tone={report.summary.lateCount ? "text-warning" : undefined} />
             </div>
@@ -327,7 +329,7 @@ export default function StudentProgressReport() {
                           <TableRow>
                             <TableHead>{t("reports.progress.course")}</TableHead>
                             <TableHead className="text-right">{t("reports.progress.grade")}</TableHead>
-                            <TableHead className="text-right">{t("reports.progress.attendance")}</TableHead>
+                            {!report.closed?.attendance && <TableHead className="text-right">{t("reports.progress.attendance")}</TableHead>}
                             <TableHead className="text-right">{t("reports.progress.submitted")}</TableHead>
                             <TableHead className="text-right">{t("reports.progress.missing")}</TableHead>
                             <TableHead className="text-right">{t("reports.progress.late")}</TableHead>
@@ -348,7 +350,7 @@ export default function StudentProgressReport() {
                                 {pct(c.gradePercent)} {c.letterGrade && <span className="text-xs">({c.letterGrade})</span>}
                                 <QuizzesWaiting count={c.quizzesWaiting} className="flex justify-end whitespace-normal" />
                               </TableCell>
-                              <TableCell className="text-right">{pct(c.attendancePercent)}</TableCell>
+                              {!report.closed?.attendance && <TableCell className="text-right">{pct(c.attendancePercent)}</TableCell>}
                               <TableCell className="text-right whitespace-nowrap">
                                 {c.assignmentsSubmitted}/{c.assignmentsPublished}
                               </TableCell>
@@ -392,22 +394,26 @@ export default function StudentProgressReport() {
               </section>
             </div>
 
-            <section>
-              <AttendanceHistory studentId={report.student.id} />
-            </section>
+            {!report.closed?.attendance && (
+              <section>
+                <AttendanceHistory studentId={report.student.id} />
+              </section>
+            )}
 
             <section>
               <Card>
                 <CardHeader className="pb-2 flex flex-row items-center gap-2 space-y-0">
                   <Activity className="h-4 w-4 text-primary" />
                   <CardTitle className="text-base">{t("reports.progress.recentActivity")}</CardTitle>
-                  <span className="ml-auto text-xs text-muted-foreground">
-                    {t("reports.progress.attendanceSummary", {
-                      present: report.summary.attendance.present,
-                      late: report.summary.attendance.late,
-                      absent: report.summary.attendance.absent,
-                    })}
-                  </span>
+                  {!report.closed?.attendance && (
+                    <span className="ml-auto text-xs text-muted-foreground">
+                      {t("reports.progress.attendanceSummary", {
+                        present: report.summary.attendance.present,
+                        late: report.summary.attendance.late,
+                        absent: report.summary.attendance.absent,
+                      })}
+                    </span>
+                  )}
                 </CardHeader>
                 <CardContent>
                   {report.recentActivity.length === 0 ? (

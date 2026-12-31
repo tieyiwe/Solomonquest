@@ -1,3 +1,4 @@
+import { callerMayUse } from "../lib/roleFeatures";
 import { appendAll } from "../lib/appendAll";
 import { Router, type IRouter } from "express";
 import { withoutHiddenCourses } from "../lib/deletedPrograms";
@@ -342,6 +343,10 @@ router.get("/students/:id/progress-report", requireAuth, async (req: Authenticat
       .order("created_at", { ascending: false })
       .limit(5),
   ]);
+  // Role Permissions: with attendance off for the reader's role it isn't in the
+  // report either (as on a parent's page and in their weekly e-mail).
+  const attendanceOn = await callerMayUse(req, "attendance");
+  const noAttendance = { present: 0, absent: 0, late: 0, excused: 0, total: 0, percent: null };
   const inScope = new Set(courseIds);
   // (`title` for the page, which says it in the reader's language.)
   const activity: { type: string; description: string; title: string | null; at: string }[] = [];
@@ -380,22 +385,23 @@ router.get("/students/:id/progress-report", requireAuth, async (req: Authenticat
     },
     summary: {
       averageGrade: metrics?.averageGrade ?? null,
-      attendancePercent: metrics?.attendance.percent ?? null,
-      attendance: metrics?.attendance ?? { present: 0, absent: 0, late: 0, excused: 0, total: 0, percent: null },
+      attendancePercent: attendanceOn ? metrics?.attendance.percent ?? null : null,
+      attendance: (attendanceOn && metrics?.attendance) || noAttendance,
       missingCount: metrics?.missing.length ?? 0,
       lateCount: metrics?.late.length ?? 0,
       lastLoginAt: metrics?.lastLoginAt ?? null,
-      flags: metrics ? riskFlags(metrics, thresholds, now) : [],
+      flags: metrics ? riskFlags(metrics, thresholds, now).filter((f) => attendanceOn || (f.rule !== "attendance" && f.rule !== "absences")) : [],
     },
+    closed: { attendance: !attendanceOn },
     courses: (metrics?.courses ?? []).map((c) => ({
       courseId: c.courseId,
       courseTitle: c.courseTitle,
       teacherName: c.teacherId ? teacherName.get(c.teacherId) ?? null : null,
       gradePercent: c.gradePercent,
       letterGrade: c.letterGrade,
-      attendancePercent: c.attendancePercent,
-      attendance: c.attendance,
-      absenceStreak: c.absenceStreak,
+      attendancePercent: attendanceOn ? c.attendancePercent : null,
+      attendance: attendanceOn ? c.attendance : noAttendance,
+      absenceStreak: attendanceOn ? c.absenceStreak : 0,
       assignmentsPublished: c.assignmentsPublished,
       assignmentsSubmitted: c.assignmentsSubmitted,
       missingCount: c.missingCount,
