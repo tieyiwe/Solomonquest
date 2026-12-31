@@ -1,6 +1,6 @@
 import { must } from "./must";
 import { supabaseAdmin } from "./supabase";
-import { schoolRoleOf, schoolRolesOf } from "./tenant";
+import { schoolRoleOf, whoHasSchoolRole } from "./tenant";
 
 /**
  * Which school's books a parent reads for a linked child. A parent link is
@@ -20,7 +20,8 @@ export async function parentBooksSchool(parentSchoolId: string | null | undefine
 
 /**
  * Of each child's parents, those who may hear about `schoolId`'s money for
- * that child: members of that school, and parents with no school when it is
+ * that child: parents of that school (not someone who only works there since the
+ * parent role was taken away), and parents with no school when it is
  * the child's active school. (Sending is from the school's side, so a parent
  * who belongs to the school counts even while working in another of their
  * schools.) One lookup for the whole batch.
@@ -30,7 +31,7 @@ export async function parentsForSchoolMany(links: ReadonlyMap<string, readonly s
   const out = new Map<string, string[]>();
   if (!parentIds.length) return out;
   const studentIds = Array.from(links.keys());
-  const members = await schoolRolesOf(parentIds, schoolId);
+  const members = await whoHasSchoolRole(parentIds, schoolId, ["parent"]);
   const activeSchool = new Map<string, string | null>();
   const everyone = [...parentIds, ...studentIds];
   for (let i = 0; i < everyone.length; i += 200) {

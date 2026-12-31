@@ -89,12 +89,12 @@ for s in $SUITES; do
     money)         cmd=(timeout 1200 node suites/money/run.mjs) ;;
     records)       cmd=(timeout 900 node suites/records/run.mjs) ;;
     settings-grading) cmd=(timeout 900 node suites/settings-grading/run.mjs) ;;
-    role-permissions) cmd=(timeout 1500 node suites/role-permissions/run.mjs) ;;
+    role-permissions) cmd=(timeout 1500 node suites/role-permissions/run.mjs "${RS_ONLY:-}") ;;
     chat-start)    cmd=(timeout 900 node suites/chat-start/run.mjs) ;;
     privilege)     cmd=(timeout 1200 node suites/privilege/run.mjs) ;;
     owner-powers)  cmd=(env POST_SETTLE_MS=30 timeout 1800 node suites/owner-powers/run.mjs) ;;
     role-sweep)    cmd=(env POST_SETTLE_MS=30 timeout 2400 node suites/role-sweep/run.mjs) ;;
-    several-roles) cmd=(env POST_SETTLE_MS=25 timeout 2400 node suites/several-roles/run.mjs) ;;
+    several-roles) cmd=(env POST_SETTLE_MS=25 timeout 2400 node suites/several-roles/run.mjs "${RS_ONLY:-}") ;;
     public)        cmd=(timeout 600 node suites/public/run.mjs) ;;
     member-ids)    cmd=(env POST_SETTLE_MS=30 timeout 1200 node suites/member-ids/run.mjs) ;;
     lifecycle)     cmd=(env POST_SETTLE_MS=30 timeout 1800 node suites/lifecycle/run.mjs) ;;

@@ -69,8 +69,9 @@ export interface DeliveryRecipient {
   link?: string | null;
   /**
    * A parent told about their child: with membersOnly, they get it only
-   * while that child is a student of the school and they belong to it
-   * themselves (a link made by the child's other school is not enough).
+   * while that child is a student of the school and they are a parent there
+   * themselves (a link made by the child's other school is not enough, nor is
+   * being its teacher or staff once the parent role was taken away).
    */
   forStudentId?: string;
 }
@@ -380,7 +381,7 @@ async function deliverOnce(n: DeliveryOptions, progress: { claimed: boolean }): 
         continue;
       }
       if (r.forStudentId) {
-        if (!roles.get(r.forStudentId)?.includes("student") || !roles.has(id)) byId.delete(id);
+        if (!roles.get(r.forStudentId)?.includes("student") || !roles.get(id)?.includes("parent")) byId.delete(id);
         continue;
       }
       const held = roles.get(id);
@@ -390,16 +391,22 @@ async function deliverOnce(n: DeliveryOptions, progress: { claimed: boolean }): 
   }
 
   // What the school closed to them, for their role or for themselves, isn't
-  // sent to them either (title and preview included). A parent told about
-  // their child has no switches.
+  // sent to them either (title and preview included).
   const features = featuresOfNotice(n);
   if (features && schoolId) {
     try {
       const closedOut = n.membersOnly ? new Set<string>() : await suspendedInSchool(schoolId);
       // Someone with several roles hears it as long as they can open it in one
-      // of the roles it is for.
+      // of the roles it is for: about their child, as a parent; about their own
+      // studies (a page of the student's), as a student. A parent who also
+      // teaches was sent the grades their school keeps from parents.
       const forRoles = Array.isArray(n.membersOnly) ? new Set<string>(n.membersOnly) : null;
-      const held = new Map([...(await rolesHeldInBy([...byId.keys()], schoolId))].map(([id, roles]) => [id, forRoles ? roles.filter((r) => forRoles.has(r)) : roles]));
+      const held = new Map([...(await rolesHeldInBy([...byId.keys()], schoolId))].map(([id, roles]) => {
+        const r = byId.get(id);
+        const as = r?.forStudentId ? "parent" : (r?.link ?? n.link)?.startsWith("/dashboard/student/") ? "student" : null;
+        if (as && roles.includes(as)) return [id, [as]];
+        return [id, forRoles ? roles.filter((role) => forRoles.has(role)) : roles];
+      }));
       const without = await peopleWithout(schoolId, features, held);
       for (const id of [...byId.keys()]) if (closedOut.has(id) || without.has(id)) byId.delete(id);
     } catch (err) {

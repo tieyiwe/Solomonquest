@@ -283,9 +283,10 @@ router.delete(
       .eq("school_id", req.schoolId ?? "");
     // Staff take down what they shared themselves, not what an admin did.
     if (role === "staff") gone = gone.eq("uploaded_by", req.userId ?? "");
-    const { error } = await gone;
+    const { data, error } = await gone.select("id");
 
-    if (error) {
+    // Nothing taken down (not theirs, or gone already): said, not answered as done.
+    if (error || !data?.length) {
       res.status(404).json({ error: "Resource not found" });
       return;
     }

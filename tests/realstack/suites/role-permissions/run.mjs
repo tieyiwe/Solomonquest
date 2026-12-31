@@ -296,6 +296,21 @@ await check("the progress report leaves attendance out for a role it is switched
   }
 });
 
+await check("attendance off: a progress report has none of it either (figures, each course, warnings); marks stay; one role's switch leaves the others'", async () => {
+  sql(`insert into attendance (course_id, student_id, session_date, status) select '${u("cA")}', '${u("s1")}', current_date - d, 'absent' from generate_series(1, 5) d`);
+  const report = async (who) => ok(await call("GET", `/students/${u("s1")}/progress-report`, who), `report for ${who}`);
+  const shown = (r) => r.summary.attendancePercent !== null || r.summary.attendance.total > 0 || r.summary.flags.some((f) => f.rule === "attendance" || f.rule === "absences")
+    || r.courses.some((c) => c.attendancePercent !== null || c.attendance.total > 0 || c.absenceStreak > 0);
+  for (const [role, who] of [["parent", "p1"], ["student", "s1"]]) {
+    expect(shown(await report(who)), `${who}: nothing to hide in this test`);
+    await setSwitch(role, "attendance", false);
+    const r = await report(who);
+    expect(!shown(r), `${who} still sees it: ${JSON.stringify(r.summary)}`);
+    expect(r.summary.averageGrade !== null, `${who} lost the marks`);
+  }
+  expect(shown(await report("adminA")), "the admin lost it");
+});
+
 await check("back to normal: one button puts a role's switches back, for that role and school alone; only its admins; the change is in the audit log", async () => {
   await setSwitch("teacher", "chat", false); await setSwitch("teacher", "announcements_school", true); await setSwitch("student", "chat", false); await setSwitch("teacher", "chat", false, "sB", "adminB");
   for (const who of ["tA", "s1", "p1", "adminB"]) expect((await call("PUT", "/permissions", who, { school_id: u("sA"), role: "teacher", reset: true })).status === 403, `${who} did it`);
