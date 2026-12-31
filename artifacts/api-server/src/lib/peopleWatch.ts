@@ -10,6 +10,7 @@ import { notifyUsers } from "./notifications";
 import { onAnswered } from "./onAnswered";
 import { controls } from "./platformControls";
 import { supabaseAdmin } from "./supabase";
+import { schoolRoleOf } from "./tenant";
 import { viewerIdOf } from "./viewAs";
 
 /**
@@ -247,10 +248,10 @@ async function judge(account: string, s: Seen, today: string, opened: number, al
   if (!s.school) {
     from = base * 5 + s.biggest;
   } else {
-    if (!staff) {
-      const m = must(await supabaseAdmin.from("school_memberships").select("role").eq("user_id", account).eq("school_id", s.school).maybeSingle());
-      role = (m?.role as string | undefined) ?? role;
-    }
+    // By the highest role they hold: what was opened in one is still counted
+    // after they switched to another (an admin who also studies isn't a student
+    // who read forty people).
+    if (!staff) role = (await schoolRoleOf(account, s.school)) ?? role;
     if (staff || role === "admin") {
       const school = s.school;
       from = Math.max(base, Math.ceil((await remembered(`school:${school}`, () => counted(supabaseAdmin.from("school_memberships").select("user_id", { count: "exact", head: true }).eq("school_id", school)))) / 2));

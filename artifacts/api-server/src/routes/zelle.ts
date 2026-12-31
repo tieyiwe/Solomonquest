@@ -687,6 +687,12 @@ async function stillUnpaid(report: ReportRow): Promise<boolean> {
     .limit(1))?.length;
 }
 
+/** The payment of whoever is at the keyboard (also in an account opened with View as or in a help session), as the student or as the one who paid. */
+async function refuseOwnReport(req: AuthenticatedRequest, res: Response, report: Record<string, unknown>): Promise<boolean> {
+  for (const id of new Set([report.student_id, report.payer_id])) if (await refuseOwnRecord(req, res, id as string | null)) return true;
+  return false;
+}
+
 router.post("/accounting/zelle/reports/:id/confirm", requireAuth, async (req: AuthenticatedRequest, res): Promise<void> => {
   const schoolId = requireSchoolAdmin(req, res);
   if (!schoolId) return;
@@ -694,7 +700,7 @@ router.post("/accounting/zelle/reports/:id/confirm", requireAuth, async (req: Au
   try {
     const report = await loadOwnReport(req, res, schoolId);
     if (!report) return;
-    if (await refuseOwnRecord(req, res, report.student_id === req.userId || report.payer_id === req.userId ? req.userId : null)) return;
+    if (await refuseOwnReport(req, res, report)) return;
     // Claimed by an earlier try that couldn't write the payment, nor put the
     // report back (the database was gone): this one finishes it, as it was
     // confirmed then. The entry's id is the claim's own, so should that try
@@ -932,7 +938,7 @@ router.post("/accounting/zelle/reports/:id/reject", requireAuth, async (req: Aut
   try {
     const report = await loadOwnReport(req, res, schoolId);
     if (!report) return;
-    if (await refuseOwnRecord(req, res, report.student_id === req.userId || report.payer_id === req.userId ? req.userId : null)) return;
+    if (await refuseOwnReport(req, res, report)) return;
     const now = new Date().toISOString();
     const { data, error } = await supabaseAdmin
       .from("manual_payment_reports")
@@ -998,7 +1004,7 @@ router.post("/accounting/zelle/reports/:id/reopen", requireAuth, async (req: Aut
   try {
     const report = await loadOwnReport(req, res, schoolId);
     if (!report) return;
-    if (await refuseOwnRecord(req, res, report.student_id === req.userId || report.payer_id === req.userId ? req.userId : null)) return;
+    if (await refuseOwnReport(req, res, report)) return;
     if (report.status !== "confirmed" && report.status !== "rejected") {
       res.status(409).json({ code: "not_reviewed", status: report.status, error: "Only a confirmed or not-received payment can be moved back to waiting." });
       return;

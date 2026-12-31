@@ -177,6 +177,7 @@
       "prefs_link": "notification settings"
     },
     "platform_invite": {
+      "a_super_admin": "A super admin",
       "subject": "You've been invited to help run SolomonQuest",
       "heading": "You're a platform supervisor",
       "intro": "{{inviter}} invited you to the SolomonQuest platform team as a {{role}}: a platform admin with the permissions a super admin grants you.",

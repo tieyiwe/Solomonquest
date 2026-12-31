@@ -486,6 +486,16 @@ await check("many people opened: an admin's lists raise nothing; their pages one
   expect((await quietly()).length === 2, "after an export, reading people one by one isn't said");
 });
 
+await check("many people opened: an admin who also studies here and goes on in their student role isn't a student who read forty people", async () => {
+  anew(); crowd(80); await set("peopleAlertFrom", 20);
+  sql(`select sq_add_member_role('${u("mAdm")}', '${u("sA")}', 'student', false)`);
+  await cards("mAdm", 1, 30);
+  expect((await quietly()).length === 0, "as an admin: " + JSON.stringify(alerts()));
+  ok(await call("POST", "/me/active-role", "mAdm", { role: "student", schoolId: u("sA") }), "to student");
+  await cards("mAdm", 31, 45);
+  expect((await quietly()).length === 0, "said of an ordinary day: " + JSON.stringify(alerts()));
+});
+
 await check("many people opened: a teacher's own classes are usual, far more isn't; the owner's own account and platform staff go to the super admins, under their own name in View school", async () => {
   anew(); crowd(80, 60);
   await set("peopleAlertFrom", 20);

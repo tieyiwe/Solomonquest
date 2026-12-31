@@ -310,7 +310,7 @@ async function validateStudents(schoolId: string, rows: Record<string, unknown>[
         else { action = "update_invitation"; invitationId = inv.id; }
       } else {
         action = "invite";
-        if (existing) iss.warn("other_school", "Has a SolomonQuest account at another school; accepting moves them to yours");
+        if (existing) iss.warn("other_school", "Has a SolomonQuest account at another school; accepting adds your school to it");
       }
     }
     // Two children with one parent's address: the second went into the first one's account, or took over the invitation.
@@ -420,8 +420,10 @@ async function commitStudents(req: AuthenticatedRequest, schoolId: string, rows:
       const mergedParents = Array.from(new Set([...prevParents, ...v.parents])).slice(0, 4);
       if (mergedParents.length !== prevParents.length) patch.parent_emails = mergedParents;
       if (Object.keys(patch).length) {
-        const { error } = await supabaseAdmin.from("invitations").update(patch).eq("id", v.invitationId).eq("school_id", schoolId);
+        const { data: kept, error } = await supabaseAdmin.from("invitations").update(patch).eq("id", v.invitationId).eq("school_id", schoolId).eq("status", "pending").select("id");
         if (error) { results.push({ row: v.row, label, success: false, error: "Failed to update the invitation" }); continue; }
+        // Accepted or cancelled meanwhile: nobody would have read it any more. Importing again reaches the student.
+        if (!kept?.length) { results.push({ row: v.row, label, success: false, code: "invitation_used", error: "This invitation was used or cancelled in the meantime. Import the file again to add this to the student." }); continue; }
       }
       const held = rec.email_status === "held";
       results.push({ row: v.row, label, success: true, id: v.invitationId, invitationId: v.invitationId, action: Object.keys(patch).length ? "invitation_updated" : "unchanged", held });

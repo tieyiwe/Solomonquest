@@ -201,9 +201,9 @@
       "account_create_failed": "No se pudo crear la cuenta del estudiante, así que la solicitud no se aprobó. Inténtalo de nuevo en un momento."
     },
     "transfer": {
-      "title": "¿Trasladar a {{name}} a tu escuela?",
-      "body": "Su cuenta es ahora una cuenta de estudiante en otra escuela. Una cuenta pertenece a una sola escuela a la vez: al admitirlo, pasa a tu escuela y deja de ver la otra.",
-      "confirm": "Trasladar y admitir"
+      "title": "¿Admitir también a {{name}} en tu escuela?",
+      "body": "Esta persona ya es estudiante de otra escuela. Al admitirla, tu escuela se añade a su cuenta: sigue también en la otra y puede cambiar entre las dos. La tuya se abre primero.",
+      "confirm": "Admitir"
     },
     "confirm": {
       "theStudent": "El estudiante",
@@ -238,8 +238,8 @@
       "accountSignIn": "Cuenta: iniciar sesión",
       "accountSetUpHint": "Aún no ha iniciado sesión, así que el correo lleva un enlace de un solo uso para elegir su contraseña. Luego abre su panel de estudiante.",
       "accountSignInHint": "Ya tiene una cuenta. El botón inicia su sesión y abre su panel de estudiante.",
-      "moved": "Cuenta trasladada a tu escuela",
-      "movedHint": "Era una cuenta de estudiante en otra escuela.",
+      "moved": "Tu escuela se añadió a su cuenta",
+      "movedHint": "Sigue siendo estudiante de la otra escuela y puede cambiar entre las dos.",
       "keptRole": "Se mantuvo su rol de personal",
       "keptRoleHint": "Está inscrito en los cursos, pero su cuenta conserva su rol actual.",
       "copyLink": "Copiar enlace de acceso",

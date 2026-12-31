@@ -201,9 +201,9 @@
       "account_create_failed": "Le compte de l'élève n'a pas pu être créé, la candidature n'a donc pas été approuvée. Réessayez dans un instant."
     },
     "transfer": {
-      "title": "Transférer {{name}} dans votre école ?",
-      "body": "Son compte est actuellement un compte élève dans une autre école. Un compte appartient à une seule école à la fois : l'admettre le transfère dans votre école et il ne verra plus l'autre école.",
-      "confirm": "Transférer et admettre"
+      "title": "Admettre aussi {{name}} dans votre école ?",
+      "body": "Cette personne est déjà élève dans une autre école. L'admettre ajoute votre école à son compte : elle reste aussi dans l'autre école et peut passer de l'une à l'autre. La vôtre s'ouvre en premier.",
+      "confirm": "Admettre"
     },
     "confirm": {
       "theStudent": "L'élève",
@@ -238,8 +238,8 @@
       "accountSignIn": "Compte : se connecter",
       "accountSetUpHint": "L'élève ne s'est jamais connecté : l'e-mail contient un lien à usage unique pour choisir un mot de passe. Il ouvre ensuite son tableau de bord.",
       "accountSignInHint": "L'élève a déjà un compte. Le bouton le connecte et ouvre son tableau de bord.",
-      "moved": "Compte transféré dans votre école",
-      "movedHint": "C'était un compte élève dans une autre école.",
+      "moved": "Votre école a été ajoutée à son compte",
+      "movedHint": "Cette personne reste élève de l'autre école et peut passer de l'une à l'autre.",
       "keptRole": "Son rôle dans le personnel a été conservé",
       "keptRoleHint": "La personne est inscrite aux cours, mais son compte garde son rôle actuel.",
       "copyLink": "Copier le lien de connexion",

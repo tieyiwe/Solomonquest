@@ -678,7 +678,7 @@ router.post(
     // page's test-mode fallback. Only school staff recording money they
     // received ("Mark paid") stay allowed there; the test path needs
     // ALLOW_SIMULATED_PAYMENTS=true.
-    if (isSchoolStaff && isOwnPayment && (await refuseOwnRecord(req, res, req.userId))) return;
+    if (isSchoolStaff && (await refuseOwnRecord(req, res, payment.student_id as string))) return;
     const simulationAllowed =
       isDevelopment || process.env.ALLOW_SIMULATED_PAYMENTS === "true";
     if (!(isSchoolStaff && !isOwnPayment) && !simulationAllowed) {

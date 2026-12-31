@@ -84,7 +84,7 @@
     "parent_other_account": "Faili inasema {{file}}, lakini {{email}} tayari ina akaunti kwa jina lingine. Kagua anwani: mtu huyo ataalikwa kama mzazi",
     "other_role": "Tayari yuko katika shule yako na jukumu jingine ({{role}})",
     "pending_other_role": "Ana mwaliko unaosubiri wenye jukumu jingine ({{role}})",
-    "other_school": "Ana akaunti ya SolomonQuest katika shule nyingine; akikubali atahamia shule yako",
+    "other_school": "Ana akaunti ya SolomonQuest katika shule nyingine; akikubali, shule yako itaongezwa kwenye akaunti hiyo",
     "name_required": "Jina linahitajika",
     "unknown_program": "Programu isiyojulikana \"{{value}}\"",
     "program_closed": "\"{{value}}\" imefungwa. Fungua programu tena kabla ya kuongeza wanafunzi.",

@@ -1,3 +1,4 @@
+import { refuseOwnApplication } from "../lib/ownRecords";
 import { rowIdFor } from "../lib/namedUuid";
 import { must } from "../lib/must";
 import { Router, type IRouter, type Response } from "express";
@@ -456,9 +457,18 @@ router.get("/giving/sponsorships", requireAuth, async (req: AuthenticatedRequest
   }
 });
 
+/**
+ * An admin's own sponsorship, as the sponsor or as the student: what they
+ * promised to pay, whether the school confirmed it, the access to the student
+ * (which makes them a parent here) and its end are for another admin, or the owner.
+ */
+async function refuseOwnSponsorship(req: AuthenticatedRequest, res: Response, s: SponsorRow, app: Record<string, unknown>): Promise<boolean> {
+  return (await refuseOwnApplication(req, res, app)) || (await refuseOwnApplication(req, res, { applicant_id: s.sponsor_id, applicant_email: s.email }));
+}
+
 router.patch("/giving/sponsorships/:applicationId", requireAuth, async (req: AuthenticatedRequest, res): Promise<void> => {
   const loaded = await loadForAdmin(req, res);
-  if (!loaded) return;
+  if (!loaded || (await refuseOwnSponsorship(req, res, loaded.s, loaded.app))) return;
   const { s, app } = loaded;
   const b = (req.body ?? {}) as { contacted?: unknown; percent?: unknown };
   if (s.ended_at) {
@@ -522,7 +532,7 @@ function approvedOrRefuse(res: Response, s: SponsorRow, app: Record<string, unkn
 
 router.post("/giving/sponsorships/:applicationId/access", requireAuth, async (req: AuthenticatedRequest, res): Promise<void> => {
   const loaded = await loadForAdmin(req, res);
-  if (!loaded || !approvedOrRefuse(res, loaded.s, loaded.app)) return;
+  if (!loaded || (await refuseOwnSponsorship(req, res, loaded.s, loaded.app)) || !approvedOrRefuse(res, loaded.s, loaded.app)) return;
   try {
     res.json(mapSponsor(await connectSponsor(loaded.s, loaded.app.applicant_id as string, { allowAccess: true })));
   } catch (err) {
@@ -552,7 +562,7 @@ router.post("/giving/sponsorships/:applicationId/email", requireAuth, async (req
 
 router.post("/giving/sponsorships/:applicationId/end", requireAuth, async (req: AuthenticatedRequest, res): Promise<void> => {
   const loaded = await loadForAdmin(req, res);
-  if (!loaded || !approvedOrRefuse(res, loaded.s, loaded.app)) return;
+  if (!loaded || (await refuseOwnSponsorship(req, res, loaded.s, loaded.app)) || !approvedOrRefuse(res, loaded.s, loaded.app)) return;
   try {
     const ended = await endSponsorship(loaded.s, req.userId ?? null);
     if (!ended) {

@@ -110,12 +110,12 @@ export function canApproveApplication(app: { fee_status?: string | null }): { ok
 // ─── What approval does to the applicant's account ──────────────────────────
 
 /**
- * How approving an application changes the applicant's profile. An account
- * belongs to one school at a time, so:
+ * How approving an application changes the applicant's account:
  *  - a new account (no role) or a student of this school becomes / stays a
  *    student of this school;
- *  - a student of ANOTHER school is only moved here when the admin confirms
- *    it (`transferConfirmed`), since it takes them out of their old school;
+ *  - a student of ANOTHER school gets this one as well, once the admin
+ *    confirms it (`transferConfirmed`): this school becomes the one they are
+ *    working in, and they stay in the other;
  *  - staff (admin, teacher, staff, parent) are never demoted: at this school
  *    they keep their role (and are still enrolled); staff of ANOTHER school
  *    get a student membership here and keep everything they have there
@@ -163,7 +163,7 @@ export function planAdmissionProfile(
   return {
     action: "block",
     code: "applicant_in_other_school",
-    reason: "This applicant's account currently belongs to another school. Admitting them moves their account to your school.",
+    reason: "This applicant is a student at another school. Admitting them adds your school to their account; confirm that first.",
   };
 }
 

@@ -201,9 +201,9 @@
       "account_create_failed": "Akaunti ya mwanafunzi haikuweza kufunguliwa, kwa hiyo ombi halikuidhinishwa. Jaribu tena baada ya muda mfupi."
     },
     "transfer": {
-      "title": "Kumhamishia {{name}} shuleni kwako?",
-      "body": "Akaunti yake kwa sasa ni akaunti ya mwanafunzi katika shule nyingine. Akaunti ni ya shule moja kwa wakati mmoja, kwa hiyo kumkubali kunaihamishia shuleni kwako na hataiona tena shule ile nyingine.",
-      "confirm": "Hamisha na ukubali"
+      "title": "Umkubali {{name}} shuleni kwako pia?",
+      "body": "Tayari ni mwanafunzi wa shule nyingine. Ukimkubali, shule yako inaongezwa kwenye akaunti yake: anabaki pia katika shule ile nyingine na anaweza kubadilisha kati ya hizo mbili. Yako inafunguka kwanza.",
+      "confirm": "Kubali"
     },
     "confirm": {
       "theStudent": "Mwanafunzi",
@@ -238,8 +238,8 @@
       "accountSignIn": "Akaunti: kuingia",
       "accountSetUpHint": "Bado hajaingia, kwa hiyo barua pepe ina kiungo cha mara moja cha kuchagua nenosiri. Kisha kinafungua dashibodi yake ya mwanafunzi.",
       "accountSignInHint": "Tayari ana akaunti. Kitufe kinamwingiza na kufungua dashibodi yake ya mwanafunzi.",
-      "moved": "Akaunti imehamishiwa shuleni kwako",
-      "movedHint": "Ilikuwa akaunti ya mwanafunzi katika shule nyingine.",
+      "moved": "Shule yako imeongezwa kwenye akaunti yake",
+      "movedHint": "Anabaki mwanafunzi wa shule ile nyingine pia, na anaweza kubadilisha kati ya hizo mbili.",
       "keptRole": "Jukumu lake la mfanyakazi limebaki",
       "keptRoleHint": "Amesajiliwa katika kozi, lakini akaunti yake inabaki na jukumu lake la sasa.",
       "copyLink": "Nakili kiungo cha kuingia",

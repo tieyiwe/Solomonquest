@@ -18,6 +18,7 @@
 //   node suites/several-roles/run.mjs [filter]        RS_PART=1/2 for half of it
 import fs from "node:fs";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 import { makeCtx } from "../../realctx.mjs";
 import { alias, tokenFor, ANON_KEY } from "../../harness.mjs";
 import { PGRST } from "../../config.mjs";
@@ -741,6 +742,113 @@ await check("in and out: a role that arrives while another admin changes 'the' r
   gw.fault = (service, m, p) => { if (/rpc\/sq_set_member_role/.test(p)) { gw.fault = null; give("stf", ["teacher"]); } return null; };
   const r = await call("PATCH", `/users/${u("stf")}/role`, "adminA", { role: "admin" }); gw.fault = null;
   expect(r.status === 409 && held("stf") === "staff,teacher", `${show(r)}; ${held("stf")}`);
+});
+
+// ── half done, held but not in use, a second server ─────────────────────────
+
+await check("a role that arrives while another admin changes 'the' role: the change is refused, and nothing of the teacher's was taken for it", async () => {
+  gw.fault = (service, m, p) => { if (m === "GET" && /^\/school_memberships\?select=school_id%2Crole%2Ccreated_at|^\/school_memberships\?select=school_id,role,created_at/.test(p)) { gw.fault = null; give("tS2", ["staff"]); } return null; };
+  const r = await call("PATCH", `/users/${u("tS2")}/role`, "adminA", { role: "student" }); gw.fault = null;
+  expect(r.status === 409 && held("tS2") === "staff,teacher", `${show(r)}; ${held("tS2")}`);
+  expect(one(`select count(*) from courses where teacher_id = '${u("tS2")}'`) !== "0", "refused, but their courses have no teacher any more");
+});
+
+await check("the platform's delete: someone who is an admin somewhere isn't deleted because they use another role now", async () => {
+  give("stf", ["admin"]);
+  give("sDrop", ["admin"], "sB");
+  for (const who of ["stf", "sDrop"]) {
+    const r = await call("DELETE", `/users/${u(who)}`, "super", { confirmPayments: true });
+    expect(r.status === 403 && one(`select count(*) from profiles where id = '${u(who)}'`) === "1", `${who}: ${show(r)}`);
+  }
+});
+
+await check("the letter to a new platform supervisor from a super admin without a name is in one language", async () => {
+  sql(`update profiles set first_name = null, last_name = null, email = null where id = '${u("super")}'; update profiles set locale = 'es', role = null, school_id = null where id = '${u("nos")}'; delete from school_memberships where user_id = '${u("nos")}'`);
+  emails.length = 0;
+  ok(await call("POST", "/super-admin/platform-team/invite", "super", { email: "nos@x.test" }), "invite", 201);
+  await quiet();
+  const mail = JSON.stringify(emails);
+  expect(/plataforma/.test(mail) && /superadministrador/.test(mail) && !/A super admin/.test(mail), mail.slice(0, 600));
+});
+
+await check("a teacher's own students: not those who only take a course of a program in Deleted programs", async () => {
+  await quiet(15_500); // which programs are deleted is remembered for 15 s
+  const list = ok(await call("GET", "/users?role=student", "tP"), "list").map((x) => u(x.id));
+  expect(list.includes(u("sProg")) && !list.includes(u("sDel")), `sProg ${list.includes(u("sProg"))}, sDel ${list.includes(u("sDel"))}`);
+});
+
+await check("the database not updated yet (several-roles.sql): a teacher admitted as a student stays the teacher with their courses; roles are changed one by one as before", async () => {
+  const id = "00000000-0000-4000-b000-0000000a11e2", F = ["sq_add_member_role(uuid, uuid, text, boolean)", "sq_switch_role(uuid, uuid, text)"];
+  const there = F.map((f) => f.split("("));
+  const reload = async () => { sql("notify pgrst, 'reload schema'"); await quiet(1500); };
+  sql(`insert into student_applications (id, school_id, applicant_id, applicant_email, applicant_first_name, applicant_last_name, email_verified_at, status, fee_status, fee_amount_cents)
+       values ('${id}', '${u("sA")}', '${u("tS2")}', 'ts2@x.test', 'Tea', 'Two', now(), 'under_review', 'not_required', 0)`);
+  for (const [n, a] of there) sql(`alter function public.${n}(${a} rename to ${n}_off`);
+  try {
+    await reload();
+    const r = await call("PATCH", `/applications/${id}/status`, "adminA", { status: "approved" });
+    expect(r.status < 300, `approve: ${show(r)}`);
+    expect(using("tS2") === "teacher" && one(`select count(*) from courses where teacher_id = '${u("tS2")}'`) !== "0", `now ${using("tS2")}, teaches ${one(`select count(*) from courses where teacher_id = '${u("tS2")}'`)}`);
+  } finally {
+    for (const [n, a] of there) sql(`alter function public.${n}_off(${a} rename to ${n}`);
+    await reload();
+  }
+});
+
+await check("a second server: a role switched or taken away through the first changes nothing through the other from that moment, and the tab in the new role is served there", async () => {
+  const second = (await import(pathToFileURL(process.env.APP_OUT || path.join(HERE, "../../out/app.mjs")).href + "?instance=2")).app.listen(0);
+  const there = async (method, p, who, body, h = {}) => { const res = await fetch(`http://127.0.0.1:${second.address().port}/api${p}`, { method, headers: { Authorization: `Bearer ${tokenFor(u(who))}`, "Content-Type": "application/json", ...h }, body: body ? JSON.stringify(body) : undefined }); return { status: res.status, text: await res.text() }; };
+  try {
+    give("sOther", ["admin"]);
+    ok(await switchTo("sOther", "admin"), "to admin");
+    expect((await there("GET", "/users", "sOther")).status === 200, "an admin there");
+    ok(await switchTo("sOther", "student"), "to student, here");
+    const post = () => there("POST", "/announcements", "sOther", { title: "QX from the other server", content: "x" });
+    expect((await post()).status === 403, "wrote as an admin through the other server");
+    expect((await there("GET", "/users", "sOther")).status === 403, "after a write there it knows");
+    ok(await switchTo("sOther", "admin"), "to admin again");
+    expect((await post()).status === 201, "the new role, there");
+    ok(await setRoles("adminA", "sOther", ["student"], ["admin", "student"]), "admin taken away");
+    expect((await post()).status === 403, "wrote with a role taken away");
+    expect((await there("POST", "/me/active-role", "sOther", { role: "admin", schoolId: u("sA") })).status === 404, "switched back to it there");
+  } finally { second.close(); }
+});
+
+await check("a role taken away in the middle of a request: what it was doing is done once or not at all, and the next one is refused", async () => {
+  give("sOther", ["admin"]);
+  ok(await switchTo("sOther", "admin"), "to admin");
+  let go, caught; const hold = new Promise((r) => (go = r)), reached = new Promise((r) => (caught = r));
+  gw.fault = (service, m, p) => (/rpc\/sq_set_member_roles/.test(p) ? (caught(), { hold }) : null);
+  const mid = setRoles("sOther", "stf", ["staff", "admin"], ["staff"]);
+  await reached; gw.fault = null;
+  ok(await setRoles("adminA", "sOther", ["student"], ["admin", "student"]), "taken away"); go();
+  const r = await mid;
+  expect((r.status === 200) === (held("stf") === "admin,staff") && r.status < 500, `${show(r)}; ${held("stf")}`);
+  expect((await setRoles("sOther", "stf", ["staff"], held("stf").split(","))).status === 403, "still an admin afterwards");
+});
+
+await check("supervisors with only the default permissions, other schools' admins and people without a role get nothing from the role routes", async () => {
+  const inv = one(`insert into invitations (email, role, school_id, invited_by, status, token, expires_at) values ('zed@x.test', 'teacher', '${u("sA")}', '${u("adminA")}', 'pending', md5(random()::text) || md5(random()::text), now() + interval '7 days') returning id`).split("\n")[0];
+  for (const who of ["sup", "adminB", "nos", "stf", "sOther", "pOther"]) {
+    for (const [m, p, b] of [["GET", `/users/${u("sOther")}/roles`], ["PUT", `/users/${u("sOther")}/roles`, { roles: ["student", "admin"], expected: ["student"] }], ["PUT", `/invitations/${inv}/courses`, { courseIds: [u("cS1")] }], ["PUT", `/courses/${u("cS1")}/invited-teacher`, { invitationId: inv }], ["POST", "/me/active-role", { role: "admin", schoolId: u("sA") }]]) {
+      const r = await call(m, p, who, b);
+      expect(r.status >= 400 && r.status < 500, `${who} ${m} ${p}: ${show(r)}`);
+    }
+  }
+  expect(held("sOther") === "student", held("sOther"));
+});
+
+await check("a school asked for by someone who works and studies elsewhere: approved, they are its admin, and keep every role they had", async () => {
+  give("stf", ["student"]);
+  const id = "00000000-0000-4000-b000-0000000a11e3";
+  sql(`insert into school_creation_requests (id, requester_id, requester_name, requester_email, suggested_school_name, status, email_verified_at) values ('${id}', '${u("stf")}', 'Stu Staff', 'stf@x.test', 'QX Third School', 'pending', now())`);
+  try {
+    expect((await call("POST", `/school-requests/${id}/approve`, "sup", {})).status === 403, "a supervisor without the permission");
+    ok(await call("POST", `/school-requests/${id}/approve`, "super", {}), "approve");
+    const s = one(`select id from schools where name = 'QX Third School'`);
+    expect(held("stf") === "staff,student" && one(`select string_agg(role, ',') from school_member_roles where user_id = '${u("stf")}' and school_id = '${s}'`) === "admin", held("stf"));
+    expect(one(`select role || ' ' || (school_id = '${s}') from profiles where id = '${u("stf")}'`) === "admin true", "not working in it");
+  } finally { sql(`update profiles set school_id = '${u("sA")}', role = 'staff' where id = '${u("stf")}'; delete from school_creation_requests where id = '${id}'; delete from schools where name = 'QX Third School'`); }
 });
 
 process.exit(ctx.finish() ? 1 : 0);

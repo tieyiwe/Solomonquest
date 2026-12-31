@@ -554,4 +554,19 @@ await check("a school with thousands of gifts and sponsors sees them all, also w
 
 
 fakeStripe.close();
+await check("not for yourself: an admin who is the sponsor, or the student, can't change the share, call it confirmed, open the access or end it; another admin can", async () => {
+  const a = await sponsored(); const id = u(a.id ?? a.application?.id);
+  ok(await approve(id, { sponsorConfirmed: true }), "approve");
+  sql(`insert into school_memberships (user_id, school_id, role) values ('${u("owen")}', '${u("sA")}', 'admin') on conflict (user_id, school_id) do update set role = 'admin'; update profiles set school_id = '${u("sA")}', role = 'admin' where id = '${u("owen")}'`);
+  const tries = [["PATCH", "", { percent: 5 }], ["PATCH", "", { contacted: false }], ["POST", "/access", {}], ["POST", "/end", {}]];
+  const row = () => one(`select percent || ' ' || coalesce(ended_at::text, '-') || ' ' || (contacted_at is null) from application_sponsors where application_id = '${id}'`);
+  const mine = { sponsor: `update application_sponsors set sponsor_id = '${u("owen")}' where application_id = '${id}'`, "sponsor, by address": `update application_sponsors set sponsor_id = null, email = 'Owen@x.test' where application_id = '${id}'`, student: `update application_sponsors set email = 'grace@x.test' where application_id = '${id}'; update student_applications set applicant_id = '${u("owen")}' where id = '${id}'` };
+  for (const [as, q] of Object.entries(mine)) {
+    sql(q); const before = row();
+    for (const [m, p, b] of tries) { const r = await call(m, `/giving/sponsorships/${id}${p}`, "owen", b); expect(r.status === 403 && r.json?.code === "own_record", `${as}: ${m} ${p} ${JSON.stringify(b)}: ${show(r)}`); }
+    expect(row() === before, `${as}: ${before} -> ${row()}`);
+  }
+  ok(await call("PATCH", `/giving/sponsorships/${id}`, "adminA", { percent: 80 }), "another admin");
+});
+
 process.exit(ctx.finish() ? 1 : 0);

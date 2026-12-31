@@ -558,4 +558,22 @@ await check("whose name stands on what is opened during a help session (lib/peop
   expect(looked.length >= 2 && looked.at(-1).account === u("tA") && looked.slice(0, -1).every((w) => w.account === u("adminA")), JSON.stringify(looked));
 });
 
+await check("not for yourself, from someone else's screen: an admin helping another one can't confirm, refuse or put back their own Zelle payment (as the student or as the payer); somebody else's they can, and the owner their own", async () => {
+  const rep = (payer, student) => one(`insert into manual_payment_reports (school_id, payer_id, student_id, purpose, amount_cents, currency, memo_code, status) values ('${u("sA")}', '${u(payer)}', '${u(student)}', 'tuition', 100, 'usd', 'SQ-' || substr(md5(random()::text), 1, 6), 'pending') returning id`).split("\n")[0];
+  const s = await start("adminA", "ad2");
+  await permit(s, "ad2", "adminA", "money");
+  for (const [payer, student] of [["ad2", "s1"], ["ad2", "ad2"], ["s1", "ad2"]]) {
+    const id = rep(payer, student);
+    for (const [what, body] of [["confirm", {}], ["reject", { reason: "nothing arrived" }], ["reopen", { reason: "a mistake" }]]) {
+      const r = await as(s.token, "POST", `/accounting/zelle/reports/${id}/${what}`, "ad2", body);
+      expect(refused(r, "own_record"), `${what}, paid by ${payer} for ${student}: ${show(r)}`);
+    }
+    expect(one(`select status from manual_payment_reports where id = '${id}'`) === "pending", "it changed");
+  }
+  const other = await as(s.token, "POST", `/accounting/zelle/reports/${rep("s1", "s1")}/reject`, "ad2", { reason: "nothing arrived" });
+  expect(other.status === 200, `somebody else's: ${show(other)}`);
+  const own = await call("POST", `/accounting/zelle/reports/${rep("own", "own")}/reject`, "own", { reason: "nothing arrived" });
+  expect(own.status === 200, `the owner's: ${show(own)}`);
+});
+
 process.exit(ctx.finish() ? 1 : 0);

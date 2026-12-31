@@ -201,9 +201,9 @@
       "account_create_failed": "Não foi possível criar a conta do aluno, então a inscrição não foi aprovada. Tente de novo daqui a pouco."
     },
     "transfer": {
-      "title": "Transferir {{name}} para a sua escola?",
-      "body": "A conta dele(a) é hoje uma conta de aluno em outra escola. Uma conta pertence a uma escola por vez; ao admitir, ela passa para a sua escola e deixa de ver a outra.",
-      "confirm": "Transferir e admitir"
+      "title": "Admitir {{name}} também na sua escola?",
+      "body": "Esta pessoa já é aluna de outra escola. Ao admitir, a sua escola é acrescentada à conta dela: ela continua na outra escola e pode alternar entre as duas. A sua abre primeiro.",
+      "confirm": "Admitir"
     },
     "confirm": {
       "theStudent": "O aluno",
@@ -238,8 +238,8 @@
       "accountSignIn": "Conta: entrar",
       "accountSetUpHint": "O aluno ainda não entrou, então o e-mail traz um link de uso único para escolher a senha. Depois ele abre o painel do aluno.",
       "accountSignInHint": "O aluno já tem conta. O botão faz a entrada e abre o painel do aluno.",
-      "moved": "Conta transferida para a sua escola",
-      "movedHint": "Era uma conta de aluno em outra escola.",
+      "moved": "A sua escola foi acrescentada à conta",
+      "movedHint": "A pessoa continua aluna da outra escola e pode alternar entre as duas.",
       "keptRole": "A função de equipe foi mantida",
       "keptRoleHint": "A pessoa está matriculada nos cursos, mas a conta mantém a função atual.",
       "copyLink": "Copiar link de acesso",
