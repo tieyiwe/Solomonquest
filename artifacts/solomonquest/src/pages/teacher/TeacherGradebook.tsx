@@ -65,7 +65,7 @@ import { loadFailed } from "@/lib/okJson";
 import { EmptyState, LoadFailed } from "@/components/common/States";
 import { HelpLink } from "@/help/components/HelpLink";
 import { isScheduled, formatScheduleDate } from "@/components/assignments/Schedule";
-import { KeptRubricScores, markedMeanwhile, refreshGraded, refreshSubmissions, sendMark } from "@/lib/gradesChanged";
+import { KeptRubricScores, markedMeanwhile, refusedBecause, refreshGraded, refreshSubmissions, sendMark } from "@/lib/gradesChanged";
 import { QuizzesWaiting } from "@/components/quiz/QuizzesWaiting";
 import { t } from "@/i18n";
 import { MessagePersonButton } from "@/components/chat/MessagePerson";
@@ -227,7 +227,7 @@ function GradingPanel({
     if (err instanceof KeptRubricScores) return;
     const theirs = markedMeanwhile(err);
     if (!theirs) {
-      toast.error(t("teacher.gradebook.gradeSaveError"));
+      toast.error(refusedBecause(err) ?? t("teacher.gradebook.gradeSaveError"));
       // An answer that got lost may have been a mark that was saved: the table says.
       if (loadFailed(err)) onSaved();
       return;

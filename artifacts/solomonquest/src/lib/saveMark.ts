@@ -4,7 +4,7 @@ import { useGradeSubmission } from "@workspace/api-client-react";
 import { toast } from "sonner";
 import { loadFailed } from "@/lib/okJson";
 import { t } from "@/i18n";
-import { KeptRubricScores, markedMeanwhile, refreshGraded, refreshSubmissions, sendMark } from "@/lib/gradesChanged";
+import { KeptRubricScores, markedMeanwhile, refreshGraded, refusedBecause, refreshSubmissions, sendMark } from "@/lib/gradesChanged";
 
 /**
  * Marks typed down a list, one box per student. Several can be on their way at
@@ -28,7 +28,7 @@ export function useSaveMark() {
       onRefused();
       if (err instanceof KeptRubricScores) return;
       const theirs = markedMeanwhile(err);
-      toast.error(theirs ? t("teacher.gradebook.markedMeanwhile", { grade: theirs.grade ?? "—" }) : t("teacher.gradebook.gradeSaveError"));
+      toast.error(theirs ? t("teacher.gradebook.markedMeanwhile", { grade: theirs.grade ?? "—" }) : refusedBecause(err) ?? t("teacher.gradebook.gradeSaveError"));
       // An answer that got lost may have been a mark that was saved: the list says.
       if (theirs || loadFailed(err)) refreshSubmissions(queryClient, assignmentId);
     } finally {
