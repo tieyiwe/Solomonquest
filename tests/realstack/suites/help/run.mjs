@@ -219,7 +219,7 @@ await check("it only runs while the person is there, and every way it ends takes
     "time is up": () => sql(`update help_sessions set expires_at = now() - interval '1 second' where status='active'`),
     "the helper is no longer a teacher": () => sql(`update school_memberships set role='staff' where user_id='${u("tA")}'; update profiles set role='staff' where id='${u("tA")}'`),
     "the helper left the school": () => sql(`delete from school_memberships where user_id='${u("tA")}'; update profiles set school_id=null, role=null where id='${u("tA")}'`),
-    "the helper is suspended here": () => sql(`insert into school_member_suspensions (user_id, school_id) values ('${u("tA")}', '${u("sA")}')`),
+    "the person is suspended here": () => sql(`insert into school_member_suspensions (user_id, school_id) values ('${u("s1")}', '${u("sA")}')`),
     "the person is suspended": () => sql(`update profiles set is_suspended=true where id='${u("s1")}'`),
     "the person works in another school now": () => sql(`insert into school_memberships (user_id, school_id, role) values ('${u("s1")}', '${u("sB")}', 'student'); update profiles set school_id='${u("sB")}' where id='${u("s1")}'`),
     "the school is suspended": () => sql(`update schools set is_active=false where id='${u("sA")}'`),
@@ -233,6 +233,9 @@ await check("it only runs while the person is there, and every way it ends takes
     const r = await as(s2.token, "PUT", "/users/me/locale", "tA", { locale: "fr" }); expect(r.status === 403 && ["help_over"].includes(r.json.code), `${what}: a change right after: ${show(r)}`);
     expect(one("select count(*) from help_sessions where status='active'") === "0" && one("select count(*) from help_sessions where token_hash is not null") === "0" && one("select count(*) from help_frames") === "0", what + ": left open");
   }
+  // A helper suspended as a student or parent keeps their work here, helping included.
+  ctx.seed(); fresh(); s2 = await start("s1", "tA");
+  sql(`insert into school_member_suspensions (user_id, school_id) values ('${u("tA")}', '${u("sA")}')`); ok(await works(s2, "tA"), "suspended, and still a teacher");
 });
 
 await check("the live picture: only the helper sends it, only the person sees it, gone when it ends; changes are recorded with both names", async () => {
