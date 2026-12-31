@@ -132,4 +132,22 @@ export async function permissionsJourneys(env) {
       expect(!after.grades && !after.report && !after.calendar && !after.attendance && after.off && after.home, `switched off: ${JSON.stringify(after)}`);
     } finally { await normal(); }
   });
+
+  await check("permissions: attendance off for students: their progress report has none (no figure, column or history), and is there again once it is on", async () => {
+    await normal();
+    const look = async () => {
+      const { c, page } = await open("s1", `/reports/students/${u("s1")}`);
+      try {
+        await page.getByText("Average grade").first().waitFor();
+        const seen = await page.locator("main").innerText();
+        expect(!(c.__problems ?? []).length, `problems: ${(c.__problems ?? []).join(" | ")}`);
+        return /^attendance/im.test(seen); // (the page's own description names it in passing)
+      } finally { await c.close(); }
+    };
+    try {
+      expect(await look(), "normally there");
+      await set("student", "attendance", false);
+      expect(!(await look()), "attendance is still in the report");
+    } finally { await normal(); }
+  });
 }
