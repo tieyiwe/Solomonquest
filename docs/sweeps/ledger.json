@@ -3946,7 +3946,9 @@
   "\"Check your e-mail\" when no e-mail is sent": null,
   "An answer hidden in one place and copied to others": null,
   "Two decisions that meet": null,
-  "A test that waits a fixed time, or whose wait never ran": null
+  "A test that waits a fixed time, or whose wait never ran": null,
+  "A check that can fail after the save": null,
+  "A figure switched off that is still used": null
  },
  "runs": [
   {
