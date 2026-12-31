@@ -13,3 +13,4 @@ src/pages/chat/ChatPage.tsx: "/api/video/chat-calls"  joining is reported in the
 src/pages/chat/ChatPage.tsx: `/api/video/chat-calls/${call.id}/end`  the call ends on this screen either way
 src/pages/profile/MyProfilePage.tsx: "/api/me/end-views"  the address change that follows is refused, and says so, if this failed
 src/pages/school/SchoolDonate.tsx: `/api/schools/${school.id}/donations/confirm`  decided on `received` in the answer; asked again
+src/pages/auth/Register.tsx: "/api/auth/sign-up-notice"  the same words are shown whatever it answers: anything else would say whether the address has an account

@@ -19,9 +19,10 @@ import { viewedBy } from "./viewAs";
  *  - GET /auth/me: who is signed in stays signed in;
  *  - a quiz already being taken: its time runs on, so its answers are saved
  *    and handed in as usual. No new attempt starts;
- *  - a forgotten password: a super admin may need theirs to end it.
+ *  - a forgotten password: a super admin may need theirs to end it;
+ *  - the e-mail after a sign-up (signing up is Supabase's, and works on).
  */
-const ALWAYS = /^\/(?:$|healthz\/?$|internal\/|platform\/status\/?$|auth\/(?:forgot-password|reset-link)\/?$)/i;
+const ALWAYS = /^\/(?:$|healthz\/?$|internal\/|platform\/status\/?$|auth\/(?:forgot-password|reset-link|sign-up-notice)\/?$)/i;
 const QUIZ = /^\/quizzes\/([^/]+)(\/attempts(?:\/([^/]+)(\/answers)?)?)?\/?$/i;
 
 export async function maintenanceOn(): Promise<{ message: string; since: string | null } | null> {

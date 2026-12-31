@@ -236,6 +236,9 @@ export const visitorGuides: Guide[] = [
       { title: "Wait for approval", text: "The SolomonQuest team reviews requests. You'll see Request submitted until then." },
       { title: "Go to your dashboard", text: "When it's approved, tap Go to dashboard. You're the school's admin and can start setting it up.", tip: "Next, see the guide Set up your school's branding." },
     ],
+    troubleshoot: [
+      { problem: "I signed up but no confirmation email came", fix: "Check your spam folder. If the email says you already have an account, nothing was changed: sign in with that address, or use the link in it to choose a new password." },
+    ],
     related: ["admin-branding", "admin-invite-people"],
   },
 ];

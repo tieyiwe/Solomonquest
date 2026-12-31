@@ -625,6 +625,30 @@ export async function sendPasswordResetEmail({
   await sendEmailOrThrow(to, subject, baseLayout(subject, body, { locale: l }));
 }
 
+export interface AlreadyRegisteredParams {
+  /** Recipient language (default English). */
+  locale?: Locale;
+  to: string;
+  loginUrl: string;
+  resetUrl: string;
+}
+
+/** Someone signed up with the address of an account that exists (routes/sign-up-notice.ts). Throws when it didn't leave. */
+export async function sendAlreadyRegisteredEmail({ to, loginUrl, resetUrl, locale: l = DEFAULT_LOCALE }: AlreadyRegisteredParams): Promise<void> {
+  const subject = t(l, 'email.already_registered.subject');
+  const body = `
+    ${heading(t(l, 'email.already_registered.heading'))}
+    ${paragraph(t(l, 'email.already_registered.body'))}
+    ${paragraph(t(l, 'email.already_registered.cta_intro'))}
+    <div style="text-align:center;">${button(escapeHtml(loginUrl), t(l, 'email.already_registered.button'))}</div>
+    ${paragraph(`${t(l, 'email.already_registered.forgot')} <a href="${escapeHtml(resetUrl)}" style="color:${PRIMARY};">${t(l, 'email.already_registered.reset_link')}</a>`)}
+    <div style="margin-top:28px;padding:16px;background:#fff8e1;border-left:4px solid #f59e0b;border-radius:0 4px 4px 0;">
+      <p style="margin:0;color:#444444;font-size:13px;">${t(l, 'email.already_registered.ignore')}</p>
+    </div>
+  `;
+  await sendEmailOrThrow(to, subject, baseLayout(subject, body, { locale: l }));
+}
+
 // ─── 5. Resource Notification ─────────────────────────────────────────────────
 // Removed: "new resource" goes through lib/notifications.ts (preferences,
 // school branding, a link to the course) with the generic template below.

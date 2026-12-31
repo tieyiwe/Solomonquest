@@ -20,7 +20,7 @@ import {
 } from "@/components/public/AuthShell";
 import { goldCta, inlineLink } from "@/components/public/Primitives";
 import { rich } from "@/components/public/RichText";
-import { t } from "@/i18n";
+import { getLocale, t } from "@/i18n";
 import { authErrorMessage } from "./authErrors";
 import { START_SCHOOL_PATH } from "@/lib/joinSchool";
 import { isStrongPassword, passwordMinLength } from "@/lib/passwordRules";
@@ -188,13 +188,22 @@ function StartSchoolSignUp() {
         },
       });
 
-      if (error) throw error;
+      // Not said here that the address has an account: its owner is written to.
+      const known = !!error && (error.code === "user_already_exists" || error.code === "email_exists" || /already registered|already exists/i.test(error.message));
+      if (error && !known) throw error;
 
       if (signUpData.session) {
         toast.success(t("auth.register.createdSetup"));
         setLocation("/onboarding/setup");
       } else {
-        // Email confirmation required
+        // Told each time, whatever the answer was: only our server finds out
+        // whether there was an account, and nobody waits for that.
+        void fetch("/api/auth/sign-up-notice", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ email: data.email, locale: getLocale() }),
+          keepalive: true,
+        }).catch(() => {});
         toast.success(t("auth.register.createdConfirm"));
         setLocation(`/auth/login?redirect=${encodeURIComponent("/onboarding/setup")}`);
       }
