@@ -302,7 +302,7 @@ export async function stepJourneys(env) {
       say(!(await page.getByTestId("no-live-class").count()), "live class: a server that is down is \"no class now\"");
       down = false;
       await page.getByTestId("load-failed").getByRole("button").click({ timeout: 2000 }).catch(() => issues.push("live class: no Try again"));
-      await page.locator("iframe").waitFor({ timeout: 4000 }).catch(() => issues.push("live class: Try again doesn't open it"));
+      await page.getByTestId("open-call").waitFor({ timeout: 4000 }).catch(() => issues.push("live class: Try again doesn't open it"));
       say(await page.getByRole("link").count(), "live class: no way back to the course");
       c.__problems.length = 0;
       await c.close();

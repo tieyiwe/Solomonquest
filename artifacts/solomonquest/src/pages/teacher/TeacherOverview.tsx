@@ -273,6 +273,7 @@ export default function TeacherOverview() {
 
   // The call itself is one more tap: a tab opened after waiting for the server is blocked on phones.
   const [liveClass, setLiveClass] = useState<{ courseId: string; live: LiveClass } | null>(null);
+  const startedBy = useRef<HTMLButtonElement | null>(null); // where the keyboard goes back to: the button is off while it starts
   async function startLiveClass(courseId: string) {
     setStartingSession(courseId);
     try {
@@ -448,7 +449,7 @@ export default function TeacherOverview() {
                                 <Button
                                   size="sm"
                                   className="h-7 text-xs gap-1 bg-success hover:bg-success/90"
-                                  onClick={() => startLiveClass(course.id)}
+                                  onClick={(e) => { startedBy.current = e.currentTarget; void startLiveClass(course.id); }}
                                   data-testid={`start-live-${course.id}`}
                                   disabled={isStarting}
                                 >
@@ -552,7 +553,7 @@ export default function TeacherOverview() {
       </div>
 
       <Dialog open={!!liveClass} onOpenChange={(o) => { if (!o) setLiveClass(null); }}>
-        <DialogContent className="max-h-[92dvh] overflow-y-auto">
+        <DialogContent className="max-h-[92dvh] overflow-y-auto" onCloseAutoFocus={(e) => { e.preventDefault(); startedBy.current?.focus(); }}>
           <DialogHeader>
             <DialogTitle>{t("course.detail.liveVideoClass")}</DialogTitle>
             <DialogDescription>{courses.find((c) => c.id === liveClass?.courseId)?.title}</DialogDescription>
