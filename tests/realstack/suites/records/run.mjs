@@ -282,7 +282,9 @@ await check("modules: a new order must name every module and item once, not one 
 // ── invitations ─────────────────────────────────────────────────────────────
 
 const invite = async (body) => {
-  const r = ok(await call("POST", "/invitations", "adminA", body), "invite", 201);
+  // A teacher is invited with a course nobody teaches yet.
+  const courseIds = body.role === "teacher" ? [one(`insert into courses (school_id, title) values ('${u("sA")}', 'Waiting for a teacher') returning id`).split("\n")[0]] : undefined;
+  const r = ok(await call("POST", "/invitations", "adminA", { ...body, courseIds }), "invite", 201);
   return { id: r.invitation.id, token: one(`select token from invitations where id='${u(r.invitation.id)}'`) };
 };
 const roleIn = (who, school) => one(`select role from school_memberships where user_id='${u(who)}' and school_id='${u(school)}'`);
