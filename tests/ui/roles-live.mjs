@@ -298,7 +298,7 @@ export async function rolesLiveJourneys(env) {
 
   await check("roles live: courses of the same name or code in a CSV of teachers, and an invitation whose class went to somebody else: each refusal says which, in the reader's language", async () => {
     const id = (n) => `00000000-0000-4000-8000-0000000e6${String(n).padStart(3, "0")}`;
-    sql(`insert into courses (id, school_id, title, code, is_published, teacher_id) values ('${id(1)}', '${u("sA")}', 'Qx Twin', 'QX-1', true, '${u("tA2")}'), ('${id(2)}', '${u("sA")}', 'Qx Twin', 'QX-2', true, null), ('${id(3)}', '${u("sA")}', 'Qx One', 'QX-9', true, null), ('${id(4)}', '${u("sA")}', 'Qx Two', 'QX-9', true, null)`);
+    sql(`alter table courses disable trigger sq_course_code_once; insert into courses (id, school_id, title, code, is_published, teacher_id) values ('${id(1)}', '${u("sA")}', 'Qx Twin', 'QX-1', true, '${u("tA2")}'), ('${id(2)}', '${u("sA")}', 'Qx Twin', 'QX-2', true, null), ('${id(3)}', '${u("sA")}', 'Qx One', 'QX-9', true, null), ('${id(4)}', '${u("sA")}', 'Qx Two', 'QX-9', true, null); alter table courses enable trigger sq_course_code_once`); // two of one code: from before the rule (roles-decisions.sql)
     sql(`insert into invitations (email, role, school_id, status, token, email_status, course_ids) values ('qx-gone@x.test', 'teacher', '${u("sA")}', 'pending', 'qx-gone-token', 'held', '["${id(1)}"]'::jsonb)`);
     const { c, page } = await tab("adminA", "iPhone SE", "fr");
     try {
