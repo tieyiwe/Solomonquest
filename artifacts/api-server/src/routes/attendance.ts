@@ -147,6 +147,12 @@ async function fail(res: any, access: { status: number; error: string }) {
 
 // ─── Roll call ────────────────────────────────────────────────────────────────
 
+/** The roll as this person sees it: their own line (they take the course too) is not theirs to mark. */
+async function rollFor(req: AuthenticatedRequest, course: CourseScheduleRow, date: string) {
+  const [roll, own] = await Promise.all([buildRoll(course, date), ownSelves(req)]);
+  return { ...roll, students: roll.students.map((s) => (own.ids.has(s.studentId) ? { ...s, own: true } : s)) };
+}
+
 async function buildRoll(course: CourseScheduleRow, date: string) {
   const tz = courseTimezone(course);
   const today = localDate(tz);
@@ -226,7 +232,7 @@ router.get("/courses/:courseId/attendance/roll", requireAuth, async (req: Authen
     res.status(400).json({ error: d.error });
     return;
   }
-  res.json(await buildRoll(access.course, d.date));
+  res.json(await rollFor(req, access.course, d.date));
 });
 
 router.put("/courses/:courseId/attendance/roll", requireAuth, async (req: AuthenticatedRequest, res): Promise<void> => {
@@ -260,14 +266,16 @@ router.put("/courses/:courseId/attendance/roll", requireAuth, async (req: Authen
     entries = (body.entries as Row[]).map((e) => ({ studentId: e?.studentId, status: e?.status ?? null, note: e?.note, ...(e?.ageMs !== undefined ? { ageMs: e.ageMs } : {}) }));
     const own = (await ownSelves(req)).ids;
     const mine = entries.find((e) => own.has(String(e.studentId)));
-    if (mine && (await refuseOwnRecord(req, res, String(mine.studentId)))) return;
+    // Their own line is left out; the class's marks sent with it are not lost for it.
+    entries = entries.filter((e) => !own.has(String(e.studentId)));
+    if (mine && !entries.length && (await refuseOwnRecord(req, res, String(mine.studentId)))) return;
   }
   const result = await saveMarks(access.course, d.date, entries, req.userId!);
   if (!result.ok) {
     res.status(result.status).json({ error: result.error });
     return;
   }
-  const roll = await buildRoll(access.course, d.date);
+  const roll = await rollFor(req, access.course, d.date);
   res.json({ saved: result.saved, unchanged: result.unchanged, superseded: result.superseded, notEnrolled: result.notEnrolled, savedAt: new Date().toISOString(), ...roll });
 });
 
@@ -290,7 +298,7 @@ router.post("/courses/:courseId/attendance/sessions", requireAuth, async (req: A
     res.status(500).json({ error: "Could not start the session" });
     return;
   }
-  res.status(201).json(await buildRoll(access.course, d.date));
+  res.status(201).json(await rollFor(req, access.course, d.date));
 });
 
 router.put("/courses/:courseId/attendance/schedule", requireAuth, async (req: AuthenticatedRequest, res): Promise<void> => {

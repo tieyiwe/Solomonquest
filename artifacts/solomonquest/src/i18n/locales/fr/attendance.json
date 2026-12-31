@@ -11,6 +11,7 @@
     "marked": "Noté à {{time}}"
   },
   "page": {
+    "own": "Votre propre présence est notée par un autre enseignant ou administrateur.",
     "title": "Présences",
     "description": "Faites l'appel d'une séance. Chaque choix est enregistré automatiquement.",
     "course": "Cours",

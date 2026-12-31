@@ -426,6 +426,15 @@ await check("not for yourself through someone else's account: an admin who also 
   one(`delete from attendance where course_id = '${u("cS2")}'`);
   const all = await via(token, "PUT", roll, { date: TODAY, markAllPresent: true });
   expect(all.status === 200 && one(`select count(*) from attendance where course_id = '${u("cS2")}' and student_id = '${u("sOther")}'`) === "0", `everyone present, themselves too: ${show(all)}`);
+  // The class's marks sent together with one's own line are not lost for it, and the roll says which line that is.
+  const other = one(`select m.user_id from school_memberships m join courses c on c.school_id = m.school_id where c.id = '${u("cS2")}' and m.role = 'student' and m.user_id <> '${u("sOther")}' limit 1`);
+  one(`insert into course_enrollments (course_id, student_id, status) values ('${u("cS2")}', '${other}', 'active') on conflict (course_id, student_id) do update set status = 'active'`);
+  one(`delete from attendance where course_id = '${u("cS2")}'`);
+  const both = await via(token, "PUT", roll, { date: TODAY, entries: [{ studentId: u("sOther"), status: "present" }, { studentId: other, status: "late" }] });
+  const marks = one(`select coalesce(string_agg(student_id || ' ' || status, ','), 'none') from attendance where course_id = '${u("cS2")}'`);
+  expect(!!other && both.status === 200 && marks === `${other} late`, `with one's own line in it: ${both.status} ${both.text.slice(0, 200)}, marked: ${marks}`);
+  const mine = (await via(token, "GET", `${roll}?date=${TODAY}`)).json.students.filter((s) => s.own).map((s) => s.studentId);
+  expect(mine.join() === u("sOther"), `the lines that are one's own: ${JSON.stringify(mine)}`);
   expect(graded() === g0, `the grade changed: ${g0} -> ${graded()}`);
 });
 

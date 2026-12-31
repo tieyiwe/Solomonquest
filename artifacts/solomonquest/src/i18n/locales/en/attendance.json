@@ -11,6 +11,7 @@
     "marked": "Marked {{time}}"
   },
   "page": {
+    "own": "Your own attendance is marked by another teacher or admin.",
     "title": "Attendance",
     "description": "Take the roll for a class session. Every tap saves itself.",
     "course": "Course",

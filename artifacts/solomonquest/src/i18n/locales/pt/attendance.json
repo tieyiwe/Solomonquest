@@ -11,6 +11,7 @@
     "marked": "Marcado às {{time}}"
   },
   "page": {
+    "own": "A sua própria presença é marcada por outro professor ou administrador.",
     "title": "Frequência",
     "description": "Faça a chamada de uma aula. Cada toque é salvo automaticamente.",
     "course": "Curso",

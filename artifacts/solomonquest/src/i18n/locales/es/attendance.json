@@ -22,6 +22,7 @@
     "marked": "Marcado a las {{time}}"
   },
   "page": {
+    "own": "Tu propia asistencia la marca otro docente o administrador.",
     "title": "Asistencia",
     "description": "Pasa lista de una sesión. Cada toque se guarda solo.",
     "course": "Curso",
