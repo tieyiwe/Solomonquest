@@ -22,6 +22,7 @@ import {
 import { useQueryClient } from "@tanstack/react-query";
 import { getGetMeQueryKey, getMe } from "@workspace/api-client-react";
 import { acceptInvite, PENDING_INVITE_KEY } from "@/lib/joinSchool";
+import { setMovingHere } from "@/lib/activeSchool";
 import { dashboardPathForRole } from "@/lib/roleHome";
 import { hasKey, t } from "@/i18n";
 import { rich } from "@/components/public/RichText";
@@ -136,11 +137,14 @@ export default function AcceptInvitePage() {
         });
 
         session = signUpData?.session ?? null;
-        if (signUpError) {
+        // Where new accounts confirm their e-mail, an address that has an account
+        // is not refused: the answer is a person without a way to sign in.
+        const known = !signUpError && !session && signUpData?.user?.identities?.length === 0;
+        if (signUpError || known) {
           // Someone who already has an account (e.g. a parent invited to a
           // second child's school) couldn't accept at all — signUp just
           // errored. Sign them in with the password they typed instead.
-          if (!/already registered|already exists/i.test(signUpError.message)) throw signUpError;
+          if (signUpError && !/already registered|already exists/i.test(signUpError.message)) throw signUpError;
           const { data: signInData, error: signInError } = await supabase.auth.signInWithPassword({
             email: invite.email,
             password: data.password,
@@ -157,6 +161,7 @@ export default function AcceptInvitePage() {
       }
 
       // Accept the invitation (sets role + school_id on profile)
+      setMovingHere(true); // someone who is in a school already moves to this one, or to this role
       const result = await acceptInvite(token, session.access_token);
       if ("error" in result) throw new Error(result.error);
 
@@ -167,6 +172,7 @@ export default function AcceptInvitePage() {
       await queryClient.cancelQueries();
       queryClient.clear();
       await queryClient.fetchQuery({ queryKey: getGetMeQueryKey(), queryFn: () => getMe() }).catch(() => {});
+      await new Promise((r) => setTimeout(r)); // the profile is on the page before the changes elsewhere count again
 
       setSuccess(true);
       toast.success(t("auth.invite.welcomeToast", { school: invite.schoolName }));
@@ -175,6 +181,7 @@ export default function AcceptInvitePage() {
     } catch (err: unknown) {
       toast.error(authErrorMessage(err, t("auth.invite.genericError")));
     } finally {
+      setMovingHere(false);
       setSubmitting(false);
     }
   }
