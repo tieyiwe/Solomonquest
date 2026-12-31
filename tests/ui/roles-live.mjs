@@ -137,10 +137,21 @@ export async function rolesLiveJourneys(env) {
         await page.getByRole("dialog").getByRole("button").filter({ hasText: lang === "fr" ? /Enregistrer/ : /Hifadhi/ }).first().click();
         const first = await said(page, REFUSED[lang]);
         await shot(page, `gradebook-${lang}`);
-        await page.goto(`${BASE}/dashboard/teacher/quiz-builder`, { waitUntil: "load" });
-        await page.getByRole("button", { name: /QX_timed_quiz/ }).first().click();
-        await page.getByRole("button", { name: lang === "fr" ? /tentatives/i : /majaribio/i }).first().click();
-        await page.getByTestId("quiz-attempts-panel").locator("button[aria-expanded]").first().click();
+        const quiz = async () => { await page.goto(`${BASE}/dashboard/teacher/quiz-builder`, { waitUntil: "load" }); await page.getByRole("button", { name: /QX_timed_quiz/ }).first().click(); };
+        const attempts = async () => { await page.getByRole("button", { name: lang === "fr" ? /tentatives/i : /majaribio/i }).first().click(); await page.getByTestId("quiz-attempts-panel").locator("button[aria-expanded]").first().click(); };
+        // They can still take it (no limit on the tries): no answers, no boxes, and why.
+        await quiz();
+        await page.getByTestId("quiz-answers-hidden").waitFor({ timeout: 15000 });
+        const cards = await page.getByTestId("question-read-only").count();
+        expect(cards > 0 && (await page.getByTestId("quiz-bank-tools").count()) === 0 && (await page.locator("main textarea").count()) === 0, `${cards} questions to read, or something to change`);
+        await shot(page, `quiz-hidden-${lang}`);
+        await attempts();
+        await page.getByTestId("quiz-attempts-panel").getByTestId("answer-hidden").first().waitFor({ timeout: 8000 });
+        expect((await page.locator(`[id="mark-${u("uq1")}"]`).count()) === 0 && (await page.getByTestId("quiz-save-marks").count()) === 0, "a hidden answer can be marked");
+        // Their only try handed in: shown again, and still not theirs to mark.
+        sql(`update quizzes set attempt_limit = 1 where id = '${u("uq")}'`);
+        await quiz();
+        await attempts();
         await page.locator(`[id="mark-${u("uq1")}"]`).fill("5");
         await page.getByTestId("quiz-save-marks").click();
         const second = await said(page, REFUSED[lang]);

@@ -287,7 +287,7 @@ export async function courseFormJourneys(env) {
       const was = JSON.parse(sql(`select row_to_json(c)::text from courses c where id = '${u("cA")}'`));
       sql(`delete from courses where title like 'QXT %'; delete from terms where name like 'QXT %';
         insert into terms (school_id, name, start_date, end_date, status) values ('${u("sA")}', 'QXT Now', '${at(-20)}', '${at(40)}', 'active'), ('${u("sA")}', 'QXT Next', '${at(50)}', '${at(120)}', 'upcoming'), ('${u("sA")}', 'QXT Hidden', '${at(-5)}', '${at(90)}', 'archived'), ('${u("sB")}', 'QXT Other school', '${at(-20)}', '${at(40)}', 'active');
-        insert into courses (school_id, title, code, is_published, term, term_start_date, term_end_date, term_id) select '${u("sA")}', x.t, 'QXT1', x.p, 'QXT Now', '${at(-20)}', '${at(40)}', (select id from terms where name = 'QXT Now') from (values ('QXT Open course', true), ('QXT Draft course', false)) x(t, p);
+        insert into courses (school_id, title, code, is_published, term, term_start_date, term_end_date, term_id) select '${u("sA")}', x.t, case when x.p then 'QXT1' else 'QXT2' end, x.p, 'QXT Now', '${at(-20)}', '${at(40)}', (select id from terms where name = 'QXT Now') from (values ('QXT Open course', true), ('QXT Draft course', false)) x(t, p);
         insert into courses (school_id, title, is_published, term_id) values ('${u("sB")}', 'QXT Beta course', true, (select id from terms where name = 'QXT Other school'));
         update courses set term = 'QXT Now', term_start_date = '${at(-20)}', term_end_date = '${at(40)}', term_id = (select id from terms where name = 'QXT Now') where id = '${u("cA")}'`);
       const c = await newContext(dev, { lang });

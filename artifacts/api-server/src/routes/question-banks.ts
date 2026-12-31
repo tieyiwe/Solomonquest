@@ -4,7 +4,7 @@ import { supabaseAdmin } from "../lib/supabase";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { QUESTION_TYPES } from "../lib/questionBanks";
 import { assertCanManageQuiz } from "./quizzes";
-import { hiddenAnswersOr503, refuseQuizToTake } from "../lib/quizAnswers";
+import { hiddenAnswersOr503, QUIZ_TO_TAKE, refuseQuizToTake } from "../lib/quizAnswers";
 
 // ---------------------------------------------------------------------------
 // Question banks. Teachers/admins only — students never reach these routes,
@@ -460,7 +460,10 @@ router.post("/quizzes/:id/bank-questions", requireAuth, async (req: Authenticate
   }
   const ctx = await quizAndBank(req, quizId, bankId);
   if (!ctx.ok) { res.status(ctx.status).json({ error: ctx.error }); return; }
-  if (await refuseQuizToTake(req, res, (h) => h.quiz(quizId))) return;
+  // Decided before anything is saved: failing afterwards, a second try would add them twice.
+  const hidden = await hiddenAnswersOr503(req, res);
+  if (!hidden) return;
+  if (hidden.quiz(quizId)) { res.status(403).json(QUIZ_TO_TAKE); return; }
 
   const { data: picked } = await supabaseAdmin
     .from("question_bank_questions")
@@ -491,8 +494,7 @@ router.post("/quizzes/:id/bank-questions", requireAuth, async (req: Authenticate
   const { data: inserted, error } = await supabaseAdmin.from("quiz_questions").insert(rows).select();
   if (error) { res.status(500).json({ error: error.message }); return; }
   // Same raw row shape as GET /quizzes/:id questions (the builder maps it).
-  const hidden = await hiddenAnswersOr503(req, res);
-  if (hidden) res.status(201).json((inserted ?? []).map((q) => hidden.show(q)));
+  res.status(201).json((inserted ?? []).map((q) => hidden.show(q)));
 });
 
 router.get("/quizzes/:id/draws", requireAuth, async (req: AuthenticatedRequest, res): Promise<void> => {
