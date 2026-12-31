@@ -156,6 +156,12 @@ export default function AdminActivity() {
   const online = data?.onlineNow;
   const pages = data ? Math.max(1, Math.ceil(data.active.peopleTotal / data.active.pageSize)) : 1;
 
+  // The list has a line for each role someone was active in; they are one person.
+  const peopleCount = !data ? 0
+    : role !== "all" ? data.active.peopleTotal
+    : pages === 1 ? new Set(data.active.people.map((p) => p.id)).size
+    : q ? data.active.peopleTotal : data.active.total;
+
   return (
     <AdminLayout>
       <BackLink href="/dashboard/admin" label={t("admin.activity.backToDashboard")} />
@@ -289,7 +295,7 @@ export default function AdminActivity() {
               <div>
                 <h2 id="people-heading" className="sq-section-title text-foreground">{t("admin.activity.whoTitle")}</h2>
                 <p className="mt-1 text-sm text-muted-foreground">
-                  {data ? t("admin.activity.whoCount", { count: data.active.peopleTotal }) : " "}
+                  {data ? t("admin.activity.whoCount", { count: peopleCount }) : " "}
                 </p>
               </div>
               <div className="flex flex-col gap-2 sm:flex-row">
