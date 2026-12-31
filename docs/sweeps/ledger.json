@@ -3939,7 +3939,14 @@
   "An outside page shown in a frame, until its owner says no": null,
   "A field the page waits for and the server never sends": null,
   "\"End\" and \"Leave\" that do something else": null,
-  "State kept only in the page that started something": null
+  "State kept only in the page that started something": null,
+  "A rule about one's own records that stops at the person": null,
+  "A limit on sending kept on the row": null,
+  "What someone leaves open when they lose a role": null,
+  "\"Check your e-mail\" when no e-mail is sent": null,
+  "An answer hidden in one place and copied to others": null,
+  "Two decisions that meet": null,
+  "A test that waits a fixed time, or whose wait never ran": null
  },
  "runs": [
   {
