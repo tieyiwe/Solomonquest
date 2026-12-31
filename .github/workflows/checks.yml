@@ -86,17 +86,17 @@ jobs:
           - name: multi-owner
             suites: multi-owner viewonly assist notifications
           - name: enrollment
-            suites: standalone prerequisites waitlist school-day giving admission-payments books money
+            suites: standalone prerequisites waitlist school-day giving admission-payments
+          - name: money
+            suites: books money
           - name: people
-            suites: help settings-grading member-ids role-permissions chat-start privilege role-sweep owner-powers lifecycle ownership-transfer gates safety acting acting-diff agreed-rules assumptions platform
+            suites: help settings-grading member-ids role-permissions chat-start privilege role-sweep owner-powers platform
+          - name: people-2
+            suites: lifecycle ownership-transfer gates safety acting acting-diff agreed-rules assumptions
           - name: several-roles
-            suites: several-roles teacher-invites
-          - name: isolation
-            suites: isolation isolation-db isolation-shapes
+            suites: several-roles teacher-invites isolation isolation-db isolation-shapes fuzz
           - name: isolation-writes
             suites: isolation-writes
-          - name: fuzz
-            suites: fuzz
           - name: db-down
             suites: db-down
           - name: db-down-money
@@ -181,7 +181,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        ui-part: ["1/7", "2/7", "3/7", "4/7", "5/7", "6/7", "7/7"]
+        ui-part: ["1/13", "2/13", "3/13", "4/13", "5/13", "6/13", "7/13", "8/13", "9/13", "10/13", "11/13", "12/13", "13/13"]
     services:
       postgres:
         image: postgres:16
@@ -233,7 +233,7 @@ jobs:
           RS_PART: ${{ matrix.ui-part }}
         run: bash tests/realstack/run.sh ui
       - name: Handing a school over, in the browser
-        if: ${{ !cancelled() && matrix.ui-part == '1/5' }}
+        if: ${{ !cancelled() && startsWith(matrix.ui-part, '1/') }}
         run: bash tests/realstack/run.sh ui-ownership
       - name: Logs
         if: failure()

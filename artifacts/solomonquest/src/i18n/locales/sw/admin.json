@@ -1819,7 +1819,7 @@
     "archivedInvitations": "Mialiko iliyohifadhiwa.",
     "backToDashboard": "Rudi kwenye dashibodi",
     "bulkFailed": "Uingizaji wa wingi umeshindwa",
-    "bulkHelp": "CSV yenye safu <c>email</c>, <c>role</c> (teacher/staff/student/parent, chaguo-msingi ni student — changanya majukumu kwenye faili moja), <c>program</c> (jina la programu, lazima kwa wanafunzi) na <c>student</c> (namba ya mwanafunzi katika shule yako, au jina lake kamili, lazima kwa wazazi). Kila mtu hupata mwaliko kwa barua pepe, kama kualika mmoja mmoja.",
+    "bulkHelp": "CSV yenye safu <c>email</c>, <c>role</c> (teacher/staff/student/parent, chaguo-msingi ni student — changanya majukumu kwenye faili moja), <c>program</c> (jina la programu, lazima kwa wanafunzi) na <c>student</c> (namba ya mwanafunzi katika shule yako, au jina lake kamili, lazima kwa wazazi). Kila mtu hupata mwaliko kwa barua pepe, kama kualika mmoja mmoja. Safu za walimu zinahitaji <c>courses</c>: majina au misimbo ya kozi, ikitenganishwa kwa ; (kozi zisizo na mwalimu).",
     "bulkTitle": "Ingiza orodha kwa wingi",
     "changeRoleFor": "Badilisha jukumu la {{name}}",
     "colAcceptedExpires": "Imekubaliwa / inaisha",
@@ -1899,7 +1899,7 @@
     "search": "Tafuta kwa jina au barua pepe...",
     "selectProgram": "Chagua programu...",
     "selectRole": "Chagua jukumu",
-    "sameProgramName": "Kuna zaidi ya programu moja inayoitwa {{name}}. Badilisha jina la mojawapo kwanza.",
+    "sameProgramName": "Kuna zaidi ya programu moja inayoitwa {{name}}. Badilisha jina la mojawapo kwanza.", "unknownCourse": "Hakuna kozi inayoitwa {{name}}. Angalia jina au msimbo wake kwenye Kozi.", "sameCourseName": "Kuna zaidi ya kozi moja inayoitwa {{name}}. Tumia msimbo wake.", "teacherNeedsCourse": "Mwalimu anahitaji angalau kozi moja: jaza safu ya courses.",
     "sameStudentName": "Kuna zaidi ya mwanafunzi mmoja anayeitwa {{name}}. Weka namba ya mwanafunzi kwenye faili badala yake.",
     "selectStudent": "Chagua mwanafunzi...",
     "sendInvitation": "Tuma mwaliko",
@@ -2162,9 +2162,9 @@
     }
   },
   "inviteCourses": {
-    "label": "Kozi atakazofundisha (si lazima)",
-    "hint": "Atakuwa mwalimu wa kozi hizi akikubali, si kabla. Huhitaji kurudi hapa.",
-    "none": "Hakuna kozi bado. Unaweza kuziongeza kwenye mwaliko baadaye.",
+    "label": "Kozi atakazofundisha",
+    "hint": "Chagua angalau moja. Atakuwa mwalimu wa kozi hizi akikubali, si kabla. Huhitaji kurudi hapa.",
+    "none": "Hakuna kozi bado. Unda kozi kwanza, kisha mwalike mwalimu wake.",
     "noMatch": "Hakuna kozi inayolingana.",
     "taught": "Tayari inafundishwa na {{name}}",
     "alsoInvited": "Pia ipo kwenye mwaliko wa {{email}}: atakayekubali kwanza ndiye atakayeipata.",
@@ -2176,6 +2176,6 @@
     "choose": "Chagua kozi zake",
     "invitedOption": "Amealikwa: {{email}}",
     "invitedNote": "Bado hajajiunga. Atakuwa mwalimu wa kozi hii akikubali mwaliko wake.",
-    "notSavedOnCourse": "Kozi imehifadhiwa, lakini si mwalimu aliyealikwa."
+    "notSavedOnCourse": "Kozi imehifadhiwa, lakini si mwalimu aliyealikwa.", "allTaught": "Kila kozi tayari ina mwalimu. Unda kozi, au mwondoe mwalimu kwenye mojawapo, kisha alika.", "go": "Fungua Kozi", "need": "Chagua angalau kozi moja ili kutuma mwaliko."
   }
 }

@@ -1,8 +1,8 @@
 {
   "Their courses": "Ses cours",
-  "Tick the courses a new teacher will teach. They get them the moment they accept, so you don't have to come back.": "Cochez les cours que le nouvel enseignant assurera. Il les reçoit au moment où il accepte : vous n'avez pas à revenir.",
+  "Tick at least one course a new teacher will teach. They get it the moment they accept, so you don't have to come back.": "Cochez au moins un cours que le nouvel enseignant assurera. Il le reçoit au moment où il accepte : vous n'avez pas à revenir.",
   "You can change them later under Invitations, or pick the invited teacher in the course itself.": "Vous pouvez les changer plus tard dans Invitations, ou choisir l'enseignant invité dans le cours lui-même.",
-  "Courses they will teach (optional)": "Cours à enseigner (facultatif)",
+  "Courses they will teach": "Cours à enseigner",
   "Algebra I": "Algèbre I",
   "Algebra I, Geometry": "Algèbre I, Géométrie",
   "assign courses": "attribuer des cours",

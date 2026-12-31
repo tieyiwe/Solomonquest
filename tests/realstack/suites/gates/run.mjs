@@ -251,12 +251,12 @@ await check("mail server down: an invitation and the assistant's broadcast are n
   globalThis.__mailDown = true;
   let id;
   try {
-    const r = await call("POST", "/invitations", "adminA", { email: "down1@x.test", role: "teacher" });
+    const r = await call("POST", "/invitations", "adminA", { email: "down1@x.test", role: "staff" });
     expect(r.status === 201 && r.json.emailed === false && state("down1@x.test") === "pending/held", `invited: ${show(r)}, listed as ${state("down1@x.test")}`);
     id = one("select id from invitations where email = 'down1@x.test'");
     const again = await call("POST", `/invitations/${id}/send`, "adminA");
     expect(again.status === 502 && again.json.code === "email_failed" && state("down1@x.test") === "pending/held", `sent again: ${show(again)}, listed as ${state("down1@x.test")}`);
-    const bulk = await call("POST", "/invitations/bulk", "adminA", { rows: [{ email: "down2@x.test", role: "teacher" }] });
+    const bulk = await call("POST", "/invitations/bulk", "adminA", { rows: [{ email: "down2@x.test", role: "staff" }] });
     expect(bulk.json.succeeded === 0 && bulk.json.failed === 1 && state("down2@x.test") === "pending/held", `a list: ${show(bulk)}`);
     const all = await call("POST", "/agent/execute-action", "adminA", { tool: "send_broadcast", input: { target_role: "student", method: "email", subject: "Sports day", message: "Bring water." } });
     expect(all.status === 502 && all.json.code === "email_failed", `the broadcast: ${show(all)}`);

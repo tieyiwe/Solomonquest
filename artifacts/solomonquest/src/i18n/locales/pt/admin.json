@@ -1819,7 +1819,7 @@
     "archivedInvitations": "Convites arquivados.",
     "backToDashboard": "Voltar ao painel",
     "bulkFailed": "Falha na importação em massa",
-    "bulkHelp": "CSV com as colunas <c>email</c>, <c>role</c> (teacher/staff/student/parent; o padrão é student — pode misturar funções no mesmo arquivo), <c>program</c> (nome do programa, obrigatório para alunos) e <c>student</c> (número do aluno na sua escola, ou o nome completo, obrigatório para responsáveis). Todos recebem um convite por e-mail, como no convite individual.",
+    "bulkHelp": "CSV com as colunas <c>email</c>, <c>role</c> (teacher/staff/student/parent; o padrão é student — pode misturar funções no mesmo arquivo), <c>program</c> (nome do programa, obrigatório para alunos) e <c>student</c> (número do aluno na sua escola, ou o nome completo, obrigatório para responsáveis). Todos recebem um convite por e-mail, como no convite individual. As linhas de professores precisam de <c>courses</c>: os nomes ou códigos dos cursos, separados por ; (cursos sem professor).",
     "bulkTitle": "Importar lista em massa",
     "changeRoleFor": "Alterar função de {{name}}",
     "colAcceptedExpires": "Aceito / expira",
@@ -1899,7 +1899,7 @@
     "search": "Buscar por nome ou e-mail...",
     "selectProgram": "Selecione um programa...",
     "selectRole": "Selecionar função",
-    "sameProgramName": "Há mais de um programa chamado {{name}}. Renomeie um deles antes.",
+    "sameProgramName": "Há mais de um programa chamado {{name}}. Renomeie um deles antes.", "unknownCourse": "Nenhum curso se chama {{name}}. Confira o nome ou o código em Cursos.", "sameCourseName": "Há mais de um curso chamado {{name}}. Use o código dele.", "teacherNeedsCourse": "Um professor precisa de pelo menos um curso: preencha a coluna courses.",
     "sameStudentName": "Há mais de um aluno chamado {{name}}. Coloque o número do aluno no arquivo.",
     "selectStudent": "Selecione o aluno...",
     "sendInvitation": "Enviar convite",
@@ -2162,9 +2162,9 @@
     }
   },
   "inviteCourses": {
-    "label": "Cursos que vai lecionar (opcional)",
-    "hint": "A pessoa passa a ser professor destes cursos quando aceitar, e não antes. Você não precisa voltar aqui.",
-    "none": "Ainda não há cursos. Você pode adicioná-los ao convite depois.",
+    "label": "Cursos que vai lecionar",
+    "hint": "Escolha pelo menos um. A pessoa passa a ser professor destes cursos quando aceitar, e não antes. Você não precisa voltar aqui.",
+    "none": "Ainda não há cursos. Crie primeiro o curso e depois convide o professor.",
     "noMatch": "Nenhum curso encontrado.",
     "taught": "Já lecionado por {{name}}",
     "alsoInvited": "Também no convite de {{email}}: fica com quem aceitar primeiro.",
@@ -2177,6 +2177,6 @@
     "choose": "Escolher os cursos",
     "invitedOption": "Convidado: {{email}}",
     "invitedNote": "Ainda não entrou. Será o professor deste curso quando aceitar o convite.",
-    "notSavedOnCourse": "O curso foi salvo, mas não o professor convidado."
+    "notSavedOnCourse": "O curso foi salvo, mas não o professor convidado.", "allTaught": "Todos os cursos já têm professor. Crie um curso ou retire o professor de um deles e depois convide.", "go": "Abrir Cursos", "need": "Escolha pelo menos um curso para enviar o convite."
   }
 }

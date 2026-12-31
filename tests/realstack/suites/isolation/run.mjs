@@ -147,7 +147,7 @@ for (const [reader, school] of [["own", "sB"], ["mx", "sA"], ["mx", "sB"], ["sx"
 // ── 3. One check per finding of the 2026-12-22 sweep ────────────────────────
 await check("activity log: what an admin of Alpha does there never shows in Beta's log while they work at Beta, and stays in Alpha's", async () => {
   // mx administers Alpha and teaches at Beta.
-  ok(await call("POST", "/invitations", "mx", { email: "audit-alpha@x.test", role: "teacher" }), "mx invites at Alpha", 201);
+  ok(await call("POST", "/invitations", "mx", { email: "audit-alpha@x.test", role: "staff" }), "mx invites at Alpha", 201);
   ok(await call("PATCH", "/users/sA2/role", "mx", { role: "staff" }), "mx changes a role at Alpha");
   await ctx.settle(300);
   await switchTo("mx", "sB");

@@ -137,6 +137,9 @@ async function callOn(b, method, p, who, body, headers = {}) {
 }
 
 // ── 0. A school's own reports don't depend on where its people are working ──
+/** A course nobody teaches: a teacher is invited with at least one. */
+const spare = (school) => one(`insert into courses (school_id, title) values ('${u(school)}', 'Waiting for a teacher') returning id`).split("\n")[0];
+
 await check("a school's analytics, digest student list and bulk teacher assignment go by membership: people working in another of their schools right now are still this school's", async () => {
   // mx teaches "Beta by Mia" in Beta and is working in Alpha (as its admin) right now; xT is a student of Beta working in Alpha.
   const dash = ok(await call("GET", "/analytics/admin", "adminB"), "Beta's analytics");
@@ -228,7 +231,7 @@ await check("two server instances: after a switch the new tab works at once on t
   expect(/Beta/.test(fresh.text) && !/Biology|History/.test(fresh.text), "the other instance answered with the previous school's courses: " + fresh.text.slice(0, 200));
   // A tab still showing Alpha is refused on both, and told the school the account is really in.
   for (const b of [ctx.base, b2]) {
-    const stale = await callOn(b, "POST", "/invitations", "mx", { email: "stale@x.test", role: "teacher" }, { "X-SQ-School": u("sA") });
+    const stale = await callOn(b, "POST", "/invitations", "mx", { email: "stale@x.test", role: "staff" }, { "X-SQ-School": u("sA") });
     expect(stale.status === 409 && stale.json?.code === "school_changed" && stale.json?.activeSchoolId === "sB", "stale tab: " + show(stale));
   }
   expect(one(`select count(*) from invitations where email='stale@x.test'`) === "0", "the stale tab's invitation was created");
@@ -251,7 +254,7 @@ await check("Test Mode granted by Alpha is gone when the person's Alpha membersh
   // tA2 is a teacher of Alpha only; Alpha's admin gives them Test Mode with admin access.
   ok(await call("PATCH", "/users/tA2/test-mode", "adminA", { enabled: true, adminAccess: true }), "adminA grants Test Mode");
   // They join Beta too (invited as a teacher), so Test Mode stops working: two schools.
-  const inv = ok(await call("POST", "/invitations", "adminB", { email: "ta2@x.test", role: "teacher" }), "adminB invites tA2", 201).invitation;
+  const inv = ok(await call("POST", "/invitations", "adminB", { email: "ta2@x.test", role: "teacher", courseIds: [spare("sB")] }), "adminB invites tA2", 201).invitation;
   const token = one(`select token from invitations where id='${u(inv.id)}'`);
   ok(await call("POST", `/invitations/accept/${token}`, "tA2"), "tA2 accepts");
   const multi = await call("POST", "/admin/impersonate/adminB", "tA2");
@@ -406,13 +409,15 @@ await check("removed and added back: the same member number, the role given now,
 // ── 5. Twenty at once ───────────────────────────────────────────────────────
 await check("twenty at once: accepting one invitation, switching between three schools and a role change never make a second membership, number or a mixed-up role", async () => {
   // newbie accepts the same invitation twenty times at once.
-  const inv = ok(await call("POST", "/invitations", "adminA", { email: "newbie@x.test", role: "teacher" }), "invite newbie", 201).invitation;
+  const theirs = spare("sA");
+  const inv = ok(await call("POST", "/invitations", "adminA", { email: "newbie@x.test", role: "teacher", courseIds: [theirs] }), "invite newbie", 201).invitation;
   const token = one(`select token from invitations where id='${u(inv.id)}'`);
   emails.length = 0;
   const rs = await Promise.all([...Array(20)].map(() => callOn(ctx.base, "POST", `/invitations/accept/${token}`, "newbie")));
   expect(rs.some((r) => r.status === 200) && rs.every((r) => r.status === 200 || r.status === 410), "accepts: " + rs.map((r) => r.status).join(","));
   await sleep(300);
   expect(one(`select count(*) from school_memberships where user_id='${u("newbie")}'`) === "1" && mRole("newbie", "sA") === "teacher", "newbie's memberships");
+  expect(one(`select teacher_id from courses where id='${theirs}'`) === u("newbie"), "newbie's class");
   expect(one(`select count(*) from school_member_numbers where user_id='${u("newbie")}'`) === "1" && /^T-AL-\d{8}$/.test(num("newbie", "sA")), "newbie's number: " + num("newbie", "sA"));
   expect(emails.filter((e) => /newbie@x\.test/i.test(JSON.stringify(e.to ?? ""))).length <= 1, "welcome e-mails: " + emails.length);
   invariants("20 accepts");
@@ -425,7 +430,7 @@ await check("twenty at once: accepting one invitation, switching between three s
   const joiners = ["tA", "tA2", "s1", "s2", "s3", "p2", "orphan", "tri"];
   const tokens = [];
   for (const who of joiners) {
-    const i2 = ok(await call("POST", "/invitations", "adminB", { email: `${who.toLowerCase()}@x.test`, role: "teacher" }), `invite ${who}`, 201).invitation;
+    const i2 = ok(await call("POST", "/invitations", "adminB", { email: `${who.toLowerCase()}@x.test`, role: "teacher", courseIds: [spare("sB")] }), `invite ${who}`, 201).invitation;
     tokens.push(one(`select token from invitations where id='${u(i2.id)}'`));
     sql(`update profiles set email='${who.toLowerCase()}@x.test' where id='${u(who)}'`);
   }
@@ -561,7 +566,7 @@ await check("invitations accepted by every kind of person: the role is added in 
   sql(`insert into programs (id, school_id, name) values ('${u("sA").replace(/^.{8}/, "9109a001")}', '${u("sA")}', 'Alpha program'), ('${u("sA").replace(/^.{8}/, "9109b001")}', '${u("sB")}', 'Beta program')`);
   const prog = { sA: u("sA").replace(/^.{8}/, "9109a001"), sB: u("sA").replace(/^.{8}/, "9109b001") };
   const invite = async (admin, school, who, role) => {
-    const body = { email: EMAIL[who], role, ...(role === "student" ? { programId: prog[school] } : {}), ...(role === "parent" ? { studentId: school === "sA" ? "s2" : "sB1" } : {}) };
+    const body = { email: EMAIL[who], role, ...(role === "student" ? { programId: prog[school] } : {}), ...(role === "parent" ? { studentId: school === "sA" ? "s2" : "sB1" } : {}), ...(role === "teacher" ? { courseIds: [spare(school)] } : {}) };
     const inv = ok(await call("POST", "/invitations", admin, body), `${admin} invites ${who} as ${role}`, 201).invitation;
     return one(`select token from invitations where id='${u(inv.id)}'`);
   };
@@ -879,7 +884,7 @@ await check("a school's admin deleting a single-school person at the moment anot
   let purgedAfterJoin = 0, kept = 0, purged = 0;
   for (let i = 1; i <= 16; i++) {
     const who = `rc${i}`;
-    const inv = ok(await call("POST", "/invitations", "adminB", { email: `${who}@x.test`, role: "teacher" }), `invite ${who}`, 201).invitation;
+    const inv = ok(await call("POST", "/invitations", "adminB", { email: `${who}@x.test`, role: "teacher", courseIds: [spare("sB")] }), `invite ${who}`, 201).invitation;
     const token = one(`select token from invitations where id='${u(inv.id)}'`);
     const [acc, del] = await Promise.all([
       callOn(ctx.base, "POST", `/invitations/accept/${token}`, who),

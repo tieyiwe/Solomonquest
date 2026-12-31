@@ -33,7 +33,10 @@ const one = (q) => sql(q).trim();
 const teacherOf = (c) => { const id = one(`select coalesce(teacher_id::text, '') from courses where id = '${u(c)}'`); return id && (["neu", "neu2", "tS1", "tB", "adminA", "adm2", "sOne"].find((a) => u(a) === id) ?? id); };
 const tokenOf = (inv) => one(`select token from invitations where id = '${u(inv.id)}'`);
 const code = (r, status, c, what) => expect(r.status === status && r.json?.code === c, `${what}: expected ${status} ${c}, got ${show(r)}`);
-const invite = async (courses, who = "neu", by = "adminA") => ok(await call("POST", "/invitations", by, { email: `${who}@x.test`, role: "teacher", courseIds: courses.map(u) }), `invite ${who}`, 201).invitation;
+const invite = async (courses, who = "neu", by = "adminA") => courses.length
+  ? ok(await call("POST", "/invitations", by, { email: `${who}@x.test`, role: "teacher", courseIds: courses.map(u) }), `invite ${who}`, 201).invitation
+  // One sent before a course had to be chosen.
+  : { id: one(`insert into invitations (email, role, school_id, invited_by, status, token, expires_at) values ('${who}@x.test', 'teacher', '${u("sA")}', '${u(by)}', 'pending', md5(random()::text) || md5(random()::text), now() + interval '7 days') returning id`).split("\n")[0] };
 const accept = (inv, who = "neu") => call("POST", `/invitations/accept/${typeof inv === "string" ? inv : tokenOf(inv)}`, who);
 const titles = (xs) => xs.map((x) => x.title).sort().join();
 const notices = (who, type) => JSON.parse(one(`select coalesce(json_agg(json_build_object('title', title, 'body', body, 'link', link)), '[]') from notifications where user_id = '${u(who)}' and type = '${type}'`));
@@ -170,6 +173,30 @@ await check("changed in the moment of accepting: what the invitation said last c
   gw.fault = (service, m, p) => { if (m === "PATCH" && /^\/invitations/.test(p)) sql(`update invitations set course_ids = '["${u("cS2")}"]' where id = '${id}'`); return null; };
   const r = await accept(inv); gw.fault = null; ok(r, "accept"); await quiet();
   expect(!teacherOf("cS1") && teacherOf("cS2") === "neu", `cS1 ${teacherOf("cS1") || "-"}, cS2 ${teacherOf("cS2") || "-"}`);
+});
+
+await check("a teacher is never invited without a course: one by one, in a list, sent again, or by taking the last one off", async () => {
+  const was = one("select count(*) from invitations"), no = (r, what) => code(r, 400, "courses_required", what);
+  emails.length = 0;
+  for (const body of [{}, { courseIds: [] }, { courseIds: null }, { role: undefined }]) no(await call("POST", "/invitations", "adminA", { email: "neu@x.test", role: "teacher", ...body }), JSON.stringify(body));
+  const es = await call("POST", "/invitations", "adminA", { email: "neu@x.test", role: "teacher" }, { "X-SQ-Lang": "es" });
+  expect(/al menos un curso/.test(es.json.error), show(es));
+  // A list: only the rows that name a free course of this school go out.
+  const list = await call("POST", "/invitations/bulk", "adminA", { rows: [
+    { email: "neu@x.test", role: "teacher" }, { email: "neu@x.test", role: "teacher", courseIds: [u("cB2")] }, { email: "neu@x.test", role: "teacher", courseIds: [u("cP2")] },
+    { email: "neu2@x.test", role: "teacher", courseIds: [u("cS1")] }, { email: "other@x.test", role: "staff" }] });
+  expect(list.json.results.map((r) => r.code ?? r.success).join() === "courses_required,course_not_found,course_has_teacher,true,true", show(list));
+  expect(Number(one("select count(*) from invitations")) === Number(was) + 2 && emails.length === 2, "rows / e-mails: " + emails.length);
+  expect(one("select course_ids::text from invitations where email = 'neu2@x.test' and status = 'pending' order by created_at desc limit 1").includes(u("cS1")), "the list's course");
+  // Changed to none; one from before the rule, sent again.
+  const inv = await invite(["cS2"], "neu");
+  no(await call("PUT", `/invitations/${inv.id}/courses`, "adminA", { courseIds: [] }), "changed to none");
+  const old = await invite([], "neu2");
+  no(await call("POST", `/invitations/${old.id}/send`, "adminA"), "an old one sent again");
+  const many = ok(await call("POST", "/bulk/invitations/send", "adminA", { ids: [old.id, inv.id] }), "many sent again");
+  expect(many.results.map((r) => r.code ?? "sent").join() === "courses_required,sent", show({ status: 200, json: many }));
+  // It is still good for the one who has it.
+  ok(await accept(old, "neu2"), "an old one accepted");
 });
 
 await check("from the course form: an invited teacher is chosen, moved and taken off", async () => {

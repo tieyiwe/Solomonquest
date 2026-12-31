@@ -1819,7 +1819,7 @@
     "archivedInvitations": "Archived invitations.",
     "backToDashboard": "Back to Dashboard",
     "bulkFailed": "Bulk import failed",
-    "bulkHelp": "CSV with columns <c>email</c>, <c>role</c> (teacher/staff/student/parent, defaults to student — mix roles freely in one file), <c>program</c> (program name, required for student rows), and <c>student</c> (the student's number in your school, or their full name, required for parent rows). Everyone gets an invite email, same as inviting one at a time.",
+    "bulkHelp": "CSV with columns <c>email</c>, <c>role</c> (teacher/staff/student/parent, defaults to student — mix roles freely in one file), <c>program</c> (program name, required for student rows), and <c>student</c> (the student's number in your school, or their full name, required for parent rows). Everyone gets an invite email, same as inviting one at a time. Teacher rows need <c>courses</c>: the course names or codes, separated by ; (courses without a teacher).",
     "bulkTitle": "Bulk Import Roster",
     "changeRoleFor": "Change role for {{name}}",
     "colAcceptedExpires": "Accepted / Expires",
@@ -1899,7 +1899,7 @@
     "search": "Search by name or email...",
     "selectProgram": "Select a program...",
     "selectRole": "Select role",
-    "sameProgramName": "More than one program is called {{name}}. Rename one of them first.",
+    "sameProgramName": "More than one program is called {{name}}. Rename one of them first.", "unknownCourse": "No course is called {{name}}. Check its name or code under Courses.", "sameCourseName": "More than one course is called {{name}}. Use its code instead.", "teacherNeedsCourse": "A teacher needs at least one course: fill in the courses column.",
     "sameStudentName": "More than one student is called {{name}}. Put the student's number in the file instead.",
     "selectStudent": "Select the student...",
     "sendInvitation": "Send Invitation",
@@ -2162,9 +2162,9 @@
     }
   },
   "inviteCourses": {
-    "label": "Courses they will teach (optional)",
-    "hint": "They become the teacher of these courses when they accept, and not before. You don't have to come back.",
-    "none": "There are no courses yet. You can add them to the invitation later.",
+    "label": "Courses they will teach",
+    "hint": "Choose at least one. They become the teacher of these courses when they accept, and not before. You don't have to come back.",
+    "none": "There are no courses yet. Create the course first, then invite its teacher.",
     "noMatch": "No course matches.",
     "taught": "Already taught by {{name}}",
     "alsoInvited": "Also on the invitation of {{email}}: whoever accepts first gets it.",
@@ -2176,6 +2176,6 @@
     "choose": "Choose their courses",
     "invitedOption": "Invited: {{email}}",
     "invitedNote": "Not here yet. They become the teacher of this course when they accept their invitation.",
-    "notSavedOnCourse": "The course is saved, but not its invited teacher."
+    "notSavedOnCourse": "The course is saved, but not its invited teacher.", "allTaught": "Every course already has a teacher. Create a course, or take the teacher off one, then invite.", "go": "Open Courses", "need": "Choose at least one course to send the invitation."
   }
 }

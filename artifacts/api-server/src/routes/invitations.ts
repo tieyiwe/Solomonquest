@@ -20,7 +20,7 @@ import { isSuspendedIn, MEMBER_SUSPENDED } from "../lib/memberSuspensions";
 import { must } from "../lib/must";
 import { isHiddenProgram, PROGRAM_DELETED, withoutHiddenCourses } from "../lib/deletedPrograms";
 import { claimPendingPriorGrades } from "../lib/priorGrades";
-import { COURSES_TEACHER_ONLY, coursesOf, giveInvitedCourses, INVITE_NOT_OPEN, invitedCourseIds, openTeacherInvites, readInviteCourses, takeBackCourses, tellCoursesLeft, tellInvitedTeacher, writeInviteCourses, type GivenCourses } from "../lib/teacherInvites";
+import { COURSES_REQUIRED, COURSES_TEACHER_ONLY, coursesOf, giveInvitedCourses, INVITE_NOT_OPEN, invitedCourseIds, openTeacherInvites, readInviteCourses, takeBackCourses, tellCoursesLeft, tellInvitedTeacher, writeInviteCourses, type GivenCourses } from "../lib/teacherInvites";
 import { inTurn } from "../lib/checkoutGuard";
 
 const router: IRouter = Router();
@@ -100,6 +100,8 @@ export async function createInvitation(params: CreateInviteParams): Promise<Crea
   if (!validRoles.includes(role)) {
     return { ok: false, email, error: `Invalid role "${role}"` };
   }
+
+  if (role === "teacher" && !courseIds?.length) return { ok: false, email, ...COURSES_REQUIRED };
 
   if (programId && role !== "student") {
     return { ok: false, email, error: "programId only applies to student invitations" };
@@ -500,7 +502,7 @@ router.post(
       }
 
       const { rows } = req.body as {
-        rows?: { email?: string; role?: string; programId?: string; studentId?: string }[];
+        rows?: { email?: string; role?: string; programId?: string; studentId?: string; courseIds?: unknown }[];
       };
 
       if (!Array.isArray(rows) || rows.length === 0) {
@@ -521,11 +523,18 @@ router.post(
       // limit than a plain create-user route ever would.
       for (const row of rows) {
         const email = (row.email ?? "").trim().toLowerCase();
+        const role = row.role ?? "student";
+        const chosen = role === "teacher" ? await readInviteCourses(schoolId, email, row.courseIds) : { ok: true as const, ids: undefined };
+        if (!chosen.ok) {
+          results.push({ email, success: false, ...chosen.body });
+          continue;
+        }
         const result = await createInvitation({
           email,
-          role: row.role ?? "student",
+          role,
           programId: row.programId,
           studentId: row.studentId,
+          courseIds: chosen.ids,
           schoolId,
           invitedBy: userId ?? "",
           ownEmails,
@@ -645,6 +654,11 @@ router.post(
         res.status(409).json(PROGRAM_CLOSED.enroll);
         return;
       }
+      // One from before courses had to be chosen, or whose last one went to somebody else.
+      if (invitation.role === "teacher" && !invitedCourseIds(invitation).length) {
+        res.status(400).json(COURSES_REQUIRED);
+        return;
+      }
       const place = await takeInvitation(schoolId);
       if (place.refused) {
         res.status(409).json(place.refused);
@@ -724,6 +738,10 @@ router.put(
         const chosen = await readInviteCourses(schoolId, String(invitation.email), (req.body as { courseIds?: unknown } | undefined)?.courseIds ?? []);
         if (!chosen.ok) {
           res.status(chosen.status).json(chosen.body);
+          return;
+        }
+        if (!chosen.ids.length) {
+          res.status(400).json(COURSES_REQUIRED);
           return;
         }
         if (!(await writeInviteCourses(id, schoolId, chosen.ids))) {

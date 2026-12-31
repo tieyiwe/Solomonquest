@@ -26,6 +26,8 @@ export const COURSE_NOT_HERE = { code: "course_not_found", error: "One of these 
 export const COURSE_HAS_TEACHER = { code: "course_has_teacher", error: "One of these courses already has a teacher. Take the teacher off the course first, or leave it out." } as const;
 export const COURSES_TEACHER_ONLY = { code: "courses_teacher_only", error: "Courses can only be chosen for a teacher's invitation." } as const;
 export const COURSES_INVALID = { code: "courses_invalid", error: "Choose the courses from the list (50 at most)." } as const;
+/** The school's rule: nobody is invited to teach nothing. */
+export const COURSES_REQUIRED = { code: "courses_required", error: "Choose at least one course for this teacher before inviting them." } as const;
 export const INVITE_NOT_OPEN = { code: "invitation_not_open", error: "This invitation has been used or has ended, so its courses can't be changed." } as const;
 
 const MAX_COURSES = 50;

@@ -794,7 +794,7 @@ function UserTable({
   const nameOf = (u: UserLike) => `${u.firstName ?? ""} ${u.lastName ?? ""}`.trim() || u.email || t("admin.users.user");
   // What they are and what each role allows are chosen together, then confirmed.
   const rolesButton = (user: UserLike) => (
-    <Button variant="outline" size="sm" className="h-9 gap-1.5 text-xs" onClick={() => setRolesOf({ id: user.id, name: nameOf(user) })} aria-label={t("roles.dialog.editFor", { name: nameOf(user) })} data-testid={`roles-edit-${user.id}`}>
+    <Button variant="outline" size="sm" className="h-auto min-h-9 max-w-full gap-1.5 py-1.5 text-xs" onClick={() => setRolesOf({ id: user.id, name: nameOf(user) })} aria-label={t("roles.dialog.editFor", { name: nameOf(user) })} data-testid={`roles-edit-${user.id}`}>
       <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />{t("roles.dialog.edit")}
     </Button>
   );
@@ -842,7 +842,7 @@ function UserTable({
               </div>
               <RowActions user={user} onViewDetails={open} />
             </div>
-            <div className="flex flex-wrap items-center justify-between gap-2 pl-[5rem]">
+            <div className="flex flex-wrap items-center justify-between gap-2 pl-[min(5rem,22vw)]">
               <MessagePersonButton target={messageTarget(user)} />
               {rolesButton(user as UserLike)}
               <TestModeToggle
@@ -1002,6 +1002,10 @@ function InviteButton({
       toast.error(t("admin.users.needStudent"));
       return;
     }
+    if (role === "teacher" && !courseIds.length) {
+      toast.error(t("admin.inviteCourses.need"));
+      return;
+    }
     setLoading(true);
     try {
       const { data: { session } } = await supabase.auth.getSession();
@@ -1016,7 +1020,7 @@ function InviteButton({
           role,
           programId: role === "student" && programId ? programId : undefined,
           studentId: role === "parent" && studentId ? studentId : undefined,
-          courseIds: role === "teacher" && courseIds.length ? courseIds : undefined,
+          courseIds: role === "teacher" ? courseIds : undefined,
         }),
       });
       if (!res.ok) {
@@ -1116,7 +1120,8 @@ function InviteButton({
               loading ||
               !email.trim() ||
               (role === "student" && !programId) ||
-              (role === "parent" && !studentId)
+              (role === "parent" && !studentId) ||
+              (role === "teacher" && !courseIds.length)
             }
           >
             {loading ? (
@@ -1152,15 +1157,16 @@ function BulkImportButton({ onImported }: { onImported: () => void }) {
   const [open, setOpen] = useState(false);
   const [fileName, setFileName] = useState("");
   const [rows, setRows] = useState<
-    { email: string; role: string; programName?: string; studentIdentifier?: string }[]
+    { email: string; role: string; programName?: string; studentIdentifier?: string; courseNames?: string[] }[]
   >([]);
   const [parseError, setParseError] = useState("");
   const [importing, setImporting] = useState(false);
   const [results, setResults] = useState<BulkImportRowResult[] | null>(null);
   const { data: programs, isError: programsFailed, refetch: refetchPrograms } = useListPrograms({ query: { enabled: open } });
   const { data: students, isError: studentsFailed, refetch: refetchStudents } = useListUsers({ role: "student" }, { query: { enabled: open } });
+  const { data: courses, isError: coursesFailed, refetch: refetchCourses } = useListCourses(undefined, { query: { enabled: open } as never });
   // Names in the file are looked up in these: without them every row would be refused.
-  const listsFailed = (programsFailed && !programs) || (studentsFailed && !students);
+  const listsFailed = (programsFailed && !programs) || (studentsFailed && !students) || (coursesFailed && !courses);
   const picked = useLatest();
 
   const parseCsv = (text: string) => {
@@ -1175,6 +1181,7 @@ function BulkImportButton({ onImported }: { onImported: () => void }) {
     const roleIdx = header.indexOf("role");
     const programIdx = header.indexOf("program");
     const studentIdx = header.indexOf("student");
+    const coursesIdx = header.indexOf("courses");
     if (emailIdx === -1) {
       setParseError(t("admin.users.needEmailColumn"));
       setRows([]);
@@ -1188,6 +1195,7 @@ function BulkImportButton({ onImported }: { onImported: () => void }) {
         role: (roleIdx !== -1 ? cols[roleIdx] : "") || "student",
         programName: programIdx !== -1 ? cols[programIdx] : undefined,
         studentIdentifier: studentIdx !== -1 ? cols[studentIdx] : undefined,
+        courseNames: coursesIdx !== -1 ? (cols[coursesIdx] ?? "").split(";").map((c) => c.trim()).filter(Boolean) : undefined,
       };
     }).filter((r) => r.email);
 
@@ -1236,6 +1244,20 @@ function BulkImportButton({ onImported }: { onImported: () => void }) {
       const studentByName = new Map(
         (students ?? []).map((s) => [nameOf(s), s.id])
       );
+      // A course by its code, else by its name when only one has it.
+      const courseCalled = (name: string) => {
+        const is = (v: string | null | undefined) => (v ?? "").trim().toLowerCase() === name.toLowerCase();
+        const byCode = (courses ?? []).filter((c) => is(c.code));
+        return byCode.length ? byCode : (courses ?? []).filter((c) => is(c.title));
+      };
+      const courseProblem = (names: string[] | undefined) => {
+        if (!names?.length) return t("admin.users.teacherNeedsCourse");
+        for (const name of names) {
+          const found = courseCalled(name).length;
+          if (found !== 1) return t(found ? "admin.users.sameCourseName" : "admin.users.unknownCourse", { name });
+        }
+        return null;
+      };
       const unclear: BulkImportRowResult[] = [];
       const payloadRows = rows.flatMap((r) => {
         const identifier = r.studentIdentifier?.replace(/\s+/g, " ").toLowerCase();
@@ -1244,7 +1266,9 @@ function BulkImportButton({ onImported }: { onImported: () => void }) {
             ? t("admin.users.sameStudentName", { name: r.studentIdentifier })
             : r.role === "student" && r.programName && samePrograms.has(r.programName.toLowerCase())
               ? t("admin.users.sameProgramName", { name: r.programName })
-              : null;
+              : r.role === "teacher"
+                ? courseProblem(r.courseNames)
+                : null;
         if (why) {
           unclear.push({ email: r.email, success: false, error: why });
           return [];
@@ -1257,6 +1281,7 @@ function BulkImportButton({ onImported }: { onImported: () => void }) {
             r.role === "parent" && identifier
               ? studentById.get(numberKey(identifier)) ?? studentByName.get(identifier)
               : undefined,
+          courseIds: r.role === "teacher" ? r.courseNames!.map((name) => courseCalled(name)[0].id) : undefined,
         };
       });
       if (!payloadRows.length) {
@@ -1325,7 +1350,7 @@ function BulkImportButton({ onImported }: { onImported: () => void }) {
             </p>
           )}
           {parseError && <p className="text-sm text-destructive" role="alert">{parseError}</p>}
-          {listsFailed && <LoadFailed onRetry={() => { void refetchPrograms(); void refetchStudents(); }} />}
+          {listsFailed && <LoadFailed onRetry={() => { void refetchPrograms(); void refetchStudents(); void refetchCourses(); }} />}
 
           {results && (
             <div className="max-h-56 overflow-y-auto space-y-1 border rounded-lg p-2">
@@ -1350,7 +1375,7 @@ function BulkImportButton({ onImported }: { onImported: () => void }) {
           <Button
             className="w-full"
             onClick={handleImport}
-            disabled={importing || !programs || !students || rows.length === 0 || !!parseError || !!results}
+            disabled={importing || !programs || !students || !courses || rows.length === 0 || !!parseError || !!results}
           >
             {importing && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
             {results ? t("admin.users.done") : rows.length ? t("admin.users.importN", { count: rows.length }) : t("admin.users.importPeople")}

@@ -83,7 +83,7 @@
       "title": "Crea periodos y cursos y asigna docentes",
       "summary": "Organiza el año en periodos y crea cada curso en el periodo correcto con su docente.",
       "before": [
-        "Los docentes están invitados (puedes crear el curso sin docente y asignarlo después).",
+        "Aún no necesitas a los docentes: crea primero los cursos y después invita a cada docente con sus cursos.",
         "Los programas existen, si el curso pertenece a uno."
       ],
       "steps": [
@@ -139,13 +139,14 @@
       "title": "Invita a docentes, personal y estudiantes",
       "summary": "Envía a cada persona una invitación por correo y sigue quién la aceptó.",
       "before": [
+        "Para docentes: los cursos que van a impartir ya están creados y aún no tienen docente.",
         "Tienes el correo de cada persona.",
         "Para estudiantes: el programa al que se unen existe y está Activo."
       ],
       "steps": [
         { "action": "Abre Usuarios y elige la pestaña: Docentes, Estudiantes o Personal. El botón de invitación cambia según la pestaña.", "where": "Usuarios" },
         { "action": "Toca Invitar docente, Invitar estudiante o Invitar a personal." },
-        { "action": "Escribe su correo. Para un estudiante, elige también el Programa; quedará inscrito en sus cursos. Para un docente, también puedes marcar los cursos que va a impartir.", "tip": "El docente recibe esos cursos en el momento en que acepta, no antes, y los ve la primera vez que entra. No tienes que volver al curso. Un curso que ya tiene docente no se puede marcar: quítale primero el docente." },
+        { "action": "Escribe su correo. Para un estudiante, elige también el Programa; quedará inscrito en sus cursos. Para un docente, marca al menos un curso que va a impartir: sin eso, la invitación no se puede enviar.", "tip": "El docente recibe esos cursos en el momento en que acepta, no antes, y los ve la primera vez que entra. No tienes que volver al curso. Un curso que ya tiene docente no se puede marcar: quítale primero el docente." },
         { "action": "Toca Enviar invitación. Recibirá un correo con un enlace para crear su cuenta." },
         { "action": "Síguela en la pestaña Invitaciones: cada una aparece como Pendiente, Aceptado o Vencido.", "where": "Usuarios > Invitaciones", "tip": "Los nuevos estudiantes se postulan por Admisiones: confirman su correo con un código y reciben su cuenta cuando apruebas. Invitar estudiante es para quien no necesita postularse, como los traslados." }
       ],
@@ -182,6 +183,7 @@
         "Los nuevos estudiantes aparecen en Usuarios > Invitaciones como Pendientes."
       ],
       "problems": [
+        { "q": "¿Puedo invitar a docentes de forma masiva?", "a": "Sí, con la opción de carga masiva de Usuarios: agrega una columna role (teacher) y una columna courses con los nombres o códigos de los cursos, separados por ;. Cada docente necesita al menos un curso que aún no tenga docente." },
         { "q": "Todas las filas dicen que el programa no existe.", "a": "La columna program debe coincidir exactamente con el nombre de un programa. Revisa la ortografía y los espacios." },
         { "q": "¿Puedo invitar a padres de forma masiva?", "a": "Sí, con la opción de carga masiva de Usuarios: agrega una columna role (parent) y una columna student con el ID o el nombre completo del estudiante." }
       ]

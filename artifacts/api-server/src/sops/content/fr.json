@@ -83,7 +83,7 @@
       "title": "Créer les périodes et les cours, et attribuer les enseignants",
       "summary": "Découpez l'année en périodes, puis créez chaque cours dans la bonne période avec son enseignant.",
       "before": [
-        "Les enseignants sont invités (un cours peut être créé sans enseignant et attribué plus tard).",
+        "Vous n'avez pas encore besoin des enseignants : créez d'abord les cours, puis invitez chaque enseignant avec ses cours.",
         "Les programmes existent si le cours en fait partie."
       ],
       "steps": [
@@ -139,13 +139,14 @@
       "title": "Inviter enseignants, personnel et élèves",
       "summary": "Envoyez une invitation par e-mail à chaque personne et suivez qui l'a acceptée.",
       "before": [
+        "Pour les enseignants : leurs cours sont créés et n'ont pas encore d'enseignant.",
         "Vous avez l'adresse e-mail de chaque personne.",
         "Pour les élèves : le programme qu'ils rejoignent existe et est Actif."
       ],
       "steps": [
         { "action": "Ouvrez Utilisateurs et choisissez l'onglet : Enseignants, Élèves ou Personnel. Le bouton d'invitation suit l'onglet.", "where": "Utilisateurs" },
         { "action": "Touchez Inviter un enseignant, Inviter un élève ou Inviter un membre du personnel." },
-        { "action": "Saisissez l'adresse e-mail. Pour un élève, choisissez aussi le Programme ; il sera inscrit à ses cours. Pour un enseignant, vous pouvez aussi cocher les cours qu'il enseignera.", "tip": "L'enseignant reçoit ces cours au moment où il accepte, pas avant, et les voit dès sa première connexion. Vous n'avez pas à revenir sur le cours. Un cours qui a déjà un enseignant ne peut pas être coché : retirez-lui d'abord son enseignant." },
+        { "action": "Saisissez l'adresse e-mail. Pour un élève, choisissez aussi le Programme ; il sera inscrit à ses cours. Pour un enseignant, cochez au moins un cours qu'il enseignera : sans cela, l'invitation ne peut pas être envoyée.", "tip": "L'enseignant reçoit ces cours au moment où il accepte, pas avant, et les voit dès sa première connexion. Vous n'avez pas à revenir sur le cours. Un cours qui a déjà un enseignant ne peut pas être coché : retirez-lui d'abord son enseignant." },
         { "action": "Touchez Envoyer l'invitation. La personne reçoit un e-mail avec un lien pour créer son compte." },
         { "action": "Suivez-la dans l'onglet Invitations : chacune est En attente, Accepté ou Expiré.", "where": "Utilisateurs > Invitations", "tip": "Les nouveaux élèves postulent via les Admissions : ils confirment leur e-mail avec un code et reçoivent leur compte quand vous acceptez. Inviter un élève sert à ceux qui n'ont pas à postuler, comme les transferts." }
       ],
@@ -182,6 +183,7 @@
         "Les nouveaux élèves apparaissent dans Utilisateurs > Invitations, En attente."
       ],
       "problems": [
+        { "q": "Puis-je inviter des enseignants en masse ?", "a": "Oui, avec l'option d'import groupé d'Utilisateurs : ajoutez une colonne role (teacher) et une colonne courses avec les noms ou codes des cours, séparés par ;. Chaque enseignant a besoin d'au moins un cours encore sans enseignant." },
         { "q": "Toutes les lignes disent que le programme est inconnu.", "a": "La colonne program doit reprendre exactement le nom d'un programme. Vérifiez l'orthographe et les espaces." },
         { "q": "Puis-je inviter des parents en masse ?", "a": "Oui, avec l'option d'import groupé d'Utilisateurs : ajoutez une colonne role (parent) et une colonne student avec l'identifiant ou le nom complet de l'élève." }
       ]

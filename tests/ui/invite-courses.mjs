@@ -38,9 +38,12 @@ export async function inviteCoursesJourneys(env) {
         await box.locator("input[type=email]").fill(mail);
         const pick = box.getByTestId("invite-courses");
         await pick.waitFor({ timeout: 8000 });
+        const go = box.getByRole("button", { name: send });
+        expect(await go.isDisabled(), "it can be sent without a course");
         const search = pick.locator("input:not([type=checkbox])");
         if (await search.count()) await search.first().fill("Qxalpha");
         await pick.locator("label", { hasText: "Qxalpha Greek" }).click();
+        expect(!(await go.isDisabled()), "with a course chosen it can't be sent");
         await shot(page, "1");
         await audit(page, admin, "inviting", { phone });
         await box.getByRole("button", { name: send }).click();
@@ -144,5 +147,30 @@ export async function inviteCoursesJourneys(env) {
       await page.waitForTimeout(600);
       expect(/will appear/i.test(await card.innerText()), `it says: ${(await card.innerText()).slice(0, 300)}`);
     } catch (e) { console.log(e.message.slice(0, 1800)); for (const p of c.pages()) await p.screenshot({ path: path.join(SHOTS, "invite-courses-stuck-noclass.png") }).catch(() => {}); throw e; } finally { await c.close(); wipe(); }
+  });
+
+  await check("invited teacher: a CSV of teachers needs their courses, by name or code; the rows that can't be read say why and the others go", async () => {
+    const mails = ["qx-csv1@x.test", "qx-csv2@x.test", "qx-csv3@x.test"], wipe = () => sql(`delete from invitations where email like 'qx-csv%@x.test'; delete from courses where id in ('${C1}', '${C2}')`);
+    wipe();
+    sql(`insert into courses (id, school_id, title, code, is_published) values ('${C1}', '${u("sA")}', 'Qxalpha Greek', null, true), ('${C2}', '${u("sA")}', 'Qxbeta Hebrew', 'QX-22', true)`);
+    const c = await newContext("iPhone SE", { lang: "en" });
+    try {
+      await signInScript(c, "adminA");
+      const page = await newPage(c);
+      await page.goto(`${BASE}/dashboard/admin/users`, { waitUntil: "load" });
+      await settle(page, 1000);
+      await page.getByRole("button", { name: /import csv/i }).filter({ visible: true }).first().click();
+      const box = page.getByRole("dialog");
+      await box.locator("input[type=file]").setInputFiles({ name: "t.csv", mimeType: "text/csv", buffer: Buffer.from(`email,role,courses\n${mails[0]},teacher,qxalpha greek; qx-22\n${mails[1]},teacher,\n${mails[2]},teacher,Qx Nowhere\n`) });
+      const go = box.locator("button").filter({ hasText: /import|invite|send/i }).last();
+      await page.waitForTimeout(1500);
+      await go.click();
+      await box.getByTestId("invite-row-result").nth(2).waitFor({ timeout: 10000 });
+      const said = await box.innerText();
+      expect(/needs at least one course/i.test(said) && /No course is called Qx Nowhere/.test(said), said.slice(0, 700));
+      await audit(page, c, "the results", { phone: true });
+      const ids = JSON.parse(sql(`select json_object_agg(email, course_ids) from invitations where email like 'qx-csv%@x.test'`));
+      expect(Object.keys(ids).join() === mails[0] && ids[mails[0]].length === 2, JSON.stringify(ids));
+    } finally { await c.close(); wipe(); }
   });
 }

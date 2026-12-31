@@ -86,7 +86,7 @@ export const adminGuides: Guide[] = [
         table("tbl", ["Name", "Email", "Role", "Actions"], [["Daniel Reyes", "daniel@westbrook.edu", "Teacher", "View As"]]),
         dialog("d", "Invite Teacher", [
           field("email", "Email Address", undefined, "teacher@school.edu"),
-          field("teach", "Courses they will teach (optional)", undefined, "Algebra I"),
+          field("teach", "Courses they will teach", undefined, "Algebra I"),
           row([btn("c", "Cancel", "outline"), btn("send", "Send Invitation", "primary", "send")], "end"),
         ]),
         toast("ok", "Invitation sent"),
@@ -105,7 +105,7 @@ export const adminGuides: Guide[] = [
       { title: "Pick the tab", text: "Choose Teachers, Students or Staff. The invite button matches the tab.", target: "utabs:0" },
       { title: "Invite", text: "Tap Invite Teacher (or Invite Student / Staff Member).", target: "inv" },
       { title: "Their email", text: "Type their email address. For students you also pick a Program, and they're enrolled in its courses.", target: "email", set: { d: { open: true }, email: { value: "grace@westbrook.edu" } } },
-      { title: "Their courses", text: "Tick the courses a new teacher will teach. They get them the moment they accept, so you don't have to come back.", target: "teach", set: { teach: { value: "Algebra I, Geometry" } }, tip: "You can change them later under Invitations, or pick the invited teacher in the course itself." },
+      { title: "Their courses", text: "Tick at least one course a new teacher will teach. They get it the moment they accept, so you don't have to come back.", target: "teach", set: { teach: { value: "Algebra I, Geometry" } }, tip: "You can change them later under Invitations, or pick the invited teacher in the course itself." },
       { title: "Send", text: "Tap Send Invitation. They get an email with a link to create their account.", target: "send", set: { d: { open: false }, ok: { open: true } } },
       { title: "Track it", text: "The Invitations tab shows Pending, Accepted or Expired for each one.", screen: "inv", target: "itbl:0:2", tip: "Many people at once? Use Bulk Import with a CSV." },
     ],

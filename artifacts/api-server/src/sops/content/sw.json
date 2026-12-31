@@ -83,7 +83,7 @@
       "title": "Unda mihula na kozi na uwapangie walimu",
       "summary": "Gawa mwaka katika mihula, kisha unda kila kozi kwenye muhula sahihi pamoja na mwalimu wake.",
       "before": [
-        "Walimu wamealikwa (kozi inaweza kuundwa bila mwalimu na kupangiwa baadaye).",
+        "Bado huhitaji walimu: unda kozi kwanza, kisha mwalike kila mwalimu pamoja na kozi zake.",
         "Programu zipo, ikiwa kozi ni sehemu ya mojawapo."
       ],
       "steps": [
@@ -139,13 +139,14 @@
       "title": "Alika walimu, wafanyakazi na wanafunzi",
       "summary": "Mtumie kila mtu mwaliko kwa barua pepe na ufuatilie nani amekubali.",
       "before": [
+        "Kwa walimu: kozi watakazofundisha zimeundwa na bado hazina mwalimu.",
         "Una barua pepe ya kila mtu.",
         "Kwa wanafunzi: programu wanayojiunga nayo ipo na imewekwa Inatumika."
       ],
       "steps": [
         { "action": "Fungua Watumiaji na uchague kichupo: Walimu, Wanafunzi au Wafanyakazi. Kitufe cha kualika hufuata kichupo.", "where": "Watumiaji" },
         { "action": "Gusa Alika mwalimu, Alika mwanafunzi au Alika mfanyakazi." },
-        { "action": "Andika barua pepe yake. Kwa mwanafunzi, chagua pia Programu; atasajiliwa kwenye kozi zake. Kwa mwalimu, unaweza pia kuweka alama kwenye kozi atakazofundisha.", "tip": "Mwalimu anapata kozi hizo mara tu anapokubali, si kabla, na anaziona anapoingia kwa mara ya kwanza. Huhitaji kurudi kwenye kozi. Kozi yenye mwalimu haiwezi kuwekwa alama: mwondoe mwalimu huyo kwanza." },
+        { "action": "Andika barua pepe yake. Kwa mwanafunzi, chagua pia Programu; atasajiliwa kwenye kozi zake. Kwa mwalimu, weka alama kwenye angalau kozi moja atakayofundisha: bila hivyo mwaliko hauwezi kutumwa.", "tip": "Mwalimu anapata kozi hizo mara tu anapokubali, si kabla, na anaziona anapoingia kwa mara ya kwanza. Huhitaji kurudi kwenye kozi. Kozi yenye mwalimu haiwezi kuwekwa alama: mwondoe mwalimu huyo kwanza." },
         { "action": "Gusa Tuma mwaliko. Atapokea barua pepe yenye kiungo cha kuunda akaunti." },
         { "action": "Fuatilia kwenye kichupo cha Mialiko: kila mmoja unaonyesha Inasubiri, Imekubaliwa au Imeisha muda.", "where": "Watumiaji > Mialiko", "tip": "Wanafunzi wapya huomba kupitia Udahili: huthibitisha barua pepe zao kwa nambari maalum na hupata akaunti unapoidhinisha. Alika mwanafunzi ni kwa wanafunzi wasiohitaji kuomba, kama wanaohamia." }
       ],
@@ -182,6 +183,7 @@
         "Wanafunzi wapya wanaonekana kwenye Watumiaji > Mialiko kama wanaosubiri."
       ],
       "problems": [
+        { "q": "Ninaweza kualika walimu kwa wingi?", "a": "Ndiyo, kwa chaguo la kualika kwa wingi kwenye Watumiaji: ongeza safu wima ya role (teacher) na ya courses yenye majina au misimbo ya kozi, ikitenganishwa kwa ;. Kila mwalimu anahitaji angalau kozi moja ambayo bado haina mwalimu." },
         { "q": "Kila safu inasema programu haijulikani.", "a": "Safu wima ya program lazima ilingane kabisa na jina la programu. Kagua tahajia na nafasi." },
         { "q": "Ninaweza kualika wazazi kwa wingi?", "a": "Ndiyo, kwa chaguo la kualika kwa wingi kwenye Watumiaji: ongeza safu wima ya role (parent) na ya student yenye kitambulisho au jina kamili la mwanafunzi." }
       ]

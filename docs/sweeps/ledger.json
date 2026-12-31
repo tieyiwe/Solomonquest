@@ -3804,7 +3804,10 @@
   "A check on the request, and work the server does without one": null,
   "A new table filled from an old one without its dates": null,
   "A window that is drawn, announced and works by keyboard, but is dead to a finger": null,
-  "Tests that pick the n-th tab": null
+  "Tests that pick the n-th tab": null,
+  "A test that keeps \"today\" from its start, or dates its rows at midnight": null,
+  "An extra read on a page, with nothing said when it fails": null,
+  "A CI step tied to a number that changes": null
  },
  "runs": [
   {

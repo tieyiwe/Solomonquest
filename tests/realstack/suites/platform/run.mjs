@@ -212,7 +212,7 @@ await check("limits: students, courses and schools per person; nobody already th
   ok(await call("POST", "/invitations", "adminA", { email: "n1@x.test", role: "student", programId: "progA" }), "the last place");
   const full = await call("POST", "/invitations", "adminA", { email: "n2@x.test", role: "student", programId: "progA" });
   expect(full.status === 409 && full.json.code === "student_limit", show(full));
-  ok(await call("POST", "/invitations", "adminA", { email: "n3@x.test", role: "teacher" }), "a teacher isn't a student");
+  ok(await call("POST", "/invitations", "adminA", { email: "n3@x.test", role: "staff" }), "staff aren't students");
   ok(await call("POST", "/invitations", "adminB", { email: "n4@x.test", role: "student", programId: "progB" }), "Beta has room");
   await set("maxStudentsPerSchool", 1);
   ok(await call("GET", "/courses", "s1"), "a student of a school above the limit");
@@ -235,10 +235,10 @@ await check("limits: students, courses and schools per person; nobody already th
 await check("invitations a day: single, list, import, sent again, held and parents all count; the ones that fit go, the rest say why; each school has its own", async () => {
   const mails = () => emails.length;
   const used = (s = "sA") => Number(one(`select coalesce(sum(used), 0) from daily_use where kind = 'invitations' and school_id = '${u(s)}'`));
-  const inv = (email, extra = {}) => call("POST", "/invitations", "adminA", { email, role: "teacher", ...extra });
+  const inv = (email, extra = {}) => call("POST", "/invitations", "adminA", { email, role: "staff", ...extra });
   await set("maxInvitationsPerDay", 3);
   // A list of five from two admins at the same moment: three e-mails in all.
-  const list = (who, k) => call("POST", "/invitations/bulk", who, { rows: Array.from({ length: 5 }, (_, i) => ({ email: `${k}${i}@x.test`, role: "teacher" })) });
+  const list = (who, k) => call("POST", "/invitations/bulk", who, { rows: Array.from({ length: 5 }, (_, i) => ({ email: `${k}${i}@x.test`, role: "staff" })) });
   const [a, b] = await Promise.all([list("adminA", "la"), list("mAdm", "lb")]);
   expect(a.status === 207 && b.status === 207 && a.json.succeeded + b.json.succeeded === 3 && mails() === 3 && used() === 3, `${a.json?.succeeded} + ${b.json?.succeeded}, ${mails()} e-mails, counted ${used()}`);
   const refused = [...a.json.results, ...b.json.results].filter((r) => !r.success);
@@ -247,7 +247,7 @@ await check("invitations a day: single, list, import, sent again, held and paren
   const single = await inv("one@x.test");
   expect(single.status === 409 && single.json.code === "invitation_limit" && single.json.limit === 3 && single.json.left === 0 && Date.parse(single.json.resetAt) > Date.now() && Date.parse(single.json.resetAt) % 86_400_000 === 0, show(single));
   // In the reader's language.
-  const es = await call("POST", "/invitations", "adminA", { email: "one@x.test", role: "teacher" }, { "X-SQ-Lang": "es" });
+  const es = await call("POST", "/invitations", "adminA", { email: "one@x.test", role: "staff" }, { "X-SQ-Lang": "es" });
   expect(/Hoy quedan 0/.test(es.json.error), show(es));
   // Sent again, one and many; an import; an imported student's parent, for a student who is here already.
   const first = one(`select id from invitations where school_id = '${u("sA")}' limit 1`);
@@ -269,7 +269,7 @@ await check("invitations a day: single, list, import, sent again, held and paren
   const later = ok(await call("POST", "/bulk/invitations/send", "adminA", { ids: [held.results[0].invitationId] }), "send held");
   expect(later.results[0].code === "invitation_limit" && one(`select email_status from invitations where email = 'imp1@x.test'`) === "held", "it is not waiting any more: " + JSON.stringify(later));
   // The other school of the same person has its own day.
-  ok(await call("POST", "/invitations", "adminB", { email: "beta@x.test", role: "teacher" }), "Beta");
+  ok(await call("POST", "/invitations", "adminB", { email: "beta@x.test", role: "staff" }), "Beta");
   expect(used("sB") === 1, "Beta's count");
   // The next day.
   sql(`update daily_use set day = day - 1`);
@@ -284,7 +284,7 @@ await check("invitations a day: single, list, import, sent again, held and paren
 await check("invitations a day: one that didn't leave gives its place back; without the count (no answer, SQL not run) nobody is held up; the usual limit doesn't stop a school's first day", async () => {
   expect(ok(await call("GET", PLATFORM, "super"), "settings").maxInvitationsPerDay === 3000, "the usual limit");
   await set("maxInvitationsPerDay", 1);
-  const inv = (email) => call("POST", "/invitations", "adminA", { email, role: "teacher" });
+  const inv = (email) => call("POST", "/invitations", "adminA", { email, role: "staff" });
   globalThis.__mailDown = true;
   let r; try { r = ok(await inv("down@x.test"), "mail down"); } finally { globalThis.__mailDown = false; }
   expect(r.emailed === false && one(`select used from daily_use where school_id = '${u("sA")}'`) === "0", "a place was used up: " + one("select json_agg(d) from daily_use d"));

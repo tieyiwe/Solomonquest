@@ -429,7 +429,7 @@ await check("nobody gives themselves a role by inviting their own address: refus
   one(`update invitations set invited_by = '${u("adminA")}' where token = 'own-old-token-0123456789'`);
   ok(await call("POST", "/invitations/accept/own-old-token-0123456789", "adm2", {}), "another admin's invitation");
   expect(held("adm2") === "admin,teacher", `holds ${held("adm2")}`);
-  const owner = await call("POST", "/invitations", "adminA", { email: one(`select email from profiles where id = '${u("adminA")}'`), role: "teacher" });
+  const owner = await call("POST", "/invitations", "adminA", { email: one(`select email from profiles where id = '${u("adminA")}'`), role: "staff" });
   expect(owner.status === 201, `the owner: ${show(owner)}`);
 });
 

@@ -169,8 +169,8 @@ await check("closed: an invitation sent before it closed says so, joins nobody h
   expect(one(`select coalesce(school_id::text,'none') from profiles where id='${u("loner")}'`) === "none" && one(`select status from invitations where id='${id}'`) === "pending", "half joined");
   ok(await close("pOpen", "adminA", true), "open");
   ok(await call("POST", `/invitations/accept/${token}`, "loner", {}), "accept"); expect(takes("loner", "cOpen") === 1, "enrolled");
-  // A teacher's invitation has nothing to do with it.
-  ok(await call("POST", "/invitations", "adminA", { email: "orph@x.test", role: "teacher" }), "teacher", 201);
+  // A staff invitation has nothing to do with it.
+  ok(await call("POST", "/invitations", "adminA", { email: "orph@x.test", role: "staff" }), "staff", 201);
 });
 
 // ── An unpublished quiz counts in no grade ──────────────────────────────────

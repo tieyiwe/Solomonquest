@@ -239,7 +239,7 @@ await check("two tabs: a write from a tab still showing Alpha is refused (409), 
 await check("invitations: created from Beta land in Beta whatever the body says; the e-mail names Beta and links to its invitation", async () => {
   await switchTo("own", "sB");
   emails.length = 0;
-  const r = ok(await call("POST", "/invitations", "own", { email: "newteach@x.test", role: "teacher", school_id: "sA", schoolId: "sA" }), "invite", 201);
+  const r = ok(await call("POST", "/invitations", "own", { email: "newteach@x.test", role: "staff", school_id: "sA", schoolId: "sA" }), "invite", 201);
   expect(one(`select school_id from invitations where email = 'newteach@x.test'`) === u("sB"), "invitation school");
   await ctx.settle(300);
   const mail = emails.find((e) => JSON.stringify(e.to).includes("newteach@x.test"));

@@ -106,7 +106,7 @@
       "title": "Create terms and courses and assign teachers",
       "summary": "Set up the school year as terms, then create each course in the right term with its teacher.",
       "before": [
-        "Teachers are invited (a course can be created without one and assigned later).",
+        "You don't need the teachers yet: create the courses first, then invite each teacher with their courses.",
         "Programs exist if the course belongs to one."
       ],
       "steps": [
@@ -174,13 +174,14 @@
       "title": "Invite teachers, staff and students",
       "summary": "Send each person an email invitation and track who has accepted.",
       "before": [
+        "For teachers: the courses they will teach are created and have no teacher yet.",
         "You have each person's email address.",
         "For students: the program they join exists and is Active."
       ],
       "steps": [
         { "action": "Open Users and pick the tab: Teachers, Students or Staff. The invite button matches the tab.", "where": "Users", "link": "/dashboard/admin/users" },
         { "action": "Tap Invite Teacher, Invite Student or Invite Staff Member." },
-        { "action": "Type their email address. For a student, also choose the Program; they are enrolled in its courses. For a teacher, you can also tick the courses they will teach.", "tip": "The teacher gets those courses the moment they accept, not before, and sees them the first time they sign in. You don't have to come back to the course. A course that has a teacher can't be ticked: take the teacher off it first." },
+        { "action": "Type their email address. For a student, also choose the Program; they are enrolled in its courses. For a teacher, tick at least one course they will teach: the invitation can't be sent without one.", "tip": "The teacher gets those courses the moment they accept, not before, and sees them the first time they sign in. You don't have to come back to the course. A course that has a teacher can't be ticked: take the teacher off it first." },
         { "action": "Tap Send Invitation. They get an email with a link to create their account." },
         { "action": "Track it on the Invitations tab: each one shows Pending, Accepted or Expired.", "where": "Users > Invitations", "tip": "New students apply through Admissions: they confirm their email with a code and get their account when you approve. Invite Student is for students who don't need to apply, such as transfers." }
       ],
@@ -223,6 +224,7 @@
         "New students appear on Users > Invitations as Pending."
       ],
       "problems": [
+        { "q": "Can I invite teachers in bulk?", "a": "Yes, from the bulk option in Users: add a role column (teacher) and a courses column with the course names or codes, separated by ;. Each teacher needs at least one course that has no teacher yet." },
         { "q": "Every row says the program is unknown.", "a": "The program column must match a program's name exactly. Check spelling and spaces." },
         { "q": "Can I invite parents in bulk?", "a": "Yes, from the bulk option in Users: add a role column (parent) and a student column with the student's ID or full name." }
       ],

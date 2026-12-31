@@ -83,7 +83,7 @@
       "title": "Crie períodos letivos e cursos e designe professores",
       "summary": "Organize o ano em períodos letivos e crie cada curso no período certo, com seu professor.",
       "before": [
-        "Os professores foram convidados (dá para criar o curso sem professor e designar depois).",
+        "Você ainda não precisa dos professores: crie primeiro os cursos e depois convide cada professor com os cursos dele.",
         "Os programas já existem, se o curso pertencer a um."
       ],
       "steps": [
@@ -139,13 +139,14 @@
       "title": "Convide professores, funcionários e alunos",
       "summary": "Envie um convite por e-mail a cada pessoa e acompanhe quem já aceitou.",
       "before": [
+        "Para professores: os cursos que vão lecionar já foram criados e ainda não têm professor.",
         "Você tem o e-mail de cada pessoa.",
         "Para alunos: o programa em que vão entrar existe e está Ativo."
       ],
       "steps": [
         { "action": "Abra Usuários e escolha a aba: Professores, Alunos ou Funcionários. O botão de convite acompanha a aba.", "where": "Usuários" },
         { "action": "Toque em Convidar professor, Convidar aluno ou Convidar funcionário." },
-        { "action": "Digite o e-mail. Para um aluno, escolha também o Programa; ele será matriculado nos cursos desse programa. Para um professor, você também pode marcar os cursos que ele vai lecionar.", "tip": "O professor recebe esses cursos no momento em que aceita, não antes, e os vê já no primeiro acesso. Você não precisa voltar ao curso. Um curso que já tem professor não pode ser marcado: retire primeiro o professor dele." },
+        { "action": "Digite o e-mail. Para um aluno, escolha também o Programa; ele será matriculado nos cursos desse programa. Para um professor, marque pelo menos um curso que ele vai lecionar: sem isso, o convite não pode ser enviado.", "tip": "O professor recebe esses cursos no momento em que aceita, não antes, e os vê já no primeiro acesso. Você não precisa voltar ao curso. Um curso que já tem professor não pode ser marcado: retire primeiro o professor dele." },
         { "action": "Toque em Enviar convite. A pessoa recebe um e-mail com o link para criar a conta." },
         { "action": "Acompanhe na aba Convites: cada um aparece como Pendente, Aceito ou Expirado.", "where": "Usuários > Convites", "tip": "Novos alunos se candidatam por Admissões: confirmam o e-mail com um código e recebem a conta quando você aprova. Convidar aluno serve para quem não precisa se candidatar, como transferências." }
       ],
@@ -182,6 +183,7 @@
         "Os novos alunos aparecem em Usuários > Convites como Pendentes."
       ],
       "problems": [
+        { "q": "Posso convidar professores em massa?", "a": "Sim, pela opção de envio em massa em Usuários: inclua a coluna role (teacher) e a coluna courses com os nomes ou códigos dos cursos, separados por ;. Cada professor precisa de pelo menos um curso ainda sem professor." },
         { "q": "Todas as linhas dizem que o programa é desconhecido.", "a": "A coluna program precisa ter o nome exato do programa. Confira a grafia e os espaços." },
         { "q": "Posso convidar responsáveis em massa?", "a": "Sim, pela opção de envio em massa em Usuários: inclua a coluna role (parent) e a coluna student com o ID ou o nome completo do aluno." }
       ]

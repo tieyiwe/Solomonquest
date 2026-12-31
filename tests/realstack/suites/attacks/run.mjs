@@ -244,7 +244,7 @@ await check("HTML / script in names, titles, reasons and notes is escaped in eve
   sql(`update schools set name = 'Alpha ${xss.replace(/'/g, "''")}' where id = '${u("sA")}'`);
   sql(`update profiles set first_name = '${xss}' where id in ('${u("adminA")}', '${u("s1")}')`);
   emails.length = 0;
-  ok(await call("POST", "/invitations", "adminA", { email: "newkid@x.test", role: "teacher", firstName: xss, lastName: "K" }), "invite", 201);
+  ok(await call("POST", "/invitations", "adminA", { email: "newkid@x.test", role: "staff", firstName: xss, lastName: "K" }), "invite", 201);
   await call("POST", "/announcements", "adminA", { title: xss, content: xss, sendEmail: true });
   await call("POST", "/accounting/reminders/send", "adminA", { studentIds: ["s1"], note: xss, override: true });
   const le = ok(await call("POST", "/accounting/students/s1/ledger", "adminA", { kind: "payment", amountCents: 500, method: "cash", allowCredit: true, note: xss }), "pay", 201);
@@ -291,7 +291,7 @@ await check("URL inputs: video links only YouTube/Drive, no internal hosts fetch
   expect(!/^javascript:|127\.0\.0\.1/.test(p.avatar_url ?? ""), "avatar URL " + show(av) + " " + p.avatar_url);
   // Links generated for emails always point at APP_URL, whatever the request's Host / Origin says.
   emails.length = 0;
-  await raw("POST", "/invitations", { token: tokenFor("adminA"), body: { email: "hosty@x.test", role: "teacher" }, headers: { Host: "evil.test", Origin: "https://evil.test", "X-Forwarded-Host": "evil.test" } });
+  await raw("POST", "/invitations", { token: tokenFor("adminA"), body: { email: "hosty@x.test", role: "staff" }, headers: { Host: "evil.test", Origin: "https://evil.test", "X-Forwarded-Host": "evil.test" } });
   await new Promise((r) => setTimeout(r, 300));
   expect(!emails.some((e) => /evil\.test/.test(e.html ?? "")), "host header poisoning in email links");
 });

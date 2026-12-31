@@ -170,8 +170,9 @@ const pay = (a, what, body = {}) => a.by ? call("POST", `/applications/${a.id}/a
 const feeCheckout = (a, confirm = false) => a.by ? call("POST", `/applications/${a.id}/fee-checkout${confirm ? "/confirm" : ""}`, a.by, {}) : call("POST", `/guest-applications/fee-checkout${confirm ? "/confirm" : ""}`, null, { token: a.statusToken }, nextIp());
 const row = (id) => JSON.parse(one(`select row_to_json(p) from admission_payments p where application_id='${id}'`) || "null");
 const appRow = (id) => JSON.parse(one(`select row_to_json(p) from student_applications p where id='${id}'`) || "null");
-const today = new Date().toISOString().slice(0, 10);
-const summary = async () => ok(await call("GET", `/accounting/summary?from=${today}&to=${today}`, "adminA"), "summary");
+// From the day the suite began to the day it is now: a run may cross midnight.
+const today = new Date().toISOString().slice(0, 10), nowDay = () => new Date().toISOString().slice(0, 10);
+const summary = async () => ok(await call("GET", `/accounting/summary?from=${today}&to=${nowDay()}`, "adminA"), "summary");
 const byMethod = (pl) => Object.fromEntries(pl.revenueByMethod.map((m) => [m.method, m.amountCents]));
 
 // ── 1. Findings ─────────────────────────────────────────────────────────────
@@ -820,7 +821,7 @@ for (const seed of SEEDS) await check(`random sequence ${seed}: Stripe, cash, de
     expect((m.zelle ?? 0) + (m.other ?? 0) === cash, `cash in hand ${cash} but the P&L says ${(m.zelle ?? 0) + (m.other ?? 0)}. ${where}`);
     expect(pl.revenueCents === Object.values(m).reduce((t, x) => t + x, 0) && pl.revenueCents === pl.tuitionRevenueCents + pl.applicationFeesCents + pl.admissionDepositsCents + pl.donationsCents, `P&L parts don't add up ${JSON.stringify(pl).slice(0, 300)}. ${where}`);
     // The payments export is the tuition part of the P&L, line by line.
-    const csv = (await call("GET", `/accounting/export/payments?from=${today}&to=${today}`, "adminA")).text.split("\n").slice(1).map((l) => l.split(","));
+    const csv = (await call("GET", `/accounting/export/payments?from=${today}&to=${nowDay()}`, "adminA")).text.split("\n").slice(1).map((l) => l.split(","));
     const csvNet = csv.filter((c) => c[11] === "active" && (c[4] === "payment" || c[4] === "refund")).reduce((t, c) => t + Math.round(Number(c[10]) * 100), 0);
     expect(csvNet === pl.tuitionRevenueCents, `the export adds up to ${csvNet}, the P&L's tuition to ${pl.tuitionRevenueCents}. ${where}`);
     // Every deposit: on a tuition account once, or held / given back; never both.

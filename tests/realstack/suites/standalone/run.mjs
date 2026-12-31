@@ -1056,7 +1056,7 @@ await check("sweep: the enrollment fee is charged once per school even when two 
 });
 
 await check("sweep: an invitation to a school that was deleted (archived) or suspended can't be accepted", async () => {
-  const inv = ok(await call("POST", "/invitations", "adminA", { email: "tB@x.test", role: "teacher" }), "invite", 201).invitation;
+  const inv = ok(await call("POST", "/invitations", "adminA", { email: "tB@x.test", role: "staff" }), "invite", 201).invitation;
   const before = one(`select role || '|' || school_id from profiles where id='${u("tB")}'`);
   for (const state of ["deleted_at = now(), is_active = false", "is_active = false"]) {
     sql(`update schools set ${state} where id='${u("sA")}'`);
@@ -1129,7 +1129,7 @@ await check("sweep: twenty at once: approve, mark Zelle received, one ticket, on
   expect(gs.filter((x) => x.status === 201).length === 1, "ticket used " + gs.map((x) => x.status).join());
   expect(n(`select count(*) from auth.users where lower(email)='tick@x.test'`) === 1, "accounts");
   // One invitation accepted twenty times.
-  const inv = ok(await call("POST", "/invitations", "adminA", { email: "tB@x.test", role: "teacher" }), "invite", 201).invitation;
+  const inv = ok(await call("POST", "/invitations", "adminA", { email: "tB@x.test", role: "staff" }), "invite", 201).invitation;
   emails.length = 0;
   const as = await Promise.all(Array.from({ length: 20 }, () => call("POST", `/invitations/accept/${inv.token}`, "tB", {})));
   expect(as.some((x) => x.status === 200), "accepted " + as.map((x) => x.status).join());

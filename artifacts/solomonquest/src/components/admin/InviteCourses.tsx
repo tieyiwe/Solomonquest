@@ -1,3 +1,4 @@
+import { Link } from "wouter";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useListCourses } from "@workspace/api-client-react";
@@ -41,6 +42,8 @@ export function useTeacherInvitesChanged() {
 export const invitedTo = (invites: TeacherInvite[] | undefined, courseId: string | undefined) =>
   courseId ? (invites ?? []).find((i) => i.courses.some((c) => c.id === courseId)) : undefined;
 
+const CoursesLink = () => <Link href="/dashboard/admin/courses" className="font-medium text-primary underline underline-offset-2">{t("admin.inviteCourses.go")}</Link>;
+
 /**
  * The courses an invited teacher gets once they accept. One that has a teacher
  * can't be chosen (nobody's class is taken from them by an invitation); one
@@ -51,13 +54,14 @@ export function InviteCoursesPicker({ value, onChange, invitationId }: { value: 
   const { data: invites, isError: invitesFailed, refetch: refetchInvites } = useTeacherInvites();
   const [search, setSearch] = useState("");
   const all = [...(courses ?? [])].sort((a, b) => Number(!!a.teacherId) - Number(!!b.teacherId) || a.title.localeCompare(b.title));
+  const free = all.filter((c) => !c.teacherId).length;
   const shown = all.filter((c) => value.includes(c.id) || `${c.title} ${c.code ?? ""}`.toLowerCase().includes(search.trim().toLowerCase()));
   return (
     <fieldset className="min-w-0 space-y-1.5" data-testid="invite-courses">
       <legend className="mb-1.5 text-sm font-medium">{t("admin.inviteCourses.label")}</legend>
       <p className="text-xs text-muted-foreground">{t("admin.inviteCourses.hint")}</p>
       {isLoading ? <Skeleton className="h-24 w-full" /> : isError || (invitesFailed && !invites) ? <LoadFailed onRetry={() => { void refetch(); void refetchInvites(); }} /> : all.length === 0 ? (
-        <p className="rounded-md border border-dashed p-3 text-sm text-muted-foreground">{t("admin.inviteCourses.none")}</p>
+        <p className="rounded-md border border-dashed p-3 text-sm text-muted-foreground">{t("admin.inviteCourses.none")} <CoursesLink /></p>
       ) : (
         <>
           {all.length > 8 && (
@@ -93,7 +97,11 @@ export function InviteCoursesPicker({ value, onChange, invitationId }: { value: 
             })}
             {shown.length === 0 && <li className="px-3 py-2.5 text-sm text-muted-foreground">{t("admin.inviteCourses.noMatch")}</li>}
           </ul>
-          <p className="text-xs text-muted-foreground" aria-live="polite">{t("admin.inviteCourses.chosen", { count: value.length })}</p>
+          {free === 0 && !value.length ? (
+            <p className="text-sm text-warning" role="status">{t("admin.inviteCourses.allTaught")} <CoursesLink /></p>
+          ) : (
+            <p className="text-xs text-muted-foreground" aria-live="polite" data-testid="invite-courses-count">{value.length ? t("admin.inviteCourses.chosen", { count: value.length }) : t("admin.inviteCourses.need")}</p>
+          )}
         </>
       )}
     </fieldset>
@@ -138,7 +146,7 @@ function InviteCoursesForm({ invite, onClose, onSaved }: { invite: TeacherInvite
       <InviteCoursesPicker value={ids} onChange={setIds} invitationId={invite.id} />
       <DialogFooter>
         <Button variant="outline" onClick={onClose} disabled={saving}>{t("common.cancel")}</Button>
-        <Button onClick={() => void save()} disabled={saving} data-testid="invite-courses-save">
+        <Button onClick={() => void save()} disabled={saving || !ids.length} data-testid="invite-courses-save">
           {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
           {t("common.save")}
         </Button>

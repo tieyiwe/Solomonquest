@@ -1217,6 +1217,10 @@ function InviteTeacherDialog() {
       toast.error(t("admin.courses.emailRequired"));
       return;
     }
+    if (!courseIds.length) {
+      toast.error(t("admin.inviteCourses.need"));
+      return;
+    }
     setLoading(true);
     try {
       const {
@@ -1228,7 +1232,7 @@ function InviteTeacherDialog() {
           "Content-Type": "application/json",
           Authorization: `Bearer ${session?.access_token}`,
         },
-        body: JSON.stringify({ email: email.trim(), role: "teacher", courseIds: courseIds.length ? courseIds : undefined }),
+        body: JSON.stringify({ email: email.trim(), role: "teacher", courseIds }),
       });
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
@@ -1280,7 +1284,7 @@ function InviteTeacherDialog() {
           <Button variant="outline" onClick={() => setOpen(false)} disabled={loading}>
             {t("common.cancel")}
           </Button>
-          <Button onClick={handleInvite} disabled={loading}>
+          <Button onClick={handleInvite} disabled={loading || !email.trim() || !courseIds.length} data-testid="invite-teacher-send">
             {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
             {t("admin.courses.sendInvitation")}
           </Button>
