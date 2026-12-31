@@ -1,8 +1,8 @@
 import { LoadFailed } from "@/components/common/States";
 import { okJson } from "@/lib/okJson";
 import { useState, useEffect, useRef } from "react";
-import { latestFeatures } from "@/lib/roleFeatures";
-import { Link } from "wouter";
+import { useMyFeatures } from "@/lib/roleFeatures";
+import { Link, useSearch } from "wouter";
 import { TeacherLayout } from "@/components/layout/TeacherLayout";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/lib/supabase";
@@ -44,7 +44,7 @@ import { toast } from "sonner";
 import { QuizBankTools } from "@/components/quiz/QuizBankTools";
 import { HelpLink } from "@/help/components/HelpLink";
 import { useQueryClient } from "@tanstack/react-query";
-import { refreshGraded } from "@/lib/gradesChanged";
+import { refreshGraded, refusedBecause } from "@/lib/gradesChanged";
 import { t } from "@/i18n";
 import {
   ScheduleFields,
@@ -719,6 +719,7 @@ const marksOf = (a: TeacherAttempt): Record<string, string> =>
  *  and releases held-back scores. None of this had a screen before: essay
  *  answers could never be marked and held scores could never be released. */
 function AttemptsPanel({ quiz, onReleased }: { quiz: Quiz; onReleased: () => void }) {
+  const { quizzes_grade: mayGrade, quizzes_manage: mayManage } = useMyFeatures();
   const [attempts, setAttempts] = useState<TeacherAttempt[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
@@ -789,12 +790,12 @@ function AttemptsPanel({ quiz, onReleased }: { quiz: Quiz; onReleased: () => voi
         await load();
         return;
       }
-      if (!res.ok) throw new Error();
+      if (!res.ok) throw Object.assign(new Error(), { status: res.status, data: await res.json().catch(() => null) });
       toast.success(t("quiz.attempts.marksSaved"));
       refreshGraded(queryClient);
       await load();
-    } catch {
-      toast.error(t("quiz.attempts.marksError"));
+    } catch (err) {
+      toast.error(refusedBecause(err) ?? t("quiz.attempts.marksError"));
     } finally {
       setSaving(false);
     }
@@ -832,7 +833,7 @@ function AttemptsPanel({ quiz, onReleased }: { quiz: Quiz; onReleased: () => voi
 
   return (
     <div className="space-y-4" data-testid="quiz-attempts-panel">
-      {!quiz.release_scores_immediately && (
+      {!quiz.release_scores_immediately && mayManage && (
         <Card className="border-warning/40 bg-warning/5">
           <CardContent className="py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <p className="text-sm">{t("quiz.attempts.heldBack")}</p>
@@ -896,6 +897,7 @@ function AttemptsPanel({ quiz, onReleased }: { quiz: Quiz; onReleased: () => voi
                               min={0}
                               max={d.max_score ?? undefined}
                               className="w-20 h-8"
+                              disabled={!mayGrade}
                               value={marks[d.question_id] ?? ""}
                               onChange={(e) => setMarks((m) => ({ ...m, [d.question_id]: e.target.value }))}
                             />
@@ -908,7 +910,7 @@ function AttemptsPanel({ quiz, onReleased }: { quiz: Quiz; onReleased: () => voi
                         )}
                       </div>
                     ))}
-                    {a.answers_detail.some((d) => d.manual) && (
+                    {mayGrade && a.answers_detail.some((d) => d.manual) && (
                       <Button size="sm" onClick={saveMarks} disabled={saving} data-testid="quiz-save-marks">
                         {saving && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
                         {t("quiz.attempts.saveMarks")}
@@ -981,6 +983,9 @@ interface QuizDetailProps {
 }
 
 function QuizDetail({ quiz, onPublished, onDeleted }: QuizDetailProps) {
+  const features = useMyFeatures();
+  // May they change quizzes, or only read them (Role Permissions)?
+  const mayManage = features.quizzes_manage;
   const [questions, setQuestions] = useState<Question[]>([]);
   const [loadingQuestions, setLoadingQuestions] = useState(true);
   const [activeTab, setActiveTab] = useState<"questions" | "attempts" | "analytics">("questions");
@@ -1172,7 +1177,7 @@ function QuizDetail({ quiz, onPublished, onDeleted }: QuizDetailProps) {
             {quiz.attempt_limit ? t("quiz.builder.answersAfterLast") : t("quiz.builder.answersNever")}
           </p>
         </div>
-        <div className="flex flex-wrap gap-2 sm:shrink-0 sm:justify-end">
+        {mayManage && <div className="flex flex-wrap gap-2 sm:shrink-0 sm:justify-end">
           {!quiz.is_published && (
             <Button onClick={handlePublish} disabled={publishing}>
               {publishing && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
@@ -1188,7 +1193,7 @@ function QuizDetail({ quiz, onPublished, onDeleted }: QuizDetailProps) {
             <Trash2 className="h-4 w-4 mr-2" />
             {t("quiz.builder.deleteQuiz")}
           </Button>
-        </div>
+        </div>}
       </div>
 
       <DeleteWorkDialog
@@ -1220,10 +1225,10 @@ function QuizDetail({ quiz, onPublished, onDeleted }: QuizDetailProps) {
 
       {activeTab === "questions" && (
         <div className="space-y-4">
-          <QuizScheduleCard quiz={quiz} onSaved={onPublished} />
+          {mayManage && <QuizScheduleCard quiz={quiz} onSaved={onPublished} />}
 
           {/* Add question panel */}
-          <Card>
+          {mayManage && <Card>
             <CardHeader className="pb-3">
               <CardTitle className="text-sm">{t("quiz.builder.addQuestion")}</CardTitle>
             </CardHeader>
@@ -1253,10 +1258,10 @@ function QuizDetail({ quiz, onPublished, onDeleted }: QuizDetailProps) {
                 )}
               </div>
             </CardContent>
-          </Card>
+          </Card>}
 
           {/* Question banks: copy picked questions in, or draw at random per attempt */}
-          {latestFeatures().question_banks && (
+          {mayManage && features.question_banks && (
             <QuizBankTools
               quizId={quiz.id}
               courseId={quiz.course_id}
@@ -1278,7 +1283,7 @@ function QuizDetail({ quiz, onPublished, onDeleted }: QuizDetailProps) {
           ) : failed ? (
             <LoadFailed onRetry={() => setAttempt((n) => n + 1)} />
           ) : questions.length > 0 ? (
-            <div className="space-y-3">
+            <fieldset disabled={!mayManage} className="min-w-0 space-y-3">
               {questions.map((q, i) => (
                 <QuestionCard
                   key={q.id}
@@ -1290,7 +1295,7 @@ function QuizDetail({ quiz, onPublished, onDeleted }: QuizDetailProps) {
                   onMove={(dir) => moveQuestion(i, dir)}
                 />
               ))}
-            </div>
+            </fieldset>
           ) : (
             <Card className="border-dashed">
               <CardContent className="text-center py-12">
@@ -1317,6 +1322,10 @@ function QuizDetail({ quiz, onPublished, onDeleted }: QuizDetailProps) {
 
 export default function TeacherQuizBuilder() {
   const { user } = useAuth();
+  const { quizzes_manage: mayManage } = useMyFeatures();
+  // The course page, the search and the notices link to one course's quizzes, or to one quiz.
+  const linked = new URLSearchParams(useSearch());
+  const linkedCourse = linked.get("courseId"), linkedQuiz = linked.get("quizId");
   const [courses, setCourses] = useState<Course[]>([]);
   const [selectedCourseId, setSelectedCourseId] = useState<string>("");
   const [quizzes, setQuizzes] = useState<Quiz[]>([]);
@@ -1341,6 +1350,13 @@ export default function TeacherQuizBuilder() {
       .catch(() => setFailed(true))
       .finally(() => setLoadingCourses(false));
   }, [attempt]);
+  useEffect(() => {
+    if (linkedCourse && courses.some((c) => c.id === linkedCourse)) setSelectedCourseId(linkedCourse);
+  }, [linkedCourse, courses]);
+  useEffect(() => {
+    const quiz = linkedQuiz && quizzes.find((q) => q.id === linkedQuiz);
+    if (quiz) { setSelectedQuiz((cur) => cur ?? quiz); setShowCreateForm(false); }
+  }, [linkedQuiz, quizzes]);
 
   // Fetch quizzes when course changes
   useEffect(() => {
@@ -1416,7 +1432,7 @@ export default function TeacherQuizBuilder() {
               )}
             </div>
 
-            <Button
+            {mayManage && <Button
               className="w-full"
               size="sm"
               onClick={() => {
@@ -1427,7 +1443,7 @@ export default function TeacherQuizBuilder() {
             >
               <Plus className="h-4 w-4 mr-2" />
               {t("course.detail.createQuiz")}
-            </Button>
+            </Button>}
 
             <div className="space-y-1">
               {loadingQuizzes || loadingCourses ? (

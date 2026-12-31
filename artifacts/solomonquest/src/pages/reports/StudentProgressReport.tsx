@@ -1,3 +1,4 @@
+import { useMyFeatures } from "@/lib/roleFeatures";
 import { useEffect, useState } from "react";
 import { useParams } from "wouter";
 import { QuizzesWaiting } from "@/components/quiz/QuizzesWaiting";
@@ -176,6 +177,7 @@ function WorkTable({ items, kind }: { items: WorkItem[]; kind: "missing" | "late
 export default function StudentProgressReport() {
   const params = useParams<{ id: string }>();
   const { user } = useAuth();
+  const features = useMyFeatures();
   const id = params.id ?? "me";
   const [report, setReport] = useState<ProgressReport | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -246,7 +248,7 @@ export default function StudentProgressReport() {
       : user?.role === "admin" || user?.role === "super_admin"
       ? "/dashboard/admin/at-risk"
       : user?.role === "teacher"
-      ? "/dashboard/teacher/at-risk"
+      ? (features.reports ? "/dashboard/teacher/at-risk" : "/dashboard/teacher")
       : "/dashboard/student";
 
   return (

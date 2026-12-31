@@ -2,7 +2,7 @@ import { TermLine } from "@/components/courses/TermLine";
 import { pressable } from "@/lib/pressable";
 import { loadFailed } from "@/lib/okJson";
 import { useState, useRef } from "react";
-import { useMyFeatures } from "@/lib/roleFeatures";
+import { openTab, useMyFeatures } from "@/lib/roleFeatures";
 import { isVideoOrAudio, videoUploadHint, COURSE_RESOURCE_ACCEPT } from "@/lib/uploadPolicy";
 import { AnnouncementsPanel } from "@/components/AnnouncementsPanel";
 import { useParams, Link, useSearch } from "wouter";
@@ -123,7 +123,7 @@ export default function TeacherCourseDetail() {
   const courseId = params.id || "";
   const searchStr = useSearch();
   const searchParams = new URLSearchParams(searchStr);
-  const defaultTab = searchParams.get("tab") || "overview";
+  const [tab, setTab] = useState(searchParams.get("tab") || "overview");
 
   const { session, user } = useAuth();
   const bio = ((user as { bio?: string | null } | null)?.bio ?? "").trim();
@@ -165,7 +165,7 @@ export default function TeacherCourseDetail() {
   );
 
   const { data: attendance } = useGetCourseAttendance(courseId, {
-    query: { enabled: !!courseId },
+    query: { enabled: !!courseId && features.attendance },
   });
 
   const updateCourse = useUpdateCourse();
@@ -520,18 +520,18 @@ export default function TeacherCourseDetail() {
             </div>
 
             <div className="flex flex-wrap items-center gap-2 md:shrink-0">
-              <Button variant="outline" size="sm" asChild>
+              {features.assignments && features.grades && features.assignments_grade && <Button variant="outline" size="sm" asChild>
                 <Link href={`/dashboard/teacher/courses/${courseId}/assignments`}>
                   <ClipboardList className="mr-2 h-4 w-4" />
                   {t("course.detail.gradeAssignments")}
                 </Link>
-              </Button>
-              <Button variant="outline" size="sm" asChild>
+              </Button>}
+              {features.quizzes_manage && <Button variant="outline" size="sm" asChild>
                 <Link href={`/dashboard/teacher/quiz-builder?courseId=${courseId}`}>
                   <Plus className="mr-2 h-4 w-4" />
                   {t("course.detail.createQuiz")}
                 </Link>
-              </Button>
+              </Button>}
             </div>
           </div>
 
@@ -541,10 +541,10 @@ export default function TeacherCourseDetail() {
               <Users className="h-4 w-4" />
               <span className="font-medium text-foreground">{students?.length ?? "—"}</span> {t("course.detail.studentsWord", { count: students?.length || 0 })}
             </div>
-            <div className="flex items-center gap-1.5 text-sm text-muted-foreground">
+            {features.assignments && <div className="flex items-center gap-1.5 text-sm text-muted-foreground">
               <FileText className="h-4 w-4" />
               <span className="font-medium text-foreground">{assignments?.length || 0}</span> {t("course.detail.assignmentsWord", { count: assignments?.length || 0 })}
-            </div>
+            </div>}
           </div>
         </div>
 
@@ -552,7 +552,7 @@ export default function TeacherCourseDetail() {
         {features.attendance && <TakeAttendanceCard courseId={courseId} showEmpty />}
 
         {/* Tabs */}
-        <Tabs defaultValue={defaultTab} className="space-y-4">
+        <Tabs value={openTab(tab, features)} onValueChange={setTab} className="space-y-4">
           <TabsList className="flex-wrap h-auto gap-1">
             <TabsTrigger value="overview">{t("course.detail.tabs.overview")}</TabsTrigger>
             <TabsTrigger value="students">
@@ -712,16 +712,16 @@ export default function TeacherCourseDetail() {
                 <div className="text-3xl font-bold text-primary">{students?.length ?? "—"}</div>
                 <div className="text-sm text-muted-foreground mt-1">{t("course.detail.enrolledStudents")}</div>
               </Card>
-              <Card className="text-center p-6">
+              {features.assignments && <Card className="text-center p-6">
                 <div className="text-3xl font-bold text-primary">{assignments?.length ?? "—"}</div>
                 <div className="text-sm text-muted-foreground mt-1">{t("course.detail.tabs.assignments")}</div>
-              </Card>
-              <Card className="text-center p-6">
+              </Card>}
+              {features.attendance && <Card className="text-center p-6">
                 <div className="text-3xl font-bold text-success">
                   {attendance?.length ?? "—"}
                 </div>
                 <div className="text-sm text-muted-foreground mt-1">{t("course.detail.attendanceRecords")}</div>
-              </Card>
+              </Card>}
             </div>
 
             {features.announcements && <AnnouncementsPanel courseId={courseId} canPost={features.announcements_post} title={t("course.detail.announcements")} />}
