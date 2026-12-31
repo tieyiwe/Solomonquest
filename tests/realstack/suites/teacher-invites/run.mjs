@@ -35,7 +35,9 @@ const one = (q) => sql(q).trim();
 const teacherOf = (c) => { const id = one(`select coalesce(teacher_id::text, '') from courses where id = '${u(c)}'`); return id && (["neu", "neu2", "tS1", "tB", "adminA", "adm2", "sOne"].find((a) => u(a) === id) ?? id); };
 const tokenOf = (inv) => one(`select token from invitations where id = '${u(inv.id)}'`);
 const code = (r, status, c, what) => expect(r.status === status && r.json?.code === c, `${what}: expected ${status} ${c}, got ${show(r)}`);
-const invite = async (courses, who = "neu", by = "adminA") => courses.length
+/** Ten minutes go by between two sendings of one invitation (lib/inviteAgain.ts). */
+const later10 = () => sql("update notification_events set created_at = created_at - interval '11 minutes' where key like 'invitation\\_sent:%'");
+const invite = async (courses, who = "neu", by = "adminA") => (later10(), courses.length)
   ? ok(await call("POST", "/invitations", by, { email: `${who}@x.test`, role: "teacher", courseIds: courses.map(u) }), `invite ${who}`, 201).invitation
   // One sent before a course had to be chosen.
   : { id: one(`insert into invitations (email, role, school_id, invited_by, status, token, expires_at) values ('${who}@x.test', 'teacher', '${u("sA")}', '${u(by)}', 'pending', md5(random()::text) || md5(random()::text), now() + interval '7 days') returning id`).split("\n")[0] };
@@ -193,7 +195,7 @@ await check("a teacher is never invited without a course: one by one, in a list,
   // Changed to none; one from before the rule, sent again.
   const inv = await invite(["cS2"], "neu");
   no(await call("PUT", `/invitations/${inv.id}/courses`, "adminA", { courseIds: [] }), "changed to none");
-  const old = await invite([], "neu2");
+  const old = await invite([], "neu2"); later10();
   no(await call("POST", `/invitations/${old.id}/send`, "adminA"), "an old one sent again");
   const many = ok(await call("POST", "/bulk/invitations/send", "adminA", { ids: [old.id, inv.id] }), "many sent again");
   expect(many.results.map((r) => r.code ?? "sent").join() === "courses_required,sent", show({ status: 200, json: many }));
@@ -231,7 +233,7 @@ await check("someone who works here already keeps their roles and gets the class
 });
 
 await check("sent again: only with a course that can still be theirs, and the e-mail names only those", async () => {
-  const inv = await invite(["cS1", "cS2"]), send = () => call("POST", `/invitations/${inv.id}/send`, "adminA");
+  const inv = await invite(["cS1", "cS2"]), send = () => (later10(), call("POST", `/invitations/${inv.id}/send`, "adminA"));
   ok(await call("PATCH", "/courses/cS1", "adminA", { teacherId: u("tS1") }), "cS1 goes to somebody else");
   await quiet(); emails.length = 0; // their own notice
   ok(await send(), "sent again");
@@ -286,13 +288,13 @@ await check("an extra role is told once, also when accepting only worked at the 
 });
 
 await check("Send pressed twice at once is one e-mail", async () => {
-  const inv = await invite(["cS1"]); emails.length = 0;
+  const inv = await invite(["cS1"]); emails.length = 0; later10();
   // Both have read the invitation before either writes it.
   let go, reads = 0; const both = new Promise((r) => (go = r));
   gw.fault = (service, m, p) => { if (m !== "GET" || !/^\/invitations\?select=\*/.test(p)) return null; if (++reads === 2) go(); return { hold: both }; };
   const rs = await Promise.all([1, 2].map(() => call("POST", `/invitations/${inv.id}/send`, "adminA"))); gw.fault = null;
-  expect(rs.every((r) => r.status === 200 && r.json.emailed) && emails.length === 1, `${emails.length} e-mails; ${rs.map(show).join()}`);
-  ok(await call("POST", `/invitations/${inv.id}/send`, "adminA"), "later"); expect(emails.length === 2, "sent again when asked again");
+  expect(rs.map((r) => r.json.code ?? r.status).sort().join() === "200,invitation_too_soon" && emails.length === 1, `${emails.length} e-mails; ${rs.map(show).join()}`);
+  later10(); ok(await call("POST", `/invitations/${inv.id}/send`, "adminA"), "later"); expect(emails.length === 2, "sent again when asked again");
 });
 
 await check("the course form never puts more courses on an invitation than one may have", async () => {
@@ -433,6 +435,179 @@ await check("a list imported while the student accepts: said that the invitation
   gw.fault = (service, m, p) => { if (m === "PATCH" && /^\/invitations/.test(p)) { gw.fault = null; sql(`update invitations set status = 'accepted' where token = 'imp-token-0123456789'`); } return null; };
   const r = ok(await call("POST", "/bulk-import/students/commit", "adminA", { rows }), "import"); gw.fault = null;
   expect(r.results[0].success === false && r.results[0].code === "invitation_used", JSON.stringify(r.results));
+});
+
+// ── Ten minutes between two sendings, and the invitations of a former admin (owner's decisions, 2026-12-31) ──
+const mailsTo = (to) => emails.filter((m) => m.to === to).length;
+const waitOver = () => sql("delete from notification_events where key like 'invitation\\_sent:%'");
+const newInvite = (email, extra = {}, by = "adminA", headers) => call("POST", "/invitations", by, { email, role: "staff", ...extra }, headers);
+/** An open invitation as it was sent `days` ago by `by` (null: their account is gone). */
+const openInvite = (email, by, { role = "staff", days = 1, extra = {} } = {}) => {
+  const cols = { email, role, school_id: u("sA"), invited_by: by && u(by), status: "pending", token: `tok-${email}-${Math.random()}`, expires_at: ctx.iso(7 * ctx.DAY), created_at: ctx.iso(-days * ctx.DAY), ...extra };
+  return one(`insert into invitations (${Object.keys(cols).join(", ")}) values (${Object.values(cols).map((v) => (v === null ? "null" : `'${v}'`)).join(", ")}) returning id`);
+};
+const review = async (who = "adminA", headers) => ok(await call("GET", "/invitations", who, undefined, headers), `${who}'s list`);
+
+await check("ten minutes between two sendings of one invitation, whichever way it leaves: sent again, deleted and invited again, in a list, in bulk, by an import; it says when", async () => {
+  waitOver(); emails.length = 0;
+  const inv = ok(await newInvite("ten@x.test"), "invite", 201).invitation;
+  const again = await call("POST", `/invitations/${inv.id}/send`, "adm2");
+  code(again, 409, "invitation_too_soon", "sent again by another admin");
+  const wait = Date.parse(again.json.retryAt) - Date.now();
+  expect(wait > 8.5 * 60_000 && wait <= 10 * 60_000 && /in (9|10) min/.test(again.json.error), show(again));
+  const es = await call("POST", `/invitations/${inv.id}/send`, "adminA", undefined, { "X-SQ-Lang": "es" });
+  expect(/hace menos de 10 minutos/.test(es.json.error) && !/\{\{/.test(es.json.error), show(es));
+  const bulk = ok(await call("POST", "/bulk/invitations/send", "adminA", { ids: [inv.id] }), "bulk");
+  expect(bulk.succeeded === 0 && bulk.results[0].code === "invitation_too_soon", JSON.stringify(bulk));
+  const shown = (await review()).invitations.find((i) => i.id === inv.id);
+  expect(shown.sendAgainAt === again.json.retryAt && !("student_id" in shown), JSON.stringify(shown));
+
+  ok(await call("DELETE", `/invitations/${inv.id}`, "adminA"), "deleted");
+  code(await newInvite(" TEN@x.test "), 409, "invitation_too_soon", "invited again, other capitals");
+  expect(one("select count(*) from invitations where lower(email) = 'ten@x.test'") === "0", "refused, but written");
+  const list = ok(await call("POST", "/invitations/bulk", "adminA", { rows: [{ email: "ten@x.test", role: "staff" }, { email: "ten2@x.test", role: "staff" }, { email: "ten2@x.test", role: "staff" }] }), "list");
+  expect(mailsTo("ten@x.test") === 1 && mailsTo("ten2@x.test") === 1, `${mailsTo("ten@x.test")} and ${mailsTo("ten2@x.test")} e-mails: ${JSON.stringify(list)}`);
+
+  const file = { rows: [{ email: "tenkid@x.test", firstName: "Kid", lastName: "Ten", program: "PP" }], sendInvites: true };
+  await call("POST", "/bulk-import/students/commit", "adminA", file);
+  const kid = one("select id from invitations where email = 'tenkid@x.test'");
+  if (mailsTo("tenkid@x.test")) {
+    sql(`delete from invitations where id = '${kid}'`);
+    const r = ok(await call("POST", "/bulk-import/students/commit", "adminA", file), "imported again");
+    expect(mailsTo("tenkid@x.test") === 1 && r.results[0].success === false && r.results[0].code === "invitation_too_soon", JSON.stringify(r));
+  } else {
+    // Imported without e-mail: the first sending is not "again".
+    ok(await call("POST", `/invitations/${kid}/send`, "adminA"), "an imported one is sent");
+    code(await call("POST", `/invitations/${kid}/send`, "adminA"), 409, "invitation_too_soon", "and again");
+  }
+
+  later10();
+  ok(await newInvite("ten@x.test"), "ten minutes later", 201);
+  expect(mailsTo("ten@x.test") === 2, "the later one left");
+});
+
+await check("ten minutes: a corrected address, another role, another school and a second child go at once; one that didn't leave may be sent again at once", async () => {
+  waitOver(); emails.length = 0;
+  ok(await newInvite("typo@x.test"), "a typing mistake", 201);
+  ok(await newInvite("right@x.test"), "put right", 201);
+  const first = one("select id from invitations where email = 'typo@x.test'");
+  ok(await call("DELETE", `/invitations/${first}`, "adminA"), "deleted");
+  ok(await newInvite("typo@x.test", { role: "student", programId: u("progP") }), "another role", 201);
+  ok(await newInvite("typo@x.test", {}, "adminB"), "another school", 201);
+  for (const kid of ["sOne", "sProg"]) {
+    ok(await newInvite("mum@x.test", { role: "parent", studentId: u(kid) }), `the parent of ${kid}`, 201);
+  }
+  expect(mailsTo("mum@x.test") === 2, "one for each child");
+
+  globalThis.__mailDown = true;
+  let inv;
+  try { inv = ok(await newInvite("down@x.test"), "mail down", 201); } finally { globalThis.__mailDown = false; }
+  expect(inv.emailed === false, JSON.stringify(inv));
+  await allow500(async () => {
+    globalThis.__mailDown = true;
+    try { expect((await call("POST", `/invitations/${inv.invitation.id}/send`, "adminA")).status === 502, "still down"); } finally { globalThis.__mailDown = false; }
+  });
+  ok(await call("POST", `/invitations/${inv.invitation.id}/send`, "adminA"), "at once, as nothing left");
+  expect(mailsTo("down@x.test") >= 1, "it left");
+  code(await call("POST", `/invitations/${inv.invitation.id}/send`, "adminA"), 409, "invitation_too_soon", "that one counts");
+});
+
+await check("ten minutes, two servers and six presses at one moment: one e-mail", async () => {
+  const mod2 = await import(pathToFileURL(process.env.APP_OUT || path.join(path.dirname(fileURLToPath(import.meta.url)), "../../out/app.mjs")).href + "?instance=invites2");
+  const server2 = mod2.app.listen(0);
+  await new Promise((r) => server2.once("listening", r));
+  try {
+    const bases = [ctx.base, `http://127.0.0.1:${server2.address().port}/api`];
+    for (let round = 0; round < 4; round++) {
+      waitOver();
+      const id = openInvite(`race${round}@x.test`, "adminA"); emails.length = 0;
+      const rs = await Promise.all(Array.from({ length: 6 }, (_, i) => fetch(`${bases[i % 2]}/invitations/${id}/send`, { method: "POST", headers: { Authorization: `Bearer ${tokenFor(u(i % 3 ? "adminA" : "adm2"))}`, "Content-Type": "application/json" } }).then((r) => r.status)));
+      expect(rs.filter((x) => x === 200).length === 1 && rs.filter((x) => x === 409).length === 5 && mailsTo(`race${round}@x.test`) === 1, `round ${round}: ${rs.join()}; ${mailsTo(`race${round}@x.test`)} e-mails`);
+    }
+  } finally { server2.close(); }
+});
+
+await check("open invitations of a former admin: the owner is told once and sees who sent what to whom, the admin role first; keeps and cancels one or all; other admins see them and can only cancel", async () => {
+  sql(`delete from invitations`);
+  openInvite("rev-staff@x.test", "adm2", { days: 1 });
+  openInvite("rev-boss@x.test", "adm2", { role: "admin", days: 3 });
+  openInvite("rev-arch@x.test", "adm2", { days: 2, extra: { archived: "true" } });
+  openInvite("rev-held@x.test", "adm2", { days: 4, extra: { email_status: "held" } });
+  openInvite("rev-old@x.test", "adm2", { extra: { expires_at: ctx.iso(-ctx.DAY) } });
+  openInvite("rev-done@x.test", "adm2", { extra: { status: "accepted" } });
+  openInvite("rev-mine@x.test", "adminA");
+  openInvite("rev-sup@x.test", "sup");
+  expect((await review()).review.length === 0, "nobody left yet");
+  // They stay a teacher here: no admin any more.
+  ok(await call("PATCH", `/users/${u("adm2")}/role`, "adminA", { role: "teacher" }), "no longer an admin"); await quiet();
+  const told = notices("adminA", "invitations_to_review");
+  expect(told.length === 1 && /4 invitations/.test(told[0].title) && /rev-boss@x\.test \(Admin\)/i.test(told[0].body) && /admin role/.test(told[0].body) && told[0].link.startsWith("/dashboard/admin/users?tab=invitations"), JSON.stringify(told));
+  expect(!notices("adm2", "invitations_to_review").length && !notices("adminB", "invitations_to_review").length, "somebody else was told");
+  const seen = await review();
+  expect(seen.canKeep === true && seen.review.map((r) => r.email.split("@")[0]).join() === "rev-boss,rev-staff,rev-arch,rev-held", JSON.stringify(seen.review));
+  expect(seen.review.every((r) => r.why === "not_admin" && r.sender === "Abe Second" && !("senderId" in r) && r.created_at) && seen.review[3].held, JSON.stringify(seen.review));
+  expect((await call("GET", "/invitations", "adm2")).status === 403, "the former admin reads them");
+  code(await call("POST", "/invitations/keep", "adm2", { ids: [seen.review[0].id] }), 403, undefined, "the former admin keeps");
+
+  // Another admin (not the owner).
+  sql(`insert into school_memberships (user_id, school_id, role) values ('${u("nos")}', '${u("sA")}', 'admin') on conflict do nothing; update profiles set school_id = '${u("sA")}' where id = '${u("nos")}'`);
+  const other = await review("nos");
+  expect(other.canKeep === false && other.review.length === 4, JSON.stringify(other.review));
+  code(await call("POST", "/invitations/keep", "nos", { ids: [seen.review[1].id] }), 403, "owner_only", "another admin keeps");
+  ok(await call("DELETE", `/invitations/${seen.review[1].id}`, "nos"), "another admin cancels");
+  // Nobody of another school, and no ids of another school.
+  const beta = await call("POST", "/invitations/keep", "adminB", { ids: seen.review.map((r) => r.id) });
+  expect(beta.status === 403 || beta.json.kept.length === 0, "another school: " + show(beta));
+  for (const ids of [undefined, [], "x", [7], Array(501).fill("x")]) expect((await call("POST", "/invitations/keep", "adminA", { ids })).status === 400, `taken: ${JSON.stringify(ids)?.slice(0, 20)}`);
+  for (const who of ["tS1", "stf", "sOne", "pOne", "neu"]) expect((await call("POST", "/invitations/keep", who, { ids: [seen.review[0].id] })).status === 403, `${who} keeps`);
+
+  const id = (e) => one(`select id from invitations where email = '${e}'`);
+  const kept = ok(await call("POST", "/invitations/keep", "adminA", { ids: [id("rev-arch@x.test"), id("rev-mine@x.test"), "nonsense"] }), "keep one");
+  expect(kept.kept.join() === id("rev-arch@x.test"), JSON.stringify(kept)); await quiet();
+  expect(one(`select invited_by from invitations where email = 'rev-arch@x.test'`) === u("adminA"), "the owner answers for it now");
+  expect(one(`select count(*) from platform_audit_log where action = 'invitation.kept' and metadata::text like '%${u("adm2")}%'`) === "1", "the log says who sent it");
+  expect((await review()).review.map((r) => r.email).join() === "rev-boss@x.test,rev-held@x.test", "kept or cancelled ones are gone from the list");
+  // Both at once: once.
+  const both = [id("rev-boss@x.test"), id("rev-held@x.test")];
+  const two = await Promise.all([1, 2].map(() => call("POST", "/invitations/keep", "adminA", { ids: both })));
+  expect(two.every((r) => r.status === 200) && two[0].json.kept.length + two[1].json.kept.length === 2, two.map(show).join());
+  expect((await review()).review.length === 0, "all kept");
+});
+
+await check("a former admin: removed, suspended, deleted, made an admin again, an admin of another school only; the platform's team and the owner's own are never listed; a kept one still works", async () => {
+  sql(`delete from invitations; delete from notifications where type = 'invitations_to_review'; delete from notification_events`);
+  const id = openInvite("why@x.test", "adm2");
+  const why = async () => (await review()).review.map((r) => `${r.why}/${r.sender}`).join();
+  expect((await why()) === "", "an admin");
+  // An admin at Beta, a parent here: what they are elsewhere doesn't count.
+  sql(`insert into school_memberships (user_id, school_id, role) values ('${u("adm2")}', '${u("sB")}', 'admin') on conflict do nothing`);
+  ok(await call("PATCH", `/users/${u("adm2")}/role`, "adminA", { role: "staff" }), "demoted here"); await quiet();
+  expect((await why()) === "not_admin/Abe Second", await why());
+  ok(await call("DELETE", `/users/${u("adm2")}`, "adminA", {}), "removed from Alpha"); await quiet();
+  expect((await why()) === "removed/Abe Second", await why());
+  expect(notices("adminA", "invitations_to_review").length === 1, `told ${notices("adminA", "invitations_to_review").length} times for one invitation`);
+  // Back as an admin: nothing to look at.
+  sql(`insert into school_memberships (user_id, school_id, role) values ('${u("adm2")}', '${u("sA")}', 'admin') on conflict (user_id, school_id) do update set role = 'admin'`);
+  expect((await why()) === "", "an admin again: " + (await why()));
+  sql(`update profiles set is_suspended = true where id = '${u("adm2")}'`);
+  expect((await why()) === "suspended/Abe Second", await why());
+  sql(`update invitations set invited_by = null where id = '${id}'`);
+  expect((await why()) === "deleted/null", await why());
+  // Kept, it is an invitation like any other.
+  sql(`update invitations set email = 'neu@x.test' where id = '${id}'`);
+  ok(await call("POST", "/invitations/keep", "adminA", { ids: [id] }), "keep");
+  ok(await accept({ id }), "accepted after it was kept"); await quiet();
+  expect(notices("adminA", "invitation_accepted").length >= 1, "the owner hears of it, as its sender");
+});
+
+await check("a former admin's open invitations: the notice is in the owner's language, and a lookup that fails is said, not hidden", async () => {
+  sql(`delete from invitations; delete from notifications where type = 'invitations_to_review'; delete from notification_events; update profiles set locale = 'es' where id = '${u("adminA")}'`);
+  openInvite("uno@x.test", "adm2");
+  ok(await call("PUT", `/users/${u("adm2")}/roles`, "adminA", { roles: ["staff"], expected: ["admin"] }), "the admin role taken off"); await quiet();
+  const [n] = notices("adminA", "invitations_to_review");
+  expect(n && /ya no administra/.test(n.title) && /uno@x\.test/.test(n.body) && !/\{\{|invitations_to_review/.test(n.title + n.body), JSON.stringify(n));
+  gw.fault = (service, m, p) => (m === "GET" && /^\/invitations\?/.test(p) && /status=eq\.pending/.test(p) ? "slow" : null); // given up for taking too long
+  try { const r = await review(); expect(r.review === null && r.invitations.length === 1, JSON.stringify(r)); } finally { gw.fault = null; }
 });
 
 process.exit(ctx.finish() ? 1 : 0);

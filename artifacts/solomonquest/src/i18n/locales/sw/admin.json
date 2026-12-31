@@ -1828,6 +1828,7 @@
     "colEmail": "Barua pepe",
     "colName": "Jina",
     "colRole": "Jukumu",
+    "sendAgainFrom": "Unaweza kutumwa tena kuanzia {{time}}",
     "colSent": "Imetumwa",
     "colStatus": "Hali",
     "csvEmail": "Barua pepe",
@@ -2160,6 +2161,32 @@
       "choose": "Chagua kozi",
       "none": "Bado hakuna kozi nyingine ya kuchagua."
     }
+  },
+  "inviteReview": {
+    "someone": "Msimamizi",
+    "failed": "Haikuwezekana kuangalia kama wasimamizi wa zamani waliacha mialiko wazi. Pakia ukurasa upya.",
+    "title_one": "Mwaliko {{count}} ulio wazi kutoka kwa mtu ambaye si msimamizi tena",
+    "title_other": "Mialiko {{count}} iliyo wazi kutoka kwa watu ambao si wasimamizi tena",
+    "desc": "Bado inaweza kukubaliwa. Bakiza ile ambayo shule yako inataka (wewe unakuwa mtumaji wake), na ughairi mingine: viungo vyake vitaacha kufanya kazi.",
+    "descAdmin": "Bado inaweza kukubaliwa. Ghairi ile ambayo shule yako haitaki; mmiliki wa shule pekee anaweza kuibakiza.",
+    "adminRole_one": "{{count}} kati ya hiyo unatoa jukumu la msimamizi: ufikiaji kamili wa shule yako. Ughairi kama humjui mtu huyu.",
+    "adminRole_other": "{{count}} kati ya hiyo inatoa jukumu la msimamizi: ufikiaji kamili wa shule yako. Ighairi kama huwajui watu hawa.",
+    "why": {
+      "deleted": "Ulitumwa na {{name}} (akaunti imefutwa)",
+      "removed": "Ulitumwa na {{name}} (hayupo tena shuleni)",
+      "not_admin": "Ulitumwa na {{name}} (si msimamizi tena)",
+      "suspended": "Ulitumwa na {{name}} (amesimamishwa)"
+    },
+    "sentOn": "ulitumwa {{date}}",
+    "keep": "Bakiza",
+    "keepFor": "Bakiza mwaliko wa {{email}}",
+    "cancel": "Ghairi",
+    "cancelFor": "Ghairi mwaliko wa {{email}}",
+    "keepAll": "Bakiza yote {{count}}",
+    "cancelAll": "Ghairi yote {{count}}",
+    "kept_one": "Mwaliko {{count}} umebakizwa",
+    "kept_other": "Mialiko {{count}} imebakizwa",
+    "keptNone": "Hakuna cha kubakiza: mtu ameshashughulikia."
   },
   "inviteCourses": {
     "label": "Kozi atakazofundisha",

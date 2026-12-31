@@ -246,6 +246,63 @@ await check("forgot password: our own mail server sends the link, for every kind
   expect(codes[29] === 400 && codes[30] === 429, codes.join());
 });
 
+await check("signing up with an address that has an account: the same answer for everyone, and its owner is written to, once an hour, in their language; nobody else is", async () => {
+  let ip = 0;
+  const ask = (body, headers = {}) => raw("POST", "/auth/sign-up-notice", null, body, { "X-Forwarded-For": `10.90.0.${++ip}`, ...headers });
+  const mails = (to) => ctx.emails.filter((m) => m.to === to);
+  const until = async (ok) => { for (let i = 0; i < 40 && !ok(); i++) await new Promise((r) => setTimeout(r, 50)); };
+  const settle = () => new Promise((r) => setTimeout(r, 400));
+  const later = () => sql("update notification_events set created_at = created_at - interval '61 minutes' where key like 'sign\\_up\\_notice%'");
+  sql(`update auth.users set email_confirmed_at = now();
+       update profiles set locale = 'es' where id = '${u("owner")}';
+       update profiles set is_suspended = true where id = '${u("s3")}'`);
+  const email = (a) => one(`select email from auth.users where id = '${u(a)}'`);
+  // Another case and spaces; suspended; no school; the platform's own.
+  for (const [who, words] of [["owner", /Ya tienes una cuenta/], ["s3", /You already have an account/], ["boss", /You already have an account/]]) {
+    const to = email(who);
+    const r = await ask({ email: ` ${to.toUpperCase()} `, locale: "fr" });
+    expect(r.status === 200 && JSON.stringify(r.json) === '{"ok":true}', `${who}: ${show(r)}`);
+    await until(() => mails(to).length);
+    const [m] = mails(to);
+    expect(mails(to).length === 1 && (words.test(m.html) || (who === "boss" && /Vous avez déjà un compte/.test(m.html))), `${who}: ${mails(to).length} e-mails, ${m?.subject}`);
+    expect(/\/auth\/login"/.test(m.html) && /\/auth\/login\?reset=1"/.test(m.html) && !/token|link=/.test(m.html) && !/\{\{|already_registered/.test(m.html + m.subject), `${who}: links or words`);
+  }
+  // Nobody has it, one waiting for its own confirmation, one that was deleted: the same answer, no e-mail.
+  sql(`insert into auth.users (id, email, email_confirmed_at) values ('00000000-0000-4000-8000-00000000f0f1', 'fresh@x.test', null)`);
+  const same = [];
+  for (const to of ["nobody@x.test", "fresh@x.test", email("owner")]) same.push(JSON.stringify(await ask({ email: to })));
+  await settle();
+  expect(new Set(same).size === 1, same.join());
+  expect(!mails("nobody@x.test").length && !mails("fresh@x.test").length && mails(email("owner")).length === 1, "an e-mail too many");
+  // Many at once from many places: still one, and one more after an hour.
+  later();
+  await Promise.all(Array.from({ length: 8 }, () => ask({ email: email("adminA2") }))); await settle();
+  expect(mails(email("adminA2")).length === 1, `${mails(email("adminA2")).length} e-mails at once`);
+  // Neither the address nor the place is kept in the clear.
+  const keys = one("select string_agg(key, ' ') from notification_events where key like 'sign\\_up\\_notice%'");
+  expect(keys && !/@|10\.90/.test(keys), `kept: ${keys}`);
+  // One place, many addresses: ten an hour.
+  sql(`delete from notification_events where key like 'sign\\_up\\_notice%'`);
+  for (let i = 0; i < 13; i++) {
+    sql(`insert into auth.users (id, email, email_confirmed_at) values (gen_random_uuid(), 'many${i}@x.test', now())`);
+    expect((await ask({ email: `many${i}@x.test` }, { "X-Forwarded-For": "10.90.7.7" })).status === 200, `many${i}`);
+  }
+  await until(() => ctx.emails.filter((m) => /^many/.test(m.to)).length >= 10); await settle();
+  expect(ctx.emails.filter((m) => /^many/.test(m.to)).length === 10, `from one place: ${ctx.emails.filter((m) => /^many/.test(m.to)).length}`);
+  // The mail didn't leave: the answer is the same, and the next one may.
+  sql(`insert into auth.users (id, email, email_confirmed_at) values (gen_random_uuid(), 'later@x.test', now())`);
+  globalThis.__mailDown = true;
+  try { expect(JSON.stringify(await ask({ email: "later@x.test" })) === same[0], "said"); await settle(); } finally { globalThis.__mailDown = false; }
+  ctx.emails.length = 0;
+  await ask({ email: "later@x.test" }); await until(() => mails("later@x.test").length);
+  expect(mails("later@x.test").length === 1, "the next one didn't leave");
+  for (const bad of [undefined, null, 5, {}, ["owner@x.test"], "", "x", `${"a".repeat(300)}@x.test`]) expect((await ask({ email: bad })).status === 400, `taken: ${JSON.stringify(bad)}`);
+  // 30 in a quarter of an hour from one place, whatever the spelling.
+  const codes = [];
+  for (let i = 0; i < 32; i++) codes.push((await raw("POST", i % 2 ? "/Auth/Sign-Up-Notice/" : "/auth/sign-up-notice", null, { email: "x" }, { "X-Forwarded-For": "10.90.9.9" })).status);
+  expect(codes[29] === 400 && codes[30] === 429, codes.join());
+});
+
 await check("mail server down: an invitation and the assistant's broadcast are not called sent; the invitation waits and can be sent later", async () => {
   const state = (e) => one(`select status || '/' || coalesce(email_status, '') from invitations where email = '${e}'`);
   globalThis.__mailDown = true;
@@ -274,6 +331,7 @@ await check("mail server down: an invitation and the assistant's broadcast are n
   } finally { globalThis.__mailDown = false; }
   // One an SQL file had closed because it had run out can be sent again, alone and in a list.
   sql("update invitations set status = 'expired', expires_at = now() - interval '3 days' where email in ('down1@x.test', 'down3@x.test')");
+  sql("delete from notification_events where key like 'invitation\\_sent:%'"); // days ago
   const old = await call("POST", `/invitations/${id}/send`, "adminA");
   const id3 = one("select id from invitations where email = 'down3@x.test'");
   const olds = await call("POST", "/bulk/invitations/send", "adminA", { ids: [id3] });

@@ -351,6 +351,16 @@
         "es": "This message is in Spanish.",
         "sw": "This message is in Swahili."
       }
+    },
+    "already_registered": {
+      "subject": "You already have a SolomonQuest account",
+      "heading": "You already have an account",
+      "body": "Someone, perhaps you, tried to create a SolomonQuest account with this email address. There already is one, so no new account was made and nothing was changed.",
+      "cta_intro": "To go on, sign in with this email address:",
+      "button": "Sign in",
+      "forgot": "Forgot your password?",
+      "reset_link": "Choose a new one",
+      "ignore": "If this wasn't you, you can ignore this email. Your account and your password are as they were."
     }
   },
   "tuition": {
@@ -1039,6 +1049,15 @@
     "invited_courses_left": {
       "title": "{{name}} joined, but some courses still need you",
       "body": "These courses were on {{name}}'s invitation but were not given to them, because somebody else teaches them now or because {{name}} studies in them: {{courses}}."
+    },
+    "invitations_to_review": {
+      "title_one": "{{name}} is no longer an admin, but an invitation they sent is still open",
+      "title_other": "{{name}} is no longer an admin, but {{count}} invitations they sent are still open",
+      "body_one": "{{name}} can no longer act as an admin of {{school}}. One invitation they sent can still be accepted:",
+      "body_other": "{{name}} can no longer act as an admin of {{school}}. {{count}} invitations they sent can still be accepted:",
+      "admin_role": "Careful: at least one of them gives the admin role.",
+      "what_now": "Keep or cancel each one in Users → Invitations.",
+      "deleted_account": "An admin whose account was deleted"
     }
   },
   "zelle": {

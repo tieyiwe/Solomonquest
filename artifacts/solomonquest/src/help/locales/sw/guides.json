@@ -3111,5 +3111,11 @@
   "Starts Jan 10, 2027 · Finishes Mar 30, 2027": "Unaanza 10 Jan 2027 · Unaisha 30 Mac 2027",
   "In progress": "Unaendelea",
   "Choose a background": "Chagua rangi ya nyuma",
-  "Tap one of the circles under a note to change its background: six light colors, or six dark ones with white writing.": "Gusa moja ya miduara chini ya dokezo kubadilisha rangi yake ya nyuma: rangi sita nyepesi, au sita nzito zenye maandishi meupe."
+  "Tap one of the circles under a note to change its background: six light colors, or six dark ones with white writing.": "Gusa moja ya miduara chini ya dokezo kubadilisha rangi yake ya nyuma: rangi sita nyepesi, au sita nzito zenye maandishi meupe.",
+  "It says the invitation was sent less than 10 minutes ago": "Inasema mwaliko ulitumwa chini ya dakika 10 zilizopita",
+  "So that nobody gets the same invitation several times in a row, 10 minutes go by between two sendings to the same person. The list shows from when it can be sent again. A corrected address, or an invitation whose email couldn't be sent, can go at once.": "Ili mtu asipate mwaliko uleule mara kadhaa mfululizo, dakika 10 hupita kati ya kutuma mara mbili kwa mtu yuleyule. Orodha inaonyesha kuanzia saa ngapi unaweza kutumwa tena. Anwani iliyosahihishwa, au mwaliko ambao barua pepe yake haikuweza kutumwa, unaweza kwenda mara moja.",
+  "The page lists open invitations from someone who is no longer an admin": "Ukurasa unaonyesha mialiko iliyo wazi ya mtu ambaye si msimamizi tena",
+  "An invitation keeps working after the admin who sent it leaves, loses the role or is suspended. The school's owner gets a notification and chooses Keep or Cancel for each one, or for all. Other admins see them and can cancel them. Look first at any that give the admin role.": "Mwaliko unaendelea kufanya kazi hata msimamizi aliyeutuma akiondoka, akipoteza jukumu au akisimamishwa. Mmiliki wa shule anapata arifa na kuchagua Bakiza au Ghairi kwa kila mmoja, au kwa yote. Wasimamizi wengine wanaiona na wanaweza kuighairi. Angalia kwanza ile inayotoa jukumu la msimamizi.",
+  "I signed up but no confirmation email came": "Nimejisajili lakini hakuna barua pepe ya uthibitisho iliyofika",
+  "Check your spam folder. If the email says you already have an account, nothing was changed: sign in with that address, or use the link in it to choose a new password.": "Angalia folda yako ya barua taka. Kama barua pepe inasema tayari una akaunti, hakuna kilichobadilishwa: ingia kwa anwani hiyo, au tumia kiungo kilicho ndani yake kuchagua nenosiri jipya."
 }

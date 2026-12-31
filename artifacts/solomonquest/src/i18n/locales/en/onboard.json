@@ -109,7 +109,7 @@
     "sendAllHeld_other": "Send {{count}} held invitations",
     "sendTitle_one": "Send {{count}} invitation?",
     "sendTitle_other": "Send {{count}} invitations?",
-    "sendDesc": "Each person gets their invitation email now, with a link that works for 7 days. Pending invitations already sent are sent again.",
+    "sendDesc": "Each person gets their invitation email now, with a link that works for 7 days. Pending invitations already sent are sent again. One sent less than 10 minutes ago has to wait.",
     "sendConfirm_one": "Send {{count}}",
     "sendConfirm_other": "Send {{count}}"
   },

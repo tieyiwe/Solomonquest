@@ -109,7 +109,7 @@
     "sendAllHeld_other": "Envoyer {{count}} invitations en attente",
     "sendTitle_one": "Envoyer {{count}} invitation ?",
     "sendTitle_other": "Envoyer {{count}} invitations ?",
-    "sendDesc": "Chaque personne reçoit maintenant son e-mail d'invitation, avec un lien valable 7 jours. Les invitations en attente déjà envoyées sont renvoyées.",
+    "sendDesc": "Chaque personne reçoit maintenant son e-mail d'invitation, avec un lien valable 7 jours. Les invitations en attente déjà envoyées sont renvoyées. Celles envoyées il y a moins de 10 minutes doivent attendre.",
     "sendConfirm_one": "Envoyer {{count}}",
     "sendConfirm_other": "Envoyer {{count}}"
   },

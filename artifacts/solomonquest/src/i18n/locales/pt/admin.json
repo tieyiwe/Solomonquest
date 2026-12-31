@@ -1828,6 +1828,7 @@
     "colEmail": "E-mail",
     "colName": "Nome",
     "colRole": "Função",
+    "sendAgainFrom": "Pode ser enviado de novo a partir de {{time}}",
     "colSent": "Enviado",
     "colStatus": "Status",
     "csvEmail": "E-mail",
@@ -2160,6 +2161,32 @@
       "choose": "Escolha um curso",
       "none": "Ainda não há outro curso para escolher."
     }
+  },
+  "inviteReview": {
+    "someone": "Um administrador",
+    "failed": "Não foi possível verificar se antigos administradores deixaram convites abertos. Recarregue a página.",
+    "title_one": "{{count}} convite aberto de alguém que não é mais administrador",
+    "title_other": "{{count}} convites abertos de pessoas que não são mais administradores",
+    "desc": "Eles ainda podem ser aceitos. Mantenha os que sua escola quer (você passa a ser quem os enviou) e cancele os outros: os links deixam de funcionar.",
+    "descAdmin": "Eles ainda podem ser aceitos. Cancele os que sua escola não quer; só o proprietário da escola pode mantê-los.",
+    "adminRole_one": "{{count}} deles dá a função de administrador: acesso total à sua escola. Cancele-o se você não conhece essa pessoa.",
+    "adminRole_other": "{{count}} deles dão a função de administrador: acesso total à sua escola. Cancele-os se você não conhece essas pessoas.",
+    "why": {
+      "deleted": "Enviado por {{name}} (conta excluída)",
+      "removed": "Enviado por {{name}} (não está mais na escola)",
+      "not_admin": "Enviado por {{name}} (não é mais administrador)",
+      "suspended": "Enviado por {{name}} (conta suspensa)"
+    },
+    "sentOn": "enviado em {{date}}",
+    "keep": "Manter",
+    "keepFor": "Manter o convite de {{email}}",
+    "cancel": "Cancelar",
+    "cancelFor": "Cancelar o convite de {{email}}",
+    "keepAll": "Manter os {{count}}",
+    "cancelAll": "Cancelar os {{count}}",
+    "kept_one": "{{count}} convite mantido",
+    "kept_other": "{{count}} convites mantidos",
+    "keptNone": "Nada para manter: alguém já cuidou disso."
   },
   "inviteCourses": {
     "label": "Cursos que vai lecionar",

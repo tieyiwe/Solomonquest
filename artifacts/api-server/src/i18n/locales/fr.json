@@ -351,6 +351,16 @@
         "es": "Ce message est en espagnol.",
         "sw": "Ce message est en swahili."
       }
+    },
+    "already_registered": {
+      "subject": "Vous avez déjà un compte SolomonQuest",
+      "heading": "Vous avez déjà un compte",
+      "body": "Quelqu'un, peut-être vous, a essayé de créer un compte SolomonQuest avec cette adresse e-mail. Il en existe déjà un : aucun nouveau compte n'a été créé et rien n'a été modifié.",
+      "cta_intro": "Pour continuer, connectez-vous avec cette adresse e-mail :",
+      "button": "Se connecter",
+      "forgot": "Mot de passe oublié ?",
+      "reset_link": "Choisissez-en un nouveau",
+      "ignore": "Si ce n'était pas vous, ignorez cet e-mail. Votre compte et votre mot de passe n'ont pas changé."
     }
   },
   "tuition": {
@@ -1042,6 +1052,15 @@
     "invited_courses_left": {
       "title": "{{name}} est arrivé, mais des cours demandent votre attention",
       "body": "Ces cours figuraient sur l'invitation de {{name}} mais ne lui ont pas été attribués, parce que quelqu'un d'autre les enseigne maintenant ou parce que {{name}} y est élève : {{courses}}."
+    },
+    "invitations_to_review": {
+      "title_one": "{{name}} n'est plus administrateur, mais une invitation envoyée par cette personne est encore ouverte",
+      "title_other": "{{name}} n'est plus administrateur, mais {{count}} invitations envoyées par cette personne sont encore ouvertes",
+      "body_one": "{{name}} ne peut plus agir comme administrateur de {{school}}. Une invitation envoyée par cette personne peut encore être acceptée :",
+      "body_other": "{{name}} ne peut plus agir comme administrateur de {{school}}. {{count}} invitations envoyées par cette personne peuvent encore être acceptées :",
+      "admin_role": "Attention : au moins une donne le rôle d'administrateur.",
+      "what_now": "Gardez ou annulez chacune dans Utilisateurs → Invitations.",
+      "deleted_account": "Un administrateur dont le compte a été supprimé"
     }
   },
   "zelle": {

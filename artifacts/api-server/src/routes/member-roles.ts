@@ -10,6 +10,7 @@ import { callerOwnerPowers, grantedPowers, isOwnerPower } from "../lib/ownerPowe
 import { GATED_ROLES, invalidatePersonalFeatures, privilegesOf, switchExists } from "../lib/roleFeatures";
 import { studentLimit } from "../lib/platformLimits";
 import { notifyRoleChanged } from "../lib/roleNotices";
+import { tellOwnersOfOpenInvites } from "../lib/inviteSenders";
 import { actingIds, takesCoursesTheyWouldTeach } from "../lib/ownRecords";
 
 /**
@@ -252,6 +253,7 @@ router.put("/users/:id/roles", requireAuth, async (req: AuthenticatedRequest, re
         ...(powers === undefined ? {} : { powers, powersBefore }),
       },
     });
+    if (done.removed.includes("admin")) tellOwnersOfOpenInvites(p.id);
     if (done.added.length || done.removed.length) notifyRoleChanged(p.id, req.schoolId!, sortRoles(done.roles), done.removed.length ? [] : done.added);
     res.json(await answerFor(req, { ...p, held: sortRoles(done.roles) }));
   } catch (err) {

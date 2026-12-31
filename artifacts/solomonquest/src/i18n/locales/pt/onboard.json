@@ -109,7 +109,7 @@
     "sendAllHeld_other": "Enviar {{count}} convites retidos",
     "sendTitle_one": "Enviar {{count}} convite?",
     "sendTitle_other": "Enviar {{count}} convites?",
-    "sendDesc": "Cada pessoa recebe agora o e-mail de convite, com um link válido por 7 dias. Convites pendentes já enviados são enviados de novo.",
+    "sendDesc": "Cada pessoa recebe agora o e-mail de convite, com um link válido por 7 dias. Convites pendentes já enviados são enviados de novo. Os enviados há menos de 10 minutos precisam esperar.",
     "sendConfirm_one": "Enviar {{count}}",
     "sendConfirm_other": "Enviar {{count}}"
   },

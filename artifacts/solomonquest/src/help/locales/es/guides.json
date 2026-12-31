@@ -3111,5 +3111,11 @@
   "Starts Jan 10, 2027 · Finishes Mar 30, 2027": "Empieza 10 ene 2027 · Termina 30 mar 2027",
   "In progress": "En curso",
   "Choose a background": "Elige un fondo",
-  "Tap one of the circles under a note to change its background: six light colors, or six dark ones with white writing.": "Toca uno de los círculos bajo una nota para cambiar su fondo: seis colores claros o seis oscuros con letras blancas."
+  "Tap one of the circles under a note to change its background: six light colors, or six dark ones with white writing.": "Toca uno de los círculos bajo una nota para cambiar su fondo: seis colores claros o seis oscuros con letras blancas.",
+  "It says the invitation was sent less than 10 minutes ago": "Dice que la invitación se envió hace menos de 10 minutos",
+  "So that nobody gets the same invitation several times in a row, 10 minutes go by between two sendings to the same person. The list shows from when it can be sent again. A corrected address, or an invitation whose email couldn't be sent, can go at once.": "Para que nadie reciba la misma invitación varias veces seguidas, pasan 10 minutos entre dos envíos a la misma persona. La lista muestra desde qué hora se puede enviar de nuevo. Una dirección corregida, o una invitación cuyo correo no se pudo enviar, puede salir enseguida.",
+  "The page lists open invitations from someone who is no longer an admin": "La página muestra invitaciones abiertas de alguien que ya no es administrador",
+  "An invitation keeps working after the admin who sent it leaves, loses the role or is suspended. The school's owner gets a notification and chooses Keep or Cancel for each one, or for all. Other admins see them and can cancel them. Look first at any that give the admin role.": "Una invitación sigue funcionando aunque el administrador que la envió se vaya, pierda el rol o quede suspendido. El propietario de la escuela recibe una notificación y elige Mantener o Cancelar para cada una, o para todas. Los demás administradores las ven y pueden cancelarlas. Mira primero las que dan el rol de administrador.",
+  "I signed up but no confirmation email came": "Me registré, pero no llegó ningún correo de confirmación",
+  "Check your spam folder. If the email says you already have an account, nothing was changed: sign in with that address, or use the link in it to choose a new password.": "Revisa tu carpeta de correo no deseado. Si el correo dice que ya tienes una cuenta, no se cambió nada: inicia sesión con esa dirección o usa el enlace del correo para elegir una contraseña nueva."
 }

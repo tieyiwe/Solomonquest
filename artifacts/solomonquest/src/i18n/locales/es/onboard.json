@@ -109,7 +109,7 @@
     "sendAllHeld_other": "Enviar {{count}} invitaciones retenidas",
     "sendTitle_one": "¿Enviar {{count}} invitación?",
     "sendTitle_other": "¿Enviar {{count}} invitaciones?",
-    "sendDesc": "Cada persona recibe ahora su correo de invitación, con un enlace válido durante 7 días. Las invitaciones pendientes ya enviadas se vuelven a enviar.",
+    "sendDesc": "Cada persona recibe ahora su correo de invitación, con un enlace válido durante 7 días. Las invitaciones pendientes ya enviadas se vuelven a enviar. Las enviadas hace menos de 10 minutos tienen que esperar.",
     "sendConfirm_one": "Enviar {{count}}",
     "sendConfirm_other": "Enviar {{count}}"
   },
