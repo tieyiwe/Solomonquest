@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Loader2, MailCheck, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 import { t } from "@/i18n";
+import { useAuth } from "@/contexts/AuthContext";
 import { api, ApiError } from "@/lib/admissions";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -20,19 +21,25 @@ export interface EmailVerificationStatus {
   required: boolean;
 }
 
+/** The last answer, for a minute: every page's layout asked again, on each move through the menu. */
+let known: { status: EmailVerificationStatus; for: string; at: number } | null = null;
+
 export function useEmailVerification(): { status: EmailVerificationStatus | null; failed: boolean; reload: () => void; setVerified: () => void } {
-  const [status, setStatus] = useState<EmailVerificationStatus | null>(null);
+  const who = useAuth().session?.user?.id ?? "";
+  const fresh = known && known.for === who && Date.now() - known.at < 60_000 ? known.status : null;
+  const [status, setStatus] = useState<EmailVerificationStatus | null>(fresh);
   const [failed, setFailed] = useState(false);
   const [tick, setTick] = useState(0);
   useEffect(() => {
     let cancelled = false;
+    if (!tick && fresh) return;
     setFailed(false);
     api<EmailVerificationStatus>("/me/email-verification")
-      .then((s) => { if (!cancelled) setStatus(s); })
+      .then((s) => { known = { status: s, for: who, at: Date.now() }; if (!cancelled) setStatus(s); })
       .catch(() => { if (!cancelled) { setStatus(null); setFailed(true); } });
     return () => { cancelled = true; };
-  }, [tick]);
-  return { status, failed, reload: () => setTick((n) => n + 1), setVerified: () => setStatus((s) => (s ? { ...s, verified: true, required: false } : s)) };
+  }, [tick]); // eslint-disable-line react-hooks/exhaustive-deps
+  return { status, failed, reload: () => setTick((n) => n + 1), setVerified: () => { known = null; setStatus((s) => (s ? { ...s, verified: true, required: false } : s)); } };
 }
 
 export function codeErrorMessage(err: unknown): string {
@@ -158,7 +165,7 @@ export function EmailVerifyBanner() {
   }, [status?.required, status?.verified]);
   if (!status?.available || !status.required || status.verified || !status.email) return null;
   return (
-    <section className="mb-5 rounded-xl border border-warning/40 bg-warning/10 p-4 sm:p-5" aria-labelledby="email-verify-title" data-testid="email-verify-banner">
+    <section className="mb-5 rounded-xl border border-warning/40 bg-warning/10 p-4 sm:p-5 print:hidden" aria-labelledby="email-verify-title" data-testid="email-verify-banner">
       <h2 id="email-verify-title" className="flex items-center gap-2 font-semibold text-foreground">
         <MailCheck className="h-4 w-4 shrink-0" aria-hidden="true" /> {t("auth.emailVerify.title")}
       </h2>

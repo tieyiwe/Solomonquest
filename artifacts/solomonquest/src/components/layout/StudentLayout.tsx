@@ -233,7 +233,7 @@ export function StudentLayout({ children, focus = false }: StudentLayoutProps) {
 
   return (
     <div className="min-h-screen bg-background flex">
-      <aside className="hidden md:flex w-64 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground h-screen sticky top-0 shrink-0">
+      <aside className="hidden md:flex w-64 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground h-screen sticky top-0 shrink-0 print:hidden">
         <SidebarContent />
       </aside>
 
