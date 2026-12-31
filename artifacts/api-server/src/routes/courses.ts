@@ -1,5 +1,5 @@
 import { learnerIdOf } from "../lib/assistContext";
-import { takesCourse, teachesCourse, TAKES_COURSE, TEACHES_COURSE } from "../lib/ownRecords";
+import { refuseOwnRecord, takesCourse, teachesCourse, TAKES_COURSE, TEACHES_COURSE } from "../lib/ownRecords";
 import { signCourseCopies } from "../lib/deletedWork";
 import { typedTitle } from "../lib/confirmPassword";
 import { Router, type IRouter, type Response } from "express";
@@ -919,6 +919,8 @@ router.post("/courses/:id/enroll", requireAuth, async (req: AuthenticatedRequest
     res.status(503).json(PREREQUISITE_LOOKUP_FAILED);
     return;
   }
+  // Letting someone in without it is a decision about them: never one's own.
+  if (missing.length && req.body?.prerequisiteOverride === true && (await refuseOwnRecord(req, res, String(studentId)))) return;
   const needed = prerequisiteRefusal(missing, req.body?.prerequisiteOverride === true);
   if (needed) {
     res.status(needed.status).json(needed.body);

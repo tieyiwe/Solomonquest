@@ -76,6 +76,18 @@ export async function takesProgram(userId: string | null | undefined, programId:
   return (await whoTakesProgram(programId, [learnerIdOf(userId)])).has(userId);
 }
 
+/** Does `userId` teach a course of the program (in the program's own school)? */
+export async function teachesInProgram(userId: string, programId: string): Promise<boolean> {
+  if ((await hiddenIndex()).programIds.has(programId)) return false;
+  const { data, error } = await supabaseAdmin
+    .from("courses")
+    .select("id, programs!inner(school_id), school_id")
+    .eq("program_id", programId)
+    .eq("teacher_id", userId);
+  if (error) throw new Error(error.message);
+  return ((data ?? []) as unknown as { school_id: string; programs: { school_id: string } }[]).some((c) => c.programs.school_id === c.school_id);
+}
+
 /** takesProgram for many people at once: those of `userIds` who take the program. */
 export async function whoTakesProgram(programId: string, userIds: readonly string[]): Promise<Set<string>> {
   const out = new Set<string>();

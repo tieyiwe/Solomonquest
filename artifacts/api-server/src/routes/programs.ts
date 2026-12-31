@@ -4,6 +4,7 @@ import { must, mustIfThere } from "../lib/must";
 import { supabaseAdmin } from "../lib/supabase";
 import { memberIdsWithRole } from "../lib/memberships";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
+import { refuseOwnRecord } from "../lib/ownRecords";
 import { requireSchoolRole, schoolRoleOf, tenantLookupFailed, type SchoolRole } from "../lib/tenant";
 import { enrollStudentInCourse } from "../lib/enrollment";
 import { PROGRAM_CLOSED } from "../lib/closedPrograms";
@@ -814,6 +815,8 @@ router.post(
       res.status(503).json(PREREQUISITE_LOOKUP_FAILED);
       return;
     }
+    // Letting someone in without it is a decision about them: never one's own.
+    if (missing.length && prerequisiteOverride === true && (await refuseOwnRecord(req, res, studentId))) return;
     const needed = prerequisiteRefusal(missing, prerequisiteOverride === true);
     if (needed) {
       res.status(needed.status).json(needed.body);

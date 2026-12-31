@@ -5,6 +5,7 @@ import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { dispatchNotifications, parentsToTell, type AudienceRecipient } from "../lib/notifyAudience";
 import { callerMayUse, featureOffBody } from "../lib/roleFeatures";
 import { again, must } from "../lib/must";
+import { learnerIdOf } from "../lib/assistContext";
 import { msg } from "../i18n";
 import { logger } from "../lib/logger";
 
@@ -26,7 +27,7 @@ export function announcementProblem(title: unknown, content: unknown): { error: 
  *  courses they're actively enrolled in (students/staff) or, for a parent,
  *  their linked children's courses. */
 async function readableCourseIds(req: AuthenticatedRequest): Promise<string[]> {
-  let studentIds = [req.userId ?? ""];
+  let studentIds = [learnerIdOf(req.userId)];
   if (req.userRole === "parent") {
     const { data: links } = await supabaseAdmin
       .from("parent_student_links")

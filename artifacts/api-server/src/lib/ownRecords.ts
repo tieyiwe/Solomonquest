@@ -72,6 +72,23 @@ export async function refuseOwnRecord(req: AuthenticatedRequest, res: Response, 
   return true;
 }
 
+/**
+ * refuseOwnRecord for an application. One sent without signing in names no
+ * account, only a (confirmed) address: approving it gives the student role to
+ * whoever's address it is, so an admin's own is theirs too.
+ */
+export async function refuseOwnApplication(req: AuthenticatedRequest, res: Response, app: { applicant_id?: unknown; applicant_email?: unknown } | null | undefined): Promise<boolean> {
+  if (!app || app.applicant_id) return refuseOwnRecord(req, res, app?.applicant_id as string | undefined);
+  try {
+    if (!(await ownSelves(req)).emails.has(String(app.applicant_email ?? "").trim().toLowerCase())) return false;
+  } catch {
+    tenantLookupFailed(res);
+    return true;
+  }
+  res.status(403).json(OWN_RECORD);
+  return true;
+}
+
 /** Is this person the teacher of the course? */
 export async function teachesCourse(userId: string, courseId: string): Promise<boolean> {
   return must(await supabaseAdmin.from("courses").select("teacher_id").eq("id", courseId).maybeSingle())?.teacher_id === userId;

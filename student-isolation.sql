@@ -59,6 +59,18 @@ begin
                 where p.id = v_program and nullif(to_jsonb(p)->>'deleted_at', '') is not null) then
       return false;
     end if;
+    -- sq-several-roles: someone who is a student here too is in it as one;
+    -- while they use another role it is closed, unless they teach in the
+    -- program (the API's programChannelOpenTo). several-roles.sql has the same.
+    if v_role <> 'student' and to_regclass('public.school_member_roles') is not null then
+      if exists (select 1 from public.school_member_roles r
+                  where r.user_id = auth.uid() and r.school_id = v_channel_school and r.role = 'student')
+         and not (v_role = 'teacher' and exists (
+           select 1 from public.courses co
+            where co.program_id = v_program and co.teacher_id = auth.uid() and co.school_id is not distinct from v_channel_school)) then
+        return false;
+      end if;
+    end if;
     if v_role in ('student', 'parent') and not exists (
       select 1 from public.course_enrollments e
         join public.courses co on co.id = e.course_id

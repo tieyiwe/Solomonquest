@@ -967,4 +967,78 @@ $$;
 revoke execute on function public.can_view_forum_topic(uuid) from public, anon;
 grant execute on function public.can_view_forum_topic(uuid) to authenticated, service_role;
 
+-- ─── The live door to a program's chat, for someone with several roles ──────
+-- The same function as in rls-lockdown.sql, launch-hardening.sql and student-isolation.sql.
+create or replace function public.is_channel_member(p_channel_id uuid)
+returns boolean
+language plpgsql
+stable
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  v_found boolean := false;
+  v_channel_school uuid;
+  v_channel jsonb;
+  v_program uuid;
+  v_role text;
+begin
+  if auth.uid() is null or p_channel_id is null then return false; end if;
+
+  select true, c.school_id, to_jsonb(c)
+    into v_found, v_channel_school, v_channel
+    from public.chat_channel_members m
+    join public.chat_channels c on c.id = m.channel_id
+   where m.channel_id = p_channel_id and m.user_id = auth.uid()
+   limit 1;
+  if v_found is not true then return false; end if;
+
+  -- null for a suspended account or a missing profile (rls-lockdown.sql)
+  v_role := public.current_user_role();
+  if v_role is null then return false; end if;
+
+  -- sq-student-isolation: a program's channel is closed while the program is
+  -- in Deleted programs, and to a student or parent who no longer takes one
+  -- of its courses. Read via jsonb so this works before program-soft-delete.sql.
+  v_program := nullif(v_channel->>'program_id', '')::uuid;
+  if v_program is not null and v_channel->>'type' = 'program' then
+    if exists (select 1 from public.programs p
+                where p.id = v_program and nullif(to_jsonb(p)->>'deleted_at', '') is not null) then
+      return false;
+    end if;
+    -- sq-several-roles: someone who is a student here too is in it as one;
+    -- while they use another role it is closed, unless they teach in the
+    -- program (the API's programChannelOpenTo). several-roles.sql has the same.
+    if v_role <> 'student' and to_regclass('public.school_member_roles') is not null then
+      if exists (select 1 from public.school_member_roles r
+                  where r.user_id = auth.uid() and r.school_id = v_channel_school and r.role = 'student')
+         and not (v_role = 'teacher' and exists (
+           select 1 from public.courses co
+            where co.program_id = v_program and co.teacher_id = auth.uid() and co.school_id is not distinct from v_channel_school)) then
+        return false;
+      end if;
+    end if;
+    if v_role in ('student', 'parent') and not exists (
+      select 1 from public.course_enrollments e
+        join public.courses co on co.id = e.course_id
+       where e.student_id = auth.uid() and e.status = 'active'
+         and co.program_id = v_program and co.school_id is not distinct from v_channel_school
+    ) then
+      return false;
+    end if;
+  end if;
+
+  if v_channel_school is null or v_role = 'super_admin' then return true; end if;
+
+  return v_channel_school = public.current_user_school_id()
+     and exists (
+       select 1 from public.schools s
+        where s.id = v_channel_school and coalesce(s.is_active, true)
+     );
+end;
+$$;
+
+revoke execute on function public.is_channel_member(uuid) from public, anon;
+grant execute on function public.is_channel_member(uuid) to authenticated, service_role;
+
 notify pgrst, 'reload schema';

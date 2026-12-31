@@ -113,6 +113,12 @@ router.get("/dashboard/admin/stats", requireAuth, async (req: AuthenticatedReque
 
 // Teacher stats
 router.get("/dashboard/teacher/stats", requireAuth, async (req: AuthenticatedRequest, res): Promise<void> => {
+  // For the teacher role: someone who teaches and is using another role
+  // (staff, parent, student) got their students' latest work here.
+  if (req.userRole !== "teacher" && req.userRole !== "admin" && req.userRole !== "super_admin") {
+    res.status(403).json({ error: "Forbidden" });
+    return;
+  }
   const userId = req.userId ?? "";
 
   // The school they are working in (a teacher of two schools: one at a time).

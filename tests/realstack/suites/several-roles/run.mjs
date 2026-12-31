@@ -415,6 +415,36 @@ await check("not for yourself through someone else's account: an admin who also 
   expect(graded() === g0, `the grade changed: ${g0} -> ${graded()}`);
 });
 
+await check("not for yourself: an application sent without signing in, with an admin's own address, is decided and paid off by another admin (or the owner)", async () => {
+  const email = one(`select email from profiles where id = '${u("adm2")}'`);
+  const apply = (id, mail, fee = "not_required") => one(`insert into student_applications (id, school_id, applicant_id, applicant_email, applicant_first_name, applicant_last_name, email_verified_at, status, fee_status, fee_amount_cents) values ('${id}', '${u("sA")}', null, '${mail}', 'Abe', 'Second', now(), 'under_review', '${fee}', 5000)`);
+  const [free, owing, theirs] = ["aaaa0001-0000-4000-8000-000000000001", "aaaa0001-0000-4000-8000-000000000002", "aaaa0001-0000-4000-8000-000000000003"];
+  apply(free, email.toLowerCase()); apply(owing, email.toLowerCase(), "awaiting_payment"); apply(theirs, "somebody.else@x.test");
+  code(await call("PATCH", `/applications/${free}/status`, "adm2", { status: "approved" }), 403, "own_record", "approved their own application");
+  const bulk = await call("POST", "/bulk/applications/status", "adm2", { ids: [free], status: "approved" });
+  expect(bulk.json?.results?.[0]?.code === "own_record", `in a list: ${show(bulk)}`);
+  code(await call("POST", `/applications/${owing}/fee-received`, "adm2", {}), 403, "own_record", "marked their own fee received");
+  code(await call("POST", `/applications/${owing}/waive-fee`, "adm2", {}), 403, "own_record", "waived their own fee");
+  expect(held("adm2") === "admin" && one(`select string_agg(status || fee_status, ',' order by id) from student_applications where id in ('${free}', '${owing}')`) === "under_reviewnot_required,under_reviewawaiting_payment", `something changed: ${held("adm2")}`);
+  ok(await call("PATCH", `/applications/${theirs}/status`, "adm2", { status: "received" }), "somebody else's");
+  ok(await call("PATCH", `/applications/${free}/status`, "adminA", { status: "approved" }), "another admin approves it");
+  expect(held("adm2") === "admin,student", `holds ${held("adm2")}`);
+});
+
+await check("not for yourself: an admin who also studies can't let themselves in without the prerequisite; another admin can, and they can join what needs none", async () => {
+  give("adm2", ["student"]);
+  one(`update courses set program_id = null, prerequisite_course_id = '${u("cS1")}', prerequisite_approval = true where id = '${u("cS2")}'; update programs set prerequisite_program_id = '${u("progD")}', prerequisite_approval = true where id = '${u("progP")}'; update programs set deleted_at = null where id = '${u("progD")}'`);
+  const taking = () => one(`select count(*) from course_enrollments where student_id = '${u("adm2")}'`);
+  const course = (by) => call("POST", "/courses/cS2/enroll", by, { studentId: u("adm2"), prerequisiteOverride: true });
+  const program = (by) => call("POST", "/programs/progP/enroll-student", by, { studentId: u("adm2"), prerequisiteOverride: true });
+  code(await course("adm2"), 403, "own_record", "course");
+  code(await program("adm2"), 403, "own_record", "program");
+  expect(taking() === "0", `takes ${taking()} course(s)`);
+  ok(await call("POST", "/courses/cS1/enroll", "adm2", { studentId: u("adm2") }), "a course that needs nothing");
+  ok(await course("adminA"), "another admin, course");
+  ok(await program("adminA"), "another admin, program");
+});
+
 await check("nobody gives themselves a role by inviting their own address: refused when sent (single, list, file) and when opened; the owner may, and another admin may", async () => {
   const mine = one(`select email from profiles where id = '${u("adm2")}'`);
   code(await call("POST", "/invitations", "adm2", { email: mine.toUpperCase(), role: "teacher" }), 400, "own_invite", "invited themselves");
@@ -463,6 +493,54 @@ await check("the live door to course forums closes with the student role: nothin
   expect((await read()) === student, "still using student");
   ok(await switchTo("sOther", "staff"), "to staff");
   expect((await read()) === 0, "the comments are still there as staff");
+});
+
+await check("a teacher's figures and their students' latest work are for the teacher role: refused while using another one", async () => {
+  give("tS2", ["staff", "student", "parent"]);
+  const mine = await call("GET", "/dashboard/teacher/stats", "tS2");
+  expect(mine.status === 200 && mine.json?.totalStudents > 0 && mine.json?.recentActivity?.length > 0, `as teacher: ${show(mine)}`);
+  for (const role of ["staff", "student", "parent"]) {
+    ok(await switchTo("tS2", role), `to ${role}`);
+    const r = await call("GET", "/dashboard/teacher/stats", "tS2");
+    expect(r.status === 403, `as ${role}: ${show(r)}`);
+  }
+});
+
+await check("announcements of the courses someone takes as a student stay in the student role, also when the school switched them off for students", async () => {
+  const seen = async (path = "/announcements") => (await call("GET", path, "sOther")).text.includes("QX_cS2_ann");
+  expect(await seen(), "as a student");
+  give("sOther", ["staff"]);
+  ok(await call("PUT", "/permissions", "adminA", { school_id: u("sA"), role: "student", feature: "announcements", enabled: false }), "off for students");
+  expect(!(await seen()), "off for students");
+  ok(await switchTo("sOther", "staff"), "to staff");
+  expect((await call("GET", "/announcements", "sOther")).text.includes("QX_schoolA_ann"), "staff read the school's own");
+  expect(!(await seen()) && !(await seen(`/announcements?courseId=${u("cS2")}`)), "their course's announcements are there as staff");
+});
+
+await check("a program's chat is the student's: closed (list, messages, posting, the live door) while they use another role, and no notices once they stopped taking it", async () => {
+  const live = async (who) => (await (await fetch(`${PGRST}/chat_messages?select=id&channel_id=eq.${u("chP")}&sender_id=neq.${u(who)}`, { headers: { apikey: ANON_KEY, Authorization: `Bearer ${tokenFor(u(who))}` } })).json()).length;
+  const doors = async () => [
+    (await call("GET", "/chat/channels", "sOther")).text.includes("\"chP\""),
+    (await call("GET", `/chat/channels/${u("chP")}/messages`, "sOther")).status === 200,
+    (await call("POST", `/chat/channels/${u("chP")}/messages`, "sOther", { content: "hello" })).status < 300,
+    (await live("sOther")) > 0,
+  ].join();
+  ok(await call("POST", `/chat/channels/${u("chP")}/messages`, "tP", { content: "welcome" }), "the teacher writes");
+  expect((await doors()) === "true,true,true,true", `as a student: ${await doors()}`);
+  give("sOther", ["staff", "admin"]);
+  for (const role of ["staff", "admin"]) {
+    ok(await switchTo("sOther", role), `to ${role}`);
+    expect((await doors()) === "false,false,false,false", `as ${role}: ${await doors()}`);
+  }
+  // A teacher of the program who also studies keeps the room they teach in.
+  give("tP", ["student"]);
+  expect((await call("GET", `/chat/channels/${u("chP")}/messages`, "tP")).status === 200 && (await live("tP")) > 0, "the program's teacher was shut out");
+  // Dropped from the program: no notices of it, whatever else they are.
+  const notices = () => Number(one(`select count(*) from notifications where user_id = '${u("sOther")}' and type = 'chat_message' and metadata->>'channelId' = '${u("chP")}'`));
+  one(`update course_enrollments set status = 'dropped' where student_id = '${u("sOther")}'; delete from notifications where user_id = '${u("sOther")}'`);
+  ok(await call("POST", `/chat/channels/${u("chP")}/messages`, "tP", { content: "for the program" }), "the teacher writes");
+  await quiet();
+  expect(notices() === 0, `${notices()} notice(s) to someone who no longer takes it`);
 });
 
 await check("the teacher of a course is not one of its students, whichever comes first", async () => {

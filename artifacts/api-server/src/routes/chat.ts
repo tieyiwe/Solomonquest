@@ -12,8 +12,9 @@ import { scanFile } from "../lib/fileScan";
 import { logger } from "../lib/logger";
 import { claimNotificationEvent, notifyUsers } from "../lib/notifications";
 import { msg, type Localized } from "../i18n";
-import { takesProgram, whoTakesProgram } from "../lib/courseAccess";
-import { schoolRoleOf, schoolRolesOf, tenantLookupFailed } from "../lib/tenant";
+import { takesProgram, teachesInProgram, whoTakesProgram } from "../lib/courseAccess";
+import { rolesHeldInBy, schoolRoleOf, schoolRolesOf, tenantLookupFailed } from "../lib/tenant";
+import { learnerIdOf } from "../lib/assistContext";
 import { isMembershipRole } from "../lib/memberships";
 import { inTurn } from "../lib/checkoutGuard";
 import { hiddenIndex } from "../lib/deletedPrograms";
@@ -69,7 +70,10 @@ export function channelOpenTo(channelSchoolId: string | null | undefined, user: 
  * moved out of it, kept reading and posting in it (and its files, call and
  * notifications). A student or parent is in it only while they take a
  * course of the program (lib/courseAccess.ts takesProgram); staff members
- * keep the plain membership rule. Fails closed on a lookup error.
+ * keep the plain membership rule. Someone who is a student here too is in it
+ * as one: while they use another role it is closed (learnerIdOf), unless they
+ * teach in the program. Fails closed on a lookup error. The database's door
+ * says the same (is_channel_member).
  */
 export async function programChannelOpenTo(
   channel: { type?: unknown; program_id?: unknown } | null | undefined,
@@ -77,8 +81,9 @@ export async function programChannelOpenTo(
   role: string | null | undefined
 ): Promise<boolean> {
   if (!channel || channel.type !== "program" || typeof channel.program_id !== "string") return true;
-  if (role !== "student" && role !== "parent") return true;
   try {
+    if (learnerIdOf(userId) !== userId) return role === "teacher" && (await teachesInProgram(userId, channel.program_id));
+    if (role !== "student" && role !== "parent") return true;
     return await takesProgram(userId, channel.program_id);
   } catch {
     return false;
@@ -1236,10 +1241,13 @@ async function notifyOtherChannelMembers(
     if (channel?.type === "program" && typeof channel.program_id === "string" && recipientIds.length > 0) {
       try {
         const programId = channel.program_id;
-        const roles = await again(() => schoolRolesOf(recipientIds, channelSchoolId));
-        const learners = new Set(recipientIds.filter((id) => roles.get(id) === "student" || roles.get(id) === "parent"));
-        const taking = await again(() => whoTakesProgram(programId, [...learners]));
-        recipientIds = recipientIds.filter((id) => !learners.has(id) || taking.has(id));
+        const held = await again(() => rolesHeldInBy(recipientIds, channelSchoolId));
+        // A student with another role too is in it as a student.
+        const learners = recipientIds.filter((id) => held.get(id)?.includes("student") || held.get(id)?.every((r) => r === "parent"));
+        const taking = await again(() => whoTakesProgram(programId, learners));
+        const out = new Set<string>();
+        for (const id of learners) if (!taking.has(id) && !(held.get(id)?.includes("teacher") && (await again(() => teachesInProgram(id, programId))))) out.add(id);
+        recipientIds = recipientIds.filter((id) => !out.has(id));
       } catch {
         recipientIds = []; // a failed lookup notifies nobody rather than someone who left
       }
