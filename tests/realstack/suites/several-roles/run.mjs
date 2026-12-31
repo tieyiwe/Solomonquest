@@ -542,6 +542,13 @@ await check("a notice follows the switches of the role it is for: grades closed 
   expect(told("pOther") === p1 && told(kid) === k1, `closed to both, yet parent ${p1} -> ${told("pOther")}, student ${k1} -> ${told(kid)}`);
 });
 
+await check("staff taking down a resource an admin shared are told it wasn't done", async () => {
+  const id = ok(await call("POST", "/school-resources", "adm2", { title: "Handbook", resourceType: "link", externalUrl: "https://example.org/h" }), "shared", 201).id;
+  const r = await call("DELETE", `/school-resources/${id}`, "stf");
+  expect(r.status === 404 && one(`select count(*) from school_resources where title = 'Handbook'`) === "1", `answered ${show(r)}`);
+  expect((await call("DELETE", `/school-resources/${id}`, "adm2")).status === 204, "the admin takes it down");
+});
+
 await check("the parent role taken away at one school, still staff there and the child's parent at another: that school's grades and receipts stop", async () => {
   const kid = "sOther", sub = variant("S2").submission, address = "pother@x.test";
   sql(`insert into parent_student_links (parent_id, student_id) select '${u("pOther")}', '${u(kid)}' where not exists (select 1 from parent_student_links where parent_id = '${u("pOther")}' and student_id = '${u(kid)}')`);
