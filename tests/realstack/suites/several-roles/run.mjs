@@ -542,4 +542,20 @@ await check("a notice follows the switches of the role it is for: grades closed 
   expect(told("pOther") === p1 && told(kid) === k1, `closed to both, yet parent ${p1} -> ${told("pOther")}, student ${k1} -> ${told(kid)}`);
 });
 
+await check("the parent role taken away at one school, still staff there and the child's parent at another: that school's grades and receipts stop", async () => {
+  const kid = "sOther", sub = variant("S2").submission, address = "pother@x.test";
+  sql(`insert into parent_student_links (parent_id, student_id) select '${u("pOther")}', '${u(kid)}' where not exists (select 1 from parent_student_links where parent_id = '${u("pOther")}' and student_id = '${u(kid)}')`);
+  give("pOther", ["staff"]);
+  give("pOther", ["parent"], "sB"); // the link between the two stays: Beta still needs it
+  give(kid, ["student"], "sB");
+  const told = () => Number(one(`select count(*) from notifications where user_id = '${u("pOther")}' and type = 'grade'`));
+  const pay = async (n) => { const e = ok(await call("POST", `/accounting/students/${kid}/ledger`, "adm2", { kind: "payment", amountCents: n, method: "cash", allowCredit: true }), "payment"); return e.entry?.id ?? e.id; };
+  const receipt = async (n) => { const id = await pay(n); emails.length = 0; ok(await call("POST", `/tuition/receipts/${id}/email`, "adm2", { includeParents: true }), "receipt"); await quiet(300); return emails.filter((m) => String(m.to).toLowerCase() === address).length; };
+  const grade = async (n) => { const t0 = told(); ok(await call("PATCH", `/submissions/${sub}/grade`, "adm2", { grade: n }), "graded"); await quiet(500); return told() - t0; };
+  expect((await grade(7)) === 1 && (await receipt(100)) === 1, "as their parent they hear of it");
+  ok(await setRoles("adminA", "pOther", ["staff"], ["parent", "staff"]), "no longer a parent here");
+  expect((await grade(8)) === 0, "still sent the child's grade");
+  expect((await receipt(200)) === 0, "still sent the child's receipt");
+});
+
 process.exit(ctx.finish() ? 1 : 0);

@@ -69,8 +69,9 @@ export interface DeliveryRecipient {
   link?: string | null;
   /**
    * A parent told about their child: with membersOnly, they get it only
-   * while that child is a student of the school and they belong to it
-   * themselves (a link made by the child's other school is not enough).
+   * while that child is a student of the school and they are a parent there
+   * themselves (a link made by the child's other school is not enough, nor is
+   * being its teacher or staff once the parent role was taken away).
    */
   forStudentId?: string;
 }
@@ -380,7 +381,7 @@ async function deliverOnce(n: DeliveryOptions, progress: { claimed: boolean }): 
         continue;
       }
       if (r.forStudentId) {
-        if (!roles.get(r.forStudentId)?.includes("student") || !roles.has(id)) byId.delete(id);
+        if (!roles.get(r.forStudentId)?.includes("student") || !roles.get(id)?.includes("parent")) byId.delete(id);
         continue;
       }
       const held = roles.get(id);
