@@ -29,13 +29,16 @@ export function SchoolChangeWatcher(): null {
   mineRef.current = mine;
 
   useEffect(() => {
-    const onChanged = async () => {
+    const onChanged = async (e: Event) => {
       if (busy.current || !userRef.current) return;
       busy.current = true;
       const from = getExpectedSchool();
       const fromName = mineRef.current?.schools.find((s) => s.schoolId === from?.schoolId)?.name;
       try {
         const now = await followActiveSchool(queryClient, setLocation);
+        // "Failed to load …" of the page that was left: it was refused because of the change, which is
+        // what is said below. (Not when something was being saved: that it wasn't has to be seen.)
+        if (!(e as CustomEvent<{ saving?: boolean }>).detail?.saving) for (const x of toast.getToasts()) if ("type" in x && x.type === "error") toast.dismiss(x.id);
         const kept = !!from?.schoolId && formsKeptIn(from.userId, from.schoolId, from.role).some((f) => Date.now() - f.at < 60_000);
         const name = await apiJson<{ name?: string }>("/api/schools/my").then((s) => s?.name ?? "").catch(() => "");
         const sameSchool = !!from?.schoolId && now.schoolId === from.schoolId;

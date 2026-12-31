@@ -1081,7 +1081,7 @@ export function CourseAssignmentsPanel({
 }
 
 export default function TeacherAssignments() {
-  const { assignments_manage: mayManage } = useMyFeatures();
+  const { assignments_manage: mayManage, grades: seesGrades } = useMyFeatures();
   const queryClient = useQueryClient();
   // Also mounted at /dashboard/teacher/courses/:id/assignments (the course
   // page's "Assignments" link) — start filtered to that course instead of
@@ -1103,7 +1103,7 @@ export default function TeacherAssignments() {
     : null;
   const { data: ungraded } = useQuery({
     queryKey: ["teacher-ungraded", courseIds.join(",")],
-    enabled: courseIds.length > 0,
+    enabled: courseIds.length > 0 && seesGrades,
     queryFn: () =>
       authedApi<{ submissions?: unknown[] }>(`/submissions?course_ids=${encodeURIComponent(courseIds.join(","))}&ungraded=1&limit=1000`).then(
         (d) => d.submissions?.length ?? 0
@@ -1209,7 +1209,7 @@ export default function TeacherAssignments() {
                 </div>
               </div>
             </Card>
-            <Card className="p-4 col-span-2 sm:col-span-1">
+            {seesGrades && <Card className="p-4 col-span-2 sm:col-span-1">
               <div className="flex items-center gap-3">
                 <div className="h-9 w-9 rounded-lg bg-warning/10 flex items-center justify-center">
                   <Users className="h-4 w-4 text-warning" />
@@ -1219,7 +1219,7 @@ export default function TeacherAssignments() {
                   <div className="text-xs text-muted-foreground">{t("teacher.overview.pendingGrading")}</div>
                 </div>
               </div>
-            </Card>
+            </Card>}
           </div>
         )}
 

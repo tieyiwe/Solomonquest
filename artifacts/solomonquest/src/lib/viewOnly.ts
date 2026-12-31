@@ -214,8 +214,36 @@ async function whenViewIsOver(res: Response, input: RequestInfo | URL, init: Req
   if (body?.code && body.code !== "view_over") return;
   const sent = new Headers(init?.headers ?? (input instanceof Request ? input.headers : undefined)).get("Authorization");
   if (!sent) return;
-  const { leaveEndedView } = await import("@/lib/impersonation");
-  await leaveEndedView(sent.replace(/^Bearer /i, ""), body?.code === "view_over");
+  const { getOriginSession, leaveEndedView, viewStartedElsewhere } = await import("@/lib/impersonation");
+  const token = sent.replace(/^Bearer /i, "");
+  await leaveEndedView(token, body?.code === "view_over");
+  if (!body?.code && !getOriginSession()) await endedSignIn(token, viewStartedElsewhere);
+}
+
+let askedAt = 0;
+/**
+ * One's own sign-in is refused: the account was deleted, or its sign-ins were
+ * ended on another device. The page said "This didn't load. Try again" to that
+ * person for up to an hour, until the sign-in was due to be renewed. When the
+ * sign-in service refuses it as well, and won't renew it, this browser is
+ * signed out and told why. With no connection, or a renewal, nothing changes.
+ */
+async function endedSignIn(token: string, viewed: (userId: string | undefined) => unknown): Promise<void> {
+  if (Date.now() - askedAt < 60_000) return;
+  askedAt = Date.now();
+  const { supabase } = await import("@/lib/supabase");
+  const stored = async () => (await supabase.auth.getSession().catch(() => null))?.data.session;
+  const refused = (e: { status?: number; name?: string } | null | undefined) => !!e && (e.name === "AuthSessionMissingError" || [400, 401, 403].includes(e.status ?? 0));
+  const now = await stored();
+  if (!now || now.access_token !== token || viewed(now.user?.id)) return;
+  if (!refused((await supabase.auth.getUser(token).catch(() => null))?.error)) return;
+  if (!refused((await supabase.auth.refreshSession().catch(() => null))?.error)) return;
+  // Renewed or replaced meanwhile by another tab: that one counts.
+  const left = await stored();
+  if (left && left.access_token !== token) return;
+  if (left) await supabase.auth.signOut({ scope: "local" }).catch(() => {});
+  const { toast } = await import("sonner");
+  toast.info(t("auth.endedElsewhere"), { duration: 15000 });
 }
 
 /** Wraps window.fetch for viewing tabs (see the comment at the top). Idempotent. */

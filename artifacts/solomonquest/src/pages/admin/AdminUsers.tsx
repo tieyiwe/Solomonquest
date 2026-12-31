@@ -1261,8 +1261,9 @@ function BulkImportButton({ onImported }: { onImported: () => void }) {
       const courseProblem = (names: string[] | undefined) => {
         if (!names?.length) return t("admin.users.teacherNeedsCourse");
         for (const name of names) {
-          const found = courseCalled(name).length;
-          if (found !== 1) return t(found ? "admin.users.sameCourseName" : "admin.users.unknownCourse", { name });
+          const found = courseCalled(name);
+          const byCode = found.some((c) => (c.code ?? "").trim().toLowerCase() === name.toLowerCase());
+          if (found.length !== 1) return t(!found.length ? "admin.users.unknownCourse" : byCode ? "admin.users.sameCourseCode" : "admin.users.sameCourseName", { name });
         }
         return null;
       };

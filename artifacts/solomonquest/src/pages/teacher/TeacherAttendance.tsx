@@ -1,8 +1,8 @@
 import { useMyFeatures } from "@/lib/roleFeatures";
+import { getExpectedSchool } from "@/lib/activeSchool";
 import { schoolZone } from "@/lib/schoolDay";
 import { loadFailed } from "@/lib/okJson";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { getExpectedSchool } from "@/lib/activeSchool";
 import { useSearch } from "wouter";
 import {
   CalendarCheck,
@@ -282,6 +282,7 @@ function StudentRow({
               ) : (
                 t("attendance.status.unmarked")
               )}
+              {s.own && <span className="block" data-testid="roll-own">{t("attendance.page.own")}</span>}
               {pending && <span className="sr-only"> {t("attendance.save.pendingRow")}</span>}
             </p>
           </div>
@@ -327,7 +328,7 @@ function StudentRow({
         </fieldset>
       </div>
       {noteOpen && (
-        <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center">
+        <fieldset disabled={readOnly} className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center">
           <Label htmlFor={`att-note-${s.studentId}`} className="sr-only">
             {t("attendance.note.label", { name: s.name })}
           </Label>
@@ -352,7 +353,7 @@ function StudentRow({
               {t("attendance.clearMark")}
             </Button>
           )}
-        </div>
+        </fieldset>
       )}
     </li>
   );
@@ -622,8 +623,17 @@ export default function TeacherAttendance() {
   // connection dropped, the teacher moved on): sent from here, whichever roll
   // is open. They used to wait until that very roll was opened again on this
   // device, which for yesterday's class may be never.
+  // Marks are sent as who they were made by. After a change of profile or school elsewhere they were
+  // sent as the student in the same person, refused for good, and thrown away: they stay on the
+  // device until the attendance page is opened in the right profile again.
+  const madeAs = useRef(getExpectedSchool());
+  const someoneElseNow = () => {
+    const now = getExpectedSchool(), then = (madeAs.current ??= now);
+    return !!now && !!then && (now.role !== then.role || now.schoolId !== then.schoolId || now.userId !== then.userId);
+  };
+
   const sendWaiting = useCallback(async () => {
-    if (strandedBusy.current) return;
+    if (strandedBusy.current || someoneElseNow()) return;
     strandedBusy.current = true;
     let sent = 0;
     try {
@@ -668,7 +678,7 @@ export default function TeacherAttendance() {
     // on THIS roll's marks, not on whatever is open by then.
     const bucket = pending.current;
     const entries = Object.entries(bucket);
-    if (!cId || !d || entries.length === 0) return;
+    if (!cId || !d || entries.length === 0 || someoneElseNow()) return;
     if (inflight.current) {
       timer.current = window.setTimeout(() => void flush(), 300);
       return;
@@ -844,7 +854,7 @@ export default function TeacherAttendance() {
   const markAllPresent = () => {
     if (!roll) return;
     const changes: Record<string, Pending> = {};
-    for (const s of roll.students) if (!s.status) changes[s.studentId] = { status: "present" };
+    for (const s of roll.students) if (!s.status && !s.own) changes[s.studentId] = { status: "present" };
     if (Object.keys(changes).length) queue(changes);
   };
 
@@ -870,6 +880,8 @@ export default function TeacherAttendance() {
     }
     return c;
   }, [roll]);
+  // (Not their own line, for someone who also takes the class.)
+  const toMark = roll?.students.filter((s) => !s.status && !s.own).length ?? 0;
 
   const course = courses?.find((c) => c.id === courseId);
   const startsAt = roll?.session?.startsAt ?? roll?.scheduledStartsAt ?? null;
@@ -1050,12 +1062,12 @@ export default function TeacherAttendance() {
                         {mayTake && (
                           <Button
                             onClick={markAllPresent}
-                            disabled={counts.unmarked === 0}
+                            disabled={toMark === 0}
                             className="min-h-11 bg-success text-success-foreground hover:bg-success/90"
                             data-testid="mark-all-present"
                           >
                             <CheckCheck className="mr-2 h-4 w-4" />
-                            {counts.unmarked === roll.students.length || counts.unmarked === 0 ? t("attendance.markAll") : t("attendance.markRest", { count: counts.unmarked })}
+                            {toMark === roll.students.length || toMark === 0 ? t("attendance.markAll") : t("attendance.markRest", { count: toMark })}
                           </Button>
                         )}
                         {saveIndicator}
@@ -1070,7 +1082,7 @@ export default function TeacherAttendance() {
                           <StudentRow
                             key={s.studentId}
                             s={s}
-                            readOnly={!mayTake}
+                            readOnly={!mayTake || !!s.own}
                             pending={!!pending.current[s.studentId]}
                             onStatus={(status) => {
                               if (status === s.status) return;

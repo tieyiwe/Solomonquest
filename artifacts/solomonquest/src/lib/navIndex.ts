@@ -12,7 +12,7 @@
  * Deep links: `?tab=` opens a tab, `?action=` presses the page's matching
  * data-sq-action button, `#id` scrolls to a section (components/search/DeepLinks).
  */
-import { latestStudiesHere, withFeatures } from "@/lib/roleFeatures";
+import { ALL_ON, latestFeatures, latestStudiesHere, openTab, withFeatures, type RoleFeature, type RoleFeatures } from "@/lib/roleFeatures";
 import {
   ArrowRightLeft, Award, Bell, BookOpen, CalendarCheck, CreditCard, FileText, Globe, KeyRound, Layers, LayoutList,
   Mail, Megaphone, Palette, PlusCircle, Settings, Trash2, UserPlus, Users, Video, Wallet, type LucideIcon,
@@ -49,6 +49,7 @@ export interface NavContext {
   role: string | null | undefined;
   canViewOverview?: boolean;
   courses?: { id: string; title: string }[];
+  features?: RoleFeatures;
 }
 
 /** Lower-case, accent-free, so "frequencia" matches "Frequência". */
@@ -73,6 +74,8 @@ interface SubDef {
   id: string;
   parent: string; // menu href it hangs off
   titleKey: string;
+  /** Only for who may do this (Role Permissions). */
+  needs?: RoleFeature;
   href: string;
   icon?: LucideIcon;
   kind?: NavKind;
@@ -148,11 +151,11 @@ const ACTIONS: SubDef[] = [
   { id: "act-set-tuition", parent: "/dashboard/admin/tuition", titleKey: "search.actions.setTuition", href: "/dashboard/admin/tuition#fees-heading", icon: Wallet, kind: "action" },
   { id: "act-admin-announce", parent: "/dashboard/admin", titleKey: "search.actions.newAnnouncement", href: "/dashboard/admin?action=new-announcement", icon: Megaphone, kind: "action" },
   { id: "act-admin-attendance", parent: "/dashboard/admin/attendance", titleKey: "search.actions.takeAttendance", href: "/dashboard/admin/attendance", icon: CalendarCheck, kind: "action" },
-  { id: "act-new-assignment", parent: "/dashboard/teacher/assignments", titleKey: "search.actions.newAssignment", href: "/dashboard/teacher/assignments?action=new-assignment", icon: PlusCircle, kind: "action" },
-  { id: "act-new-quiz", parent: "/dashboard/teacher/assignments", titleKey: "search.actions.newQuiz", href: "/dashboard/teacher/quiz-builder", icon: LayoutList, kind: "action" },
-  { id: "act-take-attendance", parent: "/dashboard/teacher/attendance", titleKey: "search.actions.takeAttendance", href: "/dashboard/teacher/attendance?tab=roll", icon: CalendarCheck, kind: "action" },
-  { id: "act-live-class", parent: "/dashboard/teacher", titleKey: "search.actions.startLiveClass", href: "/dashboard/teacher", icon: Video, kind: "action" },
-  { id: "act-hand-in", parent: "/dashboard/student/assignments", titleKey: "search.actions.handIn", href: "/dashboard/student/assignments", icon: FileText, kind: "action" },
+  { id: "act-new-assignment", needs: "assignments_manage", parent: "/dashboard/teacher/assignments", titleKey: "search.actions.newAssignment", href: "/dashboard/teacher/assignments?action=new-assignment", icon: PlusCircle, kind: "action" },
+  { id: "act-new-quiz", needs: "quizzes_manage", parent: "/dashboard/teacher/assignments", titleKey: "search.actions.newQuiz", href: "/dashboard/teacher/quiz-builder", icon: LayoutList, kind: "action" },
+  { id: "act-take-attendance", needs: "attendance_take", parent: "/dashboard/teacher/attendance", titleKey: "search.actions.takeAttendance", href: "/dashboard/teacher/attendance?tab=roll", icon: CalendarCheck, kind: "action" },
+  { id: "act-live-class", needs: "video_start", parent: "/dashboard/teacher", titleKey: "search.actions.startLiveClass", href: "/dashboard/teacher", icon: Video, kind: "action" },
+  { id: "act-hand-in", needs: "assignments_submit", parent: "/dashboard/student/assignments", titleKey: "search.actions.handIn", href: "/dashboard/student/assignments", icon: FileText, kind: "action" },
   { id: "act-pay-tuition", parent: "/dashboard/student/tuition", titleKey: "search.actions.payTuition", href: "/dashboard/student/tuition", icon: Wallet, kind: "action" },
   { id: "act-parent-pay", parent: "/dashboard/parent/tuition", titleKey: "search.actions.payTuition", href: "/dashboard/parent/tuition", icon: Wallet, kind: "action" },
 ];
@@ -202,6 +205,7 @@ function idFromHref(href: string): string {
 export function buildNavIndex(ctx: NavContext): NavEntry[] {
   const role = ctx.role;
   const isAdmin = role === "admin" || role === "super_admin";
+  const features = isAdmin ? ALL_ON : ctx.features ?? latestFeatures();
   const menu = menuFor(role);
   const byHref = new Map(menu.map((l) => [l.href, l]));
   const out: NavEntry[] = [];
@@ -238,7 +242,7 @@ export function buildNavIndex(ctx: NavContext): NavEntry[] {
   // 2. Tabs / sections and 3. actions, only under pages in this menu.
   for (const d of [...SUBPAGES, ...ACTIONS]) {
     const parent = byHref.get(d.parent);
-    if (!parent) continue;
+    if (!parent || (d.needs && !features[d.needs])) continue;
     push({
       id: d.id,
       kind: d.kind ?? "page",
@@ -262,10 +266,10 @@ export function buildNavIndex(ctx: NavContext): NavEntry[] {
       const href = `${base}/${c.id}`;
       push({ id: `course-${c.id}`, kind: "page", title: c.title, titleEn: "", path: [t("nav.myCourses")], href, icon: BookOpen, keywords: keywordsFor("course") });
       for (const [value, key] of tabs) {
-        if (value === "overview") continue;
+        if (value === "overview" || openTab(value, features) !== value) continue;
         push({ id: `course-${c.id}-${value}`, kind: "page", title: t(key), titleEn: fold(tEn(key)), path: [c.title], href: `${href}?tab=${value}`, icon: BookOpen, keywords: keywordsFor(`course-tab-${value}`) });
       }
-      if (role === "teacher") {
+      if (role === "teacher" && features.announcements_post) {
         push({ id: `course-${c.id}-announce`, kind: "action", title: t("search.actions.newAnnouncementIn", { course: c.title }), titleEn: fold(tEn("search.actions.newAnnouncement")), path: [c.title], href: `${href}?tab=overview#announce`, icon: Megaphone, keywords: keywordsFor("act-admin-announce") });
       }
     }

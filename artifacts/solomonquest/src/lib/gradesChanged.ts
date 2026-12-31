@@ -47,6 +47,12 @@ export function markedMeanwhile(err: unknown): { grade: number | null; gradedAt:
   return body?.code === "marked_meanwhile" ? { grade: body.grade ?? null, gradedAt: body.gradedAt ?? null, mine: body.mine === true } : null;
 }
 
+/** Why the server doesn't let this person do it (their own work, switched off for their role), in its words; null for a failure without a reason to tell. */
+export function refusedBecause(err: unknown): string | null {
+  const e = err as { status?: number; data?: { code?: string; error?: string } | null } | null;
+  return e?.status === 403 && e.data?.code && e.data.error ? e.data.error : null;
+}
+
 /** Work marked with a rubric, and the person chose to keep its scores: nothing was saved, and there is nothing to report. */
 export class KeptRubricScores extends Error {}
 

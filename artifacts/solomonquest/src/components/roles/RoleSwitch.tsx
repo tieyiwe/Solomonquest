@@ -89,7 +89,7 @@ export function OtherRolePage({ role }: { role: SchoolRole }) {
   );
 }
 
-const STUDY_PAGES = /^\/dashboard\/student\/(assignments|quizzes|quiz|transcript|tuition|certificates|courses)(\/|$)/;
+export const STUDY_PAGES = /^(\/dashboard\/student\/(assignments|quizzes|quiz|transcript|tuition|certificates|courses)|\/reports\/students\/me)(\/|$)/;
 
 /** Staff and students share their pages: a study page opened as staff shows nothing of the student's, and says why. */
 export function StudiesInOtherProfile(): ReactNode {
@@ -97,7 +97,7 @@ export function StudiesInOtherProfile(): ReactNode {
   const [location] = useLocation();
   if (using !== "staff" || !roles.includes("student") || !STUDY_PAGES.test(location)) return null;
   return (
-    <div role="note" data-testid="studies-elsewhere" className="mb-4 flex flex-col gap-3 rounded-xl border border-border bg-muted/50 px-4 py-3 text-sm sm:flex-row sm:items-center sm:justify-between">
+    <div role="note" data-testid="studies-elsewhere" className="print:hidden mb-4 flex flex-col gap-3 rounded-xl border border-border bg-muted/50 px-4 py-3 text-sm sm:flex-row sm:items-center sm:justify-between">
       <span>{t("roles.other.studies")}</span>
       <Button size="sm" className="min-h-10 shrink-0" disabled={!!busy} onClick={() => void switchTo("student", `${window.location.pathname}${window.location.search}`)}>
         {t("roles.other.switch", { role: roleLabel("student") })}

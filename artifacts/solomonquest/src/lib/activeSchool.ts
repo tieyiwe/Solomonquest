@@ -80,14 +80,25 @@ function beforeLeaving(): void {
   }
 }
 
+let movingHere = false;
+/**
+ * While this tab itself brings the person into a school or a role by another
+ * way than a switch (accepting an invitation), the change is not reported as
+ * one made "in another tab or on another device".
+ */
+export function setMovingHere(on: boolean): void {
+  movingHere = on;
+}
+
 let lastNotice = 0;
 /** Tells the app the server's active school isn't the one this tab shows. */
-export function announceSchoolChanged(activeSchoolId: string | null, reason: "server" | "other-tab"): void {
+export function announceSchoolChanged(activeSchoolId: string | null, reason: "server" | "other-tab", saving = false): void {
   const now = Date.now();
+  if (movingHere) return;
   if (now - lastNotice < 1500) return; // one reload for a burst of refused requests
   lastNotice = now;
   beforeLeaving();
-  window.dispatchEvent(new CustomEvent(SCHOOL_CHANGED_EVENT, { detail: { activeSchoolId, reason } }));
+  window.dispatchEvent(new CustomEvent(SCHOOL_CHANGED_EVENT, { detail: { activeSchoolId, reason, saving } }));
 }
 
 let installed = false;
@@ -128,7 +139,9 @@ export function installSchoolHeader(): void {
     // and the choice made in it was gone before the form could be kept.
     if (res.status === 409) {
       const b = (await res.clone().json().catch(() => null)) as { code?: string; activeSchoolId?: string | null } | null;
-      if (b?.code === "school_changed" || b?.code === "role_changed") announceSchoolChanged(b.activeSchoolId ?? null, "server");
+      // (Sent before this tab itself moved on: its refusal is no news.)
+      const still = expected?.userId === want.userId && expected.schoolId === want.schoolId && expected.role === want.role;
+      if (still && (b?.code === "school_changed" || b?.code === "role_changed")) announceSchoolChanged(b.activeSchoolId ?? null, "server", !/^(GET|HEAD)$/i.test(init?.method ?? (input instanceof Request ? input.method : "GET")));
     }
     return res;
   };

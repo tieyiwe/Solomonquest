@@ -35,6 +35,8 @@ export interface RollStudent extends AttendanceRecord {
   lastName: string | null;
   avatarUrl: string | null;
   uniqueStudentId: string | null;
+  /** The person at this roll is this student: somebody else marks them. */
+  own?: boolean;
 }
 
 export interface CourseSchedule {

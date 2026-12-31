@@ -64,6 +64,9 @@ export function useStudiesHere(): boolean {
   return studies;
 }
 
+/** The tab of a course page to open: a link to one that is switched off opens the overview (the tabs carry their area's name). */
+export const openTab = (tab: string, features: RoleFeatures): string => (isArea(tab) && !features[tab] ? "overview" : tab);
+
 /** Menu entries that belong to a feature: hidden when it is off. */
 const FEATURE_OF_HREF: [RegExp, RoleFeature][] = [
   [/^\/chat(\/|$)/, "chat"],

@@ -1,4 +1,5 @@
 import { boxNumber } from "@/lib/numberBox";
+import { useMyFeatures } from "@/lib/roleFeatures";
 import { useEffect, useState, useCallback } from "react";
 import { Link } from "wouter";
 import { t } from "@/i18n";
@@ -177,6 +178,7 @@ function ThresholdsDialog({
 
 export default function AtRiskStudents() {
   const { user } = useAuth();
+  const { grades } = useMyFeatures();
   const isAdmin = user?.role === "admin" || user?.role === "super_admin";
   const [data, setData] = useState<AtRiskResponse | null>(null);
   const [loading, setLoading] = useState(true);
@@ -360,11 +362,11 @@ export default function AtRiskStudents() {
                           </dd>
                         </div>
                       </dl>
-                      <Button asChild size="sm" variant="outline">
+                      {grades && <Button asChild size="sm" variant="outline">
                         <Link href={`/reports/students/${s.studentId}`}>
                           <FileBarChart className="h-4 w-4 mr-1.5" /> {t("reports.atRisk.report")}
                         </Link>
-                      </Button>
+                      </Button>}
                     </div>
                   </CardContent>
                 </Card>

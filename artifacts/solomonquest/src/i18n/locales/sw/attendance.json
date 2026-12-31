@@ -11,6 +11,7 @@
     "marked": "Imewekwa saa {{time}}"
   },
   "page": {
+    "own": "Mahudhurio yako mwenyewe huwekwa na mwalimu au msimamizi mwingine.",
     "title": "Mahudhurio",
     "description": "Chukua mahudhurio ya kipindi. Kila mguso unahifadhiwa wenyewe.",
     "course": "Kozi",

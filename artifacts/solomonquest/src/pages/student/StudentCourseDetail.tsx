@@ -2,7 +2,7 @@ import { TermLine } from "@/components/courses/TermLine";
 import { LoadFailed } from "@/components/common/States";
 import { loadFailed } from "@/lib/okJson";
 import { reportLiveSessionJoin } from "@/lib/attendance";
-import { useMyFeatures } from "@/lib/roleFeatures";
+import { openTab, useMyFeatures } from "@/lib/roleFeatures";
 import { useState } from "react";
 import { AnnouncementsPanel } from "@/components/AnnouncementsPanel";
 import { useParams, Link } from "wouter";
@@ -529,7 +529,7 @@ export default function StudentCourseDetail() {
           </div>
         </div>
 
-        <Tabs value={activeTab} onValueChange={setActiveTab}>
+        <Tabs value={openTab(activeTab, features)} onValueChange={setActiveTab}>
           <TabsList className="flex w-full flex-wrap sm:grid sm:grid-cols-7 h-auto p-1 gap-y-1 [&>button]:grow">
             <TabsTrigger value="overview" className="text-xs sm:text-sm">{t("student.course.tabs.overview")}</TabsTrigger>
             <TabsTrigger value="modules" className="text-xs sm:text-sm">{t("student.course.tabs.modules")}</TabsTrigger>

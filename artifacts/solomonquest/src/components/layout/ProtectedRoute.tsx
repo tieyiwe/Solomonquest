@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { t } from "@/i18n";
 import { safeRedirectPath } from "@/lib/roleHome";
 import { useMyRoles, useMySchools, type SchoolRole } from "@/lib/memberships";
-import { OtherRolePage } from "@/components/roles/RoleSwitch";
+import { OtherRolePage, STUDY_PAGES } from "@/components/roles/RoleSwitch";
 import { NoSchoolHome } from "@/pages/onboarding/NoSchoolHome";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -61,7 +61,13 @@ export function ProtectedRoute({
   const refused = !isLoading && !!user && !!allowedRoles && !allowedRoles.includes(user.role || "");
   const { isLoading: rolesLoading } = useMySchools();
   const { roles } = useMyRoles();
-  const otherRole: SchoolRole | undefined = refused && !switchPending ? roles.find((r) => r !== user?.role && allowedRoles!.includes(r)) : undefined;
+  // Classes, work and grades are the student's: the staff profile opens these pages too, but
+  // has nothing on them, and only asked for a second change of profile there.
+  const study = STUDY_PAGES.test(location) && roles.includes("student");
+  const otherRole: SchoolRole | undefined =
+    refused && !switchPending ? (study ? "student" : roles.find((r) => r !== user?.role && allowedRoles!.includes(r)))
+    // "My" progress report is open to every role, and is nobody's but the student's.
+    : study && !isLoading && user && user.role !== "student" && user.role !== "staff" ? "student" : undefined;
   const askingRoles = refused && rolesLoading;
 
   useEffect(() => {

@@ -1016,6 +1016,12 @@ export default function SuperAdminDashboard() {
         setChangeRoleUser(null);
         return;
       }
+      if (res.status === 409) {
+        // Several roles in the school: the server says where they are changed.
+        toast.error(((await res.json().catch(() => ({}))) as { error?: string }).error ?? t("superAdmin.failedToChangeRole"), { duration: 10000 });
+        setChangeRoleUser(null);
+        return;
+      }
       if (!res.ok) throw new Error();
       toast.success(t("superAdmin.roleUpdated"));
       setChangeRoleUser(null);
