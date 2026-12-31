@@ -3807,7 +3807,8 @@
   "Tests that pick the n-th tab": null,
   "A test that keeps \"today\" from its start, or dates its rows at midnight": null,
   "An extra read on a page, with nothing said when it fails": null,
-  "A CI step tied to a number that changes": null
+  "A CI step tied to a number that changes": null,
+  "A late answer that undoes a newer change on the screen": null
  },
  "runs": [
   {

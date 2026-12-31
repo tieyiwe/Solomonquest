@@ -428,6 +428,48 @@ export async function formsJourneys(env) {
     }
   });
 
+  await fcheck("a note pinned while its colour is still being saved stays pinned; quick colour changes end on the last one, on the screen and in the database", async () => {
+    const id = one(`insert into notes (school_id, owner_id, title, content, is_sticky, color) values ('${u("sA")}', '${u("tA")}', 'QX quick note', 'QX written', false, '#fef08a') returning id`).split(/\s/)[0];
+    try {
+      const { c, page } = await open("tA", "/dashboard/teacher/gradebook", "Desktop", "en");
+      // A slow line: the first save reaches the server at once but its answer comes late;
+      // then, the first of two colours is held up on its way there.
+      // (Delayed in the page: Playwright can't hold back a keepalive request.)
+      await page.evaluate((noteId) => {
+        const real = window.fetch, wait = () => new Promise((r) => setTimeout(r, 1200));
+        window.qx = { mode: "late answer", held: 0 };
+        window.fetch = async (...a) => {
+          const first = String(a[0]?.url ?? a[0]).includes(`/api/notes/${noteId}`) && window.qx.held++ === 0;
+          if (first && window.qx.mode === "late sending") await wait();
+          const res = await real(...a);
+          if (first && window.qx.mode === "late answer") await wait();
+          return res;
+        };
+      }, id);
+      await page.locator('[data-testid^="notes-button-"]:visible').first().click();
+      const card = page.getByTestId("note-card").filter({ has: page.locator('input[value="QX quick note"]') }).first();
+      const dots = card.getByTestId("note-colors").getByRole("button");
+      await dots.nth(8).click();
+      await settle(page, 150);
+      await card.getByRole("button", { name: /^Pin to/ }).click();
+      const pinned = page.getByTestId("sticky-note").filter({ hasText: "QX quick note" });
+      await pinned.waitFor({ timeout: 8000 });
+      await page.waitForTimeout(2200);
+      expect(await pinned.isVisible(), "the pinned note went away when the colour's answer came");
+      expect((await until(page, `select is_sticky from notes where id = '${id}'`, "t")) === "t", "the pin was not kept");
+      await page.evaluate(() => { window.qx = { mode: "late sending", held: 0 }; });
+      await dots.nth(9).click();
+      await settle(page, 100);
+      await dots.nth(11).click();
+      await page.waitForTimeout(2400);
+      const kept = one(`select color from notes where id = '${id}'`);
+      expect(kept === "#4c1d95", `the last colour chosen is #4c1d95, kept: ${kept}`);
+      await c.close();
+    } finally {
+      sql(`delete from notes where id = '${id}'`);
+    }
+  });
+
   await fcheck("questions from a bank: those ticked under one tag are added too after looking at another tag (the button counted them, only the ones on show were added)", async () => {
     const id = (n) => `00000000-0000-4000-b000-00000000f0c${n}`;
     sql(`delete from quizzes where id = '${id(1)}'; delete from question_banks where id = '${id(2)}';

@@ -60,14 +60,17 @@ export function NotesProvider({ children }: { children: ReactNode }) {
     }
     setLoading(true);
     setFailed(false);
+    // What the person changes while the list is being read is newer than the list.
+    const meanwhile = new Map<string, Partial<Note>>(sendingRef.current);
+    readsRef.current.add(meanwhile);
     try {
       const res = await authedFetch("/api/notes");
       const data = await res.json().catch(() => ({}));
       if (res.ok) {
         const fresh: Note[] = data.notes ?? [];
         setNotes(fresh.map((n) => {
-          const unsaved = pendingRef.current.get(n.id);
-          return unsaved ? { ...n, ...unsaved } : n;
+          const unsaved = { ...meanwhile.get(n.id), ...pendingRef.current.get(n.id) };
+          return { ...n, ...unsaved };
         }));
       } else if (data?.code === "feature_off") {
         // Switched off for this role (the answer can arrive before the switches do).
@@ -80,6 +83,7 @@ export function NotesProvider({ children }: { children: ReactNode }) {
       setFailed(true);
       console.error("[notes] Failed to load notes:", err);
     } finally {
+      readsRef.current.delete(meanwhile);
       setLoading(false);
     }
     // Keyed on the id and school, not the profile object: a profile refetch
@@ -127,15 +131,24 @@ export function NotesProvider({ children }: { children: ReactNode }) {
   // or out-of-order replies made letters vanish and the cursor jump.
   const pendingRef = useRef(new Map<string, Partial<Note>>());
   const timersRef = useRef(new Map<string, ReturnType<typeof setTimeout>>());
+  // One save per note at a time: a second one waits for the first one's answer.
+  // Sent side by side, the first answer still said "not pinned" and took a note
+  // pinned meanwhile off the screen, and an older colour could be stored last.
+  const sendingRef = useRef(new Map<string, Partial<Note>>());
+  const readsRef = useRef(new Set<Map<string, Partial<Note>>>());
   const failedToastRef = useRef(0);
 
-  const flush = useCallback(async (id: string) => {
+  const flush = useCallback(async (id: string, leaving = false) => {
     const timer = timersRef.current.get(id);
     if (timer) clearTimeout(timer);
     timersRef.current.delete(id);
     const patch = pendingRef.current.get(id);
     if (!patch || Object.keys(patch).length === 0) return;
+    // Its turn comes when the answer does; a page being left can't wait.
+    if (sendingRef.current.has(id) && !leaving) return;
     pendingRef.current.delete(id);
+    sendingRef.current.set(id, { ...sendingRef.current.get(id), ...patch });
+    let more = false;
     try {
       const body = JSON.stringify(patch);
       const res = await authedFetch(`/api/notes/${id}`, {
@@ -149,27 +162,34 @@ export function NotesProvider({ children }: { children: ReactNode }) {
       if (!res.ok) throw new Error(String(res.status));
       const data = (await res.json().catch(() => ({}))) as Partial<Note>;
       // Only take server fields the person hasn't touched (sent or since).
-      const newer = pendingRef.current.get(id) ?? {};
+      const newer = { ...sendingRef.current.get(id), ...pendingRef.current.get(id) };
       const fromServer: Partial<Note> = {};
       for (const [k, v] of Object.entries(data)) {
         if (k in patch || k in newer) continue;
         (fromServer as Record<string, unknown>)[k] = v;
       }
       if (Object.keys(fromServer).length) setNotes((prev) => prev.map((n) => (n.id === id ? { ...n, ...fromServer } : n)));
+      more = pendingRef.current.has(id);
     } catch {
+      more = pendingRef.current.has(id);
       // Keep the edit queued so the next change (or leaving the page) retries it.
       pendingRef.current.set(id, { ...patch, ...(pendingRef.current.get(id) ?? {}) });
       if (Date.now() - failedToastRef.current > 10_000) {
         failedToastRef.current = Date.now();
         toast.error(t("notes.saveFailed"));
       }
+    } finally {
+      sendingRef.current.delete(id);
     }
+    // Changed while this was on its way (text still being typed has its own timer).
+    if (more && !timersRef.current.has(id)) await flush(id);
   }, []);
 
   const updateNote = useCallback(
     async (id: string, patch: Partial<Note>) => {
       setNotes((prev) => prev.map((n) => (n.id === id ? { ...n, ...patch } : n)));
       pendingRef.current.set(id, { ...(pendingRef.current.get(id) ?? {}), ...patch });
+      for (const read of readsRef.current) read.set(id, { ...read.get(id), ...patch });
       const textOnly = Object.keys(patch).every((k) => k === "content" || k === "title");
       const existing = timersRef.current.get(id);
       if (existing) clearTimeout(existing);
@@ -185,7 +205,7 @@ export function NotesProvider({ children }: { children: ReactNode }) {
   // Save anything still waiting when the tab is hidden or closed.
   useEffect(() => {
     const flushAll = () => {
-      for (const id of Array.from(pendingRef.current.keys())) void flush(id);
+      for (const id of Array.from(pendingRef.current.keys())) void flush(id, true);
     };
     const onVisibility = () => {
       if (document.visibilityState === "hidden") flushAll();

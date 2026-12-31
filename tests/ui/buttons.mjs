@@ -25,7 +25,19 @@ export async function pressAll({ page, c, url, settle, max = 40, shell = new Set
   page.on("filechooser", () => {});
   // A move the last button started may still be under way and stops this one: asked again.
   const go = () => page.goto(url, { waitUntil: "load" });
-  const start = async () => { await go().catch((e) => { if (!/ERR_ABORTED|interrupted by another/.test(String(e))) throw e; return go(); }); await settle(page, 700); };
+  const moves = [];
+  page.on("request", (r) => { if (r.isNavigationRequest() && r.frame() === page.mainFrame()) moves.push(r.url()); });
+  const start = async () => {
+    for (let i = 1; ; i++) {
+      try { await go(); break; } catch (e) {
+        if (!/ERR_ABORTED|interrupted by another/.test(String(e))) throw e;
+        if (i === 6) throw new Error(`${e.message.split("\n")[0]} (on its way: ${moves.slice(-4).join(" , ")})`);
+        if (process.env.UI_MOVES) console.log("interrupted by", moves.slice(-3).join(" , "));
+        await page.waitForTimeout(400 * i);
+      }
+    }
+    await settle(page, 700);
+  };
   /** The visible, enabled buttons (with their names), in a box when one is open. */
   const list = () => page.evaluate(() => {
     const box = [...document.querySelectorAll("[role=dialog],[role=alertdialog]")].filter((e) => e.getClientRects().length).at(-1);
