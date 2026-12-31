@@ -4,6 +4,7 @@
     "switched": "Ahora usas tu perfil {{role}}.",
     "failed": "No se pudo cambiar de perfil. Inténtalo de nuevo.",
     "followed": "Cambiaste al perfil {{role}} en otra pestaña o en otro dispositivo.",
+    "taken": "Tu escuela cambió tus roles: ya no tienes el perfil {{was}} aquí. Ahora usas tu perfil {{role}}.",
     "keptForm": "Lo que escribías como {{role}} sigue guardado allí.",
     "switchingTo": "Abriendo tu perfil {{role}}…",
     "open": "{{role}} en {{school}}: cambiar de perfil",
@@ -68,6 +69,7 @@
     "edit": "Roles y permisos",
     "editFor": "Roles y permisos de {{name}}",
     "severalDelete": "Esta persona tiene varios roles ({{roles}}). Eliminar quita la cuenta entera. Para quitar solo un rol, usa Roles y permisos.",
+    "severalDeleteBulk": "También tienen otro rol aquí: {{people}}. Eliminar quita su cuenta entera, no solo este rol. Para quitar un solo rol, usa Roles y permisos.",
     "bulkNote": "Cada persona recibe los Permisos por rol de la escuela para el nuevo rol. Quienes tienen varios roles se omiten: cámbialos uno por uno.",
     "tabAdmins": "Administradores",
     "adminsDesc": "Personas que dirigen la escuela. Cada una ve todo, salvo lo que solo puede hacer el propietario."

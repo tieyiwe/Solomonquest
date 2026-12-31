@@ -19,8 +19,8 @@ export function PermissionSwitches({ role, value, usual, usualLabel, onChange, d
   usualLabel: string;
   onChange: (feature: RoleFeature, on: boolean) => void;
   disabled?: boolean;
-  /** The switch being saved. */
-  busy?: string | null;
+  /** Is this switch being saved? */
+  busy?: (feature: RoleFeature) => boolean;
   testId: string;
 }) {
   const line = (f: RoleFeature, { under, viewOnly }: { under?: RoleFeature; viewOnly?: boolean } = {}) => {
@@ -40,11 +40,11 @@ export function PermissionSwitches({ role, value, usual, usualLabel, onChange, d
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-2 pt-0.5">
-          {busy === f && <Loader2 className="h-3.5 w-3.5 animate-spin text-muted-foreground" aria-hidden="true" />}
+          {busy?.(f) && <Loader2 className="h-3.5 w-3.5 animate-spin text-muted-foreground" aria-hidden="true" />}
           <Switch
             checked={on && !closed}
             onCheckedChange={(v) => onChange(f, v)}
-            disabled={disabled || closed || busy === f}
+            disabled={disabled || closed || busy?.(f)}
             aria-label={`${roleLabel(role)}: ${featureName(f)}`}
             aria-describedby={`${id}-about`}
             data-testid={`${testId}-${f}`}

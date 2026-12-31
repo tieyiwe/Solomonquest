@@ -65,7 +65,7 @@ const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
 const NEVER_TYPES = /^(password|file|hidden|submit|button|reset|image|search|range)$/;
 const NEVER_NAMES = /passw|(^|[^a-z])(pwd|pin|cvc|cvv|otp|iban)([^a-z]|$)|card.?num|secret|one-time|help-code|(^|[^a-z])(search|filter)/i;
 /** Requests a page makes by itself, or that only try something out: nothing was sent with them. */
-const NOT_SENDING = /\/(online|presence|heartbeat|usage|notifications|push|preview|validate|check|suggest|translate|typing|screen|auth|rum|client-errors|activity-log|send-code|seen|read|read-all|active-school|watch-progress|end-views)(\/|\?|$)/;
+const NOT_SENDING = /\/(online|presence|heartbeat|usage|notifications|push|preview|validate|check|suggest|translate|typing|screen|auth|rum|client-errors|activity-log|send-code|seen|read|read-all|active-school|active-role|watch-progress|end-views)(\/|\?|$)/;
 
 type Field = HTMLElement;
 interface Group {

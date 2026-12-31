@@ -7,7 +7,7 @@ const A: Audience[] = ["admin"];
 // Super admins run schools too, so every school-admin guide applies to them.
 const AS: Audience[] = ["admin", "super_admin"];
 
-const usersTabs = (active: number): MockEl => tabs("utabs", ["Teachers", "Students", "Staff", "Parents", "Invitations"], active);
+const usersTabs = (active: number): MockEl => tabs("utabs", ["Teachers", "Students", "Staff", "Parents", "Admins", "Invitations"], active);
 
 export const adminGuides: Guide[] = [
   {
@@ -92,7 +92,7 @@ export const adminGuides: Guide[] = [
         toast("ok", "Invitation sent"),
       ]),
       inv: screen("admin", "Users", "User Management", [
-        usersTabs(4),
+        usersTabs(5),
         table("itbl", ["Email", "Role", "Status", "Sent"], [
           ["grace@westbrook.edu", "Teacher", "Pending", "today"],
           ["kofi@mail.com", "Student", "Accepted", "Mon"],

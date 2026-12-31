@@ -4,6 +4,7 @@
     "switched": "Sasa unatumia wasifu wako wa {{role}}.",
     "failed": "Wasifu haukuweza kubadilishwa. Jaribu tena.",
     "followed": "Ulibadilisha kwenda wasifu wa {{role}} kwenye kichupo au kifaa kingine.",
+    "taken": "Shule yako imebadilisha majukumu yako: huna tena wasifu wa {{was}} hapa. Sasa unatumia wasifu wako wa {{role}}.",
     "keptForm": "Ulichokuwa ukiandika kama {{role}} kimehifadhiwa huko.",
     "switchingTo": "Inafungua wasifu wako wa {{role}}…",
     "open": "{{role}} katika {{school}}: badilisha wasifu",
@@ -68,6 +69,7 @@
     "edit": "Majukumu na ruhusa",
     "editFor": "Majukumu na ruhusa za {{name}}",
     "severalDelete": "Mtu huyu ana majukumu kadhaa ({{roles}}). Kufuta kunaondoa akaunti yote. Kuondoa jukumu moja tu, tumia Majukumu na ruhusa.",
+    "severalDeleteBulk": "Wana jukumu lingine pia hapa: {{people}}. Kufuta kunaondoa akaunti yao yote, si jukumu hili tu. Kuondoa jukumu moja, tumia Majukumu na ruhusa.",
     "bulkNote": "Kila mtu anapata Ruhusa za majukumu za shule kwa jukumu jipya. Watu wenye majukumu kadhaa wanarukwa: wabadilishe mmoja mmoja.",
     "tabAdmins": "Wasimamizi",
     "adminsDesc": "Watu wanaoendesha shule. Kila mmoja anaona yote isipokuwa yale ya mmiliki pekee."

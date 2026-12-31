@@ -4,7 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Loader2 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
-import { followActiveSchool, switchActiveSchool, useMySchools } from "@/lib/memberships";
+import { followActiveSchool, switchActiveSchool, useMySchools, type MySchoolsResponse } from "@/lib/memberships";
 import { getExpectedSchool, SCHOOL_CHANGED_EVENT, SCHOOL_SWITCHING_EVENT } from "@/lib/activeSchool";
 import { formsKeptIn } from "@/lib/formKeeper";
 import { apiJson } from "@/lib/apiClient";
@@ -39,6 +39,17 @@ export function SchoolChangeWatcher(): null {
         const kept = !!from?.schoolId && formsKeptIn(from.userId, from.schoolId, from.role).some((f) => Date.now() - f.at < 60_000);
         const name = await apiJson<{ name?: string }>("/api/schools/my").then((s) => s?.name ?? "").catch(() => "");
         const sameSchool = !!from?.schoolId && now.schoolId === from.schoolId;
+        // Taken away by the school, not changed by themselves.
+        const theirs = await apiJson<MySchoolsResponse>("/api/me/schools").catch(() => null);
+        const there = theirs?.schools.find((s) => s.schoolId === from?.schoolId);
+        if (theirs && from?.schoolId && !there && fromName && name) {
+          toast.info(t("schools.switcher.noLonger", { from: fromName, school: name }), { duration: 12000 });
+          return;
+        }
+        if (sameSchool && there?.roles && from?.role && !(there.roles as string[]).includes(from.role)) {
+          toast.info(t("roles.switch.taken", { was: roleLabel(from.role), role: roleLabel(now.role) }), { duration: 12000 });
+          return;
+        }
         toast.info(sameSchool ? t("roles.switch.followed", { role: roleLabel(now.role) }) : name ? t("schools.switcher.followed", { school: name }) : t("schools.switcher.followedNoName"), {
           duration: kept ? 12000 : 6000,
           description: kept ? (sameSchool && from?.role ? t("roles.switch.keptForm", { role: roleLabel(from.role) }) : fromName ? t("schools.keptForm.left", { school: fromName }) : t("schools.keptForm.leftNoName")) : undefined,

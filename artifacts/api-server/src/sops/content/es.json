@@ -642,7 +642,7 @@
         "Conoce la política de tu escuela para los más pequeños y para el contacto entre estudiantes y personal."
       ],
       "steps": [
-        { "action": "Abre Permisos por rol y elige un rol: Docente, Estudiante o Personal.", "where": "Configuración > Permisos por rol" },
+        { "action": "Abre Permisos por rol y elige un rol: Docente, Estudiante, Personal o Padre/Madre o tutor.", "where": "Configuración > Permisos por rol" },
         { "action": "Desactiva el chat, el foro o los mensajes para un rol que no deba usarlos (por ejemplo, estudiantes de cursos inferiores). Desaparecen de su menú al instante, y la aplicación indica que la escuela los desactivó si abre un enlace antiguo." },
         { "action": "Conoce los canales: cada curso tiene su canal y cada programa un chat general. Los mensajes directos son entre dos personas.", "where": "Chat" },
         { "action": "Para escribir a una persona, toca Mensaje en su fila de Usuarios (o en el menú ⋯ de la fila), o en su ficha de estudiante o docente. Abre tu conversación individual con ella, siempre la misma, o la inicia.", "where": "Usuarios", "tip": "Mensaje es solo para miembros de tu escuela. No aparece para ti mismo, para una cuenta suspendida ni mientras ves una escuela en modo de solo lectura." },

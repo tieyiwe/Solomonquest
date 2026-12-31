@@ -27,27 +27,46 @@ export function RolePermissions({ schoolId }: { schoolId: string | undefined }) 
     queryFn: async () => (await authedApi<{ permissions: Saved }>(`/permissions?school_id=${schoolId}`)).permissions ?? {},
   });
   const [role, setRole] = useState<GatedRole | "admin">("teacher");
-  const [busy, setBusy] = useState<string | null>(null);
+  /** Switches being saved ("teacher.chat"): shown as tapped, and as they were again when it fails. */
+  const [trying, setTrying] = useState<Record<string, boolean>>({});
+  const [resetting, setResetting] = useState(false);
+  const busy = resetting || Object.keys(trying).length > 0;
   const [asking, setAsking] = useState(false);
 
   // Never the normal switches when the saved ones couldn't be read: they'd show as on what the school turned off.
   if (isError && !saved) return <LoadFailed onRetry={() => void refetch()} className="max-w-3xl" />;
 
-  const valueOf = (r: GatedRole, f: RoleFeature) => saved?.[r]?.[f] ?? normally(f, r);
+  const valueOf = (r: GatedRole, f: RoleFeature) => trying[`${r}.${f}`] ?? saved?.[r]?.[f] ?? normally(f, r);
   const changedIn = (r: GatedRole) => ROLE_FEATURES.filter((f) => offeredTo(f, r) && valueOf(r, f) !== normally(f, r)).length;
-  const keep = (r: GatedRole, next: Record<string, boolean>) => queryClient.setQueryData<Saved>(key, (now) => ({ ...now, [r]: next }));
-
-  const save = async (r: GatedRole, body: Record<string, unknown>, next: Record<string, boolean>, mark: string) => {
-    setBusy(mark);
+  const put = (r: GatedRole, body: Record<string, unknown>) => authedApi("/permissions", { method: "PUT", body: JSON.stringify({ school_id: schoolId, role: r, ...body }) });
+  /** Only what the server took is written down here: each switch by itself, so one answer never undoes another. */
+  const keep = async (r: GatedRole, change: (now: Record<string, boolean>) => Record<string, boolean>) => {
     await queryClient.cancelQueries({ queryKey: key });
+    queryClient.setQueryData<Saved>(key, (now) => ({ ...now, [r]: change(now?.[r] ?? {}) }));
+  };
+
+  const flip = async (r: GatedRole, f: RoleFeature, on: boolean) => {
+    setTrying((now) => ({ ...now, [`${r}.${f}`]: on }));
     try {
-      await authedApi("/permissions", { method: "PUT", body: JSON.stringify({ school_id: schoolId, role: r, ...body }) });
-      keep(r, next);
-      if (body.reset) toast.success(t("permissions.resetDone"));
+      await put(r, { feature: f, enabled: on });
+      await keep(r, (now) => ({ ...now, [f]: on }));
     } catch {
       toast.error(t("admin.settings.permissionFailed"));
     } finally {
-      setBusy(null);
+      setTrying(({ [`${r}.${f}`]: _done, ...rest }) => rest);
+      void refetch();
+    }
+  };
+  const reset = async (r: GatedRole) => {
+    setResetting(true);
+    try {
+      await put(r, { reset: true });
+      await keep(r, () => ({}));
+      toast.success(t("permissions.resetDone"));
+    } catch {
+      toast.error(t("admin.settings.permissionFailed"));
+    } finally {
+      setResetting(false);
       void refetch();
     }
   };
@@ -93,7 +112,7 @@ export function RolePermissions({ schoolId }: { schoolId: string | undefined }) 
               <CardTitle className="text-base">{t(`admin.settings.roles.${role}Title`)}</CardTitle>
               <CardDescription>{t(`admin.settings.roles.${role}Desc`)}{saved && changedIn(role) > 0 && ` ${t("permissions.changedCount", { n: changedIn(role) })}.`}</CardDescription>
             </div>
-            <Button variant="outline" size="sm" className="shrink-0 gap-1.5" disabled={!saved || !changedIn(role) || !!busy} onClick={() => setAsking(true)} data-testid="perm-reset">
+            <Button variant="outline" size="sm" className="shrink-0 gap-1.5" disabled={!saved || !changedIn(role) || busy} onClick={() => setAsking(true)} data-testid="perm-reset">
               <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />{t("permissions.reset")}
             </Button>
           </CardHeader>
@@ -107,13 +126,10 @@ export function RolePermissions({ schoolId }: { schoolId: string | undefined }) 
                 value={(f) => valueOf(role, f)}
                 usual={(f) => normally(f, role)}
                 usualLabel={t("permissions.changed")}
-                busy={busy}
+                busy={(f) => `${role}.${f}` in trying}
+                disabled={resetting}
                 testId="perm"
-                onChange={(f, on) => {
-                  const before = saved[role] ?? {};
-                  keep(role, { ...before, [f]: on });
-                  void save(role, { feature: f, enabled: on }, { ...before, [f]: on }, f);
-                }}
+                onChange={(f, on) => void flip(role, f, on)}
               />
             )}
           </CardContent>
@@ -128,7 +144,7 @@ export function RolePermissions({ schoolId }: { schoolId: string | undefined }) 
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>{t("common.cancel")}</AlertDialogCancel>
-            <AlertDialogAction data-testid="perm-reset-yes" onClick={() => role !== "admin" && void save(role, { reset: true }, {}, "reset")}>{t("permissions.reset")}</AlertDialogAction>
+            <AlertDialogAction data-testid="perm-reset-yes" onClick={() => role !== "admin" && void reset(role)}>{t("permissions.reset")}</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

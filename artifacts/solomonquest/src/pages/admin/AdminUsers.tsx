@@ -594,6 +594,8 @@ function UserBulkActions({ role, users, selection }: { role?: string; users: Use
     setCourseId("");
     setAction(a);
   };
+  /** Chosen from one list, but here in another role too: deleting takes that as well. */
+  const alsoElse = items.map((i) => byId.get(i.id)).filter((u): u is UserRow => !!u && heldBy(u).length > 1);
   const finished = () => {
     queryClient.invalidateQueries({ queryKey: getListUsersQueryKey() });
     selection.clear();
@@ -698,7 +700,13 @@ function UserBulkActions({ role, users, selection }: { role?: string; users: Use
           confirmLabel={t("bulk.users.deleteConfirm", { count: items.length })}
           doneLabel={t("bulk.users.deleted")}
           run={(ids) => postBulk("/bulk/users/delete", { confirmCount: ids.length })(ids)}
-        />
+        >
+          {alsoElse.length > 0 && (
+            <p className="rounded-lg border border-warning/40 bg-warning/5 px-3 py-2 text-sm" role="note" data-testid="bulk-delete-several-roles">
+              {t("roles.dialog.severalDeleteBulk", { people: alsoElse.map((u) => `${label(u)} (${rolesInWords(u)})`).join("; ") })}
+            </p>
+          )}
+        </BulkRunDialog>
       )}
     </>
   );

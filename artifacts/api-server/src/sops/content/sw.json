@@ -642,7 +642,7 @@
         "Jua sera ya shule yako kwa wanafunzi wadogo na kwa mawasiliano kati ya wanafunzi na wafanyakazi."
       ],
       "steps": [
-        { "action": "Fungua Ruhusa kwa majukumu na uchague jukumu: Mwalimu, Mwanafunzi au Mfanyakazi.", "where": "Mipangilio > Ruhusa kwa majukumu" },
+        { "action": "Fungua Ruhusa kwa majukumu na uchague jukumu: Mwalimu, Mwanafunzi, Mfanyakazi au Mzazi.", "where": "Mipangilio > Ruhusa kwa majukumu" },
         { "action": "Zima Mazungumzo, Jukwaa au Ujumbe kwa nafasi isiyopaswa kuvitumia (kwa mfano wanafunzi wa madarasa ya chini). Vinatoweka kwenye menyu yao mara moja, na programu inawaambia shule imevizima wakifungua kiungo cha zamani." },
         { "action": "Fahamu chaneli: kila kozi ina chaneli yake na kila programu ina gumzo la programu nzima. Jumbe za moja kwa moja ni kati ya watu wawili.", "where": "Gumzo" },
         { "action": "Ili kumwandikia mtu mmoja, gusa Ujumbe kwenye mstari wake katika Watumiaji (au kwenye menyu ya ⋯ ya mstari), au kwenye kadi yake ya mwanafunzi au mwalimu. Hufungua mazungumzo yako ya ana kwa ana naye, yale yale kila mara, au huyaanzisha.", "where": "Watumiaji", "tip": "Ujumbe ni kwa wanachama wa shule yako tu. Hauonyeshwi kwako mwenyewe, kwa akaunti iliyosimamishwa, wala unapoitazama shule kwa kusoma tu." },

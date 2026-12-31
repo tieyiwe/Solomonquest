@@ -885,7 +885,7 @@
         "Know your school's policy for younger learners and for contact between students and staff."
       ],
       "steps": [
-        { "action": "Open Role Permissions and choose a role: Teacher, Student or Staff.", "where": "Settings > Role Permissions", "link": "/dashboard/admin/settings" },
+        { "action": "Open Role Permissions and choose a role: Teacher, Student, Staff or Parent.", "where": "Settings > Role Permissions", "link": "/dashboard/admin/settings" },
         { "action": "Switch Chat, Forum or Messages off for a role if they shouldn't use it (for example students in younger classes). It disappears from their menu at once, and the app tells them it is turned off by the school if they open an old link." },
         { "action": "Know the channels: every course has its own channel and each program gets a program-wide chat. Direct messages are between two people.", "where": "Chat", "link": "/chat" },
         { "action": "To write to one person, tap Message on their row in Users (or in the row's ⋯ menu), or on their student or teacher card. It opens your one-to-one conversation with them, the same one every time, or starts it.", "where": "Users", "link": "/dashboard/admin/users", "tip": "Message is only for members of your school. It isn't shown for yourself, for a suspended account, or while you view a school read-only." },

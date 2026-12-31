@@ -18,6 +18,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useMySchools } from "@/lib/memberships";
 import {
   NOTIFICATIONS_CHANGED,
+  followRoleNotices,
   readAllNotifications,
   readNotification,
   openNotificationLink,
@@ -57,12 +58,13 @@ function NotificationsList() {
       // page always answered 401 ("couldn't load") and nothing was marked read.
       const data = await apiJson<NotificationItem[]>("/api/notifications?limit=50");
       setNotifications(data ?? []);
+      followRoleNotices(data ?? [], queryClient);
     } catch {
       setFailed(true);
     } finally {
       setIsLoading(false);
     }
-  }, []);
+  }, [queryClient]);
 
   useEffect(() => {
     fetchAll();
@@ -70,8 +72,8 @@ function NotificationsList() {
 
   // New ones arrive while the page is open (the bell hears them first), or while the phone was asleep.
   const again = useCallback(() => {
-    apiJson<NotificationItem[]>("/api/notifications?limit=50").then((d) => setNotifications(d ?? [])).catch(() => {});
-  }, []);
+    apiJson<NotificationItem[]>("/api/notifications?limit=50").then((d) => { setNotifications(d ?? []); followRoleNotices(d ?? [], queryClient); }).catch(() => {});
+  }, [queryClient]);
   useCameBack(again);
   useEffect(() => {
     const onChanged = again;

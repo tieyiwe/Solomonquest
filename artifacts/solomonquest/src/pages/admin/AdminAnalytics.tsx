@@ -52,7 +52,7 @@ import { Button } from "@/components/ui/button";
 import { navIconActive, navIconIdle, navItemClass } from "@/components/layout/navStyles";
 import { t } from "@/i18n";
 import { formatDate, formatDateTime } from "@/i18n/format";
-import { isEnglish, roleText } from "./i18nHelpers";
+import { auditActionLabel, isEnglish, roleText } from "./i18nHelpers";
 import { BackLink } from "@/components/layout/BackLink";
 import { AdminLayout } from "@/components/layout/AdminLayout";
 
@@ -775,6 +775,8 @@ function ActivityLog() {
 
   const KNOWN_ACTIONS = ["login", "logout", "assignment_submitted", "assignment_graded", "course_enrolled", "topic_created", "comment_posted", "deletion_requested", "branding_updated"];
   const ACTION_LABELS: Record<string, string> = Object.fromEntries(KNOWN_ACTIONS.map((a) => [a, t(`admin.analytics.actions.${a}`)]));
+  /** The words of the Audit Log for the rest. */
+  const actionText = (action: string) => ACTION_LABELS[action] ?? auditActionLabel(action, { inEnglish: true }) ?? action;
 
   return (
     <Card className="border-0 shadow-sm">
@@ -802,7 +804,7 @@ function ActivityLog() {
                   // Made in a help session: the helper and the account, both.
                   e.help ? t("helpSessions.log.who", { helper: e.help.helper, helped: e.help.account }) : e.performerName,
                   e.performerRole,
-                  ACTION_LABELS[e.action] ?? e.action,
+                  actionText(e.action),
                   e.targetName ?? e.targetId ?? "",
                 ]),
               ]);
@@ -847,7 +849,7 @@ function ActivityLog() {
                   </p>
                   {e.help && <p className="text-xs text-muted-foreground">{t("helpSessions.log.who", { helper: e.help.helper, helped: e.help.account })}</p>}
                   <p className="text-xs text-muted-foreground">
-                    {ACTION_LABELS[e.action] ?? e.action}
+                    {actionText(e.action)}
                     {e.targetName && <span className="font-medium text-foreground/80"> · {e.targetName}</span>}
                   </p>
                 </div>

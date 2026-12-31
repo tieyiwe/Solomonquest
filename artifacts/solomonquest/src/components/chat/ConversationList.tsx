@@ -169,7 +169,7 @@ export function NewConversationDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-md w-[calc(100vw-2rem)] p-0 gap-0 overflow-hidden">
-        <DialogHeader className="px-5 pt-5 pb-3">
+        <DialogHeader className="px-5 pt-5 pb-3 sm:px-5">
           <DialogTitle>{mode === "direct" ? t("chat.newConv.newMessage") : t("chat.newConv.newPrivateChannel")}</DialogTitle>
           <DialogDescription>
             {mode === "direct" ? t("chat.newConv.directDescription") : t("chat.newConv.privateDescription")}

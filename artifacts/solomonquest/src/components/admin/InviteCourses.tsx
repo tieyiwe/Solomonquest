@@ -1,7 +1,7 @@
 import { Link } from "wouter";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useListCourses } from "@workspace/api-client-react";
+import { useListCourses, useListPrograms } from "@workspace/api-client-react";
 import { Loader2, Search } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -12,6 +12,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { LoadFailed } from "@/components/common/States";
 import { apiJson } from "@/lib/apiClient";
 import { t } from "@/i18n";
+import { formatDate } from "@/i18n/format";
 
 export interface InvitedCourse { id: string; title: string; hasTeacher?: boolean }
 export interface TeacherInvite { id: string; email: string; courses: InvitedCourse[] }
@@ -52,9 +53,16 @@ const CoursesLink = () => <Link href="/dashboard/admin/courses" className="font-
 export function InviteCoursesPicker({ value, onChange, invitationId }: { value: string[]; onChange: (ids: string[]) => void; invitationId?: string }) {
   const { data: courses, isLoading, isError, refetch } = useListCourses();
   const { data: invites, isError: invitesFailed, refetch: refetchInvites } = useTeacherInvites();
+  const { data: programs } = useListPrograms();
   const [search, setSearch] = useState("");
   const all = [...(courses ?? [])].sort((a, b) => Number(!!a.teacherId) - Number(!!b.teacherId) || a.title.localeCompare(b.title));
   const free = all.filter((c) => !c.teacherId).length;
+  // Last term's class and this term's often have one name: what tells them apart is shown beside it.
+  const called = (c: (typeof all)[number]) => `${c.title.trim()}|${c.code ?? ""}`.toLowerCase();
+  const names = all.map(called);
+  const twice = new Set(names.filter((n, i) => names.indexOf(n) !== i));
+  const apart = (c: (typeof all)[number]) =>
+    twice.has(called(c)) ? [c.term, [c.termStartDate, c.termEndDate].filter(Boolean).map((d) => formatDate(d!)).join(" – "), programs?.find((p) => p.id === c.programId)?.name].filter(Boolean).join(" · ") : "";
   const shown = all.filter((c) => value.includes(c.id) || `${c.title} ${c.code ?? ""}`.toLowerCase().includes(search.trim().toLowerCase()));
   return (
     <fieldset className="min-w-0 space-y-1.5" data-testid="invite-courses">
@@ -85,6 +93,7 @@ export function InviteCoursesPicker({ value, onChange, invitationId }: { value: 
                     />
                     <span className="min-w-0">
                       <span className="block break-words">{c.title}{c.code ? ` (${c.code})` : ""}</span>
+                      {apart(c) && <span className="block break-words text-xs text-muted-foreground" data-testid="invite-course-apart">{apart(c)}</span>}
                       {c.teacherId ? (
                         <span className="block text-xs text-muted-foreground">{t("admin.inviteCourses.taught", { name: c.teacherName ?? "" })}</span>
                       ) : other ? (
