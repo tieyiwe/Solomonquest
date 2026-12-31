@@ -615,6 +615,27 @@ await check("deleting: someone with several roles isn't deleted from one of thei
   expect(r.status >= 400 && r.status < 500 && one(`select count(*) from profiles where id = '${u("sOther")}'`) === "1", `deleted an admin through the student list: ${show(r)}`);
 });
 
+await check("approved while their role changes: someone without a role who is made staff at that very moment is a student too, not enrolled without being one", async () => {
+  const id = "00000000-0000-4000-b000-0000000a11e1";
+  // The other admin's change lands between the decision and what follows from it.
+  sql(`delete from school_member_roles where user_id = '${u("nos")}'; delete from school_memberships where user_id = '${u("nos")}'; update profiles set role = null, school_id = null where id = '${u("nos")}';
+       delete from student_applications where id = '${id}';
+       insert into student_applications (id, school_id, applicant_id, applicant_email, applicant_first_name, applicant_last_name, email_verified_at, status, fee_status, fee_amount_cents)
+         values ('${id}', '${u("sA")}', '${u("nos")}', 'nos@x.test', 'Nia', 'Nowhere', now(), 'under_review', 'not_required', 0);
+       insert into application_course_selections (application_id, course_id) values ('${id}', '${u("cS2")}');
+       create or replace function qx_meanwhile() returns trigger language plpgsql security definer set search_path = public, pg_temp as $f$ begin
+         if new.id = '${id}' and new.status = 'approved' and old.status <> 'approved' then perform sq_add_member_role(new.applicant_id, new.school_id, 'staff', true); end if; return new; end $f$;
+       create trigger qx_meanwhile after update on student_applications for each row execute function qx_meanwhile()`);
+  try {
+    await quiet(100);
+    ok(await call("PATCH", `/applications/${id}/status`, "adminA", { status: "approved" }), "approve");
+    const enrolled = one(`select count(*) from course_enrollments where student_id = '${u("nos")}' and course_id = '${u("cS2")}' and status = 'active'`);
+    expect(held("nos") === "staff,student" && using("nos") === "staff" && enrolled === "1", `holds ${held("nos")}, uses ${using("nos")}, enrolled ${enrolled}`);
+  } finally {
+    sql(`drop trigger if exists qx_meanwhile on student_applications; drop function if exists qx_meanwhile()`);
+  }
+});
+
 await check("a notice follows the switches of the role it is for: grades closed to parents or students stay closed to one who is also a teacher or staff", async () => {
   const child = "S2", sub = variant(child).submission, kid = "sOther";
   const parents = one(`select coalesce(string_agg(parent_id::text, ','), '') from parent_student_links where student_id = '${u(kid)}'`);
