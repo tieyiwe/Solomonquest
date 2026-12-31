@@ -298,7 +298,7 @@
       "category": "people",
       "audience": "admin",
       "minutes": 10,
-      "updated": "2026-12-30",
+      "updated": "2026-12-31",
       "title": "Change roles, reset passwords and remove users",
       "summary": "Keep each person's access right, help people who are locked out, and remove accounts safely.",
       "before": [
@@ -306,9 +306,9 @@
       ],
       "steps": [
         { "action": "Open Users and find the person with the search box.", "where": "Users", "link": "/dashboard/admin/users" },
-        { "action": "In the person's row, open Roles and privileges. Tick every role they have here (a student who helps can also be Staff), then choose what each role may use.", "where": "Users", "link": "/dashboard/admin/users", "warning": "A role decides what people can see. Give someone a second role only if they really do that work: a student who is also staff sees what your staff see while using the Staff profile.", "tip": "Nobody else can change the school owner's role: the owner hands over ownership first, in Danger Zone. Making someone an admin, or changing an admin, is done one person at a time." },
+        { "action": "In the person's row, open Roles and privileges. Tick every role they have here (a student who helps can also be Staff), then choose what each role may use.", "where": "Users", "link": "/dashboard/admin/users", "warning": "A role decides what people can see. Give someone a second role only if they really do that work: a student who is also staff sees what your staff see while using the Staff profile.", "tip": "Nobody else can change the school owner's role: the owner hands over ownership first, in Danger Zone. Making someone an admin, or changing an admin, is done one person at a time. Only the owner can take the admin role away from another admin." },
         { "action": "Tap Review, read what they will be able to do and what will happen, then tap Confirm. Nothing changes before that.", "tip": "They are told in the app and by email. Taking a role away works the same way: untick it." },
-        { "action": "Someone with several roles appears under each of them in Users, and uses one profile at a time: they change it from the school name at the top or in the menu. What one role allows never works in another.", "tip": "Figures and the Audit Log say which role each action was done in. Nobody grades, marks present or confirms payments for themselves: another admin or teacher does, except in the owner's case." },
+        { "action": "Someone with several roles appears under each of them in Users, and uses one profile at a time: they change it from the school name at the top or in the menu. What one role allows never works in another.", "tip": "Figures and the Audit Log say which role each action was done in. Nobody grades, marks present or confirms payments for themselves: another admin or teacher does, except in the owner's case. Admission decisions and payments of your own child, or of a student you sponsor, are also for another admin. You may grade them: the Audit Log shows it." },
         { "action": "Locked out? Open the row's actions menu and choose Reset Password, then Send Reset Email.", "tip": "They get an email link and choose a new password themselves. Nobody at the school types or sees it." },
         { "action": "To check what a teacher, student or staff member sees, choose View As. Use Return to My Account in the banner to come back.", "tip": "View As isn't offered for admins, and it's refused for the school owner and for anyone who also belongs to another school: only a platform administrator can view as them." },
         { "action": "To let a trusted tester switch between accounts on their own, turn on Test Mode in their row. Tick Admin access only if they must also see admin screens.", "warning": "Test Mode opens real accounts: what the tester does there really happens. A tester viewing as an admin can look around and try the everyday work, but can't change roles, delete anything or handle money. It only works for an account that belongs to your school alone and has one role, never opens the owner's account, and should be turned off when testing is done." },
@@ -736,7 +736,7 @@
       "category": "finance",
       "audience": "admin",
       "minutes": 5,
-      "updated": "2026-12-24",
+      "updated": "2026-12-31",
       "title": "Handle a disputed card payment",
       "summary": "See why a payer's bank took a card payment back, answer it in Stripe, and suspend the student if you need to.",
       "before": [
@@ -748,7 +748,7 @@
         { "action": "Check that the payment is off the student's balance. The money comes off your books by itself, and tuition is owed again." },
         { "action": "Talk to the person. Many disputes are a card holder who doesn't recognize the name on their statement." },
         { "action": "In your Stripe dashboard, find the dispute by its reference and send your proof, or accept it.", "warning": "If you don't answer by the date shown, the school loses the dispute." },
-        { "action": "If you need to, tap Suspend the student, add a note and confirm. Tap Lift the suspension when it's settled.", "tip": "Only your school is closed to them. Their work, their records and their other schools aren't touched." }
+        { "action": "If you need to, tap Suspend the student, add a note and confirm. Tap Lift the suspension when it's settled.", "tip": "Only your school is closed to them. Their work, their records and their other schools aren't touched. If they also teach or work at your school, they go on doing so: only their student and parent profiles are closed." }
       ],
       "done": [
         "The dispute shows Won or Lost.",
@@ -766,7 +766,7 @@
       "category": "finance",
       "audience": "admin",
       "minutes": 10,
-      "updated": "2026-12-24",
+      "updated": "2026-12-31",
       "title": "Take donations and thank donors",
       "summary": "Show a donation form on your school page, confirm the gifts that arrive and let the thank-you emails go out.",
       "before": [
@@ -775,7 +775,7 @@
       "steps": [
         { "action": "Switch on Allow donations. Add another way to give if you need it, suggested amounts and a short message, then tap Save.", "where": "Giving > Settings", "link": "/dashboard/admin/giving?tab=settings", "warning": "Anyone who fills in the donation form sees these instructions. Never write a password, a PIN or an online banking login there." },
         { "action": "Tap Copy link and share your donation page with your community." },
-        { "action": "When a gift shows Waiting for the money, find it in your bank by its reference and amount, then tap Mark as received. Correct the amount if it differs.", "where": "Giving > Donations", "link": "/dashboard/admin/giving?tab=donations", "tip": "The donor is thanked by email only now, once the money is there. Card gifts are confirmed automatically." },
+        { "action": "When a gift shows Waiting for the money, find it in your bank by its reference and amount, then tap Mark as received. Correct the amount if it differs.", "where": "Giving > Donations", "link": "/dashboard/admin/giving?tab=donations", "tip": "The donor is thanked by email only now, once the money is there. Card gifts are confirmed automatically. If you are an admin and gave yourself, another admin or the owner confirms your gift." },
         { "action": "If it never arrives, tap It didn't arrive. Nobody is emailed." }
       ],
       "done": [

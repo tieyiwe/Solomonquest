@@ -329,7 +329,7 @@ export const adminGuides: Guide[] = [
       { title: "Call the sponsor", text: "A sponsored application arrives in Admissions with a Sponsored badge. Open it to see the sponsor's phone, email and relationship. Call to confirm and thank them, then tap I spoke with the sponsor." },
       { title: "Approve as usual", text: "The student gets a congratulations letter that names the sponsor, with a link to create their account. The sponsor gets an account like a parent's. Before approval, we never write to the student.", tip: "If you decline, only the sponsor is told." },
       { title: "Follow sponsorships", text: "The Sponsorships tab shows every sponsor and their share. You can change the share, email the sponsor again or end the sponsorship." },
-      { title: "Confirm donations", text: "Card donations are confirmed automatically. For the others, check that the money arrived, then tap Mark as received: the donor is thanked by email and Accounting counts it as income." },
+      { title: "Confirm donations", text: "Card donations are confirmed automatically. For the others, check that the money arrived, then tap Mark as received: the donor is thanked by email and Accounting counts it as income. Your own gift is confirmed by another admin or the owner." },
     ],
     troubleshoot: [
       { problem: "The sponsor can't see the student's grades or tuition", fix: "The student already had an account when you approved. Ask the student, then tap Give parent access in Giving." },
@@ -373,7 +373,7 @@ export const adminGuides: Guide[] = [
     steps: [
       { title: "See the reason", text: "Open the Disputes tab. Each dispute shows who paid, the amount, the reason and the date to answer by." },
       { title: "Answer in Stripe", text: "In your Stripe dashboard, find the dispute by its reference and send your proof, or accept it." },
-      { title: "Suspend if you need to", text: "If you need to, tap Suspend the student, add a note and confirm. Tap Lift the suspension when it's settled." },
+      { title: "Suspend if you need to", text: "If you need to, tap Suspend the student, add a note and confirm. Tap Lift the suspension when it's settled. If they also teach or work here, that goes on." },
     ],
     troubleshoot: [
       { problem: "We won. Do I have to record the payment again?", fix: "No. The money goes back on your books by itself. Lift the suspension if you made one." },
@@ -668,7 +668,7 @@ export const adminGuides: Guide[] = [
     keywords: ["role", "roles", "privileges", "permissions", "extra role", "staff", "student", "teacher", "admin", "profile"],
     steps: [
       { title: "Open Roles and privileges", text: "In Users, find the person and tap Roles and privileges in their row." },
-      { title: "Tick their roles", text: "Tick everything they are in your school. Each role opens what it may use, starting from your Role Permissions: change it for this person only.", tip: "Only the school's owner can allow an admin the owner's own powers: payment details, the web address and deletion." },
+      { title: "Tick their roles", text: "Tick everything they are in your school. Each role opens what it may use, starting from your Role Permissions: change it for this person only.", tip: "Only the school's owner can allow an admin the owner's own powers: payment details, the web address and deletion. Only the owner can take the admin role away from another admin." },
       { title: "Review, then confirm", text: "Tap Review to read what they will be able to do. Nothing changes until you tap Confirm. They are told in the app and by email." },
       { title: "Find them again", text: "They appear under each of their roles in Users. Activity and the Audit Log say which role each action was done in." },
     ],

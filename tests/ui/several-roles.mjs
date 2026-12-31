@@ -59,6 +59,30 @@ export async function severalRolesJourneys(env) {
     });
   }
 
+  await check("several roles: an admin sees that only the owner can take another admin's role away; the owner can (iPhone SE, es)", async () => {
+    const had = [held("s3"), held("tA2")];
+    const owner = sql(`select coalesce(owner_id::text, '') from schools where id = '${u("sA")}'`).trim();
+    sql(`update schools set owner_id = '${u("adminA")}' where id = '${u("sA")}'`);
+    await give("s3", ["admin"]); await give("tA2", ["admin", "teacher"]);
+    try {
+      for (const [by, may] of [["s3", false], ["adminA", true]]) {
+        const { c, page } = await open(by, "/dashboard/admin/users", "iPhone SE", "es");
+        await watched(c, page, `end-admin-${by}`, async () => {
+          await page.getByTestId(`roles-edit-${u("tA2")}`).filter({ visible: true }).first().click({ timeout: 10000 });
+          const box = page.getByTestId("roles-check-admin");
+          await box.waitFor({ timeout: 8000 });
+          expect((await box.isDisabled()) === !may, `${by}: the admin box is ${may ? "locked" : "open"}`);
+          expect((await page.getByTestId("roles-row-admin").innerText()).includes("Solo el propietario") === !may, `${by}: ${await page.getByTestId("roles-row-admin").innerText()}`);
+          expect(!(await page.getByTestId("roles-check-staff").isDisabled()), "the other roles are locked too");
+          await audit(page, c, `the admin role, ${by}`, { phone: true });
+        });
+      }
+    } finally {
+      await give("s3", had[0].split(",")); await give("tA2", had[1].split(","));
+      sql(`update schools set owner_id = ${owner ? `'${owner}'` : "null"} where id = '${u("sA")}'`);
+    }
+  });
+
   await check("several roles: leaving the dialog before confirming changes nothing", async () => {
     await give("s3", ["student"]).catch(() => {});
     const before = held("s3");
