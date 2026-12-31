@@ -234,6 +234,9 @@ export async function everyCut({ setup = async () => null, act, again = act, ign
   const finish = async (h, k, given) => {
     anHour();
     const j = await h.jobs();
+    // A run of its own that began before the hour was over is joined, not started again (one at a
+    // time): the next one, a minute later, sees that it has passed.
+    await h.jobs();
     expect(j.status === 200, "the hourly work: " + show(j));
     await still();
     let r = null;
