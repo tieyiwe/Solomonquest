@@ -663,4 +663,45 @@ await check("starting calls off: a call that is running can still be joined (and
   await setSwitch("student", "chat_start", true);
 });
 
+await check("attendance off for teachers: out of the at-risk list (who is only listed for it isn't), the analytics, a transcript and the student's card, at once; other reasons stay, admins keep it all, on again it is back", async () => {
+  // s1: absent five days running, all else well. s2: absent too, and with a failing grade.
+  sql(`insert into platform_audit_log (action, performed_by) values ('login', '${u("s1")}'), ('login', '${u("s2")}');
+       insert into course_enrollments (course_id, student_id, status) values ('${u("cA")}', '${u("s2")}', 'active') on conflict (course_id, student_id) do update set status = 'active';
+       delete from attendance where course_id = '${u("cA")}'; update courses set attendance_weight_percent = 20 where id = '${u("cA")}';
+       insert into attendance (course_id, student_id, session_date, status) select '${u("cA")}', x::uuid, current_date - d, 'absent' from generate_series(1, 5) d, unnest(array['${u("s1")}', '${u("s2")}']) x;
+       insert into submissions (assignment_id, student_id, status, content, grade, submitted_at, graded_at) values ('${u("asg")}', '${u("s2")}', 'graded', 'x', 1, now(), now());`);
+  await setSwitch("teacher", "student_attendance", true);
+  const risk = async (who) => { const r = ok(await call("GET", "/at-risk", who), `${who}'s list`); return { ...r, of: (s) => r.students.find((x) => x.studentId === s) }; };
+  const rate = async () => ok(await call("GET", "/analytics/teacher", "tA"), "analytics").courses.find((c) => c.course_id === "cA");
+  const paper = async (who) => ok(await call("GET", `/transcript/${u("s1")}`, who), `${who}'s transcript`).courses.find((c) => c.id === "cA");
+  const card = async () => ok(await call("GET", `/users/${u("s1")}/detail`, "tA"), "card");
+  const rules = (s) => (s?.flags ?? []).map((f) => f.rule);
+  const whole = async (what) => {
+    const t = await risk("tA");
+    expect(rules(t.of("s1")).includes("attendance") && t.of("s1").attendancePercent === 0 && rules(t.of("s2")).includes("grade") && !t.closed.attendance, `${what}, list: ${JSON.stringify(t.students)}`);
+    expect((await rate()).attendance_rate === 0, `${what}, analytics: ${JSON.stringify(await rate())}`);
+    const p = await paper("tA"); expect(p.attendancePercent === 0 && p.academicPercent !== null && p.attendanceWeightPercent === 20, `${what}, transcript: ${JSON.stringify(p)}`);
+    expect((await card()).attendance?.total === 5, `${what}, card: ${JSON.stringify((await card()).attendance)}`);
+  };
+  await whole("on");
+  const average = (await paper("tA")).courseAverage;
+  await setSwitch("teacher", "attendance", false);
+  const t = await risk("tA");
+  expect(!t.of("s1") && t.closed.attendance === true, `listed only for attendance: ${JSON.stringify(t.of("s1"))}`);
+  expect(rules(t.of("s2")).includes("grade") && !rules(t.of("s2")).some((r) => r === "attendance" || r === "absences") && t.of("s2").attendancePercent === null && !/bsen|ttend/.test(JSON.stringify(t.students.flatMap((x) => x.flags))), JSON.stringify(t.of("s2")));
+  expect((await rate()).attendance_rate === null, `analytics: ${JSON.stringify(await rate())}`);
+  const p = await paper("tA"); expect(p.attendancePercent === null && p.academicPercent === null && p.attendanceWeightPercent === 0 && p.courseAverage === average, `transcript: ${JSON.stringify(p)}`);
+  expect((await card()).attendance === undefined, "on the card");
+  const a = await risk("adminA"), ap = await paper("adminA");
+  expect(rules(a.of("s1")).includes("attendance") && a.of("s1").attendancePercent === 0 && !a.closed.attendance && ap.attendancePercent === 0, "the admin's lost it too");
+  await setSwitch("teacher", "attendance", true);
+  await whole("on again");
+});
+
+await check("attendance off for teachers of one school says nothing about someone who teaches in another", async () => {
+  await setSwitch("teacher", "attendance", false);
+  expect(ok(await call("GET", "/at-risk", "tB"), "Beta's teacher").closed.attendance === false, "Beta's teacher lost it");
+  for (const who of ["mAS", "sup", "orph"]) { const r = await call("GET", "/at-risk", who); expect(r.status >= 400 && r.status < 500, `${who}: ${r.status}`); }
+});
+
 process.exit(ctx.finish() ? 1 : 0);

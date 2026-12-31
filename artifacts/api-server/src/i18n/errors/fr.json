@@ -1293,5 +1293,8 @@
  "You have made several groups in the last hour. Try again later, or ask a teacher or the school.": "Vous avez créé plusieurs groupes au cours de la dernière heure. Réessayez plus tard, ou adressez-vous à un enseignant ou à l'école.",
  "Choose an emoji": "Choisissez un emoji",
  "You have reacted to this message many times already": "Vous avez déjà réagi de nombreuses fois à ce message",
- "Students must watch this video to the end, so enter how long it is": "Les élèves doivent regarder cette vidéo jusqu'au bout : saisissez sa durée"
+ "Students must watch this video to the end, so enter how long it is": "Les élèves doivent regarder cette vidéo jusqu'au bout : saisissez sa durée",
+ "The code \"{{1}}\" is already used by the course \"{{2}}\". Choose another code.": "Le cours « {{2}} » utilise déjà le code « {{1}} ». Choisissez un autre code.",
+ "The code \"{{1}}\" belongs to the course \"{{2}}\", which is in Deleted programs and can still be restored. Choose another code.": "Le code « {{1}} » appartient au cours « {{2}} », qui se trouve dans Programmes supprimés et peut encore être restauré. Choisissez un autre code.",
+ "You still have to take this quiz as a student, so you can't see its answers or change its questions here. The course's teacher or another admin can.": "Vous devez encore passer ce quiz comme élève : vous ne pouvez ni voir ses réponses ni modifier ses questions ici. L'enseignant du cours ou un autre administrateur le peut."
 }

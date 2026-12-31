@@ -488,7 +488,7 @@ export const teacherGuides: Guide[] = [
     },
     steps: [
       { title: "Open At-risk students", text: "Tap At-risk students in the sidebar.", target: "nav:At-risk students" },
-      { title: "Read the flags", text: "Each badge says why a student is listed: low grade, low attendance, missing or late work, or not logging in.", target: "r1" },
+      { title: "Read the flags", text: "Each badge says why a student is listed: low grade, low attendance, missing or late work, or not logging in.", target: "r1", tip: "If your school turned Attendance off for teachers, attendance isn't shown and isn't a reason here." },
       { title: "Filter", text: "Narrow to one course.", target: "course", set: { course: { value: "Algebra II" } } },
       { title: "Open their report", text: "Tap Open for a full progress report with missing work listed.", target: "tbl:0:4", tip: "Your admin sets the thresholds for the whole school." },
     ],

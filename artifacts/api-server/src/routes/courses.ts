@@ -1,3 +1,4 @@
+import { courseCodeKey, courseCodeRefusal, courseCodeTaken } from "../lib/courseCodes";
 import { learnerIdOf } from "../lib/assistContext";
 import { refuseOwnRecord, takesCourse, teachesCourse, TAKES_COURSE, TEACHES_COURSE } from "../lib/ownRecords";
 import { signCourseCopies } from "../lib/deletedWork";
@@ -311,6 +312,7 @@ function classTime(v: unknown): string | null {
 }
 
 /** An emptied box is no value: "" in a date column is refused by the database. */
+const trimmed = (v: unknown) => orNull(typeof v === "string" ? v.trim() : v);
 const orNull = (v: unknown) => (v === "" || v === undefined ? null : v);
 
 router.post("/courses", requireAuth, async (req: AuthenticatedRequest, res): Promise<void> => {
@@ -380,6 +382,12 @@ router.post("/courses", requireAuth, async (req: AuthenticatedRequest, res): Pro
     return;
   }
 
+  const taken = await courseCodeTaken(req.schoolId, code);
+  if (taken) {
+    res.status(409).json(taken);
+    return;
+  }
+
   const startsAt = isLive === true ? classTime(classStartTime) ?? classTime(String(classDate ?? "").slice(10)) : null;
   const { data, error } = await supabaseAdmin
     .from("courses")
@@ -388,7 +396,7 @@ router.post("/courses", requireAuth, async (req: AuthenticatedRequest, res): Pro
       title,
       program_id: orNull(programId),
       teacher_id: orNull(teacherId),
-      code: orNull(code),
+      code: trimmed(code),
       term: orNull(term),
       term_start_date: orNull(termStartDate),
       term_end_date: orNull(termEndDate),
@@ -416,7 +424,8 @@ router.post("/courses", requireAuth, async (req: AuthenticatedRequest, res): Pro
     return;
   }
   if (error) {
-    res.status(400).json({ error: error.message });
+    const late = await courseCodeRefusal(error, code);
+    res.status(late ? 409 : 400).json(late ?? { error: error.message });
     return;
   }
 
@@ -531,7 +540,7 @@ router.patch("/courses/:id", requireAuth, async (req: AuthenticatedRequest, res)
   if (title !== undefined) updates.title = title;
   if (programId !== undefined) updates.program_id = orNull(programId);
   if (teacherId !== undefined) updates.teacher_id = orNull(teacherId);
-  if (code !== undefined) updates.code = orNull(code);
+  if (code !== undefined) updates.code = trimmed(code);
   if (term !== undefined) updates.term = orNull(term);
   if (termStartDate !== undefined) updates.term_start_date = orNull(termStartDate);
   if (termEndDate !== undefined) updates.term_end_date = orNull(termEndDate);
@@ -548,6 +557,15 @@ router.patch("/courses/:id", requireAuth, async (req: AuthenticatedRequest, res)
   // Moved into a program: the program's prerequisite is the one that counts.
   if (programId) Object.assign(needs.updates, { prerequisite_course_id: null });
   if (needs.updates.prerequisite_course_id || (datesNow && "prerequisite_course_id" in datesNow)) Object.assign(updates, needs.updates);
+
+  // Two courses that share a code from before keep it: only a new code is looked at.
+  if (code !== undefined && courseCodeKey(code) !== courseCodeKey(datesNow?.code)) {
+    const taken = await courseCodeTaken(access.schoolId, code, id);
+    if (taken) {
+      res.status(409).json(taken);
+      return;
+    }
+  }
 
   // Capture the pre-update teacher so a reassignment can be logged with
   // both sides of the change — fetched before the write, not from
@@ -583,6 +601,11 @@ router.patch("/courses/:id", requireAuth, async (req: AuthenticatedRequest, res)
 
   if (prerequisiteSetupMissing(error)) {
     res.status(503).json(PREREQUISITE_SETUP);
+    return;
+  }
+  const late = await courseCodeRefusal(error, code);
+  if (late) {
+    res.status(409).json(late);
     return;
   }
   if (error || !data) {

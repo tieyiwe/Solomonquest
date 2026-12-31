@@ -1,3 +1,4 @@
+import { useMyFeatures } from "@/lib/roleFeatures";
 import { LoadFailed } from "@/components/common/States";
 import { useState, useEffect } from "react";
 import { TeacherSideNav } from "@/components/layout/TeacherSideNav";
@@ -202,6 +203,7 @@ function GradeBar({ letter, count, total, color }: { letter: string; count: numb
 
 export default function TeacherAnalytics() {
   const { user } = useAuth();
+  const { attendance } = useMyFeatures();
 
   const [analytics, setAnalytics] = useState<TeacherAnalyticsData | null>(null);
   const [loading, setLoading] = useState(true);
@@ -287,9 +289,9 @@ export default function TeacherAnalytics() {
                         </div>
                       </CardHeader>
                       <CardContent>
-                        <div className="grid grid-cols-3 gap-3 divide-x divide-border">
+                        <div className={`grid gap-3 divide-x divide-border ${attendance ? "grid-cols-3" : "grid-cols-2"}`}>
                           <Metric label={t("teacher.analytics.assignmentCompletion")} value={c.assignment_completion_rate} suffix="%" />
-                          <Metric label={t("teacher.analytics.attendanceRate")} value={c.attendance_rate} suffix="%" />
+                          {attendance && <Metric label={t("teacher.analytics.attendanceRate")} value={c.attendance_rate} suffix="%" />}
                           <Metric label={t("teacher.analytics.quizAvg")} value={c.quiz_avg_score} suffix="%" />
                         </div>
                         {/* Mini grade bar */}

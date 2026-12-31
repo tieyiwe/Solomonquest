@@ -257,7 +257,7 @@ export const adminGuides: Guide[] = [
     steps: [
       { title: "Open Courses", text: "Tap Courses in the sidebar.", target: "nav:Courses" },
       { title: "Create Course", text: "Tap Create Course.", target: "new" },
-      { title: "Title and code", text: "Give it a title and an optional code.", target: "title", set: { d: { open: true }, title: { value: "Old Testament Survey" }, code: { value: "OT101" } } },
+      { title: "Title and code", text: "Give it a title and an optional code.", target: "title", set: { d: { open: true }, title: { value: "Old Testament Survey" }, code: { value: "OT101" } }, tip: "A code is used once in your school, whatever its capitals. If another course has it, the form names that course; a course in Deleted programs keeps its code while it can be restored." },
       { title: "Teacher and program", text: "Assign the teacher, then say whether the course is part of a program or a standalone course.", target: "teacher", set: { teacher: { value: "Grace Lin" }, prog: { value: "Ministry Diploma" } } },
       { title: "Term", text: "Pick the term. The custom terms are the ones you create under Terms & Scheduling; the standard semesters are there too.", target: "term", set: { term: { value: "Fall 2026" } } },
       { title: "Publish", text: "Turn on Published when students should see it.", target: "pub", set: { pub: { on: true } }, tip: "Also here: Live Class times and an Attendance Weight in Final Grade (%). Deleting a course always asks for your login password." },
@@ -656,7 +656,7 @@ export const adminGuides: Guide[] = [
     steps: [
       { title: "Open Settings", text: "Tap Settings in the sidebar. Role Permissions is the first tab.", target: "nav:Settings" },
       { title: "Pick a role", text: "Choose Teacher, Student, Staff or Parent. Each starts with what that role normally does.", target: "role:0" },
-      { title: "Flip a switch", text: "Each area has what they may do in it underneath. With all of that off it says View only: they read, nothing more. Extras, such as student contact info for teachers, stay off until you turn them on.", target: "contact", set: { contact: { on: true }, ok: { open: true } } },
+      { title: "Flip a switch", text: "Each area has what they may do in it underneath. With all of that off it says View only: they read, nothing more. Extras, such as student contact info for teachers, stay off until you turn them on.", target: "contact", set: { contact: { on: true }, ok: { open: true } }, tip: "With Attendance off, a role sees none of it anywhere: not in At-risk students, analytics, transcripts or reports, and nobody is listed as at risk only for attendance." },
       { title: "Students too", text: "On Student you can turn off Chat or Forum, for example for younger learners.", target: "role:1", set: { role: { active: 1 }, perm: { title: "Student Permissions" } }, tip: "Changes save at once, with no Save button. A feature you switch off disappears from that role's menu, and its pages say your school turned it off. Admins are never affected. Back to normal undoes your changes for the role." },
     ],
   },
@@ -674,7 +674,7 @@ export const adminGuides: Guide[] = [
       { title: "Open Roles and privileges", text: "In Users, find the person and tap Roles and privileges in their row." },
       { title: "Tick their roles", text: "Tick everything they are in your school. Each role opens what it may use, starting from your Role Permissions: change it for this person only.", tip: "Only the school's owner can allow an admin the owner's own powers: payment details, the web address and deletion. Only the owner can take the admin role away from another admin." },
       { title: "Review, then confirm", text: "Tap Review to read what they will be able to do. Nothing changes until you tap Confirm. They are told in the app and by email." },
-      { title: "Find them again", text: "They appear under each of their roles in Users. Activity and the Audit Log say which role each action was done in." },
+      { title: "Find them again", text: "They appear under each of their roles in Users. Activity and the Audit Log say which role each action was done in.", tip: "Someone who also studies doesn't see the answers of a quiz they still have to take, in any of their roles, and can't change its questions. They see them once they have no attempts left. The owner always does." },
     ],
   },
   {

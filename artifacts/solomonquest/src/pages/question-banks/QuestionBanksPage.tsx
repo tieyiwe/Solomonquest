@@ -1,3 +1,4 @@
+import { AnswerHidden } from "@/components/quiz/HiddenAnswers";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -28,6 +29,7 @@ import { t } from "@/i18n";
 
 interface CourseLite { id: string; title: string; code?: string | null }
 interface QuizLite { id: string; title: string }
+interface QuizDetail { answers_hidden?: boolean; questions: Record<string, unknown>[] }
 type BankDetail = BankSummary & { questions: BankQuestion[] };
 
 const SHARED = "__shared__";
@@ -127,7 +129,7 @@ function BankQuestionItem({
     }
   };
 
-  if (!canEdit) {
+  if (!canEdit || q.answerHidden) {
     return (
       <Card>
         <CardContent className="space-y-2 pt-4">
@@ -137,6 +139,7 @@ function BankQuestionItem({
             <Badge variant="outline" className="text-xs">{t("quiz.pts", { count: editor.points })}</Badge>
           </div>
           <p className="text-sm">{editor.text}</p>
+          {q.answerHidden && <AnswerHidden />}
           <TagEditor tags={tags} onChange={() => {}} disabled />
         </CardContent>
       </Card>
@@ -263,7 +266,7 @@ function ImportQuizDialog({
   });
   const quiz = useQuery({
     queryKey: ["import-quiz", quizId],
-    queryFn: () => apiJson<{ questions: Record<string, unknown>[] }>(`/api/quizzes/${quizId}`),
+    queryFn: () => apiJson<QuizDetail>(`/api/quizzes/${quizId}`),
     enabled: open && !!quizId,
   });
   const qs = quiz.data?.questions ?? [];
@@ -314,6 +317,7 @@ function ImportQuizDialog({
           </div>
         </div>
         {quizzes.isError && !quizzes.data && <LoadFailed onRetry={() => void quizzes.refetch()} />}
+        {quiz.data?.answers_hidden && <AnswerHidden whole />}
         {quizId && (
           <div className="max-h-[40vh] space-y-1 overflow-y-auto rounded-md border p-2">
             {quiz.isLoading ? (

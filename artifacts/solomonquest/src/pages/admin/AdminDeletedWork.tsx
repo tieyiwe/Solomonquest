@@ -1,3 +1,4 @@
+import { AnswerHidden } from "@/components/quiz/HiddenAnswers";
 import { useState } from "react";
 import { Link, useSearch } from "wouter";
 import { useQuery } from "@tanstack/react-query";
@@ -35,11 +36,11 @@ interface Try {
   content: string | null;
   fileName: string | null;
   fileUrl: string | null;
-  answers: { question: string; answer: string; right: string; score: number | null; outOf: number | null }[];
+  answers: { question: string; answer: string; right: string; hidden?: boolean; score: number | null; outOf: number | null }[];
 }
 interface Detail extends Work {
   instructions: string | null;
-  questions: { question: string; right: string; points: number | null }[];
+  questions: { question: string; right: string; hidden?: boolean; points: number | null }[];
   work: { studentName: string; tries: Try[] }[];
 }
 
@@ -124,6 +125,7 @@ function One({ id }: { id: string }) {
               {w.questions.map((x, i) => (
                 <li key={i} className="break-words">
                   {x.question}
+                  {x.hidden && <AnswerHidden />}
                   {x.right && <span className="block text-muted-foreground">{t(`${P}.right`, { answer: x.right })}</span>}
                 </li>
               ))}
@@ -154,10 +156,10 @@ function One({ id }: { id: string }) {
                     {x.answers.map((a, k) => (
                       <li key={k} className="break-words">
                         {a.question}
-                        <span className="block text-muted-foreground">
+                        {a.hidden ? <AnswerHidden /> : <span className="block text-muted-foreground">
                           {t(`${P}.answer`, { answer: a.answer || t(`${P}.noAnswer`) })}
                           {a.score !== null ? ` (${outOf(a.score, a.outOf)})` : ""}
-                        </span>
+                        </span>}
                       </li>
                     ))}
                   </ol>

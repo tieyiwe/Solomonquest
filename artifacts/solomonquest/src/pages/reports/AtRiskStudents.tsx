@@ -56,6 +56,8 @@ interface AtRiskResponse {
   totalStudents: number;
   courses: { id: string; title: string }[];
   students: AtRiskStudent[];
+  /** Attendance is switched off for the reader's role: no figures, and not a reason. */
+  closed?: { attendance: boolean };
 }
 
 // Translation keys, translated at render.
@@ -206,6 +208,7 @@ export default function AtRiskStudents() {
     load();
   }, [load]);
 
+  const noAttendance = data?.closed?.attendance === true;
   const students = (data?.students ?? []).filter((s) => !ruleFilter || s.flags.some((f) => f.rule === ruleFilter));
   const countByRule = (rule: RiskRule) => (data?.students ?? []).filter((s) => s.flags.some((f) => f.rule === rule)).length;
 
@@ -213,13 +216,13 @@ export default function AtRiskStudents() {
     // Teachers whose school hides students' e-mail addresses: no empty column.
     const withEmail = students.some((s) => s.email);
     downloadCsv(t("reports.atRisk.csvFilename"), [
-      ["csvStudent", ...(withEmail ? ["csvEmail"] : []), "csvFlags", "csvAverage", "csvAttendance", "csvMissing", "csvLate", "csvLastLogin"].map((k) => t(`reports.atRisk.${k}`)),
+      ["csvStudent", ...(withEmail ? ["csvEmail"] : []), "csvFlags", "csvAverage", ...(noAttendance ? [] : ["csvAttendance"]), "csvMissing", "csvLate", "csvLastLogin"].map((k) => t(`reports.atRisk.${k}`)),
       ...students.map((s) => [
         s.name,
         ...(withEmail ? [s.email] : []),
         s.flags.map((f) => riskFlagLabel(f)).join("; "),
         s.averageGrade,
-        s.attendancePercent,
+        ...(noAttendance ? [] : [s.attendancePercent]),
         s.recentMissingCount,
         s.recentLateCount,
         s.lastLoginAt,
@@ -258,7 +261,7 @@ export default function AtRiskStudents() {
                 {t("reports.atRisk.clickToFilter")} {thr.stored ? t("reports.atRisk.customThresholds") : t("reports.atRisk.defaultThresholds")}
               </CardDescription>
             </CardHeader>
-            <CardContent className="grid grid-cols-2 lg:grid-cols-5 gap-2">
+            <CardContent className={cn("grid grid-cols-2 gap-2", noAttendance ? "lg:grid-cols-3" : "lg:grid-cols-5")}>
               {(
                 [
                   ["grade", t("reports.atRisk.ruleGradeText", { value: thr.minGradePercent })],
@@ -267,7 +270,7 @@ export default function AtRiskStudents() {
                   ["missing_late", t("reports.atRisk.ruleMissingText", { count: thr.maxMissingOrLate, days: data?.recentWindowDays ?? 14 })],
                   ["inactive", t("reports.atRisk.ruleInactiveText", { days: thr.inactiveDays })],
                 ] as [RiskRule, string][]
-              ).map(([rule, text]) => (
+              ).filter(([rule]) => !noAttendance || (rule !== "attendance" && rule !== "absences")).map(([rule, text]) => (
                 <button
                   key={rule}
                   type="button"
@@ -351,10 +354,10 @@ export default function AtRiskStudents() {
                           <dt className="text-muted-foreground">{t("reports.atRisk.grade")}</dt>
                           <dd className="font-semibold">{s.averageGrade != null ? `${s.averageGrade}%` : "—"}</dd>
                         </div>
-                        <div>
+                        {!noAttendance && <div>
                           <dt className="text-muted-foreground">{t("reports.atRisk.attendShort")}</dt>
                           <dd className="font-semibold">{s.attendancePercent != null ? `${s.attendancePercent}%` : "—"}</dd>
-                        </div>
+                        </div>}
                         <div>
                           <dt className="text-muted-foreground">{t("reports.atRisk.login")}</dt>
                           <dd className="font-semibold whitespace-nowrap">

@@ -502,4 +502,12 @@ await check("dropped: a certificate for a course or program they dropped asks fi
   ok(await issue({ studentId: "s1", programId: "pOpen" }), "the program, taking it", 201);
 });
 
+await check("left: with attendance off for teachers, the grades of who left come without it; the admin's keep it", async () => {
+  await leaves();
+  ok(await call("PUT", "/permissions", "adminA", { school_id: u("sA"), role: "teacher", feature: "attendance", enabled: false }), "off");
+  const [t] = await left(), [a] = await left("adminA");
+  expect(t.grades.attendance === null && t.grades.average === WITH && t.grades.assignments.length === 1, JSON.stringify(t.grades));
+  expect(a.grades.attendance === 50, JSON.stringify(a.grades));
+});
+
 process.exit(ctx.finish() ? 1 : 0);

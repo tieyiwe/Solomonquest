@@ -136,5 +136,9 @@
     "marksSaved": "Alama zimehifadhiwa",
     "marksError": "Imeshindwa kuhifadhi alama. Jaribu tena.",
     "markedMeanwhile": "Mtu mwingine amesahihisha mojawapo ya majibu haya sasa hivi. Hifadhi tena ili kubadilisha alama yake."
+  },
+  "hidden": {
+    "quiz": "Bado unapaswa kufanya jaribio hili kama mwanafunzi, kwa hiyo majibu yake yamefichwa na huwezi kubadilisha maswali yake. Mwalimu wa kozi au msimamizi mwingine anaweza. Utaona majibu hapa utakapomaliza majaribio yako yote.",
+    "question": "Jibu limefichwa: bado unapaswa kufanya kama mwanafunzi jaribio lenye swali hili."
   }
 }

@@ -136,5 +136,9 @@
     "marksSaved": "Notes enregistrées",
     "marksError": "Impossible d'enregistrer les notes. Réessayez.",
     "markedMeanwhile": "Quelqu'un d'autre vient de noter une de ces réponses. Enregistrez à nouveau pour remplacer sa note."
+  },
+  "hidden": {
+    "quiz": "Vous devez encore passer ce quiz comme élève : ses réponses sont donc masquées et vous ne pouvez pas modifier ses questions. L'enseignant du cours ou un autre administrateur le peut. Vous verrez les réponses ici quand il ne vous restera plus de tentative.",
+    "question": "Réponse masquée : vous devez encore passer, comme élève, un quiz avec cette question."
   }
 }

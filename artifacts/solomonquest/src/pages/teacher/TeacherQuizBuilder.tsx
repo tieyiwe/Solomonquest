@@ -1,3 +1,4 @@
+import { AnswerHidden } from "@/components/quiz/HiddenAnswers";
 import { LoadFailed } from "@/components/common/States";
 import { okJson } from "@/lib/okJson";
 import { useState, useEffect, useRef } from "react";
@@ -86,6 +87,8 @@ export interface Question {
   points: number;
   options: QuizOption[];
   correctAnswer?: string;
+  /** Its answer was left out: read only, or saving it would wipe the answer. */
+  answerHidden?: boolean;
 }
 
 interface Quiz {
@@ -158,6 +161,7 @@ export function fromApiQuestion(raw: Record<string, any>): Question {
     points: Number(raw.points ?? 1),
     options,
     correctAnswer: type === "multiple_choice" || type === "true_false" ? undefined : correct,
+    ...(raw.answer_hidden || raw.answerHidden ? { answerHidden: true } : {}),
   };
 }
 
@@ -237,6 +241,27 @@ export function QuestionCard({
   onMove: (dir: "up" | "down") => void;
 }) {
   const [expanded, setExpanded] = useState(true);
+
+  if (question.answerHidden) {
+    return (
+      <Card data-testid="question-read-only">
+        <CardContent className="space-y-2 pt-4">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-sm font-semibold text-muted-foreground">Q{index + 1}</span>
+            <Badge variant="outline" className="text-xs">{questionTypeLabel(question.type)}</Badge>
+            <Badge variant="outline" className="text-xs">{t("quiz.pts", { count: question.points })}</Badge>
+          </div>
+          <p className="text-sm break-words">{question.text}</p>
+          {question.options.length > 0 && (
+            <ul className="list-disc space-y-0.5 pl-5 text-sm">
+              {question.options.map((o) => <li key={o.id} className="break-words">{question.type === "true_false" ? trueFalseLabel(o.text) : o.text}</li>)}
+            </ul>
+          )}
+          <AnswerHidden />
+        </CardContent>
+      </Card>
+    );
+  }
 
   const setCorrectOption = (optionId: string) => {
     onUpdate({
@@ -697,6 +722,7 @@ interface AttemptAnswer {
   max_score: number | null;
   is_correct: boolean | null;
   manual?: boolean;
+  answer_hidden?: boolean;
 }
 
 interface TeacherAttempt {
@@ -733,7 +759,9 @@ function AttemptsPanel({ quiz, onReleased }: { quiz: Quiz; onReleased: () => voi
     apiFetch(`/api/quizzes/${quiz.id}/attempts`)
       .then(okJson)
       .then((data) => {
-        const rows: TeacherAttempt[] = Array.isArray(data) ? data : [];
+        // An answer that isn't shown can't be marked either.
+        const rows: TeacherAttempt[] = (Array.isArray(data) ? (data as TeacherAttempt[]) : [])
+          .map((a) => ({ ...a, answers_detail: a.answers_detail.map((d) => (d.answer_hidden ? { ...d, manual: false } : d)) }));
         setFailed(false);
         setAttempts(rows);
         // A box nobody typed in shows the mark as it is now: a colleague's newer
@@ -880,15 +908,15 @@ function AttemptsPanel({ quiz, onReleased }: { quiz: Quiz; onReleased: () => voi
                         <p className="text-sm font-medium">
                           {i + 1}. {d.question}
                         </p>
-                        <p className="text-sm whitespace-pre-wrap break-words rounded-md bg-muted/40 px-3 py-2">
+                        {d.answer_hidden ? <AnswerHidden /> : <p className="text-sm whitespace-pre-wrap break-words rounded-md bg-muted/40 px-3 py-2">
                           {(() => {
                             const text = d.submitted_text ?? d.submitted_answer;
                             if (!text) return <span className="text-muted-foreground">{t("student.quiz.noAnswer")}</span>;
                             if (d.type === "true_false" && (text === "True" || text === "False")) return text === "True" ? t("student.quiz.true") : t("student.quiz.false");
                             return String(text);
                           })()}
-                        </p>
-                        {d.manual ? (
+                        </p>}
+                        {d.answer_hidden ? null : d.manual ? (
                           <div className="flex items-center gap-2">
                             <Label htmlFor={`mark-${d.question_id}`} className="text-xs">{t("quiz.attempts.points")}</Label>
                             <Input
@@ -987,6 +1015,8 @@ function QuizDetail({ quiz, onPublished, onDeleted }: QuizDetailProps) {
   // May they change quizzes, or only read them (Role Permissions)?
   const mayManage = features.quizzes_manage;
   const [questions, setQuestions] = useState<Question[]>([]);
+  // They still have to take it as a student: no answers, and no changes to its questions.
+  const [answersHidden, setAnswersHidden] = useState(false);
   const [loadingQuestions, setLoadingQuestions] = useState(true);
   const [activeTab, setActiveTab] = useState<"questions" | "attempts" | "analytics">("questions");
   const [publishing, setPublishing] = useState(false);
@@ -1002,7 +1032,10 @@ function QuizDetail({ quiz, onPublished, onDeleted }: QuizDetailProps) {
     setFailed(false);
     apiFetch(`/api/quizzes/${quiz.id}`)
       .then(okJson)
-      .then((data) => setQuestions((Array.isArray(data) ? data : data?.questions ?? []).map(fromApiQuestion)))
+      .then((data) => {
+        setAnswersHidden(data?.answers_hidden === true);
+        setQuestions((Array.isArray(data) ? data : data?.questions ?? []).map(fromApiQuestion));
+      })
       .catch(() => setFailed(true))
       .finally(() => setLoadingQuestions(false));
   }, [quiz.id, attempt]);
@@ -1225,10 +1258,11 @@ function QuizDetail({ quiz, onPublished, onDeleted }: QuizDetailProps) {
 
       {activeTab === "questions" && (
         <div className="space-y-4">
+          {answersHidden && <AnswerHidden whole />}
           {mayManage && <QuizScheduleCard quiz={quiz} onSaved={onPublished} />}
 
           {/* Add question panel */}
-          {mayManage && <Card>
+          {mayManage && !loadingQuestions && !answersHidden && <Card>
             <CardHeader className="pb-3">
               <CardTitle className="text-sm">{t("quiz.builder.addQuestion")}</CardTitle>
             </CardHeader>
@@ -1261,7 +1295,7 @@ function QuizDetail({ quiz, onPublished, onDeleted }: QuizDetailProps) {
           </Card>}
 
           {/* Question banks: copy picked questions in, or draw at random per attempt */}
-          {mayManage && features.question_banks && (
+          {mayManage && !loadingQuestions && !answersHidden && features.question_banks && (
             <QuizBankTools
               quizId={quiz.id}
               courseId={quiz.course_id}

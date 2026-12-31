@@ -1051,5 +1051,11 @@ select * from (values
   , ('roles-decisions.sql: someone suspended over a payment is closed out as a student or parent and keeps their work (live chat, files)',
     (select count(*) = 4 from pg_proc where pronamespace = 'public'::regnamespace and prosrc like '%sq-work-roles%' and prosecdef and proconfig::text like '%search_path=public, pg_temp%'
       and proname in ('current_user_role', 'current_user_school_id', 'sq_storage_can_manage_school', 'sq_storage_can_manage_course')))
+  , ('roles-decisions.sql: a course code is used once in a school (courses that share one from before keep it)',
+    to_regprocedure('public.sq_course_code_key(text)') is not null and to_regprocedure('public.sq_course_code_once()') is not null
+    and exists (select 1 from pg_trigger where tgrelid = to_regclass('public.courses') and tgname = 'sq_course_code_once' and tgenabled <> 'D' and not tgisinternal)
+    and to_regclass('public.courses_school_code_key_idx') is not null
+    and not has_function_privilege('anon', to_regprocedure('public.sq_course_code_once()'), 'execute')
+    and not has_function_privilege('authenticated', to_regprocedure('public.sq_course_code_key(text)'), 'execute'))
 ) as checks(migration, ok)
 order by ok asc, migration;

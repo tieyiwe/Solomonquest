@@ -750,6 +750,15 @@ function CourseFormDialog({
   const set = (key: keyof CourseFormData, value: string | boolean) =>
     setForm((f) => ({ ...f, [key]: value }));
 
+  // Another course has this code already: said at the box, which is brought into view.
+  const [codeProblem, setCodeProblem] = useState<string | null>(null);
+  const codeRefused = (err: any): boolean => {
+    if (err?.data?.code !== "course_code_taken") return false;
+    setCodeProblem(String(err.data.error));
+    document.getElementById("admincourses-course-code")?.focus();
+    return true;
+  };
+
   const takeTerm = (tm: ScheduleTerm) => setForm((f) => ({ ...f, termId: tm.id, term: tm.name, termStartDate: tm.startDate, termEndDate: tm.endDate }));
 
   const handleSemesterChoice = (value: string) => {
@@ -867,7 +876,7 @@ function CourseFormDialog({
             setKind("");
             setPricing(defaultPricing);
           },
-          onError: (err: any) => toast.error(err.message || t("admin.courses.createFailed")),
+          onError: (err: any) => { if (!codeRefused(err)) toast.error(err.message || t("admin.courses.createFailed")); },
         }
       );
     } else if (course) {
@@ -892,7 +901,7 @@ function CourseFormDialog({
         queryClient.invalidateQueries({ queryKey: getListCoursesQueryKey() });
         onOpenChange(false);
       } catch (err: any) {
-        toast.error(err.message || t("admin.courses.updateFailed"));
+        if (!codeRefused(err)) toast.error(err.message || t("admin.courses.updateFailed"));
       } finally {
         setIsSaving(false);
       }
@@ -1004,8 +1013,11 @@ function CourseFormDialog({
             <Input id="admincourses-course-code"
               placeholder="MATH101"
               value={form.code}
-              onChange={(e) => set("code", e.target.value)}
+              aria-invalid={!!codeProblem}
+              aria-describedby={codeProblem ? "admincourses-course-code-problem" : undefined}
+              onChange={(e) => { set("code", e.target.value); setCodeProblem(null); }}
             />
+            {codeProblem && <p id="admincourses-course-code-problem" role="alert" className="text-sm text-destructive">{codeProblem}</p>}
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="admincourses-semester-term">{t("admin.courses.semesterTerm")}</Label>

@@ -288,7 +288,9 @@ async function chosenFor(schoolId: string, userId: string | null | undefined): P
 /** Which details of their students this teacher sees. */
 export async function studentDetails(schoolId: string, teacherId: string | null | undefined): Promise<Record<StudentDetail, boolean>> {
   const [school, own] = await Promise.all([schoolSwitches(schoolId), chosenFor(schoolId, teacherId)]);
-  return Object.fromEntries(STUDENT_DETAILS.map((d) => [d, isOn(school, own, "teacher", d)])) as Record<StudentDetail, boolean>;
+  const on = (f: RoleFeature) => isOn(school, own, "teacher", f);
+  // A student's attendance only while Attendance itself is on for them.
+  return Object.fromEntries(STUDENT_DETAILS.map((d) => [d, on(d) && (d !== "student_attendance" || on("attendance"))])) as Record<StudentDetail, boolean>;
 }
 
 export interface Privilege { feature: string; school: boolean; own: boolean | null }

@@ -1,4 +1,5 @@
 import { noteFamilyMark, OWN_RECORD, ownSelves } from "../lib/ownRecords";
+import { courseCodeRefusal } from "../lib/courseCodes";
 import { fullName, namesDiffer } from "../lib/guestApplications";
 import { missingPrerequisites, PREREQUISITE_LOOKUP_FAILED, prerequisiteRefusal } from "../lib/prerequisites";
 import { Router, type IRouter, type Response } from "express";
@@ -745,6 +746,9 @@ router.post("/bulk-import/:kind/commit", requireAuth, async (req: AuthenticatedR
           })
           .select("id")
           .single();
+        // Made by somebody else since the check.
+        const late = await courseCodeRefusal(error, v.code);
+        if (late) { results.push({ row: v.row, label: v.code || v.title, success: false, error: late.error, code: late.code }); continue; }
         if (error || !data) { results.push({ row: v.row, label: v.code || v.title, success: false, error: "Could not be saved" }); continue; }
         supabaseAdmin
           .from("course_audit_log")
