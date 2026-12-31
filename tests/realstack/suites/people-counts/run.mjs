@@ -203,13 +203,15 @@ await check("notices: a class's news once to someone with several roles, also wh
   give("sTwo", ["staff"]);
   one(`update profiles set school_id = '${u("sB")}', role = 'student' where id = '${u("sTwo")}'`);
   give("sOne", ["staff"]);
-  one(`insert into school_member_suspensions (user_id, school_id) values ('${u("sOne")}', '${u("sA")}')`);
+  // Suspended: a student only (closed out), and one who also works here (their work goes on).
+  one(`insert into school_member_suspensions (user_id, school_id) values ('${u("sOne")}', '${u("sA")}'), ('${u("sDrop")}', '${u("sA")}')`);
   emails.length = 0;
   ok(await call("POST", "/announcements", "adminA", { title: "School news", content: "x" }), "announce");
   await quiet(800);
   expect(told("sOther", "announcement") === 1 && mailed("sOther") === 1, `two roles, another in use: ${told("sOther", "announcement")} notices, ${mailed("sOther")} e-mails`);
   expect(told("sTwo", "announcement") === 1, `working in another school: ${told("sTwo", "announcement")}`);
-  expect(told("sOne", "announcement") === 0 && mailed("sOne") === 0, "a suspended person was told");
+  expect(told("sDrop", "announcement") === 0 && mailed("sDrop") === 0, "a suspended student was told");
+  expect(told("sOne", "announcement") === 1, `suspended as a student, and on the staff: told ${told("sOne", "announcement")} times`);
   const twice = one(`select coalesce(string_agg(user_id::text, ','), '') from (select user_id from notifications where type = 'announcement' group by user_id having count(*) > 1) x`);
   expect(!twice, `told twice: ${twice}`);
 });
@@ -344,7 +346,8 @@ for (const seed of (process.env.WALK_SEEDS || "1,2,3").split(",").map(Number)) {
       if (i % 10) continue;
       // Someone at random asks: they are what the database says, and out of every door without a role or while suspended.
       const role = using(who), at = one(`select school_id from profiles where id = '${u(who)}'`) === u("sA");
-      const out = one(`select count(*) from school_member_suspensions where user_id = '${u(who)}' and school_id = '${u("sA")}'`) === "1";
+      const out = one(`select count(*) from school_member_suspensions where user_id = '${u(who)}' and school_id = '${u("sA")}'`) === "1"
+        && !["admin", "teacher", "staff"].includes(role); // work goes on (roles-decisions.sql)
       const people2 = await call("GET", "/users", who);
       if (at && !out && role) expect(people2.status === (role === "admin" || role === "teacher" ? 200 : 403), `${where()}: ${who} using ${role}: GET /users ${people2.status}`);
       if (!role || (at && out)) expect(people2.status >= 400 || !JSON.stringify(people2.json).includes(`"schoolId":"sA"`), `${where()}: ${who} ${role ? "suspended" : "without a role"} still reads the school's people`);
