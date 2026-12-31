@@ -524,4 +524,22 @@ await check("deleting: someone with several roles isn't deleted from one of thei
   expect(r.status >= 400 && r.status < 500 && one(`select count(*) from profiles where id = '${u("sOther")}'`) === "1", `deleted an admin through the student list: ${show(r)}`);
 });
 
+await check("a notice follows the switches of the role it is for: grades closed to parents or students stay closed to one who is also a teacher or staff", async () => {
+  const child = "S2", sub = variant(child).submission, kid = "sOther";
+  const parents = one(`select coalesce(string_agg(parent_id::text, ','), '') from parent_student_links where student_id = '${u(kid)}'`);
+  if (!parents.includes(u("pOther"))) sql(`insert into parent_student_links (parent_id, student_id) values ('${u("pOther")}', '${u(kid)}')`);
+  give("pOther", ["teacher"]);
+  give(kid, ["teacher"]);
+  const told = (who) => Number(one(`select count(*) from notifications where user_id = '${u(who)}' and type = 'grade'`));
+  const grade = async (n) => { ok(await call("PATCH", `/submissions/${sub}/grade`, "adm2", { grade: n }), "graded"); await quiet(500); };
+  const [p0, k0] = [told("pOther"), told(kid)];
+  await grade(7);
+  const [p1, k1] = [told("pOther"), told(kid)];
+  expect(p1 > p0 && k1 > k0, `open to both, yet parent ${p0} -> ${p1}, student ${k0} -> ${k1}`);
+  for (const role of ["parent", "student"]) sql(`insert into role_permissions (school_id, role, feature, is_enabled) values ('${u("sA")}', '${role}', 'grades', false) on conflict (school_id, role, feature) do update set is_enabled = false`);
+  await quiet(15_500); // the school's switches are remembered for 15 s
+  await grade(8);
+  expect(told("pOther") === p1 && told(kid) === k1, `closed to both, yet parent ${p1} -> ${told("pOther")}, student ${k1} -> ${told(kid)}`);
+});
+
 process.exit(ctx.finish() ? 1 : 0);

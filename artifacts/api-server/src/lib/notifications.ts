@@ -390,16 +390,22 @@ async function deliverOnce(n: DeliveryOptions, progress: { claimed: boolean }): 
   }
 
   // What the school closed to them, for their role or for themselves, isn't
-  // sent to them either (title and preview included). A parent told about
-  // their child has no switches.
+  // sent to them either (title and preview included).
   const features = featuresOfNotice(n);
   if (features && schoolId) {
     try {
       const closedOut = n.membersOnly ? new Set<string>() : await suspendedInSchool(schoolId);
       // Someone with several roles hears it as long as they can open it in one
-      // of the roles it is for.
+      // of the roles it is for: about their child, as a parent; about their own
+      // studies (a page of the student's), as a student. A parent who also
+      // teaches was sent the grades their school keeps from parents.
       const forRoles = Array.isArray(n.membersOnly) ? new Set<string>(n.membersOnly) : null;
-      const held = new Map([...(await rolesHeldInBy([...byId.keys()], schoolId))].map(([id, roles]) => [id, forRoles ? roles.filter((r) => forRoles.has(r)) : roles]));
+      const held = new Map([...(await rolesHeldInBy([...byId.keys()], schoolId))].map(([id, roles]) => {
+        const r = byId.get(id);
+        const as = r?.forStudentId ? "parent" : (r?.link ?? n.link)?.startsWith("/dashboard/student/") ? "student" : null;
+        if (as && roles.includes(as)) return [id, [as]];
+        return [id, forRoles ? roles.filter((role) => forRoles.has(role)) : roles];
+      }));
       const without = await peopleWithout(schoolId, features, held);
       for (const id of [...byId.keys()]) if (closedOut.has(id) || without.has(id)) byId.delete(id);
     } catch (err) {
