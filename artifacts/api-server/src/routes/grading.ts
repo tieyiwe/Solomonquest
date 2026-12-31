@@ -1,3 +1,4 @@
+import { callerMayUse } from "../lib/roleFeatures";
 import { learnerIdOf } from "../lib/assistContext";
 import { Router, type IRouter } from "express";
 import { supabaseAdmin } from "../lib/supabase";
@@ -425,6 +426,9 @@ router.get("/transcript/:student_id", requireAuth, async (req: AuthenticatedRequ
     const prior = (asTeacher ? [] : await loadPriorGrades(student_id as string, { schoolId: scopeSchoolId })).map(priorTranscriptEntry);
     const all: any[] = [...prior, ...listed];
     const { overallPercent, gpa, creditsEarned } = summarizeTranscript(all);
+    // Role Permissions: with attendance off for the reader's role, neither it
+    // nor what it can be worked out from (the grade without it).
+    if (!(await callerMayUse(req, "attendance"))) for (const c of all) Object.assign(c, { attendancePercent: null, academicPercent: null, attendanceWeightPercent: 0 });
 
     res.json({
       studentName,
@@ -565,7 +569,8 @@ router.get("/gradebook/left", requireAuth, async (req: AuthenticatedRequest, res
     if (!access.ok) {
       return res.status(access.status).json({ error: access.error });
     }
-    return res.json({ days: LEAVER_GRADES_DAYS, students: await leaversOf(courseId) });
+    const [students, attendanceOn] = await Promise.all([leaversOf(courseId), callerMayUse(req, "attendance")]);
+    return res.json({ days: LEAVER_GRADES_DAYS, students: attendanceOn ? students : students.map((s) => ({ ...s, grades: s.grades && { ...s.grades, attendance: null } })) });
   } catch (error: any) {
     return res.status(500).json({ error: error.message });
   }

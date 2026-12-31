@@ -136,5 +136,9 @@
     "marksSaved": "Calificaciones guardadas",
     "marksError": "No se pudieron guardar las calificaciones. Inténtalo de nuevo.",
     "markedMeanwhile": "Otra persona acaba de calificar una de estas respuestas. Guarda de nuevo para reemplazar su calificación."
+  },
+  "hidden": {
+    "quiz": "Todavía tienes que hacer este cuestionario como estudiante: por eso sus respuestas están ocultas y no puedes cambiar sus preguntas. El profesor del curso u otro administrador sí pueden. Verás las respuestas aquí cuando no te queden intentos.",
+    "question": "Respuesta oculta: todavía tienes que hacer como estudiante un cuestionario con esta pregunta."
   }
 }

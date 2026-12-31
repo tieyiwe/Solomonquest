@@ -102,4 +102,5 @@ export const SQL_OBJECTS: Record<string, string> = {
   "daily-limits.sql": "t:daily_use t:people_reads f:sq_take_daily f:sq_note_people",
   "receipt-emails.sql": "c:tuition_ledger_entries.receipt_mail c:admission_payments.received_mail c:admission_payments.returned_mail",
   "several-roles.sql": "t:school_member_privileges f:sq_switch_role f:sq_add_member_role f:sq_set_member_roles f:activity_totals",
+  "roles-decisions.sql": "f:sq_course_code_key",
 };

@@ -1051,5 +1051,11 @@ select * from (values
     and coalesce((select prosrc like '%sq-several-roles%' from pg_proc where oid = to_regprocedure('public.is_channel_member(uuid)')), false)
     and coalesce((select prosrc like '%coalesce(role, %' from pg_proc where oid = to_regprocedure('public.touch_user_activity(uuid, uuid, text)')), false)
     and coalesce((select prosrc like '%group by d.user_id, d.role%' from pg_proc where oid = to_regprocedure('public.activity_people(uuid, date, date, text, text, integer, integer)')), false))
+  , ('roles-decisions.sql: a course code is used once in a school (courses that share one from before keep it)',
+    to_regprocedure('public.sq_course_code_key(text)') is not null and to_regprocedure('public.sq_course_code_once()') is not null
+    and exists (select 1 from pg_trigger where tgrelid = to_regclass('public.courses') and tgname = 'sq_course_code_once' and tgenabled <> 'D' and not tgisinternal)
+    and to_regclass('public.courses_school_code_key_idx') is not null
+    and not has_function_privilege('anon', to_regprocedure('public.sq_course_code_once()'), 'execute')
+    and not has_function_privilege('authenticated', to_regprocedure('public.sq_course_code_key(text)'), 'execute'))
 ) as checks(migration, ok)
 order by ok asc, migration;

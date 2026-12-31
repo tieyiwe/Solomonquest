@@ -136,5 +136,9 @@
     "marksSaved": "Correção salva",
     "marksError": "Não foi possível salvar a correção. Tente novamente.",
     "markedMeanwhile": "Outra pessoa acabou de dar uma nota a uma destas respostas. Salve de novo para substituir a nota dela."
+  },
+  "hidden": {
+    "quiz": "Você ainda precisa fazer este quiz como aluno; por isso, as respostas estão ocultas e você não pode alterar as perguntas. O professor do curso ou outro administrador pode. Você verá as respostas aqui quando não tiver mais tentativas.",
+    "question": "Resposta oculta: você ainda precisa fazer, como aluno, um quiz com esta pergunta."
   }
 }

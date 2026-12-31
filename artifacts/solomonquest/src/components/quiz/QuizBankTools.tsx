@@ -34,6 +34,8 @@ export interface BankQuestion {
   question: string;
   options: { id: string; text: string; is_correct?: boolean }[] | null;
   correctAnswer: unknown;
+  /** The reader still has to take a quiz with it: its answer was left out. */
+  answerHidden?: boolean;
   points: number;
   tags: string[];
   /** 0-based order within the bank (null until question-bank-order.sql has run). */

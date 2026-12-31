@@ -3111,5 +3111,9 @@
   "Starts Jan 10, 2027 · Finishes Mar 30, 2027": "Début 10 janv. 2027 · Fin 30 mars 2027",
   "In progress": "En cours",
   "Choose a background": "Choisir un fond",
-  "Tap one of the circles under a note to change its background: six light colors, or six dark ones with white writing.": "Touchez un des cercles sous une note pour changer son fond : six couleurs claires, ou six foncées avec une écriture blanche."
+  "Tap one of the circles under a note to change its background: six light colors, or six dark ones with white writing.": "Touchez un des cercles sous une note pour changer son fond : six couleurs claires, ou six foncées avec une écriture blanche.",
+  "A code is used once in your school, whatever its capitals. If another course has it, the form names that course; a course in Deleted programs keeps its code while it can be restored.": "Un code ne sert qu'une fois dans votre école, avec ou sans majuscules. Si un autre cours l'a déjà, le formulaire dit lequel ; un cours dans Programmes supprimés garde son code tant qu'il peut être restauré.",
+  "Someone who also studies doesn't see the answers of a quiz they still have to take, in any of their roles, and can't change its questions. They see them once they have no attempts left. The owner always does.": "Une personne qui étudie aussi ne voit, dans aucun de ses rôles, les réponses d'un quiz qu'elle doit encore passer, et ne peut pas modifier ses questions. Elle les voit quand il ne lui reste plus de tentative. Le propriétaire les voit toujours.",
+  "With Attendance off, a role sees none of it anywhere: not in At-risk students, analytics, transcripts or reports, and nobody is listed as at risk only for attendance.": "Avec Présences désactivé, un rôle ne voit l'assiduité nulle part : ni dans Élèves en difficulté, ni dans les statistiques, les relevés de notes ou les rapports, et personne n'est signalé uniquement pour son assiduité.",
+  "If your school turned Attendance off for teachers, attendance isn't shown and isn't a reason here.": "Si votre école a désactivé Présences pour les enseignants, l'assiduité n'est pas affichée et n'est pas un motif ici."
 }

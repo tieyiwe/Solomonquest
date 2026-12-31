@@ -1288,5 +1288,8 @@
  "You have made several groups in the last hour. Try again later, or ask a teacher or the school.": "Umeunda vikundi kadhaa katika saa iliyopita. Jaribu tena baadaye, au mwombe mwalimu au shule.",
  "Choose an emoji": "Chagua emoji",
  "You have reacted to this message many times already": "Tayari umeitikia ujumbe huu mara nyingi",
- "Students must watch this video to the end, so enter how long it is": "Wanafunzi lazima watazame video hii hadi mwisho, kwa hiyo andika urefu wake"
+ "Students must watch this video to the end, so enter how long it is": "Wanafunzi lazima watazame video hii hadi mwisho, kwa hiyo andika urefu wake",
+ "The code \"{{1}}\" is already used by the course \"{{2}}\". Choose another code.": "Kozi \"{{2}}\" tayari inatumia msimbo \"{{1}}\". Chagua msimbo mwingine.",
+ "The code \"{{1}}\" belongs to the course \"{{2}}\", which is in Deleted programs and can still be restored. Choose another code.": "Msimbo \"{{1}}\" ni wa kozi \"{{2}}\", ambayo iko kwenye Programu zilizofutwa na bado inaweza kurejeshwa. Chagua msimbo mwingine.",
+ "You still have to take this quiz as a student, so you can't see its answers or change its questions here. The course's teacher or another admin can.": "Bado unapaswa kufanya jaribio hili kama mwanafunzi, kwa hiyo huwezi kuona majibu yake wala kubadilisha maswali yake hapa. Mwalimu wa kozi au msimamizi mwingine anaweza."
 }

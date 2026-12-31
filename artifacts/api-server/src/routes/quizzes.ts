@@ -1,5 +1,6 @@
 import { learnerIdOf } from "../lib/assistContext";
 import { refuseOwnRecord } from "../lib/ownRecords";
+import { hiddenAnswers, hiddenAnswersOr503, type HiddenAnswers, QUIZ_TO_TAKE, refuseQuizToTake, TIME_LIMIT_GRACE_MS, withoutAnswers } from "../lib/quizAnswers";
 import { waitingQuizzesOf, waitsForMark } from "../lib/quizMarks";
 import { deleteWork } from "../lib/deletedWork";
 import { Router, type IRouter } from "express";
@@ -196,29 +197,12 @@ async function assertCourseAccess(
   return { ok: true, isManager: false };
 }
 
-/** Strips answer keys from questions for non-managers (students taking the quiz).
- *  The quiz builder also marks the right choice inside `options`
- *  ({ id, text, is_correct }), so stripping only `correct_answer` still
- *  handed every student the answer key in the options array. */
+/** Strips answer keys from questions for non-managers (students taking the quiz). */
 export function sanitizeQuestionsForStudent(questions: Record<string, unknown>[]): Record<string, unknown>[] {
-  // An explanation tells the answer too: it comes with the answers (quizReview).
-  return questions.map(({ correct_answer, explanation, ...rest }) => ({
-    ...rest,
-    options: Array.isArray(rest.options)
-      ? (rest.options as unknown[]).map((o) => {
-          if (o && typeof o === "object") {
-            const { is_correct, isCorrect, ...opt } = o as Record<string, unknown>;
-            return opt;
-          }
-          return o;
-        })
-      : rest.options ?? null,
-  }));
+  return questions.map(withoutAnswers);
 }
 
 const QUIZ_QUESTION_TYPES = new Set(["multiple_choice", "true_false", "short_answer", "essay", "fill_blank"]);
-/** Answers submitted this long after the time limit still count (network lag, a slow last save). */
-const TIME_LIMIT_GRACE_MS = 2 * 60 * 1000;
 
 /** Positive whole number up to `max`, or null for "none"; undefined when absent. */
 function optionalLimit(v: unknown, max: number): { value?: number | null; error?: boolean } {
@@ -376,6 +360,24 @@ function questionResult(g: Record<string, unknown>, q: Record<string, unknown> |
     is_correct: g.is_correct,
     correct_answer: g.manual ? null : q?.correct_answer ?? null,
     explanation: g.manual ? null : q?.explanation ?? null,
+  };
+}
+
+/** A marked answer someone may not see: that it was given, not what it was or how it did. */
+const hiddenMark = (g: Record<string, unknown>): Record<string, unknown> => ({
+  question_id: g.question_id, submitted_answer: null, submitted_text: null, is_correct: null, score: null, max_score: g.max_score ?? null, manual: g.manual === true, answer_hidden: true,
+});
+
+/** A student's attempt without what tells the answers this person may not see yet (lib/quizAnswers.ts). */
+function withoutHiddenWork(a: Record<string, unknown>, hidden: HiddenAnswers, qById: Map<string, Record<string, unknown>>): Record<string, unknown> {
+  const closed = (qid: string) => hidden.any([{ quiz_id: a.quiz_id }, qById.get(qid)]);
+  const answers = (a.answers ?? {}) as Record<string, unknown>;
+  const marks = a.graded_answers as Record<string, unknown>[] | null;
+  if (![...Object.keys(answers), ...(marks ?? []).map((g) => String(g.question_id))].some(closed)) return a;
+  return {
+    ...a,
+    answers: Object.fromEntries(Object.entries(answers).filter(([qid]) => !closed(qid))),
+    graded_answers: marks?.map((g) => (closed(String(g.question_id)) ? hiddenMark(g) : g)) ?? null,
   };
 }
 
@@ -723,7 +725,10 @@ router.get("/quizzes/:id", requireAuth, async (req: AuthenticatedRequest, res): 
         }
       }
     }
-    const safeQuestions = access.isManager ? questions ?? [] : [];
+    // Not the answers of a quiz they still have to take as a student (lib/quizAnswers.ts).
+    const hidden = access.isManager ? await hiddenAnswersOr503(req, res) : null;
+    if (access.isManager && !hidden) return;
+    const safeQuestions = hidden ? (questions ?? []).map((q) => hidden.show(q)) : [];
     // A student is told of the questions they will be asked, not of one still being written.
     const counted = access.isManager ? questions ?? [] : (questions ?? []).filter((q) => !questionProblem(q));
     const questionCount = counted.length;
@@ -740,7 +745,7 @@ router.get("/quizzes/:id", requireAuth, async (req: AuthenticatedRequest, res): 
       randomQuestionCount = (draws ?? []).reduce((sum, d) => sum + (Number(d.draw_count) || 0), 0);
     }
 
-    res.json({ ...quiz, questions: safeQuestions, question_count: questionCount, has_essay: hasEssay, random_question_count: randomQuestionCount });
+    res.json({ ...quiz, questions: safeQuestions, question_count: questionCount, has_essay: hasEssay, random_question_count: randomQuestionCount, ...(hidden?.quiz(id) ? { answers_hidden: true } : {}) });
   } catch (err: any) {
     res.status(500).json({ error: err.message });
   }
@@ -806,6 +811,9 @@ router.put("/quizzes/:id", requireAuth, async (req: AuthenticatedRequest, res): 
   }
   if (timeLimit.value !== undefined) updates.time_limit_minutes = timeLimit.value;
   if (attemptLimit.value !== undefined) updates.attempt_limit = attemptLimit.value;
+  // Fewer tries or less time would end their own tries, and open the answers to them.
+  const limitsChange = (["time_limit_minutes", "attempt_limit"] as const).some((k) => updates[k] !== undefined && updates[k] !== (before?.[k] ?? null));
+  if (limitsChange && (await refuseQuizToTake(req, res, (h) => h.quiz(id)))) return;
   if (release_scores_immediately !== undefined)
     updates.release_scores_immediately = release_scores_immediately === true;
   if (is_published !== undefined) updates.is_published = is_published === true;
@@ -932,6 +940,7 @@ router.post(
       return;
     }
 
+    if (await refuseQuizToTake(req, res, (h) => h.quiz(id))) return;
     const parsed = parseQuestionInput(req.body ?? {}, "create");
     if (parsed.error) {
       res.status(400).json({ error: parsed.error });
@@ -1055,6 +1064,9 @@ router.put(
     }
 
     try {
+      // Sent back without the answers they weren't shown, it would wipe them.
+      const now = must(await supabaseAdmin.from("quiz_questions").select("*").eq("id", qid).eq("quiz_id", id).maybeSingle());
+      if (await refuseQuizToTake(req, res, (h) => h.quiz(id) || h.question(now))) return;
       const { data, error } = await supabaseAdmin
         .from("quiz_questions")
         .update(updates)
@@ -1100,6 +1112,7 @@ router.delete(
       return;
     }
 
+    if (await refuseQuizToTake(req, res, (h) => h.quiz(id))) return;
     try {
       const { error } = await supabaseAdmin
         .from("quiz_questions")
@@ -1541,7 +1554,7 @@ router.put(
       const questionById = new Map((questions ?? []).map((q) => [q.id as string, q]));
       // Their last attempt? Not known: the answers wait until the page is opened again.
       const { data: theirs } = await supabaseAdmin.from("quiz_attempts").select("id, status").eq("quiz_id", id).eq("student_id", learnerIdOf(userId));
-      const answersShown = answersOpen(quizSettings, theirs ?? []);
+      const answersShown = answersOpen(quizSettings, theirs ?? []) && !(await hiddenAnswers(req, { asLearner: true })).any(questions ?? []);
 
       if (releaseNow && attempt.student_id) {
         const studentId = attempt.student_id as string;
@@ -1652,9 +1665,12 @@ router.get(
         const qById = new Map<string, Record<string, unknown>>();
         for (const q of [...(fixed ?? []), ...(await loadBankQuestionsAsQuizRows(drawnIds, id))]) qById.set(q.id as string, q);
 
+        const hidden = await hiddenAnswersOr503(req, res);
+        if (!hidden) return;
+
         res.json(
           (data ?? []).map((a) => ({
-            ...a,
+            ...withoutHiddenWork(a, hidden, qById),
             // Until it is handed in there are no marks, only the note of what was asked.
             ...(a.status === "in_progress" ? { graded_answers: null } : {}),
             answers_detail: (a.status === "in_progress" ? [] : (a.graded_answers as Record<string, unknown>[] | null) ?? []).map((g) => {
@@ -1664,8 +1680,7 @@ router.get(
                 ? (q!.options as Record<string, unknown>[]).find((o) => o && String(o.id) === String(g.submitted_answer))
                 : undefined;
               return {
-                ...g,
-                submitted_text: opt ? String(opt.text ?? "") : g.submitted_answer ?? null,
+                ...(hidden.any([{ quiz_id: id }, q]) ? hiddenMark(g) : { ...g, submitted_text: opt ? String(opt.text ?? "") : g.submitted_answer ?? null }),
                 question: q ? String(q.question ?? q.question_text ?? "") : "",
                 type: q ? String(q.type ?? q.question_type ?? "") : "",
                 max_score: g.max_score ?? (q ? Number(q.points ?? 1) : null),
@@ -1724,8 +1739,12 @@ router.get(
         const attemptLimit = quiz?.attempt_limit ?? null;
         const remainingAttempts = attemptLimit != null ? Math.max(0, attemptLimit - attemptsUsed) : null;
         const open = (data ?? []).find((a) => a.status === "in_progress");
-        const answersShown = answersOpen(quiz, data ?? []);
-        const last = answersShown ? (data ?? [])[0] : undefined;
+        const last = answersOpen(quiz, data ?? []) ? (data ?? [])[0] : undefined;
+        let review = last ? await quizReview(id, last) : null;
+        // Nor to someone looking at the student's page who still has to take it themselves.
+        const peeking = (data ?? []).length ? await hiddenAnswers(req, { asLearner: true }) : null;
+        if (review && peeking?.any([{ quiz_id: id }, ...review.questions])) review = null;
+        const answersShown = !!review;
 
         res.json({
           attempts_used: attemptsUsed,
@@ -1736,8 +1755,8 @@ router.get(
           scores_released: released,
           // The latest attempt with the correct answers, once there is no attempt left.
           answers_available: answersShown,
-          review: last ? await quizReview(id, last) : null,
-          attempts: (data ?? []).map((a) => studentAttemptView(a, released, answersShown)),
+          review,
+          attempts: (data ?? []).map((a) => studentAttemptView(peeking ? withoutHiddenWork(a, peeking, new Map()) : a, released, answersShown)),
         });
       }
     } catch (err: any) {
@@ -1773,6 +1792,7 @@ router.patch(
 
     let attempt: Record<string, unknown> | null = null;
     let updated: Record<string, unknown> | null = null;
+    let shown = (a: Record<string, unknown>) => a;
     let pendingManual = 0;
     // Written only over the marks that were read; otherwise read again and
     // added to those. Two people sharing the marking of one attempt each wrote
@@ -1793,6 +1813,12 @@ router.patch(
         return;
       }
       if (await refuseOwnRecord(req, res, attempt.student_id as string)) return;
+      const hidden = await hiddenAnswersOr503(req, res);
+      if (!hidden) return;
+      if (hidden.quiz(id)) {
+        res.status(403).json(QUIZ_TO_TAKE);
+        return;
+      }
       if (attempt.status === "in_progress") {
         res.status(409).json({ error: "The student has not submitted this attempt yet" });
         return;
@@ -1816,6 +1842,11 @@ router.patch(
       ];
       const takenOut = gone.filter((g) => g.manual !== true && typeof g.score === "number");
       const qById = new Map(questions.map((q) => [q.id as string, q]));
+      if (hidden.any(Object.keys(scores as Record<string, unknown>).map((qid) => qById.get(qid)))) {
+        res.status(403).json(QUIZ_TO_TAKE);
+        return;
+      }
+      shown = (a) => withoutHiddenWork(a, hidden, qById);
       const manual = new Map<string, number>();
       for (const g of (attempt.graded_answers as Record<string, unknown>[] | null) ?? []) {
         if (g.manual === true && typeof g.score === "number") manual.set(g.question_id as string, g.score);
@@ -1904,7 +1935,7 @@ router.patch(
     }
 
     if (pendingManual === 0) checkCertificateAfterQuiz(id, attempt.student_id as string);
-    res.json({ ...updated, needs_manual_grading: pendingManual > 0 });
+    res.json({ ...shown(updated), needs_manual_grading: pendingManual > 0 });
   }
 );
 

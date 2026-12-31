@@ -136,5 +136,9 @@
     "marksSaved": "Marks saved",
     "marksError": "Couldn't save the marks. Try again.",
     "markedMeanwhile": "Someone else has just marked one of these answers. Save again to replace their mark."
+  },
+  "hidden": {
+    "quiz": "You still have to take this quiz as a student, so its answers are hidden and you can't change its questions. The course's teacher or another admin can. You see the answers here once you have no attempts left.",
+    "question": "Answer hidden: you still have to take a quiz with this question as a student."
   }
 }

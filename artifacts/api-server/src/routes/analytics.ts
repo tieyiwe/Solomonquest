@@ -3,6 +3,7 @@ import { waitingAmong } from "../lib/quizMarks";
 import { firstKept, studentsNow } from "../lib/courseLeavers";
 import { Router, type IRouter } from "express";
 import { withoutHiddenCourses } from "../lib/deletedPrograms";
+import { callerMayUse } from "../lib/roleFeatures";
 import { attendancePercentOf, tallyAttendance } from "../lib/attendanceStats";
 import { supabaseAdmin } from "../lib/supabase";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
@@ -279,6 +280,7 @@ router.get("/analytics/teacher", requireAuth, async (req: AuthenticatedRequest, 
   const schoolId = req.schoolId ?? "";
 
   try {
+    const attendanceOn = await callerMayUse(req, "attendance");
     // Teacher's courses
     const { data: myCourseRows } = await supabaseAdmin
       .from("courses")
@@ -352,11 +354,11 @@ router.get("/analytics/teacher", requireAuth, async (req: AuthenticatedRequest, 
         subsByCourse[cid].push(s);
       }
 
-      // Attendance
-      const { data: attendanceData } = await supabaseAdmin
+      // Attendance, unless the school switched it off for the reader's role.
+      const { data: attendanceData } = attendanceOn ? await supabaseAdmin
         .from("attendance")
         .select("course_id, student_id, status, session_date")
-        .in("course_id", myCourseIds);
+        .in("course_id", myCourseIds) : { data: [] };
 
       const attendByCourse: Record<string, any[]> = {};
       for (const a of attendanceData ?? []) {

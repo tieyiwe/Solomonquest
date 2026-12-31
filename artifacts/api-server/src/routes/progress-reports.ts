@@ -134,13 +134,18 @@ router.get("/at-risk", requireAuth, async (req: AuthenticatedRequest, res): Prom
   const payload = await atRiskCache.wrap(`${schoolId}:${scope}:${courseFilter}`, () =>
     computeAtRisk(schoolId, courseIds, courses ?? []),
   );
-  // Not part of the cached list: the school's switch counts at once.
-  if (await seesStudentContact(req)) {
-    res.json(payload);
-    return;
-  }
-  const list = payload as { students: { email: string | null }[] };
-  res.json({ ...list, students: list.students.map((s) => ({ ...s, email: null })) });
+  // Not part of the cached list: the school's switches count at once.
+  const [emails, attendanceOn] = await Promise.all([seesStudentContact(req), callerMayUse(req, "attendance")]);
+  const list = payload as AtRiskList;
+  res.json({
+    ...list,
+    // With attendance off for the reader's role it is neither a figure nor a reason: who is only listed for it isn't.
+    closed: { attendance: !attendanceOn },
+    students: list.students
+      .map((s) => ({ ...s, email: emails ? s.email : null, ...(attendanceOn ? {} : { attendancePercent: null, absenceStreak: 0, flags: withoutAttendance(s.flags) }) }))
+      .filter((s) => s.flags.length > 0)
+      .sort((a, b) => b.flags.length - a.flags.length || a.name.localeCompare(b.name)),
+  });
 });
 
 /**
@@ -156,6 +161,9 @@ export async function schoolAtRiskCount(schoolId: string): Promise<number> {
   )) as { students?: unknown[] };
   return payload.students?.length ?? 0;
 }
+
+type AtRiskList = Awaited<ReturnType<typeof computeAtRisk>>;
+const withoutAttendance = <F extends { rule: string }>(flags: F[]): F[] => flags.filter((f) => f.rule !== "attendance" && f.rule !== "absences");
 
 async function computeAtRisk(schoolId: string, courseIds: string[], courses: Record<string, any>[]) {
   const thresholds = await getRiskThresholds(schoolId);
@@ -390,7 +398,7 @@ router.get("/students/:id/progress-report", requireAuth, async (req: Authenticat
       missingCount: metrics?.missing.length ?? 0,
       lateCount: metrics?.late.length ?? 0,
       lastLoginAt: metrics?.lastLoginAt ?? null,
-      flags: metrics ? riskFlags(metrics, thresholds, now).filter((f) => attendanceOn || (f.rule !== "attendance" && f.rule !== "absences")) : [],
+      flags: metrics ? attendanceOn ? riskFlags(metrics, thresholds, now) : withoutAttendance(riskFlags(metrics, thresholds, now)) : [],
     },
     closed: { attendance: !attendanceOn },
     courses: (metrics?.courses ?? []).map((c) => ({

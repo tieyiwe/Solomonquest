@@ -4,6 +4,7 @@ import { supabaseAdmin } from "../lib/supabase";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { QUESTION_TYPES } from "../lib/questionBanks";
 import { assertCanManageQuiz } from "./quizzes";
+import { hiddenAnswersOr503, refuseQuizToTake } from "../lib/quizAnswers";
 
 // ---------------------------------------------------------------------------
 // Question banks. Teachers/admins only — students never reach these routes,
@@ -84,6 +85,8 @@ function mapQuestion(q: Record<string, unknown>) {
     position: q.position == null ? null : Number(q.position),
     createdAt: q.created_at as string,
     updatedAt: q.updated_at as string,
+    // The reader still has to take a quiz with this question: its answer was left out (lib/quizAnswers.ts).
+    ...(q.answer_hidden ? { answerHidden: true } : {}),
   };
 }
 
@@ -261,6 +264,7 @@ router.delete("/question-banks/:id", requireAuth, async (req: AuthenticatedReque
   const a = await bankAccess(one(req.params.id), req);
   if (!a.ok) return deny(res, a);
   if (!a.canEdit) { res.status(403).json({ error: "You can't delete this bank" }); return; }
+  if (await refuseQuizToTake(req, res, (h) => h.bank(a.bank.id))) return;
   const { error } = await supabaseAdmin.from("question_banks").delete().eq("id", a.bank.id);
   if (error) { res.status(500).json({ error: error.message }); return; }
   res.sendStatus(204);
@@ -280,6 +284,8 @@ router.get("/question-banks/:id", requireAuth, async (req: AuthenticatedRequest,
   let { data: questions, error } = await load(true);
   if (missingPosition(error)) ({ data: questions, error } = await load(false));
   if (error) { res.status(500).json({ error: error.message }); return; }
+  const hidden = await hiddenAnswersOr503(req, res);
+  if (!hidden) return;
   let courseTitle: string | null = null;
   if (a.bank.course_id) {
     const { data: c } = await supabaseAdmin.from("courses").select("title").eq("id", a.bank.course_id).maybeSingle();
@@ -290,7 +296,7 @@ router.get("/question-banks/:id", requireAuth, async (req: AuthenticatedRequest,
   qs.forEach((x) => ((x.tags as string[] | null) ?? []).forEach((t) => allTags.add(t)));
   res.json({
     ...mapBank(a.bank, { questionCount: qs.length, tags: Array.from(allTags).sort(), courseTitle, canEdit: a.canEdit }),
-    questions: qs.map(mapQuestion),
+    questions: qs.map((q) => mapQuestion(hidden.show(q))),
   });
 });
 
@@ -300,6 +306,8 @@ router.post("/question-banks/:id/questions", requireAuth, async (req: Authentica
   const a = await bankAccess(one(req.params.id), req);
   if (!a.ok) return deny(res, a);
   if (!a.canEdit) { res.status(403).json({ error: "You can't edit this bank" }); return; }
+  // Added to a bank a quiz draws from, it is a question of that quiz.
+  if (await refuseQuizToTake(req, res, (h) => h.bank(a.bank.id))) return;
   const v = questionFields((req.body ?? {}) as Record<string, unknown>, false);
   if (!v.ok) { res.status(400).json({ error: v.error }); return; }
   const position = await nextPosition(a.bank.id);
@@ -348,12 +356,19 @@ router.put("/question-banks/:id/questions/order", requireAuth, async (req: Authe
   res.json({ ok: true, questionIds: ids });
 });
 
+/** Not a question whose answer this person can't see: saved without it, the answer would be gone. */
+async function refuseBankQuestion(req: AuthenticatedRequest, res: Response, bankId: string): Promise<boolean> {
+  const q = must(await supabaseAdmin.from("question_bank_questions").select("*").eq("id", one(req.params.qid)).eq("bank_id", bankId).maybeSingle());
+  return refuseQuizToTake(req, res, (h) => h.question(q));
+}
+
 router.put("/question-banks/:id/questions/:qid", requireAuth, async (req: AuthenticatedRequest, res): Promise<void> => {
   const a = await bankAccess(one(req.params.id), req);
   if (!a.ok) return deny(res, a);
   if (!a.canEdit) { res.status(403).json({ error: "You can't edit this bank" }); return; }
   const v = questionFields((req.body ?? {}) as Record<string, unknown>, true);
   if (!v.ok) { res.status(400).json({ error: v.error }); return; }
+  if (await refuseBankQuestion(req, res, a.bank.id)) return;
   const { data, error } = await supabaseAdmin
     .from("question_bank_questions")
     .update({ ...v.fields, updated_at: new Date().toISOString() })
@@ -370,6 +385,7 @@ router.delete("/question-banks/:id/questions/:qid", requireAuth, async (req: Aut
   const a = await bankAccess(one(req.params.id), req);
   if (!a.ok) return deny(res, a);
   if (!a.canEdit) { res.status(403).json({ error: "You can't edit this bank" }); return; }
+  if (await refuseBankQuestion(req, res, a.bank.id)) return;
   const { error } = await supabaseAdmin
     .from("question_bank_questions")
     .delete()
@@ -444,6 +460,7 @@ router.post("/quizzes/:id/bank-questions", requireAuth, async (req: Authenticate
   }
   const ctx = await quizAndBank(req, quizId, bankId);
   if (!ctx.ok) { res.status(ctx.status).json({ error: ctx.error }); return; }
+  if (await refuseQuizToTake(req, res, (h) => h.quiz(quizId))) return;
 
   const { data: picked } = await supabaseAdmin
     .from("question_bank_questions")
@@ -474,7 +491,8 @@ router.post("/quizzes/:id/bank-questions", requireAuth, async (req: Authenticate
   const { data: inserted, error } = await supabaseAdmin.from("quiz_questions").insert(rows).select();
   if (error) { res.status(500).json({ error: error.message }); return; }
   // Same raw row shape as GET /quizzes/:id questions (the builder maps it).
-  res.status(201).json(inserted ?? []);
+  const hidden = await hiddenAnswersOr503(req, res);
+  if (hidden) res.status(201).json((inserted ?? []).map((q) => hidden.show(q)));
 });
 
 router.get("/quizzes/:id/draws", requireAuth, async (req: AuthenticatedRequest, res): Promise<void> => {
@@ -512,6 +530,7 @@ router.post("/quizzes/:id/draws", requireAuth, async (req: AuthenticatedRequest,
   }
   const ctx = await quizAndBank(req, quizId, bankId);
   if (!ctx.ok) { res.status(ctx.status).json({ error: ctx.error }); return; }
+  if (await refuseQuizToTake(req, res, (h) => h.quiz(quizId))) return;
   const cleanTag = tag ? String(tag).trim().toLowerCase().slice(0, 40) || null : null;
   const { data, error } = await supabaseAdmin
     .from("quiz_bank_draws")
@@ -526,6 +545,8 @@ router.delete("/quizzes/:id/draws/:drawId", requireAuth, async (req: Authenticat
   const quizId = one(req.params.id);
   const quizAccess = await assertCanManageQuiz(quizId, req.userId, req.userRole, req.schoolId);
   if (!quizAccess.ok) { res.status(quizAccess.status).json({ error: quizAccess.error }); return; }
+  // Its bank would no longer be one of a quiz they still have to take, and show them its answers.
+  if (await refuseQuizToTake(req, res, (h) => h.quiz(quizId))) return;
   const { error } = await supabaseAdmin.from("quiz_bank_draws").delete().eq("id", one(req.params.drawId)).eq("quiz_id", quizId);
   if (error) { res.status(500).json({ error: error.message }); return; }
   res.sendStatus(204);

@@ -3111,5 +3111,9 @@
   "Starts Jan 10, 2027 · Finishes Mar 30, 2027": "Unaanza 10 Jan 2027 · Unaisha 30 Mac 2027",
   "In progress": "Unaendelea",
   "Choose a background": "Chagua rangi ya nyuma",
-  "Tap one of the circles under a note to change its background: six light colors, or six dark ones with white writing.": "Gusa moja ya miduara chini ya dokezo kubadilisha rangi yake ya nyuma: rangi sita nyepesi, au sita nzito zenye maandishi meupe."
+  "Tap one of the circles under a note to change its background: six light colors, or six dark ones with white writing.": "Gusa moja ya miduara chini ya dokezo kubadilisha rangi yake ya nyuma: rangi sita nyepesi, au sita nzito zenye maandishi meupe.",
+  "A code is used once in your school, whatever its capitals. If another course has it, the form names that course; a course in Deleted programs keeps its code while it can be restored.": "Msimbo hutumika mara moja tu katika shule yako, kwa herufi kubwa au ndogo. Ikiwa kozi nyingine tayari inao, fomu inaitaja; kozi iliyo kwenye Programu zilizofutwa huhifadhi msimbo wake wakati bado inaweza kurejeshwa.",
+  "Someone who also studies doesn't see the answers of a quiz they still have to take, in any of their roles, and can't change its questions. They see them once they have no attempts left. The owner always does.": "Mtu anayesoma pia haoni majibu ya jaribio ambalo bado anapaswa kulifanya, katika jukumu lake lolote, wala hawezi kubadilisha maswali yake. Huyaona anapomaliza majaribio yake yote. Mmiliki huyaona daima.",
+  "With Attendance off, a role sees none of it anywhere: not in At-risk students, analytics, transcripts or reports, and nobody is listed as at risk only for attendance.": "Mahudhurio yakizimwa, jukumu hilo haliyaoni popote: si kwenye Wanafunzi hatarini, takwimu, nakala za alama wala ripoti, na hakuna anayeorodheshwa hatarini kwa sababu ya mahudhurio tu.",
+  "If your school turned Attendance off for teachers, attendance isn't shown and isn't a reason here.": "Ikiwa shule yako imezima Mahudhurio kwa walimu, mahudhurio hayaonyeshwi na si sababu hapa."
 }

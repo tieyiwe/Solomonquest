@@ -3111,5 +3111,9 @@
   "Starts Jan 10, 2027 · Finishes Mar 30, 2027": "Empieza 10 ene 2027 · Termina 30 mar 2027",
   "In progress": "En curso",
   "Choose a background": "Elige un fondo",
-  "Tap one of the circles under a note to change its background: six light colors, or six dark ones with white writing.": "Toca uno de los círculos bajo una nota para cambiar su fondo: seis colores claros o seis oscuros con letras blancas."
+  "Tap one of the circles under a note to change its background: six light colors, or six dark ones with white writing.": "Toca uno de los círculos bajo una nota para cambiar su fondo: seis colores claros o seis oscuros con letras blancas.",
+  "A code is used once in your school, whatever its capitals. If another course has it, the form names that course; a course in Deleted programs keeps its code while it can be restored.": "Un código se usa una sola vez en tu escuela, con mayúsculas o sin ellas. Si ya lo tiene otro curso, el formulario dice cuál; un curso en Programas eliminados conserva su código mientras se pueda restaurar.",
+  "Someone who also studies doesn't see the answers of a quiz they still have to take, in any of their roles, and can't change its questions. They see them once they have no attempts left. The owner always does.": "Quien también estudia no ve, en ninguno de sus roles, las respuestas de un cuestionario que todavía tiene que hacer, ni puede cambiar sus preguntas. Las ve cuando no le quedan intentos. El propietario las ve siempre.",
+  "With Attendance off, a role sees none of it anywhere: not in At-risk students, analytics, transcripts or reports, and nobody is listed as at risk only for attendance.": "Con Asistencia desactivada, un rol no la ve en ninguna parte: ni en Estudiantes en riesgo, ni en las analíticas, los expedientes o los informes, y nadie aparece en riesgo solo por la asistencia.",
+  "If your school turned Attendance off for teachers, attendance isn't shown and isn't a reason here.": "Si tu escuela desactivó Asistencia para los profesores, aquí la asistencia no se muestra ni es un motivo."
 }

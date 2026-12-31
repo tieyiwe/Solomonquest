@@ -3111,5 +3111,9 @@
   "Starts Jan 10, 2027 · Finishes Mar 30, 2027": "Início 10 jan 2027 · Término 30 mar 2027",
   "In progress": "Em andamento",
   "Choose a background": "Escolha um fundo",
-  "Tap one of the circles under a note to change its background: six light colors, or six dark ones with white writing.": "Toque em um dos círculos embaixo da nota para mudar o fundo: seis cores claras ou seis escuras com letras brancas."
+  "Tap one of the circles under a note to change its background: six light colors, or six dark ones with white writing.": "Toque em um dos círculos embaixo da nota para mudar o fundo: seis cores claras ou seis escuras com letras brancas.",
+  "A code is used once in your school, whatever its capitals. If another course has it, the form names that course; a course in Deleted programs keeps its code while it can be restored.": "Um código é usado uma só vez na sua escola, com maiúsculas ou não. Se outro curso já o tem, o formulário diz qual; um curso em Programas excluídos mantém o código enquanto puder ser restaurado.",
+  "Someone who also studies doesn't see the answers of a quiz they still have to take, in any of their roles, and can't change its questions. They see them once they have no attempts left. The owner always does.": "Quem também estuda não vê, em nenhuma das suas funções, as respostas de um quiz que ainda precisa fazer, nem pode alterar as perguntas. Passa a vê-las quando não tiver mais tentativas. O proprietário sempre as vê.",
+  "With Attendance off, a role sees none of it anywhere: not in At-risk students, analytics, transcripts or reports, and nobody is listed as at risk only for attendance.": "Com Frequência desativada, uma função não a vê em lugar nenhum: nem em Alunos em risco, nem nas análises, nos históricos ou nos relatórios, e ninguém aparece em risco só pela frequência.",
+  "If your school turned Attendance off for teachers, attendance isn't shown and isn't a reason here.": "Se a sua escola desativou Frequência para os professores, a frequência não aparece nem é um motivo aqui."
 }

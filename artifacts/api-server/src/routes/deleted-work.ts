@@ -3,6 +3,7 @@ import { supabaseAdmin } from "../lib/supabase";
 import { peopleExported } from "../lib/peopleWatch";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { logger } from "../lib/logger";
+import { hiddenAnswers, type HiddenAnswers } from "../lib/quizAnswers";
 import { DELETED_WORK_DAYS, deletedWorkOver } from "../lib/deletedWork";
 import { signPaths, storedPathIn, SUBMISSIONS_BUCKET } from "../lib/privateFiles";
 import { callerHasSchoolRole } from "../lib/tenant";
@@ -59,9 +60,9 @@ function textOf(q: Obj | undefined, v: unknown): string {
   return typeof v === "object" ? JSON.stringify(v) : String(v);
 }
 
-interface StudentWork { studentName: string; tries: { submittedAt: unknown; grade: unknown; outOf: unknown; feedback: unknown; content: unknown; filePath: string | null; fileName: unknown; answers: { question: string; answer: string; right: string; score: unknown; outOf: unknown }[] }[] }
+interface StudentWork { studentName: string; tries: { submittedAt: unknown; grade: unknown; outOf: unknown; feedback: unknown; content: unknown; filePath: string | null; fileName: unknown; answers: { question: string; answer: string; right: string; hidden: boolean; score: unknown; outOf: unknown }[] }[] }
 
-async function open(id: string, schoolId: string): Promise<{ work: Obj; questions: { question: string; right: string; points: unknown }[]; students: StudentWork[] } | null> {
+async function open(id: string, schoolId: string, closed: HiddenAnswers): Promise<{ work: Obj; questions: { question: string; right: string; hidden: boolean; points: unknown }[]; students: StudentWork[] } | null> {
   if (!UUID_RE.test(id)) return null;
   const { data, error } = await supabaseAdmin.from("deleted_graded_work").select(`${COLS}, content`).eq("id", id).eq("school_id", schoolId).gte("deleted_at", deletedWorkOver()).maybeSingle();
   if (error && !notThere(error)) throw new Error(error.message);
@@ -93,7 +94,8 @@ async function open(id: string, schoolId: string): Promise<{ work: Obj; question
               submittedAt: a.submitted_at ?? null, grade: a.score ?? null, outOf: a.score === null || a.score === undefined ? null : 100, feedback: null, content: null, filePath: null, fileName: null,
               answers: marks.map((g) => {
                 const q = byId.get(String(g.question_id));
-                return { question: words(q), answer: textOf(q, g.submitted_answer), right: textOf(q, q?.correct_answer), score: g.score ?? null, outOf: g.max_score ?? q?.points ?? null };
+                const hidden = closed.question(q);
+                return { question: words(q), answer: hidden ? "" : textOf(q, g.submitted_answer), right: hidden ? "" : textOf(q, q?.correct_answer), hidden, score: hidden ? null : g.score ?? null, outOf: g.max_score ?? q?.points ?? null };
               }),
             };
           })
@@ -104,14 +106,14 @@ async function open(id: string, schoolId: string): Promise<{ work: Obj; question
           })),
     };
   });
-  return { work, questions: fixed.map((q) => ({ question: words(q), right: textOf(q, q.correct_answer), points: q.points ?? null })), students };
+  return { work, questions: fixed.map((q) => ({ question: words(q), right: closed.question(q) ? "" : textOf(q, q.correct_answer), hidden: closed.question(q), points: q.points ?? null })), students };
 }
 
 router.get("/deleted-work/:id", requireAuth, async (req: AuthenticatedRequest, res): Promise<void> => {
   const schoolId = adminSchool(req, res);
   if (!schoolId) return;
   try {
-    const w = await open(String(req.params.id ?? ""), schoolId);
+    const w = await open(String(req.params.id ?? ""), schoolId, await hiddenAnswers(req));
     if (!w) {
       res.status(404).json({ error: "Not found" });
       return;
@@ -129,11 +131,14 @@ router.get("/deleted-work/:id", requireAuth, async (req: AuthenticatedRequest, r
   }
 });
 
+/** In the file, for the answers to a question this admin still has to take in another quiz. */
+const HIDDEN = "Hidden: you still have to take a quiz with this question";
+
 router.get("/deleted-work/:id/export", requireAuth, async (req: AuthenticatedRequest, res): Promise<void> => {
   const schoolId = adminSchool(req, res);
   if (!schoolId) return;
   try {
-    const w = await open(String(req.params.id ?? ""), schoolId);
+    const w = await open(String(req.params.id ?? ""), schoolId, await hiddenAnswers(req));
     if (!w) {
       res.status(404).json({ error: "Not found" });
       return;
@@ -142,7 +147,7 @@ router.get("/deleted-work/:id/export", requireAuth, async (req: AuthenticatedReq
     const c = (v: unknown) => (v === null || v === undefined ? "" : typeof v === "number" ? v : String(v));
     for (const s of w.students) for (const x of s.tries) {
       const head = [s.studentName, c(x.submittedAt), c(x.grade), c(x.outOf), c(x.feedback)];
-      if (x.answers.length) for (const a of x.answers) rows.push([...head, a.question, a.answer, a.right, c(a.score), c(a.outOf), ""]);
+      if (x.answers.length) for (const a of x.answers) rows.push([...head, a.question, ...(a.hidden ? [HIDDEN, HIDDEN] : [a.answer, a.right]), c(a.score), c(a.outOf), ""]);
       else rows.push([...head, "", c(x.content), "", "", "", c(x.fileName)]);
     }
     peopleExported(res, w.students.map((s) => s.studentName));

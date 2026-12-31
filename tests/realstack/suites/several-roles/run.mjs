@@ -860,4 +860,143 @@ await check("a school asked for by someone who works and studies elsewhere: appr
   } finally { sql(`update profiles set school_id = '${u("sA")}', role = 'staff' where id = '${u("stf")}'; delete from school_creation_requests where id = '${id}'; delete from schools where name = 'QX Third School'`); }
 });
 
+// ── the answers of a quiz one still has to take (lib/quizAnswers.ts) ─────────
+
+const ANSWERS = /QX_cS2_answer|QX_staffA_bankans|QX_sS2_answers?|SECRET-/;
+/** adm2 also studies: active in cS2 (its quiz q_cS2 asks qq_cS2, and draws from bankA). */
+const studies = (who, status = "active", c = "cS2") => one(`insert into course_enrollments (course_id, student_id, status) values ('${u(c)}', '${u(who)}', '${status}') on conflict (course_id, student_id) do update set status = excluded.status`);
+const tries = (who, n, status = "graded", q = "q_cS2", started = "now()") => one(`delete from quiz_attempts where student_id = '${u(who)}' and quiz_id = '${u(q)}'; insert into quiz_attempts (quiz_id, student_id, status, attempt_number, started_at, submitted_at, answers) select '${u(q)}', '${u(who)}', '${status}', g, ${started}, case when '${status}' = 'in_progress' then null else now() end, '{}' from generate_series(1, ${n}) g`);
+const limit = (n, minutes = null, q = "q_cS2") => one(`update quizzes set attempt_limit = ${n}, time_limit_minutes = ${minutes} where id = '${u(q)}'`);
+const answersIn = async (who, q = "q_cS2") => { const r = await call("GET", `/quizzes/${u(q)}`, who); ok(r, `${who} reads the quiz`); return ANSWERS.test(r.text); };
+const drawFromBank = () => one(`insert into quiz_bank_draws (quiz_id, bank_id, draw_count) select '${u("q_cS2")}', '${u("bankA")}', 1 where not exists (select 1 from quiz_bank_draws where quiz_id = '${u("q_cS2")}')`);
+/** The question has choices and an explanation, and adm2 (unless told otherwise) takes the course. Each check starts from a fresh world. */
+const world = (taking = true) => {
+  one(`update quiz_questions set options = '[{"id":"a","text":"Red","is_correct":true},{"id":"b","text":"Blue","is_correct":false}]', explanation = 'SECRET-why' where id = '${u("qq_cS2")}'`);
+  if (taking) { give("adm2", ["student"]); studies("adm2"); }
+};
+
+await check("a quiz one still has to take: an admin who takes the course gets its questions without the answers (flags, key, explanation), the reason, and other quizzes whole; the teacher and another admin keep everything", async () => {
+  world(false);
+  limit(2);
+  expect(await answersIn("adm2"), "nothing to hide in this test");
+  give("adm2", ["student"]); studies("adm2");
+  const r = ok(await call("GET", `/quizzes/${u("q_cS2")}`, "adm2"), "as an admin who takes it");
+  const q = r.questions.find((x) => x.question === "QX_cS2_qq");
+  expect(r.answers_hidden === true && q.answer_hidden === true && !ANSWERS.test(JSON.stringify(r)), JSON.stringify(r).slice(0, 400));
+  expect(q.question === "QX_cS2_qq" && q.options.length === 2 && q.options.every((o) => o.text && !("is_correct" in o)) && !("correct_answer" in q) && !("explanation" in q), JSON.stringify(q));
+  expect(/QX_cS1_answer/.test((await call("GET", `/quizzes/${u("q_cS1")}`, "adm2")).text), "a quiz of a course they don't take lost its answers");
+  for (const who of ["tS2", "adminA"]) expect(await answersIn(who), `${who} lost the answers`);
+});
+
+await check("…until every try is handed in: one of two, a try under way, a held score, a limit taken away, a dropped course, a passed due date, a draft", async () => {
+  world();
+  const hidden = async (is, what) => expect((await answersIn("adm2")) === !is, `${what}: ${is ? "shown" : "still hidden"}`);
+  limit(2);
+  tries("adm2", 1); await hidden(true, "one of two tries");
+  tries("adm2", 2); await hidden(false, "both handed in");
+  one(`update quizzes set release_scores_immediately = false where id = '${u("q_cS2")}'`); await hidden(false, "both handed in, scores held back");
+  one(`update quizzes set release_scores_immediately = true where id = '${u("q_cS2")}'`);
+  tries("adm2", 2, "in_progress"); await hidden(true, "the last one under way");
+  limit(2, 30); tries("adm2", 2, "in_progress", "q_cS2", "now() - interval '2 hours'"); await hidden(false, "under way, but its time ran out long ago");
+  tries("adm2", 2, "in_progress", "q_cS2", "now() - interval '5 minutes'"); await hidden(true, "under way with time left");
+  limit("null"); tries("adm2", 5); await hidden(true, "no limit: always another try");
+  limit(1); await hidden(false, "one try, handed in");
+  one(`delete from quiz_attempts where student_id = '${u("adm2")}'; update quizzes set due_date = now() - interval '1 day' where id = '${u("q_cS2")}'`); await hidden(true, "past its due date it can still be handed in late");
+  one(`update quizzes set due_date = null, is_published = false where id = '${u("q_cS2")}'`); await hidden(true, "a draft they will take");
+  one(`update quizzes set is_published = true where id = '${u("q_cS2")}'`);
+  studies("adm2", "dropped"); await hidden(false, "dropped the course");
+  studies("adm2"); await hidden(true, "in it again");
+});
+
+await check("…nor through others' work, the bank it draws from, a copy of its question elsewhere, or a deleted quiz", async () => {
+  world();
+  limit(2); drawFromBank();
+  one(`update quiz_attempts set graded_answers = '[{"question_id":"${u("qq_cS2")}","submitted_answer":"SECRET-given","is_correct":true,"score":5,"max_score":5}]', answers = '{"${u("qq_cS2")}":"SECRET-given"}' where quiz_id = '${u("q_cS2")}' and student_id = '${u("sOther")}'`);
+  const list = async (who) => ok(await call("GET", `/quizzes/${u("q_cS2")}/attempts`, who), `${who}: attempts`);
+  expect(/SECRET-given/.test(JSON.stringify(await list("tS2"))), "nothing to hide in this test");
+  const mine = await list("adm2"), row = mine.find((a) => a.student_id === "sOther");
+  expect(!/SECRET|QX_\w+_quizans/.test(JSON.stringify(mine)), JSON.stringify(mine).slice(0, 400));
+  expect(row && row.answers_detail.length === 1 && row.answers_detail[0].answer_hidden === true && row.answers_detail[0].is_correct === null && row.answers_detail[0].score === null && row.earned_points != null, JSON.stringify(row));
+  const bank = await call("GET", `/question-banks/${u("bankA")}`, "adm2");
+  expect(bank.status === 200 && /QX_staffA_bankq/.test(bank.text) && !ANSWERS.test(bank.text) && bank.json.questions[0].answerHidden === true, `the bank: ${show(bank)}`);
+  expect(/QX_staffA_bankans/.test((await call("GET", `/question-banks/${u("bankA")}`, "adminA")).text), "another admin's bank");
+  // Copied into a bank of their own, or into a quiz of a course they don't take: the same question.
+  const own = ok(await call("POST", "/question-banks", "adm2", { name: "QX mine", courseId: null }), "a bank of their own");
+  ok(await call("POST", `/question-banks/${own.id}/import-quiz`, "adm2", { quizId: u("q_cS2"), questionIds: [u("qq_cS2")] }), "copy into it");
+  const copy = await call("GET", `/question-banks/${own.id}`, "adm2");
+  expect(copy.json.questions.length === 1 && copy.json.questions[0].answerHidden === true && !ANSWERS.test(copy.text), `the copy: ${show(copy)}`);
+  const rows = await call("POST", `/quizzes/${u("q_cS1")}/bank-questions`, "adm2", { bankId: own.id, questionIds: [copy.json.questions[0].id] });
+  expect(rows.status === 201 && !ANSWERS.test(rows.text), `added to another quiz: ${show(rows)}`);
+  const other = await call("GET", `/quizzes/${u("q_cS1")}`, "adm2");
+  expect(!/QX_cS2_answer/.test(other.text) && /QX_cS1_answer/.test(other.text) && !other.json.answers_hidden, `in the other quiz: ${other.text.slice(0, 300)}`);
+  // A second quiz with the same question, deleted after a student worked on it.
+  const twin = one(`insert into quizzes (course_id, title, is_published) values ('${u("cS1")}', 'QX twin', true) returning id`).split("\n")[0];
+  const tq = one(`insert into quiz_questions (quiz_id, question, question_text, type, question_type, options, correct_answer, points) select '${twin}', question, question_text, type, question_type, options, correct_answer, points from quiz_questions where id = '${u("qq_cS2")}' returning id`).split("\n")[0];
+  one(`insert into quiz_attempts (quiz_id, student_id, status, attempt_number, submitted_at, answers, graded_answers) values ('${twin}', '${u("sOther")}', 'graded', 1, now(), '{}', '[{"question_id":"${tq}","submitted_answer":"SECRET-twin","is_correct":true,"score":5,"max_score":5}]')`);
+  one(`update auth.users set encrypted_password = encode(sha256('pw-adminA'::bytea), 'hex') where id = '${u("adminA")}'`);
+  ok(await call("DELETE", `/quizzes/${twin}`, "adminA", { password: "pw-adminA" }), "delete the twin");
+  const w = ok(await call("GET", "/deleted-work", "adm2"), "deleted work").find((x) => x.title === "QX twin");
+  for (const p of [`/deleted-work/${w.id}`, `/deleted-work/${w.id}/export`]) {
+    expect(/SECRET-twin/.test((await call("GET", p, "adminA")).text), `${p}: nothing to hide in this test`);
+    const r = await call("GET", p, "adm2");
+    expect(r.status === 200 && /QX_cS2_qq/.test(r.text) && !ANSWERS.test(r.text), `${p}: ${r.text.slice(0, 400)}`);
+  }
+});
+
+await check("…and nothing of it can be changed blind: questions, draws, tries and time, the bank, marking are refused (quiz_to_take) with the answers kept; order, dates and publishing work", async () => {
+  world();
+  limit(2); drawFromBank();
+  const kept = () => one(`select (select string_agg(q::text, '') from quiz_questions q where quiz_id = '${u("q_cS2")}') || (select string_agg(q::text, '') from question_bank_questions q where bank_id = '${u("bankA")}') || (select string_agg(d::text, '') from quiz_bank_draws d where quiz_id = '${u("q_cS2")}') || (select coalesce(attempt_limit::text, '') || coalesce(time_limit_minutes::text, '') from quizzes where id = '${u("q_cS2")}')`);
+  const before = kept(), q = `/quizzes/${u("q_cS2")}`, b = `/question-banks/${u("bankA")}`;
+  const seen = ok(await call("GET", q, "adm2"), "quiz").questions[0], draw = one(`select id from quiz_bank_draws where quiz_id = '${u("q_cS2")}' limit 1`);
+  const attempt = one(`select id from quiz_attempts where quiz_id = '${u("q_cS2")}' and student_id = '${u("sOther")}' limit 1`);
+  for (const [m, p, body] of [
+    ["PUT", `${q}/questions/${seen.id}`, { type: seen.type, question: "Changed", options: seen.options, correct_answer: null, points: 5 }],
+    ["DELETE", `${q}/questions/${seen.id}`], ["POST", `${q}/questions`, { type: "essay", question: "New", points: 1 }],
+    ["POST", `${q}/bank-questions`, { bankId: u("bankA"), questionIds: [u("bqA")] }], ["POST", `${q}/draws`, { bankId: u("bankA"), count: 1 }], ["DELETE", `${q}/draws/${draw}`],
+    ["PUT", q, { attempt_limit: 1 }], ["PUT", q, { time_limit_minutes: 1 }],
+    ["PUT", `${b}/questions/${u("bqA")}`, { type: "short_answer", question: "Changed", points: 1 }], ["DELETE", `${b}/questions/${u("bqA")}`],
+    ["POST", `${b}/questions`, { type: "short_answer", question: "New", correctAnswer: "x", points: 1 }], ["DELETE", b],
+    ["PATCH", `${q}/attempts/${attempt}/grade`, { scores: { [u("qq_cS2")]: 1 } }],
+  ]) code(await call(m, p, "adm2", body), 403, "quiz_to_take", `${m} ${p}`);
+  expect(kept() === before, "something was changed");
+  ok(await call("PUT", q, "adm2", { title: "QX_cS2_quiz", attempt_limit: 2 }), "the title, with the limit as it is");
+  ok(await call("PUT", `${q}/questions/order`, "adm2", { questionIds: [seen.id] }), "order");
+  ok(await call("POST", `${q}/publish`, "adm2"), "publish");
+  expect(ANSWERS.test(kept()), "an allowed change wiped the answers");
+  ok(await call("PUT", `${q}/questions/${seen.id}`, "tS2", { points: 5 }), "the teacher still can");
+});
+
+await check("…through someone else's account (View as) neither: the teacher's, or the page of a student who has finished; the student themselves and an admin who takes nothing see it", async () => {
+  world();
+  limit(1); tries("sOther", 1);
+  const inAccount = async (who, by) => ok(await call("POST", `/admin/impersonate/${who}`, by, {}), `${by} opens ${who}`).session.access_token;
+  const asTeacher = await inAccount("tS2", "adm2");
+  const r = await via(asTeacher, "GET", `/quizzes/${u("q_cS2")}`);
+  expect(r.status === 200 && !ANSWERS.test(r.text) && r.json.answers_hidden === true, `in the teacher's account: ${show(r)}`);
+  code(await via(asTeacher, "PUT", `/quizzes/${u("q_cS2")}/questions/${u("qq_cS2")}`, { points: 1 }), 403, "quiz_to_take", "changed as the teacher");
+  one(`update quiz_attempts set graded_answers = '[{"question_id":"${u("qq_cS2")}","submitted_answer":"x","is_correct":false,"score":0,"max_score":5}]' where quiz_id = '${u("q_cS2")}' and student_id = '${u("sOther")}'`);
+  const theirs = await call("GET", `/quizzes/${u("q_cS2")}/attempts`, "sOther");
+  expect(theirs.status === 200 && theirs.json.review && ANSWERS.test(theirs.text), `the student's own page: ${show(theirs)}`);
+  const looked = await via(await inAccount("sOther", "adm2"), "GET", `/quizzes/${u("q_cS2")}/attempts`);
+  expect(looked.status === 200 && looked.json.attempts.length === 1 && !/_quizans|QX_sOther/.test(looked.text) && !looked.json.review && !ANSWERS.test(looked.text), `looking at it: ${show(looked)}`);
+  const free = await via(await inAccount("sOther", "adminA"), "GET", `/quizzes/${u("q_cS2")}/attempts`);
+  expect(free.json.review && ANSWERS.test(free.text), `an admin who takes nothing: ${show(free)}`);
+});
+
+await check("…for staff who study it is the same rule (nothing more is opened); the school's owner is exempt, a role taken away ends it, and when it can't be told nothing is shown", async () => {
+  world();
+  limit(2); one(`delete from quiz_attempts where student_id = '${u("adm2")}'`);
+  give("adminA", ["student"]); studies("adminA");
+  expect(await answersIn("adminA"), "the owner lost the answers");
+  studies("stf");
+  const s = await call("GET", `/quizzes/${u("q_cS2")}`, "stf"); expect(!ANSWERS.test(s.text), `staff: ${show(s)}`);
+  gw.fault = (service, m, p) => (/course_enrollments/.test(p) && /student_id/.test(p) ? "fail" : null);
+  let r; try { r = await call("GET", `/quizzes/${u("q_cS2")}`, "adm2"); } finally { gw.fault = null; }
+  allow500?.();
+  expect(r.status >= 500 && !ANSWERS.test(r.text), `lookup down: ${show(r)}`);
+  one(`delete from school_member_roles where user_id = '${u("adm2")}' and school_id = '${u("sA")}' and role = 'student'`);
+  expect(await answersIn("adm2"), "no longer a student, still hidden");
+});
+
 process.exit(ctx.finish() ? 1 : 0);
