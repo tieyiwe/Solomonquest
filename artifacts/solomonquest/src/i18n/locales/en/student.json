@@ -399,7 +399,6 @@
     "liveInProgress": "Live Class in Progress",
     "started": "Started {{time}}",
     "joinClass": "Join Class",
-    "liveSessionTitle": "Live Class Session",
     "notFound": "Course not found",
     "instructor": "Instructor:",
     "studentsEnrolled_one": "{{count}} student enrolled",

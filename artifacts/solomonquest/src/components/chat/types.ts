@@ -18,7 +18,7 @@ export interface Channel {
   description?: string;
   unread_count?: number;
   member_count?: number | null;
-  active_call?: { jitsi_room: string } | null;
+  active_call?: { id: string; jitsi_room: string } | null;
   createdAt?: string | null;
   /** Channel creator; for group channels they can moderate messages. */
   createdBy?: string | null;
@@ -97,7 +97,8 @@ export interface IncomingCall {
   channelName: string;
 }
 
-export type ActiveCall = IncomingCall;
+/** `host`: they started it. */
+export type ActiveCall = IncomingCall & { host?: boolean };
 
 export interface PersonResult {
   /** Only for a super admin, who searches every school at once. */

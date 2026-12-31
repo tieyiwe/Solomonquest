@@ -1,3 +1,4 @@
+import { openCall } from "@/components/calls/LiveCall";
 import { TermLine } from "@/components/courses/TermLine";
 import { LoadFailed } from "@/components/common/States";
 import { useState, useEffect, useRef } from "react";
@@ -620,11 +621,7 @@ export default function StudentOverview() {
                                 size="sm"
                                 className="relative z-10 text-xs gap-1 bg-success hover:bg-success/90"
                                 onClick={() => {
-                                  window.open(
-                                    `https://meet.jit.si/${activeRoom}`,
-                                    "_blank",
-                                    "noopener,noreferrer"
-                                  );
+                                  openCall(activeRoom);
                                   void reportLiveSessionJoin(liveSessionIds.current[course.id]);
                                 }}
                               >
@@ -690,11 +687,7 @@ export default function StudentOverview() {
                               <Button
                                 className="bg-success hover:bg-success/90 shrink-0 gap-1"
                                 onClick={() => {
-                                  window.open(
-                                    `https://meet.jit.si/${activeRoom}`,
-                                    "_blank",
-                                    "noopener,noreferrer"
-                                  );
+                                  openCall(activeRoom);
                                   void reportLiveSessionJoin(liveSessionIds.current[course.id]);
                                 }}
                               >

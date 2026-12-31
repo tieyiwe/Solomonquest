@@ -924,14 +924,14 @@
       "title": "Dê uma aula ao vivo e registre a frequência",
       "summary": "Inicie uma aula ao vivo por vídeo, deixe os alunos registrarem presença e corrija a frequência depois.",
       "before": [
-        "Câmera e microfone funcionando.",
+        "Câmera e microfone funcionando.", "Uma conta do Google, GitHub ou Facebook: o Jitsi pede que quem inicia a chamada entre na conta.",
         "Avise os alunos do horário com antecedência (por aviso ou lembrete)."
       ],
       "steps": [
         { "action": "Abra o curso, vá à aba Vídeo e toque em Iniciar aula ao vivo.", "where": "Meus cursos > curso > Vídeo" },
         { "action": "Os alunos veem o selo Ao vivo e o botão Entrar na aula. Eles tocam em Registrar presença no painel enquanto a aula está ao vivo." },
-        { "action": "Dê a aula. Use Abrir em nova aba para uma janela maior." },
-        { "action": "Toque em Encerrar aula quando terminar." },
+        { "action": "Toque em Abrir a chamada. Ela abre em uma aba própria, onde o Jitsi (o serviço de vídeo) pede que você entre com uma conta do Google, GitHub ou Facebook. Os seus alunos podem entrar assim que você entrar, sem conta." },
+        { "action": "Quando terminar, saia da chamada, volte a esta página e toque em Encerrar aula. Os alunos deixam de ver a aula como ao vivo." },
         { "action": "Abra Frequência, escolha o curso e a data e veja quem registrou presença.", "where": "Frequência" },
         { "action": "Use Marcar presença ou Marcar falta para corrigir quem for preciso.", "tip": "A frequência só conta na nota final se o administrador definiu um peso de frequência no curso." }
       ],

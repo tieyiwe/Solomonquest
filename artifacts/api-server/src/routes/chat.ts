@@ -12,6 +12,8 @@ import { scanFile } from "../lib/fileScan";
 import { logger } from "../lib/logger";
 import { claimNotificationEvent, notifyUsers } from "../lib/notifications";
 import { msg, type Localized } from "../i18n";
+import { callerMayUse } from "../lib/roleFeatures";
+import { liveSince } from "../lib/attendance";
 import { takesProgram, teachesInProgram, whoTakesProgram } from "../lib/courseAccess";
 import { rolesHeldInBy, schoolRoleOf, schoolRolesOf, tenantLookupFailed } from "../lib/tenant";
 import { learnerIdOf } from "../lib/assistContext";
@@ -508,6 +510,18 @@ router.get(
       memberCount: memberCountByChannel.get(c.id as string) ?? null,
     }));
 
+    // The call running in each, for "Join call": the page read it and nothing
+    // ever sent it, so whoever missed the ring had no way in. Not for someone
+    // only looking (the name of the room is all it takes to walk in).
+    const callIn = new Map<string, { id: string; jitsiRoom: string }>();
+    const mayCall = channelIds.length > 0 && !isViewOnly(req) && !req.assistSession && !!req.schoolId
+      && (await isFeatureEnabled(req.schoolId, "video_calls")) && (await callerMayUse(req, "video"));
+    if (mayCall) {
+      const calls = must(await supabaseAdmin.from("chat_calls").select("id, channel_id, jitsi_room").in("channel_id", channelIds)
+        .eq("status", "active").gte("started_at", liveSince()).order("started_at", { ascending: true }));
+      for (const r of calls ?? []) callIn.set(r.channel_id as string, { id: r.id as string, jitsiRoom: r.jitsi_room as string });
+    }
+
     // For direct (1:1) channels, surface the other participant's presence
     // and read-receipt state so the DM header can show "Online"/"Last seen"
     // and messages can show a seen/double-check indicator.
@@ -547,7 +561,7 @@ router.get(
       channels.map((c) => {
         const otherUser = otherUserByChannel.get(c.id as string) ?? null;
         const name = c.type === "direct" && otherUser && otherUser.name !== "Unknown" ? otherUser.name : c.name;
-        return { ...c, name, otherUser };
+        return { ...c, name, otherUser, activeCall: callIn.get(c.id as string) ?? null };
       })
     );
   }

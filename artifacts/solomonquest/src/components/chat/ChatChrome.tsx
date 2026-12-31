@@ -25,6 +25,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { dashboardPathForRole } from "@/lib/roleHome";
 import type { ActiveCall, IncomingCall } from "./types";
+import { LiveCallPanel } from "@/components/calls/LiveCall";
 import { t } from "@/i18n";
 
 // ---------------------------------------------------------------------------
@@ -170,11 +171,10 @@ export function IncomingCallBanner({ call, onAccept, onDecline }: { call: Incomi
 }
 
 // ---------------------------------------------------------------------------
-// Active call — embedded Jitsi, in-app instead of a separate tab
+// Active call: the way into it (Jitsi opens in its own tab, see LiveCall.tsx)
 // ---------------------------------------------------------------------------
 
 export function ActiveCallOverlay({ call, onEnd }: { call: ActiveCall; onEnd: () => void }) {
-  const jitsiUrl = `https://meet.jit.si/${call.jitsiRoom}#config.prejoinPageEnabled=false`;
   return (
     <div className="fixed inset-0 z-[90] bg-sidebar flex flex-col">
       <div className="flex items-center justify-between gap-3 px-4 py-2 pt-[max(0.5rem,env(safe-area-inset-top))] bg-sidebar text-sidebar-accent-foreground flex-shrink-0 border-b border-sidebar-border">
@@ -182,12 +182,14 @@ export function ActiveCallOverlay({ call, onEnd }: { call: ActiveCall; onEnd: ()
           <div className="h-2 w-2 rounded-full bg-destructive animate-pulse motion-reduce:animate-none shrink-0" />
           <span className="text-sm font-medium truncate">{call.channelName}</span>
         </div>
-        <Button size="sm" variant="destructive" onClick={onEnd} className="h-10">
+        <Button size="sm" variant="destructive" onClick={onEnd} className="h-10" data-testid="leave-call">
           <PhoneOff className="h-4 w-4 mr-1.5" />
           {t("chat.call.leave")}
         </Button>
       </div>
-      <iframe src={jitsiUrl} className="flex-1 w-full border-0" allow="camera; microphone; display-capture; fullscreen; autoplay" title={t("chat.call.videoCall")} />
+      <div className="flex flex-1 items-center justify-center overflow-y-auto p-4">
+        <LiveCallPanel key={call.jitsiRoom} room={call.jitsiRoom} host={!!call.host} opened={!call.host} />
+      </div>
     </div>
   );
 }

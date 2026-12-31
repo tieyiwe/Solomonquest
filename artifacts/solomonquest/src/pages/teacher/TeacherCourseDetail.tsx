@@ -1,3 +1,4 @@
+import { LiveClassHost, liveClassKey, runningClass, startOrRejoin } from "@/components/calls/LiveClassHost";
 import { TermLine } from "@/components/courses/TermLine";
 import { pressable } from "@/lib/pressable";
 import { loadFailed } from "@/lib/okJson";
@@ -137,7 +138,6 @@ export default function TeacherCourseDetail() {
   const [savingBio, setSavingBio] = useState(false);
   const [isCreateAssignmentOpen, setIsCreateAssignmentOpen] = useState(false);
   const [selectedAssignmentId, setSelectedAssignmentId] = useState<string | null>(null);
-  const [videoRoomUrl, setVideoRoomUrl] = useState<string | null>(null);
   const [isStartingVideo, setIsStartingVideo] = useState(false);
   const [resourceUrl, setResourceUrl] = useState("");
   const [resourceTitle, setResourceTitle] = useState("");
@@ -349,30 +349,20 @@ export default function TeacherCourseDetail() {
     }
   };
 
+  // The class running now, also after leaving this page: starting again would
+  // split it over two rooms.
+  const { data: liveClass } = useQuery({
+    queryKey: liveClassKey(courseId),
+    queryFn: () => runningClass(courseId),
+    enabled: !!courseId && !!session && features.video,
+  });
+
   const handleStartVideoClass = async () => {
-    if (!courseId) return;
     setIsStartingVideo(true);
     try {
-      // There is no /courses/:id/video/start route. POST /video/sessions
-      // creates the video_sessions row that students' VideoTab polls for and
-      // notifies enrolled students; joining a made-up room instead left
-      // students with "No Active Session" and a different room.
-      const res = await fetch(`/api/video/sessions`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${session?.access_token}`,
-        },
-        body: JSON.stringify({ course_id: courseId }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (res.ok && data.room_name) {
-        setVideoRoomUrl(`https://meet.jit.si/${data.room_name}`);
-      } else {
-        toast.error(data.error || t("course.detail.startLiveError"));
-      }
-    } catch {
-      toast.error(t("course.detail.startLiveError"));
+      queryClient.setQueryData(liveClassKey(courseId), await startOrRejoin(courseId));
+    } catch (e) {
+      toast.error((e as Error).message || t("course.detail.startLiveError"));
     } finally {
       setIsStartingVideo(false);
     }
@@ -1427,7 +1417,7 @@ export default function TeacherCourseDetail() {
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
-                {!videoRoomUrl ? (
+                {!liveClass ? (
                   <div className="flex flex-col items-center gap-4 py-8">
                     <div className="h-20 w-20 rounded-full bg-primary/10 flex items-center justify-center">
                       <Video className="h-10 w-10 text-primary" />
@@ -1455,39 +1445,7 @@ export default function TeacherCourseDetail() {
                     )}
                   </div>
                 ) : (
-                  <div className="space-y-4">
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-2">
-                        <div className="h-2 w-2 rounded-full bg-destructive animate-pulse" />
-                        <span className="font-medium text-sm">{t("course.detail.liveActive")}</span>
-                      </div>
-                      <div className="flex gap-2">
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() => window.open(videoRoomUrl, "_blank")}
-                        >
-                          <ExternalLink className="h-3.5 w-3.5 mr-1.5" />
-                          {t("course.detail.openNewTab")}
-                        </Button>
-                        <Button
-                          variant="destructive"
-                          size="sm"
-                          onClick={() => setVideoRoomUrl(null)}
-                        >
-                          {t("course.detail.endSession")}
-                        </Button>
-                      </div>
-                    </div>
-                    <div className="rounded-xl overflow-hidden border border-border bg-muted aspect-video">
-                      <iframe
-                        src={videoRoomUrl}
-                        className="w-full h-full"
-                        allow="camera; microphone; display-capture; fullscreen"
-                        title={t("course.detail.jitsiTitle")}
-                      />
-                    </div>
-                  </div>
+                  <LiveClassHost courseId={courseId} live={liveClass} onEnded={() => undefined} />
                 )}
               </CardContent>
             </Card>

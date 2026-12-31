@@ -1,3 +1,5 @@
+import { LiveClassHost, startOrRejoin, type LiveClass } from "@/components/calls/LiveClassHost";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { AnnouncementsPanel } from "@/components/AnnouncementsPanel";
 import { TermLine } from "@/components/courses/TermLine";
 import { LoadFailed } from "@/components/common/States";
@@ -269,19 +271,13 @@ export default function TeacherOverview() {
 
   const firstName = (user as any)?.firstName || (user as any)?.first_name || t("common.roles.teacher");
 
+  // The call itself is one more tap: a tab opened after waiting for the server is blocked on phones.
+  const [liveClass, setLiveClass] = useState<{ courseId: string; live: LiveClass } | null>(null);
+  const startedBy = useRef<HTMLButtonElement | null>(null); // where the keyboard goes back to: the button is off while it starts
   async function startLiveClass(courseId: string) {
     setStartingSession(courseId);
     try {
-      const data = await apiFetch<{ room_name?: string; jitsi_room?: string; room?: string }>("/api/video/sessions", {
-        method: "POST",
-        body: JSON.stringify({ course_id: courseId }),
-      });
-      const room = data.room_name || data.jitsi_room || data.room;
-      if (room) {
-        window.open(`https://meet.jit.si/${room}`, "_blank", "noopener,noreferrer");
-      } else {
-        toast.error(t("teacher.overview.noRoom"));
-      }
+      setLiveClass({ courseId, live: await startOrRejoin(courseId) });
     } catch (err: any) {
       toast.error(err.message || t("teacher.overview.startFailed"));
     } finally {
@@ -453,7 +449,8 @@ export default function TeacherOverview() {
                                 <Button
                                   size="sm"
                                   className="h-7 text-xs gap-1 bg-success hover:bg-success/90"
-                                  onClick={() => startLiveClass(course.id)}
+                                  onClick={(e) => { startedBy.current = e.currentTarget; void startLiveClass(course.id); }}
+                                  data-testid={`start-live-${course.id}`}
                                   disabled={isStarting}
                                 >
                                   {isStarting ? (
@@ -555,6 +552,15 @@ export default function TeacherOverview() {
         </main>
       </div>
 
+      <Dialog open={!!liveClass} onOpenChange={(o) => { if (!o) setLiveClass(null); }}>
+        <DialogContent className="max-h-[92dvh] overflow-y-auto" onCloseAutoFocus={(e) => { e.preventDefault(); startedBy.current?.focus(); }}>
+          <DialogHeader>
+            <DialogTitle>{t("course.detail.liveVideoClass")}</DialogTitle>
+            <DialogDescription>{courses.find((c) => c.id === liveClass?.courseId)?.title}</DialogDescription>
+          </DialogHeader>
+          {liveClass && <LiveClassHost courseId={liveClass.courseId} live={liveClass.live} onEnded={() => setLiveClass(null)} />}
+        </DialogContent>
+      </Dialog>
       <FloatingDock />
       <TeacherBottomNav />
       <StickyNotesLayer />

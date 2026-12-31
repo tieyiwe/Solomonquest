@@ -194,7 +194,6 @@
     "liveInProgress": "Cours en direct en cours",
     "started": "Commencé à {{time}}",
     "joinClass": "Rejoindre le cours",
-    "liveSessionTitle": "Cours en direct",
     "notFound": "Cours introuvable",
     "instructor": "Enseignant :",
     "studentsEnrolled_one": "{{count}} élève inscrit",

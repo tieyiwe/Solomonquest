@@ -101,7 +101,6 @@
     "noRecent": "No recent submissions."
   },
   "overview": {
-    "noRoom": "No room URL returned from server.",
     "startFailed": "Failed to start live class.",
     "title": "Teacher Dashboard",
     "welcome": "Welcome, {{name}}!",

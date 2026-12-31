@@ -1,3 +1,4 @@
+import { LiveCallPanel, openCall } from "@/components/calls/LiveCall";
 import { TermLine } from "@/components/courses/TermLine";
 import { LoadFailed } from "@/components/common/States";
 import { loadFailed } from "@/lib/okJson";
@@ -103,7 +104,6 @@ interface Quiz {
 interface VideoSession {
   id: string;
   room_name: string;
-  jitsi_url?: string;
   is_active: boolean;
   started_at?: string;
 }
@@ -390,9 +390,6 @@ function VideoTab({ courseId }: { courseId: string }) {
     );
   }
 
-  const jitsiUrl =
-    videoSession.jitsi_url ||
-    `https://meet.jit.si/${videoSession.room_name}`;
 
   return (
     <div className="space-y-4">
@@ -411,6 +408,7 @@ function VideoTab({ courseId }: { courseId: string }) {
             size="sm"
             className="bg-success hover:bg-success/90 text-success-foreground ml-auto"
             onClick={() => {
+              openCall(videoSession.room_name);
               setJoining(true);
               // Opening the class records attendance for an enrolled student.
               void reportLiveSessionJoin(videoSession.id);
@@ -422,16 +420,7 @@ function VideoTab({ courseId }: { courseId: string }) {
         </CardContent>
       </Card>
 
-      {joining && (
-        <div className="rounded-xl overflow-hidden border border-border aspect-video bg-black">
-          <iframe
-            src={jitsiUrl}
-            className="w-full h-full"
-            allow="camera; microphone; fullscreen; display-capture; autoplay"
-            title={t("student.course.liveSessionTitle")}
-          />
-        </div>
-      )}
+      {joining && <LiveCallPanel room={videoSession.room_name} host={false} opened />}
     </div>
   );
 }

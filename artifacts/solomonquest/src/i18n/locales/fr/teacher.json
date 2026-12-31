@@ -101,7 +101,6 @@
     "noRecent": "Aucun rendu récent."
   },
   "overview": {
-    "noRoom": "Le serveur n'a renvoyé aucun lien de salle.",
     "startFailed": "Impossible de lancer le cours en direct.",
     "title": "Tableau de bord enseignant",
     "welcome": "Bienvenue, {{name}} !",

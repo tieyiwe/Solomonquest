@@ -257,8 +257,6 @@
     "readyHint": "Haz clic abajo para iniciar una clase en vivo. Tus estudiantes recibirán un aviso y podrán unirse desde su panel.",
     "starting": "Iniciando...",
     "liveActive": "Sesión en vivo activa",
-    "openNewTab": "Abrir en una pestaña nueva",
-    "endSession": "Finalizar sesión",
-    "jitsiTitle": "Jitsi Meet - Clase en vivo"
+    "endSession": "Finalizar sesión"
   }
 }

@@ -264,7 +264,7 @@ export async function rolesLiveJourneys(env) {
       try {
         await page.goto(BASE + p, { waitUntil: "load" }); await ready(page); await page.emulateMedia({ media: "print" });
         if (await page.locator("aside, [data-testid=email-verify-banner]").filter({ visible: true }).count()) issues.push(`${as} ${p.replace(/[0-9a-f-]{36}/, "ID")}: the menu or the request to confirm the e-mail is printed with it`);
-        const seen = (await page.locator("body").innerText()).replace(/\s+/g, " ").trim(), pdf = await page.pdf({ printBackground: true }); if (process.env.ROLES_LIVE_LOG) fs.writeFileSync(path.join(SHOTS, `paper-${as}-${p.replace(/[^a-z]+/gi, "-").slice(0, 40)}.pdf`), pdf);
+        const seen = (await page.locator("body").innerText()).replace(/\s+/g, " ").replace(/\b\d{1,2}:\d{2}(?::\d{2})?( ?[AP]M)?/g, "(time)").trim(), pdf = await page.pdf({ printBackground: true }); if (process.env.ROLES_LIVE_LOG) fs.writeFileSync(path.join(SHOTS, `paper-${as}-${p.replace(/[^a-z]+/gi, "-").slice(0, 40)}.pdf`), pdf);
         if (pdf.length < 5000) issues.push(`${as} ${p}: an empty PDF`);
         c.__problems.length = 0;
         return seen;

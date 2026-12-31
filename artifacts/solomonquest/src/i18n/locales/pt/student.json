@@ -194,7 +194,6 @@
     "liveInProgress": "Aula ao vivo em andamento",
     "started": "Começou às {{time}}",
     "joinClass": "Entrar na aula",
-    "liveSessionTitle": "Aula ao vivo",
     "notFound": "Curso não encontrado",
     "instructor": "Professor:",
     "studentsEnrolled_one": "{{count}} aluno matriculado",

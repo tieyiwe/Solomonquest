@@ -924,14 +924,14 @@
       "title": "Da una clase en vivo y toma asistencia",
       "summary": "Inicia una clase en vivo por video, deja que los estudiantes registren su asistencia y corrígela después.",
       "before": [
-        "Cámara y micrófono que funcionen.",
+        "Cámara y micrófono que funcionen.", "Una cuenta de Google, GitHub o Facebook: Jitsi pide iniciar sesión a quien empieza una llamada.",
         "Avisa a los estudiantes la hora de la clase con tiempo (con un anuncio o recordatorio)."
       ],
       "steps": [
         { "action": "Abre el curso, ve a la pestaña Video y toca Iniciar clase en vivo.", "where": "Mis cursos > curso > Video" },
         { "action": "Los estudiantes ven la etiqueta En vivo y Unirse a la clase. Tocan Registrar asistencia en su panel mientras la clase está en vivo." },
-        { "action": "Da la clase. Usa Abrir en una pestaña nueva para una ventana más grande." },
-        { "action": "Toca Finalizar sesión al terminar." },
+        { "action": "Toca Abrir la llamada. Se abre en su propia pestaña, donde Jitsi (el servicio de video) te pide iniciar sesión con una cuenta de Google, GitHub o Facebook. Tus estudiantes pueden entrar en cuanto lo hagas, sin cuenta." },
+        { "action": "Al terminar, sal de la llamada, vuelve a esta página y toca Finalizar sesión. Los estudiantes dejan de ver la clase en vivo." },
         { "action": "Abre Asistencia, elige el curso y la fecha y revisa quién registró su asistencia.", "where": "Asistencia" },
         { "action": "Usa Marcar presente o Marcar ausente para corregir a quien haga falta.", "tip": "La asistencia solo cuenta en la nota final si tu administrador fijó un peso de asistencia en el curso." }
       ],

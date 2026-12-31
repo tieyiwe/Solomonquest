@@ -257,8 +257,6 @@
     "readyHint": "Click below to start a live class session. Your students will be notified and can join from their dashboard.",
     "starting": "Starting...",
     "liveActive": "Live Session Active",
-    "openNewTab": "Open in New Tab",
-    "endSession": "End Session",
-    "jitsiTitle": "Jitsi Meet - Live Class"
+    "endSession": "End Session"
   }
 }

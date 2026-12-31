@@ -186,7 +186,14 @@
     "decline": "Recusar",
     "join": "Entrar",
     "leave": "Sair",
-    "videoCall": "Videochamada"
+    "open": "Abrir a chamada",
+    "openAgain": "Abrir a chamada de novo",
+    "videoCall": "Videochamada",
+    "ownTab": "A chamada abre em uma aba própria. Volte aqui quando terminar.",
+    "hostHint": "Você está iniciando esta chamada, por isso o Jitsi (o serviço de vídeo) pede que você entre com uma conta do Google, GitHub ou Facebook. Depois, os outros entram sem conta.",
+    "guestHint": "Você não precisa de conta. Se aparecer que está esperando um moderador, quem iniciou a chamada ainda não entrou na conta dele: fique nessa página.",
+    "classOver": "A aula terminou",
+    "endFailed": "Não foi possível encerrar a aula. Tente de novo."
   },
   "page": {
     "archived": "\"{{name}}\" arquivada",

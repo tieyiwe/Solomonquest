@@ -194,7 +194,6 @@
     "liveInProgress": "Clase en vivo en curso",
     "started": "Empezó a las {{time}}",
     "joinClass": "Unirse a la clase",
-    "liveSessionTitle": "Clase en vivo",
     "notFound": "Curso no encontrado",
     "instructor": "Docente:",
     "studentsEnrolled_one": "{{count}} estudiante inscrito",

@@ -924,14 +924,14 @@
       "title": "Animer un cours en direct et faire l'appel",
       "summary": "Lancez un cours vidéo en direct, laissez les élèves signaler leur présence et corrigez l'appel ensuite.",
       "before": [
-        "Une caméra et un micro qui fonctionnent.",
+        "Une caméra et un micro qui fonctionnent.", "Un compte Google, GitHub ou Facebook : Jitsi demande à la personne qui lance un appel de se connecter.",
         "Les élèves connaissent l'heure du cours à l'avance (annonce ou rappel)."
       ],
       "steps": [
         { "action": "Ouvrez le cours, puis l'onglet Vidéo, et touchez Lancer le cours en direct.", "where": "Mes cours > cours > Vidéo" },
         { "action": "Les élèves voient un badge En direct et Rejoindre le cours. Ils touchent Je suis présent sur leur tableau de bord pendant le cours." },
-        { "action": "Faites cours. Utilisez Ouvrir dans un nouvel onglet pour une fenêtre plus grande." },
-        { "action": "Touchez Terminer la session à la fin du cours." },
+        { "action": "Touchez Ouvrir l'appel. Il s'ouvre dans son propre onglet, où Jitsi (le service vidéo) vous demande de vous connecter avec un compte Google, GitHub ou Facebook. Vos élèves peuvent entrer dès que c'est fait, sans compte." },
+        { "action": "À la fin du cours, quittez l'appel, revenez sur cette page et touchez Terminer la session. Les élèves ne voient plus le cours en direct." },
         { "action": "Ouvrez Présences, choisissez le cours et la date, et vérifiez qui a signalé sa présence.", "where": "Présences" },
         { "action": "Utilisez Marquer présent ou Marquer absent pour corriger si besoin.", "tip": "L'assiduité ne compte dans la note finale que si votre administrateur a fixé un poids d'assiduité sur le cours." }
       ],

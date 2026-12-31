@@ -18,6 +18,7 @@ import { docsJourneys } from "./docs.mjs";
 import { lockJourneys } from "./lock.mjs";
 import { staffJourneys } from "./staff.mjs";
 import { courseFormJourneys } from "./course-form.mjs";
+import { callJourneys } from "./calls.mjs";
 import { severalRolesJourneys } from "./several-roles.mjs";
 import { rolesUsedJourneys } from "./roles-used.mjs";
 import { rolesLiveJourneys } from "./roles-live.mjs";
@@ -1044,6 +1045,7 @@ await docsJourneys(env);
 await lockJourneys(env);
 await staffJourneys(env);
 await courseFormJourneys(env);
+await callJourneys(env);
 await severalRolesJourneys(env);
 await rolesUsedJourneys(env);
 await rolesLiveJourneys(env);
@@ -1064,6 +1066,7 @@ await lateJourneys(env);
 await stepJourneys(env);
 await freshJourneys(env);
 await walkJourneys(env);
+
 
 await browser.close();
 preview.kill();

@@ -1296,18 +1296,18 @@
       "category": "teaching",
       "audience": "teacher",
       "minutes": 5,
-      "updated": "2026-12-18",
+      "updated": "2026-12-31",
       "title": "Run a live class and take attendance",
       "summary": "Start a live video class, let students check in, and correct attendance afterwards.",
       "before": [
-        "A working camera and microphone.",
+        "A working camera and microphone.", "A Google, GitHub or Facebook account: Jitsi asks whoever starts a call to sign in.",
         "Tell students the class time in advance (an announcement or reminder)."
       ],
       "steps": [
         { "action": "Open the course and its Video tab, then tap Start Live Class.", "where": "My Courses > course > Video", "link": "/dashboard/teacher" },
         { "action": "Students see a Live badge and Join Class. They tap Check In on their dashboard while the class is live." },
-        { "action": "Teach. Use Open in New Tab for a bigger window." },
-        { "action": "Tap End Session when class is over." },
+        { "action": "Tap Open the call. It opens in its own tab, where Jitsi (the video service) asks you to sign in with a Google, GitHub or Facebook account. Your students can come in as soon as you have, without an account." },
+        { "action": "When class is over, leave the call, come back to this page and tap End Session. Students no longer see the class as live." },
         { "action": "Open Attendance, pick the course and date, and check who checked in.", "where": "Attendance", "link": "/dashboard/teacher/attendance" },
         { "action": "Use Mark Present or Mark Absent to correct anyone.", "tip": "Attendance counts toward the final grade only if your admin set an attendance weight on the course." }
       ],
