@@ -23,7 +23,7 @@ import { logPlatformAction } from "../lib/auditLog";
 import { becameOwner, OWNS_SCHOOL, refuseOwnerDemotion, refuseParentRole, SEVERAL_ROLES } from "../lib/ownerRole";
 import { clearTestMode, closeOpenInvitations, isMembershipRole, removeMembership, setMemberRole, unassignFromSchoolCourses, upsertMembership, schoolMemberRoles, sortRoles, type MembershipRole } from "../lib/memberships";
 import { studentLimit } from "../lib/platformLimits";
-import { otherSchoolsOf, refuseIfOwnerAccount, schoolRoleOf, schoolRolesOf, tenantLookupFailed, type SchoolRole, rolesHeldIn, rolesHeldInBy } from "../lib/tenant";
+import { otherSchoolsOf, refuseIfOwnerAccount, schoolRoleOf, schoolRolesOf, studiesIn, tenantLookupFailed, type SchoolRole, rolesHeldIn, rolesHeldInBy } from "../lib/tenant";
 import { invalidateCachedProfile } from "../lib/profileCache";
 import { memberNumberOf, memberNumbersIn, usersWithMemberNumberLike } from "../lib/memberNumbers";
 import { isWebUrl } from "../lib/safeUrl";
@@ -641,7 +641,7 @@ router.get("/users/:id", requireAuth, async (req: AuthenticatedRequest, res): Pr
     }
   }
   const mapped = mapProfile(data, data.email as string | null);
-  if (roleHere && mapped.schoolId !== req.schoolId) Object.assign(mapped, { schoolId: req.schoolId, role: roleHere });
+  if (roleHere) Object.assign(mapped, { schoolId: req.schoolId, role: roleHere });
   // Their number in the school asking (a super admin: the person's active school).
   mapped.uniqueStudentId = await memberNumberOf(id, req.userRole === "super_admin" ? (data.school_id as string | null) : req.schoolId);
 
@@ -709,7 +709,7 @@ router.get("/users/:id/detail", requireAuth, async (req: AuthenticatedRequest, r
       return;
     }
   }
-  if ((isSuper ? student.role : roleHere ?? student.role) !== "student") {
+  if (isSuper ? !(await studiesIn(student)) : (roleHere ?? student.role) !== "student") {
     res.status(404).json({ error: "Student not found" });
     return;
   }

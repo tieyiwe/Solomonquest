@@ -18,7 +18,7 @@ import { supabaseAdmin } from "../lib/supabase";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { computeCourseGrade, percentToLetterGrade } from "../lib/gradingEngine";
 import { logger } from "../lib/logger";
-import { schoolRoleOf, type SchoolRole } from "../lib/tenant";
+import { schoolRoleOf, studiesIn, type SchoolRole } from "../lib/tenant";
 import { loadArchivedCourseGrades } from "../lib/archivedGrades";
 import { loadPriorGrades, priorGpaPoints, summarizeTranscript } from "../lib/priorGrades";
 import { memberNumberOf } from "../lib/memberNumbers";
@@ -71,7 +71,7 @@ async function resolveTarget(req: AuthenticatedRequest, requestedStudentId: unkn
       .maybeSingle();
     if (!student) return { ok: false, status: 404, error: "Student not found" };
     if (role === "super_admin") {
-      if (student.role !== "student" && !opts.former) return { ok: false, status: 400, error: "Transcripts can only be shared for students" };
+      if (!opts.former && !(await studiesIn(student))) return { ok: false, status: 400, error: "Transcripts can only be shared for students" };
       return { ok: true, studentId: student.id as string, schoolId: (student.school_id as string | null) ?? null };
     }
     // A school admin: a student of THEIR school (who may be working in

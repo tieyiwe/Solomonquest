@@ -7,7 +7,7 @@ import { studentsNow } from "../lib/courseLeavers";
 import { Router, type IRouter } from "express";
 import { supabaseAdmin } from "../lib/supabase";
 import { requireAuth, type AuthenticatedRequest } from "../middlewares/auth";
-import { schoolRoleOf, tenantLookupFailed, type SchoolRole } from "../lib/tenant";
+import { schoolRoleOf, studiesIn, tenantLookupFailed, type SchoolRole } from "../lib/tenant";
 import { memberNumbersIn } from "../lib/memberNumbers";
 import { isValidTimezone } from "../lib/digestSchedule";
 import { getRiskThresholds } from "../lib/studentProgress";
@@ -653,7 +653,7 @@ router.get("/students/:id/attendance", requireAuth, async (req: AuthenticatedReq
       return;
     }
   }
-  if (!student || (role === "super_admin" ? student.role : roleHere ?? student.role) !== "student") {
+  if (!student || (role === "super_admin" ? !(await studiesIn(student)) : (roleHere ?? student.role) !== "student")) {
     res.status(404).json({ error: "Student not found" });
     return;
   }

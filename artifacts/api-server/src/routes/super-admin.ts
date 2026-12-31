@@ -247,8 +247,8 @@ router.get(
           ? supabaseAdmin.from("profiles").select("*").in("id", ownerIds)
           : Promise.resolve({ data: [] as Record<string, unknown>[] }),
         schoolIds.length
-          ? heldRolesTable().then((table) => supabaseAdmin.from(table).select("school_id, role").in("school_id", schoolIds)).then((x) => must(x) as { school_id: string; role: string }[] | null)
-          : Promise.resolve([] as { school_id: string; role: string }[]),
+          ? heldRolesTable().then((table) => supabaseAdmin.from(table).select("school_id, user_id, role").in("school_id", schoolIds)).then((x) => must(x) as { school_id: string; user_id: string; role: string }[] | null)
+          : Promise.resolve([] as { school_id: string; user_id: string; role: string }[]),
         schoolIds.length
           ? supabaseAdmin.from("courses").select("school_id").in("school_id", schoolIds).then((x) => ({ data: must(x) }))
           : Promise.resolve({ data: [] as { school_id: string }[] }),
@@ -259,11 +259,13 @@ router.get(
       );
 
       const roleCountsBySchool = new Map<string, Record<string, number>>();
+      const peopleBySchool = new Map<string, Set<string>>(); // someone with two roles is one person
       for (const row of roleRows ?? []) {
         if (!row.school_id) continue;
         const counts = roleCountsBySchool.get(row.school_id) ?? {};
         counts[row.role] = (counts[row.role] ?? 0) + 1;
         roleCountsBySchool.set(row.school_id, counts);
+        peopleBySchool.set(row.school_id, (peopleBySchool.get(row.school_id) ?? new Set<string>()).add(row.user_id));
       }
 
       const courseCountBySchool = new Map<string, number>();
@@ -278,7 +280,7 @@ router.get(
         const ownerName = owner ? `${owner.first_name ?? ""} ${owner.last_name ?? ""}`.trim() : null;
 
         const roleCounts = roleCountsBySchool.get(school.id as string) ?? {};
-        const totalUsers = Object.values(roleCounts).reduce((sum, n) => sum + n, 0);
+        const totalUsers = peopleBySchool.get(school.id as string)?.size ?? 0;
 
         return {
           id: school.id,
@@ -1160,14 +1162,16 @@ router.get(
         { data: allCourses },
         { data: allSchools },
         { data: appsDataAll },
+        rolesHeld,
       ] = await Promise.all([
         supabaseAdmin.from("schools").select("created_at").is("deleted_at", null).gte("created_at", `${months[0]}-01`),
-        supabaseAdmin.from("profiles").select("created_at, role").gte("created_at", `${months[0]}-01`),
+        supabaseAdmin.from("profiles").select("id, created_at, role").gte("created_at", `${months[0]}-01`),
         supabaseAdmin.from("course_enrollments").select("enrolled_at, course_id").gte("enrolled_at", `${months[0]}-01`),
         supabaseAdmin.from("course_enrollments").select("course_id"),
         supabaseAdmin.from("courses").select("id, school_id"),
         supabaseAdmin.from("schools").select("id, name").is("deleted_at", null),
         supabaseAdmin.from("student_applications").select("status, school_id"),
+        heldRolesTable().then((table) => supabaseAdmin.from(table).select("user_id, role")).then((x) => (must(x) ?? []) as { user_id: string; role: string }[]),
       ]);
       const liveSchoolIds = new Set((allSchools ?? []).map((sc) => sc.id as string));
       const liveCourse = new Set((allCourses ?? []).filter((c) => liveSchoolIds.has(c.school_id as string)).map((c) => c.id as string));
@@ -1181,14 +1185,18 @@ router.get(
         count: (schoolsData ?? []).filter((s) => s.created_at.startsWith(m)).length,
       }));
 
-      // Users growth per month per role
+      // Users growth per month per role: every role they hold, not the one in
+      // use right now (switching moved them to another line, months back too).
+      const heldBy = new Map<string, Set<string>>();
+      for (const r of rolesHeld) heldBy.set(r.user_id, (heldBy.get(r.user_id) ?? new Set<string>()).add(r.role));
+      const is = (p: { id: string; role: string | null }, role: string) => heldBy.get(p.id)?.has(role) ?? p.role === role;
       const usersGrowth = months.map((m) => {
         const monthUsers = (usersData ?? []).filter((u) => u.created_at.startsWith(m));
         return {
           month: m,
-          students: monthUsers.filter((u) => u.role === "student").length,
-          teachers: monthUsers.filter((u) => u.role === "teacher").length,
-          admins: monthUsers.filter((u) => u.role === "admin" || u.role === "super_admin").length,
+          students: monthUsers.filter((u) => is(u, "student")).length,
+          teachers: monthUsers.filter((u) => is(u, "teacher")).length,
+          admins: monthUsers.filter((u) => is(u, "admin") || u.role === "super_admin").length,
         };
       });
 

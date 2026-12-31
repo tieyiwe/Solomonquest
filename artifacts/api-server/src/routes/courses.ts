@@ -11,7 +11,7 @@ import { dispatchNotifications } from "../lib/notifyAudience";
 import { requireAuth, optionalAuth, type AuthenticatedRequest } from "../middlewares/auth";
 import { publicSchoolVisible } from "../lib/publicSchool";
 import { courseLimit } from "../lib/platformLimits";
-import { schoolRoleOf, tenantLookupFailed, type SchoolRole } from "../lib/tenant";
+import { schoolRoleOf, schoolRolesOf, tenantLookupFailed, type SchoolRole } from "../lib/tenant";
 import { missingPrerequisites, PREREQUISITE_LOOKUP_FAILED, PREREQUISITE_SETUP, prerequisiteRefusal, prerequisiteSetupMissing, prerequisitesOf, publicPrerequisite, readPrerequisite } from "../lib/prerequisites";
 import { isCalendarDate } from "../lib/tuitionLedgerCore";
 import { enrollStudentInCourse } from "../lib/enrollment";
@@ -842,10 +842,18 @@ router.get("/courses/:id/students", requireAuth, async (req: AuthenticatedReques
   }
 
   const contact = !isEnrolledStudent && (await seesStudentContact(req));
+  // As they take this course, in this school: not the role (or the school) they are using right now.
+  let takesAs: Map<string, SchoolRole>;
+  try {
+    takesAs = await schoolRolesOf(studentIds, course.school_id as string | null, ["student", "staff"]);
+  } catch {
+    tenantLookupFailed(res);
+    return;
+  }
   const withEmails = (profiles ?? []).map((p: Record<string, unknown>) => ({
     id: p.id,
-    schoolId: p.school_id,
-    role: p.role,
+    schoolId: course.school_id,
+    role: takesAs.get(p.id as string) ?? "student",
     firstName: p.first_name,
     lastName: p.last_name,
     avatarUrl: p.avatar_url,
