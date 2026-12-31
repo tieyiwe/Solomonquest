@@ -642,7 +642,7 @@
         "Conheça a política da escola para alunos mais novos e para o contato entre alunos e equipe."
       ],
       "steps": [
-        { "action": "Abra Permissões por função e escolha uma função: Professor, Aluno ou Funcionário.", "where": "Configurações > Permissões por função" },
+        { "action": "Abra Permissões por função e escolha uma função: Professor, Aluno, Equipe ou Responsável.", "where": "Configurações > Permissões por função" },
         { "action": "Desligue o chat, o fórum ou as mensagens para uma função que não deva usá-los (por exemplo, alunos das turmas mais novas). Eles somem do menu na hora, e o aplicativo avisa que a escola os desligou se a pessoa abrir um link antigo." },
         { "action": "Conheça os canais: cada curso tem o seu canal e cada programa tem um chat geral. As conversas diretas são entre duas pessoas.", "where": "Chat" },
         { "action": "Para escrever a uma pessoa, toque em Mensagem na linha dela em Usuários (ou no menu ⋯ da linha), ou na ficha de aluno ou professor. Isso abre a sua conversa individual com ela, sempre a mesma, ou a inicia.", "where": "Usuários", "tip": "Mensagem é só para membros da sua escola. O botão não aparece para você mesmo, para uma conta suspensa nem quando você vê uma escola somente para leitura." },
