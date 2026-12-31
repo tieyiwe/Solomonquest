@@ -59,6 +59,14 @@ await check("restoring that ownerless school makes its longest-standing admin th
   expect(r.status === 200 && r.json.ownerAssigned, `restore ${r.status} ${JSON.stringify(r.json)}`);
   expect(one(`select owner_id from public.schools where id='${u("sArch")}'`) === u("admin1"), "owner not assigned to the admin");
 });
+await check("restoring an ownerless school: not to an admin who is suspended, nor to one who joined the platform's team", async () => {
+  sql(`update public.schools set owner_id=null where id='${u("sArch")}'`);
+  for (const [who, ago] of [["owner1", "400 days"], ["owner3", "350 days"], ["adminLive", "320 days"], ["admin1", "300 days"]]) membership(who, "sArch", "admin", ago);
+  sql(`update public.profiles set is_suspended = true where id = '${u("owner1")}'; insert into public.school_member_suspensions (user_id, school_id) values ('${u("owner3")}', '${u("sArch")}'); update public.profiles set role = 'super_admin' where id = '${u("adminLive")}'`);
+  const r = await call("POST", `/super-admin/archive/${archive("sArch")}/restore`, "super", {});
+  const owner = one(`select owner_id from public.schools where id='${u("sArch")}'`);
+  expect(r.status === 200 && owner === u("admin1"), `${r.status}: given to ${["owner1", "owner3", "adminLive"].find((x) => u(x) === owner)}`);
+});
 await check("restoring an ownerless school with no admins says so (ownerMissing)", async () => {
   sql(`update public.schools set owner_id=null where id='${u("sEmptyArch")}'; delete from public.school_memberships where school_id='${u("sEmptyArch")}'`);
   const archId = archive("sEmptyArch");

@@ -611,8 +611,9 @@ export async function runApprovalSideEffects(app: Record<string, unknown>, plan:
     // any other role they were given here meanwhile.
     const now = must(await supabaseAdmin.from("profiles").select("role").eq("id", applicantId).maybeSingle());
     const changed = !!now && (!now.role || now.role === "student");
-    if (changed) await noticeExtraRole(await addMemberRole(applicantId, schoolId, "student", { use: true }), applicantId, schoolId, "student");
-    profileOutcome = { action: changed ? "make_student" : "keep_role", role: changed ? "student" : null, movedFromOtherSchool: !!changed && plan.movedFromOtherSchool };
+    // Something else since (staff, say): a student as well, and still using that.
+    if (now) await noticeExtraRole(await addMemberRole(applicantId, schoolId, "student", { use: changed }), applicantId, schoolId, "student");
+    profileOutcome = { action: changed ? "make_student" : "add_student", role: now ? "student" : null, movedFromOtherSchool: !!changed && plan.movedFromOtherSchool };
     if (changed && plan.movedFromOtherSchool) {
       logPlatformAction({
         action: "applications.student_moved_school",

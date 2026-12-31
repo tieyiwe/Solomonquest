@@ -11,6 +11,12 @@ export const ALL = {
     sql(`insert into prior_course_grades (school_id, student_key, course_key, term_key, pending_email, course_title, term_name, letter_grade) values ('${u("sA")}', 'email:new@x.test', 'latin', '2020', 'new@x.test', 'Latin', '2020', 'A')`);
   }, act: accept("neu") },
   "accept parent": { setup: async () => invite({ email: "new@x.test", role: "parent", student: "s1" }), act: accept("neu") },
+  // Staff who will teach as well, with their classes chosen; and what somebody is, chosen in the Users page.
+  "staff accepts a teacher's courses": { setup: async () => { sql(`update courses set teacher_id = null where id in ('${u("cA")}', '${u("cP1")}')`); invite({ email: "staffA@x.test", role: "teacher", courses: ["cA", "cP1"] }); }, act: accept("staffA") },
+  "roles chosen": { setup: async () => {
+    sql(`select sq_add_member_role('${u("tA2")}', '${u("sA")}', 'parent', false); insert into parent_student_links (parent_id, student_id) values ('${u("tA2")}', '${u("s1")}') on conflict do nothing`);
+    invite({ email: "ta2@x.test", role: "parent", student: "s1" });
+  }, act: (s) => s.call("PUT", "/users/tA2/roles", "adminA", { roles: ["student", "staff"], expected: ["teacher", "parent"], privileges: { staff: { chat: false } } }) },
   "teacher becomes student": { setup: async () => { invite({ email: "ta2@x.test", role: "student", program: "prog1" }); sql(`update profiles set test_mode_enabled = true where id = '${u("tA2")}'`); }, act: accept("tA2") },
   "teacher of Beta joins as student": { setup: async () => invite({ email: "tb@x.test", role: "student", program: "prog1" }), act: accept("tB") },
 

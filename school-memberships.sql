@@ -122,7 +122,8 @@ revoke execute on function public.sq_member_roles_follow() from public, anon, au
 
 -- Everyone who has a role today holds it.
 insert into public.school_member_roles (user_id, school_id, role, created_at)
-select m.user_id, m.school_id, m.role, m.created_at from public.school_memberships m
+select m.user_id, m.school_id, m.role, coalesce(m.created_at, now()) from public.school_memberships m
+where m.role in ('admin', 'teacher', 'staff', 'student', 'parent')
 on conflict do nothing;
 
 -- ─── 3. Sync triggers ───────────────────────────────────────────────────────

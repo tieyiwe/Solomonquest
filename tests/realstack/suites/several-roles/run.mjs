@@ -21,6 +21,7 @@ import path from "node:path";
 import { makeCtx } from "../../realctx.mjs";
 import { alias, tokenFor, ANON_KEY } from "../../harness.mjs";
 import { PGRST } from "../../config.mjs";
+import { gw } from "../../gateway.mjs";
 import { seedObject as worldSeed, variant, fillPath, probeQuery, probeBody } from "../student-isolation/world.mjs";
 
 process.env.POST_SETTLE_MS ??= "25";
@@ -51,7 +52,7 @@ const ctx = await makeCtx({
              insert into platform_supervisor_permissions (user_id, permissions) values ('${q("sup")}', array['schools.toggle_active']) on conflict (user_id) do update set permissions = excluded.permissions;`);
   },
 });
-const { call, check, expect, ok, show, sql, A, emails, quiet } = ctx;
+const { call, check, expect, ok, show, sql, A, emails, quiet, allow500 } = ctx;
 const u = (a) => A.toU.get(a) ?? alias(a);
 const one = (q) => sql(q).trim();
 const give = (who, roles, school = "sA") => { for (const r of roles) one(`select sq_add_member_role('${u(who)}', '${u(school)}', '${r}', false)`); };
@@ -522,6 +523,62 @@ await check("deleting: someone with several roles isn't deleted from one of thei
   give("sOther", ["admin"]);
   const r = await call("DELETE", "/users/sOther", "adm2", { confirm: true, password: "x" });
   expect(r.status >= 400 && r.status < 500 && one(`select count(*) from profiles where id = '${u("sOther")}'`) === "1", `deleted an admin through the student list: ${show(r)}`);
+});
+
+// ── ways in and out, half done or crossing ──────────────────────────────────
+
+await check("in and out: the parent role taken away while the database stumbles: never a parent no more who still has the children, nor an invitation left to come back with", async () => {
+  allow500();
+  give("tS1", ["parent"]);
+  sql(`insert into parent_student_links (parent_id, student_id) values ('${u("tS1")}', '${u("sOther")}') on conflict do nothing;
+       insert into invitations (email, role, school_id, invited_by, status, token, expires_at) select email, 'staff', '${u("sA")}', '${u("adminA")}', 'pending', md5(random()::text) || md5(random()::text), now() + interval '5 days' from profiles where id = '${u("tS1")}'`);
+  const links = () => one(`select count(*) from parent_student_links where parent_id = '${u("tS1")}'`);
+  const open = () => one(`select count(*) from invitations i join profiles p on p.email = i.email where p.id = '${u("tS1")}' and i.status = 'pending' and i.expires_at > now()`);
+  gw.fault = (service, m, p) => ((m === "DELETE" && /^\/parent_student_links/.test(p)) || (m === "PATCH" && /^\/invitations/.test(p)) ? "fail" : null);
+  await setRoles("adminA", "tS1", ["teacher"], ["teacher", "parent"]); gw.fault = null;
+  expect(held("tS1") === "parent,teacher" ? links() === "1" : links() === "0" && open() === "0", `roles ${held("tS1")}, children ${links()}, open invitations ${open()}`);
+});
+
+await check("in and out: the platform's team and back: the role given then is the only one, an old one doesn't come back with it", async () => {
+  give("sOther", ["admin", "teacher"]);
+  const to = (role) => call("PATCH", `/super-admin/users/${u("sOther")}/role`, "super", { role });
+  ok(await to("super_admin"), "to the platform");
+  ok(await to("student"), "a student again");
+  expect(held("sOther") === "student", "they also got back: " + held("sOther"));
+  expect((await switchTo("sOther", "admin")).status === 404, "and can use it");
+});
+
+await check("in and out: many at once, or from the console: a student who becomes a teacher is no longer in their classes; their work stays", async () => {
+  const active = (w) => one(`select count(*) from course_enrollments where student_id = '${u(w)}' and status = 'active'`);
+  const work = one(`select count(*) from submissions where student_id = '${u("sOther")}'`);
+  expect(active("sOther") !== "0" && active("sOne") !== "0", "seed");
+  ok(await call("POST", "/bulk/users/role", "adminA", { ids: [u("sOther")], role: "teacher" }), "bulk");
+  expect(held("sOther") === "teacher" && active("sOther") === "0", `${held("sOther")}, still in ${active("sOther")} classes`);
+  expect(one(`select count(*) from submissions where student_id = '${u("sOther")}'`) === work, "work gone");
+  ok(await call("PATCH", `/super-admin/users/${u("sOne")}/role`, "super", { role: "admin" }), "console");
+  expect(active("sOne") === "0", `still in ${active("sOne")} classes`);
+});
+
+await check("in and out: approved while they were made staff a moment ago: a student as well, not somebody in the classes who isn't one", async () => {
+  sql(`insert into student_applications (id, school_id, program_id, applicant_id, applicant_email, applicant_first_name, applicant_last_name, status, kind, fee_status)
+       select '77777777-7777-4777-8777-777777777777', '${u("sA")}', '${u("progP")}', p.id, p.email, 'Nia', 'Nowhere', 'submitted', 'application', 'not_required' from profiles p where p.id = '${u("nos")}';
+       update profiles set role = null where id = '${u("nos")}'`);
+  gw.fault = (service, m, p) => { if (m === "PATCH" && /^\/student_applications/.test(p)) { gw.fault = null; one(`select sq_add_member_role('${u("nos")}', '${u("sA")}', 'staff', true)`); } return null; };
+  ok(await call("PATCH", "/applications/77777777-7777-4777-8777-777777777777/status", "adminA", { status: "approved" }), "approve"); gw.fault = null;
+  expect(held("nos") === "staff,student" && using("nos") === "staff", `${held("nos")}, using ${using("nos")}`);
+});
+
+await check("in and out: someone from before there were memberships: a second role is added to what they are, not put in its place", async () => {
+  sql(`delete from school_memberships where user_id = '${u("stf")}'; update profiles set school_id = '${u("sA")}', role = 'staff' where id = '${u("stf")}'; delete from school_memberships where user_id = '${u("stf")}'`);
+  expect(held("stf") === "" && one(`select role from profiles where id = '${u("stf")}'`) === "staff", "the case");
+  give("stf", ["student"]);
+  expect(held("stf") === "staff,student" && using("stf") === "staff", `${held("stf")}, using ${using("stf")}`);
+});
+
+await check("in and out: a role that arrives while another admin changes 'the' role isn't lost unseen", async () => {
+  gw.fault = (service, m, p) => { if (/rpc\/sq_set_member_role/.test(p)) { gw.fault = null; give("stf", ["teacher"]); } return null; };
+  const r = await call("PATCH", `/users/${u("stf")}/role`, "adminA", { role: "admin" }); gw.fault = null;
+  expect(r.status === 409 && held("stf") === "staff,teacher", `${show(r)}; ${held("stf")}`);
 });
 
 process.exit(ctx.finish() ? 1 : 0);

@@ -20,8 +20,8 @@ import { chatEmailOn, notifyUsers } from "../lib/notifications";
 import { logger } from "../lib/logger";
 import { msg, recipientLocale } from "../i18n";
 import { logPlatformAction } from "../lib/auditLog";
-import { becameOwner, OWNS_SCHOOL, refuseOwnerDemotion, refuseParentRole, SEVERAL_ROLES } from "../lib/ownerRole";
-import { clearTestMode, closeOpenInvitations, isMembershipRole, removeMembership, setMemberRole, unassignFromSchoolCourses, upsertMembership, schoolMemberRoles, sortRoles, type MembershipRole } from "../lib/memberships";
+import { becameOwner, gotAnotherRole, OWNS_SCHOOL, refuseOwnerDemotion, refuseParentRole, SEVERAL_ROLES } from "../lib/ownerRole";
+import { clearTestMode, closeOpenInvitations, isMembershipRole, removeMembership, setMemberRole, unassignFromSchoolCourses, onlyRole, schoolMemberRoles, sortRoles, type MembershipRole } from "../lib/memberships";
 import { studentLimit } from "../lib/platformLimits";
 import { otherSchoolsOf, refuseIfOwnerAccount, schoolRoleOf, schoolRolesOf, tenantLookupFailed, type SchoolRole, rolesHeldIn, rolesHeldInBy } from "../lib/tenant";
 import { invalidateCachedProfile } from "../lib/profileCache";
@@ -1105,6 +1105,10 @@ router.patch("/users/:id/role", requireAuth, async (req: AuthenticatedRequest, r
       changedFrom = await setMemberRole(id, req.schoolId!, role);
     } catch (err) {
       // Became the owner a moment ago (a transfer accepted just now).
+      if (gotAnotherRole(err)) {
+        res.status(409).json(SEVERAL_ROLES);
+        return;
+      }
       if (becameOwner(err)) {
         res.status(403).json({ error: "The school owner's role can't be changed. The owner can transfer ownership first.", code: "owner_role" });
         return;
@@ -1156,6 +1160,10 @@ router.patch("/users/:id/role", requireAuth, async (req: AuthenticatedRequest, r
         return;
       }
     } catch (err) {
+      if (gotAnotherRole(err)) {
+        res.status(409).json(SEVERAL_ROLES);
+        return;
+      }
       if (becameOwner(err)) {
         res.status(409).json(OWNS_SCHOOL);
         return;
@@ -1196,7 +1204,7 @@ router.patch("/users/:id/role", requireAuth, async (req: AuthenticatedRequest, r
 
   // The role is the one they hold in their active school; keep that
   // school's membership in step (a super admin is never a member).
-  if (data.school_id && role !== "super_admin") await upsertMembership(id, data.school_id as string, role);
+  if (data.school_id && isMembershipRole(role)) await onlyRole(id, data.school_id as string, role);
   // No longer teaching staff there: not the teacher of that school's courses
   // either (the same as for a member working elsewhere, above). They stayed
   // the teacher of record: named on the course, sent its teacher notices.

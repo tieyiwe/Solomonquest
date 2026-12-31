@@ -124,6 +124,11 @@ begin
    where user_id = p_user and school_id = p_school
      for update;
   v_member := found;
+  -- Only for someone with one role: a second one given a moment ago would be
+  -- taken away with nobody having seen it (sq_set_member_roles sets them all).
+  if (select count(*) from public.school_member_roles where user_id = p_user and school_id = p_school) > 1 then
+    raise exception 'several_roles';
+  end if;
   if not v_member then
     -- Working here without a membership row (older data): the profile counts.
     if v_current.school_id is distinct from p_school then
@@ -140,6 +145,15 @@ begin
   -- Their active role too, only while this is the school they are working in.
   update public.profiles set role = p_role
    where id = p_user and school_id = p_school and role is distinct from p_role;
+  -- Neither a student nor staff any more: their classes end, as in
+  -- sq_set_member_roles (their grades and work stay).
+  if p_role not in ('student', 'staff') and v_old is distinct from p_role then
+    update public.course_enrollments e set status = 'dropped'
+      from public.courses c
+     where c.id = e.course_id and c.school_id = p_school and e.student_id = p_user and e.status = 'active';
+    delete from public.chat_channel_members m using public.chat_channels c
+     where c.id = m.channel_id and c.school_id = p_school and c.type = 'program' and m.user_id = p_user;
+  end if;
   -- "Their role is now X" means X and nothing else (several-roles.sql).
   delete from public.school_member_roles where user_id = p_user and school_id = p_school and role <> p_role;
   return coalesce(v_old, '');

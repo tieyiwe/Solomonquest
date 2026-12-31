@@ -1038,6 +1038,8 @@ select * from (values
     and (select count(*) = 3 from (values (to_regprocedure('public.sq_switch_role(uuid, uuid, text)')), (to_regprocedure('public.sq_add_member_role(uuid, uuid, text, boolean)')),
           (to_regprocedure('public.sq_set_member_roles(uuid, uuid, text[], text[], jsonb, text[], uuid)'))) f(fn)
          where fn is not null and not has_function_privilege('anon', fn, 'execute') and not has_function_privilege('authenticated', fn, 'execute'))
+    and coalesce((select prosrc like '%sq-ends-with-the-role%' from pg_proc where oid = to_regprocedure('public.sq_set_member_roles(uuid, uuid, text[], text[], jsonb, text[], uuid)')), false)
+    and coalesce((select prosrc like '%several_roles%' from pg_proc where oid = to_regprocedure('public.sq_set_member_role(uuid, uuid, text, boolean)')), false)
     and to_regprocedure('public.activity_totals(uuid, date, date)') is not null
     and to_regclass('public.user_activity_days_user_school_role_day_key') is not null and to_regclass('public.user_activity_days_user_school_day_key') is null)
   , ('several-roles.sql: the functions that asked for "the" role look at every role held, and the live door at what was chosen for the person (false: an older file was run again, run several-roles.sql once more)',
