@@ -85,10 +85,10 @@
    "evidence": "docs/sweeps/2026-12-29.md: read completely"
   },
   "artifacts/api-server/src/lib/admissionApproval.ts": {
-   "date": "2026-12-29",
+   "date": "2026-12-31",
    "how": "attacked",
-   "hash": "51532428563d",
-   "evidence": "docs/sweeps/2026-12-29.md: read completely, then attacked (own tests: double presses, two servers, stops after each write, wrong people, late payments)"
+   "hash": "2ac56171286c",
+   "evidence": "2026-12-31 roles: suites several-roles, teacher-invites, people-counts, help, giving, platform, role-permissions"
   },
   "artifacts/api-server/src/lib/admissionEmail.ts": {
    "date": "2026-12-29",
@@ -109,10 +109,10 @@
    "evidence": "docs/sweeps/2026-12-29.md: read completely, then attacked (own tests: double presses, two servers, stops after each write, wrong people, late payments)"
   },
   "artifacts/api-server/src/lib/admissions.ts": {
-   "date": "2026-12-29",
-   "how": "attacked",
-   "hash": "667d6e6a9291",
-   "evidence": "docs/sweeps/2026-12-29.md: read completely, then attacked (own tests: double presses, two servers, stops after each write, wrong people, late payments)"
+   "date": "2026-12-31",
+   "how": "tested",
+   "hash": "417a7bae9d1c",
+   "evidence": "2026-12-31 roles: suites several-roles, people-counts, role-permissions, notifications; ui roles used and roles live"
   },
   "artifacts/api-server/src/lib/admissionsAlerts.ts": {
    "date": "2026-12-28",
@@ -247,10 +247,10 @@
    "evidence": "docs/sweeps/2026-12-29.md: read completely"
   },
   "artifacts/api-server/src/lib/courseAccess.ts": {
-   "date": "2026-12-29",
-   "how": "attacked",
-   "hash": "4a1fc3475956",
-   "evidence": "docs/sweeps/2026-12-29.md: read completely, then attacked (own tests: double presses, two servers, stops after each write, wrong people, late payments)"
+   "date": "2026-12-31",
+   "how": "tested",
+   "hash": "8737f03dd764",
+   "evidence": "2026-12-31 roles: suites several-roles, people-counts, role-permissions, notifications; ui roles used and roles live"
   },
   "artifacts/api-server/src/lib/courseLeavers.ts": {
    "date": "2026-12-29",
@@ -451,10 +451,10 @@
    "evidence": "docs/sweeps/2026-12-29.md: read completely"
   },
   "artifacts/api-server/src/lib/memberships.ts": {
-   "date": "2026-12-29",
+   "date": "2026-12-31",
    "how": "attacked",
-   "hash": "fa90bfa93d91",
-   "evidence": "docs/sweeps/2026-12-29.md: read completely, then attacked (own tests: double presses, two servers, stops after each write, wrong people, late payments)"
+   "hash": "2aa21f69988b",
+   "evidence": "2026-12-31 roles: suites several-roles, teacher-invites, people-counts, help, giving, platform, role-permissions"
   },
   "artifacts/api-server/src/lib/moneyOwed.ts": {
    "date": "2026-12-29",
@@ -481,10 +481,10 @@
    "evidence": "docs/sweeps/2026-12-29.md: read completely"
   },
   "artifacts/api-server/src/lib/notifications.ts": {
-   "date": "2026-12-29",
-   "how": "read",
-   "hash": "078b602969b8",
-   "evidence": "docs/sweeps/2026-12-29.md: read completely"
+   "date": "2026-12-31",
+   "how": "attacked",
+   "hash": "93d93653ac99",
+   "evidence": "2026-12-31 roles: suites several-roles, teacher-invites, people-counts, help, giving, platform, role-permissions"
   },
   "artifacts/api-server/src/lib/notifyAudience.ts": {
    "date": "2026-12-29",
@@ -498,6 +498,12 @@
    "hash": "4994fdbb2768",
    "evidence": "docs/sweeps/2026-12-29.md: read completely"
   },
+  "artifacts/api-server/src/lib/ownRecords.ts": {
+   "date": "2026-12-31",
+   "how": "attacked",
+   "hash": "07591ad319bc",
+   "evidence": "2026-12-31 roles: suites several-roles, teacher-invites, people-counts, help, giving, platform, role-permissions"
+  },
   "artifacts/api-server/src/lib/ownerPowers.ts": {
    "date": "2026-12-29",
    "how": "read",
@@ -505,16 +511,16 @@
    "evidence": "docs/sweeps/2026-12-29.md: read completely"
   },
   "artifacts/api-server/src/lib/ownerRole.ts": {
-   "date": "2026-12-29",
-   "how": "read",
-   "hash": "83bb80722ad6",
-   "evidence": "docs/sweeps/2026-12-29.md: read completely"
+   "date": "2026-12-31",
+   "how": "attacked",
+   "hash": "8e3b4d7fd477",
+   "evidence": "2026-12-31 roles: suites several-roles, teacher-invites, people-counts, help, giving, platform, role-permissions"
   },
   "artifacts/api-server/src/lib/parentBooks.ts": {
-   "date": "2026-12-29",
-   "how": "read",
-   "hash": "3759be4c9113",
-   "evidence": "docs/sweeps/2026-12-29.md: read completely"
+   "date": "2026-12-31",
+   "how": "attacked",
+   "hash": "64d687c704c2",
+   "evidence": "2026-12-31 roles: suites several-roles, teacher-invites, people-counts, help, giving, platform, role-permissions"
   },
   "artifacts/api-server/src/lib/parentDigest.ts": {
    "date": "2026-12-29",
@@ -545,6 +551,12 @@
    "how": "attacked",
    "hash": "638f603df357",
    "evidence": "docs/sweeps/2026-12-29.md: read completely, then attacked (own tests: double presses, two servers, stops after each write, wrong people, late payments)"
+  },
+  "artifacts/api-server/src/lib/peopleWatch.ts": {
+   "date": "2026-12-31",
+   "how": "tested",
+   "hash": "d54d4fd07676",
+   "evidence": "2026-12-31 roles: suites several-roles, people-counts, role-permissions, notifications; ui roles used and roles live"
   },
   "artifacts/api-server/src/lib/personFiles.ts": {
    "date": "2026-12-29",
@@ -661,10 +673,10 @@
    "evidence": "docs/sweeps/2026-12-24.md: suites db-down, records, public"
   },
   "artifacts/api-server/src/lib/reminderDispatcher.ts": {
-   "date": "2026-12-29",
-   "how": "read",
-   "hash": "d45240534c41",
-   "evidence": "docs/sweeps/2026-12-29.md: read completely"
+   "date": "2026-12-31",
+   "how": "tested",
+   "hash": "7261b8a76376",
+   "evidence": "2026-12-31 roles: suites several-roles, people-counts, role-permissions, notifications; ui roles used and roles live"
   },
   "artifacts/api-server/src/lib/reservedSlugs.ts": {
    "date": "2026-12-29",
@@ -805,10 +817,10 @@
    "evidence": "docs/sweeps/2026-12-29.md: read completely"
   },
   "artifacts/api-server/src/lib/submissionCopies.ts": {
-   "date": "2026-12-29",
-   "how": "read",
-   "hash": "8b76df1798c0",
-   "evidence": "docs/sweeps/2026-12-29.md: read completely"
+   "date": "2026-12-31",
+   "how": "tested",
+   "hash": "f38aa81eccf9",
+   "evidence": "2026-12-31 roles: suites several-roles, people-counts, role-permissions, notifications; ui roles used and roles live"
   },
   "artifacts/api-server/src/lib/supabase.ts": {
    "date": "2026-12-29",
@@ -822,11 +834,17 @@
    "hash": "499aae45a588",
    "evidence": "docs/sweeps/2026-12-27.md; tests/realstack/suites"
   },
+  "artifacts/api-server/src/lib/teacherInvites.ts": {
+   "date": "2026-12-31",
+   "how": "attacked",
+   "hash": "f1a3b622e3fa",
+   "evidence": "2026-12-31 roles: suites several-roles, teacher-invites, people-counts, help, giving, platform, role-permissions"
+  },
   "artifacts/api-server/src/lib/tenant.ts": {
-   "date": "2026-12-29",
-   "how": "read",
-   "hash": "e3ae4877b0c8",
-   "evidence": "docs/sweeps/2026-12-29.md: read completely"
+   "date": "2026-12-31",
+   "how": "attacked",
+   "hash": "d3cf85030858",
+   "evidence": "2026-12-31 roles: suites several-roles, teacher-invites, people-counts, help, giving, platform, role-permissions"
   },
   "artifacts/api-server/src/lib/testerLimits.ts": {
    "date": "2026-12-29",
@@ -973,10 +991,10 @@
    "evidence": "docs/sweeps/2026-12-29.md: every GET as 14 kinds of account, every write as the wrong people (92 writes never succeeded, only their refusals seen)"
   },
   "artifacts/api-server/src/routes/admission-payments.ts": {
-   "date": "2026-12-29",
+   "date": "2026-12-31",
    "how": "tested",
-   "hash": "0740b1445dc9",
-   "evidence": "docs/sweeps/2026-12-29.md: every GET as 14 kinds of account, every write as the wrong people (92 writes never succeeded, only their refusals seen)"
+   "hash": "42ae34ebb61a",
+   "evidence": "2026-12-31 roles: suites several-roles, people-counts, role-permissions, notifications; ui roles used and roles live"
   },
   "artifacts/api-server/src/routes/admissions.ts": {
    "date": "2026-12-29",
@@ -991,16 +1009,16 @@
    "evidence": "docs/sweeps/2026-12-29.md: read completely, and attacked with new tests"
   },
   "artifacts/api-server/src/routes/analytics.ts": {
-   "date": "2026-12-29",
+   "date": "2026-12-31",
    "how": "tested",
-   "hash": "249dfd6555d7",
-   "evidence": "docs/sweeps/2026-12-29.md: every GET as 14 kinds of account, every write as the wrong people (92 writes never succeeded, only their refusals seen)"
+   "hash": "3d9cffb63c15",
+   "evidence": "2026-12-31 roles: suites several-roles, people-counts, role-permissions, notifications; ui roles used and roles live"
   },
   "artifacts/api-server/src/routes/announcements.ts": {
-   "date": "2026-12-29",
-   "how": "attacked",
-   "hash": "b9b1c65f6ccc",
-   "evidence": "docs/sweeps/2026-12-29.md: read completely, and attacked with new tests"
+   "date": "2026-12-31",
+   "how": "tested",
+   "hash": "d3d98f98a810",
+   "evidence": "2026-12-31 roles: suites several-roles, people-counts, role-permissions, notifications; ui roles used and roles live"
   },
   "artifacts/api-server/src/routes/applications.ts": {
    "date": "2026-12-29",
@@ -1021,10 +1039,10 @@
    "evidence": "docs/sweeps/2026-12-29.md: every GET as 14 kinds of account, every write as the wrong people (92 writes never succeeded, only their refusals seen)"
   },
   "artifacts/api-server/src/routes/attendance.ts": {
-   "date": "2026-12-29",
-   "how": "attacked",
-   "hash": "74ed40125fcc",
-   "evidence": "docs/sweeps/2026-12-29.md: read completely, and attacked with new tests"
+   "date": "2026-12-31",
+   "how": "tested",
+   "hash": "a7de626dc4bd",
+   "evidence": "2026-12-31 roles: suites several-roles, people-counts, role-permissions, notifications; ui roles used and roles live"
   },
   "artifacts/api-server/src/routes/auth.ts": {
    "date": "2026-12-29",
@@ -1039,10 +1057,10 @@
    "evidence": "docs/sweeps/2026-12-29.md: every GET as 14 kinds of account, every write as the wrong people (92 writes never succeeded, only their refusals seen)"
   },
   "artifacts/api-server/src/routes/bulk-import.ts": {
-   "date": "2026-12-29",
+   "date": "2026-12-31",
    "how": "attacked",
-   "hash": "1c6cbbb4b3d8",
-   "evidence": "docs/sweeps/2026-12-29.md: read completely, and attacked with new tests"
+   "hash": "4931e9edbee8",
+   "evidence": "2026-12-31 roles: suites several-roles, teacher-invites, people-counts, help, giving, platform, role-permissions"
   },
   "artifacts/api-server/src/routes/calendar.ts": {
    "date": "2026-12-29",
@@ -1063,10 +1081,10 @@
    "evidence": "docs/sweeps/2026-12-29.md: read completely, and attacked with new tests"
   },
   "artifacts/api-server/src/routes/chat.ts": {
-   "date": "2026-12-29",
-   "how": "attacked",
-   "hash": "76ce9827052a",
-   "evidence": "docs/sweeps/2026-12-29.md: read completely, and attacked with new tests"
+   "date": "2026-12-31",
+   "how": "tested",
+   "hash": "b6527fb94c2c",
+   "evidence": "2026-12-31 roles: suites several-roles, people-counts, role-permissions, notifications; ui roles used and roles live"
   },
   "artifacts/api-server/src/routes/course-modules.ts": {
    "date": "2026-12-29",
@@ -1087,10 +1105,10 @@
    "evidence": "docs/sweeps/2026-12-29.md: every GET as 14 kinds of account, every write as the wrong people (92 writes never succeeded, only their refusals seen)"
   },
   "artifacts/api-server/src/routes/dashboard.ts": {
-   "date": "2026-12-29",
-   "how": "attacked",
-   "hash": "81a2c5c5346b",
-   "evidence": "docs/sweeps/2026-12-29.md: read completely, and attacked with new tests"
+   "date": "2026-12-31",
+   "how": "tested",
+   "hash": "e4888492f9f8",
+   "evidence": "2026-12-31 roles: suites several-roles, people-counts, role-permissions, notifications; ui roles used and roles live"
   },
   "artifacts/api-server/src/routes/deleted-work.ts": {
    "date": "2026-12-29",
@@ -1123,10 +1141,10 @@
    "evidence": "docs/sweeps/2026-12-29.md: read completely, and attacked with new tests"
   },
   "artifacts/api-server/src/routes/giving.ts": {
-   "date": "2026-12-29",
+   "date": "2026-12-31",
    "how": "attacked",
-   "hash": "305cf8d94887",
-   "evidence": "docs/sweeps/2026-12-29.md: read completely, and attacked with new tests"
+   "hash": "8e5c00f11843",
+   "evidence": "2026-12-31 roles: suites several-roles, teacher-invites, people-counts, help, giving, platform, role-permissions"
   },
   "artifacts/api-server/src/routes/grading.ts": {
    "date": "2026-12-29",
@@ -1165,10 +1183,10 @@
    "evidence": "docs/sweeps/2026-12-29.md: every GET as 14 kinds of account, every write as the wrong people (92 writes never succeeded, only their refusals seen)"
   },
   "artifacts/api-server/src/routes/invitations.ts": {
-   "date": "2026-12-29",
+   "date": "2026-12-31",
    "how": "attacked",
-   "hash": "8f2d9e916f0c",
-   "evidence": "docs/sweeps/2026-12-29.md: read completely, and attacked with new tests"
+   "hash": "e18e29c20c37",
+   "evidence": "2026-12-31 roles: suites several-roles, teacher-invites, people-counts, help, giving, platform, role-permissions"
   },
   "artifacts/api-server/src/routes/late-work.ts": {
    "date": "2026-12-29",
@@ -1181,6 +1199,12 @@
    "how": "attacked",
    "hash": "4249faa4d9e1",
    "evidence": "docs/sweeps/2026-12-29.md: read completely, and attacked with new tests"
+  },
+  "artifacts/api-server/src/routes/member-roles.ts": {
+   "date": "2026-12-31",
+   "how": "attacked",
+   "hash": "937dac787a83",
+   "evidence": "2026-12-31 roles: suites several-roles, teacher-invites, people-counts, help, giving, platform, role-permissions"
   },
   "artifacts/api-server/src/routes/messages.ts": {
    "date": "2026-12-29",
@@ -1267,10 +1291,10 @@
    "evidence": "docs/sweeps/2026-12-29.md: every GET as 14 kinds of account, every write as the wrong people (92 writes never succeeded, only their refusals seen)"
   },
   "artifacts/api-server/src/routes/platform-team.ts": {
-   "date": "2026-12-29",
-   "how": "tested",
-   "hash": "6f8a3c4c88c3",
-   "evidence": "docs/sweeps/2026-12-29.md: every GET as 14 kinds of account, every write as the wrong people (92 writes never succeeded, only their refusals seen)"
+   "date": "2026-12-31",
+   "how": "attacked",
+   "hash": "b35a059c5191",
+   "evidence": "2026-12-31 roles: suites several-roles, teacher-invites, people-counts, help, giving, platform, role-permissions"
   },
   "artifacts/api-server/src/routes/platform-view.ts": {
    "date": "2026-12-29",
@@ -1291,10 +1315,10 @@
    "evidence": "docs/sweeps/2026-12-29.md: every GET as 14 kinds of account, every write as the wrong people (92 writes never succeeded, only their refusals seen)"
   },
   "artifacts/api-server/src/routes/progress-reports.ts": {
-   "date": "2026-12-29",
+   "date": "2026-12-31",
    "how": "tested",
-   "hash": "a02c109e464c",
-   "evidence": "docs/sweeps/2026-12-29.md: every GET as 14 kinds of account, every write as the wrong people (92 writes never succeeded, only their refusals seen)"
+   "hash": "7d9f0c072001",
+   "evidence": "2026-12-31 roles: suites several-roles, people-counts, role-permissions, notifications; ui roles used and roles live"
   },
   "artifacts/api-server/src/routes/question-banks.ts": {
    "date": "2026-12-29",
@@ -1327,10 +1351,10 @@
    "evidence": "docs/sweeps/2026-12-29.md: read completely, and attacked with new tests"
   },
   "artifacts/api-server/src/routes/school-resources.ts": {
-   "date": "2026-12-29",
+   "date": "2026-12-31",
    "how": "tested",
-   "hash": "8020ccda0fe3",
-   "evidence": "docs/sweeps/2026-12-29.md: every GET as 14 kinds of account, every write as the wrong people (92 writes never succeeded, only their refusals seen)"
+   "hash": "bee07882105c",
+   "evidence": "2026-12-31 roles: suites several-roles, people-counts, role-permissions, notifications; ui roles used and roles live"
   },
   "artifacts/api-server/src/routes/schools.ts": {
    "date": "2026-12-29",
@@ -1411,16 +1435,16 @@
    "evidence": "docs/sweeps/2026-12-29.md: read completely, and attacked with new tests"
   },
   "artifacts/api-server/src/routes/tuition.ts": {
-   "date": "2026-12-29",
+   "date": "2026-12-31",
    "how": "tested",
-   "hash": "27f1c96f13ab",
-   "evidence": "docs/sweeps/2026-12-29.md: every GET as 14 kinds of account, every write as the wrong people (92 writes never succeeded, only their refusals seen)"
+   "hash": "0615ffec8ca7",
+   "evidence": "2026-12-31 roles: suites several-roles, people-counts, role-permissions, notifications; ui roles used and roles live"
   },
   "artifacts/api-server/src/routes/users.ts": {
-   "date": "2026-12-29",
+   "date": "2026-12-31",
    "how": "attacked",
-   "hash": "19304d7d0816",
-   "evidence": "docs/sweeps/2026-12-29.md: read completely, and attacked with new tests"
+   "hash": "bff4bd96db1e",
+   "evidence": "2026-12-31 roles: suites several-roles, teacher-invites, people-counts, help, giving, platform, role-permissions"
   },
   "artifacts/api-server/src/routes/video-links.ts": {
    "date": "2026-12-29",
@@ -1441,10 +1465,10 @@
    "evidence": "docs/sweeps/2026-12-29.md: read completely, and attacked with new tests"
   },
   "artifacts/api-server/src/routes/zelle.ts": {
-   "date": "2026-12-29",
+   "date": "2026-12-31",
    "how": "attacked",
-   "hash": "2a4176390da3",
-   "evidence": "docs/sweeps/2026-12-29.md: read completely, and attacked with new tests"
+   "hash": "056aca73d464",
+   "evidence": "2026-12-31 roles: suites several-roles, teacher-invites, people-counts, help, giving, platform, role-permissions"
   },
   "artifacts/solomonquest/src/App.tsx": {
    "date": "2026-12-28",
@@ -1523,6 +1547,12 @@
    "how": "read",
    "hash": "e89ff3445b95",
    "evidence": "docs/sweeps/2026-12-29.md: changed in this sweep, read by the lead or a helper"
+  },
+  "artifacts/solomonquest/src/components/admin/InviteCourses.tsx": {
+   "date": "2026-12-31",
+   "how": "tested",
+   "hash": "6717b9a6d6e8",
+   "evidence": "2026-12-31 roles: suites several-roles, people-counts, role-permissions, notifications; ui roles used and roles live"
   },
   "artifacts/solomonquest/src/components/admissions/AdmissionPaymentPanel.tsx": {
    "date": "2026-12-29",
@@ -1668,6 +1698,12 @@
    "hash": "56f6dc5d781b",
    "evidence": "docs/sweeps/2026-12-27.md; tests/ui/forms.mjs and reach.mjs for part of them"
   },
+  "artifacts/solomonquest/src/components/layout/FeatureOff.tsx": {
+   "date": "2026-12-31",
+   "how": "tested",
+   "hash": "521d7296f742",
+   "evidence": "2026-12-31 roles: suites several-roles, people-counts, role-permissions, notifications; ui roles used and roles live"
+  },
   "artifacts/solomonquest/src/components/layout/MobileAppBar.tsx": {
    "date": "2026-12-28",
    "how": "read",
@@ -1687,10 +1723,10 @@
    "evidence": "docs/sweeps/2026-12-27.md; tests/ui/forms.mjs and reach.mjs for part of them"
   },
   "artifacts/solomonquest/src/components/layout/ProtectedRoute.tsx": {
-   "date": "2026-12-29",
-   "how": "read",
-   "hash": "e1b96bf3622c",
-   "evidence": "docs/sweeps/2026-12-29.md: changed in this sweep, read by the lead or a helper"
+   "date": "2026-12-31",
+   "how": "tested",
+   "hash": "08d00f3ca06f",
+   "evidence": "2026-12-31 roles: suites several-roles, people-counts, role-permissions, notifications; ui roles used and roles live"
   },
   "artifacts/solomonquest/src/components/layout/PublicLayout.tsx": {
    "date": "2026-12-28",
@@ -1812,11 +1848,47 @@
    "hash": "fe85a16250f4",
    "evidence": "docs/sweeps/2026-12-29.md: changed in this sweep, read by the lead or a helper"
   },
+  "artifacts/solomonquest/src/components/roles/PermissionSwitches.tsx": {
+   "date": "2026-12-31",
+   "how": "tested",
+   "hash": "ce7b3ebe222d",
+   "evidence": "2026-12-31 roles: suites several-roles, people-counts, role-permissions, notifications; ui roles used and roles live"
+  },
+  "artifacts/solomonquest/src/components/roles/RolePermissions.tsx": {
+   "date": "2026-12-31",
+   "how": "tested",
+   "hash": "f66e11cdbd65",
+   "evidence": "2026-12-31 roles: suites several-roles, people-counts, role-permissions, notifications; ui roles used and roles live"
+  },
+  "artifacts/solomonquest/src/components/roles/RoleSwitch.tsx": {
+   "date": "2026-12-31",
+   "how": "tested",
+   "hash": "e7c62dc55125",
+   "evidence": "2026-12-31 roles: suites several-roles, people-counts, role-permissions, notifications; ui roles used and roles live"
+  },
+  "artifacts/solomonquest/src/components/roles/RolesDialog.tsx": {
+   "date": "2026-12-31",
+   "how": "tested",
+   "hash": "0f3e58e68a47",
+   "evidence": "2026-12-31 roles: suites several-roles, people-counts, role-permissions, notifications; ui roles used and roles live"
+  },
+  "artifacts/solomonquest/src/components/schools/SchoolChangeWatcher.tsx": {
+   "date": "2026-12-31",
+   "how": "tested",
+   "hash": "b26e7470b747",
+   "evidence": "2026-12-31 roles: suites several-roles, people-counts, role-permissions, notifications; ui roles used and roles live"
+  },
   "artifacts/solomonquest/src/components/search/GlobalSearch.tsx": {
    "date": "2026-12-29",
    "how": "read",
    "hash": "2339736d9aa8",
    "evidence": "docs/sweeps/2026-12-29.md: changed in this sweep, read by the lead or a helper"
+  },
+  "artifacts/solomonquest/src/components/search/useNavIndex.ts": {
+   "date": "2026-12-31",
+   "how": "tested",
+   "hash": "c36ea301ad37",
+   "evidence": "2026-12-31 roles: suites several-roles, people-counts, role-permissions, notifications; ui roles used and roles live"
   },
   "artifacts/solomonquest/src/components/tour/TourOverlay.tsx": {
    "date": "2026-12-29",
@@ -1853,6 +1925,12 @@
    "how": "read",
    "hash": "093d5bf1d571",
    "evidence": "docs/sweeps/2026-12-29.md: changed in this sweep, read by the lead or a helper"
+  },
+  "artifacts/solomonquest/src/lib/activeSchool.ts": {
+   "date": "2026-12-31",
+   "how": "tested",
+   "hash": "92efce7d93c3",
+   "evidence": "2026-12-31 roles: suites several-roles, people-counts, role-permissions, notifications; ui roles used and roles live"
   },
   "artifacts/solomonquest/src/lib/attendance.ts": {
    "date": "2026-12-29",
@@ -1902,6 +1980,12 @@
    "hash": "e721d268cf8d",
    "evidence": "docs/sweeps/2026-12-29.md: changed in this sweep, read by the lead or a helper"
   },
+  "artifacts/solomonquest/src/lib/navIndex.ts": {
+   "date": "2026-12-31",
+   "how": "tested",
+   "hash": "0822546aac9b",
+   "evidence": "2026-12-31 roles: suites several-roles, people-counts, role-permissions, notifications; ui roles used and roles live"
+  },
   "artifacts/solomonquest/src/lib/numberBox.ts": {
    "date": "2026-12-29",
    "how": "read",
@@ -1914,11 +1998,17 @@
    "hash": "5df4c2170606",
    "evidence": "docs/sweeps/2026-12-27.md; tests/ui/forms.mjs and reach.mjs for part of them"
   },
+  "artifacts/solomonquest/src/lib/roleFeatures.ts": {
+   "date": "2026-12-31",
+   "how": "tested",
+   "hash": "fd813da7d582",
+   "evidence": "2026-12-31 roles: suites several-roles, people-counts, role-permissions, notifications; ui roles used and roles live"
+  },
   "artifacts/solomonquest/src/lib/saveMark.ts": {
-   "date": "2026-12-29",
-   "how": "read",
-   "hash": "2f890d72207f",
-   "evidence": "docs/sweeps/2026-12-29.md: changed in this sweep, read by the lead or a helper"
+   "date": "2026-12-31",
+   "how": "tested",
+   "hash": "c4918a953976",
+   "evidence": "2026-12-31 roles: suites several-roles, people-counts, role-permissions, notifications; ui roles used and roles live"
   },
   "artifacts/solomonquest/src/lib/schoolSwitch.ts": {
    "date": "2026-12-29",
@@ -1951,10 +2041,10 @@
    "evidence": "docs/sweeps/2026-12-27.md; tests/ui/forms.mjs and reach.mjs for part of them"
   },
   "artifacts/solomonquest/src/lib/viewOnly.ts": {
-   "date": "2026-12-28",
-   "how": "read",
-   "hash": "4092f64b4726",
-   "evidence": "docs/sweeps/2026-12-27.md; tests/ui/forms.mjs and reach.mjs for part of them"
+   "date": "2026-12-31",
+   "how": "tested",
+   "hash": "443d7cf3b181",
+   "evidence": "2026-12-31 roles: suites several-roles, people-counts, role-permissions, notifications; ui roles used and roles live"
   },
   "artifacts/solomonquest/src/lib/waitlist.ts": {
    "date": "2026-12-29",
@@ -2125,10 +2215,10 @@
    "evidence": "docs/sweeps/2026-12-29.md: opened as every role in the browser walk, also with every read failing"
   },
   "artifacts/solomonquest/src/pages/admin/AdminUsers.tsx": {
-   "date": "2026-12-29",
+   "date": "2026-12-31",
    "how": "tested",
-   "hash": "e4e60c5bea40",
-   "evidence": "docs/sweeps/2026-12-29.md: opened as every role in the browser walk, also with every read failing"
+   "hash": "1e46323383df",
+   "evidence": "2026-12-31 roles: suites several-roles, people-counts, role-permissions, notifications; ui roles used and roles live"
   },
   "artifacts/solomonquest/src/pages/admin/AdminWaitlist.tsx": {
    "date": "2026-12-29",
@@ -2143,10 +2233,10 @@
    "evidence": "docs/sweeps/2026-12-29.md: opened as every role in the browser walk, also with every read failing"
   },
   "artifacts/solomonquest/src/pages/auth/AcceptInvitePage.tsx": {
-   "date": "2026-12-29",
+   "date": "2026-12-31",
    "how": "tested",
-   "hash": "29faebdf7bb8",
-   "evidence": "docs/sweeps/2026-12-29.md: opened as every role in the browser walk, also with every read failing"
+   "hash": "bb66a2e5a9c4",
+   "evidence": "2026-12-31 roles: suites several-roles, people-counts, role-permissions, notifications; ui roles used and roles live"
   },
   "artifacts/solomonquest/src/pages/auth/Login.tsx": {
    "date": "2026-12-29",
@@ -2491,16 +2581,16 @@
    "evidence": "docs/sweeps/2026-12-29.md: opened as every role in the browser walk, also with every read failing"
   },
   "artifacts/solomonquest/src/pages/teacher/TeacherAttendance.tsx": {
-   "date": "2026-12-29",
+   "date": "2026-12-31",
    "how": "tested",
-   "hash": "9f26ac8401e6",
-   "evidence": "docs/sweeps/2026-12-29.md: opened as every role in the browser walk, also with every read failing"
+   "hash": "0cbc5f277178",
+   "evidence": "2026-12-31 roles: suites several-roles, people-counts, role-permissions, notifications; ui roles used and roles live"
   },
   "artifacts/solomonquest/src/pages/teacher/TeacherCourseDetail.tsx": {
-   "date": "2026-12-29",
+   "date": "2026-12-31",
    "how": "tested",
-   "hash": "b65de69f07e9",
-   "evidence": "docs/sweeps/2026-12-29.md: opened as every role in the browser walk, also with every read failing"
+   "hash": "321fd5eb4da3",
+   "evidence": "2026-12-31 roles: suites several-roles, people-counts, role-permissions, notifications; ui roles used and roles live"
   },
   "artifacts/solomonquest/src/pages/teacher/TeacherGradebook.tsx": {
    "date": "2026-12-29",
@@ -2515,10 +2605,10 @@
    "evidence": "docs/sweeps/2026-12-29.md: opened as every role in the browser walk, also with every read failing"
   },
   "artifacts/solomonquest/src/pages/teacher/TeacherQuizBuilder.tsx": {
-   "date": "2026-12-29",
+   "date": "2026-12-31",
    "how": "tested",
-   "hash": "4c6f82b426c9",
-   "evidence": "docs/sweeps/2026-12-29.md: opened as every role in the browser walk, also with every read failing"
+   "hash": "fa41a737569d",
+   "evidence": "2026-12-31 roles: suites several-roles, people-counts, role-permissions, notifications; ui roles used and roles live"
   },
   "artifacts/solomonquest/src/pages/teacher/TeacherReminders.tsx": {
    "date": "2026-12-29",
@@ -2743,10 +2833,10 @@
    "evidence": "docs/sweeps/2026-12-29.md: every SQL file run again over real, later data (restore drill)"
   },
   "membership-lifecycle.sql": {
-   "date": "2026-12-29",
-   "how": "tested",
-   "hash": "1a1f75777444",
-   "evidence": "docs/sweeps/2026-12-29.md: every SQL file run again over real, later data (restore drill)"
+   "date": "2026-12-31",
+   "how": "attacked",
+   "hash": "4bdf42471352",
+   "evidence": "2026-12-31 roles: suites several-roles, teacher-invites, people-counts, help, giving, platform, role-permissions"
   },
   "notifications-delivery.sql": {
    "date": "2026-12-29",
@@ -2983,10 +3073,10 @@
    "evidence": "docs/sweeps/2026-12-29.md: every SQL file run again over real, later data (restore drill)"
   },
   "school-memberships.sql": {
-   "date": "2026-12-29",
-   "how": "tested",
-   "hash": "8c7bce882503",
-   "evidence": "docs/sweeps/2026-12-29.md: every SQL file run again over real, later data (restore drill)"
+   "date": "2026-12-31",
+   "how": "attacked",
+   "hash": "cd9d19529f91",
+   "evidence": "2026-12-31 roles: suites several-roles, teacher-invites, people-counts, help, giving, platform, role-permissions"
   },
   "school-money-records.sql": {
    "date": "2026-12-29",
@@ -3029,6 +3119,12 @@
    "how": "attacked",
    "hash": "c2e7d455cb2f",
    "evidence": "docs/sweeps/2026-12-29.md: rerun over real data, and tried with each person's own login"
+  },
+  "several-roles.sql": {
+   "date": "2026-12-31",
+   "how": "attacked",
+   "hash": "a77cf532990d",
+   "evidence": "2026-12-31 roles: suites several-roles, teacher-invites, people-counts, help, giving, platform, role-permissions"
   },
   "sponsorship-donations.sql": {
    "date": "2026-12-29",
@@ -3201,18 +3297,18 @@
   },
   "blind-review": {
    "what": "A helper reads code with no checklist and no hints, and says what looks wrong",
-   "last": "2026-12-29",
-   "result": "docs/sweeps/2026-12-29.md: three reviewers, 30 bugs, two of them account or server takeovers"
+   "last": "2026-12-31",
+   "result": "Roles sweep: a helper with no hints on several roles found five, one of them grade notices through a second role"
   },
   "browser-journeys": {
    "what": "Walk the main journeys as each role in a real browser, phone and desktop",
-   "last": "2026-12-29",
-   "result": "docs/sweeps/2026-12-29.md: every page as every role, also with nothing readable"
+   "last": "2026-12-31",
+   "result": "Roles sweep: roles used, roles live (30) and every switch off for four roles in a real browser"
   },
   "concurrency": {
    "what": "The same action many times at once",
-   "last": "2026-12-29",
-   "result": "docs/sweeps/2026-12-29.md: two servers, two markers: reminders, marks, refunds, digests"
+   "last": "2026-12-31",
+   "result": "Roles sweep: two admins, two roles, accept against cancel, approve against role change; lost privileges, courses taken by a refused change"
   },
   "cross-school-sweep": {
    "what": "Every route called with another school's and another person's ids",
@@ -3221,13 +3317,13 @@
   },
   "cut-after-each-write": {
    "what": "Stop the server after each write of a multi-step action, let an hour pass, run the hourly jobs, compare with an uninterrupted run",
-   "last": "2026-12-29",
-   "result": "docs/sweeps/2026-12-29.md: 14 actions, 11 bugs, then 8 in the repairs; suites cuts and repairs"
+   "last": "2026-12-31",
+   "result": "Roles sweep: whole cuts suite again (25/25); one failure on GitHub was the test joining a run already under way, proved by forcing it"
   },
   "docs-vs-app": {
    "what": "Do literally what each SOP and help page says and see if it happens",
-   "last": "2026-12-25",
-   "result": "docs/sweeps/2026-12-24.md: 12 how-tos done word for word: a button that doesn't exist, and a missing condition"
+   "last": "2026-12-31",
+   "result": "Roles sweep: 1,704 names of buttons and pages in help and SOPs compared with the app by script in four languages; 31 corrected"
   },
   "fact-consistency": {
    "what": "One person's figures compared on every page, file and letter that shows them",
@@ -3236,8 +3332,8 @@
   },
   "failure-injection": {
    "what": "Database, e-mail, storage, Stripe or translation slow, down or answering nonsense mid-action",
-   "last": "2026-12-29",
-   "result": "docs/sweeps/2026-12-29.md: 567 reads and 151 writes without a look at the error judged; every read failing on every page"
+   "last": "2026-12-31",
+   "result": "Roles sweep: refused and offline saves of switches and roles; a switch that looked saved"
   },
   "fallback-fonts": {
    "what": "Lay out every page with only a wide fallback font, as on a phone that can't load ours",
@@ -3271,8 +3367,8 @@
   },
   "old-client": {
    "what": "Yesterday's open tab or installed app against today's server, and the reverse during a deploy",
-   "last": "2026-12-25",
-   "result": "docs/sweeps/2026-12-24.md: app of 5c68856 against today's server and back: nothing broken"
+   "last": "2026-12-31",
+   "result": "Roles sweep: the new server on a database without several-roles.sql; admitting a teacher as a student replaced their role"
   },
   "outside-catalogue": {
    "what": "Compare the platform with public lists of weaknesses (OWASP, CWE) and recent incidents at other school platforms; pick kinds this file never mentions",
@@ -3291,8 +3387,8 @@
   },
   "random-walk": {
    "what": "Random valid actions by many people for a long time, checking after each that totals, memberships and access still hold",
-   "last": "2026-12-25",
-   "result": "docs/sweeps/2026-12-24.md: random sequences of payments, refunds and disputes, books compared with Stripe's stand-in"
+   "last": "2026-12-31",
+   "result": "Roles sweep: people-counts walks random role changes and checks totals after each (22/22); random clicking as five roles, 16 minutes, nothing"
   },
   "real-safari": {
    "what": "WebKit (iPhone) and Firefox instead of Chromium only",
@@ -3306,8 +3402,8 @@
   },
   "role-differential": {
    "what": "The same request as every role, answers compared side by side, every difference explained",
-   "last": "2026-12-29",
-   "result": "docs/sweeps/2026-12-29.md: every GET as 14 accounts, 277 writes: 2 bugs; suite isolation-shapes"
+   "last": "2026-12-31",
+   "result": "Roles sweep: every route of the area as each role and as one person with several, in use and not; six holes (own application, own prerequisite, program chat, teacher figures, course announcements)"
   },
   "screen-reader": {
    "what": "Use the app with keyboard and screen reader only",
@@ -3326,8 +3422,8 @@
   },
   "upgrade-rehearsal": {
    "what": "Run the new SQL on a database at the previous version with messy data in it",
-   "last": "2026-12-25",
-   "result": "docs/sweeps/2026-12-24.md: the 12 SQL files on a database at the owner's version, twice: same schema as a fresh one"
+   "last": "2026-12-31",
+   "result": "Roles sweep: messy database at 7927046 and at 9c2778d with only several-roles.sql: same schema as a fresh build, 143 rows true, nobody's role, class or link changed"
   }
  },
  "lessons": {
@@ -3808,7 +3904,38 @@
   "A test that keeps \"today\" from its start, or dates its rows at midnight": null,
   "An extra read on a page, with nothing said when it fails": null,
   "A CI step tied to a number that changes": null,
-  "A late answer that undoes a newer change on the screen": null
+  "A late answer that undoes a newer change on the screen": null,
+  "A notice sent to someone through another role they hold": null,
+  "\"Belongs to the school\" taken for \"is a parent (or student) here\"": null,
+  "\"Not for yourself\" that knows only account ids": null,
+  "\"Not for yourself\" judged by the account on the screen": null,
+  "An override flag as a way round the own-record rule": null,
+  "A rule moved to \"the role in use\" in the routes only": null,
+  "A closed area's figures inside another area's page": null,
+  "A cache refreshed under a key nobody reads": null,
+  "A message about a change that assumes who made it": null,
+  "A warning on one that is missing on many": null,
+  "\"What I expected\" that covers half the form": null,
+  "Rows per role counted as people": null,
+  "A dialog with a fixed header and footer on a small screen with large text": null,
+  "`profiles.role` read as \"the role they have\"": null,
+  "What a role gave, left behind on one of the paths that end it": null,
+  "A list without an order of its own": null,
+  "Taking back more than was given": null,
+  "Writing \"the\" role where roles are added": null,
+  "A list two people edit, saved whole": null,
+  "An heir chosen by rule who can't sign in": null,
+  "Things prepared before a refusal that was added later": null,
+  "A fallback for a database not updated yet that does more harm than the old version did": null,
+  "A batch refused for one line of it": null,
+  "A new refusal whose reason never reaches the page": null,
+  "Work kept on the device, sent as someone else": null,
+  "A search or shortcut built before the permissions arrive": null,
+  "A page open to several roles that offers the wrong one": null,
+  "A page printed by its owner": null,
+  "A sign-in that no longer exists, answered with \"Try again\"": null,
+  "Where e-mail is confirmed, an address that has an account looks like a new one": null,
+  "A test that joins the hourly work already under way": null
  },
  "runs": [
   {
@@ -3854,6 +3981,17 @@
    "escaped": 0,
    "planted": 14,
    "plantedCaught": 9
+  },
+  {
+   "kind": "focused",
+   "date": "2026-12-31",
+   "report": "docs/sweeps/2026-12-31.md",
+   "findings": 76,
+   "newKinds": 31,
+   "outsideChecklist": 9,
+   "escaped": 2,
+   "planted": 0,
+   "plantedCaught": 0
   }
  ],
  "lastFull": {
