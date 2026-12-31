@@ -17,6 +17,7 @@
     "switchingTo": "Inahamia {{school}}…",
     "switching": "Inabadilisha shule…",
     "followed": "Sasa unafanya kazi katika {{school}}: shule ilibadilishwa kwenye kichupo kingine au kifaa kingine.",
+    "noLonger": "Wewe si mshiriki tena wa {{from}}. Sasa unafanya kazi katika {{school}}.",
     "followedNoName": "Shule ilibadilishwa kwenye kichupo kingine au kifaa kingine. Ukurasa huu sasa unaonyesha shule unayofanyia kazi.",
     "belongsTo": "Ukurasa huu ni wa {{school}}. Unafanya kazi katika {{current}}.",
     "switchHere": "Hamia {{school}}",

@@ -4,6 +4,7 @@
     "switched": "You are now using your {{role}} profile.",
     "failed": "Your profile couldn't be changed. Try again.",
     "followed": "You changed to your {{role}} profile in another tab or on another device.",
+    "taken": "Your school changed your roles: you no longer have a {{was}} profile here. You are now using your {{role}} profile.",
     "keptForm": "What you were typing as {{role}} is kept there.",
     "switchingTo": "Opening your {{role}} profile…",
     "open": "{{role}} at {{school}}: change profile",
@@ -68,6 +69,7 @@
     "edit": "Roles and privileges",
     "editFor": "Roles and privileges of {{name}}",
     "severalDelete": "This person has several roles ({{roles}}). Deleting removes the whole account. To take away one role only, use Roles and privileges.",
+    "severalDeleteBulk": "Also here in another role: {{people}}. Deleting removes their whole account, not only this role. To take away one role, use Roles and privileges.",
     "bulkNote": "Everyone gets the school's Role Permissions for the new role. People with several roles are skipped: change those one by one.",
     "tabAdmins": "Admins",
     "adminsDesc": "People who run the school. Each one sees everything except what only the owner can do."

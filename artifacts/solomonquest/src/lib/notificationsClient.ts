@@ -1,6 +1,7 @@
 import type { QueryClient } from "@tanstack/react-query";
 import { getListNotificationsQueryKey } from "@workspace/api-client-react";
 import { apiJson } from "@/lib/apiClient";
+import { MY_SCHOOLS_KEY } from "@/lib/memberships";
 import { safeRedirectPath } from "@/lib/roleHome";
 
 /**
@@ -33,6 +34,16 @@ export function announceNotificationsChanged(queryClient?: QueryClient): void {
   }
   // The student layout's badge reads the generated list query.
   queryClient?.invalidateQueries({ queryKey: getListNotificationsQueryKey() }).catch(() => {});
+}
+
+/**
+ * "You have an extra role": the way to change profile it names comes from the
+ * list of schools and roles, read a while ago. Read again when a notice is newer.
+ */
+export function followRoleNotices(items: readonly Pick<NotificationItem, "type" | "created_at">[], queryClient: QueryClient): void {
+  const newest = Math.max(0, ...items.filter((n) => n.type === "role_changed").map((n) => new Date(n.created_at).getTime() || 0));
+  // The server's clock and this device's can be a few minutes apart.
+  if (newest) void queryClient.invalidateQueries({ queryKey: MY_SCHOOLS_KEY, predicate: (q) => q.state.dataUpdatedAt < newest + 5 * 60_000 });
 }
 
 export async function readNotification(id: string, queryClient?: QueryClient): Promise<void> {

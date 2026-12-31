@@ -15,6 +15,7 @@ import { formatDate } from "@/i18n/format";
 import { useMySchools } from "@/lib/memberships";
 import {
   NOTIFICATIONS_CHANGED,
+  followRoleNotices,
   readAllNotifications,
   readNotification,
   openNotificationLink,
@@ -191,6 +192,7 @@ export function NotificationBell() {
           setNotifCount((c) => c + 1);
           // The dashboard's "Assistance completed" shows at once.
           if (row.type === "assist_completed") void queryClient.invalidateQueries({ queryKey: ASSIST_NOTICE_KEY });
+          if (row.type === "role_changed") followRoleNotices([{ type: row.type, created_at: new Date().toISOString() }], queryClient);
           triggerFlash();
           if (openRef.current) fetchNotificationsRef.current?.();
           toast(row.title || row.message || t("layout.bell.newNotification"), {
@@ -261,13 +263,15 @@ export function NotificationBell() {
       const res = await apiFetch("/api/notifications?limit=20&messages=0");
       if (!res.ok) throw new Error("Failed");
       const data = await res.json();
-      setNotifications(data.notifications ?? data ?? []);
+      const list: NotificationItem[] = data.notifications ?? data ?? [];
+      setNotifications(list);
+      followRoleNotices(list, queryClient);
     } catch {
       setNotifsFailed(true);
     } finally {
       setLoadingNotifs(false);
     }
-  }, []);
+  }, [queryClient]);
 
   const fetchMessages = useCallback(async () => {
     setLoadingMsgs(true);

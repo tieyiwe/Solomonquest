@@ -4,6 +4,7 @@
     "switched": "Agora você está usando o perfil {{role}}.",
     "failed": "Não foi possível trocar de perfil. Tente de novo.",
     "followed": "Você mudou para o perfil {{role}} em outra aba ou em outro aparelho.",
+    "taken": "Sua escola mudou suas funções: você não tem mais o perfil {{was}} aqui. Agora você está usando o perfil {{role}}.",
     "keptForm": "O que você estava digitando como {{role}} continua guardado lá.",
     "switchingTo": "Abrindo o perfil {{role}}…",
     "open": "{{role}} em {{school}}: trocar de perfil",
@@ -68,6 +69,7 @@
     "edit": "Funções e permissões",
     "editFor": "Funções e permissões de {{name}}",
     "severalDelete": "Esta pessoa tem várias funções ({{roles}}). Excluir remove a conta inteira. Para tirar só uma função, use Funções e permissões.",
+    "severalDeleteBulk": "Também têm outra função aqui: {{people}}. Excluir remove a conta inteira, não só esta função. Para tirar só uma função, use Funções e permissões.",
     "bulkNote": "Todos recebem as Permissões por função da escola para a nova função. Pessoas com várias funções são ignoradas: mude-as uma a uma.",
     "tabAdmins": "Administradores",
     "adminsDesc": "Pessoas que administram a escola. Cada uma vê tudo, exceto o que só o proprietário pode fazer."

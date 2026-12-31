@@ -17,6 +17,7 @@
     "switchingTo": "Passage à {{school}}…",
     "switching": "Changement d'école…",
     "followed": "Vous travaillez maintenant dans {{school}} : l'école a été changée dans un autre onglet ou sur un autre appareil.",
+    "noLonger": "Vous ne faites plus partie de {{from}}. Vous travaillez maintenant dans {{school}}.",
     "followedNoName": "L'école a été changée dans un autre onglet ou sur un autre appareil. Cette page affiche maintenant l'école dans laquelle vous travaillez.",
     "belongsTo": "Cette page appartient à {{school}}. Vous travaillez dans {{current}}.",
     "switchHere": "Passer à {{school}}",
