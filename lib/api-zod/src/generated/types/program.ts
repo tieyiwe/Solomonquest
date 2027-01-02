@@ -17,4 +17,6 @@ export interface Program {
   /** @nullable */
   level?: string | null;
   isActive: boolean;
+  startDate?: string | null;
+  endDate?: string | null;
 }

@@ -1,0 +1,173 @@
+{
+  "title": "Help Center",
+  "tip": "Tip: {{tip}}",
+  "stillStuck": "Still stuck?",
+  "minutes": "{{count}} min",
+  "minutesRead": "{{count}} min read",
+  "meta": {
+    "title": "Help Center",
+    "description": "Friendly, step-by-step guides for every part of SolomonQuest.",
+    "guideTitle": "{{title}} · Help"
+  },
+  "format": {
+    "animated": "Animated",
+    "steps": "Text steps"
+  },
+  "audience": {
+    "visitor": "Visitors",
+    "student": "Students",
+    "teacher": "Teachers",
+    "admin": "School admins",
+    "staff": "Staff",
+    "parent": "Parents",
+    "super_admin": "Super admins"
+  },
+  "categories": {
+    "start": {
+      "title": "Getting started",
+      "blurb": "Joining, signing in and first steps"
+    },
+    "account": {
+      "title": "Your account",
+      "blurb": "Profile, password, email and notifications"
+    },
+    "communication": {
+      "title": "Chat, messages & calendar",
+      "blurb": "Talk to your school and keep track of dates"
+    },
+    "learning": {
+      "title": "Courses & coursework",
+      "blurb": "Lessons, assignments, quizzes and live classes"
+    },
+    "grades": {
+      "title": "Grades & certificates",
+      "blurb": "Transcripts, progress reports and certificates"
+    },
+    "payments": {
+      "title": "Tuition & payments",
+      "blurb": "Balances and paying online"
+    },
+    "teaching": {
+      "title": "Teaching",
+      "blurb": "Build courses, assignments and quizzes"
+    },
+    "grading": {
+      "title": "Grading & attendance",
+      "blurb": "Gradebook, rubrics and attendance"
+    },
+    "insights": {
+      "title": "Reports & insights",
+      "blurb": "At-risk students, progress reports, analytics"
+    },
+    "people": {
+      "title": "People & invitations",
+      "blurb": "Invite, import and manage users"
+    },
+    "academics": {
+      "title": "Programs, courses & admissions",
+      "blurb": "Structure your school and admit students"
+    },
+    "finance": {
+      "title": "Tuition, Stripe & accounting",
+      "blurb": "Get paid and keep the books"
+    },
+    "certificates": {
+      "title": "Certificates",
+      "blurb": "Design, approve and revoke certificates"
+    },
+    "school-setup": {
+      "title": "School setup & settings",
+      "blurb": "Branding, permissions, reminders, audit log"
+    },
+    "platform": {
+      "title": "Platform administration",
+      "blurb": "Schools, feature flags, usage and settings"
+    }
+  },
+  "home": {
+    "headingAll": "Every guide, for every role",
+    "heading": "How can we help?",
+    "headingNamed": "How can we help, {{name}}?",
+    "headingFor": "Guides for {{audience}}",
+    "subVisitor": "New here? Find your school, apply, or accept an invitation.",
+    "subAll_one": "{{count}} guide · {{animated}} with animated walkthroughs",
+    "subAll_other": "{{count}} guides · {{animated}} with animated walkthroughs",
+    "subFor_one": "{{count}} guide written for {{audience}} · {{animated}} with animated walkthroughs",
+    "subFor_other": "{{count}} guides written for {{audience}} · {{animated}} with animated walkthroughs",
+    "searchPlaceholder": "Search all guides…",
+    "searchLabel": "Search help guides",
+    "clearSearch": "Clear search",
+    "browseAs": "Browse guides as",
+    "showGuidesFor": "Show guides for",
+    "allRoles": "All roles",
+    "you": "(you)",
+    "adminNote": "As an admin you can open every guide, so you can help anyone at your school.",
+    "results_one": "{{count}} result for “{{q}}”",
+    "results_other": "{{count}} results for “{{q}}”",
+    "noResults": "No guides match that yet",
+    "noResultsHint": "Try a simpler word, like “quiz”, “grade” or “invite”.",
+    "tourTitle": "Take the guided tour",
+    "tourText": "A two-minute walk around your dashboard.",
+    "popular": "Popular for you",
+    "browseByTopic": "Browse by topic",
+    "filterByTopic": "Filter by topic",
+    "allTopics": "All topics"
+  },
+  "guide": {
+    "notFound": "We couldn't find that guide",
+    "notFoundText": "It may have moved. Try searching the Help Center.",
+    "goToHelp": "Go to the Help Center",
+    "notForYou": "This guide is for {{roles}}",
+    "notForYouText": "It covers screens your account doesn't have. Here are the guides written for you.",
+    "seeMyGuides": "See my guides",
+    "backToPage": "Back to where you were",
+    "findIt": "Find it:",
+    "openPage": "Open this page",
+    "stepByStep": "Step by step",
+    "watch": "Watch how it's done",
+    "showAsText": "Show as text steps",
+    "reducedNote": "Your device asks for reduced motion, so the demo won't move by itself. Use Next and Back to step through.",
+    "troubleshoot": "If something goes wrong",
+    "related": "Related guides",
+    "stuckVisitor": "Contact the school you're joining. Their details are on their public page.",
+    "stuckSignedIn": "Ask in the Forum, or message your school's administrator.",
+    "openForum": "Open Forum",
+    "sendMessage": "Send a message"
+  },
+  "player": {
+    "stepOf": "Step {{n}} of {{total}}",
+    "steps": "Steps",
+    "stepLabel": "Step {{n}}: {{title}}",
+    "previousStep": "Previous step",
+    "nextStep": "Next step",
+    "back": "Back",
+    "next": "Next",
+    "play": "Play",
+    "pause": "Pause",
+    "replay": "Replay"
+  },
+  "link": {
+    "default": "How this page works",
+    "aria": "Help: {{label}}"
+  },
+  "drawer": {
+    "open": "Open Help Center",
+    "guideAdmin": "Administrator Guide",
+    "guideTeacher": "Teacher Guide",
+    "guideStaff": "Staff Guide",
+    "guideStudent": "Student Guide",
+    "searchPlaceholder": "Search help articles…",
+    "resultsFor": "Results for \"{{q}}\"",
+    "noResults": "No articles found.",
+    "openFull": "Open the full Help Center",
+    "openFullText": "Animated walkthroughs for every task",
+    "replayTour": "Replay the guided tour",
+    "replayTourText": "A step-by-step walkthrough of your dashboard",
+    "topics": "Topics",
+    "articles_one": "{{count}} article",
+    "articles_other": "{{count}} articles",
+    "stepByStep": "Step-by-step",
+    "troubleshooting": "Troubleshooting",
+    "stillStuckText": "Use the Forum or Messages to reach out to your school administrator."
+  }
+}

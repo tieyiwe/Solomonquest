@@ -1,0 +1,11 @@
+{
+  "title": "My certificates",
+  "description": "Certificates your school has awarded you. Download them as PDF or share the verification link.",
+  "loadError": "Couldn't load your certificates",
+  "emptyTitle": "No certificates yet",
+  "emptyDesc": "When you complete a course, your certificate will appear here.",
+  "openAria": "Open {{title}} for {{name}}",
+  "issued": "Issued {{date}}",
+  "revoked": "Revoked",
+  "viewDownload": "View & download"
+}

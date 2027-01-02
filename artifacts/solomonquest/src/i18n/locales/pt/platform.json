@@ -1,0 +1,40 @@
+{
+  "refused": {
+    "maintenance": "O SolomonQuest está fechado para manutenção. Tente de novo daqui a pouco.",
+    "studentLimit": "Esta escola chegou ao número máximo de alunos que pode ter na plataforma. A equipe da plataforma pode aumentar o limite.",
+    "invitationLimit": "Sua escola já enviou todos os convites que pode enviar em um dia. Não resta nenhum hoje; os próximos podem sair a partir das {{time}}, no seu horário. A equipe da plataforma pode aumentar o limite.",
+    "courseLimit": "Esta escola chegou ao número máximo de cursos que pode ter na plataforma. A equipe da plataforma pode aumentar o limite.",
+    "schoolLimit": "Você já tem o número máximo de escolas que uma pessoa pode ter na plataforma. A equipe da plataforma pode aumentar o limite.",
+    "registrationClosed": "No momento, novas escolas não podem se cadastrar. Tente de novo mais tarde.",
+    "requesterSchoolLimit": "Esta pessoa já tem o número máximo de escolas que o limite da plataforma permite. Aumente o limite em Configurações da plataforma para aprovar esta.",
+    "fileTooBig": "Este arquivo é grande demais. O máximo é {{max}}.",
+    "contact": "Dúvidas? Escreva para {{email}}."
+  },
+  "maintenance": {
+    "title": "Voltamos já",
+    "body": "O SolomonQuest está fechado por um tempinho para manutenção. Esta página abre de novo sozinha.",
+    "kept": "O que você digitou nesta página continua aqui. Deixe a página aberta e você continua de onde parou.",
+    "again": "Tentar de novo",
+    "signOut": "Sair",
+    "team": "Equipe da plataforma: entrar",
+    "help": "Precisa de nós? Escreva para"
+  },
+  "notice": {
+    "label": "Mensagens do SolomonQuest",
+    "from": "Da equipe do SolomonQuest",
+    "more": "Ler tudo",
+    "less": "Mostrar menos",
+    "open": "Abrir o link",
+    "dismiss": "Dispensar \"{{title}}\"",
+    "dismissShort": "Dispensar",
+    "dismissFailed": "Não deu certo. Tente de novo."
+  },
+  "writtenIn": {
+    "en": "Escrito em inglês",
+    "pt": "Escrito em português",
+    "fr": "Escrito em francês",
+    "es": "Escrito em espanhol",
+    "sw": "Escrito em suaíli"
+  },
+  "registrationClosedTitle": "Novas escolas: fechado por enquanto"
+}

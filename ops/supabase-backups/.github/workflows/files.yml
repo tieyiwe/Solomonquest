@@ -1,0 +1,33 @@
+name: Uploaded files backup
+
+# Weekly encrypted copy of the uploaded files (homework, photos, logos,
+# documents), on this repo's "file-backups" branch. The daily "Supabase backup"
+# only holds the list of files.
+# THIS REPO MUST BE PRIVATE. Logs never print a file name.
+on:
+  schedule:
+    - cron: "23 3 * * 0" # every Sunday at 03:23 UTC
+  workflow_dispatch: {} # "Run workflow" button for a copy right now
+
+permissions:
+  contents: write
+
+concurrency:
+  group: supabase-files
+  cancel-in-progress: false
+
+jobs:
+  files:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - name: Check out workflow files
+        uses: actions/checkout@v4
+
+      - name: Copy, encrypt, verify, save
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+          KEEP_DAYS: "30"
+        run: node scripts/files.mjs backup

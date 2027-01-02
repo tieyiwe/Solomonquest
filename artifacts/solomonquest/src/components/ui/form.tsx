@@ -24,15 +24,26 @@ type FormFieldContextValue<
 
 const FormFieldContext = React.createContext<FormFieldContextValue | null>(null)
 
+// A field belongs to one form for as long as it lives. Where two forms take each other's place on a page (sign in /
+// "Forgot password?"), React would keep the first one's field: tied to the form that is gone, it took no typing.
+const formKeys = new WeakMap<object, string>()
+let formCount = 0
+const keyOfForm = (control: object | undefined): string | undefined => {
+  if (!control) return undefined
+  if (!formKeys.has(control)) formKeys.set(control, `form-${++formCount}`)
+  return formKeys.get(control)
+}
+
 const FormField = <
   TFieldValues extends FieldValues = FieldValues,
   TName extends FieldPath<TFieldValues> = FieldPath<TFieldValues>
 >({
   ...props
 }: ControllerProps<TFieldValues, TName>) => {
+  const around = useFormContext<TFieldValues>()
   return (
     <FormFieldContext.Provider value={{ name: props.name }}>
-      <Controller {...props} />
+      <Controller key={keyOfForm(props.control ?? around?.control)} {...props} />
     </FormFieldContext.Provider>
   )
 }

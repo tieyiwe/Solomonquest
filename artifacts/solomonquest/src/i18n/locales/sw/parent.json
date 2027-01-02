@@ -1,0 +1,42 @@
+{
+  "requestFailed": "Ombi limeshindwa: {{status}}",
+  "overview": {
+    "title": "Watoto wangu",
+    "subtitle": "Alama, mahudhurio na ada kwa mtazamo mmoja.",
+    "noChildren": "Bado hakuna wanafunzi waliounganishwa. Wasiliana na ofisi ya shule ili kuunganisha akaunti yako.",
+    "id": "Namba: {{id}}",
+    "progressReport": "Ripoti ya maendeleo",
+    "recentGrades": "Alama za karibuni",
+    "noGrades": "Bado hakuna kazi iliyosahihishwa.",
+    "attendance30": "Mahudhurio (siku 30)",
+    "present": "Alikuwepo: {{n}}",
+    "absent": "Hakuwepo: {{n}}",
+    "late": "Alichelewa: {{n}}",
+    "noData": "Hakuna data.",
+    "noTuition": "Hakuna rekodi za ada.",
+    "tuitionLink": "Salio, malipo na risiti",
+    "announcements": "Matangazo ya shule na darasa",
+    "teacherFeedback": "Maoni:"
+  },
+  "tuition": {
+    "title": "Ada",
+    "back": "Rudi kwenye muhtasari",
+    "subtitle": "Salio, ratiba ya malipo na risiti.",
+    "subtitleFor": "Salio, ratiba ya malipo na risiti za {{name}}.",
+    "chooseStudent": "Chagua mwanafunzi",
+    "noChildren": "Bado hakuna wanafunzi waliounganishwa na akaunti yako.",
+    "noTuitionFor": "Hakuna ada iliyorekodiwa kwa {{name}}.",
+    "noTuitionThis": "Hakuna ada iliyorekodiwa kwa mwanafunzi huyu.",
+    "schedule": "Ratiba ya malipo",
+    "due": "Mwisho {{date}}",
+    "overdueSuffix": " · imechelewa",
+    "leftSuffix": " · zimebaki {{amount}}",
+    "status": {
+      "paid": "Imelipwa",
+      "partial": "Imelipwa sehemu",
+      "pending": "Haijalipwa"
+    },
+    "flexibleItem": "Lipa kiasi chochote, wakati wowote",
+    "dueBy": "Salio lote lilipwe kabla ya {{date}}"
+  }
+}

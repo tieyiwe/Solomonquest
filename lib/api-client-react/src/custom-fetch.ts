@@ -165,7 +165,8 @@ function buildErrorMessage(response: Response, data: unknown): string {
 
   if (title && detail) return `${prefix}: ${title} — ${detail}`;
   if (detail) return `${prefix}: ${detail}`;
-  if (message) return `${prefix}: ${message}`;
+  // What the server says to the person, as it is: pages show it.
+  if (message) return message;
   if (title) return `${prefix}: ${title}`;
 
   return prefix;

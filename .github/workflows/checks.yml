@@ -1,0 +1,257 @@
+name: checks
+
+# Every push and pull request: build, typecheck (no new errors), the
+# repository checks, the tenant and unused-route checks, and the real-stack
+# security suites (Postgres 16 + PostgREST + the real API). See tests/README.md.
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NODE_VERSION: "22"
+  PNPM_VERSION: "10.28.0"
+  POSTGREST_VERSION: "12.2.3"
+
+jobs:
+  build-and-checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Only a small change takes the fast lane
+        if: ${{ github.ref_name == 'sweep-test' && contains(github.event.head_commit.message, '[fast]') }}
+        run: node scripts/fast-lane.mjs
+      - uses: pnpm/action-setup@v4
+        with:
+          version: ${{ env.PNPM_VERSION }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+      - name: Install
+        run: pnpm install --frozen-lockfile
+      - name: Build the shared libraries
+        run: npx tsc -b lib/api-client-react lib/api-zod
+      - name: Typecheck (fails only if the error count rises above the baseline)
+        run: node scripts/typecheck-baseline.mjs
+      - name: Build
+        run: pnpm run build
+      - name: The web build publishes no source maps or privileged keys
+        run: node scripts/web-dist-check.mjs
+      - name: i18n, help, SOP and video-link checks
+        run: |
+          (cd artifacts/api-server && node scripts/i18n-check.mjs && node scripts/error-texts-check.mjs && node scripts/sop-check.mjs && node scripts/app-url-check.mjs)
+          (cd artifacts/solomonquest && node scripts/i18n-check.mjs && node scripts/help-i18n-check.mjs && node scripts/video-url-check.mjs && node scripts/covers-check.mjs && node scripts/phone-columns-check.mjs && node scripts/phone-password-check.mjs && node scripts/saved-answer-check.mjs && node scripts/hooks-check.mjs)
+          node scripts/spanish-register-check.mjs
+      - name: Every security suite runs on GitHub
+        run: node scripts/ci-suites-check.mjs
+      - name: Every migration object is checked by verify-migrations.sql
+        run: node scripts/verify-coverage-check.mjs
+      - name: The deepsweep's memory is sound and no lesson was lost
+        run: node scripts/sweep-map.mjs --check
+      - name: Tenant check (a person's school comes from memberships, not the profile row)
+        run: node artifacts/api-server/scripts/tenant-check.mjs
+      - name: No unused API routes
+        run: node artifacts/api-server/scripts/unused-routes-check.mjs
+      # Last: it deletes the sources, as the real deployment does.
+      - name: The deployment step slims the app to what was tested, and it still loads
+        run: |
+          bash scripts/slim-deploy.sh | tee slim.log
+          grep -q "runtime check passed" slim.log && grep -q "deployment size" slim.log
+          for p in @napi-rs/canvas pdfjs-dist pdf-parse nodemailer helmet express-rate-limit; do
+            v=$(node -p "require('./node_modules/$p/package.json').version")
+            grep -q "\"$p\":\"$v\"" slim.log || { echo "$p $v isn't the version it was tested with"; exit 1; }
+          done
+          test ! -e node_modules/express
+
+  security-suites:
+    # A small change on its way through the test branch (scripts/fast-lane.mjs said yes):
+    # these run once it is on the deploy branch.
+    if: ${{ github.ref_name != 'sweep-test' || !contains(github.event.head_commit.message, '[fast]') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    # The suites in parts side by side (each under the time limit);
+    # `pnpm test:security` locally runs them all.
+    strategy:
+      fail-fast: false
+      matrix:
+        part:
+          - name: core
+            suites: rc join delete-users delete-errors schools courses course-delete rls attacks tenant tuition-flex student-isolation public
+          - name: records
+            suites: quizzes records grades classwork attendance-roll scale data-lifecycle
+          - name: multi-owner
+            suites: multi-owner viewonly assist notifications
+          - name: enrollment
+            suites: standalone prerequisites waitlist school-day giving admission-payments
+          - name: money
+            suites: books money
+          - name: people
+            suites: help settings-grading member-ids role-permissions chat-start privilege role-sweep owner-powers platform
+          - name: people-2
+            suites: lifecycle ownership-transfer gates safety acting acting-diff agreed-rules assumptions
+          - name: several-roles
+            suites: several-roles people-counts teacher-invites isolation isolation-db isolation-shapes fuzz
+          - name: isolation-writes
+            suites: isolation-writes
+          - name: db-down
+            suites: db-down
+          - name: db-down-money
+            suites: db-down-money
+          - name: db-down-people
+            suites: db-down-people
+          - name: db-down-content
+            suites: db-down-content
+          - name: cuts
+            suites: cuts repairs
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: "5432"
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      RS_DB: sq_realstack
+      POSTGREST_BIN: ${{ github.workspace }}/.postgrest/postgrest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: ${{ env.PNPM_VERSION }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+      - name: Install
+        run: pnpm install --frozen-lockfile
+      - name: psql
+        run: command -v psql || (sudo apt-get update && sudo apt-get install -y postgresql-client)
+      - name: PostgREST ${{ env.POSTGREST_VERSION }}
+        run: |
+          mkdir -p .postgrest
+          curl -fsSL -o .postgrest/postgrest.tar.xz \
+            "https://github.com/PostgREST/postgrest/releases/download/v${POSTGREST_VERSION}/postgrest-v${POSTGREST_VERSION}-linux-static-x64.tar.xz"
+          tar -xJf .postgrest/postgrest.tar.xz -C .postgrest
+          .postgrest/postgrest --version | grep -q "PostgREST ${POSTGREST_VERSION}"
+      - name: Re-running an older SQL file undoes nothing
+        if: matrix.part.name == 'core'
+        run: bash tests/realstack/rerun-check.sh
+      - name: The SQL files give the same access on a new Supabase project
+        if: matrix.part.name == 'core'
+        run: bash tests/realstack/new-project-check.sh
+      - name: A backup restores whole, and closed
+        if: matrix.part.name == 'core'
+        run: bash tests/realstack/restore-drill.sh
+      - name: The backup jobs never keep less than they had, and their copies open
+        if: matrix.part.name == 'core'
+        run: |
+          node ops/supabase-backups/scripts/files-test.mjs
+          RS_DB=sq_backup bash tests/realstack/setup-db.sh > /dev/null
+          TEST_DB_URL="postgresql://$PGUSER:$PGPASSWORD@$PGHOST:$PGPORT/sq_backup" bash ops/supabase-backups/scripts/backup-test.sh
+      - name: Real-stack security suites (${{ matrix.part.name }})
+        run: bash tests/realstack/run.sh ${{ matrix.part.suites }}
+      - name: Logs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: realstack-logs-${{ matrix.part.name }}
+          path: tests/realstack/logs/
+          retention-days: 7
+
+  # Public pages on phones (320/390/412 px and desktop, English and French),
+  # the installed app (service worker, offline) and shared devices, in real
+  # Chromium against the real API and database (tests/ui/run.mjs).
+  # In parts side by side: one after the other they no longer fit the time limit.
+  ui-phones:
+    # A small change on its way through the test branch (scripts/fast-lane.mjs said yes):
+    # these run once it is on the deploy branch.
+    if: ${{ github.ref_name != 'sweep-test' || !contains(github.event.head_commit.message, '[fast]') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        ui-part: ["1/13", "2/13", "3/13", "4/13", "5/13", "6/13", "7/13", "8/13", "9/13", "10/13", "11/13", "12/13", "13/13"]
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: "5432"
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      RS_DB: sq_realstack
+      POSTGREST_BIN: ${{ github.workspace }}/.postgrest/postgrest
+      PLAYWRIGHT_VERSION: "1.63.0"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: ${{ env.PNPM_VERSION }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+      - name: Install
+        run: pnpm install --frozen-lockfile
+      - name: Build the web app
+        run: pnpm --filter @workspace/solomonquest run build
+      - name: psql
+        run: command -v psql || (sudo apt-get update && sudo apt-get install -y postgresql-client)
+      - name: PostgREST ${{ env.POSTGREST_VERSION }}
+        run: |
+          mkdir -p .postgrest
+          curl -fsSL -o .postgrest/postgrest.tar.xz \
+            "https://github.com/PostgREST/postgrest/releases/download/v${POSTGREST_VERSION}/postgrest-v${POSTGREST_VERSION}-linux-static-x64.tar.xz"
+          tar -xJf .postgrest/postgrest.tar.xz -C .postgrest
+          .postgrest/postgrest --version | grep -q "PostgREST ${POSTGREST_VERSION}"
+      - name: Playwright ${{ env.PLAYWRIGHT_VERSION }} and Chromium
+        run: |
+          npm install -g "playwright@${PLAYWRIGHT_VERSION}"
+          npx -y "playwright@${PLAYWRIGHT_VERSION}" install --with-deps chromium
+      - name: Phone and installed-app suite (part ${{ matrix.ui-part }})
+        env:
+          RS_PART: ${{ matrix.ui-part }}
+        run: bash tests/realstack/run.sh ui
+      - name: Handing a school over, in the browser
+        if: ${{ !cancelled() && startsWith(matrix.ui-part, '1/') }}
+        run: bash tests/realstack/run.sh ui-ownership
+      - name: Logs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ui-logs-${{ strategy.job-index }}
+          path: |
+            tests/realstack/logs/
+            tests/ui/out/
+          retention-days: 7

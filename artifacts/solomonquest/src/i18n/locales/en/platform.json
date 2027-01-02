@@ -1,0 +1,40 @@
+{
+  "refused": {
+    "maintenance": "SolomonQuest is closed for maintenance. Please try again in a little while.",
+    "studentLimit": "This school has reached the most students it can have on the platform. The platform team can raise the limit.",
+    "invitationLimit": "Your school has sent all the invitations it can send in one day. There are none left today; the next ones can go out from {{time}} your time. The platform team can raise the limit.",
+    "courseLimit": "This school has reached the most courses it can have on the platform. The platform team can raise the limit.",
+    "schoolLimit": "You already own as many schools as one person can have on the platform. The platform team can raise the limit.",
+    "registrationClosed": "New schools can't sign up right now. Please try again later.",
+    "requesterSchoolLimit": "This person already owns as many schools as the platform's limit allows. Raise the limit in Platform Settings to approve this one.",
+    "fileTooBig": "This file is too big. The most is {{max}}.",
+    "contact": "Questions? Write to {{email}}."
+  },
+  "maintenance": {
+    "title": "We'll be right back",
+    "body": "SolomonQuest is closed for a short while so we can work on it. This page opens again by itself.",
+    "kept": "What you typed on this page is still here. Keep the page open and you can carry on where you were.",
+    "again": "Try again",
+    "signOut": "Sign out",
+    "team": "Platform team: sign in",
+    "help": "Need us? Write to"
+  },
+  "notice": {
+    "label": "Messages from SolomonQuest",
+    "from": "From the SolomonQuest team",
+    "more": "Read all",
+    "less": "Show less",
+    "open": "Open the link",
+    "dismiss": "Put away \"{{title}}\"",
+    "dismissShort": "Put away",
+    "dismissFailed": "That didn't work. Please try again."
+  },
+  "writtenIn": {
+    "en": "Written in English",
+    "pt": "Written in Portuguese",
+    "fr": "Written in French",
+    "es": "Written in Spanish",
+    "sw": "Written in Swahili"
+  },
+  "registrationClosedTitle": "New schools: closed for now"
+}

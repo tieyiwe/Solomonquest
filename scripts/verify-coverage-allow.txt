@@ -1,0 +1,30 @@
+# Objects verify-migrations.sql deliberately doesn't check: the base schema
+# (the app can't start without these tables). Format: <file.sql> <name>
+supabase-schema-additions.sql internal_messages
+supabase-schema-additions.sql platform_audit_log
+supabase-schema-additions.sql school_deletion_requests
+supabase-schema-additions.sql school_archive
+supabase-schema-additions.sql platform_settings
+supabase-schema-additions.sql transcripts
+supabase-schema-additions.sql chat_calls
+supabase-schema-additions.sql school_agents
+supabase-schema-additions.sql agent_conversations
+supabase-schema-additions.sql notes
+supabase-schema-additions.sql note_shares
+supabase-schema-additions.sql chat_message_reactions
+supabase-schema-additions.sql chat_message_edits
+supabase-schema-extended.sql application_course_selections
+supabase-schema-extended.sql chat_channels
+supabase-schema-extended.sql chat_channel_members
+supabase-schema-extended.sql forum_reactions
+supabase-schema-extended.sql quiz_question_options
+supabase-schema-extended.sql quiz_answers
+supabase-schema.sql course_enrollments
+supabase-schema.sql announcements
+supabase-schema.sql notifications
+supabase-schema.sql application_course_selections
+supabase-schema.sql chat_channels
+supabase-schema.sql chat_channel_members
+supabase-schema.sql forum_reactions
+supabase-schema.sql quiz_question_options
+supabase-schema.sql quiz_answers

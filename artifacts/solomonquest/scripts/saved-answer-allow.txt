@@ -1,0 +1,16 @@
+# scripts/saved-answer-check.mjs: writes whose answer may be ignored, because
+# nobody is told they worked. `file: address`, two spaces, why.
+src/components/PresenceHeartbeat.tsx: "/api/users/me/online"  a heartbeat; the next one follows in a minute
+src/lib/activityLogger.ts: "/api/activity-log"  background log line, nothing on screen
+src/lib/helpSession.ts: `/api/help/sessions/${v.id}/stop`  on the way out, with a sign-in about to end; the session also ends by itself
+src/lib/impersonation.ts: `${import.meta.env.VITE_SUPABASE_URL}/auth/v1/logout?scope=local`  on the way out; the sign-in also ends by itself
+src/lib/viewOnly.ts: "/api/super-admin/view/end"  on the way out; the view also ends by itself
+src/components/chat/translation.ts: "/api/users/me/chat-auto-translate"  kept on this device, which is what the switch shows
+src/components/notes/NotesContext.tsx: `/api/notes/${note.id}`  where a new note lies on screen, not its text
+src/pages/chat/ChatPage.tsx: `/api/chat/channels/${ch.id}/read`  read marks; set again at the next opening
+src/pages/chat/ChatPage.tsx: `/api/chat/channels/${channelId}/read`  read marks; set again at the next opening
+src/pages/chat/ChatPage.tsx: "/api/video/chat-calls"  joining is reported in the background; the call itself runs elsewhere
+src/pages/chat/ChatPage.tsx: `/api/video/chat-calls/${call.id}/end`  the call ends on this screen either way
+src/pages/profile/MyProfilePage.tsx: "/api/me/end-views"  the address change that follows is refused, and says so, if this failed
+src/pages/school/SchoolDonate.tsx: `/api/schools/${school.id}/donations/confirm`  decided on `received` in the answer; asked again
+src/pages/auth/Register.tsx: "/api/auth/sign-up-notice"  the same words are shown whatever it answers: anything else would say whether the address has an account

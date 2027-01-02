@@ -1,0 +1,15 @@
+{
+  "justNow": "Sasa hivi",
+  "minAgo_one": "dakika {{count}} zilizopita",
+  "minAgo_other": "dakika {{count}} zilizopita",
+  "hoursAgo_one": "saa {{count}} zilizopita",
+  "hoursAgo_other": "saa {{count}} zilizopita",
+  "daysAgo_one": "siku {{count}} iliyopita",
+  "daysAgo_other": "siku {{count}} zilizopita",
+  "loadFailed": "Imeshindwa kupakia arifa",
+  "markFailed": "Imeshindwa kuweka kama zimesomwa",
+  "title": "Arifa",
+  "description": "Kila kitu ulichojulishwa.",
+  "markAllRead": "Weka zote kama zimesomwa",
+  "empty": "Bado hakuna arifa"
+}

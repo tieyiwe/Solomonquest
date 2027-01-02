@@ -1,0 +1,78 @@
+{
+  "switch": {
+    "title": "Seus perfis",
+    "switched": "Agora você está usando o perfil {{role}}.",
+    "failed": "Não foi possível trocar de perfil. Tente de novo.",
+    "followed": "Você mudou para o perfil {{role}} em outra aba ou em outro aparelho.",
+    "taken": "Sua escola mudou suas funções: você não tem mais o perfil {{was}} aqui. Agora você está usando o perfil {{role}}.",
+    "keptForm": "O que você estava digitando como {{role}} continua guardado lá.",
+    "switchingTo": "Abrindo o perfil {{role}}…",
+    "open": "{{role}} em {{school}}: trocar de perfil",
+    "openBoth": "{{role}} em {{school}}: trocar de perfil ou de escola",
+    "to": "Mudar para {{role}}",
+    "inUse": "em uso"
+  },
+  "other": {
+    "title": "Esta página é do seu perfil {{role}}",
+    "body": "Você está usando o perfil {{using}}. Cada perfil tem suas próprias páginas e permissões: mude para {{role}} para abrir esta.",
+    "switch": "Mudar para {{role}}",
+    "stay": "Ficar aqui",
+    "studies": "Suas aulas, tarefas e notas estão no seu perfil de Aluno."
+  },
+  "dialog": {
+    "title": "Funções e permissões",
+    "desc": "Escolha o que {{name}} é na sua escola e o que cada função permite. Nada muda até você confirmar.",
+    "reviewTitle": "Confira e confirme",
+    "reviewDesc": "É isto que {{name}} poderá fazer.",
+    "new": "Nova",
+    "privileges": "Permissões",
+    "schoolDefault": "Começam com as Permissões por função da sua escola. Uma mudança aqui vale só para esta pessoa.",
+    "useSchools": "Usar as configurações da escola",
+    "different": "Diferente da escola",
+    "notYourself": "Você não pode mudar as suas próprias funções. Outro administrador ou o proprietário pode.",
+    "ownerEndsAdmin": "Só o proprietário da escola pode retirar a função de administrador.",
+    "ownerDesc": "O proprietário da escola é sempre administrador, com todos os poderes.",
+    "adminDesc": "Administra a escola: pessoas, cursos, admissões, dinheiro e configurações.",
+    "adminWith": "Administra a escola e também pode mudar: {{list}}.",
+    "ownerGives": "Dados de pagamento, endereço web, pagamentos de admissão e exclusão ficam com o proprietário, que pode autorizá-los.",
+    "parentDesc": "Vê os alunos vinculados a ele.",
+    "parentInvite": "Esta função vem com um convite, que vincula o responsável ao aluno. Envie-o na aba Pais.",
+    "about": {
+      "admin": "Administra a escola: pessoas, cursos, dinheiro e configurações.",
+      "teacher": "Ensina: seus próprios cursos, tarefas, notas e presença.",
+      "staff": "Ajuda a administrar a escola, sem acesso a notas nem dinheiro.",
+      "student": "Estuda: seus próprios cursos, trabalhos, notas e mensalidades.",
+      "parent": "Acompanha os alunos vinculados a ele."
+    },
+    "can": "Pode usar:",
+    "cannot": "Não pode usar:",
+    "whatHappens": "O que acontece",
+    "effect": {
+      "added": "A pessoa recebe um aviso dizendo que agora também é {{role}} e como trocar de perfil.",
+      "oneAtATime": "Ela usa um perfil de cada vez. O que uma função permite nunca passa para outra.",
+      "removed": {
+        "admin": "A pessoa não abre mais as páginas de administração. Os poderes dados pelo proprietário terminam.",
+        "teacher": "A pessoa deixa de ensinar aqui: seus cursos ficam sem professor até você escolher um.",
+        "staff": "A pessoa não abre mais as páginas da equipe.",
+        "student": "A pessoa sai das suas turmas. As notas e os registros são mantidos.",
+        "parent": "A pessoa não acompanha mais os alunos vinculados a ela aqui."
+      },
+      "keptAsStaff": "A pessoa deixa de ter o perfil de Aluno. As aulas que faz como equipe continuam.",
+      "keptAsAdmin": "A pessoa deixa de ter o perfil de Professor. Como administrador, continua responsável pelos seus cursos."
+    },
+    "back": "Voltar",
+    "confirm": "Confirmar",
+    "review": "Revisar",
+    "close": "Fechar",
+    "atLeastOne": "Escolha pelo menos uma função.",
+    "saved": "As permissões de {{name}} foram salvas.",
+    "savedTold": "As funções de {{name}} foram salvas. A pessoa foi avisada.",
+    "edit": "Funções e permissões",
+    "editFor": "Funções e permissões de {{name}}",
+    "severalDelete": "Esta pessoa tem várias funções ({{roles}}). Excluir remove a conta inteira. Para tirar só uma função, use Funções e permissões.",
+    "severalDeleteBulk": "Também têm outra função aqui: {{people}}. Excluir remove a conta inteira, não só esta função. Para tirar só uma função, use Funções e permissões.",
+    "bulkNote": "Todos recebem as Permissões por função da escola para a nova função. Pessoas com várias funções são ignoradas: mude-as uma a uma.",
+    "tabAdmins": "Administradores",
+    "adminsDesc": "Pessoas que administram a escola. Cada uma vê tudo, exceto o que só o proprietário pode fazer."
+  }
+}

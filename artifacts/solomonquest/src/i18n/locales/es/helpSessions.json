@@ -1,0 +1,230 @@
+{
+  "title": "Sesiones de ayuda",
+  "about": "Deja que alguien de confianza entre en tu cuenta unos minutos para resolver algo contigo. Ves cada movimiento y puedes parar en cualquier momento.",
+  "online": "En línea",
+  "until": "hasta las {{time}}",
+  "stop": "Parar",
+  "stopFailed": "No se pudo parar. Revisa tu conexión e inténtalo de nuevo.",
+  "cancel": "Cancelar",
+  "loadFailed": "No se pudieron cargar tus sesiones de ayuda.",
+  "tryAgain": "Intentar de nuevo",
+  "elsewhere": "Estás ayudando a {{name}}, pero no en esta pestaña. Usa la pestaña donde escribiste el código, o para aquí y empieza de nuevo.",
+  "areas": {
+    "learning": {
+      "name": "Aprendizaje",
+      "about": "Cursos, lecciones, tareas, cuestionarios, calendario y materiales."
+    },
+    "records": {
+      "name": "Notas y registros",
+      "about": "Notas, expedientes, asistencia, certificados e informes."
+    },
+    "people": {
+      "name": "Personas",
+      "about": "Usuarios, admisiones, solicitudes e inscripciones."
+    },
+    "settings": {
+      "name": "Ajustes de la escuela",
+      "about": "Datos de la escuela, imagen, páginas de donación e importaciones."
+    },
+    "account": {
+      "name": "Tu perfil",
+      "about": "Nombre, foto, teléfono y preferencias. Nunca tu contraseña."
+    },
+    "money": {
+      "name": "Pagos",
+      "about": "Matrícula, cuotas, contabilidad y registros de pago."
+    },
+    "messages": {
+      "name": "Mensajes",
+      "about": "Leer chats y mensajes. Quien ayuda nunca puede escribir."
+    },
+    "delete": {
+      "name": "Eliminar",
+      "about": "Eliminar una cosa, una vez. Cada eliminación vuelve a preguntar."
+    }
+  },
+  "error": {
+    "never": "Quien ayuda no puede hacer esto, ni con permiso. Lo hace el titular de la cuenta.",
+    "closed": "Esta escuela mantiene esta área cerrada para quien ayuda.",
+    "paused": "En pausa: la persona a la que ayudas no está mirando ahora.",
+    "permission": "Esto necesita el permiso de la persona a la que ayudas.",
+    "over": "Esta sesión de ayuda ha terminado.",
+    "busy": "Uno de los dos ya está en una sesión de ayuda. Termínala primero.",
+    "codeWrong": "Ese no es el código. Pide que te lo lean de nuevo.",
+    "codeOld": "Ese código ya no vale. Pide uno nuevo.",
+    "locked": "Demasiados códigos incorrectos. Esta sesión de ayuda está cerrada. Envía otra solicitud.",
+    "refused": "La persona ha dicho que no.",
+    "off": "Las sesiones de ayuda están desactivadas en esta escuela.",
+    "notAllowed": "No puedes tener una sesión de ayuda con esta persona.",
+    "alreadyOpen": "Ya tienes una solicitud abierta con esta persona.",
+    "tooMany": "Son muchas solicitudes. Inténtalo de nuevo en una hora.",
+    "setup": "Las sesiones de ayuda aún no están configuradas en esta plataforma.",
+    "describe": "Elige de qué se trata y descríbelo en pocas palabras.",
+    "shots": "Adjunta hasta 3 imágenes (JPEG, PNG o WebP).",
+    "answered": "La persona a la que ayudaste ya respondió.",
+    "notDone": "Podrás marcarlo cuando termine la sesión.",
+    "noScreen": "En pausa: la persona a la que ayudas no puede ver tu pantalla ahora. No se cambió nada. Inténtalo de nuevo en un momento.",
+    "viewAs": "Estás viendo esta cuenta en lugar de otra persona. Solo su titular puede usar las sesiones de ayuda."
+  },
+  "helper": {
+    "bar": "Estás en la cuenta de {{name}}, que ve todo lo que haces.",
+    "paused": "En pausa hasta que {{name}} vuelva a la pantalla.",
+    "lost": "Conexión perdida. Intentando de nuevo…",
+    "leave": "Salir",
+    "needs": "{{area}}: {{name}} tiene que permitirlo primero.",
+    "asking": "Esperando a que {{name}} permita {{area}}…",
+    "ask": "Pedir permiso",
+    "allowed": "Ya puedes abrir {{area}}.",
+    "allowedOnce": "Puedes eliminar una cosa.",
+    "refused": "{{area}}: ha dicho que no.",
+    "noPicture": "En pausa: {{name}} no puede ver tu pantalla ahora. Sigue solo cuando vuelva la imagen.",
+    "tooLarge": "En pausa: esta página es demasiado grande para mostrársela a {{name}}. Abre otra página para seguir."
+  },
+  "helped": {
+    "bar": "{{name}} te está ayudando en tu cuenta",
+    "watch": "Mirar",
+    "noPicture": "{{name}} está en pausa: su pantalla no te está llegando"
+  },
+  "asked": {
+    "title": "{{name}} pide permiso",
+    "open": "¿Puede {{name}} abrir {{area}}?",
+    "delete": "¿Puede {{name}} eliminar algo en tu cuenta?",
+    "yes": "Permitir",
+    "once": "Permitir una vez",
+    "no": "No permitir"
+  },
+  "code": {
+    "title": "Dale el código a {{name}}",
+    "about": "{{name}} espera para ayudarte. Muestra el código y léelo en voz alta, en persona o por teléfono. Entrará en cuanto lo escriba.",
+    "show": "Mostrar el código",
+    "again": "Código nuevo",
+    "until": "Válido hasta las {{time}}, solo para esta sesión",
+    "warning": "Dáselo solo a {{name}}. Nadie de SolomonQuest te lo pedirá nunca."
+  },
+  "enter": {
+    "title": "Ayudar a {{name}}",
+    "label": "Código de {{name}}",
+    "about": "{{name}} tiene el código en su página Sesiones de ayuda. Pide que te lo lea. Una vez dentro trabajas en su cuenta: ve tu ratón y todo lo que haces.",
+    "go": "Empezar a ayudar"
+  },
+  "live": {
+    "about": "Aquí ves la pantalla de quien te ayuda. La sesión termina como máximo a las {{time}}.",
+    "waiting": "La imagen aparece en un momento…",
+    "away": "{{name}} ha dejado la pantalla un momento.",
+    "offline": "Se cortó tu conexión. Quien te ayuda está en pausa hasta que vuelvas.",
+    "changes": "Qué se cambió",
+    "changesAbout": "Lo guarda SolomonQuest, no quien ayuda.",
+    "noChanges": "No se ha cambiado nada.",
+    "allowed": "Lo que permitiste",
+    "takeBack": "Retirar",
+    "noPicture": "La pantalla de {{name}} no te está llegando, así que no puede abrir ni cambiar nada. Sigue cuando vuelva la imagen.",
+    "unreadable": "Esta imagen no está al día: la última no se puede mostrar. Toca Parar si sigue así.",
+    "failed": "Falló. Es posible que se guardara una parte."
+  },
+  "pending": {
+    "youAsked": "Pediste ayuda a {{name}}.",
+    "youOffered": "Ofreciste tu ayuda a {{name}}.",
+    "theyAsk": "{{name}} pide tu ayuda.",
+    "theyOffer": "{{name}} se ofrece a ayudarte en tu cuenta.",
+    "waiting": "Esperando respuesta hasta las {{time}}",
+    "accept": "Aceptar",
+    "decline": "Rechazar"
+  },
+  "start": {
+    "ask": "Pedir ayuda",
+    "askAbout": "Elige quién puede ayudarte. Solo entra con tu código.",
+    "offer": "Ofrecer ayuda",
+    "offerAbout": "Elige al administrador al que quieres ayudar. Acepta y te da un código.",
+    "who": "¿Quién?",
+    "nobody": "Ahora no hay nadie a quien pedir ayuda.",
+    "topic": "¿De qué se trata? (opcional)",
+    "topicHint": "Por ejemplo: no encuentro dónde entregar mi tarea.",
+    "sendAsk": "Enviar solicitud",
+    "sendOffer": "Enviar oferta",
+    "sent": "Enviado. Te avisaremos cuando respondan.",
+    "category": "¿De qué se trata?",
+    "choose": "Elige una categoría",
+    "describe": "Describe con qué necesitas ayuda"
+  },
+  "ended": {
+    "stopped": "Parada",
+    "left": "Quien ayudaba salió",
+    "expired": "Se acabó el tiempo",
+    "declined": "Rechazada",
+    "cancelled": "Cancelada",
+    "access": "Ya no es posible",
+    "disabled": "Desactivada",
+    "wrong_code": "Códigos incorrectos"
+  },
+  "past": {
+    "title": "Sesiones anteriores",
+    "helped": "Recibiste ayuda",
+    "helping": "Ayudaste"
+  },
+  "rules": {
+    "title": "Reglas de esta escuela",
+    "about": "Qué puede abrir quien ayuda, en cada sesión de ayuda de esta escuela.",
+    "enabled": "Permitir sesiones de ayuda",
+    "enabledAbout": "Al desactivarlas terminan las que están en curso.",
+    "teachersHelp": "Los profesores pueden ayudar",
+    "teachersHelpAbout": "Los estudiantes y los padres pueden pedir ayuda a sus propios profesores. Si no, solo a los administradores.",
+    "adminsOffer": "Los administradores pueden ofrecer ayuda",
+    "adminsOfferAbout": "Un administrador puede ofrecer ayuda a otro sin que se la pida.",
+    "length": "Duración máxima",
+    "minutes_one": "{{count}} minuto",
+    "minutes_other": "{{count}} minutos",
+    "areasTitle": "Qué puede abrir quien ayuda",
+    "areasAbout": "Cada persona siempre puede decir que no y retirar un sí.",
+    "open": "Sin preguntar",
+    "ask": "Solo con permiso",
+    "closed": "Nunca",
+    "never": "Nunca es posible para quien ayuda: contraseñas e inicio de sesión, roles y permisos de administrador, propiedad de la escuela, ajustes de Stripe y Zelle, pagar, escribir en nombre de alguien, hacer un cuestionario o entregar tareas, y las descargas. Los pagos, los mensajes y las eliminaciones siempre preguntan.",
+    "saved": "Guardado",
+    "failed": "No se pudo guardar. No se cambió nada."
+  },
+  "categories": {
+    "courses": "Cursos y lecciones",
+    "assignments": "Tareas y cuestionarios",
+    "grades": "Notas y expedientes",
+    "schedule": "Horario y asistencia",
+    "payments": "Pagos",
+    "messages": "Chat y mensajes",
+    "account": "Mi cuenta y mi perfil",
+    "people": "Personas y admisiones",
+    "school_setup": "Ajustes de la escuela",
+    "technical": "Algo no funciona",
+    "other": "Otra cosa"
+  },
+  "shots": {
+    "add": "Añadir captura de pantalla",
+    "about": "Hasta 3 imágenes. Solo las ve la persona a la que pides ayuda y se eliminan después de 7 días.",
+    "open": "Captura de pantalla {{number}}",
+    "remove": "Quitar la captura de pantalla {{number}}",
+    "bad": "{{name}} no se puede usar. Elige una imagen JPEG, PNG o WebP."
+  },
+  "outcome": {
+    "question": "¿Esta sesión de ayuda lo resolvió?",
+    "solved": "Resuelto",
+    "pending": "Aún pendiente",
+    "unmarked": "Sin marcar todavía",
+    "markSolved": "Resuelto",
+    "markPending": "Aún pendiente",
+    "again": "Pedir otra vez",
+    "thanks": "Qué bien. Marcado como resuelto."
+  },
+  "log": {
+    "title": "Registro de ayuda",
+    "about": "Cada sesión de ayuda de esta escuela: quién la inició, quién ayudó a quién y qué se cambió. Se guarda 13 meses. Las notas y capturas quedan entre las dos personas.",
+    "empty": "Aún no hay sesiones de ayuda.",
+    "who": "Ayuda: {{helper}}. Recibe ayuda: {{helped}}",
+    "asked": "Solicitud de {{name}}",
+    "offered": "Oferta de {{name}}",
+    "youAsked": "La pediste tú",
+    "youOffered": "La ofreciste tú",
+    "running": "En curso",
+    "waiting": "En espera",
+    "changes_one": "{{count}} cambio",
+    "changes_other": "{{count}} cambios",
+    "older": "Mostrar anteriores"
+  }
+}

@@ -1,0 +1,581 @@
+{
+  "GET /accounting/balances": {
+    "hasPaymentInstructions": "own adminA",
+    "rows[].balanceCents": "own adminA",
+    "rows[].nextDueAmountCents": "own adminA",
+    "rows[].nextDueIn.usd.amountCents": "own adminA",
+    "rows[].studentEmail": "own adminA",
+    "rows[].studentId": "own adminA",
+    "rows[].totalBilledCents": "own adminA",
+    "rows[].totalOwedCents": "own adminA",
+    "rows[].totalPaidCents": "own adminA"
+  },
+  "GET /accounting/expenses": {
+    "[].amountCents": "own adminA"
+  },
+  "GET /accounting/payment-instructions": {
+    "emailEnabled": "own adminA",
+    "paymentInstructions": "own adminA"
+  },
+  "GET /accounting/students/:studentId/statement": {
+    "entries[].amountCents": "own adminA",
+    "entries[].note": "own adminA",
+    "entries[].receiptNumber": "own adminA",
+    "entries[].studentId": "own adminA",
+    "paymentInstructions": "own adminA",
+    "plans[].amountCents": "own adminA",
+    "reminders[].balanceCents": "own adminA",
+    "reminders[].customNote": "own adminA",
+    "statement.items[].amountCents": "own adminA",
+    "statement.items[].appliedCents": "own adminA",
+    "statement.items[].installmentNumber": "own adminA",
+    "statement.items[].remainingCents": "own adminA",
+    "statement.nextDue.amountCents": "own adminA",
+    "statement.totals[].billedCents": "own adminA",
+    "statement.totals[].outstandingCents": "own adminA",
+    "statement.totals[].paidCents": "own adminA",
+    "student.email": "own adminA"
+  },
+  "GET /accounting/summary": {
+    "currencies[].expensesByCategory[].amountCents": "own adminA",
+    "currencies[].expensesCents": "own adminA",
+    "currencies[].monthly[].expensesCents": "own adminA",
+    "currencies[].monthly[].netCents": "own adminA",
+    "currencies[].monthly[].revenueCents": "own adminA",
+    "currencies[].netCents": "own adminA",
+    "currencies[].revenueByCategory[].amountCents": "own adminA",
+    "currencies[].revenueByMethod[].amountCents": "own adminA",
+    "currencies[].revenueCents": "own adminA",
+    "currencies[].tuitionCollectedCents": "own adminA",
+    "currencies[].tuitionRevenueCents": "own adminA",
+    "expensesByCategory[].amountCents": "own adminA",
+    "expensesCents": "own adminA",
+    "monthly[].expensesCents": "own adminA",
+    "monthly[].netCents": "own adminA",
+    "monthly[].revenueCents": "own adminA",
+    "netCents": "own adminA",
+    "revenueByCategory[].amountCents": "own adminA",
+    "revenueByMethod[].amountCents": "own adminA",
+    "revenueCents": "own adminA",
+    "tuitionCollectedCents": "own adminA",
+    "tuitionRevenueCents": "own adminA"
+  },
+  "GET /accounting/zelle/reports": {
+    "reports[].amountCents": "own adminA",
+    "reports[].note": "own adminA",
+    "reports[].payerEmail": "own adminA",
+    "reports[].studentId": "own adminA"
+  },
+  "GET /accounting/zelle/settings": {
+    "emailEnabled": "own adminA",
+    "instructions": "own adminA"
+  },
+  "GET /activity-log": {
+    "entries[].metadata.schoolId": "own adminA",
+    "entries[].metadata.school_id": "own adminA"
+  },
+  "GET /admissions/payment-settings": {
+    "ways.instructions": "own adminA",
+    "ways.zelle": "own adminA"
+  },
+  "GET /admissions/settings": {
+    "details.contactEmail": "own adminA",
+    "details.contactName": "own adminA",
+    "details.contactPhone": "own adminA",
+    "details.headline": "own adminA",
+    "details.message": "own adminA",
+    "details.nextSteps[].description": "own adminA",
+    "details.nextSteps[].title": "own adminA",
+    "fee.amountCents": "own adminA",
+    "limits.contactEmail": "own adminA",
+    "limits.contactPhone": "own adminA",
+    "minFeeCents": "own adminA",
+    "programs[].override.applicationFeeCents": "own adminA",
+    "stripe.connected": "own adminA",
+    "stripe.status": "own adminA",
+    "zelle.enabled": "own adminA"
+  },
+  "GET /admissions/waitlist/text": {
+    "limits.emailMessage": "own adminA",
+    "limits.emailSubject": "own adminA",
+    "standard.emailMessage": "own adminA",
+    "standard.emailSubject": "own adminA"
+  },
+  "GET /analytics/admin": {
+    "teacher_performance[].avg_student_grade": "own adminA",
+    "top_courses[].avg_grade": "own adminA"
+  },
+  "GET /analytics/admin/teacher-activity": {
+    "teachers[].activityScore": "own adminA"
+  },
+  "GET /analytics/teacher": {
+    "courses[].avg_grade": "own tA",
+    "courses[].quiz_avg_score": "own tA",
+    "grade_distribution.B": "own tA",
+    "grade_distribution.C": "tA",
+    "recent_submissions[].grade": "own tA"
+  },
+  "GET /applications": {
+    "[].answers[].fieldId": "own adminA",
+    "[].answers[].question": "own adminA",
+    "[].answers[].type": "own adminA",
+    "[].answers[].value": "own adminA",
+    "[].applicantEmail": "own adminA",
+    "[].applicant_email": "own adminA",
+    "[].emailVerifiedAt": "own adminA",
+    "[].email_verified_at": "own adminA",
+    "[].feeAmountCents": "own adminA sA2",
+    "[].fee_amount_cents": "own adminA",
+    "[].notes": "own adminA"
+  },
+  "GET /applications/:id/summary": {
+    "paymentOptions.zelle": "root own adminA sA1"
+  },
+  "GET /assignments/:assignmentId/submissions": {
+    "[].extension.reason": "root own adminA",
+    "[].extension.studentId": "root own adminA",
+    "[].feedback": "root own adminA",
+    "[].grade": "root own adminA",
+    "[].gradedAt": "root own adminA",
+    "[].rawGrade": "root own adminA",
+    "[].studentId": "root own adminA"
+  },
+  "GET /assignments/:id": {
+    "feedback": "ss sA1 sA2",
+    "grade": "ss sA1 sA2",
+    "gradedAt": "ss sA1 sA2",
+    "instructions": "root own adminA tA ss sA1 sA2",
+    "rawGrade": "ss sA1 sA2"
+  },
+  "GET /assignments/:id/extensions": {
+    "extensions[].reason": "root own adminA",
+    "extensions[].studentId": "root own adminA",
+    "students[].studentId": "root own adminA"
+  },
+  "GET /at-risk": {
+    "students[].averageGrade": "own adminA tA",
+    "students[].courses[].gradePercent": "own adminA tA",
+    "students[].email": "own adminA",
+    "students[].studentId": "own adminA tA",
+    "thresholds.minGradePercent": "own adminA tA"
+  },
+  "GET /attendance/today": {
+    "courses[].reason": "own adminA tA"
+  },
+  "GET /auth/me": {
+    "email": "root sup own adminA tA ss sA1 sA2 sx pA px orph",
+    "internalEmail": "root sup own adminA tA ss sA1 sA2 sx pA px orph",
+    "uniqueStudentId": "own adminA tA ss sA1 sA2 sx pA px"
+  },
+  "GET /certificates": {
+    "[].studentId": "own adminA"
+  },
+  "GET /certificates/:id": {
+    "studentId": "root own adminA sA1 pA"
+  },
+  "GET /certificates/mine": {
+    "[].studentId": "ss sA1 sx"
+  },
+  "GET /courses/:courseId/assignments": {
+    "[].feedback": "ss sA1 sA2",
+    "[].grade": "ss sA1 sA2",
+    "[].gradedAt": "ss sA1 sA2",
+    "[].instructions": "root own adminA tA ss sA1 sA2",
+    "[].rawGrade": "ss sA1 sA2"
+  },
+  "GET /courses/:courseId/attendance": {
+    "[].note": "root own adminA",
+    "[].studentId": "root own adminA"
+  },
+  "GET /courses/:courseId/attendance/audit": {
+    "[].newNote": "root own adminA",
+    "[].studentId": "root own adminA"
+  },
+  "GET /courses/:courseId/attendance/roll": {
+    "students[].note": "root own adminA",
+    "students[].studentId": "root own adminA",
+    "students[].uniqueStudentId": "root own adminA"
+  },
+  "GET /courses/:courseId/attendance/summary": {
+    "students[].studentId": "root own adminA"
+  },
+  "GET /courses/:courseId/progress": {
+    "students[].email": "root own adminA",
+    "students[].studentId": "root own adminA"
+  },
+  "GET /courses/:id/students": {
+    "[].email": "own adminA"
+  },
+  "GET /dashboard/student/stats": {
+    "averageGrade": "ss sA1 sA2 sx"
+  },
+  "GET /grades/recent": {
+    "[].gradedAt": "ss sA1 sA2 sx",
+    "[].maxScore": "ss sA1 sA2 sx",
+    "[].score": "ss sA1 sA2 sx"
+  },
+  "GET /help/people": {
+    "[].isOwner": "adminA tA ss sA1 sA2 sx pA px"
+  },
+  "GET /invitations": {
+    "invitations[].email": "own adminA",
+    "invitations[].email_status": "own adminA"
+  },
+  "GET /me/email-verification": {
+    "email": "root sup own adminA tA ss sA1 sA2 sx pA px orph"
+  },
+  "GET /me/schools": {
+    "schools[].isOwner": "own",
+    "schools[].memberNumber": "own adminA tA ss sA1 sA2 sx pA px"
+  },
+  "GET /me/schools/overview": {
+    "schools[].collectedThisMonth[].cents": "own",
+    "schools[].isOwner": "own",
+    "schools[].outstanding[].cents": "own",
+    "totals.collectedThisMonth[].cents": "own",
+    "totals.outstanding[].cents": "own"
+  },
+  "GET /messages/:id": {
+    "from_user.internal_email": "own adminA",
+    "to_user.internal_email": "own adminA"
+  },
+  "GET /messages/inbox": {
+    "[].from_user.internal_email": "own tA ss sx px"
+  },
+  "GET /messages/sent": {
+    "[].to_user.internal_email": "own adminA"
+  },
+  "GET /notes": {
+    "notes[].color": "own adminA ss sA1 sx px",
+    "notes[].content": "own adminA ss sA1 sx px",
+    "notes[].created_at": "own adminA ss sA1 sx px",
+    "notes[].height": "own adminA ss sA1 sx px",
+    "notes[].id": "own adminA ss sA1 sx px",
+    "notes[].owner_id": "own adminA ss sA1 sx px",
+    "notes[].permission": "own adminA ss sA1 sx px",
+    "notes[].pos_x": "own adminA ss sA1 sx px",
+    "notes[].pos_y": "own adminA ss sA1 sx px",
+    "notes[].school_id": "own adminA ss sA1 sx px",
+    "notes[].shareCount": "own",
+    "notes[].shared": "adminA",
+    "notes[].title": "own adminA ss sA1 sx px",
+    "notes[].updated_at": "own adminA ss sA1 sx px",
+    "notes[].width": "own adminA ss sA1 sx px"
+  },
+  "GET /notes/:id/shares": {
+    "shares[].email": "own"
+  },
+  "GET /parent-digest/settings": {
+    "include.grades": "own adminA"
+  },
+  "GET /parents/children/:studentId/overview": {
+    "recentGrades[].assignmentTitle": "pA",
+    "recentGrades[].courseTitle": "pA",
+    "recentGrades[].feedback": "pA",
+    "recentGrades[].grade": "pA",
+    "recentGrades[].gradedAt": "pA",
+    "recentGrades[].pointsPossible": "pA",
+    "recentGrades[].submissionId": "pA",
+    "tuition[].amountCents": "pA"
+  },
+  "GET /parents/my-children": {
+    "[].uniqueStudentId": "pA"
+  },
+  "GET /permissions/my": {
+    "features.assignments_grade": "tA",
+    "features.grades": "tA ss sA1 sA2 sx pA px",
+    "features.grades_share": "ss sA1 sA2 sx",
+    "features.notes": "tA ss sA1 sA2 sx",
+    "features.notes_share": "tA ss sA1 sA2 sx",
+    "features.quizzes_grade": "tA"
+  },
+  "GET /platform/status": {
+    "passwordMinLength": "anon root sup own adminA tA ss sA1 sA2 sx pA px susp orph"
+  },
+  "GET /programs/:id/delete-preview": {
+    "impact.grades": "root own adminA"
+  },
+  "GET /question-banks/:id": {
+    "questions[].correctAnswer": "root own adminA"
+  },
+  "GET /quizzes/:id": {
+    "questions[].correct_answer": "root own adminA",
+    "release_scores_immediately": "root own adminA ss sA1 sA2"
+  },
+  "GET /quizzes/:id/analytics": {
+    "average_score": "root own adminA"
+  },
+  "GET /quizzes/:id/attempts": {
+    "[].answers.<id>": "root own adminA",
+    "[].attempt_number": "root own adminA",
+    "[].score": "root own adminA",
+    "[].student_id": "root own adminA",
+    "attempts[].answers.<id>": "ss sA1 sA2",
+    "attempts[].attempt_number": "ss sA1 sA2",
+    "attempts[].score": "ss sA1 sA2",
+    "attempts[].scores_released": "ss sA1 sA2",
+    "attempts[].student_id": "ss sA1 sA2",
+    "scores_released": "ss sA1 sA2"
+  },
+  "GET /school-requests": {
+    "[].reason": "root",
+    "[].requesterEmail": "root"
+  },
+  "GET /school-requests/mine": {
+    "reason": "orph",
+    "requesterEmail": "orph"
+  },
+  "GET /schools/:id/admissions/public": {
+    "applicationFee.amountCents": "anon root sup own adminA tA ss sA1 sA2 sx pA px susp orph",
+    "paymentOptions.zelle": "anon root sup own adminA tA ss sA1 sA2 sx pA px susp orph",
+    "programs[].applicationFee.amountCents": "anon root sup own adminA tA ss sA1 sA2 sx pA px susp orph"
+  },
+  "GET /schools/:id/deletion-check": {
+    "owed[].cents": "root own adminA"
+  },
+  "GET /schools/:id/deletion-status": {
+    "request.reason": "root own adminA"
+  },
+  "GET /schools/:id/owner-powers": {
+    "admins[].email": "root own",
+    "powers.web_address": "root own"
+  },
+  "GET /schools/:id/ownership-transfer": {
+    "candidates[].email": "root own",
+    "candidates[].emailVerified": "root own",
+    "emailVerified": "root own",
+    "school.ownerId": "root own",
+    "school.ownerName": "root own"
+  },
+  "GET /schools/:id/standalone-courses": {
+    "courses[].pricing.feeCents": "anon root sup own adminA tA ss sA1 sA2 sx pA px susp orph",
+    "courses[].pricing.priceCents": "anon root sup own adminA tA ss sA1 sA2 sx pA px susp orph",
+    "courses[].pricing.pricingNote": "anon root sup own adminA tA ss sA1 sA2 sx pA px susp orph",
+    "paymentOptions.zelle": "anon root sup own adminA tA ss sA1 sA2 sx pA px susp orph"
+  },
+  "GET /schools/my": {
+    "ownerId": "own adminA"
+  },
+  "GET /schools/slug-check": {
+    "reason": "root sup own adminA tA ss sA1 sA2 sx pA px orph"
+  },
+  "GET /students/:id/attendance": {
+    "records[].note": "root own adminA tA sA1 pA",
+    "studentId": "root own adminA tA sA1 pA"
+  },
+  "GET /students/:id/prior-grades": {
+    "priorGrades[].completed": "own adminA",
+    "priorGrades[].createdAt": "own adminA",
+    "priorGrades[].finalPercent": "own adminA",
+    "priorGrades[].id": "own adminA",
+    "priorGrades[].schoolId": "own adminA",
+    "priorGrades[].source": "own adminA",
+    "priorGrades[].studentId": "own adminA",
+    "priorGrades[].term": "own adminA",
+    "priorGrades[].title": "own adminA",
+    "priorGrades[].updatedAt": "own adminA",
+    "studentId": "own adminA"
+  },
+  "GET /students/:id/progress-report": {
+    "courses[].gradePercent": "root own adminA tA sA1 pA",
+    "courses[].letterGrade": "root own adminA tA sA1 pA",
+    "student.email": "root own adminA sA1 pA",
+    "student.uniqueStudentId": "root own adminA tA sA1 pA",
+    "summary.averageGrade": "root own adminA tA sA1 pA"
+  },
+  "GET /super-admin/advanced-settings": {
+    "defaultEnabledFeatures.notes": "root",
+    "passwordMinLength": "root"
+  },
+  "GET /super-admin/analytics/schools": {
+    "monthly[].billedDue[].cents": "root",
+    "monthly[].collected[].cents": "root",
+    "perSchool[].tuition[].billedCents": "root",
+    "perSchool[].tuition[].collectedCents": "root",
+    "perSchool[].tuition[].collectedInRangeCents": "root",
+    "perSchool[].tuition[].outstandingCents": "root",
+    "totals.tuition[].billedCents": "root",
+    "totals.tuition[].collectedCents": "root",
+    "totals.tuition[].collectedInRangeCents": "root",
+    "totals.tuition[].outstandingCents": "root"
+  },
+  "GET /super-admin/audit-log": {
+    "[].actor_email": "root",
+    "[].actor_id": "root",
+    "[].actor_name": "root",
+    "[].details.as_role": "root",
+    "[].details.note": "root",
+    "[].details.rows": "root"
+  },
+  "GET /super-admin/dashboard": {
+    "recentSignups[].id": "root",
+    "recentSignups[].joined": "root",
+    "recentSignups[].name": "root",
+    "recentSignups[].role": "root",
+    "recentSignups[].school": "root"
+  },
+  "GET /super-admin/deletion-requests": {
+    "[].reason": "root"
+  },
+  "GET /super-admin/platform-announcements": {
+    "emailReady": "root"
+  },
+  "GET /super-admin/platform-team": {
+    "supervisors[].email": "root"
+  },
+  "GET /super-admin/schools": {
+    "[].details.billing_amount": "root",
+    "[].details.custom_domain": "root sup",
+    "[].details.custom_domain_status": "root sup",
+    "[].details.plan": "root sup",
+    "[].details.subscription_status": "root sup",
+    "[].owner": "root sup",
+    "[].ownerEmailVerified": "root sup",
+    "[].ownerId": "root sup",
+    "[].owner_email": "root sup",
+    "[].owner_name": "root sup",
+    "[].stripeConnectStatus": "root sup"
+  },
+  "GET /super-admin/schools/:id": {
+    "recent_activity[].actor_email": "root",
+    "recent_activity[].actor_id": "root",
+    "recent_activity[].details.note": "root",
+    "recent_activity[].metadata.as_role": "root",
+    "recent_activity[].metadata.rows": "root",
+    "recent_activity[].metadata.schoolId": "root",
+    "recent_activity[].metadata.school_id": "root",
+    "school.enabled_features.notes": "root sup",
+    "school.owner_id": "root sup",
+    "school.payment_instructions": "root",
+    "school.stripe_connect_account_id": "root",
+    "school.stripe_connect_status": "root sup",
+    "users[].member_number": "root"
+  },
+  "GET /super-admin/usage": {
+    "schools[].aiInputTokens": "root",
+    "schools[].aiOutputTokens": "root",
+    "schools[].money[].expensesCents": "root",
+    "schools[].money[].netCents": "root",
+    "schools[].money[].tuitionRevenueCents": "root"
+  },
+  "GET /super-admin/usage/schools/:id/users": {
+    "users[].aiInputTokens": "root",
+    "users[].aiOutputTokens": "root"
+  },
+  "GET /super-admin/users/:id/delete-preview": {
+    "owed[].cents": "root"
+  },
+  "GET /transcript/:student_id": {
+    "courses[].assignments[].grade": "root own adminA tA sA1",
+    "courses[].letterGrade": "root own adminA tA sA1",
+    "studentId": "root own adminA tA sA1"
+  },
+  "GET /transcripts/shares": {
+    "shares[].studentId": "ss sA1 sx"
+  },
+  "GET /tuition-payments": {
+    "[].amountCents": "own adminA",
+    "[].billedCents": "own adminA",
+    "[].paidCents": "own adminA",
+    "[].remainingCents": "own adminA",
+    "[].studentId": "own adminA"
+  },
+  "GET /tuition-payments/me": {
+    "[].amountCents": "ss sA1 sx",
+    "[].installments[].amountCents": "sA1",
+    "[].installments[].installmentNumber": "sA1",
+    "[].studentId": "ss sA1 sx"
+  },
+  "GET /tuition-plans": {
+    "[].amountCents": "own adminA",
+    "[].pricingNote": "own adminA"
+  },
+  "GET /tuition/me/statement": {
+    "entries[].amountCents": "ss sA1 sx",
+    "entries[].note": "ss sA1 sx",
+    "entries[].receiptNumber": "ss sA1 sx",
+    "entries[].studentId": "ss sA1 sx",
+    "paymentInstructions": "own adminA tA ss sA1 sA2 sx pA px",
+    "plans[].amountCents": "ss sA1 sx",
+    "statement.items[].amountCents": "ss sA1 sx",
+    "statement.items[].appliedCents": "ss sA1 sx",
+    "statement.items[].installmentNumber": "ss sA1 sx",
+    "statement.items[].remainingCents": "ss sA1 sx",
+    "statement.nextDue.amountCents": "ss sA1 sx",
+    "statement.totals[].billedCents": "ss sA1 sx",
+    "statement.totals[].outstandingCents": "ss sA1 sx",
+    "statement.totals[].paidCents": "ss sA1 sx"
+  },
+  "GET /tuition/pricing": {
+    "applicationFee.amountCents": "own adminA",
+    "courses[].plan.amountCents": "own adminA",
+    "courses[].plan.pricingNote": "own adminA",
+    "courses[].registrationFee.amountCents": "own adminA"
+  },
+  "GET /tuition/receipts/:entryId": {
+    "amountCents": "own adminA sA1 pA",
+    "appliedTo[].amountCents": "own adminA sA1 pA",
+    "appliedTo[].installmentNumber": "own adminA sA1 pA",
+    "canEmail": "own adminA",
+    "note": "own adminA sA1 pA",
+    "receiptNumber": "own adminA sA1 pA",
+    "remaining[].outstandingCents": "own adminA sA1 pA",
+    "studentEmail": "own adminA sA1 pA",
+    "studentId": "own adminA sA1 pA"
+  },
+  "GET /tuition/students/:studentId/statement": {
+    "entries[].amountCents": "own adminA sA1 pA",
+    "entries[].note": "own adminA sA1 pA",
+    "entries[].receiptNumber": "own adminA sA1 pA",
+    "entries[].studentId": "own adminA sA1 pA",
+    "paymentInstructions": "own adminA sA1 pA",
+    "plans[].amountCents": "own adminA sA1 pA",
+    "statement.items[].amountCents": "own adminA sA1 pA",
+    "statement.items[].appliedCents": "own adminA sA1 pA",
+    "statement.items[].installmentNumber": "own adminA sA1 pA",
+    "statement.items[].remainingCents": "own adminA sA1 pA",
+    "statement.nextDue.amountCents": "own adminA sA1 pA",
+    "statement.totals[].billedCents": "own adminA sA1 pA",
+    "statement.totals[].outstandingCents": "own adminA sA1 pA",
+    "statement.totals[].paidCents": "own adminA sA1 pA"
+  },
+  "GET /users": {
+    "[].email": "own adminA",
+    "[].internalEmail": "own adminA tA",
+    "[].uniqueStudentId": "own adminA tA"
+  },
+  "GET /users/:id": {
+    "email": "root own adminA sA1",
+    "internalEmail": "root own adminA tA ss sA1 sA2 sx pA px",
+    "phone": "root own adminA sA1",
+    "uniqueStudentId": "root own adminA tA ss sA1 sA2 sx pA px"
+  },
+  "GET /users/:id/detail": {
+    "email": "root own adminA",
+    "phone": "root own adminA",
+    "uniqueStudentId": "root own adminA tA"
+  },
+  "GET /users/search": {
+    "[].internal_email": "root own adminA tA ss sA1 sA2 sx pA px",
+    "[].is_owner": "root",
+    "[].unique_student_id": "root own adminA tA ss sA1 sA2 sx pA px"
+  },
+  "GET /zelle/pay-info": {
+    "amounts.currency": "ss sA1 sA2 sx",
+    "amounts.nextCents": "ss sA1 sx",
+    "amounts.outstandingCents": "ss sA1 sx",
+    "amounts.pendingCents": "ss sA1 sx",
+    "memoToken": "ss sA1 sx",
+    "paymentInstructions": "ss sA1 sA2 sx",
+    "reason": "sA2",
+    "reports[].amountCents": "ss sA1 sx",
+    "reports[].note": "ss sA1 sx",
+    "reports[].studentId": "ss sA1 sx",
+    "studentId": "ss sA1 sA2 sx",
+    "zelle.handle": "ss sA1 sA2 sx",
+    "zelle.handleDisplay": "ss sA1 sA2 sx",
+    "zelle.handleType": "ss sA1 sA2 sx",
+    "zelle.instructions": "ss sA1 sA2 sx",
+    "zelle.recipientName": "ss sA1 sA2 sx"
+  }
+}

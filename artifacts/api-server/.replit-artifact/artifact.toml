@@ -21,8 +21,13 @@ args = ["pnpm", "--filter", "@workspace/api-server", "run", "build"]
 NODE_ENV = "production"
 
 [services.production.run]
-# we don't run through pnpm to make startup faster in production
-args = ["node", "--enable-source-maps", "artifacts/api-server/dist/index.mjs"]
+# we don't run through pnpm to make startup faster in production.
+# No --enable-source-maps here: measured, it makes Node parse the 9.6 MB
+# bundle source map at boot, doubling resident memory (~140 MB -> ~283 MB)
+# and cold-start time (~0.26 s -> ~0.55 s) on a usage-billed autoscale
+# instance. Stack traces then point into dist/index.mjs; dist/index.mjs.map
+# is still built for mapping them offline. `pnpm start` (dev) keeps the flag.
+args = ["node", "artifacts/api-server/dist/index.mjs"]
 
 [services.production.run.env]
 PORT = "8080"

@@ -1,0 +1,78 @@
+{
+  "switch": {
+    "title": "Wasifu wako",
+    "switched": "Sasa unatumia wasifu wako wa {{role}}.",
+    "failed": "Wasifu haukuweza kubadilishwa. Jaribu tena.",
+    "followed": "Ulibadilisha kwenda wasifu wa {{role}} kwenye kichupo au kifaa kingine.",
+    "taken": "Shule yako imebadilisha majukumu yako: huna tena wasifu wa {{was}} hapa. Sasa unatumia wasifu wako wa {{role}}.",
+    "keptForm": "Ulichokuwa ukiandika kama {{role}} kimehifadhiwa huko.",
+    "switchingTo": "Inafungua wasifu wako wa {{role}}…",
+    "open": "{{role}} katika {{school}}: badilisha wasifu",
+    "openBoth": "{{role}} katika {{school}}: badilisha wasifu au shule",
+    "to": "Badilisha kwenda {{role}}",
+    "inUse": "unatumika"
+  },
+  "other": {
+    "title": "Ukurasa huu uko kwenye wasifu wako wa {{role}}",
+    "body": "Unatumia wasifu wako wa {{using}}. Kila wasifu una kurasa na ruhusa zake: badilisha kwenda {{role}} kuufungua huu.",
+    "switch": "Badilisha kwenda {{role}}",
+    "stay": "Baki hapa",
+    "studies": "Madarasa, kazi na alama zako ziko kwenye wasifu wako wa Mwanafunzi."
+  },
+  "dialog": {
+    "title": "Majukumu na ruhusa",
+    "desc": "Chagua {{name}} ni nani katika shule yako, na kila jukumu linamruhusu nini. Hakuna kinachobadilika hadi uthibitishe.",
+    "reviewTitle": "Kagua na uthibitishe",
+    "reviewDesc": "Hiki ndicho {{name}} ataweza kufanya.",
+    "new": "Jipya",
+    "privileges": "Ruhusa",
+    "schoolDefault": "Zinaanza na Ruhusa kwa majukumu za shule yako. Badiliko hapa ni la mtu huyu tu.",
+    "useSchools": "Tumia mipangilio ya shule",
+    "different": "Tofauti na shule",
+    "notYourself": "Huwezi kubadilisha majukumu yako mwenyewe. Msimamizi mwingine au mmiliki anaweza.",
+    "ownerEndsAdmin": "Mmiliki wa shule pekee ndiye anayeweza kuondoa jukumu la msimamizi.",
+    "ownerDesc": "Mmiliki wa shule ni msimamizi daima, mwenye mamlaka yote.",
+    "adminDesc": "Anaendesha shule: watu, kozi, udahili, fedha na mipangilio.",
+    "adminWith": "Anaendesha shule, na pia anaweza kubadilisha: {{list}}.",
+    "ownerGives": "Maelezo ya malipo, anwani ya tovuti, malipo ya udahili na ufutaji hubaki kwa mmiliki, ambaye anaweza kuyaruhusu.",
+    "parentDesc": "Anaona wanafunzi waliounganishwa naye.",
+    "parentInvite": "Jukumu hili huja na mwaliko, unaomuunganisha mzazi na mtoto wake. Utume kutoka kichupo cha Wazazi.",
+    "about": {
+      "admin": "Anaendesha shule: watu, kozi, fedha na mipangilio.",
+      "teacher": "Anafundisha: kozi zake, kazi, alama na mahudhurio.",
+      "staff": "Anasaidia kuendesha shule, bila kuona alama wala fedha.",
+      "student": "Anasoma: kozi zake, kazi, alama na ada.",
+      "parent": "Anafuatilia wanafunzi waliounganishwa naye."
+    },
+    "can": "Anaweza kutumia:",
+    "cannot": "Hawezi kutumia:",
+    "whatHappens": "Kinachotokea",
+    "effect": {
+      "added": "Atapata arifa kwamba sasa yeye pia ni {{role}}, na jinsi ya kubadilisha wasifu.",
+      "oneAtATime": "Anatumia wasifu mmoja kwa wakati. Kinachoruhusiwa na jukumu moja hakihamii kwa jingine.",
+      "removed": {
+        "admin": "Hawezi tena kufungua kurasa za usimamizi. Mamlaka aliyopewa na mmiliki yanaisha.",
+        "teacher": "Hafundishi tena hapa: kozi zake zinabaki bila mwalimu hadi umchague mwingine.",
+        "staff": "Hawezi tena kufungua kurasa za wafanyakazi.",
+        "student": "Anaondoka kwenye madarasa yake. Alama na rekodi zake zinahifadhiwa.",
+        "parent": "Hafuatilii tena hapa wanafunzi waliounganishwa naye."
+      },
+      "keptAsStaff": "Hana tena wasifu wa Mwanafunzi. Madarasa anayosoma kama mfanyakazi yanabaki.",
+      "keptAsAdmin": "Hana tena wasifu wa Mwalimu. Kama msimamizi, anabaki mwalimu wa kozi zake."
+    },
+    "back": "Rudi",
+    "confirm": "Thibitisha",
+    "review": "Kagua",
+    "close": "Funga",
+    "atLeastOne": "Chagua angalau jukumu moja.",
+    "saved": "Ruhusa za {{name}} zimehifadhiwa.",
+    "savedTold": "Majukumu ya {{name}} yamehifadhiwa. Amejulishwa.",
+    "edit": "Majukumu na ruhusa",
+    "editFor": "Majukumu na ruhusa za {{name}}",
+    "severalDelete": "Mtu huyu ana majukumu kadhaa ({{roles}}). Kufuta kunaondoa akaunti yote. Kuondoa jukumu moja tu, tumia Majukumu na ruhusa.",
+    "severalDeleteBulk": "Wana jukumu lingine pia hapa: {{people}}. Kufuta kunaondoa akaunti yao yote, si jukumu hili tu. Kuondoa jukumu moja, tumia Majukumu na ruhusa.",
+    "bulkNote": "Kila mtu anapata Ruhusa kwa majukumu za shule kwa jukumu jipya. Watu wenye majukumu kadhaa wanarukwa: wabadilishe mmoja mmoja.",
+    "tabAdmins": "Wasimamizi",
+    "adminsDesc": "Watu wanaoendesha shule. Kila mmoja anaona yote isipokuwa yale ya mmiliki pekee."
+  }
+}

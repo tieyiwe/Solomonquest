@@ -1029,6 +1029,39 @@ components:
           type: ["string", "null"]
         email:
           type: ["string", "null"]
+        platformPermissions:
+          type: array
+          description: Platform console permissions (all for super_admin, granted for platform_supervisor, empty otherwise).
+          items:
+            type: string
+        viewOnly:
+          type: ["object", "null"]
+          description: Set while the request comes from a "View school (read only)" tab; the profile is then the viewed school's read-only admin.
+          properties:
+            schoolId:
+              type: string
+            schoolName:
+              type: string
+            expiresAt:
+              type: string
+            archived:
+              type: boolean
+            suspended:
+              type: boolean
+        assist:
+          type: ["object", "null"]
+          description: Set while a super admin works in the school through School assist; the profile is then that school's admin, changes allowed.
+          properties:
+            schoolId:
+              type: string
+            schoolName:
+              type: string
+            expiresAt:
+              type: string
+            archived:
+              type: boolean
+            suspended:
+              type: boolean
 
     ProfileUpdate:
       type: object
@@ -1069,10 +1102,18 @@ components:
           type: ["string", "null"]
         isActive:
           type: boolean
+        startDate:
+          type: ["string", "null"]
+        endDate:
+          type: ["string", "null"]
+        prerequisiteProgramId:
+          type: ["string", "null"]
+        prerequisiteApproval:
+          type: boolean
 
     ProgramInput:
       type: object
-      required: [name]
+      required: [name, startDate, endDate]
       properties:
         name:
           type: string
@@ -1082,6 +1123,14 @@ components:
           type: string
         level:
           type: string
+        startDate:
+          type: string
+        endDate:
+          type: string
+        prerequisiteProgramId:
+          type: ["string", "null"]
+        prerequisiteApproval:
+          type: boolean
 
     ProgramUpdate:
       type: object
@@ -1095,6 +1144,14 @@ components:
         level:
           type: string
         isActive:
+          type: boolean
+        startDate:
+          type: string
+        endDate:
+          type: string
+        prerequisiteProgramId:
+          type: ["string", "null"]
+        prerequisiteApproval:
           type: boolean
 
     # ─── COURSE ──────────────────────────────────────────────────────────────
@@ -1125,6 +1182,10 @@ components:
           type: ["string", "null"]
         studentCount:
           type: ["integer", "null"]
+        prerequisiteCourseId:
+          type: ["string", "null"]
+        prerequisiteApproval:
+          type: boolean
 
     CourseInput:
       type: object
@@ -1142,6 +1203,10 @@ components:
           type: string
         description:
           type: string
+        prerequisiteCourseId:
+          type: ["string", "null"]
+        prerequisiteApproval:
+          type: boolean
 
     CourseUpdate:
       type: object
@@ -1159,6 +1224,10 @@ components:
         description:
           type: string
         isPublished:
+          type: boolean
+        prerequisiteCourseId:
+          type: ["string", "null"]
+        prerequisiteApproval:
           type: boolean
 
     Enrollment:

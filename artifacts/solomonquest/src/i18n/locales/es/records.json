@@ -1,0 +1,131 @@
+{
+  "owed": {
+    "titleSchool": "Esta escuela todavía debe o guarda dinero",
+    "leadSchool": "Resuelve esto primero. Hasta entonces, la escuela no se puede eliminar.",
+    "titlePerson": "Todavía hay dinero pendiente",
+    "leadPerson": "Resuélvelo primero con cada escuela. Hasta entonces, esta cuenta no se puede eliminar.",
+    "kinds": {
+      "balance": "Matrícula todavía sin pagar",
+      "credit": "Pagado de más, por devolver o usar",
+      "held": "Guardado para una admisión o inscripción",
+      "refund": "Reembolso por hacer",
+      "dispute": "Pago disputado en el banco",
+      "unchecked": "Pago por Zelle que nadie ha revisado"
+    },
+    "people": "De: {{names}}"
+  },
+  "books": {
+    "title": "Descarga primero las cuentas",
+    "note": "Cuando la escuela se elimine para siempre, su dueño podrá abrir y descargar estas cuentas durante {{years}} años. Todo lo demás desaparece.",
+    "failed": "La descarga no funcionó. Inténtalo de nuevo.",
+    "sections": {
+      "payments": "Pagos y recibos",
+      "charges": "Matrícula cobrada",
+      "fees": "Cuotas de solicitud",
+      "admission": "Pagos de admisión",
+      "donations": "Donaciones",
+      "expenses": "Gastos",
+      "balances": "Saldos de los estudiantes",
+      "disputes": "Disputas bancarias"
+    }
+  },
+  "kept": {
+    "title": "Cuentas de escuelas eliminadas",
+    "lead": "Las cuentas de las escuelas que eran suyas, guardadas {{years}} años después de eliminarlas.",
+    "leadAll": "Las cuentas de las escuelas eliminadas para siempre, guardadas {{years}} años. Cada antiguo dueño ve las suyas.",
+    "none": "No hay cuentas de escuelas eliminadas",
+    "open": "Abrir las cuentas",
+    "all": "Todas las escuelas eliminadas",
+    "deleted": "Eliminada el {{date}}",
+    "until": "Guardado hasta el {{date}}",
+    "owner": "Dueño: {{name}}",
+    "download": "Descargar",
+    "first": "Los primeros {{shown}} de {{total}}. La descarga los tiene todos.",
+    "profile": "Cuentas de una escuela que era suya",
+    "totals": {
+      "tuitionCents": "Matrícula recibida",
+      "refundedCents": "Reembolsado",
+      "feesCents": "Cuotas de solicitud",
+      "donationsCents": "Donaciones",
+      "expensesCents": "Gastos"
+    },
+    "cols": {
+      "date": "Fecha",
+      "receipt": "Recibo",
+      "name": "Nombre",
+      "student": "Estudiante",
+      "what": "Por",
+      "amount": "Importe",
+      "billed": "Cobrado",
+      "paid": "Pagado",
+      "balance": "Saldo",
+      "status": "Estado"
+    },
+    "void": "Anulado"
+  },
+  "work": {
+    "titleQuiz": "¿Eliminar el cuestionario \"{{title}}\"?",
+    "titleAssignment": "¿Eliminar la tarea \"{{title}}\"?",
+    "has_one": "{{count}} estudiante tiene trabajo en él ({{graded}} calificado).",
+    "has_other": "{{count}} estudiantes tienen trabajo en él ({{graded}} calificados).",
+    "gone": "Sus respuestas, notas y comentarios desaparecen del curso y del libro de notas. Los administradores de la escuela guardan una copia durante un año.",
+    "empty": "Esto no se puede deshacer.",
+    "password": "Tu contraseña",
+    "typeTitle": "Escribe \"{{title}}\" para confirmar",
+    "delete": "Eliminar",
+    "done": "Se eliminó \"{{title}}\".",
+    "errors": {
+      "password": "Esa contraseña no es correcta.",
+      "title": "Ese no es el título.",
+      "tooMany": "Demasiadas contraseñas incorrectas. Espera 15 minutos e inténtalo de nuevo.",
+      "unavailable": "No pudimos comprobar tu contraseña. Inténtalo de nuevo en un minuto.",
+      "failed": "No se pudo eliminar. No cambió nada."
+    }
+  },
+  "deletedWork": {
+    "title": "Trabajos eliminados",
+    "lead": "Cuestionarios y tareas eliminados después de que los estudiantes trabajaran en ellos, con sus respuestas y notas. Solo los administradores de la escuela ven esto. Cada copia se guarda un año.",
+    "none": "Nada aquí",
+    "noneBody": "Cuando alguien elimina un cuestionario o una tarea con trabajo de estudiantes, aparece aquí una copia.",
+    "kinds": {
+      "quiz": "Cuestionario",
+      "assignment": "Tarea"
+    },
+    "by": "Eliminado por {{name}} el {{date}}",
+    "on": "Eliminado el {{date}}",
+    "with": {
+      "course": "Se fue con todo el curso",
+      "program": "Se fue con todo el programa"
+    },
+    "students_one": "{{count}} estudiante",
+    "students_other": "{{count}} estudiantes",
+    "open": "Abrir",
+    "back": "Todos los trabajos eliminados",
+    "questions": "Preguntas",
+    "right": "Respuesta correcta: {{answer}}",
+    "answer": "Respuesta: {{answer}}",
+    "noAnswer": "sin respuesta",
+    "grade": "Nota: {{grade}}",
+    "noGrade": "Sin calificar",
+    "handedIn": "Entregado el {{date}}",
+    "notHandedIn": "Sin entregar",
+    "feedback": "Comentario: {{text}}",
+    "file": "Abrir el archivo"
+  },
+  "account": {
+    "checking": "Comprobando sus escuelas…",
+    "schools": "Esto quita a {{name}} de todas las escuelas:",
+    "noSchools": "{{name}} no está en ninguna escuela.",
+    "owner": "Dueño",
+    "archived": "eliminada, todavía se puede restaurar",
+    "owns": "Esta persona es dueña de una escuela. Pasa la escuela a otro dueño, o elimínala, antes de eliminar la cuenta."
+  },
+  "people": {
+    "hint": "Escribe al menos 2 letras de un nombre o correo.",
+    "hintBody": "Las personas solo aparecen cuando las busca.",
+    "more": "Solo se muestran los primeros 100. Escribe más del nombre."
+  },
+  "archive": {
+    "owes": "Sigue aquí porque debe o guarda dinero. Restáurela para resolverlo."
+  }
+}

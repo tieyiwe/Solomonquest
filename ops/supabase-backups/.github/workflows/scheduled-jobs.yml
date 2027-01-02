@@ -1,0 +1,88 @@
+name: Scheduled jobs
+
+# Runs the app's scheduled work: scheduled reminders, scheduled parent
+# digests, and the daily retention cleanup.
+#
+# COST: the API is a Replit Autoscale deployment, billed while it is awake.
+# Waking it every hour just to find nothing to do kept it running (and
+# billing) for several minutes, 24 times a day. So this job now:
+#   1. does the database-only work itself (the daily cleanup), and
+#   2. asks the database whether any reminder, digest or "now open" notice
+#      (assignment/quiz start date passed) is due, and wakes
+#      the API (POST <APP_API_URL>/api/internal/run-scheduled) only then.
+# If the database check fails for any reason, it falls back to calling the
+# API as before, so nothing is ever skipped.
+#
+# Needs secrets: SUPABASE_DB_URL (same as the backup job), APP_API_URL,
+# CRON_SECRET. And scheduled-work.sql run once in Supabase.
+#
+# A due reminder or digest goes out at most ~1 hour late while nobody is
+# using the app (within a minute while anyone is). To change the frequency,
+# edit the cron line, e.g. "17 */2 * * *" (every 2 hours) or "*/30 * * * *".
+# GitHub may delay scheduled runs by several minutes at busy times.
+on:
+  schedule:
+    - cron: "17 * * * *" # hourly, at minute 17 (UTC)
+  workflow_dispatch: {} # "Run workflow" button for a manual run
+
+permissions:
+  contents: read
+
+concurrency:
+  group: scheduled-jobs
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Database work, and check whether the API has anything to do
+        id: check
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          due=unknown
+          if [ -n "$SUPABASE_DB_URL" ]; then
+            if out=$(psql "$SUPABASE_DB_URL" -tAX -v ON_ERROR_STOP=1 -c "select public.run_db_maintenance();" 2>&1); then
+              echo "Maintenance: $out"
+            else
+              echo "::warning::Database maintenance failed (the API will do it): $out"
+            fi
+            if n=$(psql "$SUPABASE_DB_URL" -tAX -v ON_ERROR_STOP=1 -c "select public.scheduled_work_due();" 2>&1); then
+              due="$n"
+            else
+              echo "::warning::Could not check for due work; calling the API to be safe: $n"
+            fi
+          else
+            echo "::warning::SUPABASE_DB_URL is not set; calling the API every run."
+          fi
+          echo "Due reminders/digests: $due"
+          echo "due=$due" >> "$GITHUB_OUTPUT"
+
+      - name: Wake the API to send what is due
+        if: steps.check.outputs.due != '0'
+        env:
+          APP_API_URL: ${{ secrets.APP_API_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          test -n "$APP_API_URL" || { echo "APP_API_URL secret is not set" >&2; exit 1; }
+          test -n "$CRON_SECRET" || { echo "CRON_SECRET secret is not set" >&2; exit 1; }
+          url="${APP_API_URL%/}/api/internal/run-scheduled"
+          for attempt in 1 2 3; do
+            code=$(curl -sS -o response.json -w '%{http_code}' --max-time 300 \
+              -X POST -H "X-Cron-Secret: $CRON_SECRET" "$url" || echo 000)
+            if [ "$code" = "200" ]; then
+              echo "OK: $(cat response.json)"
+              exit 0
+            fi
+            echo "Attempt $attempt: HTTP $code $(cat response.json 2>/dev/null)"
+            # 404 = CRON_SECRET not set on the API (endpoint disabled); 401 = wrong secret.
+            if [ "$code" = "404" ] || [ "$code" = "401" ]; then exit 1; fi
+            sleep $((attempt * 20))
+          done
+          exit 1
+
+      - name: Nothing due
+        if: steps.check.outputs.due == '0'
+        run: echo "No reminders or digests due; the API was left asleep."

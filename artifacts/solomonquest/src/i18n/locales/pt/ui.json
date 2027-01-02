@@ -1,0 +1,34 @@
+{
+  "sidebar": "Barra lateral",
+  "sidebarDescription": "Exibe a barra lateral no celular.",
+  "toggleSidebar": "Mostrar/ocultar barra lateral",
+  "loading": "Carregando",
+  "previousSlide": "Slide anterior",
+  "nextSlide": "Próximo slide",
+  "breadcrumb": "trilha de navegação",
+  "more": "Mais",
+  "pagination": "paginação",
+  "previousPage": "Ir para a página anterior",
+  "nextPage": "Ir para a próxima página",
+  "morePages": "Mais páginas",
+  "lib": {
+    "notSignedIn": "Você não está conectado",
+    "schoolNotLinked": "Esta escola ainda não está vinculada",
+    "savedLoginExpired": "O login salvo para esta escola expirou. Entre novamente.",
+    "invalidCredentials": "E-mail ou senha inválidos",
+    "accountDetailsFailed": "Não foi possível carregar os dados da conta",
+    "joinFailed": "Não foi possível entrar na escola ({{status}})",
+    "acceptInviteFailed": "Não foi possível aceitar o convite ({{status}})",
+    "requestFailed": "Falha na solicitação ({{status}})"
+  },
+  "pwa": {
+    "updatesAvailable": "Há novas atualizações disponíveis",
+    "refresh": "Atualizar",
+    "updated": "Atualizado"
+  },
+  "branding": {
+    "primaryLightened": "A cor principal foi clareada para {{color}} no modo escuro para que botões e links continuem legíveis.",
+    "primaryDarkened": "A cor principal foi escurecida para {{color}} no modo claro para que botões e links continuem legíveis.",
+    "accentAdjusted": "A cor de destaque foi ajustada para {{color}} para que o texto sobre ela continue legível."
+  }
+}

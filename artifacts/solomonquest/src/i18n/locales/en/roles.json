@@ -1,0 +1,78 @@
+{
+  "switch": {
+    "title": "Your profiles",
+    "switched": "You are now using your {{role}} profile.",
+    "failed": "Your profile couldn't be changed. Try again.",
+    "followed": "You changed to your {{role}} profile in another tab or on another device.",
+    "taken": "Your school changed your roles: you no longer have a {{was}} profile here. You are now using your {{role}} profile.",
+    "keptForm": "What you were typing as {{role}} is kept there.",
+    "switchingTo": "Opening your {{role}} profile…",
+    "open": "{{role}} at {{school}}: change profile",
+    "openBoth": "{{role}} at {{school}}: change profile or school",
+    "to": "Switch to {{role}}",
+    "inUse": "in use"
+  },
+  "other": {
+    "title": "This page is in your {{role}} profile",
+    "body": "You are using your {{using}} profile. Each profile has its own pages and permissions, so change to {{role}} to open this one.",
+    "switch": "Switch to {{role}}",
+    "stay": "Stay here",
+    "studies": "Your classes, assignments and grades are in your Student profile."
+  },
+  "dialog": {
+    "title": "Roles and privileges",
+    "desc": "Choose what {{name}} is in your school, and what each role lets them do. Nothing changes until you confirm.",
+    "reviewTitle": "Check and confirm",
+    "reviewDesc": "This is what {{name}} will be able to do.",
+    "new": "New",
+    "privileges": "Privileges",
+    "schoolDefault": "These start from your school's Role Permissions. A change here is for this person only.",
+    "useSchools": "Use the school's settings",
+    "different": "Differs from the school",
+    "notYourself": "You can't change your own roles. Another admin or the owner can.",
+    "ownerEndsAdmin": "Only the school's owner can take the admin role away.",
+    "ownerDesc": "The school's owner is always an admin, with every power.",
+    "adminDesc": "Runs the school: people, courses, admissions, money and settings.",
+    "adminWith": "Runs the school, and may also change: {{list}}.",
+    "ownerGives": "Payment details, the web address, admission payments and deletion stay with the owner, who can allow them.",
+    "parentDesc": "Sees the students linked to them.",
+    "parentInvite": "This role comes with an invitation, which links the parent to their child. Send it from the Parents tab.",
+    "about": {
+      "admin": "Runs the school: people, courses, money and settings.",
+      "teacher": "Teaches: their own courses, assignments, grades and attendance.",
+      "staff": "Helps run the school, without access to grades or money.",
+      "student": "Studies: their own courses, work, grades and tuition.",
+      "parent": "Follows the students linked to them."
+    },
+    "can": "Can use:",
+    "cannot": "Can't use:",
+    "whatHappens": "What happens",
+    "effect": {
+      "added": "They get a notification saying they are now also {{role}}, and how to change profile.",
+      "oneAtATime": "They use one profile at a time. What one role allows never carries over to another.",
+      "removed": {
+        "admin": "They can no longer open the admin pages. Powers the owner gave them end.",
+        "teacher": "They no longer teach here: their courses are left without a teacher until you choose one.",
+        "staff": "They can no longer open the staff pages.",
+        "student": "They leave their classes. Their grades and records are kept.",
+        "parent": "They can no longer follow the students linked to them here."
+      },
+      "keptAsStaff": "They no longer study in a Student profile. Classes they take as staff stay.",
+      "keptAsAdmin": "They no longer use a Teacher profile. As an admin they stay the teacher of their courses."
+    },
+    "back": "Back",
+    "confirm": "Confirm",
+    "review": "Review",
+    "close": "Close",
+    "atLeastOne": "Choose at least one role.",
+    "saved": "{{name}}'s privileges are saved.",
+    "savedTold": "{{name}}'s roles are saved. They have been told.",
+    "edit": "Roles and privileges",
+    "editFor": "Roles and privileges of {{name}}",
+    "severalDelete": "This person has several roles ({{roles}}). Deleting removes the whole account. To take away one role only, use Roles and privileges.",
+    "severalDeleteBulk": "Also here in another role: {{people}}. Deleting removes their whole account, not only this role. To take away one role, use Roles and privileges.",
+    "bulkNote": "Everyone gets the school's Role Permissions for the new role. People with several roles are skipped: change those one by one.",
+    "tabAdmins": "Admins",
+    "adminsDesc": "People who run the school. Each one sees everything except what only the owner can do."
+  }
+}

@@ -1,0 +1,78 @@
+{
+  "switch": {
+    "title": "Vos profils",
+    "switched": "Vous utilisez maintenant votre profil {{role}}.",
+    "failed": "Impossible de changer de profil. Réessayez.",
+    "followed": "Vous êtes passé au profil {{role}} dans un autre onglet ou sur un autre appareil.",
+    "taken": "Votre école a modifié vos rôles : vous n'avez plus de profil {{was}} ici. Vous utilisez maintenant votre profil {{role}}.",
+    "keptForm": "Ce que vous écriviez en tant que {{role}} y est conservé.",
+    "switchingTo": "Ouverture de votre profil {{role}}…",
+    "open": "{{role}} à {{school}} : changer de profil",
+    "openBoth": "{{role}} à {{school}} : changer de profil ou d'école",
+    "to": "Passer à {{role}}",
+    "inUse": "en cours"
+  },
+  "other": {
+    "title": "Cette page est dans votre profil {{role}}",
+    "body": "Vous utilisez votre profil {{using}}. Chaque profil a ses propres pages et autorisations : passez à {{role}} pour ouvrir celle-ci.",
+    "switch": "Passer à {{role}}",
+    "stay": "Rester ici",
+    "studies": "Vos cours, devoirs et notes sont dans votre profil Élève."
+  },
+  "dialog": {
+    "title": "Rôles et autorisations",
+    "desc": "Choisissez ce que {{name}} est dans votre école et ce que chaque rôle permet. Rien ne change avant votre confirmation.",
+    "reviewTitle": "Vérifier et confirmer",
+    "reviewDesc": "Voici ce que {{name}} pourra faire.",
+    "new": "Nouveau",
+    "privileges": "Autorisations",
+    "schoolDefault": "Elles partent des Autorisations par rôle de votre école. Un changement ici ne vaut que pour cette personne.",
+    "useSchools": "Reprendre les réglages de l'école",
+    "different": "Différent de l'école",
+    "notYourself": "Vous ne pouvez pas changer vos propres rôles. Un autre admin ou le propriétaire le peut.",
+    "ownerEndsAdmin": "Seul le propriétaire de l'école peut retirer le rôle d'admin.",
+    "ownerDesc": "Le propriétaire de l'école est toujours admin, avec tous les pouvoirs.",
+    "adminDesc": "Gère l'école : personnes, cours, admissions, argent et réglages.",
+    "adminWith": "Gère l'école, et peut aussi modifier : {{list}}.",
+    "ownerGives": "Les coordonnées de paiement, l'adresse web, les paiements d'admission et la suppression restent au propriétaire, qui peut les autoriser.",
+    "parentDesc": "Voit les élèves qui lui sont liés.",
+    "parentInvite": "Ce rôle vient avec une invitation, qui relie le parent à son enfant. Envoyez-la depuis l'onglet Parents.",
+    "about": {
+      "admin": "Gère l'école : personnes, cours, argent et réglages.",
+      "teacher": "Enseigne : ses propres cours, devoirs, notes et présences.",
+      "staff": "Aide à gérer l'école, sans accès aux notes ni à l'argent.",
+      "student": "Étudie : ses propres cours, travaux, notes et frais de scolarité.",
+      "parent": "Suit les élèves qui lui sont liés."
+    },
+    "can": "Peut utiliser :",
+    "cannot": "Ne peut pas utiliser :",
+    "whatHappens": "Ce qui se passe",
+    "effect": {
+      "added": "La personne reçoit une notification lui disant qu'elle est maintenant aussi {{role}}, et comment changer de profil.",
+      "oneAtATime": "Elle utilise un profil à la fois. Ce qu'un rôle permet ne passe jamais à un autre.",
+      "removed": {
+        "admin": "La personne n'ouvre plus les pages d'administration. Les pouvoirs donnés par le propriétaire prennent fin.",
+        "teacher": "La personne n'enseigne plus ici : ses cours restent sans enseignant jusqu'à ce que vous en choisissiez un.",
+        "staff": "La personne n'ouvre plus les pages du personnel.",
+        "student": "La personne quitte ses classes. Ses notes et ses dossiers sont conservés.",
+        "parent": "La personne ne suit plus ici les élèves qui lui sont liés."
+      },
+      "keptAsStaff": "La personne n'a plus de profil Élève. Les cours qu'elle suit en tant que personnel restent.",
+      "keptAsAdmin": "La personne n'a plus de profil Enseignant. En tant qu'admin, elle reste l'enseignant de ses cours."
+    },
+    "back": "Retour",
+    "confirm": "Confirmer",
+    "review": "Vérifier",
+    "close": "Fermer",
+    "atLeastOne": "Choisissez au moins un rôle.",
+    "saved": "Les autorisations de {{name}} sont enregistrées.",
+    "savedTold": "Les rôles de {{name}} sont enregistrés. La personne a été prévenue.",
+    "edit": "Rôles et autorisations",
+    "editFor": "Rôles et autorisations de {{name}}",
+    "severalDelete": "Cette personne a plusieurs rôles ({{roles}}). La suppression retire tout le compte. Pour ne retirer qu'un rôle, utilisez Rôles et autorisations.",
+    "severalDeleteBulk": "Ont aussi un autre rôle ici : {{people}}. La suppression retire tout leur compte, pas seulement ce rôle. Pour retirer un seul rôle, utilisez Rôles et autorisations.",
+    "bulkNote": "Chacun reçoit les Autorisations par rôle de l'école pour le nouveau rôle. Les personnes qui ont plusieurs rôles sont ignorées : changez-les une par une.",
+    "tabAdmins": "Admins",
+    "adminsDesc": "Les personnes qui gèrent l'école. Chacune voit tout, sauf ce que seul le propriétaire peut faire."
+  }
+}

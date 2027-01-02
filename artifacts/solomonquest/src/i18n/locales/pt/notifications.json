@@ -1,0 +1,15 @@
+{
+  "justNow": "Agora mesmo",
+  "minAgo_one": "há {{count}} min",
+  "minAgo_other": "há {{count}} min",
+  "hoursAgo_one": "há {{count}} h",
+  "hoursAgo_other": "há {{count}} h",
+  "daysAgo_one": "há {{count}} dia",
+  "daysAgo_other": "há {{count}} dias",
+  "loadFailed": "Não foi possível carregar as notificações",
+  "markFailed": "Não foi possível marcar como lidas",
+  "title": "Notificações",
+  "description": "Tudo sobre o que você foi notificado.",
+  "markAllRead": "Marcar todas como lidas",
+  "empty": "Nenhuma notificação ainda"
+}

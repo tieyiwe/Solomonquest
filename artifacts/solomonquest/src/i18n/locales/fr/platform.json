@@ -1,0 +1,40 @@
+{
+  "refused": {
+    "maintenance": "SolomonQuest est fermé pour maintenance. Veuillez réessayer dans un moment.",
+    "studentLimit": "Cette école a atteint le nombre maximum d'élèves qu'elle peut avoir sur la plateforme. L'équipe de la plateforme peut relever la limite.",
+    "invitationLimit": "Votre école a envoyé toutes les invitations possibles en une journée. Il n'en reste plus aujourd'hui ; les suivantes pourront partir à partir de {{time}}, à votre heure. L'équipe de la plateforme peut relever la limite.",
+    "courseLimit": "Cette école a atteint le nombre maximum de cours qu'elle peut avoir sur la plateforme. L'équipe de la plateforme peut relever la limite.",
+    "schoolLimit": "Vous possédez déjà le nombre maximum d'écoles qu'une personne peut avoir sur la plateforme. L'équipe de la plateforme peut relever la limite.",
+    "registrationClosed": "Les nouvelles écoles ne peuvent pas s'inscrire pour le moment. Veuillez réessayer plus tard.",
+    "requesterSchoolLimit": "Cette personne possède déjà autant d'écoles que la limite de la plateforme le permet. Relevez la limite dans les paramètres de la plateforme pour approuver celle-ci.",
+    "fileTooBig": "Ce fichier est trop lourd. Le maximum est de {{max}}.",
+    "contact": "Une question ? Écrivez à {{email}}."
+  },
+  "maintenance": {
+    "title": "Nous revenons bientôt",
+    "body": "SolomonQuest est fermé un court moment, le temps d'une maintenance. Cette page se rouvrira toute seule.",
+    "kept": "Ce que vous avez écrit sur cette page est toujours là. Laissez la page ouverte et vous pourrez reprendre où vous en étiez.",
+    "again": "Réessayer",
+    "signOut": "Se déconnecter",
+    "team": "Équipe de la plateforme : se connecter",
+    "help": "Besoin de nous ? Écrivez à"
+  },
+  "notice": {
+    "label": "Messages de SolomonQuest",
+    "from": "De l'équipe SolomonQuest",
+    "more": "Tout lire",
+    "less": "Réduire",
+    "open": "Ouvrir le lien",
+    "dismiss": "Masquer « {{title}} »",
+    "dismissShort": "Masquer",
+    "dismissFailed": "Cela n'a pas fonctionné. Veuillez réessayer."
+  },
+  "writtenIn": {
+    "en": "Rédigé en anglais",
+    "pt": "Rédigé en portugais",
+    "fr": "Rédigé en français",
+    "es": "Rédigé en espagnol",
+    "sw": "Rédigé en swahili"
+  },
+  "registrationClosedTitle": "Nouvelles écoles : fermé pour le moment"
+}

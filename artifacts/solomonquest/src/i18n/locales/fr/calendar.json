@@ -1,0 +1,17 @@
+{
+  "types": {
+    "assignment_due": "Devoir à rendre",
+    "video_session": "Cours en direct",
+    "reminder": "Rappel",
+    "assignment_opens": "Ouverture du devoir",
+    "quiz_opens": "Ouverture du quiz",
+    "quiz_due": "Quiz à rendre"
+  },
+  "loadFailed": "Impossible de charger le calendrier",
+  "backToDashboard": "Retour au tableau de bord",
+  "title": "Calendrier",
+  "description": "Échéances des devoirs, cours en direct et rappels au même endroit.",
+  "empty_one": "Rien de prévu d'ici {{count}} jour.",
+  "empty_other": "Rien de prévu dans les {{count}} prochains jours.",
+  "earlier": "Plus tôt"
+}

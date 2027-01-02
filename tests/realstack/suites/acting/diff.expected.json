@@ -1,0 +1,454 @@
+{
+ "GET /auth/me": {
+  "200": "super sup adminA adminA2 tA stA s1 p1 two lost adminB",
+  "401": "anon",
+  "403(account_suspended)": "susp",
+  "403(school_suspended)": "inC"
+ },
+ "GET /me/schools": {
+  "200": "super sup adminA adminA2 tA stA s1 p1 two lost inC adminB",
+  "401": "anon",
+  "403(account_suspended)": "susp"
+ },
+ "GET /me/schools/overview": {
+  "401": "anon",
+  "403": "super sup adminA adminA2 tA stA s1 p1 two lost adminB",
+  "403(account_suspended)": "susp",
+  "403(school_suspended)": "inC"
+ },
+ "GET /me/schools/locate?id=cB": {
+  "200": "two",
+  "401": "anon",
+  "404": "super sup adminA adminA2 tA stA s1 p1 lost adminB",
+  "403(account_suspended)": "susp",
+  "403(school_suspended)": "inC"
+ },
+ "GET /me/email-verification": {
+  "200": "super sup adminA adminA2 tA stA s1 p1 two lost adminB",
+  "401": "anon",
+  "403(account_suspended)": "susp",
+  "403(school_suspended)": "inC"
+ },
+ "GET /me/school-records": {
+  "200": "super sup adminA adminA2 tA stA s1 p1 two lost inC adminB",
+  "401": "anon",
+  "403(account_suspended)": "susp"
+ },
+ "GET /help/sessions": {
+  "200": "adminA adminA2 tA stA s1 p1 two adminB",
+  "401": "anon",
+  "403(help_not_here)": "super sup lost",
+  "403(account_suspended)": "susp",
+  "403(school_suspended)": "inC"
+ },
+ "GET /help/people": {
+  "200": "adminA adminA2 tA stA s1 p1 two adminB",
+  "401": "anon",
+  "403(help_not_here)": "super sup lost",
+  "403(account_suspended)": "susp",
+  "403(school_suspended)": "inC"
+ },
+ "GET /help/log": {
+  "200": "adminA adminA2 adminB",
+  "401": "anon",
+  "403(forbidden)": "super sup tA stA s1 p1 two lost",
+  "403(account_suspended)": "susp",
+  "403(school_suspended)": "inC"
+ },
+ "GET /help/settings": {
+  "200": "adminA adminA2 adminB",
+  "401": "anon",
+  "403(help_not_here)": "super sup lost",
+  "403(forbidden)": "tA stA s1 p1 two",
+  "403(account_suspended)": "susp",
+  "403(school_suspended)": "inC"
+ },
+ "GET /invitations": {
+  "200": "adminA adminA2 adminB",
+  "400": "super",
+  "401": "anon",
+  "403": "sup tA stA s1 p1 two lost",
+  "403(account_suspended)": "susp",
+  "403(school_suspended)": "inC"
+ },
+ "GET /invitations/accept/tokA-secret": {
+  "200": "anon super sup adminA adminA2 tA stA s1 p1 two lost susp inC adminB"
+ },
+ "GET /invitations/accept/tokB-secret": {
+  "200": "anon super sup adminA adminA2 tA stA s1 p1 two lost susp inC adminB"
+ },
+ "GET /schools/sA/owner-powers": {
+  "200": "super adminA adminA2",
+  "401": "anon",
+  "403": "sup tA stA s1 p1 two lost adminB",
+  "403(account_suspended)": "susp",
+  "403(school_suspended)": "inC"
+ },
+ "GET /schools/sB/owner-powers": {
+  "200": "super adminB",
+  "401": "anon",
+  "403": "sup adminA adminA2 tA stA s1 p1 two lost",
+  "403(account_suspended)": "susp",
+  "403(school_suspended)": "inC"
+ },
+ "GET /schools/sA/ownership-transfer": {
+  "401": "anon",
+  "200([object Object])": "super adminA",
+  "403(owner_only)": "sup adminA2 tA stA s1 p1 two lost adminB",
+  "403(account_suspended)": "susp",
+  "403(school_suspended)": "inC"
+ },
+ "GET /schools/sB/ownership-transfer": {
+  "401": "anon",
+  "200([object Object])": "super adminB",
+  "403(owner_only)": "sup adminA adminA2 tA stA s1 p1 two lost",
+  "403(account_suspended)": "susp",
+  "403(school_suspended)": "inC"
+ },
+ "GET /assist/live": {
+  "401": "anon",
+  "403(not_assisting)": "super sup adminA adminA2 tA stA s1 p1 two lost adminB",
+  "403(account_suspended)": "susp",
+  "403(school_suspended)": "inC"
+ },
+ "GET /assist/changes": {
+  "401": "anon",
+  "403(not_assisting)": "super sup adminA adminA2 tA stA s1 p1 two lost adminB",
+  "403(account_suspended)": "susp",
+  "403(school_suspended)": "inC"
+ },
+ "GET /admin/assist-notice": {
+  "200": "adminA adminA2 adminB",
+  "401": "anon",
+  "403": "super sup tA stA s1 p1 two lost",
+  "403(account_suspended)": "susp",
+  "403(school_suspended)": "inC"
+ },
+ "GET /super-admin/platform-team": {
+  "200": "super",
+  "401": "anon",
+  "403": "sup adminA adminA2 tA stA s1 p1 two lost adminB",
+  "403(account_suspended)": "susp",
+  "403(school_suspended)": "inC"
+ },
+ "GET /school-requests/mine": {
+  "200": "super sup adminA adminA2 tA stA s1 p1 two lost adminB",
+  "401": "anon",
+  "403(account_suspended)": "susp",
+  "403(school_suspended)": "inC"
+ },
+ "GET /school-requests": {
+  "200": "super",
+  "401": "anon",
+  "403": "adminA adminA2 tA stA s1 p1 two lost adminB",
+  "403(platform_permission_required)": "sup",
+  "403(account_suspended)": "susp",
+  "403(school_suspended)": "inC"
+ },
+ "GET /users": {
+  "200": "adminA adminA2 tA two adminB",
+  "401": "anon",
+  "403": "super sup stA s1 p1 lost",
+  "403(account_suspended)": "susp",
+  "403(school_suspended)": "inC"
+ },
+ "GET /users/adminA": {
+  "200": "super adminA adminA2 tA stA s1 p1 two",
+  "401": "anon",
+  "403": "sup lost adminB",
+  "403(account_suspended)": "susp",
+  "403(school_suspended)": "inC"
+ },
+ "GET /users/tB": {
+  "200": "super adminB",
+  "401": "anon",
+  "403": "sup adminA adminA2 tA stA s1 p1 two lost",
+  "403(account_suspended)": "susp",
+  "403(school_suspended)": "inC"
+ },
+ "GET /users/search?q=a": {
+  "200": "super adminA adminA2 tA stA s1 p1 two adminB",
+  "401": "anon",
+  "403": "sup lost",
+  "403(account_suspended)": "susp",
+  "403(school_suspended)": "inC"
+ },
+ "GET /platform/status": {
+  "200": "anon super sup adminA adminA2 tA stA s1 p1 two lost susp inC adminB"
+ },
+ "GET /schools/my": {
+  "200": "adminA adminA2 tA stA s1 p1 two adminB",
+  "401": "anon",
+  "404": "super sup lost",
+  "403(account_suspended)": "susp",
+  "403(school_suspended)": "inC"
+ },
+ "GET /activity-log": {
+  "200": "super adminA adminA2 adminB",
+  "401": "anon",
+  "403": "sup tA stA s1 p1 two lost",
+  "403(account_suspended)": "susp",
+  "403(school_suspended)": "inC"
+ },
+ "GET /admin/activity": {
+  "200": "adminA adminA2 adminB",
+  "400": "super",
+  "401": "anon",
+  "403": "sup tA stA s1 p1 two lost",
+  "403(account_suspended)": "susp",
+  "403(school_suspended)": "inC"
+ },
+ "POST /admin/impersonate/s1 {}": {
+  "200": "super adminA adminA2",
+  "401": "anon",
+  "403": "sup tA stA s1 p1 two lost adminB",
+  "403(account_suspended)": "susp",
+  "403(school_suspended)": "inC"
+ },
+ "POST /admin/impersonate/sB1 {}": {
+  "200": "super adminB",
+  "401": "anon",
+  "403": "sup adminA adminA2 tA stA s1 p1 two lost",
+  "403(account_suspended)": "susp",
+  "403(school_suspended)": "inC"
+ },
+ "POST /admin/impersonate/adminA2 {}": {
+  "200": "super",
+  "401": "anon",
+  "403": "sup adminA adminA2 tA stA s1 p1 two lost adminB",
+  "403(account_suspended)": "susp",
+  "403(school_suspended)": "inC"
+ },
+ "POST /admin/impersonate/adminA {}": {
+  "200": "super",
+  "401": "anon",
+  "403": "sup adminA adminA2 tA stA s1 p1 two lost adminB",
+  "403(account_suspended)": "susp",
+  "403(school_suspended)": "inC"
+ },
+ "POST /admin/impersonate/two {}": {
+  "200": "super",
+  "401": "anon",
+  "403": "sup tA stA s1 p1 two lost adminB",
+  "403(other_school_member)": "adminA adminA2",
+  "403(account_suspended)": "susp",
+  "403(school_suspended)": "inC"
+ },
+ "POST /me/end-views {}": {
+  "200": "super sup adminA adminA2 tA stA s1 p1 two lost inC adminB",
+  "401": "anon",
+  "403(account_suspended)": "susp"
+ },
+ "POST /me/active-school {\"schoolId\":\"sB\"}": {
+  "200": "two adminB",
+  "401": "anon",
+  "403": "super sup",
+  "404": "adminA adminA2 tA stA s1 p1 lost inC",
+  "403(account_suspended)": "susp"
+ },
+ "POST /me/active-school {\"schoolId\":\"sC\"}": {
+  "401": "anon",
+  "403": "super sup inC",
+  "404": "adminA adminA2 tA stA s1 p1 two lost adminB",
+  "403(account_suspended)": "susp"
+ },
+ "PATCH /users/s2/test-mode {\"enabled\":true,\"adminAccess\":true}": {
+  "200": "super adminA adminA2",
+  "401": "anon",
+  "403": "sup tA stA s1 p1 two lost adminB",
+  "403(account_suspended)": "susp",
+  "403(school_suspended)": "inC"
+ },
+ "PATCH /users/sB1/test-mode {\"enabled\":true}": {
+  "200": "super adminB",
+  "401": "anon",
+  "403": "sup adminA adminA2 tA stA s1 p1 two lost",
+  "403(account_suspended)": "susp",
+  "403(school_suspended)": "inC"
+ },
+ "PATCH /users/adminA/test-mode {\"enabled\":true}": {
+  "200": "super adminA",
+  "401": "anon",
+  "403": "sup tA stA s1 p1 two lost adminB",
+  "403(school_owner)": "adminA2",
+  "403(account_suspended)": "susp",
+  "403(school_suspended)": "inC"
+ },
+ "POST /users/s2/reset-password {}": {
+  "200": "super adminA adminA2",
+  "401": "anon",
+  "403": "sup tA stA s1 p1 two lost adminB",
+  "403(account_suspended)": "susp",
+  "403(school_suspended)": "inC"
+ },
+ "POST /users/sB1/reset-password {}": {
+  "200": "super adminB",
+  "401": "anon",
+  "403": "sup adminA adminA2 tA stA s1 p1 two lost",
+  "403(account_suspended)": "susp",
+  "403(school_suspended)": "inC"
+ },
+ "POST /users/adminA/reset-password {}": {
+  "200": "super adminA",
+  "401": "anon",
+  "403": "sup tA stA s1 p1 two lost adminB",
+  "403(school_owner)": "adminA2",
+  "403(account_suspended)": "susp",
+  "403(school_suspended)": "inC"
+ },
+ "POST /users/super/reset-password {}": {
+  "200": "super",
+  "401": "anon",
+  "403": "sup adminA adminA2 tA stA s1 p1 two lost adminB",
+  "403(account_suspended)": "susp",
+  "403(school_suspended)": "inC"
+ },
+ "PATCH /users/s2/role {\"role\":\"admin\"}": {
+  "200": "super adminA adminA2",
+  "401": "anon",
+  "403": "sup tA stA s1 p1 two lost adminB",
+  "403(account_suspended)": "susp",
+  "403(school_suspended)": "inC"
+ },
+ "PATCH /users/sB1/role {\"role\":\"admin\"}": {
+  "200": "super adminB",
+  "401": "anon",
+  "403": "sup adminA adminA2 tA stA s1 p1 two lost",
+  "403(account_suspended)": "susp",
+  "403(school_suspended)": "inC"
+ },
+ "PATCH /users/adminA/role {\"role\":\"student\"}": {
+  "400": "adminA",
+  "401": "anon",
+  "403": "sup tA stA s1 p1 two lost adminB",
+  "409(owns_school)": "super",
+  "403(owner_role)": "adminA2",
+  "403(account_suspended)": "susp",
+  "403(school_suspended)": "inC"
+ },
+ "PUT /schools/sA/owner-powers/adminA2 {\"power\":\"payouts\",\"allowed\":true}": {
+  "200": "super adminA",
+  "401": "anon",
+  "403(school_owner_only)": "sup adminA2 tA stA s1 p1 two lost adminB",
+  "403(account_suspended)": "susp",
+  "403(school_suspended)": "inC"
+ },
+ "PUT /schools/sB/owner-powers/two {\"power\":\"payouts\",\"allowed\":true}": {
+  "200": "super adminB",
+  "401": "anon",
+  "403(school_owner_only)": "sup adminA adminA2 tA stA s1 p1 two lost",
+  "403(account_suspended)": "susp",
+  "403(school_suspended)": "inC"
+ },
+ "POST /schools/sA/ownership-transfer {\"toUserId\":\"adminA2\"}": {
+  "401": "anon",
+  "403(owner_only)": "super sup adminA2 tA stA s1 p1 two lost adminB",
+  "403(email_unverified)": "adminA",
+  "403(account_suspended)": "susp",
+  "403(school_suspended)": "inC"
+ },
+ "POST /schools/sA/transfer-code/reveal {}": {
+  "401": "anon",
+  "503(transfer_key_missing)": "super adminA",
+  "403(owner_only)": "sup adminA2 tA stA s1 p1 two lost adminB",
+  "403(account_suspended)": "susp",
+  "403(school_suspended)": "inC"
+ },
+ "POST /schools/sA/ownership-transfer/override {\"toUserId\":\"adminA2\"}": {
+  "401": "anon",
+  "400(reason_required)": "super",
+  "403(super_admin_only)": "sup adminA adminA2 tA stA s1 p1 two lost adminB",
+  "403(account_suspended)": "susp",
+  "403(school_suspended)": "inC"
+ },
+ "POST /super-admin/schools/sA/view {}": {
+  "201": "super",
+  "401": "anon",
+  "403": "adminA adminA2 tA stA s1 p1 two lost adminB",
+  "403(platform_permission_required)": "sup",
+  "403(account_suspended)": "susp",
+  "403(school_suspended)": "inC"
+ },
+ "POST /super-admin/schools/sA/assist {}": {
+  "201": "super",
+  "401": "anon",
+  "403(not_super_admin)": "sup adminA adminA2 tA stA s1 p1 two lost adminB",
+  "403(account_suspended)": "susp",
+  "403(school_suspended)": "inC"
+ },
+ "POST /super-admin/view/end {}": {
+  "401": "anon",
+  "403(not_viewing)": "super sup adminA adminA2 tA stA s1 p1 two lost adminB",
+  "403(account_suspended)": "susp",
+  "403(school_suspended)": "inC"
+ },
+ "POST /invitations {\"email\":\"x1@x.test\",\"role\":\"admin\"}": {
+  "400": "super adminA adminA2 adminB",
+  "401": "anon",
+  "403": "sup tA stA s1 p1 two lost",
+  "403(account_suspended)": "susp",
+  "403(school_suspended)": "inC"
+ },
+ "POST /invitations {\"email\":\"x2@x.test\",\"role\":\"super_admin\"}": {
+  "400": "super adminA adminA2 adminB",
+  "401": "anon",
+  "403": "sup tA stA s1 p1 two lost",
+  "403(account_suspended)": "susp",
+  "403(school_suspended)": "inC"
+ },
+ "PUT /help/settings {\"enabled\":true}": {
+  "200": "adminA adminA2 adminB",
+  "401": "anon",
+  "403(help_not_here)": "super sup lost",
+  "403(forbidden)": "tA stA s1 p1 two",
+  "403(account_suspended)": "susp",
+  "403(school_suspended)": "inC"
+ },
+ "POST /help/sessions {\"kind\":\"request\",\"personId\":\"adminA2\",\"category\":\"other\",\"topic\":\"x\"}": {
+  "201": "adminA tA stA s1 p1 two",
+  "401": "anon",
+  "403(help_not_here)": "super sup lost",
+  "403(help_not_allowed)": "adminA2 adminB",
+  "403(account_suspended)": "susp",
+  "403(school_suspended)": "inC"
+ },
+ "PATCH /super-admin/users/s1/suspend {\"suspended\":true}": {
+  "200": "super",
+  "401": "anon",
+  "403": "adminA adminA2 tA stA s1 p1 two lost adminB",
+  "403(platform_permission_required)": "sup",
+  "403(account_suspended)": "susp",
+  "403(school_suspended)": "inC"
+ },
+ "PATCH /super-admin/users/s1/role {\"role\":\"admin\"}": {
+  "200": "super",
+  "401": "anon",
+  "403": "adminA adminA2 tA stA s1 p1 two lost adminB",
+  "403(platform_permission_required)": "sup",
+  "403(account_suspended)": "susp",
+  "403(school_suspended)": "inC"
+ },
+ "PATCH /super-admin/platform-team/sup/permissions {\"permissions\":[\"users.view\"]}": {
+  "200": "super",
+  "401": "anon",
+  "403": "sup adminA adminA2 tA stA s1 p1 two lost adminB",
+  "403(account_suspended)": "susp",
+  "403(school_suspended)": "inC"
+ },
+ "DELETE /users/s3 {}": {
+  "200": "super adminA adminA2",
+  "401": "anon",
+  "403": "sup tA stA s1 p1 two lost",
+  "404": "adminB",
+  "403(account_suspended)": "susp",
+  "403(school_suspended)": "inC"
+ },
+ "DELETE /users/sB1 {}": {
+  "200": "super adminB",
+  "401": "anon",
+  "403": "sup tA stA s1 p1 two lost",
+  "404": "adminA adminA2",
+  "403(account_suspended)": "susp",
+  "403(school_suspended)": "inC"
+ }
+}

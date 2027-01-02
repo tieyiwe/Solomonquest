@@ -1,0 +1,24 @@
+{
+  "notFound": {
+    "docTitle": "Page not found | SolomonQuest",
+    "eyebrow": "Page not found",
+    "title": "This page isn't here.",
+    "body": "The link may be old or mistyped. If you were looking for a school, check its address with the school."
+  },
+  "error": {
+    "title": "Something went wrong",
+    "body": "This page couldn't load. This can happen after an app update — please refresh to continue.",
+    "refresh": "Refresh Page"
+  },
+  "install": {
+    "title": "Install SolomonQuest",
+    "body": "Quick access from your home screen.",
+    "install": "Install",
+    "dismiss": "Dismiss",
+    "iosBody": "Add it to your Home Screen to open it like an app.",
+    "iosStep1": "Tap the Share button in Safari's toolbar.",
+    "iosStep2": "Choose “Add to Home Screen”, then Add.",
+    "menuItem": "Install app",
+    "continueWeb": "or Continue on web"
+  }
+}

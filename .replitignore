@@ -3,3 +3,12 @@
 
 # No need to store the pnpm store twice.
 .local
+
+# Not used by the build or by the running app (database migrations are run
+# by hand in Supabase; ops/ is the backup GitHub Action; docs and agent notes
+# are for people).
+/*.sql
+docs
+ops
+.agents
+.claude

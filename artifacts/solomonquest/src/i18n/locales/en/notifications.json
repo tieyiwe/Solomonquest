@@ -1,0 +1,15 @@
+{
+  "justNow": "Just now",
+  "minAgo_one": "{{count}} min ago",
+  "minAgo_other": "{{count}} min ago",
+  "hoursAgo_one": "{{count}}h ago",
+  "hoursAgo_other": "{{count}}h ago",
+  "daysAgo_one": "{{count}} day ago",
+  "daysAgo_other": "{{count}} days ago",
+  "loadFailed": "Failed to load notifications",
+  "markFailed": "Failed to mark as read",
+  "title": "Notifications",
+  "description": "Everything you've been notified about.",
+  "markAllRead": "Mark all read",
+  "empty": "No notifications yet"
+}

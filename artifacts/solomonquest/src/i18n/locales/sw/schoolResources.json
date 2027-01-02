@@ -1,0 +1,12 @@
+{
+  "title": "Rasilimali za shule",
+  "intro": "Faili na viungo ambavyo shule yako inashiriki nawe.",
+  "search": "Tafuta rasilimali",
+  "none": "Hakuna kilichoshirikiwa bado",
+  "noneDesc": "Shule ikishiriki nawe kitu kitaonekana hapa, na utapata arifa.",
+  "noMatch": "Hakuna rasilimali inayolingana na utafutaji wako",
+  "open": "Fungua",
+  "by": "Imeshirikiwa na {{name}}",
+  "gone": "Rasilimali hii haipo tena, au haishirikiwi nawe katika wasifu unaotumia sasa.",
+  "new": "Kutoka kwenye arifa yako"
+}

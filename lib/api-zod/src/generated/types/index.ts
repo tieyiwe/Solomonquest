@@ -32,6 +32,8 @@ export * from './listUsersParams';
 export * from './notification';
 export * from './profile';
 export * from './profileUpdate';
+export * from './profileAssist';
+export * from './profileViewOnly';
 export * from './program';
 export * from './programInput';
 export * from './programUpdate';

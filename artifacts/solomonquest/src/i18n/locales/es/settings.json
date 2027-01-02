@@ -1,0 +1,70 @@
+{
+  "loadFailed": "No se pudieron cargar las preferencias de notificación.",
+  "saved": "Preferencias guardadas",
+  "saveFailed": "No se pudieron guardar las preferencias.",
+  "title": "Preferencias de notificación",
+  "subtitle": "Controla cómo y cuándo recibes notificaciones.",
+  "saving": "Guardando...",
+  "delivery": "Recepción",
+  "deliveryDesc": "Elige cómo quieres recibir las notificaciones.",
+  "notifyAbout": "Avisarme sobre",
+  "notifyAboutDesc": "Selecciona qué tipos de actividad generan notificaciones.",
+  "items": {
+    "inApp": {
+      "label": "Notificaciones en la app",
+      "description": "Recibe notificaciones dentro de la aplicación."
+    },
+    "email": {
+      "label": "Notificaciones por correo",
+      "description": "Recibe notificaciones por correo electrónico."
+    },
+    "chatMessages": {
+      "label": "Mensajes de chat",
+      "description": "Notificaciones de nuevos mensajes directos y de canales."
+    },
+    "chatEmails": {
+      "label": "Mensajes del chat por correo",
+      "description": "Recibe también por correo los mensajes de los chats de grupo. Está desactivado hasta que lo actives. Los mensajes directos siempre llegan por correo mientras el correo y los mensajes del chat estén activados."
+    },
+    "forumActivity": {
+      "label": "Actividad del foro",
+      "description": "Comentarios y reacciones en publicaciones del foro."
+    },
+    "assignmentUpdates": {
+      "label": "Tareas",
+      "description": "Notificaciones sobre cambios en tareas y fechas de entrega."
+    },
+    "announcements": {
+      "label": "Anuncios",
+      "description": "Anuncios de la escuela y de los cursos."
+    },
+    "gradeNotifications": {
+      "label": "Calificaciones",
+      "description": "Avisos cuando se publican calificaciones o comentarios, o se liberan resultados de cuestionarios (padres: de tus hijos)."
+    },
+    "newResources": {
+      "label": "Recursos",
+      "description": "Notificaciones cuando se agregan nuevos recursos de aprendizaje."
+    },
+    "applicationStatusUpdates": {
+      "label": "Solicitudes",
+      "description": "Novedades sobre el estado de tus solicitudes."
+    },
+    "progressDigest": {
+      "label": "Resumen de progreso",
+      "description": "El resumen periódico de la escuela sobre cómo van tus hijos: calificaciones, asistencia y entregas pendientes."
+    },
+    "tuition": {
+      "label": "Colegiatura y saldos",
+      "description": "Recordatorios de saldo de tu escuela (padres: de tus hijos). Los recibos de pago siempre se envían."
+    },
+    "attendance": {
+      "label": "Alertas de asistencia",
+      "description": "Cuando un estudiante de tu curso queda por debajo del objetivo de asistencia o falta a varias sesiones seguidas."
+    },
+    "accountUpdates": {
+      "label": "Novedades de la escuela y de la cuenta",
+      "description": "Invitaciones aceptadas, programas a los que te añadieron, recordatorios de tu escuela. Los cambios de tu función o acceso siempre se envían."
+    }
+  }
+}

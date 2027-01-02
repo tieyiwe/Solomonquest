@@ -5,6 +5,8 @@
  * SolomonQuest LMS API
  * OpenAPI spec version: 0.1.0
  */
+import type { ProfileAssist } from './profileAssist';
+import type { ProfileViewOnly } from './profileViewOnly';
 
 export interface Profile {
   id: string;
@@ -22,4 +24,10 @@ export interface Profile {
   bio?: string | null;
   /** @nullable */
   email?: string | null;
+  /** Platform console permissions (all for super_admin, granted for platform_supervisor, empty otherwise). */
+  platformPermissions?: string[];
+  /** Set while the request comes from a "View school (read only)" tab; the profile is then the viewed school's read-only admin. */
+  viewOnly?: ProfileViewOnly;
+  /** Set while a super admin works in the school through School assist; the profile is then that school's admin, changes allowed. */
+  assist?: ProfileAssist;
 }
