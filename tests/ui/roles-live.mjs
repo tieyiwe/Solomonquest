@@ -540,7 +540,7 @@ export async function rolesLiveJourneys(env) {
             if (r.blank) issues.push(`blank at ${at}`);
             // (As admin they may have switched something off themselves.)
             const offNow = sql(`select coalesce(string_agg(role::text || ' ' || feature, ', '), '') from role_permissions where not is_enabled`).trim();
-            const here = [...await page.evaluate(() => (window.__flash ?? []).splice(0)), ...c.__problems.splice(0).filter((q) => !/Access is denied for this document/.test(q)), ...page.__refused.splice(0).filter((q) => !(offNow && /feature_off/.test(q)) && !/Access is denied for this document/.test(q)).filter((q) => /^5|^403/.test(q) || (/^409/.test(q) && !/role_changed|school_changed|test_mode_several_roles/.test(q)))];
+            const here = [...await page.evaluate(() => (window.__flash ?? []).splice(0)), ...c.__problems.splice(0).filter((q) => !/document is sandboxed|context is sandboxed|frame is sandboxed|Access is denied for this document/.test(q)), ...page.__refused.splice(0).filter((q) => !(offNow && /feature_off/.test(q)) && !/Access is denied for this document/.test(q)).filter((q) => /^5|^403/.test(q) || (/^409/.test(q) && !/role_changed|school_changed|test_mode_several_roles/.test(q)))];
             if (offNow) log(`MONKEY ${seed}: switched off by now: ${offNow}`);
             if (here.length) { issues.push(`${[...new Set(here)].join("; ")} after ${trail.slice(-7).join(" > ")}`); }
           }

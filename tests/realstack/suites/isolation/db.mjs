@@ -191,13 +191,16 @@ await check("storage: a school's logo and Zelle QR code, and a course's files, c
   mayNot("the suspended admin uploads to Alpha's folder", ins("susp", "school-assets", `school-logos/${u("sA")}/x.png`) !== null);
   mayNot("the suspended admin deletes Alpha's logo", del("susp", "school-assets", logo("sA")) === 0);
   mayNot("the suspended admin deletes Alpha's course file", del("susp", "course-resources", `courses/${u("cA1")}/lessons/c.pdf`) === 0);
-  // Suspended by the school alone (their account works elsewhere): the API refuses them there, and so must storage.
+  // Suspended by the school over a payment: closed as a student or parent, their work goes on (roles-decisions.sql).
   sql(`insert into school_member_suspensions (user_id, school_id) values ('${u("adminB")}', '${u("sB")}'), ('${u("tB")}', '${u("sB")}')`);
-  mayNot("Beta's admin, suspended by Beta, replaces its logo", upd("adminB", "school-assets", logo("sB")) === 0);
+  may("Beta's admin, suspended by Beta as a parent, replaces its logo", upd("adminB", "school-assets", logo("sB")) === 1);
+  may("tB, suspended by Beta as a student, uploads to the course they teach", ins("tB", "course-resources", `courses/${u("cB1")}/lessons/x.pdf`) === null);
+  sql(`update profiles set role = 'student' where id in ('${u("adminB")}', '${u("tB")}')`);
+  mayNot("...using their student profile, replaces its logo", upd("adminB", "school-assets", logo("sB")) === 0);
   mayNot("...or uploads to its folder", ins("adminB", "school-assets", `school-logos/${u("sB")}/x.png`) !== null);
   mayNot("...or deletes its logo", del("adminB", "school-assets", logo("sB")) === 0);
-  mayNot("...or uploads to a Beta course", ins("adminB", "course-resources", `courses/${u("cB1")}/lessons/x.pdf`) !== null);
-  mayNot("tB, suspended by Beta, uploads to the course they teach", ins("tB", "course-resources", `courses/${u("cB1")}/lessons/x.pdf`) !== null);
+  mayNot("tB, using their student profile, uploads to the course they teach", ins("tB", "course-resources", `courses/${u("cB1")}/lessons/y.pdf`) !== null);
+  sql(`update profiles set role = case when id = '${u("adminB")}' then 'admin' else 'teacher' end where id in ('${u("adminB")}', '${u("tB")}')`);
   sql(`delete from school_member_suspensions where school_id = '${u("sB")}'`);
   may("Beta's admin, no longer suspended, replaces its logo", upd("adminB", "school-assets", logo("sB")) === 1);
   // The admin of a suspended school (Sigma) and of a deleted one (Zeta).

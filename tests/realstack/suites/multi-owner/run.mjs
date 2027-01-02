@@ -175,9 +175,11 @@ await check("overview: only the schools they administer, each school's figures i
   expect(r2.schools.find((x) => x.schoolId === "sB").students === HEADCOUNT.sB.students + 1 && r2.schools.find((x) => x.schoolId === "sA").students === HEADCOUNT.sA.students, "per-school counts after a change");
 });
 
-await check("overview: nothing of a school that suspended them, though they are an admin of it on paper", async () => {
+await check("overview: a school that suspended them as a student or parent stays, as they are its admin; nothing of it once they aren't", async () => {
   await switchTo("own", "sB");
   sql(`insert into school_member_suspensions (school_id, user_id) values ('${u("sA")}', '${u("own")}')`);
+  expect(ok(await call("GET", "/me/schools/overview", "own"), "overview").schools.length === 4, "an admin of theirs still, and the figures are gone");
+  sql(`update schools set owner_id = null where id = '${u("sA")}'; update school_memberships set role = 'parent' where user_id = '${u("own")}' and school_id = '${u("sA")}'`);
   const r = ok(await call("GET", "/me/schools/overview", "own"), "overview");
   expect(!r.schools.some((x) => x.schoolId === "sA") && r.schools.length === 3, `they still get the figures of ${JSON.stringify(r.schools.map((x) => x.schoolId))}`);
   expect(r.totals.schools === 3 && r.totals.students === r.schools.reduce((n, x) => n + x.students, 0), `and in the totals: ${JSON.stringify(r.totals)}`);

@@ -597,7 +597,11 @@ await check("where else someone works: not told by their profile or the school's
   expect(where.status === 200 && where.json.schoolId === "sA", show(where));
   sql(`insert into school_member_suspensions (school_id, user_id) values ('${u("sA")}', '${u("tA2")}')`);
   const shut = await call("GET", `/me/schools/locate?id=${u("cA2")}`, "tA2");
-  expect(shut.status === 404, `offered a school that suspended them: ${show(shut)}`);
+  // Suspended as a student or parent, they still teach there; without that work it is closed.
+  expect(shut.status === 200 && shut.json.schoolId === "sA" && shut.json.role === "teacher", `their work goes on: ${show(shut)}`);
+  sql(`update school_memberships set role = 'student' where user_id = '${u("tA2")}' and school_id = '${u("sA")}'`);
+  const closed = await call("GET", `/me/schools/locate?id=${u("cA2")}`, "tA2");
+  expect(closed.status === 404, `offered a school that suspended them: ${show(closed)}`);
 });
 
 await check("a quiz's attempt limit is for the people of its course; who left keeps the attempts they made", async () => {

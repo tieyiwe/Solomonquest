@@ -134,7 +134,6 @@ const GUARDS = {
   "a grade read by a stranger's parent": ["p2", "GET", "/parents/children/s1/overview"],
   "another school's people": ["tB", "GET", "/courses/cA/students"],
   "an owner's power for a suspended admin": ["adminA", "PUT", "/schools/sA/owner-powers/adminTwo", { power: "deletion", allowed: true }, () => sql(`update profiles set is_suspended=true where id='${u("adminTwo")}'`)],
-  "an owner's power for an admin the school suspended": ["adminA", "PUT", "/schools/sA/owner-powers/adminTwo", { power: "deletion", allowed: true }, () => sql(`insert into school_member_suspensions (school_id, user_id) values ('${u("sA")}', '${u("adminTwo")}')`)],
   "a member of a school in the platform team": ["boss", "POST", "/super-admin/platform-team/invite", { email: "news@x.test", permissions: [] }, () => sql(`insert into school_memberships (user_id, school_id, role) values ('${u("newS")}', '${u("sB")}', 'teacher'); update profiles set role=null, school_id=null where id='${u("newS")}'`)],
   "a school's owner in the platform team": ["boss", "POST", "/super-admin/platform-team/invite", { email: "news@x.test", permissions: [] }, () => sql(`update schools set owner_id='${u("newS")}' where id='${u("sB")}'; delete from school_memberships where user_id='${u("newS")}'; update profiles set role=null, school_id=null where id='${u("newS")}'`)],
   "the assistant, switched off for the school": ["adminA", "POST", "/agent/chat", { message: "Hello" }, () => sql(`update schools set enabled_features='{"ai_agent": false}' where id='${u("sA")}'`)],

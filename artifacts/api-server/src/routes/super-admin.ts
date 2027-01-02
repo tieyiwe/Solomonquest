@@ -19,6 +19,7 @@ import { openAndTellSoon } from "../lib/scheduledOpenings";
 import { notifyUsers } from "../lib/notifications";
 import { msg } from "../i18n";
 import { becameOwner, gotAnotherRole, OWNS_SCHOOL, refuseOwnerDemotion, refuseParentRole, SEVERAL_ROLES } from "../lib/ownerRole";
+import { suspendedInSchool } from "../lib/memberSuspensions";
 import { invitesLeftBy, tellOwnersOfOpenInvites } from "../lib/inviteSenders";
 import { clearTestMode, closeOpenInvitations, isMembershipRole, memberIdsWithRole, schoolHeadcount, sortRoles, setMemberRole, unassignFromSchoolCourses, onlyRole, heldRolesTable, countPeopleHolding } from "../lib/memberships";
 import { invalidateCachedProfile, invalidateCachedProfilesForSchool } from "../lib/profileCache";
@@ -2027,8 +2028,12 @@ router.post(
           .order("created_at", { ascending: true })
           .limit(100)) as { user_id: string }[] | null;
         // Not somebody who can't open it (suspended by the platform), nor one who has joined the platform's team since.
-        const able = must(await supabaseAdmin.from("profiles").select("id, role, is_suspended").in("id", (admins ?? []).map((a) => a.user_id)));
-        const fit = new Set((able ?? []).filter((p) => p.is_suspended !== true && p.role !== "super_admin" && p.role !== "platform_supervisor").map((p) => p.id as string));
+        // Nor one the school suspended over a payment: they keep their work there, but nobody chose them to own it.
+        const [able, out] = await Promise.all([
+          supabaseAdmin.from("profiles").select("id, role, is_suspended").in("id", (admins ?? []).map((a) => a.user_id)).then(must),
+          suspendedInSchool(String(archiveEntry.school_id)),
+        ]);
+        const fit = new Set((able ?? []).filter((p) => p.is_suspended !== true && p.role !== "super_admin" && p.role !== "platform_supervisor" && !out.has(p.id as string)).map((p) => p.id as string));
         const next = (admins ?? []).find((a) => fit.has(a.user_id));
         if (next) {
           must(await supabaseAdmin
