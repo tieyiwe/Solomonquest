@@ -3948,7 +3948,8 @@
   "Two decisions that meet": null,
   "A test that waits a fixed time, or whose wait never ran": null,
   "A check that can fail after the save": null,
-  "A figure switched off that is still used": null
+  "A figure switched off that is still used": null,
+  "A word from outside used as a key of a plain object": null
  },
  "runs": [
   {

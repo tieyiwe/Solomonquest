@@ -698,6 +698,17 @@ await check("attendance off for teachers: out of the at-risk list (who is only l
   await whole("on again");
 });
 
+await check("a word every JavaScript object has isn't one of ours: the assistant's action and who sees a school resource refuse it, and store nothing", async () => {
+  const before = sql(`select count(*) from school_resources`).trim();
+  for (const word of ["constructor", "toString", "__proto__", "hasOwnProperty"]) {
+    const a = await call("POST", "/agent/execute-action", "adminA", { tool: word, input: { message: "x" } });
+    expect(a.status === 400, `tool ${word}: ${a.status} ${a.text.slice(0, 160)}`);
+    const r = await call("POST", "/school-resources", "adminA", { title: "QX odd", resourceType: "link", externalUrl: "https://example.com/x", visibility: word });
+    expect(r.status === 400, `visibility ${word}: ${r.status} ${r.text.slice(0, 160)}`);
+  }
+  expect(sql(`select count(*) from school_resources`).trim() === before, "stored");
+});
+
 await check("attendance off for teachers of one school says nothing about someone who teaches in another", async () => {
   await setSwitch("teacher", "attendance", false);
   expect(ok(await call("GET", "/at-risk", "tB"), "Beta's teacher").closed.attendance === false, "Beta's teacher lost it");

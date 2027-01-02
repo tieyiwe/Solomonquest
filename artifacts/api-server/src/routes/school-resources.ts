@@ -32,7 +32,7 @@ const TOLD: Record<string, SchoolRole[]> = {
 
 function rolesFromBody(body: Record<string, unknown>): { ok: true; value: string[] | undefined } | { ok: false } {
   if (typeof body.visibility === "string") {
-    const roles = VISIBILITY_ROLES[body.visibility];
+    const roles = Object.hasOwn(VISIBILITY_ROLES, body.visibility) ? VISIBILITY_ROLES[body.visibility] : undefined;
     return roles ? { ok: true, value: roles } : { ok: false };
   }
   const raw = body.visibleTo ?? body.visible_to;

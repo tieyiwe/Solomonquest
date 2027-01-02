@@ -682,7 +682,8 @@ router.post(
       // Permissions switches as the pages: a teacher whose school turned
       // announcements (or reminders, or the forum) off for teachers could
       // still post one by asking the assistant.
-      const toolFeature = TOOL_FEATURES[tool];
+      // Only its own keys: "constructor" is on every object, and was taken for a tool.
+      const toolFeature = typeof tool === "string" && Object.hasOwn(TOOL_FEATURES, tool) ? TOOL_FEATURES[tool] : undefined;
       for (const feature of toolFeature ? [areaOf(toolFeature), toolFeature] : []) {
         if (!feature) continue;
         let allowed: boolean;
